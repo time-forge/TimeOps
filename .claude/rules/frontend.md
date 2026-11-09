@@ -17,7 +17,7 @@ English only, no i18n. Patterns follow the sibling project `/Users/dev/project-r
 | HTTP | axios instance in `src/lib/api.ts` (`baseURL: "/api"`) |
 | Realtime | `@microsoft/signalr` via `createHubConnection` in `src/lib/signalr.ts` |
 | UI | shadcn/ui with **Base UI** (`style: base-nova`, `@base-ui/react`), Tailwind v4, lucide icons, sonner |
-| Forms | react-hook-form + zod (`@hookform/resolvers`) |
+| Forms | react-hook-form + zod (`@hookform/resolvers`), laid out with shadcn `Field` (`FieldSet disabled` while pending, `FieldError` per input; Api `details` mapped onto fields), submit button with `Spinner` |
 | Client state | zustand (`src/store/`) |
 | Logs | xterm.js (ANSI output from provisioning/build runs) |
 

@@ -1,17 +1,25 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
-import { ArrowRight, KeyRound, Mail } from "lucide-react"
+import { KeyRound, Mail } from "lucide-react"
+import { useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { AuthError, AuthLayout } from "@/components/auth/auth-layout"
+import { applyApiErrors } from "@/components/auth/form-errors"
 import { PasswordInput } from "@/components/auth/password-input"
-import { Button } from "@/components/ui/button"
+import { SubmitButton } from "@/components/auth/submit-button"
 import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldSet,
+} from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
-import { Label } from "@/components/ui/label"
 import { meQuery, setupStatusQuery, useLogin } from "@/hooks/api/use-auth"
-import { getErrorMessage } from "@/lib/api-response"
 import { safeRedirect } from "@/lib/redirect"
 
 export const Route = createFileRoute("/login")({
@@ -34,21 +42,26 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>
 
+const FIELDS = ["email", "password"] as const
+
 function LoginPage() {
   const { redirect: redirectTo } = Route.useSearch()
   const navigate = useNavigate()
   const login = useLogin()
+  const [apiError, setApiError] = useState<string | null>(null)
   const form = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "", rememberMe: true },
   })
-  const fieldError = form.formState.errors.email?.message ?? form.formState.errors.password?.message
+  const { errors } = form.formState
 
-  const onSubmit = form.handleSubmit((values) =>
+  const onSubmit = form.handleSubmit((values) => {
+    setApiError(null)
     login.mutate(values, {
       onSuccess: () => void navigate({ href: safeRedirect(redirectTo), replace: true }),
+      onError: (error) => setApiError(applyApiErrors(error, FIELDS, form.setError)),
     })
-  )
+  })
 
   return (
     <AuthLayout
@@ -56,68 +69,65 @@ function LoginPage() {
       title="Sign in to TimeOps"
       description="Manage servers, Kubernetes clusters and access."
     >
-      <AuthError message={login.error ? getErrorMessage(login.error) : (fieldError ?? null)} />
+      <AuthError message={apiError} />
 
-      <form onSubmit={onSubmit} className="space-y-4 text-xs" noValidate>
-        <div className="space-y-1.5">
-          <Label htmlFor="email">Email</Label>
-          <InputGroup>
-            <InputGroupAddon>
-              <Mail />
-            </InputGroupAddon>
-            <InputGroupInput
-              id="email"
-              type="email"
-              autoComplete="username"
-              autoFocus
-              placeholder="name@company.com"
-              aria-invalid={Boolean(form.formState.errors.email)}
-              {...form.register("email")}
+      <form onSubmit={onSubmit} noValidate>
+        <FieldSet disabled={login.isPending}>
+          <FieldGroup className="gap-4">
+            <Field data-invalid={Boolean(errors.email)}>
+              <FieldLabel htmlFor="email">Email</FieldLabel>
+              <InputGroup>
+                <InputGroupAddon>
+                  <Mail />
+                </InputGroupAddon>
+                <InputGroupInput
+                  id="email"
+                  type="email"
+                  autoComplete="username"
+                  autoFocus
+                  placeholder="name@company.com"
+                  aria-invalid={Boolean(errors.email)}
+                  {...form.register("email")}
+                />
+              </InputGroup>
+              <FieldError errors={[errors.email]} />
+            </Field>
+
+            <Field data-invalid={Boolean(errors.password)}>
+              <FieldLabel htmlFor="password">Password</FieldLabel>
+              <PasswordInput
+                id="password"
+                autoComplete="current-password"
+                placeholder="••••••••••••"
+                aria-invalid={Boolean(errors.password)}
+                {...form.register("password")}
+              />
+              <FieldError errors={[errors.password]} />
+              <FieldDescription className="text-xs">
+                Forgot your password? Ask a system admin.
+              </FieldDescription>
+            </Field>
+
+            <Controller
+              control={form.control}
+              name="rememberMe"
+              render={({ field }) => (
+                <Field orientation="horizontal">
+                  <Checkbox
+                    id="rememberMe"
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                  <FieldLabel htmlFor="rememberMe" className="font-normal text-muted-foreground">
+                    Keep me signed in
+                  </FieldLabel>
+                </Field>
+              )}
             />
-          </InputGroup>
-        </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="password">Password</Label>
-          <PasswordInput
-            id="password"
-            autoComplete="current-password"
-            placeholder="••••••••••••"
-            aria-invalid={Boolean(form.formState.errors.password)}
-            {...form.register("password")}
-          />
-          <p className="text-[11px] text-muted-foreground">
-            Forgot your password? Ask a system admin.
-          </p>
-        </div>
-
-        <div className="flex items-center pt-1">
-          <Controller
-            control={form.control}
-            name="rememberMe"
-            render={({ field }) => (
-              <Label className="cursor-pointer font-normal text-muted-foreground">
-                <Checkbox checked={field.value} onCheckedChange={field.onChange} />
-                Keep me signed in
-              </Label>
-            )}
-          />
-        </div>
-
-        <Button
-          type="submit"
-          disabled={login.isPending}
-          className="w-full shadow-lg shadow-primary/25"
-        >
-          {login.isPending ? (
-            "Signing in…"
-          ) : (
-            <>
-              Sign in
-              <ArrowRight />
-            </>
-          )}
-        </Button>
+            <SubmitButton pending={login.isPending} label="Sign in" pendingLabel="Signing in…" />
+          </FieldGroup>
+        </FieldSet>
       </form>
     </AuthLayout>
   )
