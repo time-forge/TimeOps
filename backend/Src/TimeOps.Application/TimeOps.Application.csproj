@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\TimeOps.Domains\TimeOps.Domains.csproj" />
+        <ProjectReference Include="..\TimeOps.Contracts\TimeOps.Contracts.csproj" />
+        <ProjectReference Include="..\TimeOps.Provisioning\TimeOps.Provisioning.csproj" />
+    </ItemGroup>
+
+</Project>

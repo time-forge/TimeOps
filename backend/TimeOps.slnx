@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/Core/">
+    <Project Path="Core/TimeOps.EfCore.Extensions/TimeOps.EfCore.Extensions.csproj" />
+  </Folder>
+  <Folder Name="/Src/">
+    <Project Path="Src/TimeOps.Provisioning/TimeOps.Provisioning.csproj" />
+    <Project Path="Src/TimeOps.Domains/TimeOps.Domains.csproj" />
+    <Project Path="Src/TimeOps.Contracts/TimeOps.Contracts.csproj" />
+    <Project Path="Src/TimeOps.Application/TimeOps.Application.csproj" />
+    <Project Path="Src/TimeOps.Infra/TimeOps.Infra.csproj" />
+    <Project Path="Src/TimeOps.Migrations.Sqlite/TimeOps.Migrations.Sqlite.csproj" />
+    <Project Path="Src/TimeOps.Migrations.Postgres/TimeOps.Migrations.Postgres.csproj" />
+    <Project Path="Src/TimeOps.Cli/TimeOps.Cli.csproj" />
+    <Project Path="Src/TimeOps.Api/TimeOps.Api.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <AssemblyName>timeops</AssemblyName>
+        <RootNamespace>TimeOps.Cli</RootNamespace>
+    </PropertyGroup>
+
+    <!-- SQLite only: the CLI never references TimeOps.Migrations.Postgres. -->
+    <ItemGroup>
+        <ProjectReference Include="..\TimeOps.Infra\TimeOps.Infra.csproj" />
+        <ProjectReference Include="..\TimeOps.Migrations.Sqlite\TimeOps.Migrations.Sqlite.csproj" />
+        <ProjectReference Include="..\TimeOps.Contracts\TimeOps.Contracts.csproj" />
+    </ItemGroup>
+
+</Project>

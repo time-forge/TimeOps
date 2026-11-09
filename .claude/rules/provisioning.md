@@ -1,0 +1,51 @@
+---
+paths:
+  - "backend/Src/TimeOps.Provisioning/**"
+  - "backend/Src/TimeOps.Application/Features/Provisioning/**"
+  - "backend/Src/TimeOps.Application/Features/Cluster/**"
+  - "backend/Src/TimeOps.Application/Features/Server/**"
+  - "backend/Tests/TimeOps.Provisioning.E2E/**"
+---
+
+# Provisioning engine rules
+
+Design: `docs/roadmap.md` section 5.
+
+## Boundary
+
+- `TimeOps.Provisioning` references **no** other TimeOps project and no EF Core, ASP.NET, Wolverine, Mapster or
+  Scrutor. Allowed: SSH.NET, YamlDotNet, `Microsoft.Extensions.*.Abstractions`.
+- The engine never persists anything. It reports step events through `IProvisionReporter`; hosts and
+  Application decide where they go (terminal, DB, SignalR).
+- Host-specific needs come in through engine interfaces: `IRemoteShell`, `IHostKeyStore`, credentials,
+  `IProvisionReporter`.
+
+## Profiles and plans
+
+- Profiles (one machine) and plans (several machines) are **YAML data**. Never add a C# class per profile or step.
+- Strict parsing: unknown keys, missing required fields and unsupported `apiVersion`/`kind` are errors with the
+  file and path in the message. A broken built-in profile fails startup.
+- Built-in profiles are embedded resources under `Data/Profiles/`.
+- Every step is idempotent: `check` (exit 0 = desired state) → `run`/`upload` only when needed → `check` again.
+  A step without `check` must be read-only (e.g. it only produces an `output`).
+- Pin versions (k3s, packages) through inputs; never install "latest".
+
+## Remote commands
+
+- Inputs reach commands only as environment variables (`TIMEOPS_INPUT_*`), never by string concatenation.
+- `become: true` uses `sudo`; a sudo password goes over stdin (`sudo -S`) and is never logged.
+- Outputs marked `sensitive` are masked in logs, step results and error messages.
+- Steps that can cut access (firewall, sshd config) set `verifyConnectivity: true`; the engine then proves a
+  **new** SSH connection works before continuing. Open the SSH port before enabling a firewall; disable password
+  login only after a key login succeeded.
+- Every command has a timeout and honours the `CancellationToken`.
+
+## SSH
+
+- Pin host keys on first connect (fingerprint confirmed by the user); refuse when it changes.
+- The CLI reads keys from the path in `cluster.yaml` / `CredentialRef`; it never copies key material into the DB.
+
+## Tests
+
+- Engine unit tests use a fake `IRemoteShell`; no network, no DB.
+- E2E tests run built-in profiles against a real VM (Multipass/Lima), never against a developer's servers.

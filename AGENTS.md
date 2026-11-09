@@ -1,0 +1,130 @@
+# AGENTS.md
+
+Instructions for coding agents working in this repository. Keep this file under 200 lines; topic-specific
+rules live in `.claude/rules/`. The plan is in `docs/roadmap.md`.
+
+**Use English for all repository content** (code, comments, identifiers, docs, commit messages). Conversations
+with the user may be in any language.
+
+## What this is
+
+TimeOps is a **self-hosted build, deploy & provisioning platform** (C# / .NET 10, React later). It ships as two
+hosts over the same backend layers:
+
+- **`timeops` CLI** (phase 1, current): provisions servers over SSH, Ansible-style (agentless configuration
+  management: k3s, firewall, SSH hardening). Runs locally, SQLite only.
+- **TimeOps platform** (phase 2+): ASP.NET Core API + React UI. GitHub → BuildKit build → registry push → deploy
+  to Docker or k3s/k8s, plus provisioning remote machines.
+
+Status: scaffold only. Conventions are modelled on the sibling project `/Users/dev/project-repos/Time` (its
+`CLAUDE.md` documents them). When a pattern is missing here, look at Time, then apply the differences in
+"Decisions" below.
+
+## Repository layout
+
+```
+backend/                          .NET solution (TimeOps.slnx, global.json, Directory.*.props)
+  Core/TimeOps.EfCore.Extensions  IRepository<T>/Repository<T>, Entity, AuditedEntity, EF helpers
+  Src/TimeOps.Provisioning        configuration-management engine (YAML profiles, step engine, SSH); no DB
+  Src/TimeOps.Domains             entities only (AggregateRoot)
+  Src/TimeOps.Contracts           request/response records + command/query messages; no dependencies
+  Src/TimeOps.Application         Features/* handlers, validators, mappings, ports
+  Src/TimeOps.Infra               AppDbContext, EF configurations, adapters, DI setup
+  Src/TimeOps.Migrations.Sqlite   EF migrations for SQLite only
+  Src/TimeOps.Migrations.Postgres EF migrations for Postgres only
+  Src/TimeOps.Cli                 host: `timeops` binary
+  Src/TimeOps.Api                 host: minimal API, SignalR, workers (phase 2)
+  Tests/                          integration tests, provisioning E2E
+frontend/                         React (Vite + TypeScript), phase 3; empty for now
+deploy/                           Dockerfile, compose, install.sh, k8s (later)
+docs/                             roadmap.md
+```
+
+`TimeOps.slnx` uses the `.slnx` format: keep `<Folder>`/`<Project>` entries in sync with the directories.
+
+## Dependency rules
+
+```
+Provisioning ◀── Application
+Core/EfCore.Extensions ◀── Domains
+Domains, Contracts ◀── Application ◀── Infra ◀── Migrations.* ◀── Cli, Api
+Contracts ◀── Cli, Api
+```
+
+- Dependencies point downward only. Hosts (`Cli`, `Api`) are thin: they parse input, call handlers, render output.
+- **`TimeOps.Provisioning` references no other TimeOps project and no EF, ASP.NET or Wolverine.** Allowed:
+  SSH.NET, YamlDotNet, `Microsoft.Extensions.*.Abstractions`. See `.claude/rules/provisioning.md`.
+- **`Application` and `Infra` must not reference ASP.NET** (`Microsoft.AspNetCore.App`), because the CLI is a host
+  too. HTTP concerns (envelope, exception handler, ProblemDetails) live only in `TimeOps.Api`.
+- The CLI references `Migrations.Sqlite` only; the Api references both migration projects.
+- NuGet packages are added only when code needs them; versions live in `backend/Directory.Packages.props`.
+
+## Layering and patterns
+
+- **Handlers are plain classes** in `TimeOps.Application/Features/{Feature}/{Handlers,Queries,Validators}/`:
+  `public sealed class XxxHandler(...deps via constructor...)` with `Handle(TMessage message, CancellationToken ct)`.
+  No Wolverine in Application. Handlers are registered in DI by a convention scan (`*Handler`).
+  - Messages are records in `TimeOps.Contracts/{Area}/XxxMessages.cs` (`ApplyCluster`, `GetRunById`, ...).
+  - Commands return `Result` / `Result<T>` (FluentResults); errors carry `.WithMetadata("StatusCode", 404)` and
+    optionally an error code.
+  - Every command handler calls `IValidator<TCommand>.ValidateAsync(...)` itself as its first step.
+- **CLI**: resolves the handler from DI and calls `Handle(...)`. No Wolverine.
+- **Api** (phase 2): endpoints implement `IEndpoint`, are mapped under `/api/v1`, call handlers (directly or via an
+  optional Wolverine bus, decided in phase 2) and map results with `ApiResults.FromResult(...)`. Minimal APIs only.
+  Never touch `DbContext` or repositories from an endpoint or a CLI command.
+- **Repositories**: only the generic `IRepository<T>`. Handlers may inject it.
+- **Ports for external systems** (platform): `IGitSourceProvider`, `IImageBuilder`, `IDeploymentTarget`,
+  `IProxyProvider`, `IBuildQueue` in `TimeOps.Application/Abstractions/`; adapters in
+  `TimeOps.Infra/{Git,Build,Deploy,Proxy}/`, registered by hand by `Platform:Mode = docker | kubernetes`.
+- **Infra services** (`TimeOps.Infra/Services/...`, `public sealed class XxxService : IXxxService`) are
+  auto-registered by Scrutor (`AsMatchingInterface`).
+- **Options**: `AddOptions<T>().Bind(...).Validate(...).ValidateOnStart()`. Bad config must fail at startup.
+
+## Domain conventions
+
+- Entities derive from `AggregateRoot`: private setters, a validating constructor, a private parameterless
+  constructor for EF, explicit `Update(...)` methods.
+- IDs: `Guid.CreateVersion7()`. Timestamps: UTC `DateTime` (`...At`).
+- Domain constants are `public const string` next to their type. No magic strings.
+- One `IEntityTypeConfiguration<T>` per entity under `TimeOps.Infra/Configurations/`.
+  `OnModelCreating` stays `ApplyConfigurationsFromAssembly(...)`. Table names are snake_case.
+- Response contracts use the same CLR types as the entity (`Guid`, `DateTime`), not pre-converted strings.
+
+## Decisions (agreed, differ from Time)
+
+| Topic | Decision | Why |
+|---|---|---|
+| .NET | **.NET 10 LTS**, SDK 10.0.403 pinned in `backend/global.json` | LTS until Nov 2028; .NET 11 (STS) adds no support time |
+| Hosts | CLI first, Api later, over the same Application/Infra | One codebase, two products |
+| Engine | Separate project `TimeOps.Provisioning`, no DB | Compiler-enforced boundary; reusable by any host |
+| Database | Host chooses: **CLI = SQLite only**; Api = `Database:Provider = sqlite \| postgres` | CLI is personal; platform may need Postgres |
+| Date/time | **UTC `DateTime` everywhere**, no `DateTimeOffset` | Both providers compare and sort it natively |
+| Use cases | Plain handler classes, no mediator in Application | CLI must call them without Wolverine |
+| Profiles | **YAML**, strict parsing, steps `check` → `run`/`upload` → re-check | Familiar to Ansible users; data, not C# |
+| Desired state | `cluster.yaml` + `timeops cluster apply`; DB = observed state + history | Terraform-like model |
+| SSH keys | CLI stores only the key **path**; platform encrypts keys (Data Protection) | No secret next to its own key ring |
+| Runs/jobs | DB is the source of truth; runs have an owner + lease | Two CLI processes or a restart never corrupt state |
+| Scope | k3s single node first; multi-node, HA, k8s later (`docs/roadmap.md` 5.7) | Model has N nodes from the start |
+| Frontend | React (Vite + TS) in `frontend/`, generated API client, served by the Api | One container for the platform |
+
+Details: `.claude/rules/database.md`, `.claude/rules/jobs.md`, `.claude/rules/provisioning.md`.
+
+## Commands
+
+```bash
+cd backend
+dotnet build TimeOps.slnx
+dotnet run --project Src/TimeOps.Cli -- --help
+dotnet test TimeOps.slnx                      # once test projects exist
+```
+
+Migrations must be added for **both** providers (see `.claude/rules/database.md`).
+
+## Security rules
+
+- Never log secrets: SSH keys, sudo passwords, step outputs marked `sensitive`, GitHub keys/tokens, registry passwords.
+- Pin SSH host keys; refuse to connect when a fingerprint changes.
+- User input reaches remote commands only as environment variables, never by string concatenation.
+- Verify GitHub webhook signatures with `CryptographicOperations.FixedTimeEquals`; verify the Manifest-flow `state`.
+- Pass registry passwords via stdin; use BuildKit `--secret`, never build args, for secrets.
+- Mounting `docker.sock` equals root on the host; buildkitd TCP has no auth (cluster-only + NetworkPolicy/mTLS).

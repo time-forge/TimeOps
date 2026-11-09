@@ -1,0 +1,679 @@
+# TimeOps – Roadmap (C# / .NET 10)
+
+> **TimeOps** – Self-hosted Build, Deploy & Provisioning Platform
+
+Goal: a **self-hosted** product (each user installs it themselves) that can:
+
+1. Provision servers over SSH, Ansible-style: install k3s (later k8s), firewall, SSH hardening (section 5)
+2. Authenticate with GitHub and fetch source code (section 1)
+3. Build Docker images from a **Dockerfile** using **BuildKit** (section 2)
+4. Push images to a registry (section 3)
+5. Deploy to **Docker** or **k3s/k8s** (section 4)
+
+It ships as two hosts over the same backend layers:
+
+- **`timeops` CLI**: installed by the user, runs locally, SQLite only. Provisions servers and clusters.
+- **TimeOps platform**: ASP.NET Core API + React UI. Everything above, including provisioning remote machines.
+
+### Phases
+
+| Phase | Scope | Sections |
+|---|---|---|
+| **1. Provisioning core + CLI** (first) | `TimeOps.Provisioning` engine, `timeops` CLI, k3s single-node cluster | 5 |
+| 2. Platform API | GitHub, build, push, deploy, provisioning from the API; SQLite or Postgres | 1–4, 5 |
+| 3. React UI | `frontend/`, generated API client, realtime logs | 0.3 |
+| Later | k3s agents (multi-node), k3s HA, k8s (kubeadm) | 5.7 |
+
+---
+
+## 0. Architecture overview
+
+```
+                 ┌──────────────────────────────────────────────┐
+                 │ TimeOps.Provisioning (engine, no DB)          │
+                 │ YAML profiles · facts · check → apply → verify│
+                 └──────────────────────┬───────────────────────┘
+                                        │
+                 ┌──────────────────────┴───────────────────────┐
+                 │ Domains · Contracts · Application · Infra     │
+                 │ handlers, EF Core (SQLite / Postgres), adapters│
+                 └───────────┬───────────────────────┬──────────┘
+                             ▼                       ▼
+                ┌──────────────────────┐   ┌──────────────────────────────┐
+                │ TimeOps.Cli           │   │ TimeOps.Api                   │◀── React UI (frontend/)
+                │ SQLite only           │   │ SQLite or Postgres            │◀── GitHub webhook
+                │ logs → terminal       │   │ logs → SignalR, jobs → worker │
+                └──────────────────────┘   └──────────────────────────────┘
+```
+
+The platform's build and deploy side is designed around ports so it can run on both Docker and Kubernetes:
+
+```csharp
+public interface IGitSourceProvider { Task<string> CloneAsync(GitSource src, string workDir, CancellationToken ct); }
+public interface IImageBuilder      { Task<string> BuildAsync(BuildRequest req, CancellationToken ct); }
+public interface IDeploymentTarget  { Task DeployAsync(AppSpec app, string imageTag, CancellationToken ct); /* restart, rollback, logs, status */ }
+```
+
+The Api selects the implementation via the `Platform:Mode = docker | kubernetes` setting.
+
+### 0.1 Repository layout
+
+The backend is layered like the sibling project `Time`. The full conventions are in [AGENTS.md](../AGENTS.md).
+
+```
+TimeOps/
+├── AGENTS.md · CLAUDE.md · README.md
+├── .claude/                     rules/, agents/
+├── .github/workflows/           backend.yml · frontend.yml · release.yml
+├── docs/                        roadmap.md (this file)
+├── backend/
+│   ├── TimeOps.slnx · global.json · Directory.Build.props · Directory.Packages.props
+│   ├── Core/   TimeOps.EfCore.Extensions
+│   ├── Src/    TimeOps.Provisioning · TimeOps.Domains · TimeOps.Contracts · TimeOps.Application
+│   │           TimeOps.Infra · TimeOps.Migrations.Sqlite · TimeOps.Migrations.Postgres
+│   │           TimeOps.Cli · TimeOps.Api
+│   └── Tests/  TimeOps.IntegrationTests · TimeOps.Provisioning.E2E
+├── frontend/                    React (Vite + TypeScript), phase 3
+└── deploy/                      docker/Dockerfile · compose/ · install/install.sh · k8s/ (later)
+```
+
+| Project | Type | Responsibility | Main packages (planned) |
+|---|---|---|---|
+| **TimeOps.EfCore.Extensions** | Class library | Generic `IRepository<T>`, `Entity`/`AuditedEntity` (UTC `DateTime`), EF helpers | EF Core, Mapster |
+| **TimeOps.Provisioning** | Class library | Configuration-management engine: YAML profiles/plans, facts, step engine, SSH transport, built-in profiles. **No EF, ASP.NET, Wolverine or other TimeOps projects** | SSH.NET, YamlDotNet |
+| **TimeOps.Domains** | Class library | Entities (`Server`, `Cluster`, `ClusterNode`, `ProvisionRun`; later `App`, `BuildJob`, `Deployment`) | – |
+| **TimeOps.Contracts** | Class library | Request/response records, command/query messages | – |
+| **TimeOps.Application** | Class library | Plain handler classes per feature, validators, mappings; ports (`IGitSourceProvider`, `IImageBuilder`, `IDeploymentTarget`, `IProxyProvider`, `IBuildQueue`). **No Wolverine, no ASP.NET** | FluentResults, FluentValidation |
+| **TimeOps.Infra** | Class library | `AppDbContext`, EF configurations, `AddTimeOpsData(...)`, adapters `Git/`, `Build/`, `Deploy/`, `Proxy/`, host key store. **No ASP.NET** | EF Core, Scrutor, Octokit, LibGit2Sharp, CliWrap, Docker.DotNet, KubernetesClient |
+| **TimeOps.Migrations.Sqlite / .Postgres** | Class library | EF migrations, one project per provider | EF Core provider |
+| **TimeOps.Cli** | Console | `timeops` binary: commands → handlers, terminal reporter, SQLite at `~/.timeops/timeops.db` | System.CommandLine, Spectre.Console |
+| **TimeOps.Api** | ASP.NET Core | Minimal API endpoints, SignalR, job worker, provider switch, serves the React build | SignalR, DataProtection, (Wolverine – decided in phase 2) |
+
+**Project dependencies** (downward only):
+
+```
+Provisioning ◀── Application
+Core/EfCore.Extensions ◀── Domains
+Domains, Contracts ◀── Application ◀── Infra ◀── Migrations.* ◀── Cli, Api
+Contracts ◀── Cli, Api
+```
+
+The CLI references only `Migrations.Sqlite`; the Api references both migration projects.
+
+DI registration by mode (Api):
+
+```csharp
+var mode = builder.Configuration["Platform:Mode"]; // docker | kubernetes
+
+builder.Services.AddTimeOpsGit();
+builder.Services.AddTimeOpsProxy(builder.Configuration);
+
+if (mode == "kubernetes")
+{
+    builder.Services.AddSingleton<IImageBuilder, BuildKitImageBuilder>();
+    builder.Services.AddSingleton<IDeploymentTarget, KubernetesTarget>();
+}
+else
+{
+    builder.Services.AddSingleton<IImageBuilder, DockerBuildxImageBuilder>();
+    builder.Services.AddSingleton<IDeploymentTarget, DockerTarget>();
+}
+```
+
+Each adapter group in `TimeOps.Infra` exposes an `AddTimeOpsXxx()` extension method so the hosts can register it cleanly.
+
+### 0.2 Database and jobs
+
+- **Database:** the host chooses the provider. The CLI always uses SQLite; the Api reads `Database:Provider = sqlite | postgres` (SQLite by default). Timestamps are UTC `DateTime`. Rules: [.claude/rules/database.md](../.claude/rules/database.md).
+- **Jobs and runs:** the table is the source of truth. Runs carry an owner and a lease so a restart (or a second CLI process) never marks a live run as interrupted. The Api uses `BackgroundService` + in-memory `Channel<T>`; the CLI runs in-process. Rules: [.claude/rules/jobs.md](../.claude/rules/jobs.md).
+
+### 0.3 Frontend (phase 3)
+
+- React + Vite + TypeScript in `frontend/`. In development, Vite proxies `/api` and `/hubs` (SignalR) to the Api; in production the build is copied into the Api's `wwwroot`, so the platform ships as one container.
+- The TypeScript client is **generated from the Api's OpenAPI document**; CI fails when the generated client is out of date.
+- Same-origin cookie auth (HttpOnly, SameSite) + antiforgery, with a local admin account. No external auth server.
+- The UI talks only to the Api. The CLI and the UI never call each other.
+
+---
+
+## 1. GitHub authentication & fetching source
+
+### 1.1 Ways users can connect GitHub
+
+You (the app author) **do not need to register anything on GitHub**. Each user creates their own app or token.
+
+| Method | What the user does | Webhook | Notes |
+|---|---|---|---|
+| **A. GitHub App – Manifest flow** (recommended) | Click "Connect GitHub" → Create → Install | Configured automatically | The app needs a URL the browser can open; webhooks need a public URL |
+| **B. GitHub App – manual entry** | Create the app on GitHub themselves, paste App ID + private key + webhook secret | Configured in the app by the user | Use when the app runs internally or the manifest flow isn't wanted |
+| **C. Personal Access Token** (fine-grained) | Create a token and paste it in | Must create the webhook on the repo manually, or use polling | Simple, tied to a personal account |
+| **D. Deploy key (SSH)** | The app generates a key, the user adds the public key to the repo | Same as above | One key per repo |
+
+### 1.2 Method A – Manifest flow (detailed flow)
+
+1. The UI submits a form `POST https://github.com/settings/apps/new?state=<random>`. For organizations, use `https://github.com/organizations/<org>/settings/apps/new`. The form has a `manifest` field (JSON):
+   ```json
+   {
+     "name": "my-deployer-<random>",
+     "url": "https://<app-url>",
+     "hook_attributes": { "url": "https://<app-url>/github/webhook" },
+     "redirect_url": "https://<app-url>/github/callback",
+     "setup_url": "https://<app-url>/github/installed",
+     "public": false,
+     "default_permissions": { "contents": "read", "metadata": "read" },
+     "default_events": ["push"]
+   }
+   ```
+2. GitHub redirects back to `/github/callback?code=XXX&state=...`. **Verify that `state`** matches the value that was sent.
+3. The server calls `POST https://api.github.com/app-manifests/{code}/conversions` (no auth required). The response contains: `id` (App ID), `slug`, `client_id`, `client_secret`, `webhook_secret`, `pem` (private key).
+4. **Store these values encrypted**.
+5. Redirect the user to `https://github.com/apps/<slug>/installations/new` to select repos.
+6. GitHub redirects back to `/github/installed?installation_id=...`. Store the `installation_id`.
+
+### 1.3 Method B – Creating a GitHub App manually (user guide)
+
+1. GitHub → **Settings → Developer settings → GitHub Apps → New GitHub App**.
+2. Fill in:
+   - Homepage URL: the app URL.
+   - Webhook URL: `https://<app-url>/github/webhook` (if there is no public URL, uncheck **Active**).
+   - Webhook secret: a random string.
+   - Permissions → Repository: **Contents: Read**, **Metadata: Read**.
+   - Events: **Push**.
+   - Where can this app be installed: **Only on this account**.
+3. Create → note the **App ID**.
+4. **Generate a private key** → download the `.pem` file.
+5. **Install App** → select repos. The Installation ID is in the URL (`/installations/<id>`). The app can also discover it via `GET /app/installations`.
+6. Paste the App ID, private key and webhook secret into the app.
+
+### 1.4 Getting a token to clone (GitHub App)
+
+1. Sign a **JWT** with the private key: RS256 algorithm, `iss = App ID`, `iat = now - 60s`, `exp ≤ now + 10 minutes`.
+2. Call `POST https://api.github.com/app/installations/{installation_id}/access_tokens` with the header `Authorization: Bearer <JWT>`.
+3. Receive an **installation token** (expires after 1 hour). Fetch a new token for every build; do not store it long-term.
+4. Clone: `https://x-access-token:<token>@github.com/<owner>/<repo>.git`.
+   - With LibGit2Sharp: `UsernamePasswordCredentials { Username = "x-access-token", Password = token }`.
+
+Every request to the GitHub API must include a `User-Agent` header (Octokit adds it automatically).
+
+### 1.5 Webhook
+
+- Endpoint `POST /github/webhook`.
+- **Verify the signature**: header `X-Hub-Signature-256` = `sha256=` + HMAC-SHA256(body, webhook_secret). Compare using `CryptographicOperations.FixedTimeEquals`.
+- Header `X-GitHub-Event: push` → read `ref`, `after` (commit SHA) and `repository.full_name`, then create a build job.
+- App running internally: use Cloudflare Tunnel so GitHub can reach it, or **poll** for new commits (`GET /repos/{owner}/{repo}/commits/{branch}`).
+
+### 1.6 Step 1 checklist
+
+- [ ] Model for storing GitHub config (App ID, private key, webhook secret, installation id, PAT, deploy key), **encrypted at rest**
+- [ ] Controllers: `/github/connect`, `/github/callback`, `/github/installed`, `/github/webhook`
+- [ ] Manual entry forms (methods B, C, D)
+- [ ] Service that generates the JWT → fetches the installation token
+- [ ] Service that clones the repo by branch or commit SHA into a temp directory
+- [ ] Webhook signature verification
+- [ ] Clean up the temp directory after the build
+
+---
+
+## 2. Building Docker images with BuildKit (Dockerfile first)
+
+### 2.1 Choosing the build tool
+
+| Environment | Tool | Called from C# |
+|---|---|---|
+| Server with Docker | `docker buildx build`, i.e. the BuildKit built into Docker | CLI via CliWrap |
+| k3s / k8s (no Docker) | `buildkitd` (rootless) + the `buildctl` client | `buildctl` CLI, or create a Kubernetes Job |
+
+**Do not use `Docker.DotNet.ImageBuildAsync` for building.** That API goes through the legacy builder and does not fully support BuildKit (cache mounts, secrets, multi-platform). Docker.DotNet should only be used for **container management** (step 4).
+
+### 2.2 Build command – Docker mode
+
+```bash
+docker buildx build \
+  --file src/Api/Dockerfile \
+  --tag <registry>/<image>:<tag> \
+  --cache-from type=registry,ref=<registry>/<image>:buildcache \
+  --cache-to   type=registry,ref=<registry>/<image>:buildcache,mode=max \
+  --push \
+  --progress plain \
+  <context-dir>
+```
+
+- To build without pushing yet: replace `--push` with `--load` (loads the image into local Docker).
+- Multi-architecture builds: add `--platform linux/amd64,linux/arm64`. This option requires the `docker-container` builder (`docker buildx create --use`).
+
+### 2.3 Build command – standalone BuildKit (k3s/k8s)
+
+```bash
+buildctl --addr tcp://buildkitd.build.svc:1234 build \
+  --frontend dockerfile.v0 \
+  --local context=<context-dir> \
+  --local dockerfile=<dir-containing-Dockerfile> \
+  --opt filename=Dockerfile \
+  --output type=image,name=<registry>/<image>:<tag>,push=true \
+  --export-cache type=registry,ref=<registry>/<image>:buildcache,mode=max \
+  --import-cache type=registry,ref=<registry>/<image>:buildcache
+```
+
+### 2.4 Sample code (CliWrap)
+
+```csharp
+public class DockerBuildxImageBuilder(ILogger<DockerBuildxImageBuilder> log) : IImageBuilder
+{
+    public async Task<string> BuildAsync(BuildRequest req, CancellationToken ct)
+    {
+        var result = await Cli.Wrap("docker")
+            .WithArguments(a => a
+                .Add("buildx").Add("build")
+                .Add("--file").Add(req.DockerfilePath)
+                .Add("--tag").Add(req.ImageTag)
+                .Add("--progress").Add("plain")
+                .Add(req.Push ? "--push" : "--load")
+                .Add(req.ContextPath))
+            .WithWorkingDirectory(req.ContextPath)
+            .WithStandardOutputPipe(PipeTarget.ToDelegate(l => log.LogInformation("{Line}", l)))
+            .WithStandardErrorPipe(PipeTarget.ToDelegate(l => log.LogInformation("{Line}", l))) // BuildKit writes progress to stderr
+            .WithValidation(CommandResultValidation.ZeroExitCode)
+            .ExecuteAsync(ct);
+        return req.ImageTag;
+    }
+}
+```
+
+Push each log line to the UI via SignalR to watch the build in realtime.
+
+### 2.5 Step 2 checklist
+
+- [ ] `BuildRequest` with context path, Dockerfile path, image tag, push/load, build args, cache ref
+- [ ] `DockerBuildxImageBuilder` (Docker mode)
+- [ ] `BuildKitImageBuilder` (k8s mode, `buildctl` or Job)
+- [ ] Realtime log streaming (SignalR)
+- [ ] Build timeout and cancellation (CancellationToken)
+- [ ] Tag images by **commit SHA** and/or **version** (`1.2.0`); do not use `latest` in production
+- [ ] Store build history: commit, tag, time, status, log
+
+---
+
+## 3. Pushing images to a registry
+
+### 3.1 Choosing a registry
+
+- **Docker Hub**: readily available, has pull rate limits.
+- **GitHub Container Registry (ghcr.io)**: convenient alongside GitHub. Requires a token with `write:packages` scope (classic PAT).
+- **Self-hosted**: `registry:2` (Distribution) or **Harbor** running in k3s.
+
+### 3.2 Registry login
+
+- Docker mode: run `docker login <registry> -u <user> --password-stdin` once on the host (pass the password via **stdin**, never on the command line). Credentials are stored in `~/.docker/config.json`.
+- BuildKit in k8s: create a Secret from `config.json` and mount it into the buildkitd pod at `/home/user/.docker/config.json` (rootless).
+  ```bash
+  kubectl -n build create secret generic registry-auth \
+    --from-file=config.json=$HOME/.docker/config.json
+  ```
+- Cluster image pulls: create `imagePullSecrets` (type `kubernetes.io/dockerconfigjson`) in the namespace where the app runs.
+
+### 3.3 Step 3 checklist
+
+- [ ] Registry config (URL, user, password/token), **encrypted at rest**
+- [ ] Docker mode: `docker login` via stdin
+- [ ] K8s mode: `registry-auth` Secret for buildkitd and `imagePullSecrets` for apps
+- [ ] Build cache via the registry (`:buildcache`)
+- [ ] (Optional) clean up old tags on the registry
+
+---
+
+## 4. Deploy (later)
+
+### 4.1 Docker target
+
+- Generate `docker-compose.yml` from `AppSpec`, then run `docker compose up -d` (CLI via CliWrap).
+- Or use **Docker.DotNet** to create and remove containers, view logs and status.
+- Reverse proxy: **Traefik** or **Caddy**, configured via labels.
+- Rollback: keep the previous tag and redeploy using it.
+
+### 4.2 Kubernetes target
+
+- Use **KubernetesClient**: inside the cluster use `KubernetesClientConfiguration.InClusterConfig()`, outside the cluster use a kubeconfig.
+- Self-managed apps: generate Deployment, Service and Ingress from `AppSpec`, then apply (server-side apply).
+- Apps with existing Kustomize or Helm: call the CLI `kubectl kustomize <path>` or `helm upgrade --install ...`.
+- Changing the image: patch `spec.template.spec.containers[].image`, then watch the rollout (`status.updatedReplicas`, `availableReplicas`).
+- Restart: patch the `kubectl.kubernetes.io/restartedAt` annotation on the pod template.
+- RBAC: grant permissions only in the namespaces the app manages.
+
+### 4.3 Step 4 checklist
+
+- [ ] Shared `AppSpec`: name, image, replicas, port, domain, env, secrets, volumes, health check
+- [ ] `DockerTarget`
+- [ ] `KubernetesTarget`
+- [ ] Rollout tracking, logs, restart, rollback
+- [ ] Deploy history
+
+---
+
+## 5. Server provisioning: core engine + CLI (phase 1)
+
+### 5.1 What it is
+
+The user points TimeOps at servers (IP, SSH user, SSH key) and it brings them to a known state over SSH: k3s
+installed, firewall open, SSH hardened. The manual steps in section 6 are exactly what this automates.
+
+| Term | Meaning | Typical tool | TimeOps |
+|---|---|---|---|
+| Infrastructure provisioning | Create the machine itself (VM, network, DNS) through a cloud API | Terraform, OpenTofu, Pulumi | Not now: users buy VPSs by hand |
+| **Configuration management** | Install and configure software on a machine that already exists | **Ansible**, Chef, Puppet | **This section** |
+| GitOps | Git is the source of truth; an agent in the cluster keeps syncing it | Argo CD, Flux | Not in scope |
+
+TimeOps does **agentless configuration management over SSH** (nothing is installed on the server beforehand), as
+Ansible does. Ideas taken from Ansible:
+
+- **Desired state + idempotency**: every step *checks* whether the change is needed, *applies* it only if needed,
+  then *verifies*. A second run changes nothing and reports `ok` instead of `changed` (Ansible calls this *converge*).
+- **Facts**: before any step, gather OS, version, architecture, installed k3s/Docker version.
+- **Inventory**: the servers and their roles (`cluster.yaml` + the database).
+- **Playbook / role**: here a **profile** (one machine) and a **plan** (several machines in order).
+
+### 5.2 Approach: own engine, not Ansible itself
+
+| Option | Pros | Cons |
+|---|---|---|
+| Run the real Ansible | Huge module library | Python + Ansible on the user's machine or in the image; output parsing; weak streaming and cancellation |
+| **Own engine over SSH.NET (chosen)** | No extra runtime; one binary; logs stream to terminal or SignalR | Only the steps we write |
+
+The engine lives in **`TimeOps.Provisioning`**, a project with no database, ASP.NET or Wolverine reference. It
+is used by:
+
+- **The CLI** (phase 1): offline, from the user's laptop.
+- **The platform** (phase 2): provisioning remote machines from the API/UI, wrapped in a job.
+
+Hosts plug in through interfaces that the engine defines:
+
+| Interface | CLI | Platform |
+|---|---|---|
+| `IRemoteShell` (run, sudo, upload) | SSH.NET (inside the engine) | same |
+| SSH credential | path to a key file (`~/.ssh/id_ed25519`), **never copied** | key encrypted with Data Protection |
+| `IHostKeyStore` (pinned fingerprints) | SQLite (`~/.timeops/timeops.db`) | SQLite or Postgres |
+| `IProvisionReporter` (step events) | terminal (Spectre.Console) + DB | SignalR + DB |
+
+### 5.3 Profiles and plans are YAML data
+
+Profiles are data, not C# (same idea as Time's app catalog). Built-in profiles are embedded in
+`TimeOps.Provisioning`; users may add their own. Parsing is strict: unknown keys are errors, and a broken built-in
+profile fails startup.
+
+```yaml
+# k3s-server.yaml (built-in profile, one machine)
+apiVersion: timeops/v1
+kind: Profile
+metadata:
+  name: k3s-server
+spec:
+  supports:
+    os: [ubuntu, debian]
+    arch: [amd64, arm64]
+  inputs:
+    version: { type: string, required: true }        # pinned k3s version
+  steps:
+    - name: Allow SSH before enabling the firewall
+      check: ufw status | grep -qE '^22/tcp +ALLOW'
+      run: ufw allow 22/tcp
+      become: true
+    - name: Install k3s
+      check: k3s --version | grep -qF "$TIMEOPS_INPUT_VERSION"
+      run: curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="$TIMEOPS_INPUT_VERSION" sh -s - server
+      become: true
+    - name: Read node token
+      run: cat /var/lib/rancher/k3s/server/node-token
+      become: true
+      output: node_token                               # used by k3s-agent in phase "multi-node"
+      sensitive: true                                  # never logged or stored in plain text
+```
+
+Step rules:
+
+- `check` exit code `0` = already in the desired state (skip, `ok`). Otherwise run `run`/`upload`, then run
+  `check` again, which must now pass (`changed`), or the step `failed`.
+- `become: true` runs the step with `sudo` (`NOPASSWD`, or a password sent on stdin with `sudo -S`, never logged).
+- Inputs reach commands only as **environment variables** (`TIMEOPS_INPUT_*`), never by string concatenation.
+- `output` captures stdout as a variable for later steps or other machines; `sensitive` masks it everywhere.
+- Steps that can cut the connection (firewall, SSH config) set `verifyConnectivity: true`: after the step the
+  engine opens a **new** SSH connection and fails the run if it cannot.
+
+The user's **desired state** is a cluster file, committed to their own git repository:
+
+```yaml
+# cluster.yaml
+apiVersion: timeops/v1
+kind: Cluster
+metadata:
+  name: home
+spec:
+  distribution: k3s                 # k8s (kubeadm) later
+  version: v1.31.x+k3s1             # pin a real version
+  nodes:
+    - host: 1.2.3.4
+      user: deploy
+      key: ~/.ssh/id_ed25519
+      role: server                  # phase 1: exactly one node
+```
+
+The file is the desired state; the database holds the observed state and history (servers, facts, pinned host
+keys, runs and step results), like Terraform's state.
+
+### 5.4 CLI
+
+```bash
+timeops cluster apply -f cluster.yaml --check   # dry-run: what would change
+timeops cluster apply -f cluster.yaml           # converge
+timeops cluster kubeconfig home                 # fetch k3s.yaml, rewrite the server address, merge into ~/.kube/config
+timeops server add 1.2.3.4 --user deploy --key ~/.ssh/id_ed25519   # pin host key, gather facts
+timeops server list | facts <host>
+timeops run list | show <id>
+```
+
+- Distribution: self-contained single-file binary per OS/arch on GitHub Releases + `deploy/install/install.sh`.
+  Native AOT is not a goal (EF Core).
+- State: SQLite at `~/.timeops/timeops.db`, migrated on start. No Postgres in the CLI.
+- No Wolverine: commands resolve the handler from DI and call `Handle(...)` directly.
+- Ctrl+C cancels the run cleanly (`Cancelled`).
+
+### 5.5 Design in the codebase
+
+- `TimeOps.Provisioning`: `Abstractions/` (interfaces above, `IProvisionEngine`), `Profiles/` (model + strict
+  YAML parser), `Engine/` (step runner, plan executor with outputs), `Ssh/` (SSH.NET shell), `Data/Profiles/`
+  (embedded built-in profiles).
+- Domain: `Server` (host, port, user, `CredentialRef` = `file:<path>` in the CLI or encrypted in the platform,
+  pinned host key fingerprint, last facts), `Cluster`, `ClusterNode` (role), `ProvisionRun` (owner, lease, status)
+  and `ProvisionRunStep` (`ok` / `changed` / `failed` / `skipped`, masked output, duration).
+- Application: handlers `AddServer`, `ApplyCluster`, `GetRun`, … call the engine and persist step events through a
+  reporter wrapper.
+- Concurrency: one `apply` per cluster at a time; a second one fails with "cluster `home` is being applied by
+  another process". Interrupted runs are detected by expired leases, never by status alone.
+
+### 5.6 Security
+
+- The CLI never stores private keys, only their path. The platform encrypts keys with Data Protection.
+- **Host key pinning**: store the fingerprint on first connect (shown to the user to confirm); refuse to connect
+  if it changes later.
+- Commands are fixed in profiles; user input is passed as environment variables only.
+- Prefer a dedicated user with `sudo` over `root`. Disable SSH password login only after a key login succeeded.
+
+### 5.7 Expansion plan
+
+The model supports N nodes from the start; phase 1 only accepts one `server` node.
+
+| Stage | Scope | Engine needs |
+|---|---|---|
+| **Phase 1** | k3s single node (server, schedulable) | step outputs (already used for `node_token`) |
+| Multi-node | k3s agents | plan across hosts: server first → pass `node_token` → agents in parallel |
+| HA | 3 k3s servers, embedded etcd (`--cluster-init`) | ordered joins |
+| k8s | `distribution: k8s` via kubeadm (containerd, swap, sysctl, CNI) | only new profiles and plans |
+
+### 5.8 Phase 1 checklist
+
+- [ ] `TimeOps.Provisioning`: profile/plan model, strict YAML parser, built-in profile loading
+- [ ] `IRemoteShell` on SSH.NET: run, sudo, upload, timeout, cancellation, host key pinning
+- [ ] Facts gathering (OS, version, arch, k3s/Docker version)
+- [ ] Step engine: check → apply → verify, outputs, sensitive masking, `verifyConnectivity`, dry-run
+- [ ] Domain + EF model for servers, clusters, runs (SQLite migrations; Postgres migrations kept in sync)
+- [ ] Handlers: `AddServer`, `ApplyCluster`, `GetRun`, run leases and per-cluster lock
+- [ ] CLI: `cluster apply/kubeconfig`, `server add/list/facts`, `run list/show`, terminal reporter
+- [ ] Profiles: `base` (packages, ufw, ssh hardening), `k3s-server`
+- [ ] E2E test on a real VM (Multipass/Lima); single-file release builds
+
+---
+
+## 6. Environment setup
+
+### 6.1 Docker-only server (Ubuntu)
+
+1. Install Docker from the official repo (includes `docker-buildx-plugin` and `docker-compose-plugin`):
+   ```bash
+   curl -fsSL https://get.docker.com | sh
+   ```
+2. Verify:
+   ```bash
+   docker version          # Engine >= 23 uses BuildKit by default
+   docker buildx version
+   docker compose version
+   ```
+   If installed from Ubuntu's `docker.io` package and buildx is missing: `sudo apt install docker-buildx`.
+3. Log in to the registry: `docker login`.
+4. Ways to run the Deployer app:
+   - **Container** (docker compose): must mount `/var/run/docker.sock`, which means the app **has root access to the host**. The UI and API must be tightly protected.
+   - **systemd service**: install the .NET runtime, add `Microsoft.Extensions.Hosting.Systemd` and call `builder.Host.UseSystemd()`. The user running the service must be in the `docker` group.
+5. Periodic cleanup: `docker builder prune`, `docker image prune` (schedule via cron or as a job inside the app).
+6. Open ports 80/443 for the reverse proxy. GitHub webhooks need a public URL or Cloudflare Tunnel.
+
+### 6.2 k3s / k8s
+
+k3s uses **containerd** and has no Docker, so **buildkitd must be run separately** (as a pod, not installed on the host).
+
+1. Dedicated namespace for builds:
+   ```bash
+   kubectl create namespace build
+   ```
+2. Deploy **rootless buildkitd** (replace `rootless` with a pinned tag, e.g. `v0.x.y-rootless`):
+   ```yaml
+   apiVersion: apps/v1
+   kind: Deployment
+   metadata:
+     name: buildkitd
+     namespace: build
+   spec:
+     replicas: 1
+     selector:
+       matchLabels: { app: buildkitd }
+     template:
+       metadata:
+         labels: { app: buildkitd }
+       spec:
+         containers:
+           - name: buildkitd
+             image: moby/buildkit:rootless
+             args:
+               - --addr
+               - unix:///run/user/1000/buildkit/buildkitd.sock
+               - --addr
+               - tcp://0.0.0.0:1234
+               - --oci-worker-no-process-sandbox
+             securityContext:
+               runAsUser: 1000
+               runAsGroup: 1000
+               seccompProfile: { type: Unconfined }
+               appArmorProfile: { type: Unconfined }   # k8s >= 1.30; older versions use the annotation container.apparmor.security.beta.kubernetes.io/buildkitd: unconfined
+             ports:
+               - containerPort: 1234
+             volumeMounts:
+               - name: cache
+                 mountPath: /home/user/.local/share/buildkit
+               - name: registry-auth
+                 mountPath: /home/user/.docker
+                 readOnly: true
+         volumes:
+           - name: cache
+             emptyDir: {}
+           - name: registry-auth
+             secret:
+               secretName: registry-auth
+   ---
+   apiVersion: v1
+   kind: Service
+   metadata:
+     name: buildkitd
+     namespace: build
+   spec:
+     selector: { app: buildkitd }
+     ports:
+       - port: 1234
+         targetPort: 1234
+   ```
+   - TCP port 1234 has **no authentication**. Keep it inside the cluster, add a NetworkPolicy that only allows the Builder to access it, or enable mTLS (`--tlscacert/--tlscert/--tlskey`).
+   - Instead of running it permanently, you can create a **Job** per build using `buildctl-daemonless.sh` (same image). In that case no Deployment is needed, but caching must go through the registry.
+3. The C# Builder image must include **`buildctl`**: download the binary from the `moby/buildkit` GitHub releases and copy it in the Builder's Dockerfile.
+4. The `registry-auth` Secret (section 3.2) and `imagePullSecrets` for the app namespace.
+5. RBAC for the Deployer: ServiceAccount, Role/RoleBinding on the app namespace (deployments, services, ingresses, pods, pods/log, secrets, configmaps). If using Kaniko/BuildKit Jobs, also grant permission to create `jobs` in the `build` namespace.
+6. An existing Traefik and Cloudflare Tunnel can be reused to receive GitHub webhooks.
+
+---
+
+## 7. .NET libraries used
+
+| Purpose | Package (NuGet) | Notes |
+|---|---|---|
+| GitHub REST API | **Octokit** | Fetch repos, branches, commits, installations |
+| JWT signing for GitHub App | **GitHubJwt** or **System.IdentityModel.Tokens.Jwt** | RS256 with the `.pem` private key (`RSA.ImportFromPem`) |
+| Webhook signature | `System.Security.Cryptography` (built-in) | `HMACSHA256` + `FixedTimeEquals` |
+| Git clone | **LibGit2Sharp** | Works fine with HTTPS + token. **Poor SSH (deploy key) support**, so for deploy keys call the `git` CLI via CliWrap (`GIT_SSH_COMMAND="ssh -i <key> -o StrictHostKeyChecking=accept-new"`) |
+| Running CLIs (docker, buildctl, git, kubectl, helm) | **CliWrap** | Stream stdout/stderr, cancellation, exit code validation |
+| Docker container management | **Docker.DotNet** | Containers, logs, status. **Not for building** |
+| Kubernetes API | **KubernetesClient** | Official library, supports watch, logs, patch |
+| SSH to other servers | **SSH.NET** | Server provisioning (`IRemoteShell`) and deploying to remote Docker servers |
+| Realtime logs to the UI | **Microsoft.AspNetCore.SignalR** | Built into ASP.NET Core |
+| Encrypting secrets at rest | **Microsoft.AspNetCore.DataProtection** | Built-in; remember to persist keys durably (volume) |
+| Running as systemd | **Microsoft.Extensions.Hosting.Systemd** | `UseSystemd()` |
+| Background jobs | Built-in `BackgroundService` + `System.Threading.Channels` | Build/deploy queue; DB table is the source of truth |
+| Database | **Microsoft.EntityFrameworkCore.Sqlite**, **Npgsql.EntityFrameworkCore.PostgreSQL** | CLI: SQLite only. Api: `Database:Provider` |
+| Use-case results and validation | **FluentResults**, **FluentValidation** | Plain handler classes; no mediator in Application |
+| In-process bus (Api only, optional) | **WolverineFx** | Decided in phase 2; the CLI never uses it |
+| Mapping, DI scanning | **Mapster**, **Scrutor** | Same as Time |
+| Profiles and plans | **YamlDotNet** | Strict parsing: unknown keys are errors |
+| CLI | **System.CommandLine**, **Spectre.Console** | Commands, terminal output |
+
+Packages are added only when the code that needs them is written. Versions are pinned centrally in
+`backend/Directory.Packages.props`.
+
+---
+
+## 8. Suggested implementation order
+
+**Phase 1 – provisioning core + CLI**
+
+1. **Scaffold**: `backend/` solution with project references only, `frontend/` and `deploy/` placeholders.
+2. **Engine**: profile model, YAML parser, `IRemoteShell` on SSH.NET, step engine, facts.
+3. **Persistence**: domain + EF model, SQLite and Postgres migrations, run leases.
+4. **CLI**: `cluster apply`, `server add`, `run show`, terminal reporter.
+5. **Profiles**: `base`, `k3s-server`; E2E on a VM; release builds and `install.sh`.
+
+**Phase 2 – platform API**
+
+6. **Api host**: provider switch, Data Protection, provisioning from the API as a job, SignalR logs, OpenAPI.
+7. **Git auth + clone**: PAT first (easiest to test), then manually entered GitHub App, finally the Manifest flow and webhooks.
+8. **Build in Docker mode**: `docker buildx build --load`, able to run the image locally.
+9. **Push to registry**: `docker login`, `--push`, registry cache, tag by SHA or version.
+10. **BuildKit in k3s**: rootless buildkitd, `BuildKitImageBuilder`.
+11. **Docker deploy target**: docker compose / Docker.DotNet, on the local host or provisioned servers.
+12. **Kubernetes deploy target**: KubernetesClient, rollout, rollback.
+13. **Security**: UI login, minimal RBAC, NetworkPolicy for buildkitd, workspace cleanup.
+
+**Phase 3 – React UI** in `frontend/`. **Later** – k3s multi-node, HA, k8s (section 5.7).
+
+---
+
+## 9. Security notes
+
+- Never commit secrets (GitHub private key, PAT, registry password) to git. Encrypt them at rest.
+- Installation tokens are used for a single build only and must never be logged (mask the token in the clone URL when logging).
+- Mounting `docker.sock` is equivalent to root access on the host.
+- buildkitd TCP has no auth: expose it only inside the cluster, with a NetworkPolicy or mTLS.
+- Verify `state` in the Manifest flow and the webhook signature.
+- Build args are not the place to pass secrets. Use BuildKit's `--secret` (`RUN --mount=type=secret`).
+- SSH keys: the CLI stores only their path; the platform encrypts them at rest. Host key fingerprints are pinned; user input never goes into a shell command string.

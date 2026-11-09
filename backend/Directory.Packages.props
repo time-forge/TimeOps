@@ -1,0 +1,11 @@
+<Project>
+
+    <PropertyGroup>
+        <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    </PropertyGroup>
+
+    <!-- Add <PackageVersion Include="..." Version="..." /> here when a project first needs a package. -->
+    <ItemGroup>
+    </ItemGroup>
+
+</Project>

@@ -1,0 +1,29 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+.idea/
+
+# Local data
+*.db
+*.db-shm
+*.db-wal
+
+# Secrets
+.env
+.env.*
+*.pem
+appsettings.*.local.json
+
+# Claude Code personal files
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/agent-memory-local/
+
+# macOS
+.DS_Store
+
+# Frontend
+frontend/node_modules/
+frontend/dist/

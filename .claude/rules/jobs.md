@@ -1,0 +1,43 @@
+---
+paths:
+  - "backend/Src/TimeOps.Api/Workers/**/*.cs"
+  - "backend/Src/TimeOps.Cli/**/*.cs"
+  - "backend/Src/TimeOps.Application/Features/**/*.cs"
+  - "backend/Src/TimeOps.Infra/Jobs/**/*.cs"
+---
+
+# Runs and jobs (provisioning runs, builds, deploys)
+
+## Source of truth
+
+- **The table is the source of truth.** A run/job row is inserted (`Queued` or `Running`) before work starts.
+- Statuses: `Queued → Running → Succeeded | Failed | Cancelled | Interrupted`.
+- A running row carries `OwnerId` (the process) and `LeaseExpiresAt`; the owner extends the lease while it works.
+
+## Interrupted work
+
+- On start, mark `Interrupted` only rows whose **lease has expired**. Never use the status alone: another CLI
+  process or Api worker may be running it right now.
+- **Never re-run interrupted work automatically**: a step may already have changed a server, pushed an image or
+  deployed half-way. The user starts a new run.
+- One `apply` per cluster at a time (and one deploy per app): a second attempt fails with a clear message naming
+  the owner.
+
+## Where the work runs
+
+- **CLI**: in-process, in the command's DI scope. Ctrl+C cancels the `CancellationToken` → status `Cancelled`.
+- **Api**: `BackgroundService` reading an in-memory `Channel<Guid>` behind `IBuildQueue`. The channel only wakes
+  the worker; on start, `Queued` rows are re-enqueued oldest first. Each job runs in its own DI scope and calls the
+  same Application handler the CLI uses.
+
+## Execution
+
+- Limit concurrency (configurable, validated at startup).
+- External commands (SSH, git, buildx/buildctl, kubectl, helm) get the run's `CancellationToken` and a timeout.
+- One DB write per state change, not per log line. Mask secrets before logging or persisting output.
+- Clean up temp workspaces in `finally`.
+
+## Scaling
+
+The Api design assumes a single instance. With several replicas (Postgres only), replace `IBuildQueue` with a
+DB-backed claim (compare-and-swap `ExecuteUpdateAsync` on status + lease); callers do not change.
