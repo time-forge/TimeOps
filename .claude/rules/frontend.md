@@ -86,8 +86,9 @@ src/
 - After login, navigate only through `safeRedirect` (`src/lib/redirect.ts`): relative paths only, no open redirect.
 - A 401 from any non-auth request (session expired) clears the query cache and goes to `/login?redirect=...`
   (`onUnauthorizedResponse` in `src/lib/api.ts`, wired in `main.tsx`); 401s never show an error toast.
-- Auth queries (`meQuery`, `setupStatusQuery` in `hooks/api/use-auth.ts`) never retry. Mock mode: setup done, any
-  credentials sign in as a mock system admin.
+- Auth queries (`meQuery`, `setupStatusQuery` in `hooks/api/use-auth.ts`) never retry. Mock mode behaves like the
+  Api: setup done, signed out until `/login` (any credentials sign in as a mock system admin), session kept in
+  `sessionStorage` across reloads, `getMe` throws an axios-shaped 401 when signed out.
 - Hiding buttons by role is cosmetic; the Api enforces access.
 
 ## Checks
