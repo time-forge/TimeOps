@@ -17,7 +17,7 @@ English only, no i18n. Patterns follow the sibling project `/Users/dev/project-r
 | HTTP | axios instance in `src/lib/api.ts` (`baseURL: "/api"`) |
 | Realtime | `@microsoft/signalr` via `createHubConnection` in `src/lib/signalr.ts` |
 | UI | shadcn/ui with **Base UI** (`style: base-nova`, `@base-ui/react`), Tailwind v4, lucide icons, sonner |
-| Forms | react-hook-form + zod (`@hookform/resolvers`) |
+| Forms | react-hook-form + zod (`@hookform/resolvers`), laid out with shadcn `Field` (`FieldSet disabled` while pending, `FieldError` per input; Api `details` mapped onto fields), submit button with `Spinner` |
 | Client state | zustand (`src/store/`) |
 | Logs | xterm.js (ANSI output from provisioning/build runs) |
 
@@ -46,18 +46,22 @@ src/
   mocks/               mock data and mock services (development only)
   @types/              `api.gen.ts` (generated), `common.ts` (envelope), `models/` (temporary hand-written models)
   lib/                 api.ts, api-response.ts, signalr.ts, env.ts, format.ts, utils.ts
-  store/               zustand stores (session, ui)
+  store/               zustand stores (ui)
 ```
 
 ## Mock data (until the Api exists)
 
-- `VITE_USE_MOCKS=true` (`.env.development`) makes every service use its mock in `src/mocks/services/`. `useMocks`
-  is false in production builds regardless of the variable.
+- `VITE_USE_MOCKS=true` (`.env.development`) makes the services of resources **the Api does not serve yet**
+  (`MOCKED_RESOURCES` in `src/lib/env.ts`: servers, clusters, runs, kube) use their mock in `src/mocks/services/`.
+  `useMocks` is false in production builds regardless of the variable.
+- **Auth and every shipped endpoint are never mocked** (`authService` always calls the Api): the Api must run during
+  frontend development (`dotnet run --project Src/TimeOps.Api`, SQLite, zero setup). A "no login" mode, if ever
+  needed, is an Api setting, never a frontend flag.
 - Pages and hooks never import from `src/mocks/`; only `src/services/api/*` does. A mock service has exactly the
   shape of its HTTP service (`export type XxxService = typeof httpXxxService`).
-- When an endpoint ships: generate types (`pnpm gen:api`), replace the model in `src/@types/models/`, and verify
-  the HTTP implementation against the Api. Delete the mock once every page uses the real endpoint.
-- The header shows a "Mock data" badge while mocks are active.
+- When an endpoint ships: generate types (`pnpm gen:api`), replace the model in `src/@types/models/`, verify the
+  HTTP implementation against the Api, delete its mock and remove it from `MOCKED_RESOURCES`.
+- The header badge lists the mocked resources while mocks are active ("Live" otherwise).
 
 ## API types and calls
 
@@ -78,9 +82,16 @@ src/
 
 ## Auth
 
-- Local/desktop mode: `useSessionStore().apiToken` is sent as `Authorization: Bearer` by axios and as
-  `accessTokenFactory` by SignalR. No login screen.
-- Server mode (later): same-origin cookie auth.
+- Every host (web, desktop) uses the same-origin session cookie (`timeops.auth`, HttpOnly, SameSite=Strict) set by
+  `/api/v1/auth/login` or `/setup`. axios and SignalR send it automatically; there is no bearer token. API:
+  `docs/api/auth.md`.
+- App pages live under the pathless layout `routes/_app.tsx`; its `beforeLoad` sends the user to `/setup` while no
+  user exists, and to `/login?redirect=<href>` without a session. `/login` and `/setup` render outside the shell.
+- After login, navigate only through `safeRedirect` (`src/lib/redirect.ts`): relative paths only, no open redirect.
+- A 401 from any non-auth request (session expired) clears the query cache and goes to `/login?redirect=...`
+  (`onUnauthorizedResponse` in `src/lib/api.ts`, wired in `main.tsx`); 401s never show an error toast.
+- Auth queries (`meQuery`, `setupStatusQuery` in `hooks/api/use-auth.ts`) never retry. Auth has no mock.
+- Hiding buttons by role is cosmetic; the Api enforces access.
 
 ## Checks
 

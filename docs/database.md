@@ -3,7 +3,8 @@
 Schema of the TimeOps database, shared by every host (CLI, desktop, Api) and both providers (SQLite, Postgres).
 Update this file with every new table, column or index. Conventions: `.claude/rules/database.md`.
 
-Scope of this version: **workspaces, credentials, servers** and **provisioning** (clusters, runs, logs).
+Scope of this version: **workspaces, credentials, servers**, **provisioning** (clusters, runs, logs) and **users /
+roles** (ASP.NET Core Identity).
 
 ## Decisions
 
@@ -11,7 +12,8 @@ Scope of this version: **workspaces, credentials, servers** and **provisioning**
 |---|---|
 | Tenancy | **Workspace is the tenant and the only tenancy level** (no organization; an installation is one team). Adding organizations later would be additive (`workspaces.organization_id`) because no data row references an organization. |
 | Default workspace | Created on startup (after migrations) when the table is empty: `Default`, slug `default`. Idempotent; the unique slug protects concurrent starts. |
-| Users | Desktop and CLI have one local user and no `users` rows; audit columns hold the `System`/local actor. Server mode adds `users` + `workspace_members` (planned). |
+| Users | **ASP.NET Core Identity** tables (`users`, `roles`, `user_roles`, plus Identity's unused `user_claims`, `user_logins`, `user_tokens`, `role_claims`). Installation-level (no `workspace_id`). Every host requires login; the first user is created on the setup page. Roles are a fixed global list (`dev`, `admin`, `system admin`, `user`), seeded on startup. Per-workspace membership (`workspace_members`) is planned. |
+| Identity timestamps | `users.lockout_end` stays Identity's `DateTimeOffset?` (written as UTC, never queried or sorted): the one exception to "UTC `DateTime` everywhere". |
 | Secrets | Always through `ISecretProtector` (Encrypt/Decrypt with a scope = workspace id + purpose); today implemented with ASP.NET Data Protection. Ciphertext is versioned (`dp1:…`) so the algorithm can change without breaking stored rows. Only ciphertext is stored; secrets are never returned by the Api. |
 | Key ring | Stored in the database (`data_protection_keys`). **Known limitation:** keys sit next to the ciphertext, so a leaked database backup leaks the secrets. Revisit before production use of server mode (file store or `ProtectKeysWithCertificate`). Backups must include this table. |
 | Terminology | **Server** = the managed machine (`host` = its address). **Step** (one idempotent action) → **Profile** (steps for one machine, e.g. `k3s-server`) → **Playbook** (profiles across machines in order, e.g. `k3s-cluster`). **Plan** = dry-run only. |
@@ -44,6 +46,8 @@ erDiagram
     provision_run_servers ||--o{ provision_run_steps : "step results"
     provision_runs ||--o{ provision_run_logs : "log chunks"
     provision_run_steps |o--o{ provision_run_logs : "output of"
+    users ||--o{ user_roles : has
+    roles ||--o{ user_roles : "granted by"
     workspaces ||--o{ workspace_members : "has (planned)"
     users ||--o{ workspace_members : "member of (planned)"
 
@@ -198,8 +202,26 @@ erDiagram
 
     users {
         uuid id PK
-        string email UK
-        string display_name
+        string user_name "= email"
+        string normalized_user_name UK
+        string email
+        string normalized_email UK
+        string password_hash "nullable"
+        string security_stamp
+        int access_failed_count
+        datetime lockout_end "nullable"
+        datetime created_at
+    }
+
+    roles {
+        uuid id PK
+        string name
+        string normalized_name UK
+    }
+
+    user_roles {
+        uuid user_id PK
+        uuid role_id PK
     }
 
     workspace_members {
@@ -405,16 +427,48 @@ Installation-level key ring of ASP.NET Data Protection (`PersistKeysToDbContext`
 `id` (int identity PK), `friendly_name` (string(200), nullable), `xml` (string(16000), nullable; length
 configured on the framework entity). See the **Key ring** decision.
 
-### Planned (server mode): `users`, `workspace_members`
+### `users`
 
-`users` (`id`, `email` unique, `display_name`, audit) and `workspace_members` (PK `(workspace_id, user_id)`,
-`role` = `owner | admin | member`, `joined_at`). Not created until server mode exists.
+ASP.NET Core Identity users (`User : IdentityUser<Guid>`), installation-level, accessed only through `UserManager`.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK, `Guid.CreateVersion7()` |
+| `user_name`, `email` | string(256) | yes* | Both hold the email (trimmed); *always set by TimeOps |
+| `normalized_user_name`, `normalized_email` | string(256) | yes* | Upper-case lookups (case-insensitive login) |
+| `email_confirmed` | bool | no | Unused (no email flow) |
+| `password_hash` | string(512) | yes | Identity v3 hash |
+| `security_stamp` | string(64) | yes | Changes on password/role changes; cookies are revalidated against it every 5 minutes |
+| `concurrency_stamp` | string(64) | yes | Identity's optimistic concurrency token |
+| `phone_number` | string(32) | yes | Unused |
+| `phone_number_confirmed`, `two_factor_enabled` | bool | no | Unused |
+| `lockout_end` | datetimeoffset | yes | Locked out until (5 failures → 5 minutes) |
+| `lockout_enabled` | bool | no | True for every user |
+| `access_failed_count` | int | no | Reset on successful login |
+| `created_at` | datetime | no | |
+
+### `roles`, `user_roles`
+
+`roles` (`id`, `name` string(64), `normalized_name` string(64) unique, `concurrency_stamp` string(64)) holds the fixed
+list seeded on startup. `user_roles` (PK `(user_id, role_id)`, FKs to both, cascade delete) gives a user many roles.
+Identity's `user_claims`, `user_logins`, `user_tokens`, `role_claims` exist with bounded columns (256, token values
+512) but are unused.
+
+### Planned: `workspace_members`
+
+PK `(workspace_id, user_id)`, `role` = `owner | admin | member`, `joined_at`. Added when per-workspace access is
+needed; global roles stay as they are.
 
 ## Indexes
 
 | Table | Index | Serves |
 |---|---|---|
 | `workspaces` | unique `slug` | Lookup by slug; default-workspace seed |
+| `users` | unique `normalized_user_name` | Login lookup (`FindByNameAsync`) |
+| `users` | `normalized_email` (unique enforced by Identity `RequireUniqueEmail`) | Login by email (`FindByEmailAsync`); "any user exists" for setup |
+| `roles` | unique `normalized_name` | Role lookup; seeding |
+| `user_roles` | `role_id` | FK index; users of a role |
+| `user_claims`, `user_logins`, `user_tokens`, `role_claims` | FK indexes (Identity) | Identity internals |
 | `credentials` | unique `(workspace_id, name)` | Name uniqueness; list by workspace |
 | `credentials` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `servers` |
 | `servers` | unique `(workspace_id, name)` | Name uniqueness; list by workspace |

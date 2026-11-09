@@ -6,15 +6,18 @@ import { Toaster, toast } from "sonner"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 
+import { isUnauthorized, onUnauthorizedResponse } from "@/lib/api"
 import { getErrorMessage } from "@/lib/api-response"
 import { createAppRouter } from "@/router"
+import { AUTH_BASE_URL } from "@/services/api/auth-service"
 import "@/index.css"
 
 const queryClient = new QueryClient({
   mutationCache: new MutationCache({
     onError: (error, _variables, _context, mutation) => {
       const meta = mutation.options.meta as { skipErrorToast?: boolean } | undefined
-      if (!meta?.skipErrorToast) toast.error(getErrorMessage(error))
+      // A 401 is handled by the redirect to /login (onUnauthorizedResponse), not by a toast.
+      if (!meta?.skipErrorToast && !isUnauthorized(error)) toast.error(getErrorMessage(error))
     },
   }),
   defaultOptions: {
@@ -23,6 +26,14 @@ const queryClient = new QueryClient({
 })
 
 const router = createAppRouter(queryClient)
+
+// Session expired while a page was open: drop cached data and sign in again, then come back here.
+onUnauthorizedResponse(AUTH_BASE_URL, () => {
+  const { pathname, href } = router.state.location
+  if (pathname === "/login" || pathname === "/setup") return
+  queryClient.clear()
+  void router.navigate({ to: "/login", search: { redirect: href } })
+})
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

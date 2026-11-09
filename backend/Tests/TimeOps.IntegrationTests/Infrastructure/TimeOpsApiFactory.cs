@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -6,7 +7,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using TimeOps.Api;
 using TimeOps.Api.Configs;
+using TimeOps.Api.Endpoints;
+using TimeOps.Contracts.Auth;
 using TimeOps.Infra.Contexts;
 
 namespace TimeOps.IntegrationTests.Infrastructure;
@@ -42,7 +46,16 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
         .AddJsonFile(LocalSettingsFile, optional: true)
         .Build();
 
+    /// <summary>The factory's first user (system admin), created by <see cref="CreateSignedInClientAsync"/>.</summary>
+    public const string AdminEmail = "admin@timeops.test";
+    public const string AdminPassword = "Test-Passw0rd!";
+    private const string SetupRoute = ApiRoutes.Prefix + AuthEndpoints.Group + AuthEndpoints.Setup;
+    private const string CookieHeader = "Cookie";
+    private const string SetCookieHeader = "Set-Cookie";
+
     private readonly Action<IServiceCollection>? _replaceServices;
+    private readonly SemaphoreSlim _signInLock = new(1, 1);
+    private string? _authCookie;
 
     private readonly string _provider =
         (Environment.GetEnvironmentVariable(ProviderVariable) ?? Settings[ProviderKey] ?? DatabaseConfig.Sqlite)
@@ -68,6 +81,38 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
     public static TimeOpsApiFactory WithServices(Action<IServiceCollection> replaceServices) => new(replaceServices);
 
     public string Provider => _provider;
+
+    /// <summary>
+    /// A client signed in as the factory's system admin. The first call completes first-run setup (this factory's
+    /// database starts without users); every call returns a new client carrying that session cookie. Tests about setup
+    /// itself must use a factory of their own and never call this.
+    /// </summary>
+    public async Task<HttpClient> CreateSignedInClientAsync()
+    {
+        await _signInLock.WaitAsync();
+        try
+        {
+            _authCookie ??= await CompleteSetupAsync();
+        }
+        finally
+        {
+            _signInLock.Release();
+        }
+
+        // HandleCookies = false: the session cookie is sent as a fixed header instead of a per-client cookie jar.
+        var client = CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        client.DefaultRequestHeaders.Add(CookieHeader, _authCookie);
+        return client;
+    }
+
+    private async Task<string> CompleteSetupAsync()
+    {
+        var response = await CreateClient().PostAsJsonAsync(SetupRoute, new SetupRequest(AdminEmail, AdminPassword));
+        response.EnsureSuccessStatusCode();
+        var setCookie = response.Headers.GetValues(SetCookieHeader)
+            .Single(c => c.StartsWith(AuthConfig.CookieName + "=", StringComparison.Ordinal));
+        return setCookie.Split(';')[0]; // "name=value" without attributes
+    }
 
     /// <summary>Override in a feature factory to swap external ports for fakes (e.g. IRemoteShell). Runs after the
     /// Api's own registrations, so <c>services.Replace(...)</c> wins.</summary>

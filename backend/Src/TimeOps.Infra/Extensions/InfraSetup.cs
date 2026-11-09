@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using TimeOps.Application;
 using TimeOps.Application.Services;
 using TimeOps.EfCore.Extensions.Repos;
@@ -52,6 +53,8 @@ public static class InfraSetup
     /// </summary>
     public static IServiceCollection AddTimeOpsServices(this IServiceCollection services)
     {
+        services.TryAddSingleton(TimeProvider.System);
+
         services.Scan(scan => scan
             .FromAssemblies(typeof(InfraSetup).Assembly, typeof(ApplicationSetup).Assembly)
             .AddClasses(classes => classes.Where(type =>
@@ -64,7 +67,7 @@ public static class InfraSetup
         return services;
     }
 
-    /// <summary>Startup: apply migrations, tune SQLite, create the default workspace.</summary>
+    /// <summary>Startup: apply migrations, tune SQLite, create the default workspace and the fixed roles.</summary>
     public static async Task InitializeTimeOpsDatabaseAsync(this IServiceProvider services, CancellationToken ct = default)
     {
         await using var scope = services.CreateAsyncScope();
@@ -79,5 +82,6 @@ public static class InfraSetup
         }
 
         await scope.ServiceProvider.GetRequiredService<IWorkspaceBootstrapService>().EnsureDefaultWorkspaceAsync(ct);
+        await scope.ServiceProvider.GetRequiredService<IRoleBootstrapService>().EnsureRolesAsync(ct);
     }
 }

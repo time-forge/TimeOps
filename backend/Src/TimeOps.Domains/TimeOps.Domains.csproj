@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <!-- Identity base classes (IdentityUser/IdentityRole); not ASP.NET. AGENTS.md "Dependency rules". -->
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.Identity.Stores" />
+    </ItemGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\..\Core\TimeOps.EfCore.Extensions\TimeOps.EfCore.Extensions.csproj" />
     </ItemGroup>

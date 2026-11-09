@@ -3,11 +3,12 @@ import { Search } from "lucide-react"
 
 import { ContextSwitcher } from "@/components/layout/context-switcher"
 import { NamespaceSelect } from "@/components/layout/namespace-select"
+import { UserMenu } from "@/components/layout/user-menu"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { useClusterContext } from "@/hooks/use-cluster-context"
-import { useMocks } from "@/lib/env"
+import { MOCKED_RESOURCES, useMocks } from "@/lib/env"
 import { useUiStore } from "@/store/ui"
 
 export function AppHeader() {
@@ -40,6 +41,7 @@ export function AppHeader() {
 
       <div className="ml-auto flex items-center gap-2 md:ml-0">
         <DataSourceBadge />
+        <UserMenu />
       </div>
     </header>
   )
@@ -49,7 +51,7 @@ export function AppHeader() {
 function DataSourceBadge() {
   return useMocks ? (
     <span className="flex items-center gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-2 py-1 font-mono text-[11px] text-warning">
-      <span className="size-1.5 rounded-full bg-warning" /> Mock data
+      <span className="size-1.5 rounded-full bg-warning" /> Mock: {MOCKED_RESOURCES.join(", ")}
     </span>
   ) : (
     <span className="flex items-center gap-1.5 rounded-md border border-success/30 bg-success/10 px-2 py-1 font-mono text-[11px] text-success">

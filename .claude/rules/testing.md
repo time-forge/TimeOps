@@ -27,6 +27,10 @@ paths:
   (`[CollectionDefinition] … ICollectionFixture<XxxApiFactory>`): tests inside a collection run sequentially and
   share the host; different collections still run in parallel, each with its own database. Never disable
   parallelization for the whole assembly.
+- **Signed in by default:** the Api requires a session. Feature tests get a client with
+  `await api.CreateSignedInClientAsync()` (the first call completes first-run setup as `TimeOpsApiFactory.AdminEmail`;
+  `TestWorkspace.CreateAsync` uses it). Tests of setup itself ("no user exists yet") use a factory of their own and
+  never call the helper. Anonymous behaviour is tested with a plain `api.CreateClient()`.
 - **Known global state** (e.g. "delete the last workspace") needs a factory of its own:
   `await using var api = new TimeOpsApiFactory();`.
 - **Fakes for external systems:** a feature factory overrides `ConfigureTestServices` (runs after the Api's

@@ -52,7 +52,8 @@ Contracts ◀── Cli, Api
 ```
 
 - Dependencies point downward only. Hosts (`Cli`, `Api`) are thin: they parse input, call services, render output.
-- **`TimeOps.Domains` references only `Core/TimeOps.EfCore.Extensions`** (EF Core through it is accepted): never
+- **`TimeOps.Domains` references only `Core/TimeOps.EfCore.Extensions` and `Microsoft.Extensions.Identity.Stores`**
+  (EF Core through it is accepted; Identity.Stores holds `IdentityUser`/`IdentityRole` and is not ASP.NET): never
   ASP.NET, Application, Contracts or Infra.
 - **`TimeOps.Provisioning` references no other TimeOps project and no EF, ASP.NET or Wolverine.** Allowed:
   SSH.NET, YamlDotNet, `Microsoft.Extensions.*.Abstractions`. See `.claude/rules/provisioning.md`.
@@ -90,7 +91,9 @@ Contracts ◀── Cli, Api
 ## Domain conventions
 
 - Entities derive from `AggregateRoot`: private setters, a validating constructor, a private parameterless
-  constructor for EF, explicit `Update(...)` methods.
+  constructor for EF, explicit `Update(...)` methods. Exception: `User`/`Role` derive from Identity's
+  `IdentityUser<Guid>`/`IdentityRole<Guid>` (single inheritance); they are installation-level (no workspace) and
+  accessed through `UserManager`/`RoleManager` (+ `IUserRepository` for queries they lack).
 - IDs: `Guid.CreateVersion7()`. Timestamps: UTC `DateTime` (`...At`).
 - **No magic strings**: literals only in constant declarations (or the catalog that owns them); everything else
   references the constant. Domain constants are `public const string` next to their type.
@@ -114,6 +117,7 @@ Contracts ◀── Cli, Api
 | Runs/jobs | DB is the source of truth; runs have an owner + lease | Two CLI processes or a restart never corrupt state |
 | Scope | k3s single node first; multi-node, HA, k8s later (`docs/roadmap.md` 5.7) | Model has N nodes from the start |
 | Frontend | React in `frontend/`, shadcn on **Base UI** (no Radix), types from OpenAPI (openapi-typescript), English only, served by the Api | One container / desktop app for the platform |
+| Auth | **ASP.NET Core Identity**, same-origin cookie, login required on every host; first run shows a setup page that creates the first `system admin`; fixed global roles (`dev`, `admin`, `system admin`, `user`) | One login model for web and desktop; no external auth server |
 | Order | Engine + Api + React first, then desktop packaging; CLI later | UI product first; desktop reuses Api + React |
 
 Details: `.claude/rules/database.md`, `.claude/rules/jobs.md`, `.claude/rules/provisioning.md`.
