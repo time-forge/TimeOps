@@ -19,10 +19,12 @@ It ships as two hosts over the same backend layers:
 
 | Phase | Scope | Sections |
 |---|---|---|
-| **1. Provisioning core + CLI** (first) | `TimeOps.Provisioning` engine, `timeops` CLI, k3s single-node cluster | 5 |
-| 2. Platform API | GitHub, build, push, deploy, provisioning from the API; SQLite or Postgres | 1–4, 5 |
-| 3. React UI | `frontend/`, generated API client, realtime logs | 0.3 |
-| Later | k3s agents (multi-node), k3s HA, k8s (kubeadm) | 5.7 |
+| **1. Engine + Api + React** (first) | `TimeOps.Provisioning` engine, Api (provisioning endpoints, runs as jobs, SignalR, OpenAPI), React UI for servers/clusters/run logs; k3s single-node cluster | 0.3, 5 |
+| 2. Desktop app | Package Api + React as a desktop app (local mode, SQLite) | 0.2 |
+| 3. Platform features | GitHub, build, push, deploy; server mode with login; SQLite or Postgres | 1–4 |
+| Later | `timeops` CLI; k3s agents (multi-node), k3s HA, k8s (kubeadm) | 5.4, 5.7 |
+
+Database: SQLite first for every host (desktop, CLI, Api); the Api switches to Postgres by configuration.
 
 ---
 
@@ -127,11 +129,14 @@ Each adapter group in `TimeOps.Infra` exposes an `AddTimeOpsXxx()` extension met
 - **Database:** the host chooses the provider. The CLI always uses SQLite; the Api reads `Database:Provider = sqlite | postgres` (SQLite by default). Timestamps are UTC `DateTime`. Rules: [.claude/rules/database.md](../.claude/rules/database.md).
 - **Jobs and runs:** the table is the source of truth. Runs carry an owner and a lease so a restart (or a second CLI process) never marks a live run as interrupted. The Api uses `BackgroundService` + in-memory `Channel<T>`; the CLI runs in-process. Rules: [.claude/rules/jobs.md](../.claude/rules/jobs.md).
 
-### 0.3 Frontend (phase 3)
+### 0.3 Frontend
 
-- React + Vite + TypeScript in `frontend/`. In development, Vite proxies `/api` and `/hubs` (SignalR) to the Api; in production the build is copied into the Api's `wwwroot`, so the platform ships as one container.
-- The TypeScript client is **generated from the Api's OpenAPI document**; CI fails when the generated client is out of date.
-- Same-origin cookie auth (HttpOnly, SameSite) + antiforgery, with a local admin account. No external auth server.
+- Scaffolded in `frontend/`: Vite 8, TypeScript 6, React 19, pnpm 10, TanStack Router + Query, axios, SignalR,
+  shadcn/ui on **Base UI** (no Radix), Tailwind v4, react-hook-form + zod, zustand, xterm.js. English only.
+  Conventions: [.claude/rules/frontend.md](../.claude/rules/frontend.md).
+- In development, Vite proxies `/api` and `/hubs` (SignalR) to the Api; in production the build is copied into the Api's `wwwroot`, so the platform ships as one container (and one desktop app).
+- API **types are generated from the Api's OpenAPI document** with openapi-typescript; services and hooks are written by hand (NetClaw pattern). CI fails when the generated types are out of date.
+- Auth: local/desktop mode uses a per-launch token from the desktop shell; server mode (later) uses same-origin cookie auth + antiforgery with a local admin account. No external auth server.
 - The UI talks only to the Api. The CLI and the UI never call each other.
 
 ---
@@ -349,7 +354,7 @@ Push each log line to the UI via SignalR to watch the build in realtime.
 
 ---
 
-## 5. Server provisioning: core engine + CLI (phase 1)
+## 5. Server provisioning: core engine (phase 1)
 
 ### 5.1 What it is
 
@@ -381,8 +386,8 @@ Ansible does. Ideas taken from Ansible:
 The engine lives in **`TimeOps.Provisioning`**, a project with no database, ASP.NET or Wolverine reference. It
 is used by:
 
-- **The CLI** (phase 1): offline, from the user's laptop.
-- **The platform** (phase 2): provisioning remote machines from the API/UI, wrapped in a job.
+- **The platform** (phase 1): provisioning from the API/React UI, wrapped in a job; packaged as a desktop app in phase 2.
+- **The CLI** (later): offline, from the user's terminal.
 
 Hosts plug in through interfaces that the engine defines:
 
@@ -458,7 +463,9 @@ spec:
 The file is the desired state; the database holds the observed state and history (servers, facts, pinned host
 keys, runs and step results), like Terraform's state.
 
-### 5.4 CLI
+### 5.4 CLI (later)
+
+The platform (Api + React) comes first; the CLI below is the same feature from a terminal.
 
 ```bash
 timeops cluster apply -f cluster.yaml --check   # dry-run: what would change
@@ -515,9 +522,10 @@ The model supports N nodes from the start; phase 1 only accepts one `server` nod
 - [ ] Step engine: check → apply → verify, outputs, sensitive masking, `verifyConnectivity`, dry-run
 - [ ] Domain + EF model for servers, clusters, runs (SQLite migrations; Postgres migrations kept in sync)
 - [ ] Handlers: `AddServer`, `ApplyCluster`, `GetRun`, run leases and per-cluster lock
-- [ ] CLI: `cluster apply/kubeconfig`, `server add/list/facts`, `run list/show`, terminal reporter
+- [ ] Api: provisioning endpoints, runs as jobs, SignalR `/hubs/runs`, OpenAPI document, local mode (127.0.0.1, per-launch token, `Host`/`Origin` check)
+- [ ] React: servers, clusters, Apply, realtime run log (xterm.js)
 - [ ] Profiles: `base` (packages, ufw, ssh hardening), `k3s-server`
-- [ ] E2E test on a real VM (Multipass/Lima); single-file release builds
+- [ ] E2E test on a real VM (Multipass/Lima)
 
 ---
 
@@ -645,26 +653,28 @@ Packages are added only when the code that needs them is written. Versions are p
 
 ## 8. Suggested implementation order
 
-**Phase 1 – provisioning core + CLI**
+**Phase 1 – engine + Api + React**
 
-1. **Scaffold**: `backend/` solution with project references only, `frontend/` and `deploy/` placeholders.
+1. **Scaffold** (done): `backend/` solution with project references only; `frontend/` with the full stack; `deploy/` placeholder.
 2. **Engine**: profile model, YAML parser, `IRemoteShell` on SSH.NET, step engine, facts.
 3. **Persistence**: domain + EF model, SQLite and Postgres migrations, run leases.
-4. **CLI**: `cluster apply`, `server add`, `run show`, terminal reporter.
-5. **Profiles**: `base`, `k3s-server`; E2E on a VM; release builds and `install.sh`.
+4. **Api host**: SQLite default + Postgres switch, provisioning endpoints, runs as jobs, SignalR logs, OpenAPI, local mode.
+5. **React**: generated types, servers/clusters pages, Apply, realtime run log.
+6. **Profiles**: `base`, `k3s-server`; E2E on a VM.
 
-**Phase 2 – platform API**
+**Phase 2 – desktop app**: package Api + React (local mode, SQLite), installers, signing, auto-update.
 
-6. **Api host**: provider switch, Data Protection, provisioning from the API as a job, SignalR logs, OpenAPI.
+**Phase 3 – platform features**
+
 7. **Git auth + clone**: PAT first (easiest to test), then manually entered GitHub App, finally the Manifest flow and webhooks.
 8. **Build in Docker mode**: `docker buildx build --load`, able to run the image locally.
 9. **Push to registry**: `docker login`, `--push`, registry cache, tag by SHA or version.
 10. **BuildKit in k3s**: rootless buildkitd, `BuildKitImageBuilder`.
 11. **Docker deploy target**: docker compose / Docker.DotNet, on the local host or provisioned servers.
 12. **Kubernetes deploy target**: KubernetesClient, rollout, rollback.
-13. **Security**: UI login, minimal RBAC, NetworkPolicy for buildkitd, workspace cleanup.
+13. **Security**: server-mode login, minimal RBAC, NetworkPolicy for buildkitd, workspace cleanup.
 
-**Phase 3 – React UI** in `frontend/`. **Later** – k3s multi-node, HA, k8s (section 5.7).
+**Later** – `timeops` CLI (section 5.4); k3s multi-node, HA, k8s (section 5.7).
 
 ---
 

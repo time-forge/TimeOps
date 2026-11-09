@@ -11,10 +11,10 @@ with the user may be in any language.
 TimeOps is a **self-hosted build, deploy & provisioning platform** (C# / .NET 10, React later). It ships as two
 hosts over the same backend layers:
 
-- **`timeops` CLI** (phase 1, current): provisions servers over SSH, Ansible-style (agentless configuration
-  management: k3s, firewall, SSH hardening). Runs locally, SQLite only.
-- **TimeOps platform** (phase 2+): ASP.NET Core API + React UI. GitHub → BuildKit build → registry push → deploy
-  to Docker or k3s/k8s, plus provisioning remote machines.
+- **TimeOps platform** (phase 1, current): ASP.NET Core API + React UI, later packaged as a desktop app.
+  Provisions servers over SSH, Ansible-style (agentless configuration management: k3s, firewall, SSH hardening);
+  later GitHub → BuildKit build → registry push → deploy to Docker or k3s/k8s.
+- **`timeops` CLI** (later): the same provisioning from a terminal. Runs locally, SQLite only.
 
 Status: scaffold only. Conventions are modelled on the sibling project `/Users/dev/project-repos/Time` (its
 `CLAUDE.md` documents them). When a pattern is missing here, look at Time, then apply the differences in
@@ -35,7 +35,7 @@ backend/                          .NET solution (TimeOps.slnx, global.json, Dire
   Src/TimeOps.Cli                 host: `timeops` binary
   Src/TimeOps.Api                 host: minimal API, SignalR, workers (phase 2)
   Tests/                          integration tests, provisioning E2E
-frontend/                         React (Vite + TypeScript), phase 3; empty for now
+frontend/                         React UI (Vite, TS, TanStack, shadcn on Base UI); see .claude/rules/frontend.md
 deploy/                           Dockerfile, compose, install.sh, k8s (later)
 docs/                             roadmap.md
 ```
@@ -95,9 +95,9 @@ Contracts ◀── Cli, Api
 | Topic | Decision | Why |
 |---|---|---|
 | .NET | **.NET 10 LTS**, SDK 10.0.403 pinned in `backend/global.json` | LTS until Nov 2028; .NET 11 (STS) adds no support time |
-| Hosts | CLI first, Api later, over the same Application/Infra | One codebase, two products |
+| Hosts | Api (+ React, + desktop shell) and CLI over the same Application/Infra | One codebase, several products |
 | Engine | Separate project `TimeOps.Provisioning`, no DB | Compiler-enforced boundary; reusable by any host |
-| Database | Host chooses: **CLI = SQLite only**; Api = `Database:Provider = sqlite \| postgres` | CLI is personal; platform may need Postgres |
+| Database | **SQLite first** for every host. CLI and desktop: SQLite only; Api: `Database:Provider = sqlite \| postgres` (default sqlite) | Local tools need zero setup; a shared platform may need Postgres |
 | Date/time | **UTC `DateTime` everywhere**, no `DateTimeOffset` | Both providers compare and sort it natively |
 | Use cases | Plain handler classes, no mediator in Application | CLI must call them without Wolverine |
 | Profiles | **YAML**, strict parsing, steps `check` → `run`/`upload` → re-check | Familiar to Ansible users; data, not C# |
@@ -105,7 +105,8 @@ Contracts ◀── Cli, Api
 | SSH keys | CLI stores only the key **path**; platform encrypts keys (Data Protection) | No secret next to its own key ring |
 | Runs/jobs | DB is the source of truth; runs have an owner + lease | Two CLI processes or a restart never corrupt state |
 | Scope | k3s single node first; multi-node, HA, k8s later (`docs/roadmap.md` 5.7) | Model has N nodes from the start |
-| Frontend | React (Vite + TS) in `frontend/`, generated API client, served by the Api | One container for the platform |
+| Frontend | React in `frontend/`, shadcn on **Base UI** (no Radix), types from OpenAPI (openapi-typescript), English only, served by the Api | One container / desktop app for the platform |
+| Order | Engine + Api + React first, then desktop packaging; CLI later | UI product first; desktop reuses Api + React |
 
 Details: `.claude/rules/database.md`, `.claude/rules/jobs.md`, `.claude/rules/provisioning.md`.
 
@@ -116,6 +117,12 @@ cd backend
 dotnet build TimeOps.slnx
 dotnet run --project Src/TimeOps.Cli -- --help
 dotnet test TimeOps.slnx                      # once test projects exist
+```
+
+```bash
+cd frontend
+pnpm install && pnpm dev                      # pnpm 10.34.9 (packageManager); Vite proxies /api and /hubs
+pnpm lint && pnpm typecheck && pnpm build
 ```
 
 Migrations must be added for **both** providers (see `.claude/rules/database.md`).
