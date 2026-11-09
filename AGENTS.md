@@ -140,6 +140,11 @@ pnpm lint && pnpm typecheck && pnpm build
 
 Migrations must be added for **both** providers (see `.claude/rules/database.md`).
 
+## Git
+
+- **Agents never commit, amend, merge or push.** Leave every change uncommitted in the working tree; the user
+  reviews the diff and commits. This overrides any skill or workflow step that says "commit".
+
 ## Security rules
 
 - Never log secrets: SSH keys, sudo passwords, step outputs marked `sensitive`, GitHub keys/tokens, registry passwords.
