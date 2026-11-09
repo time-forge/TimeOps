@@ -44,10 +44,18 @@ Design: `docs/roadmap.md` section 5.
 
 ## SSH
 
+- `ISshConnector.ConnectAsync(target, expectedFingerprint, …)`: with a fingerprint, any other host key is refused
+  during the handshake (`SshFailure.HostKeyMismatch`); without one (test connection only) the key is reported for
+  the user to trust. Fingerprints are OpenSSH `SHA256:<base64>`.
+- Read-only scripts (facts, metrics) are engine constants sent base64-encoded to `sh`, whatever the login shell.
+
 - Pin host keys on first connect (fingerprint confirmed by the user); refuse when it changes.
 - The CLI reads keys from the path in `cluster.yaml` / `CredentialRef`; it never copies key material into the DB.
 
 ## Tests
 
-- Engine unit tests use a fake `IRemoteShell`; no network, no DB.
+- Engine unit tests (`Tests/TimeOps.Provisioning.Tests`) use fixtures and fake shells; no network, no DB. Test SSH
+  keys under `Fixtures/Keys/` are throwaway keys generated for the tests.
+- Integration tests replace `ISshConnector` with `FakeSshConnector` (`ServerApiFactory`); a manual check runs
+  against `lscr.io/linuxserver/openssh-server` in Docker.
 - E2E tests run built-in profiles against a real VM (Multipass/Lima), never against a developer's servers.

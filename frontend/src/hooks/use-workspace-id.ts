@@ -1,0 +1,18 @@
+import { useQuery } from "@tanstack/react-query"
+
+import { workspaceService } from "@/services/api/workspace-service"
+
+const DEFAULT_WORKSPACE_SLUG = "default"
+
+/**
+ * The workspace the pages work in. TODO: workspace switcher; until then the "default" workspace (created on the
+ * Api's first start), or the first one when it was renamed. Undefined while loading.
+ */
+export function useWorkspaceId(): string | undefined {
+  const { data } = useQuery({
+    queryKey: ["UseGetWorkspaceList"],
+    queryFn: workspaceService.getList,
+    staleTime: Infinity,
+  })
+  return (data?.find((w) => w.slug === DEFAULT_WORKSPACE_SLUG) ?? data?.[0])?.id
+}

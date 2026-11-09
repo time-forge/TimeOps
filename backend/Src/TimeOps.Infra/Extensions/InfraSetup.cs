@@ -3,10 +3,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TimeOps.Application;
+using TimeOps.Application.Abstractions;
 using TimeOps.Application.Services;
 using TimeOps.EfCore.Extensions.Repos;
 using TimeOps.EfCore.Extensions.Repos.Abstractions;
 using TimeOps.Infra.Contexts;
+using TimeOps.Infra.Security;
+using TimeOps.Infra.Services.Servers;
+using TimeOps.Provisioning;
 
 namespace TimeOps.Infra.Extensions;
 
@@ -43,6 +47,8 @@ public static class InfraSetup
         services.AddDataProtection()
             .SetApplicationName(DataProtectionApplicationName)
             .PersistKeysToDbContext<AppDbContext>();
+        // The only user of Data Protection for secrets (.claude/rules/backend.md "Secrets").
+        services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
 
         return services;
     }
@@ -54,6 +60,8 @@ public static class InfraSetup
     public static IServiceCollection AddTimeOpsServices(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
+        services.AddTimeOpsProvisioning();
+        services.AddScoped<ServerSsh>();
 
         services.Scan(scan => scan
             .FromAssemblies(typeof(InfraSetup).Assembly, typeof(ApplicationSetup).Assembly)

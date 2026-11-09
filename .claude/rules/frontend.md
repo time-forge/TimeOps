@@ -52,7 +52,7 @@ src/
 ## Mock data (until the Api exists)
 
 - `VITE_USE_MOCKS=true` (`.env.development`) makes the services of resources **the Api does not serve yet**
-  (`MOCKED_RESOURCES` in `src/lib/env.ts`: servers, clusters, runs, kube) use their mock in `src/mocks/services/`.
+  (`MOCKED_RESOURCES` in `src/lib/env.ts`: clusters, runs, kube) use their mock in `src/mocks/services/`.
   `useMocks` is false in production builds regardless of the variable.
 - **Auth and every shipped endpoint are never mocked** (`authService` always calls the Api): the Api must run during
   frontend development (`dotnet run --project Src/TimeOps.Api`, SQLite, zero setup). A "no login" mode, if ever
@@ -70,6 +70,9 @@ src/
 - Services unwrap the `{ success, traceId, data }` envelope with `unwrapApiResponse`; errors are read with
   `getErrorMessage` (the global mutation error toast already uses it; opt out with `meta: { skipErrorToast: true }`).
 - Mutations invalidate the query keys they affect in `onSuccess`.
+- Risky actions go through `components/shared/confirm-dialog.tsx` (`ConfirmDialog`). Deleting a resource is
+  `destructive` with `confirmText` = the resource's name (type-to-confirm, GitHub-style); low-risk confirmations
+  leave `confirmText` unset.
 - URLs are always relative (`/api/...`, `/hubs/...`). The same build runs behind the Vite proxy, the Api and the
   desktop shell.
 

@@ -1,0 +1,40 @@
+using TimeOps.Domains.Entities;
+using TimeOps.EfCore.Extensions.Repos.Abstractions;
+
+namespace TimeOps.Domains.Repositories;
+
+/// <summary>A server to sample, across workspaces (only the monitoring worker lists these).</summary>
+public sealed record ServerRef(Guid WorkspaceId, Guid ServerId);
+
+public interface IServerRepository : IRepository<Server>
+{
+    /// <summary>Tracked; null when missing or in another workspace.</summary>
+    Task<Server?> FindAsync(Guid workspaceId, Guid serverId, CancellationToken ct);
+
+    Task<IReadOnlyList<Server>> ListAsync(Guid workspaceId, CancellationToken ct);
+
+    Task<bool> NameExistsAsync(Guid workspaceId, string name, Guid? exceptServerId, CancellationToken ct);
+
+    /// <summary>True when a server other than <paramref name="exceptServerId"/> uses the credential.</summary>
+    Task<bool> IsCredentialInUseAsync(Guid workspaceId, Guid credentialId, Guid? exceptServerId, CancellationToken ct);
+
+    /// <summary>
+    /// Every server of every workspace. The one cross-workspace query: the monitoring worker samples all of them,
+    /// then loads each through <see cref="FindAsync"/> with its workspace id.
+    /// </summary>
+    Task<IReadOnlyList<ServerRef>> ListMonitoringTargetsAsync(CancellationToken ct);
+
+    ValueTask AddSampleAsync(ServerMetricSample sample, CancellationToken ct);
+
+    /// <summary>
+    /// Saves, or returns false when the server changed (<see cref="Server.ConnectionVersion"/>) or was deleted since
+    /// it was loaded. For the monitoring worker, whose results are worthless once the connection changed.
+    /// </summary>
+    Task<bool> TrySaveChangesAsync(CancellationToken ct);
+
+    /// <summary>Samples since <paramref name="since"/>, oldest first.</summary>
+    Task<IReadOnlyList<ServerMetricSample>> ListSamplesAsync(Guid workspaceId, Guid serverId, DateTime since, CancellationToken ct);
+
+    /// <summary>Retention (worker, all workspaces): deletes samples older than <paramref name="cutoff"/>; returns the count.</summary>
+    Task<int> DeleteSamplesBeforeAsync(DateTime cutoff, CancellationToken ct);
+}

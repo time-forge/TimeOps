@@ -38,6 +38,7 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
     public const string ProviderKey = "Test:Database:Provider";
     public const string PostgresServerKey = "Test:Database:PostgresServer";
     private const string TestEnvironment = "Development";
+    private const string MonitoringEnabledKey = "Monitoring:Enabled";
 
     /// <summary>Read once; immutable (no static mutable configuration).</summary>
     private static readonly IConfiguration Settings = new ConfigurationBuilder()
@@ -124,6 +125,8 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment(TestEnvironment);
         builder.UseSetting(DatabaseConfig.ProviderKey, _provider);
+        // Tests drive monitoring explicitly (IServerMonitoringService); the background worker stays off.
+        builder.UseSetting(MonitoringEnabledKey, bool.FalseString);
         builder.UseSetting($"ConnectionStrings:{DatabaseConfig.ConnectionStringName}", ConnectionString());
         builder.ConfigureTestServices(services =>
         {

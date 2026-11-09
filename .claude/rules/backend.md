@@ -78,8 +78,9 @@ Rules:
 
 - **Tenant scoping lives in the repository:** every method that reads workspace data takes `workspaceId` first and
   filters by it, even when looking up by id (a server of another workspace is "not found"). Services never write
-  `Where(x => x.WorkspaceId == ...)`. `IWorkspaceRepository` is the one exception: the workspace is the tenant
-  root, so it takes the workspace id itself.
+  `Where(x => x.WorkspaceId == ...)`. Exceptions: `IWorkspaceRepository` (the tenant root takes its own id) and the
+  monitoring worker's `IServerRepository.ListMonitoringTargetsAsync` / `DeleteSamplesBeforeAsync` (all workspaces,
+  returning only ids or deleting by age; each server is then loaded with its workspace id).
 - **Services use named methods only.** They never call `Query()` / `QueryNoTracking()` or compose LINQ on an
   `IQueryable`, and never inject the generic `IRepository<T>`: a missing query becomes a new, named repository
   method. (Inherited members services may use: `AddAsync`, `Delete`, `SaveChangesAsync`.)

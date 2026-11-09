@@ -1,3 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <!-- Engine boundary (.claude/rules/provisioning.md): SSH.NET + Microsoft.Extensions.*.Abstractions only. -->
+    <ItemGroup>
+        <PackageReference Include="SSH.NET" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="TimeOps.Provisioning.Tests" />
+    </ItemGroup>
+
 </Project>

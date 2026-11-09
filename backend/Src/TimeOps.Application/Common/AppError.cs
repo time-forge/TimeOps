@@ -44,12 +44,16 @@ public sealed class AppError : Error
     /// <summary>Any other status (e.g. 502 when an upstream server fails). Prefer the named factories.</summary>
     public static AppError WithStatus(int statusCode, string code, string message) => new(statusCode, code, message);
 
+    /// <summary>An error with field details under its own code (e.g. an unreadable SSH key on <c>auth.privateKey</c>).</summary>
+    public static AppError WithDetails(int statusCode, string code, string message, IDictionary<string, string[]> details) =>
+        new(statusCode, code, message, details);
+
     /// <summary>400 <c>VALIDATION_FAILED</c> with field errors in <see cref="Details"/>.</summary>
     public static AppError Validation(ValidationResult validation)
     {
-        // camelCase keys, like every other JSON field of the Api ("Name" → "name").
+        // camelCase keys, like every other JSON field of the Api ("Name" → "name", "Auth.Password" → "auth.password").
         var details = validation.Errors
-            .GroupBy(failure => JsonNamingPolicy.CamelCase.ConvertName(failure.PropertyName))
+            .GroupBy(failure => string.Join('.', failure.PropertyName.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName)))
             .ToDictionary(group => group.Key, group => group.Select(failure => failure.ErrorMessage).ToArray());
 
         return new AppError(400, CommonErrors.Codes.ValidationFailed, CommonErrors.ValidationFailedMessage, details);

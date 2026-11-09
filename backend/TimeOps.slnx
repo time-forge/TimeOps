@@ -15,5 +15,6 @@
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/TimeOps.IntegrationTests/TimeOps.IntegrationTests.csproj" />
+    <Project Path="Tests/TimeOps.Provisioning.Tests/TimeOps.Provisioning.Tests.csproj" />
   </Folder>
 </Solution>

@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useGetClusterList } from "@/hooks/api/use-cluster"
 import { useGetRunList } from "@/hooks/api/use-run"
 import { useGetServerList } from "@/hooks/api/use-server"
+import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { formatAgo } from "@/lib/format"
 
 export const Route = createFileRoute("/_app/")({
@@ -14,7 +15,8 @@ export const Route = createFileRoute("/_app/")({
 })
 
 function OverviewPage() {
-  const servers = useGetServerList()
+  const workspaceId = useWorkspaceId()
+  const servers = useGetServerList(workspaceId)
   const clusters = useGetClusterList()
   const runs = useGetRunList()
 
@@ -32,7 +34,7 @@ function OverviewPage() {
         <Stat
           label="Servers"
           value={servers.data?.length}
-          hint={`${servers.data?.filter((s) => s.status === "healthy").length ?? 0} healthy`}
+          hint={`${servers.data?.filter((s) => s.status === "ready").length ?? 0} ready`}
         />
         <Stat
           label="Clusters"

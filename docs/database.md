@@ -38,7 +38,8 @@ erDiagram
     workspaces ||--o{ servers : owns
     workspaces ||--o{ clusters : owns
     workspaces ||--o{ provision_runs : owns
-    credentials |o--o{ servers : "authenticates (null = one-time)"
+    credentials ||--o{ servers : authenticates
+    servers ||--o{ server_metric_samples : "metrics history"
     clusters ||--o{ cluster_nodes : has
     servers ||--o| cluster_nodes : "member of (max one cluster)"
     clusters |o--o{ provision_runs : "run history"
@@ -61,14 +62,11 @@ erDiagram
     credentials {
         uuid id PK
         uuid workspace_id FK
-        string name "UK per workspace"
-        string type "ssh_key | password"
-        string source "imported | generated"
-        string username "nullable"
+        string name "nullable; UK per workspace; null = private"
+        string type "password | ssh_key"
         string secret_ciphertext "encrypted JSON"
-        string public_key "nullable"
         string key_algorithm "nullable"
-        string fingerprint "nullable"
+        string key_fingerprint "nullable"
         datetime last_used_at "nullable"
     }
 
@@ -79,20 +77,34 @@ erDiagram
         string host
         int port
         string username
-        uuid credential_id FK "nullable"
-        string become_method "none | sudo | sudo_password"
-        bool become_uses_login_password
-        string become_secret_ciphertext "nullable"
-        string host_key_algorithm "nullable"
-        string host_key_fingerprint "nullable"
-        string host_key_public "nullable"
-        datetime host_key_trusted_at "nullable"
-        string status "unverified | ready | warning | unsupported | unreachable"
+        uuid credential_id FK
+        string host_key_algorithm
+        string host_key_fingerprint
+        datetime host_key_trusted_at
+        string status "unverified | ready | warning | unreachable"
         string status_reason "nullable"
         string facts_json "nullable"
-        string preflight_json "nullable"
         datetime facts_gathered_at "nullable"
+        string latest_metrics_json "nullable"
+        datetime latest_metrics_at "nullable"
         datetime last_connected_at "nullable"
+        uuid connection_version "concurrency token"
+    }
+
+    server_metric_samples {
+        uuid id PK
+        uuid workspace_id FK
+        uuid server_id FK
+        datetime sampled_at
+        double cpu_percent
+        double load1
+        double load5
+        double load15
+        bigint memory_used_bytes
+        bigint memory_total_bytes
+        bigint disk_used_bytes
+        bigint disk_total_bytes
+        bigint uptime_seconds
     }
 
     clusters {
@@ -256,24 +268,25 @@ enforce it); there are no unbounded columns, JSON and ciphertext included. Enums
 
 ### `credentials`
 
-Reusable SSH secrets. Created when the user ticks **Save as credential**, or by **Generate SSH key**.
+Login secrets for servers (password or SSH private key). Every server references one. A credential created from the
+Add server dialog without a name is **private** to that server; a named one can be reused in the workspace (picker
+UI later). **For now, deleting a server also deletes its credential when no other server uses it**, named or not
+(no credentials page exists yet to manage leftovers; revisit with the picker).
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
 | `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
-| `name` | string(200) | no | Unique per workspace |
-| `type` | string(20) | no | `ssh_key` \| `password` |
-| `source` | string(20) | no | `imported` \| `generated` |
-| `username` | string(100) | yes | Optional default user for `password` credentials |
-| `secret_ciphertext` | string(16000) | no | Ciphertext of `{ privateKey, passphrase? }` or `{ password }` |
-| `public_key` | string(4000) | yes | `ssh_key` only, OpenSSH format |
+| `name` | string(200) | yes | Unique per workspace when set; null = private |
+| `type` | string(20) | no | `password` \| `ssh_key` |
+| `secret_ciphertext` | string(16000) | no | `ISecretProtector` (`dp1:…`, scope = workspace + `credential`) of `{ password }` or `{ privateKey, passphrase }` |
 | `key_algorithm` | string(20) | yes | `ssh_key` only: `ed25519` \| `rsa` \| `ecdsa` |
-| `fingerprint` | string(100) | yes | `ssh_key` only, `SHA256:…`; shown instead of the secret |
+| `key_fingerprint` | string(100) | yes | `ssh_key` only, public key `SHA256:…`; shown instead of the secret |
 | `last_used_at` | datetime | yes | Updated on a successful connection |
+| audit columns | | | |
 
-Rotating replaces the secret (and key columns) for every server using it. Deleting one still used by a server is
-refused (`409 CREDENTIAL_IN_USE`, also `ON DELETE RESTRICT`).
+Planned: `source` (imported/generated), `public_key`, rotation audit. Deleting one still used by a server is refused
+(`ON DELETE RESTRICT`).
 
 ### `servers`
 
@@ -285,22 +298,28 @@ refused (`409 CREDENTIAL_IN_USE`, also `ON DELETE RESTRICT`).
 | `host` | string(255) | no | IP or DNS name |
 | `port` | int | no | Default 22 |
 | `username` | string(100) | no | SSH user |
-| `credential_id` | uuid | yes | Composite FK → `credentials`, `ON DELETE RESTRICT`. Null = credential used once, not saved; the next run asks for it |
-| `become_method` | string(20) | no | `none` (root) \| `sudo` (NOPASSWD) \| `sudo_password` |
-| `become_uses_login_password` | bool | no | Use the login password of a `password` credential for sudo |
-| `become_secret_ciphertext` | string(4000) | yes | Separate sudo password, only when saved |
-| `host_key_algorithm` | string(50) | yes | Set when the user trusts the key |
-| `host_key_fingerprint` | string(100) | yes | `SHA256:…`; a different key later is refused until re-trusted |
-| `host_key_public` | string(4000) | yes | |
-| `host_key_trusted_at` | datetime | yes | |
-| `status` | string(20) | no | `unverified` → `ready` \| `warning` \| `unsupported`; `unreachable` on connection failure |
+| `credential_id` | uuid | no | Composite FK → `credentials`, `ON DELETE RESTRICT` |
+| `host_key_algorithm` | string(50) | no | Pinned host key, e.g. `ssh-ed25519` |
+| `host_key_fingerprint` | string(100) | no | `SHA256:…`; any other key is refused until the user trusts it (edit) |
+| `host_key_trusted_at` | datetime | no | When the user confirmed the current key |
+| `status` | string(20) | no | `unverified` (saved, not sampled) → `ready` \| `warning` (other distribution, host key changed, unreadable metrics) \| `unreachable` |
 | `status_reason` | string(1000) | yes | |
-| `facts_json` | string(32000) | yes | OS, version, kernel, arch, CPU, memory, disk, installed k3s/Docker |
-| `preflight_json` | string(32000) | yes | `[{ key, status, message }]` |
-| `facts_gathered_at` | datetime | yes | |
+| `facts_json` | string(32000) | yes | `{ hostname, os, osId, osVersion, kernel, arch, cpuModel, cpuCores, memoryTotalBytes, diskTotalBytes, k3sVersion, dockerVersion, disks: [{ name, sizeBytes, kind, model, mountPoint, fsType, partitions: [{ name, sizeBytes, mountPoint, fsType }] }] }` (`osId` from `/etc/os-release`, decides supported/unsupported; values ≤ 200 chars, ≤ 32 disks/partitions) |
+| `facts_gathered_at` | datetime | yes | On create/update (test connection) |
+| `latest_metrics_json` | string(16000) | yes | Last sample's values incl. `filesystems: [{ mountPoint, device, fsType, totalBytes, usedBytes }]` (≤ 32), for the list without a join |
+| `latest_metrics_at` | datetime | yes | |
 | `last_connected_at` | datetime | yes | |
+| `connection_version` | uuid | no | Concurrency token, new value when host/port/user/credential/trusted key change: a monitoring sample taken against the previous connection is discarded |
+| audit columns | | | |
 
-Adding a server and gathering facts run synchronously in the request; they do not create runs.
+Planned: `become_method` / sudo secret, preflight results, labels, jump hosts.
+
+### `server_metric_samples`
+
+Metrics history of a server, written by the monitoring worker every `Monitoring:SampleIntervalSeconds` (default
+30 s) and deleted after `Monitoring:RetentionMinutes` (default 60). Composite FK `(workspace_id, server_id)` →
+`servers`, cascade delete. Columns: `sampled_at`, `cpu_percent`, `load1/5/15`, `memory_used_bytes`,
+`memory_total_bytes`, `disk_used_bytes`, `disk_total_bytes`, `uptime_seconds`.
 
 ### `clusters`
 
@@ -469,12 +488,13 @@ needed; global roles stay as they are.
 | `roles` | unique `normalized_name` | Role lookup; seeding |
 | `user_roles` | `role_id` | FK index; users of a role |
 | `user_claims`, `user_logins`, `user_tokens`, `role_claims` | FK indexes (Identity) | Identity internals |
-| `credentials` | unique `(workspace_id, name)` | Name uniqueness; list by workspace |
+| `credentials` | unique `(workspace_id, name)` | Name uniqueness (NULL names never collide) |
 | `credentials` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `servers` |
 | `servers` | unique `(workspace_id, name)` | Name uniqueness; list by workspace |
-| `servers` | unique `(workspace_id, host, port, username)` | No duplicate server entries |
 | `servers` | `(workspace_id, credential_id)` | "Used by N servers"; in-use check on credential delete |
-| `servers` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `cluster_nodes` |
+| `servers` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `server_metric_samples` (and `cluster_nodes` later) |
+| `server_metric_samples` | `(workspace_id, server_id, sampled_at)` | History of a server (detail charts); FK index |
+| `server_metric_samples` | `(sampled_at)` | Retention delete |
 | `clusters` | unique `(workspace_id, name)` | Name uniqueness; fleet list |
 | `clusters` | unique `(workspace_id, id)` (alternate key) | Composite FK target |
 | `cluster_nodes` | unique `(workspace_id, server_id)` | A server is in at most one cluster |

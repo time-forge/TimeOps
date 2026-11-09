@@ -187,6 +187,79 @@ namespace TimeOps.Migrations.Postgres.Migrations
                     b.ToTable("user_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.Credential", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("KeyAlgorithm")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("key_algorithm");
+
+                    b.Property<string>("KeyFingerprint")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("key_fingerprint");
+
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("SecretCiphertext")
+                        .IsRequired()
+                        .HasMaxLength(16000)
+                        .HasColumnType("character varying(16000)")
+                        .HasColumnName("secret_ciphertext");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_credentials");
+
+                    b.HasAlternateKey("WorkspaceId", "Id")
+                        .HasName("ak_credentials_workspace_id_id");
+
+                    b.HasIndex("WorkspaceId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_credentials_workspace_id_name");
+
+                    b.ToTable("credentials", (string)null);
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.Role", b =>
                 {
                     b.Property<Guid>("Id")
@@ -217,6 +290,197 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasDatabaseName("ix_roles_normalized_name");
 
                     b.ToTable("roles", (string)null);
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.Server", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConnectionVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("connection_version");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("CredentialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("credential_id");
+
+                    b.Property<string>("Facts")
+                        .HasMaxLength(32000)
+                        .HasColumnType("character varying(32000)")
+                        .HasColumnName("facts_json");
+
+                    b.Property<DateTime?>("FactsGatheredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("facts_gathered_at");
+
+                    b.Property<string>("Host")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("host");
+
+                    b.Property<string>("HostKeyAlgorithm")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("host_key_algorithm");
+
+                    b.Property<string>("HostKeyFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("host_key_fingerprint");
+
+                    b.Property<DateTime>("HostKeyTrustedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("host_key_trusted_at");
+
+                    b.Property<DateTime?>("LastConnectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_connected_at");
+
+                    b.Property<string>("LatestMetrics")
+                        .HasMaxLength(16000)
+                        .HasColumnType("character varying(16000)")
+                        .HasColumnName("latest_metrics_json");
+
+                    b.Property<DateTime?>("LatestMetricsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("latest_metrics_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Port")
+                        .HasColumnType("integer")
+                        .HasColumnName("port");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StatusReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("status_reason");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("username");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_servers");
+
+                    b.HasAlternateKey("WorkspaceId", "Id")
+                        .HasName("ak_servers_workspace_id_id");
+
+                    b.HasIndex("WorkspaceId", "CredentialId")
+                        .HasDatabaseName("ix_servers_workspace_id_credential_id");
+
+                    b.HasIndex("WorkspaceId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_servers_workspace_id_name");
+
+                    b.ToTable("servers", (string)null);
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.ServerMetricSample", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<double>("CpuPercent")
+                        .HasColumnType("double precision")
+                        .HasColumnName("cpu_percent");
+
+                    b.Property<long>("DiskTotalBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("disk_total_bytes");
+
+                    b.Property<long>("DiskUsedBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("disk_used_bytes");
+
+                    b.Property<double>("Load1")
+                        .HasColumnType("double precision")
+                        .HasColumnName("load1");
+
+                    b.Property<double>("Load15")
+                        .HasColumnType("double precision")
+                        .HasColumnName("load15");
+
+                    b.Property<double>("Load5")
+                        .HasColumnType("double precision")
+                        .HasColumnName("load5");
+
+                    b.Property<long>("MemoryTotalBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("memory_total_bytes");
+
+                    b.Property<long>("MemoryUsedBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("memory_used_bytes");
+
+                    b.Property<DateTime>("SampledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sampled_at");
+
+                    b.Property<Guid>("ServerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("server_id");
+
+                    b.Property<long>("UptimeSeconds")
+                        .HasColumnType("bigint")
+                        .HasColumnName("uptime_seconds");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_server_metric_samples");
+
+                    b.HasIndex("SampledAt")
+                        .HasDatabaseName("ix_server_metric_samples_sampled_at");
+
+                    b.HasIndex("WorkspaceId", "ServerId", "SampledAt")
+                        .HasDatabaseName("ix_server_metric_samples_workspace_id_server_id_sampled_at");
+
+                    b.ToTable("server_metric_samples", (string)null);
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.User", b =>
@@ -414,6 +678,45 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_tokens_users_user_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.Credential", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_credentials_workspaces_workspace_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.Server", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_servers_workspaces_workspace_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.Credential", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "CredentialId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_servers_credentials_workspace_id_credential_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.ServerMetricSample", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Server", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "ServerId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_server_metric_samples_servers_workspace_id_server_id");
                 });
 #pragma warning restore 612, 618
         }

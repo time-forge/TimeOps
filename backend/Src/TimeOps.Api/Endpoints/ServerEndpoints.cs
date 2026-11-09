@@ -1,0 +1,73 @@
+using TimeOps.Application.Features.Servers;
+using TimeOps.Contracts.Servers;
+
+namespace TimeOps.Api.Endpoints;
+
+/// <summary>Servers of a workspace. Bind → service → envelope; SSH happens in the services.</summary>
+public sealed class ServerEndpoints : IEndpoint
+{
+    public const string Group = "/servers";
+    public const string Tag = "Servers";
+    public const string Root = "/";
+    public const string ById = "/{serverId:guid}";
+    public const string TestConnection = "/test-connection";
+    private const string WorkspaceGroup = WorkspaceEndpoints.Group + WorkspaceEndpoints.ById;
+
+    public static class Operations
+    {
+        public const string List = "GetServers";
+        public const string Get = "GetServerById";
+        public const string Create = "CreateServer";
+        public const string Update = "UpdateServer";
+        public const string Delete = "DeleteServer";
+        public const string Test = "TestServerConnection";
+    }
+
+    public void Map(RouteGroupBuilder group)
+    {
+        var servers = group.MapGroup(WorkspaceGroup + Group).WithTags(Tag);
+
+        servers.MapGet(Root, async (Guid workspaceId, HttpContext http, IServerService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.ListAsync(workspaceId, ct)))
+            .WithName(Operations.List)
+            .Produces<ApiResponse<IReadOnlyList<ServerSummaryResponse>>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
+
+        servers.MapGet(ById, async (Guid workspaceId, Guid serverId, HttpContext http, IServerService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.GetAsync(workspaceId, serverId, ct)))
+            .WithName(Operations.Get)
+            .Produces<ApiResponse<ServerDetailResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
+
+        servers.MapPost(TestConnection, async (Guid workspaceId, TestConnectionRequest request, HttpContext http, IServerConnectionService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.TestAsync(workspaceId, request, ct)))
+            .WithName(Operations.Test)
+            .Produces<ApiResponse<TestConnectionResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
+
+        servers.MapPost(Root, async (Guid workspaceId, CreateServerRequest request, HttpContext http, IServerService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.CreateAsync(workspaceId, request, ct)))
+            .WithName(Operations.Create)
+            .Produces<ApiResponse<ServerDetailResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict)
+            .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
+
+        servers.MapPut(ById, async (Guid workspaceId, Guid serverId, UpdateServerRequest request, HttpContext http, IServerService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, serverId, request, ct)))
+            .WithName(Operations.Update)
+            .Produces<ApiResponse<ServerDetailResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict)
+            .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
+
+        servers.MapDelete(ById, async (Guid workspaceId, Guid serverId, HttpContext http, IServerService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, serverId, ct)))
+            .WithName(Operations.Delete)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
+    }
+}

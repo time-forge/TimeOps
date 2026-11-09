@@ -8,7 +8,7 @@ import { z } from "zod"
 
 import type { ApiErrorResponse } from "@/@types/common"
 import { AuthError, AuthLayout } from "@/components/auth/auth-layout"
-import { applyApiErrors } from "@/components/auth/form-errors"
+import { applyApiErrors } from "@/lib/form-errors"
 import { PasswordInput } from "@/components/auth/password-input"
 import { SubmitButton } from "@/components/auth/submit-button"
 import {

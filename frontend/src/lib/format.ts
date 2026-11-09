@@ -25,3 +25,23 @@ export function formatDuration(fromIso: string, toIso: string | null, now = Date
 
 export const percent = (used: number, total: number) =>
   total > 0 ? Math.round((used / total) * 100) : 0
+
+const byteUnits = ["B", "KB", "MB", "GB", "TB", "PB"]
+
+/** 1536 → "1.5 KB" (binary units, like `df -h`). */
+export function formatBytes(bytes: number, decimals = 1): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B"
+  const unit = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), byteUnits.length - 1)
+  return `${(bytes / 1024 ** unit).toFixed(unit === 0 ? 0 : decimals)} ${byteUnits[unit]}`
+}
+
+/** 93784 → "1d 2h", 3700 → "1h 1m", 59 → "59s". */
+export function formatUptime(seconds: number): string {
+  const days = Math.floor(seconds / 86_400)
+  const hours = Math.floor((seconds % 86_400) / 3_600)
+  const minutes = Math.floor((seconds % 3_600) / 60)
+  if (days > 0) return `${days}d ${hours}h`
+  if (hours > 0) return `${hours}h ${minutes}m`
+  if (minutes > 0) return `${minutes}m`
+  return `${Math.floor(seconds)}s`
+}

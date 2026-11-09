@@ -1,0 +1,35 @@
+using System.Text.Json;
+
+namespace TimeOps.Application.Abstractions;
+
+/// <summary>Binds ciphertext to its workspace and purpose: copied elsewhere, it does not decrypt.</summary>
+public readonly record struct SecretScope(Guid WorkspaceId, string Purpose);
+
+public static class SecretPurposes
+{
+    /// <summary>Server credentials (password or private key).</summary>
+    public const string Credential = "credential";
+}
+
+/// <summary>
+/// The only way to encrypt secrets (.claude/rules/backend.md "Secrets"). Ciphertext is versioned
+/// (<c>&lt;scheme&gt;:&lt;payload&gt;</c>) so the algorithm can change without breaking stored rows.
+/// </summary>
+public interface ISecretProtector
+{
+    string Encrypt(string plaintext, SecretScope scope);
+
+    string Decrypt(string ciphertext, SecretScope scope);
+}
+
+public static class SecretProtectorJsonExtensions
+{
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+
+    public static string EncryptJson<T>(this ISecretProtector protector, T value, SecretScope scope) =>
+        protector.Encrypt(JsonSerializer.Serialize(value, Options), scope);
+
+    public static T DecryptJson<T>(this ISecretProtector protector, string ciphertext, SecretScope scope) =>
+        JsonSerializer.Deserialize<T>(protector.Decrypt(ciphertext, scope), Options)
+        ?? throw new InvalidOperationException("Decrypted secret is empty.");
+}

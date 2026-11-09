@@ -3,19 +3,6 @@
 
 export type HealthStatus = "healthy" | "warning" | "error" | "unknown"
 
-export type Server = {
-  id: string
-  name: string
-  host: string
-  port: number
-  user: string
-  os: string
-  arch: "amd64" | "arm64"
-  status: HealthStatus
-  clusterId: string | null
-  lastSeenAt: string
-}
-
 export type ClusterSource = "provisioned" | "imported"
 
 export type ClusterMetrics = {
@@ -104,3 +91,5 @@ export type KubeEvent = {
   count: number
   lastSeenAt: string
 }
+
+export * from "./server"

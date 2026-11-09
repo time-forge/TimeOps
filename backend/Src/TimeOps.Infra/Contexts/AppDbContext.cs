@@ -18,6 +18,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 {
     public DbSet<Workspace> Workspaces => Set<Workspace>();
 
+    public DbSet<Credential> Credentials => Set<Credential>();
+
+    public DbSet<Server> Servers => Set<Server>();
+
+    public DbSet<ServerMetricSample> ServerMetricSamples => Set<ServerMetricSample>();
+
     /// <summary>ASP.NET Data Protection key ring (installation level; known limitation in docs/database.md).</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 

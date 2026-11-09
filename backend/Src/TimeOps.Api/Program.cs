@@ -10,10 +10,13 @@ var builder = WebApplication.CreateBuilder(args);
 // Hosted services start in registration order: migrations must run before Data Protection's hosted service
 // reads the key ring from the database, so this stays the first registration.
 builder.Services.AddHostedService<DatabaseInitializer>();
+builder.Services.AddHostedService<ServerMonitorWorker>();
 builder.Services.AddTimeOpsDatabase(builder.Configuration);
 builder.Services.AddTimeOpsServices();
 builder.Services.AddTimeOpsAuth(builder.Services.AddTimeOpsIdentity());
 builder.Services.AddTimeOpsApplication();
+builder.Services.AddTimeOpsMonitoring(builder.Configuration);
+builder.Services.AddTimeOpsJson();
 builder.Services.AddEndpoints();
 builder.Services.AddOpenApi();
 builder.Services.AddApiErrorHandling();

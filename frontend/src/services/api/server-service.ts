@@ -1,16 +1,42 @@
 import type { ApiResponse } from "@/@types/common"
-import type { Server } from "@/@types/models"
+import type {
+  CreateServerRequest,
+  ServerDetail,
+  ServerSummary,
+  TestConnectionRequest,
+  TestConnectionResponse,
+  UpdateServerRequest,
+} from "@/@types/models"
 import { api } from "@/lib/api"
 import { unwrapApiResponse } from "@/lib/api-response"
-import { useMocks } from "@/lib/env"
-import { mockServerService } from "@/mocks/services/server-service"
 
-const baseUrl = "/v1/servers"
+const serversUrl = (workspaceId: string) => `/v1/workspaces/${workspaceId}/servers`
 
-const httpServerService = {
-  getList: () => api.get<ApiResponse<Server[]>>(baseUrl).then((res) => unwrapApiResponse(res.data)),
+export const serverService = {
+  getList: (workspaceId: string) =>
+    api
+      .get<ApiResponse<ServerSummary[]>>(serversUrl(workspaceId))
+      .then((res) => unwrapApiResponse(res.data)),
+  getById: (workspaceId: string, serverId: string) =>
+    api
+      .get<ApiResponse<ServerDetail>>(`${serversUrl(workspaceId)}/${serverId}`)
+      .then((res) => unwrapApiResponse(res.data)),
+  testConnection: (workspaceId: string, request: TestConnectionRequest) =>
+    api
+      .post<ApiResponse<TestConnectionResponse>>(
+        `${serversUrl(workspaceId)}/test-connection`,
+        request
+      )
+      .then((res) => unwrapApiResponse(res.data)),
+  create: (workspaceId: string, request: CreateServerRequest) =>
+    api
+      .post<ApiResponse<ServerDetail>>(serversUrl(workspaceId), request)
+      .then((res) => unwrapApiResponse(res.data)),
+  update: (workspaceId: string, serverId: string, request: UpdateServerRequest) =>
+    api
+      .put<ApiResponse<ServerDetail>>(`${serversUrl(workspaceId)}/${serverId}`, request)
+      .then((res) => unwrapApiResponse(res.data)),
+  remove: async (workspaceId: string, serverId: string): Promise<void> => {
+    await api.delete(`${serversUrl(workspaceId)}/${serverId}`)
+  },
 }
-
-export type ServerService = typeof httpServerService
-
-export const serverService: ServerService = useMocks ? mockServerService : httpServerService

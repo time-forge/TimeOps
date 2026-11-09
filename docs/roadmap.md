@@ -518,8 +518,8 @@ The model supports N nodes from the start; phase 1 only accepts one `server` nod
 ### 5.8 Phase 1 checklist
 
 - [ ] `TimeOps.Provisioning`: profile/playbook model, strict YAML parser, built-in profile loading
-- [ ] `IRemoteShell` on SSH.NET: run, sudo, upload, timeout, cancellation, host key pinning
-- [ ] Facts gathering (OS, version, arch, k3s/Docker version)
+- [ ] `IRemoteShell` on SSH.NET: run, sudo, upload, timeout, cancellation, host key pinning (done: connect with password/key, run, timeout, pinning — `ISshConnector`; sudo and upload remain)
+- [x] Facts gathering (OS, version, arch, k3s/Docker version) + metrics sampling (servers, `docs/api/servers.md`)
 - [ ] Step engine: check → apply → verify, outputs, sensitive masking, `verifyConnectivity`, dry-run
 - [ ] Domain + EF model for servers, clusters, runs (SQLite migrations; Postgres migrations kept in sync)
 - [ ] Services: add server, apply cluster, get run; run leases and per-cluster lock

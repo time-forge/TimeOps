@@ -68,6 +68,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetServers"];
+        put?: never;
+        post: operations["CreateServer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/servers/{serverId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetServerById"];
+        put: operations["UpdateServer"];
+        post?: never;
+        delete: operations["DeleteServer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/servers/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TestServerConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/ui": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetUiSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces": {
         parameters: {
             query?: never;
@@ -121,25 +185,67 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["CurrentUserResponse"];
         };
+        ApiResponseOfIReadOnlyListOfServerSummaryResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ServerSummaryResponse"][];
+        };
         ApiResponseOfIReadOnlyListOfWorkspaceResponse: {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["WorkspaceResponse"][];
+        };
+        ApiResponseOfServerDetailResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ServerDetailResponse"];
         };
         ApiResponseOfSetupStatusResponse: {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["SetupStatusResponse"];
         };
+        ApiResponseOfTestConnectionResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["TestConnectionResponse"];
+        };
+        ApiResponseOfUiSettingsResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["UiSettingsResponse"];
+        };
         ApiResponseOfWorkspaceResponse: {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["WorkspaceResponse"];
         };
+        /** @enum {unknown} */
+        AuthMethod: "password" | "ssh_key";
+        /** @enum {unknown} */
+        ConnectionFailure: "unreachable" | "timeout" | "auth_failed" | "host_key_changed" | "unsupported_os" | null;
+        CreateServerRequest: {
+            name: string;
+            host: string;
+            /** Format: int32 */
+            port: number;
+            username: string;
+            auth: components["schemas"]["ServerAuth"];
+            credentialName: null | string;
+            trustedHostKeyFingerprint: string;
+        };
         CreateWorkspaceRequest: {
             name: string;
             slug: null | string;
             description: null | string;
+        };
+        CredentialSummaryResponse: {
+            /** Format: uuid */
+            id: string;
+            name: null | string;
+            authMethod: components["schemas"]["AuthMethod"];
+            keyAlgorithm: null | string;
+            keyFingerprint: null | string;
         };
         CurrentUserResponse: {
             /** Format: uuid */
@@ -149,10 +255,138 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        DiskResponse: {
+            name: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            kind: string;
+            model: null | string;
+            mountPoint: null | string;
+            fsType: null | string;
+            partitions: components["schemas"]["PartitionResponse"][];
+        };
+        FilesystemResponse: {
+            mountPoint: string;
+            device: string;
+            fsType: string;
+            /** Format: int64 */
+            totalBytes: number;
+            /** Format: int64 */
+            usedBytes: number;
+        };
+        HostKeyResponse: {
+            algorithm: string;
+            fingerprint: string;
+        };
         LoginRequest: {
             email: string;
             password: string;
             rememberMe: boolean;
+        };
+        PartitionResponse: {
+            name: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            mountPoint: null | string;
+            fsType: null | string;
+        };
+        ServerAuth: components["schemas"]["ServerAuthPasswordServerAuth"] | components["schemas"]["ServerAuthSshKeyServerAuth"];
+        ServerAuthPasswordServerAuth: {
+            /** @enum {string} */
+            method?: "password";
+            password: string;
+        };
+        ServerAuthSshKeyServerAuth: {
+            /** @enum {string} */
+            method?: "ssh_key";
+            privateKey: string;
+            passphrase: null | string;
+        };
+        ServerDetailResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            host: string;
+            /** Format: int32 */
+            port: number;
+            username: string;
+            authMethod: components["schemas"]["AuthMethod"];
+            status: components["schemas"]["ServerStatus"];
+            statusReason: null | string;
+            os: null | string;
+            arch: null | string;
+            metrics: null | components["schemas"]["ServerMetricsResponse"];
+            /** Format: date-time */
+            lastConnectedAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            credential: components["schemas"]["CredentialSummaryResponse"];
+            hostKey: components["schemas"]["TrustedHostKeyResponse"];
+            facts: null | components["schemas"]["ServerFactsResponse"];
+            metricsHistory: components["schemas"]["ServerMetricsResponse"][];
+        };
+        ServerFactsResponse: {
+            hostname: string;
+            os: string;
+            osVersion: string;
+            kernel: string;
+            arch: string;
+            cpuModel: string;
+            /** Format: int32 */
+            cpuCores: number;
+            /** Format: int64 */
+            memoryTotalBytes: number;
+            /** Format: int64 */
+            diskTotalBytes: number;
+            k3sVersion: null | string;
+            dockerVersion: null | string;
+            disks: components["schemas"]["DiskResponse"][];
+            /** Format: date-time */
+            gatheredAt: string;
+        };
+        ServerMetricsResponse: {
+            /** Format: date-time */
+            sampledAt: string;
+            /** Format: double */
+            cpuPercent: number;
+            /** Format: double */
+            load1: number;
+            /** Format: double */
+            load5: number;
+            /** Format: double */
+            load15: number;
+            /** Format: int64 */
+            memoryUsedBytes: number;
+            /** Format: int64 */
+            memoryTotalBytes: number;
+            /** Format: int64 */
+            diskUsedBytes: number;
+            /** Format: int64 */
+            diskTotalBytes: number;
+            /** Format: int64 */
+            uptimeSeconds: number;
+            filesystems: components["schemas"]["FilesystemResponse"][];
+        };
+        /** @enum {unknown} */
+        ServerStatus: "unverified" | "ready" | "warning" | "unreachable";
+        ServerSummaryResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            host: string;
+            /** Format: int32 */
+            port: number;
+            username: string;
+            authMethod: components["schemas"]["AuthMethod"];
+            status: components["schemas"]["ServerStatus"];
+            statusReason: null | string;
+            os: null | string;
+            arch: null | string;
+            metrics: null | components["schemas"]["ServerMetricsResponse"];
+            /** Format: date-time */
+            lastConnectedAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
         };
         SetupRequest: {
             email: string;
@@ -160,6 +394,44 @@ export interface components {
         };
         SetupStatusResponse: {
             needsSetup: boolean;
+        };
+        TestConnectionRequest: {
+            /** Format: uuid */
+            serverId: null | string;
+            host: string;
+            /** Format: int32 */
+            port: number;
+            username: string;
+            auth: null | components["schemas"]["ServerAuth"];
+        };
+        TestConnectionResponse: {
+            ok: boolean;
+            failure: null | components["schemas"]["ConnectionFailure"];
+            message: null | string;
+            hostKey: null | components["schemas"]["HostKeyResponse"];
+            facts: null | components["schemas"]["ServerFactsResponse"];
+            /** Format: int32 */
+            latencyMs: null | number;
+            hostKeyChanged: boolean;
+        };
+        TrustedHostKeyResponse: {
+            algorithm: string;
+            fingerprint: string;
+            /** Format: date-time */
+            trustedAt: string;
+        };
+        UiSettingsResponse: {
+            /** Format: int32 */
+            serverMetricsRefreshSeconds: number;
+        };
+        UpdateServerRequest: {
+            name: string;
+            host: string;
+            /** Format: int32 */
+            port: number;
+            username: string;
+            auth: null | components["schemas"]["ServerAuth"];
+            trustedHostKeyFingerprint: string;
         };
         UpdateWorkspaceRequest: {
             name: string;
@@ -351,6 +623,288 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetServers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfServerSummaryResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CreateServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateServerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfServerDetailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetServerById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfServerDetailResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateServerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfServerDetailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    TestServerConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfTestConnectionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetUiSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfUiSettingsResponse"];
                 };
             };
         };

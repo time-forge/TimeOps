@@ -1,56 +1,5 @@
-import type { Cluster, KubeEvent, KubeNode, Pod, Run, Server } from "@/@types/models"
+import type { Cluster, KubeEvent, KubeNode, Pod, Run } from "@/@types/models"
 import { minutesAgo } from "@/mocks/delay"
-
-export const servers: Server[] = [
-  {
-    id: "srv-1",
-    name: "hetzner-fsn-1",
-    host: "203.0.113.10",
-    port: 22,
-    user: "deploy",
-    os: "Ubuntu 24.04",
-    arch: "amd64",
-    status: "healthy",
-    clusterId: "home",
-    lastSeenAt: minutesAgo(1),
-  },
-  {
-    id: "srv-2",
-    name: "hetzner-fsn-2",
-    host: "203.0.113.11",
-    port: 22,
-    user: "deploy",
-    os: "Ubuntu 24.04",
-    arch: "amd64",
-    status: "healthy",
-    clusterId: "home",
-    lastSeenAt: minutesAgo(1),
-  },
-  {
-    id: "srv-3",
-    name: "oracle-arm-1",
-    host: "198.51.100.20",
-    port: 22,
-    user: "ubuntu",
-    os: "Ubuntu 24.04",
-    arch: "arm64",
-    status: "warning",
-    clusterId: "lab",
-    lastSeenAt: minutesAgo(12),
-  },
-  {
-    id: "srv-4",
-    name: "spare-vps",
-    host: "192.0.2.30",
-    port: 2222,
-    user: "deploy",
-    os: "Debian 13",
-    arch: "amd64",
-    status: "unknown",
-    clusterId: null,
-    lastSeenAt: minutesAgo(60 * 26),
-  },
-]
 
 export const clusters: Cluster[] = [
   {

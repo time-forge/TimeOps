@@ -16,7 +16,7 @@ public static partial class ApiAssert
     public static async Task<T> Success<T>(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.OK)
     {
         Assert.Equal(status, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(TestContext.Current.CancellationToken);
+        var body = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(TestJson.Options, TestContext.Current.CancellationToken);
         Assert.NotNull(body);
         Assert.True(body.Success);
         Assert.Matches(TraceIdRegex(), body.TraceId);
@@ -26,7 +26,7 @@ public static partial class ApiAssert
     public static async Task<ApiError> Error(HttpResponseMessage response, HttpStatusCode status, string code)
     {
         Assert.Equal(status, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<ApiErrorResponse>(TestContext.Current.CancellationToken);
+        var body = await response.Content.ReadFromJsonAsync<ApiErrorResponse>(TestJson.Options, TestContext.Current.CancellationToken);
         Assert.NotNull(body);
         Assert.False(body.Success);
         Assert.Matches(TraceIdRegex(), body.TraceId);

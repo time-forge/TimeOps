@@ -1,0 +1,196 @@
+using FluentResults;
+using FluentValidation;
+using Microsoft.Extensions.Options;
+using TimeOps.Application.Common;
+using TimeOps.Application.Features.Servers;
+using TimeOps.Application.Features.Workspaces;
+using TimeOps.Contracts.Servers;
+using TimeOps.Domains.Entities;
+using TimeOps.Domains.Repositories;
+using TimeOps.Provisioning.Ssh;
+
+namespace TimeOps.Infra.Services.Servers;
+
+/// <summary>Server CRUD over repositories and <see cref="ServerSsh"/>; never AppDbContext.</summary>
+public sealed class ServerService(
+    IServerRepository servers,
+    ICredentialRepository credentials,
+    IWorkspaceRepository workspaces,
+    ServerSsh ssh,
+    IOptions<MonitoringOptions> options,
+    TimeProvider time,
+    IValidator<CreateServerRequest> createValidator,
+    IValidator<UpdateServerRequest> updateValidator) : IServerService
+{
+    private DateTime Now => time.GetUtcNow().UtcDateTime;
+
+    public async Task<Result<IReadOnlyList<ServerSummaryResponse>>> ListAsync(Guid workspaceId, CancellationToken ct)
+    {
+        if (await workspaces.FindAsync(workspaceId, ct) is null) return WorkspaceErrors.NotFound(workspaceId);
+
+        var items = await servers.ListAsync(workspaceId, ct);
+        var types = new Dictionary<Guid, CredentialType>();
+        foreach (var credentialId in items.Select(s => s.CredentialId).Distinct())
+            types[credentialId] = (await credentials.FindAsync(workspaceId, credentialId, ct))!.Type;
+        return Result.Ok<IReadOnlyList<ServerSummaryResponse>>(items.Select(s => s.ToSummary(types[s.CredentialId])).ToList());
+    }
+
+    public async Task<Result<ServerDetailResponse>> GetAsync(Guid workspaceId, Guid serverId, CancellationToken ct)
+    {
+        var server = await servers.FindAsync(workspaceId, serverId, ct);
+        if (server is null) return ServerErrors.NotFound(serverId);
+        return await DetailAsync(server, ct);
+    }
+
+    public async Task<Result<ServerDetailResponse>> CreateAsync(Guid workspaceId, CreateServerRequest request, CancellationToken ct)
+    {
+        var validation = await createValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid) return AppError.Validation(validation);
+        if (await workspaces.FindAsync(workspaceId, ct) is null) return WorkspaceErrors.NotFound(workspaceId);
+
+        var name = request.Name.Trim();
+        if (await servers.NameExistsAsync(workspaceId, name, null, ct)) return ServerErrors.NameTaken(name);
+        var credentialName = string.IsNullOrWhiteSpace(request.CredentialName) ? null : request.CredentialName.Trim();
+        if (credentialName is not null && await credentials.NameExistsAsync(workspaceId, credentialName, ct))
+            return ServerErrors.CredentialNameTaken(credentialName);
+
+        var target = new SshTarget(request.Host.Trim(), request.Port, request.Username.Trim(), ServerSsh.ToSshAuth(request.Auth));
+        var probed = await ProbeAsync(target, request.TrustedHostKeyFingerprint, ct);
+        if (probed.IsFailed) return probed.ToResult();
+        var encrypted = EncryptOrError(workspaceId, request.Auth);
+        if (encrypted.IsFailed) return encrypted.ToResult();
+
+        var (type, ciphertext, keyAlgorithm, keyFingerprint) = encrypted.Value;
+        var now = Now;
+        var credential = new Credential(workspaceId, credentialName, type, ciphertext, keyAlgorithm, keyFingerprint, now);
+        credential.MarkUsed(now);
+        var probe = probed.Value;
+        var server = new Server(workspaceId, name, target.Host, target.Port, target.Username, credential.Id,
+            probe.HostKey.Algorithm, probe.HostKey.Fingerprint, now);
+        await credentials.AddAsync(credential, ct);
+        await servers.AddAsync(server, ct);
+        Record(server, probe, now);
+        await servers.AddSampleAsync(new ServerMetricSample(workspaceId, server.Id, ServerSsh.ToDomain(probe.Metrics!), now), ct);
+        await servers.SaveChangesAsync(ct);
+
+        return await DetailAsync(server, ct);
+    }
+
+    public async Task<Result<ServerDetailResponse>> UpdateAsync(Guid workspaceId, Guid serverId, UpdateServerRequest request, CancellationToken ct)
+    {
+        var validation = await updateValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid) return AppError.Validation(validation);
+
+        var server = await servers.FindAsync(workspaceId, serverId, ct);
+        if (server is null) return ServerErrors.NotFound(serverId);
+        var name = request.Name.Trim();
+        if (await servers.NameExistsAsync(workspaceId, name, serverId, ct)) return ServerErrors.NameTaken(name);
+        var credential = (await credentials.FindAsync(workspaceId, server.CredentialId, ct))!;
+
+        var host = request.Host.Trim();
+        var username = request.Username.Trim();
+        // A stored secret only goes to the machine it was saved for (never to a host typed in a request).
+        if (request.Auth is null && (host != server.Host || request.Port != server.Port)) return ServerErrors.CredentialNeeded;
+        var connectionChanged = host != server.Host || request.Port != server.Port || username != server.Username
+                                || request.Auth is not null || request.TrustedHostKeyFingerprint != server.HostKeyFingerprint;
+        var now = Now;
+        if (connectionChanged)
+        {
+            var auth = request.Auth is null ? ssh.Decrypt(credential) : ServerSsh.ToSshAuth(request.Auth);
+            var probed = await ProbeAsync(new SshTarget(host, request.Port, username, auth), request.TrustedHostKeyFingerprint, ct);
+            if (probed.IsFailed) return probed.ToResult();
+
+            if (request.Auth is not null)
+            {
+                var encrypted = EncryptOrError(workspaceId, request.Auth);
+                if (encrypted.IsFailed) return encrypted.ToResult();
+                var (type, ciphertext, keyAlgorithm, keyFingerprint) = encrypted.Value;
+                if (credential.IsPrivate)
+                {
+                    credential.Replace(type, ciphertext, keyAlgorithm, keyFingerprint, now);
+                }
+                else
+                {
+                    // A shared credential is never changed from one server's dialog: this server gets its own.
+                    credential = new Credential(workspaceId, null, type, ciphertext, keyAlgorithm, keyFingerprint, now);
+                    await credentials.AddAsync(credential, ct);
+                }
+            }
+
+            var probe = probed.Value;
+            credential.MarkUsed(now);
+            server.UpdateConnection(host, request.Port, username, credential.Id, now);
+            server.TrustHostKey(probe.HostKey.Algorithm, probe.HostKey.Fingerprint, now);
+            Record(server, probe, now);
+            await servers.AddSampleAsync(new ServerMetricSample(workspaceId, server.Id, ServerSsh.ToDomain(probe.Metrics!), now), ct);
+        }
+
+        server.Rename(name, now);
+        await servers.SaveChangesAsync(ct);
+        return await DetailAsync(server, ct);
+    }
+
+    public async Task<Result> DeleteAsync(Guid workspaceId, Guid serverId, CancellationToken ct)
+    {
+        var server = await servers.FindAsync(workspaceId, serverId, ct);
+        if (server is null) return ServerErrors.NotFound(serverId);
+        var credential = await credentials.FindAsync(workspaceId, server.CredentialId, ct);
+
+        servers.Delete(server);
+        // For now a credential nobody uses any more is deleted too (named or not): nothing manages it yet.
+        if (credential is not null && !await servers.IsCredentialInUseAsync(workspaceId, credential.Id, serverId, ct))
+            credentials.Delete(credential);
+        await servers.SaveChangesAsync(ct);
+        return Result.Ok();
+    }
+
+    /// <summary>Connects with the trusted key and reads facts + one metrics sample; SSH failures become errors.</summary>
+    private async Task<Result<ProbeResult>> ProbeAsync(SshTarget target, string trustedFingerprint, CancellationToken ct)
+    {
+        try
+        {
+            var probe = await ssh.ProbeAsync(target, trustedFingerprint, facts: true, metrics: true, ct);
+            if (!probe.Facts!.IsLinux) return ServerErrors.UnsupportedOs(probe.Facts.Os);
+            return probe;
+        }
+        catch (SshConnectException error)
+        {
+            return error.Failure switch
+            {
+                SshFailure.HostKeyMismatch => ServerErrors.HostKeyMismatch(error.PresentedHostKey!.Fingerprint),
+                SshFailure.InvalidKey => ServerErrors.InvalidKey(error.Message),
+                _ => ServerErrors.ConnectionFailed(error.Message),
+            };
+        }
+        catch (FormatException error)
+        {
+            return ServerErrors.ConnectionFailed(ServerStatusReasons.MetricsUnreadable(error.Message));
+        }
+    }
+
+    private Result<(CredentialType, string, string?, string?)> EncryptOrError(Guid workspaceId, ServerAuth auth)
+    {
+        try
+        {
+            return ssh.Encrypt(workspaceId, auth);
+        }
+        catch (SshConnectException error)
+        {
+            return ServerErrors.InvalidKey(error.Message);
+        }
+    }
+
+    private static void Record(Server server, ProbeResult probe, DateTime now)
+    {
+        var facts = ServerSsh.ToDomain(probe.Facts!);
+        server.RecordFacts(facts, now);
+        server.RecordSample(ServerSsh.ToDomain(probe.Metrics!), now, ServerSsh.Warning(facts));
+    }
+
+    private async Task<Result<ServerDetailResponse>> DetailAsync(Server server, CancellationToken ct)
+    {
+        var credential = (await credentials.FindAsync(server.WorkspaceId, server.CredentialId, ct))!;
+        var history = await servers.ListSamplesAsync(server.WorkspaceId, server.Id, Now - options.Value.Retention, ct);
+        return server.ToDetail(credential, history);
+    }
+}
