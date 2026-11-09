@@ -57,6 +57,8 @@ public sealed class AuthEndpoints : IEndpoint
                 await http.SignOutAsync(IdentityConstants.ApplicationScheme);
                 return Results.NoContent();
             })
+            // Signing out never needs a valid session (an expired one must still be able to leave).
+            .AllowAnonymous()
             .WithName(Operations.Logout)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized);

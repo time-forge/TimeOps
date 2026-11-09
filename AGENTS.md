@@ -93,7 +93,7 @@ Contracts ◀── Cli, Api
 - Entities derive from `AggregateRoot`: private setters, a validating constructor, a private parameterless
   constructor for EF, explicit `Update(...)` methods. Exception: `User`/`Role` derive from Identity's
   `IdentityUser<Guid>`/`IdentityRole<Guid>` (single inheritance); they are installation-level (no workspace) and
-  accessed through `UserManager`/`RoleManager`.
+  accessed through `UserManager`/`RoleManager` (+ `IUserRepository` for queries they lack).
 - IDs: `Guid.CreateVersion7()`. Timestamps: UTC `DateTime` (`...At`).
 - **No magic strings**: literals only in constant declarations (or the catalog that owns them); everything else
   references the constant. Domain constants are `public const string` next to their type.

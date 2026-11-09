@@ -100,8 +100,9 @@ them, but fine-grained RBAC is explicitly postponed.
 - `SecurityStampValidatorOptions.ValidationInterval = 5 minutes`.
 - Authorization: `FallbackPolicy = RequireAuthenticatedUser()`; `Policies.SystemAdmin` (role `system admin`).
   `Policies` constants + the role → policy mapping live in one Api file (`Configs/AuthConfig.cs`).
-- CSRF: `SameSite=Strict` on the auth cookie is the protection for the same-origin SPA. The roadmap mention of
-  "antiforgery" is updated accordingly (builder's call, see list below).
+- CSRF: `SameSite=Strict` on the auth cookie, plus `SameOriginGuard`: unsafe methods carrying a `Sec-Fetch-Site`
+  other than `same-origin`/`none` get 403 (SameSite ignores ports and sub-domains, so `localhost:<other port>` or a
+  deployed app on a sibling sub-domain would otherwise be trusted).
 
 ### Application / Infra
 

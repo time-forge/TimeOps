@@ -69,8 +69,10 @@ public sealed class ServerRepository(AppDbContext db) : Repository<Server>(db), 
 }
 ```
 
-Identity entities (`User`, `Role`) have no repository: services use `UserManager<User>` / `RoleManager<Role>`
-(Identity's store abstraction, not ASP.NET), which plays the repository's role for them.
+Identity entities (`User`, `Role`) are read and written through `UserManager<User>` / `RoleManager<Role>`
+(Identity's store abstraction, not ASP.NET). A query those managers lack (e.g. "does any user exist") becomes a named
+method on `IUserRepository` (Domains/Repositories, no `IRepository<T>` base, no workspace id); services never query
+`UserManager.Users` with EF.
 
 Rules:
 

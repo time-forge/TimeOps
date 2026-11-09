@@ -20,7 +20,8 @@ export function UserMenu() {
   const navigate = useNavigate()
 
   const signOut = () =>
-    logout.mutate(undefined, { onSuccess: () => void navigate({ to: "/login", replace: true }) })
+    // Leave even if the call fails: the session is gone either way from the user's point of view.
+    logout.mutate(undefined, { onSettled: () => void navigate({ to: "/login", replace: true }) })
 
   return (
     <DropdownMenu>

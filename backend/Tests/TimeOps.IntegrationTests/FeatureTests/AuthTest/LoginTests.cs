@@ -131,4 +131,56 @@ public sealed class LoginTests
         Assert.True(error.Details!.ContainsKey("email"));
         Assert.True(error.Details!.ContainsKey("password"));
     }
+
+    [Fact]
+    public async Task Login_ParallelFailures_StillLockOut()
+    {
+        var (api, client) = await StartAsync();
+        await using var _ = api;
+
+        // Concurrent wrong attempts must all count (Identity's concurrency stamp would otherwise drop increments).
+        await Task.WhenAll(Enumerable.Range(0, 10).Select(_ =>
+            LoginAsync(api.CreateClient(), TimeOpsApiFactory.AdminEmail, WrongPassword)));
+
+        await ApiAssert.Error(await LoginAsync(client, TimeOpsApiFactory.AdminEmail, TimeOpsApiFactory.AdminPassword),
+            HttpStatusCode.Forbidden, AuthErrors.Codes.LockedOut);
+    }
+
+    [Fact]
+    public async Task Logout_Anonymous_ReturnsNoContent()
+    {
+        var (api, client) = await StartAsync();
+        await using var _ = api;
+
+        // An expired session must still be able to "sign out" (the UI then goes to /login).
+        var response = await client.PostAsync(AuthRoutes.Logout, content: null, Ct);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("same-site")]
+    [InlineData("cross-site")]
+    public async Task UnsafeRequest_FromAnotherOrigin_ReturnsForbidden(string fetchSite)
+    {
+        var (api, _) = await StartAsync();
+        await using var __ = api;
+        var client = await api.CreateSignedInClientAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Post, AuthRoutes.Logout);
+        request.Headers.Add("Sec-Fetch-Site", fetchSite);
+
+        await ApiAssert.Error(await client.SendAsync(request, Ct), HttpStatusCode.Forbidden, CommonErrors.Codes.Forbidden);
+    }
+
+    [Fact]
+    public async Task UnsafeRequest_SameOrigin_IsAllowed()
+    {
+        var (api, _) = await StartAsync();
+        await using var __ = api;
+        var client = await api.CreateSignedInClientAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Post, AuthRoutes.Logout);
+        request.Headers.Add("Sec-Fetch-Site", "same-origin");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(request, Ct)).StatusCode);
+    }
 }

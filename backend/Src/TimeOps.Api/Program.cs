@@ -21,6 +21,7 @@ builder.Services.AddApiErrorHandling();
 var app = builder.Build();
 
 app.UseApiErrorHandling();
+app.UseSameOriginGuard();
 app.UseAuthentication();
 app.UseAuthorization();
 

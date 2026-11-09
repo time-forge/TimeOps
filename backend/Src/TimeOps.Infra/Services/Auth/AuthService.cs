@@ -12,12 +12,16 @@ namespace TimeOps.Infra.Services.Auth;
 public sealed class AuthService(
     UserManager<User> users,
     IUserClaimsPrincipalFactory<User> principals,
-    IValidator<LoginRequest> loginValidator) : IAuthService
+    IValidator<LoginRequest> loginValidator,
+    LoginLock loginLock) : IAuthService
 {
     public async Task<Result<SignInGrant>> LoginAsync(LoginRequest request, CancellationToken ct)
     {
         var validation = await loginValidator.ValidateAsync(request, ct);
         if (!validation.IsValid) return AppError.Validation(validation);
+
+        // One check at a time, reading the user inside the lock so failure counts never race (see LoginLock).
+        using var _ = await loginLock.AcquireAsync(ct);
 
         // Lookup is case-insensitive through the normalized email.
         var user = await users.FindByEmailAsync(request.Email.Trim());
@@ -27,7 +31,10 @@ public sealed class AuthService(
         if (!await users.CheckPasswordAsync(user, request.Password))
         {
             // Counts towards lockout; the next attempt (even with the right password) reports the lock.
-            await users.AccessFailedAsync(user);
+            var counted = await users.AccessFailedAsync(user);
+            if (!counted.Succeeded)
+                throw new InvalidOperationException(
+                    $"Recording a failed sign-in failed: {string.Join("; ", counted.Errors.Select(e => e.Code))}");
             return AuthErrors.InvalidCredentials;
         }
 

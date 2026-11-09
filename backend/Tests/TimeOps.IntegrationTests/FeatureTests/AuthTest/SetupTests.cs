@@ -107,4 +107,17 @@ public sealed class SetupTests
             [HttpStatusCode.OK, HttpStatusCode.Conflict],
             responses.Select(r => r.StatusCode).Order());
     }
+
+    [Theory]
+    [InlineData("o'brien@timeops.test")]
+    [InlineData("müller@timeops.test")]
+    public async Task Complete_ValidEmailWithSpecialCharacters_Succeeds(string email)
+    {
+        await using var api = new TimeOpsApiFactory();
+
+        var user = await ApiAssert.Success<CurrentUserResponse>(
+            await api.CreateClient().PostAsJsonAsync(AuthRoutes.Setup, new SetupRequest(email, Password), Ct));
+
+        Assert.Equal(email, user.Email);
+    }
 }

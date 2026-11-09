@@ -30,8 +30,19 @@ public static class AuthErrors
     public static AppError SessionExpired =>
         AppError.WithStatus(Unauthorized, Codes.SessionExpired, "Your session has expired. Sign in again.");
 
-    /// <summary>Identity's password rules (digit, upper case, symbol, ...) as a validation error on <c>password</c>.</summary>
-    public static AppError PasswordRejected(IEnumerable<IdentityError> errors) =>
-        AppError.Validation(new ValidationResult(
-            errors.Select(e => new ValidationFailure(nameof(Contracts.Auth.SetupRequest.Password), e.Description))));
+    /// <summary>Identity error codes about the user name/email; every other rejection is about the password.</summary>
+    private static readonly HashSet<string> EmailErrorCodes =
+        [nameof(IdentityErrorDescriber.InvalidUserName), nameof(IdentityErrorDescriber.InvalidEmail),
+         nameof(IdentityErrorDescriber.DuplicateUserName), nameof(IdentityErrorDescriber.DuplicateEmail)];
+
+    /// <summary>
+    /// Identity's rejection of a new user as a validation error: user name/email problems on <c>email</c>, the password
+    /// rules (digit, upper case, symbol, ...) on <c>password</c>.
+    /// </summary>
+    public static AppError Rejected(IEnumerable<IdentityError> errors) =>
+        AppError.Validation(new ValidationResult(errors.Select(e => new ValidationFailure(
+            EmailErrorCodes.Contains(e.Code)
+                ? nameof(Contracts.Auth.SetupRequest.Email)
+                : nameof(Contracts.Auth.SetupRequest.Password),
+            e.Description))));
 }

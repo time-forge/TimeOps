@@ -16,13 +16,19 @@ public static class IdentitySetup
     public const int MaxFailedAccessAttempts = 5;
     public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(5);
 
+    /// <summary>Empty = Identity skips the character check.</summary>
+    private const string AnyUserNameCharacter = "";
+
     public static IdentityBuilder AddTimeOpsIdentity(this IServiceCollection services)
     {
         services.AddSingleton<SetupLock>();
+        services.AddSingleton<LoginLock>();
         return services
             .AddIdentityCore<User>(options =>
             {
                 options.User.RequireUniqueEmail = true;
+                // The user name is the email: allow every character a valid email may contain (o'brien@, müller@).
+                options.User.AllowedUserNameCharacters = AnyUserNameCharacter;
                 options.Password.RequiredLength = PasswordMinLength;
                 options.Lockout.MaxFailedAccessAttempts = MaxFailedAccessAttempts;
                 options.Lockout.DefaultLockoutTimeSpan = LockoutDuration;
