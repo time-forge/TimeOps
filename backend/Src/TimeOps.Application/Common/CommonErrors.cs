@@ -8,6 +8,8 @@ public static class CommonErrors
     {
         public const string ValidationFailed = "VALIDATION_FAILED";
         public const string BadRequest = "BAD_REQUEST";
+        public const string Unauthorized = "UNAUTHORIZED";
+        public const string Forbidden = "FORBIDDEN";
         public const string NotFound = "NOT_FOUND";
         public const string MethodNotAllowed = "METHOD_NOT_ALLOWED";
         public const string PayloadTooLarge = "PAYLOAD_TOO_LARGE";
@@ -33,6 +35,8 @@ public static class CommonErrors
     private static string CodeForStatus(int statusCode) => statusCode switch
     {
         400 => Codes.BadRequest,
+        401 => Codes.Unauthorized,
+        403 => Codes.Forbidden,
         404 => Codes.NotFound,
         405 => Codes.MethodNotAllowed,
         413 => Codes.PayloadTooLarge,

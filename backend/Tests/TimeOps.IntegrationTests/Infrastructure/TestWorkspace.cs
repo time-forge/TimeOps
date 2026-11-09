@@ -25,7 +25,7 @@ public sealed class TestWorkspace
 
     public Guid Id => Workspace.Id;
 
-    /// <summary>Client of this test (add auth headers here once the Api requires them).</summary>
+    /// <summary>Client of this test, signed in as the factory's system admin unless another client was passed.</summary>
     public HttpClient Client { get; }
 
     /// <summary>This workspace's own route: <c>/api/v1/workspaces/{id}</c>.</summary>
@@ -36,7 +36,7 @@ public sealed class TestWorkspace
 
     public static async Task<TestWorkspace> CreateAsync(TimeOpsApiFactory api, HttpClient? client = null)
     {
-        client ??= api.CreateClient();
+        client ??= await api.CreateSignedInClientAsync();
         var name = $"{NamePrefix} {Guid.NewGuid():N}";
         var response = await client.PostAsJsonAsync(
             Route, new CreateWorkspaceRequest(name, Slug: null, Description: null), Xunit.TestContext.Current.CancellationToken);

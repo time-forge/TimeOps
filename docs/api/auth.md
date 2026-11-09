@@ -1,0 +1,32 @@
+# Auth API
+
+Cookie authentication (ASP.NET Core Identity). Every `/api/v1` endpoint requires a signed-in user unless marked
+**anonymous** below. The session cookie `timeops.auth` is `HttpOnly` and `SameSite=Strict`; the frontend sends it
+automatically (same origin). Responses use the standard envelope (`.claude/rules/backend.md` "Errors").
+
+## Endpoints
+
+| Method | Route | Auth | Success | Errors |
+|---|---|---|---|---|
+| GET | `/api/v1/auth/setup` | anonymous | `200 { needsSetup }` — true while no user exists | |
+| POST | `/api/v1/auth/setup` | anonymous | `200 CurrentUserResponse` + cookie; the user gets role `system admin` | 400 `VALIDATION_FAILED`, 409 `AUTH_SETUP_COMPLETED` |
+| POST | `/api/v1/auth/login` | anonymous | `200 CurrentUserResponse` + cookie (persistent 14 days when `rememberMe`) | 400 `VALIDATION_FAILED`, 401 `AUTH_INVALID_CREDENTIALS`, 403 `AUTH_LOCKED_OUT` |
+| POST | `/api/v1/auth/logout` | signed in | `204`, cookie removed | 401 `UNAUTHORIZED` |
+| GET | `/api/v1/auth/me` | signed in | `200 CurrentUserResponse` | 401 `UNAUTHORIZED`, 401 `AUTH_SESSION_EXPIRED` |
+
+`CurrentUserResponse`: `{ id, email, roles: string[], createdAt }`. Roles are the fixed names `dev`, `admin`,
+`system admin`, `user`.
+
+## Error codes
+
+| Code | Status | Meaning | Client action |
+|---|---|---|---|
+| `UNAUTHORIZED` | 401 | No valid session on any protected endpoint | Go to `/login?redirect=<page>` |
+| `FORBIDDEN` | 403 | Signed in, but the role is not allowed | Show "not allowed" |
+| `AUTH_INVALID_CREDENTIALS` | 401 | Unknown email or wrong password (same answer for both) | Show the message on the login form |
+| `AUTH_LOCKED_OUT` | 403 | 5 failed attempts; locked for 5 minutes | Show the message; retry later |
+| `AUTH_SETUP_COMPLETED` | 409 | Setup was already done | Go to `/login` |
+| `AUTH_SESSION_EXPIRED` | 401 | The cookie's user no longer exists | Go to `/login` |
+
+Password rules (Identity defaults, minimum length 8): at least one digit, one lower-case and one upper-case letter
+and one symbol. Violations come back as `VALIDATION_FAILED` with `details.password`.

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using TimeOps.Domains.Entities;
 using TimeOps.Infra.Contexts;
+using TimeOps.Infra.Services.Auth;
 
 namespace TimeOps.Infra.Extensions;
 
@@ -11,12 +12,14 @@ namespace TimeOps.Infra.Extensions;
 /// </summary>
 public static class IdentitySetup
 {
-    public const int PasswordMinLength = 8;
+    public const int PasswordMinLength = Application.Features.Auth.Validators.AuthValidation.PasswordMinLength;
     public const int MaxFailedAccessAttempts = 5;
     public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(5);
 
-    public static IdentityBuilder AddTimeOpsIdentity(this IServiceCollection services) =>
-        services
+    public static IdentityBuilder AddTimeOpsIdentity(this IServiceCollection services)
+    {
+        services.AddSingleton<SetupLock>();
+        return services
             .AddIdentityCore<User>(options =>
             {
                 options.User.RequireUniqueEmail = true;
@@ -27,4 +30,5 @@ public static class IdentitySetup
             })
             .AddRoles<Role>()
             .AddEntityFrameworkStores<AppDbContext>();
+    }
 }

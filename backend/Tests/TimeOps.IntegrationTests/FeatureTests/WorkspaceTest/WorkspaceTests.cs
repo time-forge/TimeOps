@@ -15,14 +15,18 @@ using Xunit;
 
 namespace TimeOps.IntegrationTests.FeatureTests.WorkspaceTest;
 
-public sealed class WorkspaceTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiFactory>
+public sealed class WorkspaceTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiFactory>, IAsyncLifetime
 {
     private const string Route = TestWorkspace.Route;
     private const string UnknownRoute = ApiRoutes.Prefix + "/does-not-exist";
     private const string JsonMediaType = "application/json";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly HttpClient _client = api.CreateClient();
+    private HttpClient _client = null!;
+
+    public async ValueTask InitializeAsync() => _client = await api.CreateSignedInClientAsync();
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task List_OnStart_ContainsDefaultWorkspace()
@@ -123,7 +127,7 @@ public sealed class WorkspaceTests(TimeOpsApiFactory api) : IClassFixture<TimeOp
     {
         // Own database: this test needs to know it is deleting the only workspace.
         await using var isolated = new TimeOpsApiFactory();
-        var client = isolated.CreateClient();
+        var client = await isolated.CreateSignedInClientAsync();
         var only = Assert.Single(await ApiAssert.Success<List<WorkspaceResponse>>(await client.GetAsync(Route, Ct)));
 
         await ApiAssert.Error(await client.DeleteAsync($"{Route}/{only.Id}", Ct),
@@ -152,7 +156,7 @@ public sealed class WorkspaceTests(TimeOpsApiFactory api) : IClassFixture<TimeOp
         // How tests swap a port for a fake (external systems: SSH, Kubernetes, registries) without touching the Api.
         await using var withFake = TimeOpsApiFactory.WithServices(services =>
             services.Replace(ServiceDescriptor.Scoped<IWorkspaceSlugService, FixedPrefixSlugService>()));
-        var client = withFake.CreateClient();
+        var client = await withFake.CreateSignedInClientAsync();
 
         var created = await ApiAssert.Success<WorkspaceResponse>(
             await client.PostAsJsonAsync(Route, new CreateWorkspaceRequest("Any name", null, null), Ct));

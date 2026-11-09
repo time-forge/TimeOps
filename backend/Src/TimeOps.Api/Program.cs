@@ -12,7 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddHostedService<DatabaseInitializer>();
 builder.Services.AddTimeOpsDatabase(builder.Configuration);
 builder.Services.AddTimeOpsServices();
-builder.Services.AddTimeOpsIdentity();
+builder.Services.AddTimeOpsAuth(builder.Services.AddTimeOpsIdentity());
 builder.Services.AddTimeOpsApplication();
 builder.Services.AddEndpoints();
 builder.Services.AddOpenApi();
@@ -21,9 +21,11 @@ builder.Services.AddApiErrorHandling();
 var app = builder.Build();
 
 app.UseApiErrorHandling();
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
-    app.MapOpenApi(ApiRoutes.OpenApiDocument);
+    app.MapOpenApi(ApiRoutes.OpenApiDocument).AllowAnonymous(); // `pnpm gen:api` runs without a session
 
 app.MapEndpoints(app.MapGroup(ApiRoutes.Prefix));
 

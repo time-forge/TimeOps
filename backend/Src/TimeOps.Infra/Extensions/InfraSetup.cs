@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using TimeOps.Application;
 using TimeOps.Application.Services;
 using TimeOps.EfCore.Extensions.Repos;
@@ -52,6 +53,8 @@ public static class InfraSetup
     /// </summary>
     public static IServiceCollection AddTimeOpsServices(this IServiceCollection services)
     {
+        services.TryAddSingleton(TimeProvider.System);
+
         services.Scan(scan => scan
             .FromAssemblies(typeof(InfraSetup).Assembly, typeof(ApplicationSetup).Assembly)
             .AddClasses(classes => classes.Where(type =>
