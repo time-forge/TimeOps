@@ -3,6 +3,7 @@ import { Search } from "lucide-react"
 
 import { ContextSwitcher } from "@/components/layout/context-switcher"
 import { NamespaceSelect } from "@/components/layout/namespace-select"
+import { UserMenu } from "@/components/layout/user-menu"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { SidebarTrigger } from "@/components/ui/sidebar"
@@ -40,6 +41,7 @@ export function AppHeader() {
 
       <div className="ml-auto flex items-center gap-2 md:ml-0">
         <DataSourceBadge />
+        <UserMenu />
       </div>
     </header>
   )
