@@ -1,3 +1,4 @@
 // The `timeops` CLI host. Commands are added in phase 1 (see docs/roadmap.md section 5.4).
-Console.WriteLine("timeops: no commands yet.");
+const string NoCommandsYet = "timeops: no commands yet.";
+Console.WriteLine(NoCommandsYet);
 return 0;

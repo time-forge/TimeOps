@@ -28,7 +28,7 @@ paths:
 - **CLI**: in-process, in the command's DI scope. Ctrl+C cancels the `CancellationToken` → status `Cancelled`.
 - **Api**: `BackgroundService` reading an in-memory `Channel<Guid>` behind `IBuildQueue`. The channel only wakes
   the worker; on start, `Queued` rows are re-enqueued oldest first. Each job runs in its own DI scope and calls the
-  same Application handler the CLI uses.
+  same Application service the CLI uses.
 
 ## Execution
 

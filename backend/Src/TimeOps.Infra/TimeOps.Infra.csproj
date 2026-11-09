@@ -1,7 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <!-- Provider-agnostic: the host picks SQLite or Postgres. No ASP.NET framework reference. -->
+    <ItemGroup>
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+        <PackageReference Include="EFCore.NamingConventions" />
+        <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
+        <PackageReference Include="Scrutor" />
+    </ItemGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\TimeOps.Application\TimeOps.Application.csproj" />
+        <ProjectReference Include="..\..\Core\TimeOps.EfCore.Extensions\TimeOps.EfCore.Extensions.csproj" />
     </ItemGroup>
 
 </Project>

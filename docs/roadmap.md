@@ -38,7 +38,7 @@ Database: SQLite first for every host (desktop, CLI, Api); the Api switches to P
                                         │
                  ┌──────────────────────┴───────────────────────┐
                  │ Domains · Contracts · Application · Infra     │
-                 │ handlers, EF Core (SQLite / Postgres), adapters│
+                 │ services, EF Core (SQLite / Postgres), adapters│
                  └───────────┬───────────────────────┬──────────┘
                              ▼                       ▼
                 ┌──────────────────────┐   ┌──────────────────────────────┐
@@ -82,14 +82,14 @@ TimeOps/
 | Project | Type | Responsibility | Main packages (planned) |
 |---|---|---|---|
 | **TimeOps.EfCore.Extensions** | Class library | Generic `IRepository<T>`, `Entity`/`AuditedEntity` (UTC `DateTime`), EF helpers | EF Core, Mapster |
-| **TimeOps.Provisioning** | Class library | Configuration-management engine: YAML profiles/plans, facts, step engine, SSH transport, built-in profiles. **No EF, ASP.NET, Wolverine or other TimeOps projects** | SSH.NET, YamlDotNet |
-| **TimeOps.Domains** | Class library | Entities (`Server`, `Cluster`, `ClusterNode`, `ProvisionRun`; later `App`, `BuildJob`, `Deployment`) | – |
+| **TimeOps.Provisioning** | Class library | Configuration-management engine: YAML profiles/playbooks, facts, step engine, SSH transport, built-in profiles. **No EF, ASP.NET, Wolverine or other TimeOps projects** | SSH.NET, YamlDotNet |
+| **TimeOps.Domains** | Class library | Entities and repository interfaces (`Server`, `Cluster`, `ClusterNode`, `ProvisionRun`; later `App`, `BuildJob`, `Deployment`) | – |
 | **TimeOps.Contracts** | Class library | Request/response records, command/query messages | – |
-| **TimeOps.Application** | Class library | Plain handler classes per feature, validators, mappings; ports (`IGitSourceProvider`, `IImageBuilder`, `IDeploymentTarget`, `IProxyProvider`, `IBuildQueue`). **No Wolverine, no ASP.NET** | FluentResults, FluentValidation |
-| **TimeOps.Infra** | Class library | `AppDbContext`, EF configurations, `AddTimeOpsData(...)`, adapters `Git/`, `Build/`, `Deploy/`, `Proxy/`, host key store. **No ASP.NET** | EF Core, Scrutor, Octokit, LibGit2Sharp, CliWrap, Docker.DotNet, KubernetesClient |
+| **TimeOps.Application** | Class library | Service interfaces per feature (one method per use case), validators, error catalogs, mappings; ports (`IGitSourceProvider`, `IImageBuilder`, `IDeploymentTarget`, `IProxyProvider`, `IBuildQueue`). **No ASP.NET** | FluentResults, FluentValidation |
+| **TimeOps.Infra** | Class library | Service implementations (`Services/{Feature}`, through Domain repositories only), repositories, `AppDbContext`, EF configurations, `AddTimeOpsData(...)`, adapters `Git/`, `Build/`, `Deploy/`, `Proxy/`, host key store. **No ASP.NET** | EF Core, Scrutor, Octokit, LibGit2Sharp, CliWrap, Docker.DotNet, KubernetesClient |
 | **TimeOps.Migrations.Sqlite / .Postgres** | Class library | EF migrations, one project per provider | EF Core provider |
-| **TimeOps.Cli** | Console | `timeops` binary: commands → handlers, terminal reporter, SQLite at `~/.timeops/timeops.db` | System.CommandLine, Spectre.Console |
-| **TimeOps.Api** | ASP.NET Core | Minimal API endpoints, SignalR, job worker, provider switch, serves the React build | SignalR, DataProtection, (Wolverine – decided in phase 2) |
+| **TimeOps.Cli** | Console | `timeops` binary: commands → services, terminal reporter, SQLite at `~/.timeops/timeops.db` | System.CommandLine, Spectre.Console |
+| **TimeOps.Api** | ASP.NET Core | Minimal API endpoints, SignalR, job worker, provider switch, serves the React build | SignalR, DataProtection |
 
 **Project dependencies** (downward only):
 
@@ -374,7 +374,8 @@ Ansible does. Ideas taken from Ansible:
   then *verifies*. A second run changes nothing and reports `ok` instead of `changed` (Ansible calls this *converge*).
 - **Facts**: before any step, gather OS, version, architecture, installed k3s/Docker version.
 - **Inventory**: the servers and their roles (`cluster.yaml` + the database).
-- **Playbook / role**: here a **profile** (one machine) and a **plan** (several machines in order).
+- **Role / playbook**: here a **profile** (one machine, like an Ansible role) and a **playbook** (profiles across
+  machines in order). A **plan** is a dry-run (`--check`).
 
 ### 5.2 Approach: own engine, not Ansible itself
 
@@ -398,7 +399,7 @@ Hosts plug in through interfaces that the engine defines:
 | `IHostKeyStore` (pinned fingerprints) | SQLite (`~/.timeops/timeops.db`) | SQLite or Postgres |
 | `IProvisionReporter` (step events) | terminal (Spectre.Console) + DB | SignalR + DB |
 
-### 5.3 Profiles and plans are YAML data
+### 5.3 Profiles and playbooks are YAML data
 
 Profiles are data, not C# (same idea as Time's app catalog). Built-in profiles are embedded in
 `TimeOps.Provisioning`; users may add their own. Parsing is strict: unknown keys are errors, and a broken built-in
@@ -479,18 +480,18 @@ timeops run list | show <id>
 - Distribution: self-contained single-file binary per OS/arch on GitHub Releases + `deploy/install/install.sh`.
   Native AOT is not a goal (EF Core).
 - State: SQLite at `~/.timeops/timeops.db`, migrated on start. No Postgres in the CLI.
-- No Wolverine: commands resolve the handler from DI and call `Handle(...)` directly.
+- Commands resolve the same Application services as the Api from DI.
 - Ctrl+C cancels the run cleanly (`Cancelled`).
 
 ### 5.5 Design in the codebase
 
 - `TimeOps.Provisioning`: `Abstractions/` (interfaces above, `IProvisionEngine`), `Profiles/` (model + strict
-  YAML parser), `Engine/` (step runner, plan executor with outputs), `Ssh/` (SSH.NET shell), `Data/Profiles/`
+  YAML parser), `Engine/` (step runner, playbook executor with outputs), `Ssh/` (SSH.NET shell), `Data/Profiles/`
   (embedded built-in profiles).
 - Domain: `Server` (host, port, user, `CredentialRef` = `file:<path>` in the CLI or encrypted in the platform,
   pinned host key fingerprint, last facts), `Cluster`, `ClusterNode` (role), `ProvisionRun` (owner, lease, status)
   and `ProvisionRunStep` (`ok` / `changed` / `failed` / `skipped`, masked output, duration).
-- Application: handlers `AddServer`, `ApplyCluster`, `GetRun`, … call the engine and persist step events through a
+- Application: services (`IServerService.AddAsync`, `IClusterProvisioningService.ApplyAsync`, `IRunService.GetAsync`, …) call the engine and persist step events through a
   reporter wrapper.
 - Concurrency: one `apply` per cluster at a time; a second one fails with "cluster `home` is being applied by
   another process". Interrupted runs are detected by expired leases, never by status alone.
@@ -510,18 +511,18 @@ The model supports N nodes from the start; phase 1 only accepts one `server` nod
 | Stage | Scope | Engine needs |
 |---|---|---|
 | **Phase 1** | k3s single node (server, schedulable) | step outputs (already used for `node_token`) |
-| Multi-node | k3s agents | plan across hosts: server first → pass `node_token` → agents in parallel |
+| Multi-node | k3s agents | playbook across servers: server first → pass `node_token` → agents in parallel |
 | HA | 3 k3s servers, embedded etcd (`--cluster-init`) | ordered joins |
-| k8s | `distribution: k8s` via kubeadm (containerd, swap, sysctl, CNI) | only new profiles and plans |
+| k8s | `distribution: k8s` via kubeadm (containerd, swap, sysctl, CNI) | only new profiles and playbooks |
 
 ### 5.8 Phase 1 checklist
 
-- [ ] `TimeOps.Provisioning`: profile/plan model, strict YAML parser, built-in profile loading
+- [ ] `TimeOps.Provisioning`: profile/playbook model, strict YAML parser, built-in profile loading
 - [ ] `IRemoteShell` on SSH.NET: run, sudo, upload, timeout, cancellation, host key pinning
 - [ ] Facts gathering (OS, version, arch, k3s/Docker version)
 - [ ] Step engine: check → apply → verify, outputs, sensitive masking, `verifyConnectivity`, dry-run
 - [ ] Domain + EF model for servers, clusters, runs (SQLite migrations; Postgres migrations kept in sync)
-- [ ] Handlers: `AddServer`, `ApplyCluster`, `GetRun`, run leases and per-cluster lock
+- [ ] Services: add server, apply cluster, get run; run leases and per-cluster lock
 - [ ] Api: provisioning endpoints, runs as jobs, SignalR `/hubs/runs`, OpenAPI document, local mode (127.0.0.1, per-launch token, `Host`/`Origin` check)
 - [ ] React: servers, clusters, Apply, realtime run log (xterm.js)
 - [ ] Profiles: `base` (packages, ufw, ssh hardening), `k3s-server`
@@ -640,10 +641,9 @@ k3s uses **containerd** and has no Docker, so **buildkitd must be run separately
 | Running as systemd | **Microsoft.Extensions.Hosting.Systemd** | `UseSystemd()` |
 | Background jobs | Built-in `BackgroundService` + `System.Threading.Channels` | Build/deploy queue; DB table is the source of truth |
 | Database | **Microsoft.EntityFrameworkCore.Sqlite**, **Npgsql.EntityFrameworkCore.PostgreSQL** | CLI: SQLite only. Api: `Database:Provider` |
-| Use-case results and validation | **FluentResults**, **FluentValidation** | Plain handler classes; no mediator in Application |
-| In-process bus (Api only, optional) | **WolverineFx** | Decided in phase 2; the CLI never uses it |
+| Use-case results and validation | **FluentResults**, **FluentValidation** | Explicit validation at the top of each service method; no mediator library |
 | Mapping, DI scanning | **Mapster**, **Scrutor** | Same as Time |
-| Profiles and plans | **YamlDotNet** | Strict parsing: unknown keys are errors |
+| Profiles and playbooks | **YamlDotNet** | Strict parsing: unknown keys are errors |
 | CLI | **System.CommandLine**, **Spectre.Console** | Commands, terminal output |
 
 Packages are added only when the code that needs them is written. Versions are pinned centrally in

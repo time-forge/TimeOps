@@ -1,0 +1,449 @@
+# Database design
+
+Schema of the TimeOps database, shared by every host (CLI, desktop, Api) and both providers (SQLite, Postgres).
+Update this file with every new table, column or index. Conventions: `.claude/rules/database.md`.
+
+Scope of this version: **workspaces, credentials, servers** and **provisioning** (clusters, runs, logs).
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Tenancy | **Workspace is the tenant and the only tenancy level** (no organization; an installation is one team). Adding organizations later would be additive (`workspaces.organization_id`) because no data row references an organization. |
+| Default workspace | Created on startup (after migrations) when the table is empty: `Default`, slug `default`. Idempotent; the unique slug protects concurrent starts. |
+| Users | Desktop and CLI have one local user and no `users` rows; audit columns hold the `System`/local actor. Server mode adds `users` + `workspace_members` (planned). |
+| Secrets | Always through `ISecretProtector` (Encrypt/Decrypt with a scope = workspace id + purpose); today implemented with ASP.NET Data Protection. Ciphertext is versioned (`dp1:…`) so the algorithm can change without breaking stored rows. Only ciphertext is stored; secrets are never returned by the Api. |
+| Key ring | Stored in the database (`data_protection_keys`). **Known limitation:** keys sit next to the ciphertext, so a leaked database backup leaks the secrets. Revisit before production use of server mode (file store or `ProtectKeysWithCertificate`). Backups must include this table. |
+| Terminology | **Server** = the managed machine (`host` = its address). **Step** (one idempotent action) → **Profile** (steps for one machine, e.g. `k3s-server`) → **Playbook** (profiles across machines in order, e.g. `k3s-cluster`). **Plan** = dry-run only. |
+| Profiles, playbooks | YAML embedded in the code, not in the database. Every run stores a **snapshot** of what it executed. |
+| Groups | None. A node's role in a cluster (`server`/`agent`) is the group; server labels come later. |
+| Cluster membership | A server belongs to **at most one cluster**. |
+| Run logs | Stored in the database in **chunks** (one row per ~1 s / 64 KB / step end), never one row per line. |
+| History rows | Runs keep `server_id` **without a foreign key** plus a name/host snapshot, so history survives server deletion. |
+
+## Multi-tenancy rules
+
+- Every business table has `workspace_id`; every query filters by it; every Api route is scoped by it
+  (`/api/v1/workspaces/{workspaceId}/...`). Installation-level tables (`users`, `data_protection_keys`) have none.
+- **Cross-workspace references are impossible in the database**: a child references its parent with a composite
+  foreign key `(workspace_id, parent_id)` → parent alternate key `(workspace_id, id)`.
+
+## ERD
+
+```mermaid
+erDiagram
+    workspaces ||--o{ credentials : owns
+    workspaces ||--o{ servers : owns
+    workspaces ||--o{ clusters : owns
+    workspaces ||--o{ provision_runs : owns
+    credentials |o--o{ servers : "authenticates (null = one-time)"
+    clusters ||--o{ cluster_nodes : has
+    servers ||--o| cluster_nodes : "member of (max one cluster)"
+    clusters |o--o{ provision_runs : "run history"
+    provision_runs ||--o{ provision_run_servers : "recap per server"
+    provision_run_servers ||--o{ provision_run_steps : "step results"
+    provision_runs ||--o{ provision_run_logs : "log chunks"
+    provision_run_steps |o--o{ provision_run_logs : "output of"
+    workspaces ||--o{ workspace_members : "has (planned)"
+    users ||--o{ workspace_members : "member of (planned)"
+
+    workspaces {
+        uuid id PK
+        string name
+        string slug UK
+        string description "nullable"
+    }
+
+    credentials {
+        uuid id PK
+        uuid workspace_id FK
+        string name "UK per workspace"
+        string type "ssh_key | password"
+        string source "imported | generated"
+        string username "nullable"
+        string secret_ciphertext "encrypted JSON"
+        string public_key "nullable"
+        string key_algorithm "nullable"
+        string fingerprint "nullable"
+        datetime last_used_at "nullable"
+    }
+
+    servers {
+        uuid id PK
+        uuid workspace_id FK
+        string name "UK per workspace"
+        string host
+        int port
+        string username
+        uuid credential_id FK "nullable"
+        string become_method "none | sudo | sudo_password"
+        bool become_uses_login_password
+        string become_secret_ciphertext "nullable"
+        string host_key_algorithm "nullable"
+        string host_key_fingerprint "nullable"
+        string host_key_public "nullable"
+        datetime host_key_trusted_at "nullable"
+        string status "unverified | ready | warning | unsupported | unreachable"
+        string status_reason "nullable"
+        string facts_json "nullable"
+        string preflight_json "nullable"
+        datetime facts_gathered_at "nullable"
+        datetime last_connected_at "nullable"
+    }
+
+    clusters {
+        uuid id PK
+        uuid workspace_id FK
+        string name "UK per workspace"
+        string distribution "k3s | k8s"
+        string version
+        string source "provisioned | imported"
+        string datastore "nullable; sqlite | embedded_etcd | external"
+        string spec_json "nullable; desired options"
+        string api_endpoint "nullable"
+        string kubeconfig_ciphertext "nullable"
+        string status "pending | provisioning | ready | degraded | error | unreachable"
+        string status_reason "nullable"
+        uuid last_run_id "nullable, no FK"
+        datetime last_applied_at "nullable"
+    }
+
+    cluster_nodes {
+        uuid id PK
+        uuid workspace_id FK
+        uuid cluster_id FK
+        uuid server_id FK "UK per workspace"
+        string role "server | agent"
+        string status "pending | joined | failed | removing"
+        datetime joined_at "nullable"
+    }
+
+    provision_runs {
+        uuid id PK
+        uuid workspace_id FK
+        uuid cluster_id FK "nullable"
+        uuid server_id "nullable, no FK"
+        string playbook
+        string action "apply | upgrade | uninstall"
+        bool check_mode "true = plan"
+        string spec_snapshot_json
+        string status "queued | running | succeeded | failed | cancelled | interrupted"
+        string trigger "user | retry"
+        string triggered_by
+        string owner_id "nullable"
+        datetime lease_expires_at "nullable"
+        datetime queued_at
+        datetime started_at "nullable"
+        datetime finished_at "nullable"
+        int count_ok
+        int count_changed
+        int count_failed
+        int count_skipped
+        int count_unreachable
+        string error_message "nullable"
+        bigint log_bytes
+        bool log_truncated
+    }
+
+    provision_run_servers {
+        uuid id PK
+        uuid workspace_id FK
+        uuid run_id FK
+        uuid server_id "no FK"
+        string server_name "snapshot"
+        string server_host "snapshot"
+        string role "nullable; server | agent"
+        string status "pending | running | ok | changed | failed | unreachable | skipped"
+        int count_ok
+        int count_changed
+        int count_failed
+        int count_skipped
+        datetime started_at "nullable"
+        datetime finished_at "nullable"
+    }
+
+    provision_run_steps {
+        uuid id PK
+        uuid workspace_id FK
+        uuid run_id FK
+        uuid run_server_id FK
+        int sequence
+        string profile
+        string step_key
+        string name
+        string status "running | ok | changed | failed | skipped"
+        string message "nullable, masked"
+        datetime started_at
+        datetime finished_at "nullable"
+        int duration_ms "nullable"
+    }
+
+    provision_run_logs {
+        uuid id PK
+        uuid workspace_id FK
+        uuid run_id FK
+        uuid run_server_id "nullable, no FK"
+        uuid step_id "nullable, no FK"
+        bigint seq_from
+        bigint seq_to
+        string content "masked lines"
+        datetime created_at
+    }
+
+    data_protection_keys {
+        int id PK
+        string friendly_name "nullable"
+        string xml "nullable"
+    }
+
+    users {
+        uuid id PK
+        string email UK
+        string display_name
+    }
+
+    workspace_members {
+        uuid workspace_id PK
+        uuid user_id PK
+        string role "owner | admin | member"
+        datetime joined_at
+    }
+```
+
+## Tables
+
+Logical types: `uuid` → Postgres `uuid` / SQLite `TEXT`; `datetime` → UTC `DateTime` (Postgres
+`timestamp with time zone` / SQLite ISO 8601 `TEXT`, sortable); `bool` → `boolean` / `INTEGER`; `bigint` →
+`bigint` / `INTEGER`; `string(N)` → Postgres `character varying(N)` / SQLite `TEXT`. **Every string column has a
+max length** (constant on the entity, used by EF, the validator and the entity guard, because SQLite does not
+enforce it); there are no unbounded columns, JSON and ciphertext included. Enums are lowercase strings. IDs are
+`Guid.CreateVersion7()`.
+
+**Audit columns** (`created_at`, `created_by`, `updated_at`, `updated_by`) are on the aggregate roots: `workspaces`,
+`credentials`, `servers`, `clusters`, `cluster_nodes`, `provision_runs`. Run children (`provision_run_servers`,
+`provision_run_steps`, `provision_run_logs`) carry only the timestamps they need.
+
+### `workspaces`
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `name` | string(200) | no | Display name, editable |
+| `slug` | string(100) | no | Unique, `^[a-z][a-z0-9-]{0,62}$`, used in URLs/CLI |
+| `description` | string(1000) | yes | |
+
+### `credentials`
+
+Reusable SSH secrets. Created when the user ticks **Save as credential**, or by **Generate SSH key**.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
+| `name` | string(200) | no | Unique per workspace |
+| `type` | string(20) | no | `ssh_key` \| `password` |
+| `source` | string(20) | no | `imported` \| `generated` |
+| `username` | string(100) | yes | Optional default user for `password` credentials |
+| `secret_ciphertext` | string(16000) | no | Ciphertext of `{ privateKey, passphrase? }` or `{ password }` |
+| `public_key` | string(4000) | yes | `ssh_key` only, OpenSSH format |
+| `key_algorithm` | string(20) | yes | `ssh_key` only: `ed25519` \| `rsa` \| `ecdsa` |
+| `fingerprint` | string(100) | yes | `ssh_key` only, `SHA256:…`; shown instead of the secret |
+| `last_used_at` | datetime | yes | Updated on a successful connection |
+
+Rotating replaces the secret (and key columns) for every server using it. Deleting one still used by a server is
+refused (`409 CREDENTIAL_IN_USE`, also `ON DELETE RESTRICT`).
+
+### `servers`
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
+| `name` | string(200) | no | Unique per workspace |
+| `host` | string(255) | no | IP or DNS name |
+| `port` | int | no | Default 22 |
+| `username` | string(100) | no | SSH user |
+| `credential_id` | uuid | yes | Composite FK → `credentials`, `ON DELETE RESTRICT`. Null = credential used once, not saved; the next run asks for it |
+| `become_method` | string(20) | no | `none` (root) \| `sudo` (NOPASSWD) \| `sudo_password` |
+| `become_uses_login_password` | bool | no | Use the login password of a `password` credential for sudo |
+| `become_secret_ciphertext` | string(4000) | yes | Separate sudo password, only when saved |
+| `host_key_algorithm` | string(50) | yes | Set when the user trusts the key |
+| `host_key_fingerprint` | string(100) | yes | `SHA256:…`; a different key later is refused until re-trusted |
+| `host_key_public` | string(4000) | yes | |
+| `host_key_trusted_at` | datetime | yes | |
+| `status` | string(20) | no | `unverified` → `ready` \| `warning` \| `unsupported`; `unreachable` on connection failure |
+| `status_reason` | string(1000) | yes | |
+| `facts_json` | string(32000) | yes | OS, version, kernel, arch, CPU, memory, disk, installed k3s/Docker |
+| `preflight_json` | string(32000) | yes | `[{ key, status, message }]` |
+| `facts_gathered_at` | datetime | yes | |
+| `last_connected_at` | datetime | yes | |
+
+Adding a server and gathering facts run synchronously in the request; they do not create runs.
+
+### `clusters`
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
+| `name` | string(200) | no | Unique per workspace |
+| `distribution` | string(10) | no | `k3s` \| `k8s` |
+| `version` | string(50) | no | Pinned, e.g. `v1.31.4+k3s1` |
+| `source` | string(20) | no | `provisioned` (TimeOps manages nodes) \| `imported` (kubeconfig only) |
+| `datastore` | string(20) | yes | Provisioned only: `sqlite` (exactly one server node) \| `embedded_etcd` \| `external` |
+| `spec_json` | string(32000) | yes | Provisioned only: desired options (TLS SANs, disabled components, base profile options) |
+| `api_endpoint` | string(500) | yes | |
+| `kubeconfig_ciphertext` | string(32000) | yes | Fetched after provisioning (server address rewritten) or imported |
+| `status` | string(20) | no | `pending` \| `provisioning` \| `ready` \| `degraded` \| `error` \| `unreachable` |
+| `status_reason` | string(1000) | yes | |
+| `last_run_id` | uuid | yes | Last apply run; plain column (no FK, avoids a cycle with `provision_runs`) |
+| `last_applied_at` | datetime | yes | |
+
+### `cluster_nodes`
+
+Which server is in which cluster, with which role (the "group").
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `workspace_id` | uuid | no | |
+| `cluster_id` | uuid | no | Composite FK → `clusters`, cascade delete |
+| `server_id` | uuid | no | Composite FK → `servers`, `ON DELETE RESTRICT` (remove the node first); unique per workspace |
+| `role` | string(10) | no | `server` \| `agent` |
+| `status` | string(20) | no | `pending` \| `joined` \| `failed` \| `removing` |
+| `joined_at` | datetime | yes | |
+
+### `provision_runs`
+
+One execution of a playbook (Ansible: one `ansible-playbook` run).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
+| `cluster_id` | uuid | yes | Composite FK → `clusters`, cascade delete (history belongs to the cluster) |
+| `server_id` | uuid | yes | For single-server playbooks (later, e.g. `docker-host`); no FK |
+| `playbook` | string(100) | no | e.g. `k3s-cluster` |
+| `action` | string(20) | no | `apply` \| `upgrade` \| `uninstall` |
+| `check_mode` | bool | no | `true` = plan (dry-run): nothing is changed |
+| `spec_snapshot_json` | string(64000) | no | Exactly what ran: playbook/profile versions and content hash, non-secret inputs, target servers and roles |
+| `status` | string(20) | no | `queued` \| `running` \| `succeeded` \| `failed` \| `cancelled` \| `interrupted` |
+| `trigger` | string(20) | no | `user` \| `retry` |
+| `triggered_by` | string(500) | no | Actor |
+| `owner_id` | string(200) | yes | Process/worker that runs it |
+| `lease_expires_at` | datetime | yes | Extended by the owner; expired = interrupted (never re-run automatically) |
+| `queued_at` | datetime | no | |
+| `started_at` | datetime | yes | |
+| `finished_at` | datetime | yes | |
+| `count_ok` … `count_unreachable` | int | no | Recap totals over all servers (ok, changed, failed, skipped, unreachable) |
+| `error_message` | string(4000) | yes | Masked |
+| `log_bytes` | bigint | no | Stored log size |
+| `log_truncated` | bool | no | Set when the per-run log cap (~20 MB) is reached |
+
+### `provision_run_servers`
+
+Per-server recap of a run (Ansible: the `PLAY RECAP` line of one host).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `workspace_id` | uuid | no | |
+| `run_id` | uuid | no | Composite FK → `provision_runs`, cascade delete |
+| `server_id` | uuid | no | No FK (history survives server deletion); unique with `run_id` |
+| `server_name`, `server_host` | string | no | Snapshots taken when the run starts |
+| `role` | string(10) | yes | `server` \| `agent` for cluster playbooks |
+| `status` | string(20) | no | `pending` \| `running` \| `ok` \| `changed` \| `failed` \| `unreachable` \| `skipped` |
+| `count_ok` … `count_skipped` | int | no | |
+| `started_at`, `finished_at` | datetime | yes | |
+
+### `provision_run_steps`
+
+One step result on one server (Ansible: one task result for one host). Inserted as `running` when the step starts,
+updated when it ends.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `workspace_id` | uuid | no | |
+| `run_id` | uuid | no | For listing a run's steps in one query |
+| `run_server_id` | uuid | no | FK → `provision_run_servers`, cascade delete |
+| `sequence` | int | no | Order within the server |
+| `profile` | string(100) | no | e.g. `k3s-server` |
+| `step_key` | string(100) | no | Stable key from the profile YAML |
+| `name` | string(200) | no | Display name |
+| `status` | string(20) | no | `running` \| `ok` \| `changed` \| `failed` \| `skipped` |
+| `message` | string(4000) | yes | Short result or error, masked, ≤ 4 KB. Full output is in the logs |
+| `started_at` | datetime | no | |
+| `finished_at` | datetime | yes | |
+| `duration_ms` | int | yes | |
+
+### `provision_run_logs`
+
+Log output in chunks. Each chunk belongs to one step of one server (or to the run itself for system lines), so the
+UI can filter by server or step.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `workspace_id` | uuid | no | |
+| `run_id` | uuid | no | FK → `provision_runs`, cascade delete |
+| `run_server_id` | uuid | yes | Null for run-level lines. No FK: chunks are deleted with their run |
+| `step_id` | uuid | yes | Null for run-level or server-level lines. No FK (same reason) |
+| `seq_from`, `seq_to` | bigint | no | Line sequence numbers (per run, monotonic) covered by this chunk |
+| `content` | string(131072) | no | The lines, secrets already masked |
+| `created_at` | datetime | no | |
+
+**Realtime and replay**: the reporter masks each line, assigns its `seq`, broadcasts it to SignalR group
+`run:{id}` immediately, and flushes a chunk every ~1 s, 64 KB or at step end. A viewer loads stored chunks
+(`GET .../runs/{id}/logs?afterSeq=n`), then joins the hub with its last `seq`; the hub first sends the unflushed
+buffer above that `seq`, then live lines. The client drops duplicate `seq`s, so no line is lost on reconnect or when
+opening a run halfway.
+
+### `data_protection_keys`
+
+Installation-level key ring of ASP.NET Data Protection (`PersistKeysToDbContext`), renamed to snake_case:
+`id` (int identity PK), `friendly_name` (string(200), nullable), `xml` (string(16000), nullable; length
+configured on the framework entity). See the **Key ring** decision.
+
+### Planned (server mode): `users`, `workspace_members`
+
+`users` (`id`, `email` unique, `display_name`, audit) and `workspace_members` (PK `(workspace_id, user_id)`,
+`role` = `owner | admin | member`, `joined_at`). Not created until server mode exists.
+
+## Indexes
+
+| Table | Index | Serves |
+|---|---|---|
+| `workspaces` | unique `slug` | Lookup by slug; default-workspace seed |
+| `credentials` | unique `(workspace_id, name)` | Name uniqueness; list by workspace |
+| `credentials` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `servers` |
+| `servers` | unique `(workspace_id, name)` | Name uniqueness; list by workspace |
+| `servers` | unique `(workspace_id, host, port, username)` | No duplicate server entries |
+| `servers` | `(workspace_id, credential_id)` | "Used by N servers"; in-use check on credential delete |
+| `servers` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `cluster_nodes` |
+| `clusters` | unique `(workspace_id, name)` | Name uniqueness; fleet list |
+| `clusters` | unique `(workspace_id, id)` (alternate key) | Composite FK target |
+| `cluster_nodes` | unique `(workspace_id, server_id)` | A server is in at most one cluster |
+| `cluster_nodes` | `(workspace_id, cluster_id)` | Nodes of a cluster |
+| `provision_runs` | `(workspace_id, queued_at)` | Runs page, newest first |
+| `provision_runs` | `(workspace_id, cluster_id, queued_at)` | A cluster's run history |
+| `provision_runs` | unique `(cluster_id)` **where** `status IN ('queued','running')` | One active run per cluster (partial index, SQLite and Postgres) |
+| `provision_runs` | unique `(server_id)` **where** `cluster_id IS NULL AND status IN ('queued','running')` | One active single-server run per server |
+| `provision_runs` | `(status, lease_expires_at)` | Finding runs with expired leases |
+| `provision_runs` | unique `(workspace_id, id)` (alternate key) | Composite FK target from run children |
+| `provision_run_servers` | unique `(run_id, server_id)` | Recap of a run |
+| `provision_run_steps` | `(run_id, sequence)` | Step list of a run |
+| `provision_run_steps` | `(run_server_id)` | FK index (cascade delete from `provision_run_servers`) |
+| `provision_run_logs` | unique `(run_id, seq_from)` | Ordered replay and `afterSeq` paging |
+| `provision_run_logs` | `(run_id, step_id, seq_from)` | Log of one step (UI filter) |
+
+## Retention
+
+Keep the last N runs per cluster and/or X days (setting, validated at startup); deleting a run cascades to its
+servers, steps and logs. Log size per run is capped (~20 MB, `log_truncated`).
+
+## Open for later versions
+
+- Server labels (selectors for playbooks across servers), jump hosts (`servers.jump_server_id`).
+- Credential rotation audit; host key history.
+- Key ring outside the database for production server mode.

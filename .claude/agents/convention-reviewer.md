@@ -1,6 +1,6 @@
 ---
 name: convention-reviewer
-description: Reviews changed TimeOps code against the repository conventions (dependency rules, plain handlers, provisioning engine boundary, SQLite/Postgres portability, UTC DateTime, run leases, secret handling). Use proactively after implementing a feature and before reporting it done.
+description: Reviews changed TimeOps code against the repository conventions (dependency rules, application services, provisioning engine boundary, SQLite/Postgres portability, UTC DateTime, run leases, secret handling). Use proactively after implementing a feature and before reporting it done.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -17,12 +17,25 @@ tells you which files or change to review; if not, review the most recently chan
 ## Check
 
 1. **Dependency rules**: project references only point downward; `TimeOps.Provisioning` references no TimeOps
-   project, EF, ASP.NET or Wolverine; `Application`/`Infra` do not reference ASP.NET; the CLI references only
+   project, EF, ASP.NET or Wolverine; `Domains` references only `Core/TimeOps.EfCore.Extensions` and holds the repository interfaces (returning entities, never Contracts DTOs); `Application`/`Infra` do not reference ASP.NET; the CLI references only
    `Migrations.Sqlite`. Check the `.csproj` files, not only the code.
-2. **Handlers**: plain sealed `XxxHandler` with constructor injection, validator called first, `Result`/`Result<T>`
-   with `StatusCode` metadata. No Wolverine in Application or the CLI. Hosts never touch `DbContext`/repositories.
+2. **Services**: interface `IXxxService` in `Application/Features/{Feature}`, sealed `XxxService` in
+   `Infra/Services/{Feature}`, split by area. **No `AppDbContext`/`DbSet` in `Infra/Services/`** (grep it): data goes
+   through Domain repositories. Validator called first,
+   `Result`/`Result<T>`, `SaveChangesAsync` called once per method. No mediator library.
+2b. **Errors** (`.claude/rules/backend.md` "Errors"): failures are `AppError` entries returned from the feature's
+   `XxxErrors` catalog; codes are constants in `Codes` (UPPER_SNAKE_CASE, feature prefix, unique); no
+   `Result.Fail("text")`, no `AppError.Xxx(...)`/`new Error(...)` at call sites; no throwing for business rules.
+2c. **No magic strings**: literals only in constant declarations or their owning catalog (see backend rules for the
+   allowed exceptions).
+   Endpoints inject the service and never touch `DbContext`/repositories.
 3. **Domain**: `AggregateRoot`, private setters, `Guid.CreateVersion7()`, constants instead of magic strings,
-   one `IEntityTypeConfiguration<T>` per entity.
+   one `IEntityTypeConfiguration<T>` per entity. Every string property has a max-length constant used by the EF
+   config, validator and entity guard; no unbounded columns. Indexes reviewed and documented in `docs/database.md`
+   (including one per foreign key).
+3b. **Repositories and secrets** (`.claude/rules/backend.md`): one repository per aggregate root, every method takes
+   `workspaceId`; services do not filter by workspace themselves. Secrets only through `ISecretProtector`; nothing
+   else references `IDataProtectionProvider` or crypto APIs for secrets.
 4. **Database portability**: nothing Postgres-only; UTC `DateTime` only (no `DateTimeOffset`, no `DateTime.Now`);
    a model change has migrations in **both** migration projects; the provider is chosen by the host.
 5. **Provisioning**: profiles are strict YAML data; steps idempotent (`check` → apply → re-check); inputs only via

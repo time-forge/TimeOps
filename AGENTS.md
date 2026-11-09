@@ -26,10 +26,10 @@ Status: scaffold only. Conventions are modelled on the sibling project `/Users/d
 backend/                          .NET solution (TimeOps.slnx, global.json, Directory.*.props)
   Core/TimeOps.EfCore.Extensions  IRepository<T>/Repository<T>, Entity, AuditedEntity, EF helpers
   Src/TimeOps.Provisioning        configuration-management engine (YAML profiles, step engine, SSH); no DB
-  Src/TimeOps.Domains             entities only (AggregateRoot)
+  Src/TimeOps.Domains             entities (AggregateRoot) + repository interfaces (Repositories/)
   Src/TimeOps.Contracts           request/response records + command/query messages; no dependencies
-  Src/TimeOps.Application         Features/* handlers, validators, mappings, ports
-  Src/TimeOps.Infra               AppDbContext, EF configurations, adapters, DI setup
+  Src/TimeOps.Application         contracts of the logic: service interfaces, validators, errors, mappings, ports
+  Src/TimeOps.Infra               service implementations, repositories, AppDbContext, EF configurations, adapters, DI
   Src/TimeOps.Migrations.Sqlite   EF migrations for SQLite only
   Src/TimeOps.Migrations.Postgres EF migrations for Postgres only
   Src/TimeOps.Cli                 host: `timeops` binary
@@ -37,7 +37,7 @@ backend/                          .NET solution (TimeOps.slnx, global.json, Dire
   Tests/                          integration tests, provisioning E2E
 frontend/                         React UI (Vite, TS, TanStack, shadcn on Base UI); see .claude/rules/frontend.md
 deploy/                           Dockerfile, compose, install.sh, k8s (later)
-docs/                             roadmap.md
+docs/                             roadmap.md, ui.md, database.md (ERD; update with every schema change)
 ```
 
 `TimeOps.slnx` uses the `.slnx` format: keep `<Folder>`/`<Project>` entries in sync with the directories.
@@ -51,7 +51,9 @@ Domains, Contracts ◀── Application ◀── Infra ◀── Migrations.* 
 Contracts ◀── Cli, Api
 ```
 
-- Dependencies point downward only. Hosts (`Cli`, `Api`) are thin: they parse input, call handlers, render output.
+- Dependencies point downward only. Hosts (`Cli`, `Api`) are thin: they parse input, call services, render output.
+- **`TimeOps.Domains` references only `Core/TimeOps.EfCore.Extensions`** (EF Core through it is accepted): never
+  ASP.NET, Application, Contracts or Infra.
 - **`TimeOps.Provisioning` references no other TimeOps project and no EF, ASP.NET or Wolverine.** Allowed:
   SSH.NET, YamlDotNet, `Microsoft.Extensions.*.Abstractions`. See `.claude/rules/provisioning.md`.
 - **`Application` and `Infra` must not reference ASP.NET** (`Microsoft.AspNetCore.App`), because the CLI is a host
@@ -61,23 +63,28 @@ Contracts ◀── Cli, Api
 
 ## Layering and patterns
 
-- **Handlers are plain classes** in `TimeOps.Application/Features/{Feature}/{Handlers,Queries,Validators}/`:
-  `public sealed class XxxHandler(...deps via constructor...)` with `Handle(TMessage message, CancellationToken ct)`.
-  No Wolverine in Application. Handlers are registered in DI by a convention scan (`*Handler`).
-  - Messages are records in `TimeOps.Contracts/{Area}/XxxMessages.cs` (`ApplyCluster`, `GetRunById`, ...).
-  - Commands return `Result` / `Result<T>` (FluentResults); errors carry `.WithMetadata("StatusCode", 404)` and
-    optionally an error code.
-  - Every command handler calls `IValidator<TCommand>.ValidateAsync(...)` itself as its first step.
-- **CLI**: resolves the handler from DI and calls `Handle(...)`. No Wolverine.
-- **Api** (phase 2): endpoints implement `IEndpoint`, are mapped under `/api/v1`, call handlers (directly or via an
-  optional Wolverine bus, decided in phase 2) and map results with `ApiResults.FromResult(...)`. Minimal APIs only.
-  Never touch `DbContext` or repositories from an endpoint or a CLI command.
-- **Repositories**: only the generic `IRepository<T>`. Handlers may inject it.
+- **Use cases are services** (no mediator library): interface `IXxxService` in
+  `TimeOps.Application/Features/{Feature}/`, implementation `public sealed class XxxService` in
+  `TimeOps.Infra/Services/{Feature}/`. One method per use case, split by area (`IServerService`,
+  `IServerConnectionService`, ...) so no service grows into a god class. Registered by convention (sealed
+  `*Service`/`*Repository` → matching interface, Scrutor). **Services never inject `AppDbContext`**: data goes
+  through the Domain repositories.
+  - Methods return `Result` / `Result<T>` (FluentResults). Failures are `AppError` entries of the feature's catalog
+    (`return WorkspaceErrors.LastWorkspace;`), codes as constants in `XxxErrors.Codes`. Standard:
+    `.claude/rules/backend.md` "Errors".
+  - Every command method calls `IValidator<TRequest>.ValidateAsync(...)` itself as its first step.
+- **Api** (web + desktop sidecar): minimal API endpoints implement `IEndpoint`, are mapped under `/api/v1`, inject the
+  service and map results with `ApiResults.FromResult(...)`. Never touch `DbContext` or repositories from an endpoint.
+- **CLI** (later): resolves the same services from DI.
+- **Repositories**: one per aggregate root (`IServerRepository : IRepository<Server>`), interface in
+  `TimeOps.Domains/Repositories/`, implementation in `TimeOps.Infra/Repos/`; every method takes `workspaceId`;
+  returns entities or primitives, never Contracts DTOs (the Domain does not reference Contracts).
+- **Secrets**: always through `ISecretProtector` (Encrypt/Decrypt, versioned ciphertext); nothing else touches
+  Data Protection.
+- Detailed per-layer conventions: `.claude/rules/backend.md`.
 - **Ports for external systems** (platform): `IGitSourceProvider`, `IImageBuilder`, `IDeploymentTarget`,
   `IProxyProvider`, `IBuildQueue` in `TimeOps.Application/Abstractions/`; adapters in
   `TimeOps.Infra/{Git,Build,Deploy,Proxy}/`, registered by hand by `Platform:Mode = docker | kubernetes`.
-- **Infra services** (`TimeOps.Infra/Services/...`, `public sealed class XxxService : IXxxService`) are
-  auto-registered by Scrutor (`AsMatchingInterface`).
 - **Options**: `AddOptions<T>().Bind(...).Validate(...).ValidateOnStart()`. Bad config must fail at startup.
 
 ## Domain conventions
@@ -85,7 +92,8 @@ Contracts ◀── Cli, Api
 - Entities derive from `AggregateRoot`: private setters, a validating constructor, a private parameterless
   constructor for EF, explicit `Update(...)` methods.
 - IDs: `Guid.CreateVersion7()`. Timestamps: UTC `DateTime` (`...At`).
-- Domain constants are `public const string` next to their type. No magic strings.
+- **No magic strings**: literals only in constant declarations (or the catalog that owns them); everything else
+  references the constant. Domain constants are `public const string` next to their type.
 - One `IEntityTypeConfiguration<T>` per entity under `TimeOps.Infra/Configurations/`.
   `OnModelCreating` stays `ApplyConfigurationsFromAssembly(...)`. Table names are snake_case.
 - Response contracts use the same CLR types as the entity (`Guid`, `DateTime`), not pre-converted strings.
@@ -99,10 +107,10 @@ Contracts ◀── Cli, Api
 | Engine | Separate project `TimeOps.Provisioning`, no DB | Compiler-enforced boundary; reusable by any host |
 | Database | **SQLite first** for every host. CLI and desktop: SQLite only; Api: `Database:Provider = sqlite \| postgres` (default sqlite) | Local tools need zero setup; a shared platform may need Postgres |
 | Date/time | **UTC `DateTime` everywhere**, no `DateTimeOffset` | Both providers compare and sort it natively |
-| Use cases | Plain handler classes, no mediator in Application | CLI must call them without Wolverine |
+| Use cases | **Services**: interface in Application, implementation in Infra, injected into minimal API endpoints; no mediator library (Wolverine was tried and dropped) | No codegen step or runtime compiler; Api, CLI and workers call the same services |
 | Profiles | **YAML**, strict parsing, steps `check` → `run`/`upload` → re-check | Familiar to Ansible users; data, not C# |
 | Desired state | `cluster.yaml` + `timeops cluster apply`; DB = observed state + history | Terraform-like model |
-| SSH keys | CLI stores only the key **path**; platform encrypts keys (Data Protection) | No secret next to its own key ring |
+| SSH keys | CLI stores only the key **path**; platform encrypts keys (`ISecretProtector`) | No secret next to its own key ring |
 | Runs/jobs | DB is the source of truth; runs have an owner + lease | Two CLI processes or a restart never corrupt state |
 | Scope | k3s single node first; multi-node, HA, k8s later (`docs/roadmap.md` 5.7) | Model has N nodes from the start |
 | Frontend | React in `frontend/`, shadcn on **Base UI** (no Radix), types from OpenAPI (openapi-typescript), English only, served by the Api | One container / desktop app for the platform |
@@ -116,7 +124,8 @@ Details: `.claude/rules/database.md`, `.claude/rules/jobs.md`, `.claude/rules/pr
 cd backend
 dotnet build TimeOps.slnx
 dotnet run --project Src/TimeOps.Cli -- --help
-dotnet test TimeOps.slnx                      # once test projects exist
+dotnet test --solution TimeOps.slnx                          # SQLite
+TIMEOPS_TEST_DB_PROVIDER=postgres dotnet test --solution TimeOps.slnx   # same tests on Postgres
 ```
 
 ```bash

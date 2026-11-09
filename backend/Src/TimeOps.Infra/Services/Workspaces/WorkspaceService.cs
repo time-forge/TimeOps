@@ -1,0 +1,90 @@
+using FluentResults;
+using FluentValidation;
+using TimeOps.Application.Common;
+using TimeOps.Application.Features.Workspaces;
+using TimeOps.Domains.Repositories;
+using TimeOps.Application.Services;
+using TimeOps.Contracts.Workspaces;
+using TimeOps.Domains.Entities;
+
+namespace TimeOps.Infra.Services.Workspaces;
+
+/// <summary>
+/// Workspace use cases. Business logic lives in Infra next to its adapters, but goes through Domain repositories and
+/// ports only: never inject <c>AppDbContext</c> here (.claude/rules/backend.md "Services").
+/// </summary>
+public sealed class WorkspaceService(
+    IWorkspaceRepository workspaces,
+    IWorkspaceSlugService slugs,
+    IValidator<CreateWorkspaceRequest> createValidator,
+    IValidator<UpdateWorkspaceRequest> updateValidator) : IWorkspaceService
+{
+    public async Task<Result<IReadOnlyList<WorkspaceResponse>>> ListAsync(CancellationToken ct)
+    {
+        var items = await workspaces.ListAsync(ct);
+        return Result.Ok<IReadOnlyList<WorkspaceResponse>>(items.Select(w => w.ToResponse()).ToList());
+    }
+
+    public async Task<Result<WorkspaceResponse>> GetAsync(Guid workspaceId, CancellationToken ct)
+    {
+        var workspace = await workspaces.FindAsync(workspaceId, ct);
+        if (workspace is null) return WorkspaceErrors.NotFound(workspaceId);
+        return workspace.ToResponse();
+    }
+
+    public async Task<Result<WorkspaceResponse>> CreateAsync(CreateWorkspaceRequest request, CancellationToken ct)
+    {
+        var validation = await createValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid) return AppError.Validation(validation);
+
+        // A slug the user typed must be free; an empty one is generated and made unique by the slug service.
+        string slug;
+        if (string.IsNullOrWhiteSpace(request.Slug))
+        {
+            slug = await slugs.GenerateUniqueAsync(request.Name, ct);
+        }
+        else
+        {
+            slug = request.Slug.Trim().ToLowerInvariant();
+            if (await workspaces.SlugExistsAsync(slug, exceptWorkspaceId: null, ct))
+                return WorkspaceErrors.SlugTaken(slug);
+        }
+
+        var workspace = new Workspace(request.Name, slug, request.Description);
+        await workspaces.AddAsync(workspace, ct);
+        await workspaces.SaveChangesAsync(ct);
+
+        return workspace.ToResponse();
+    }
+
+    public async Task<Result<WorkspaceResponse>> UpdateAsync(Guid workspaceId, UpdateWorkspaceRequest request, CancellationToken ct)
+    {
+        var validation = await updateValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid) return AppError.Validation(validation);
+
+        var workspace = await workspaces.FindAsync(workspaceId, ct);
+        if (workspace is null) return WorkspaceErrors.NotFound(workspaceId);
+
+        var slug = request.Slug.Trim().ToLowerInvariant();
+        if (await workspaces.SlugExistsAsync(slug, exceptWorkspaceId: workspace.Id, ct))
+            return WorkspaceErrors.SlugTaken(slug);
+
+        workspace.Update(request.Name, slug, request.Description);
+        await workspaces.SaveChangesAsync(ct);
+
+        return workspace.ToResponse();
+    }
+
+    public async Task<Result> DeleteAsync(Guid workspaceId, CancellationToken ct)
+    {
+        var workspace = await workspaces.FindAsync(workspaceId, ct);
+        if (workspace is null) return WorkspaceErrors.NotFound(workspaceId);
+
+        // The app always needs a workspace to work in (the default one is only created when none exists).
+        if (await workspaces.CountAsync(ct) <= 1) return WorkspaceErrors.LastWorkspace;
+
+        workspaces.Delete(workspace);
+        await workspaces.SaveChangesAsync(ct);
+        return Result.Ok();
+    }
+}

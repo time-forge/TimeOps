@@ -5,12 +5,40 @@ paths:
 
 # Testing rules
 
-- Integration tests run handlers against a real database (SQLite temp file and Postgres, CI matrix). Api tests go
-  through HTTP with `WebApplicationFactory` (same as Time).
-- One folder per feature under `backend/Tests/TimeOps.IntegrationTests/FeatureTests/{Feature}Test/` with its own
-  fixture and xUnit collection definition.
-- Test names: `Action_Condition_ExpectedResult` (e.g. `Apply_Cluster_With_TwoServerNodes_ReturnsBadRequest`).
-- Cover the success path and every error result a handler or endpoint can return.
+- Integration tests host the real Api with `TimeOpsApiFactory` (`WebApplicationFactory<Program>`) over a real
+  database and go through HTTP. The provider is configuration only, so the same tests run on both (CI matrix).
+  Sources, last one wins:
+  1. `appsettings.test.json` (committed): `Test:Database:Provider` = `sqlite` (default) | `postgres`;
+     `Test:Database:PostgresServer` = server connection string, only read for `postgres`.
+  2. `appsettings.test.local.json` (optional, gitignored): personal overrides, e.g. `{ "Test": { "Database":
+     { "Provider": "postgres" } } }`. Delete it to go back to the committed defaults.
+  3. Environment variables `TIMEOPS_TEST_DB_PROVIDER` / `TIMEOPS_TEST_POSTGRES` (CI matrix).
+  SQLite: a temp file per factory. Postgres: a unique `timeops_test_<guid>` database per factory, dropped on dispose.
+- Run: `cd backend && dotnet test --solution TimeOps.slnx` (xunit v3 on Microsoft.Testing.Platform, enabled in
+  `global.json`). Postgres: prefix with `TIMEOPS_TEST_DB_PROVIDER=postgres`.
+- Assert responses with `ApiAssert.Success<T>` / `ApiAssert.Error(response, status, XxxErrors.Codes.Y)`: they also
+  check the envelope and the W3C `traceId`. Compare error codes with the catalog constants, never string literals.
+- **Own tenant per test** (like Commerce's `SeedStoreAsync`): feature tests start with
+  `var ws = await TestWorkspace.CreateAsync(api);` and scope every call to it (`ws.Url(ServerEndpoints.Group)`).
+  Never rely on the Default workspace or on data created by another test. This is what lets tests share a factory
+  and a database safely.
+- **Fixtures:** a feature's tests share one factory (`IClassFixture<TimeOpsApiFactory>` or a feature subclass).
+  When startup time starts to dominate, move a feature to one xunit collection with one factory
+  (`[CollectionDefinition] … ICollectionFixture<XxxApiFactory>`): tests inside a collection run sequentially and
+  share the host; different collections still run in parallel, each with its own database. Never disable
+  parallelization for the whole assembly.
+- **Known global state** (e.g. "delete the last workspace") needs a factory of its own:
+  `await using var api = new TimeOpsApiFactory();`.
+- **Fakes for external systems:** a feature factory overrides `ConfigureTestServices` (runs after the Api's
+  registrations, so `services.Replace(...)` wins), or one test uses
+  `await using var api = TimeOpsApiFactory.WithServices(s => s.Replace(ServiceDescriptor.Scoped<IX, FakeX>()));`.
+  Fakes live in `Infrastructure/Fakes/`.
+- Do not: set process-wide environment variables in a factory, call `services.BuildServiceProvider()` while
+  configuring, drop or seed the database inside `ConfigureServices`, or keep static mutable configuration.
+- `Conventions/ErrorCatalogTests` guards the error contract (UPPER_SNAKE_CASE, feature prefix, unique codes).
+- One folder per feature under `backend/Tests/TimeOps.IntegrationTests/FeatureTests/{Feature}Test/`.
+- Test names: `Action_Condition_ExpectedResult` (e.g. `Create_WithTakenSlug_ReturnsConflict`).
+- Cover the success path and every error result a service or endpoint can return.
 - External systems are faked behind their ports (`IRemoteShell`, `IImageBuilder`, `IGitSourceProvider`, ...) or a
   local stub HTTP server. Tests never call real servers, GitHub or registries.
 - Control time with a fake `TimeProvider`, never `Thread.Sleep`/`Task.Delay` for timing assertions.

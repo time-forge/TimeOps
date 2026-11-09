@@ -1,0 +1,83 @@
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TimeOps.Application;
+using TimeOps.Application.Services;
+using TimeOps.EfCore.Extensions.Repos;
+using TimeOps.EfCore.Extensions.Repos.Abstractions;
+using TimeOps.Infra.Contexts;
+
+namespace TimeOps.Infra.Extensions;
+
+public static class InfraSetup
+{
+    /// <summary>Data Protection application name: keys are isolated per application name.</summary>
+    public const string DataProtectionApplicationName = "TimeOps";
+
+    /// <summary>Convention registration: sealed classes with these suffixes map to their matching interface.</summary>
+    private const string ServiceSuffix = "Service";
+    private const string RepositorySuffix = "Repository";
+
+    private const string SqliteProviderName = "Microsoft.EntityFrameworkCore.Sqlite";
+    private const string SqliteEnableWal = "PRAGMA journal_mode=WAL;";
+
+    /// <summary>
+    /// Registers the database. The host decides the provider (CLI/desktop: SQLite only; Api: config switch),
+    /// so <paramref name="configureProvider"/> calls UseSqlite/UseNpgsql with the matching migrations assembly.
+    /// </summary>
+    public static IServiceCollection AddTimeOpsData(
+        this IServiceCollection services,
+        Action<DbContextOptionsBuilder> configureProvider)
+    {
+        services.AddDbContext<AppDbContext>(options =>
+        {
+            configureProvider(options);
+            options.ApplyTimeOpsConventions();
+        });
+
+        services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+        services.AddScoped<DbContext>(sp => sp.GetRequiredService<AppDbContext>());
+
+        // Key ring in the database for now (decision and limitation: docs/database.md "Key ring").
+        services.AddDataProtection()
+            .SetApplicationName(DataProtectionApplicationName)
+            .PersistKeysToDbContext<AppDbContext>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Convention registration: sealed classes named `*Service` or `*Repository` in Application and Infra are
+    /// registered as their matching interface (WorkspaceService → IWorkspaceService), scoped.
+    /// </summary>
+    public static IServiceCollection AddTimeOpsServices(this IServiceCollection services)
+    {
+        services.Scan(scan => scan
+            .FromAssemblies(typeof(InfraSetup).Assembly, typeof(ApplicationSetup).Assembly)
+            .AddClasses(classes => classes.Where(type =>
+                type.IsSealed
+                && (type.Name.EndsWith(ServiceSuffix, StringComparison.Ordinal)
+                    || type.Name.EndsWith(RepositorySuffix, StringComparison.Ordinal))), publicOnly: false)
+            .AsMatchingInterface()
+            .WithScopedLifetime());
+
+        return services;
+    }
+
+    /// <summary>Startup: apply migrations, tune SQLite, create the default workspace.</summary>
+    public static async Task InitializeTimeOpsDatabaseAsync(this IServiceProvider services, CancellationToken ct = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        await db.Database.MigrateAsync(ct);
+
+        if (db.Database.ProviderName == SqliteProviderName)
+        {
+            // Several processes (desktop Api, CLI) may share the file: WAL lets readers and one writer coexist.
+            await db.Database.ExecuteSqlRawAsync(SqliteEnableWal, ct);
+        }
+
+        await scope.ServiceProvider.GetRequiredService<IWorkspaceBootstrapService>().EnsureDefaultWorkspaceAsync(ct);
+    }
+}

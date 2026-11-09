@@ -1,0 +1,236 @@
+---
+paths:
+  - "backend/Src/**/*.cs"
+  - "backend/Core/**/*.cs"
+---
+
+# Backend code conventions
+
+Layering and project boundaries are in `AGENTS.md`; database rules in `.claude/rules/database.md`; schema in
+`docs/database.md`. This file is how each layer is written.
+
+## Feature layout
+
+```
+TimeOps.Domains/Entities/Server.cs                     aggregate root + its constants
+TimeOps.Contracts/Servers/ServerContracts.cs            AddServerRequest, ServerResponse
+TimeOps.Application/Features/Servers/IServerService.cs   use cases of the area (interface, one method each)
+TimeOps.Application/Features/Servers/Validators/        AddServerRequestValidator
+TimeOps.Application/Features/Servers/ServerErrors.cs    error catalog (Codes constants + AppError factories)
+TimeOps.Application/Features/Servers/ServerMappings.cs  entity → response
+TimeOps.Infra/Services/Servers/ServerService.cs         implementation (sealed; repositories and ports only)
+TimeOps.Domains/Repositories/IServerRepository.cs       repository interface (domain port)
+TimeOps.Infra/Repos/ServerRepository.cs                 repository implementation
+TimeOps.Infra/Configurations/ServerConfiguration.cs     EF mapping (lengths, indexes, FKs)
+TimeOps.Api/Endpoints/ServerEndpoints.cs                minimal API
+```
+
+## Domain entities
+
+- Aggregate roots derive from `AggregateRoot`: private setters, a validating constructor, a private parameterless
+  constructor for EF, explicit behaviour methods (`TrustHostKey`, `RecordFacts`) instead of setters.
+- Business rules (state transitions, invariants) live in entity methods; services orchestrate.
+- **Every string property has a max length constant on the entity** (`public const int NameMaxLength = 200;`). The
+  same constant is used by the EF configuration, the validator and the entity's own guard. No unbounded strings.
+- Time comes in as a parameter (`DateTime now` from `TimeProvider`), never `DateTime.UtcNow` inside the entity.
+
+## Repositories (standard)
+
+**Where:** one repository per aggregate root. Interface in `TimeOps.Domains/Repositories/` (next to the aggregate,
+extends `IRepository<T>` from `Core/TimeOps.EfCore.Extensions`); implementation in `TimeOps.Infra/Repos/`, sealed,
+named `XxxRepository`, auto-registered (Scrutor: sealed `*Repository` → matching interface, scoped). Child entities
+(cluster nodes, run steps) go through their aggregate's repository: no repository per child table.
+
+```csharp
+// TimeOps.Domains/Repositories/IServerRepository.cs
+public interface IServerRepository : IRepository<Server>
+{
+    /// <summary>Tracked (for updates); null when missing or in another workspace.</summary>
+    Task<Server?> FindAsync(Guid workspaceId, Guid serverId, CancellationToken ct);
+
+    Task<IReadOnlyList<Server>> ListAsync(Guid workspaceId, CancellationToken ct);
+
+    Task<bool> NameExistsAsync(Guid workspaceId, string name, Guid? exceptServerId, CancellationToken ct);
+
+    Task<bool> IsCredentialInUseAsync(Guid workspaceId, Guid credentialId, CancellationToken ct);
+}
+
+// TimeOps.Infra/Repos/ServerRepository.cs
+public sealed class ServerRepository(AppDbContext db) : Repository<Server>(db), IServerRepository
+{
+    public Task<Server?> FindAsync(Guid workspaceId, Guid serverId, CancellationToken ct) =>
+        Set.FirstOrDefaultAsync(s => s.WorkspaceId == workspaceId && s.Id == serverId, ct);
+
+    public async Task<IReadOnlyList<Server>> ListAsync(Guid workspaceId, CancellationToken ct) =>
+        await Set.AsNoTracking().Where(s => s.WorkspaceId == workspaceId).OrderBy(s => s.Name).ToListAsync(ct);
+    ...
+}
+```
+
+Rules:
+
+- **Tenant scoping lives in the repository:** every method that reads workspace data takes `workspaceId` first and
+  filters by it, even when looking up by id (a server of another workspace is "not found"). Services never write
+  `Where(x => x.WorkspaceId == ...)`. `IWorkspaceRepository` is the one exception: the workspace is the tenant
+  root, so it takes the workspace id itself.
+- **Services use named methods only.** They never call `Query()` / `QueryNoTracking()` or compose LINQ on an
+  `IQueryable`, and never inject the generic `IRepository<T>`: a missing query becomes a new, named repository
+  method. (Inherited members services may use: `AddAsync`, `Delete`, `SaveChangesAsync`.)
+- **Names say the question:** `FindAsync` (one, tracked, null when missing), `ListAsync` (many, no tracking),
+  `XxxExistsAsync` / `IsXxxInUseAsync` (bool), `CountAsync`. No `GetAll`, no `Get` that throws.
+- **Tracking:** `FindAsync` returns tracked entities (the service changes them and calls `SaveChangesAsync`);
+  list and existence queries use `AsNoTracking()`.
+- **Types:** take and return entities or primitives, never Contracts DTOs (the Domain does not reference Contracts;
+  services map to responses). Lists are `IReadOnlyList<T>`. Every method takes a `CancellationToken` (no default).
+- **No business rules** in repositories (no validation, no status changes, no errors): they answer queries.
+- **Unit of work:** one `DbContext` per scope; the service method calls `SaveChangesAsync` once per use case.
+- **Indexes:** every new query is checked against the indexes in `docs/database.md` (add one if needed, see
+  "EF configuration").
+
+## Services (use cases)
+
+**Application holds the contract, Infra holds the implementation** (like Commerce/Time):
+
+| Project | Holds |
+|---|---|
+| `TimeOps.Application/Features/{Feature}/` | `IXxxService`, validators, `XxxErrors`, `XxxMappings` |
+| `TimeOps.Application/Services/` | interfaces of logic shared by several features (`IWorkspaceSlugService`) |
+| `TimeOps.Application/Abstractions/` | ports for external systems (`ISecretProtector`, `IRemoteShell`, ...) |
+| `TimeOps.Infra/Services/{Feature}/` | `public sealed class XxxService(...) : IXxxService` (business services) |
+| `TimeOps.Infra/Repos/`, `TimeOps.Infra/{Adapter}/` | repositories and technical adapters (EF, Data Protection, SSH.NET) |
+
+Rules:
+
+- One method per use case (`Task<Result<T>> CreateAsync(CreateXxxRequest request, CancellationToken ct)`),
+  constructor injection, no mediator library.
+- **Business services never inject `AppDbContext`, `DbSet` or other EF types**, although they share the Infra
+  project with them: data goes through the Domain repositories (tenant scoping, named queries) and everything else
+  through ports. Only repositories and adapters touch EF, Data Protection, SSH.NET, ... (`convention-reviewer`
+  checks `Infra/Services/` for `AppDbContext`).
+- Split services by area, not one per entity with everything in it (`IServerService` for CRUD,
+  `IServerConnectionService` for connect/trust/facts, `IClusterProvisioningService` for plan/apply).
+- Registration is by convention: sealed classes named `*Service` or `*Repository` in Application and Infra are
+  registered as their matching interface, scoped (Scrutor, `InfraSetup.AddTimeOpsServices`).
+- First line of every command method validates the request:
+  `if (!validation.IsValid) return AppError.Validation(validation);`. All failures follow "Errors" below.
+- The service method calls `SaveChangesAsync` once (unit of work).
+- Shared logic used by several services (slug generation, bootstrap): interface in `TimeOps.Application/Services/`,
+  implementation in `TimeOps.Infra/Services/{Feature}/`, injected like any other service.
+
+## Errors (standard)
+
+Every failure a client can see has the same shape and comes from one place.
+
+**Response** (`ApiResults`): `{ "success": false, "traceId": "<W3C trace id>", "error": { "code", "message", "details" } }`
+with the HTTP status of the error. `code` is the contract: stable, UPPER_SNAKE_CASE, documented; clients branch on
+it, never on `message` (which may change). `details` only for validation (camelCase field → messages). `traceId` is
+the W3C trace id (`ApiResults.TraceId`), the same id as in the logs.
+
+**One error type:** `AppError` (`TimeOps.Application/Common/AppError.cs`, a FluentResults `Error`) with
+`StatusCode`, `Code`, `Message`, `Details`. Factories: `BadRequest`, `Forbidden`, `NotFound`, `Conflict`,
+`Internal`, `WithStatus` (other statuses, e.g. 502), `Validation(validationResult)`.
+
+**One catalog per feature:** `XxxErrors` next to the service, codes as constants, factories using them:
+
+```csharp
+public static class WorkspaceErrors
+{
+    public static class Codes                       // stable: never change a value once released
+    {
+        public const string NotFound = "WORKSPACE_NOT_FOUND";
+        public const string LastWorkspace = "WORKSPACE_LAST";
+    }
+
+    public static AppError NotFound(Guid workspaceId) =>
+        AppError.NotFound(Codes.NotFound, $"Workspace '{workspaceId}' was not found.");
+
+    public static AppError LastWorkspace =>
+        AppError.Conflict(Codes.LastWorkspace, "The last workspace cannot be deleted.");
+}
+```
+
+Shared errors (validation, concurrency, framework statuses, internal) live in `CommonErrors`.
+
+**Usage:** return the catalog entry; FluentResults turns an `Error` into a `Result`/`Result<T>`:
+
+```csharp
+if (workspace is null) return WorkspaceErrors.NotFound(workspaceId);
+if (await workspaces.CountAsync(ct) <= 1) return WorkspaceErrors.LastWorkspace;
+if (!validation.IsValid) return AppError.Validation(validation);
+return workspace.ToResponse();                      // success value → Result<T> too
+```
+
+Rules:
+
+- **Codes are constants** in the catalog's `Codes` class: `UPPER_SNAKE_CASE`, prefixed by the feature
+  (`WORKSPACE_`, `SERVER_`), unique across the Api. Never derive a code from a C# member name (a rename would
+  silently change the contract).
+- **Never create an error at a call site**: no `Result.Fail("text")`, no `AppError.Conflict("X", "...")` inside a
+  service, no `new Error(...)`. Add an entry to the catalog and return it. A non-`AppError` error reaching the Api is
+  answered as 500 `INTERNAL_ERROR` on purpose.
+- Pick the status by meaning: 400 invalid input, 403 not allowed, 404 missing (or not visible in this workspace),
+  409 conflicts with current state, 422 is not used, 5xx only for real failures (e.g. 502 when a remote server fails).
+- Messages are English, user-facing, without secrets, internal names or stack traces. Parameters go through the
+  factory (`NotFound(id)`), never `string.Format` at the call site.
+- Services return errors; they do not throw for business rules. Exceptions are for bugs and framework failures and
+  go to the global `ApiExceptionHandler` (`Extensions/ExceptionHandling.cs`): `BadHttpRequestException` → its status
+  (malformed JSON, missing body), `DbUpdateConcurrencyException` → 409, client aborts → 499 without body, anything
+  else → 500 `INTERNAL_ERROR` (details only in the log). Bare status responses (unknown route 404, 405, 415) also
+  get the envelope via `CommonErrors.ForStatus`.
+- Every new code is documented for the frontend in `docs/api/` with the endpoint that returns it.
+
+## No magic strings
+
+String (and other) literals appear **only in constant declarations** (`const`/`static readonly`) or in the one
+catalog that owns them (error messages in `XxxErrors`, validation messages in validators). Everything else
+references the constant: error codes, routes, operation names, table names, config keys, provider names,
+separators, policy names, claim types. Exceptions: log message templates, exception messages for bugs
+(`throw new InvalidOperationException(...)`), interpolated values built from constants, and generated migrations.
+
+## Secrets: always `ISecretProtector`
+
+```csharp
+public interface ISecretProtector
+{
+    string Encrypt(string plaintext, SecretScope scope);
+    string Decrypt(string ciphertext, SecretScope scope);
+}
+
+public readonly record struct SecretScope(Guid WorkspaceId, string Purpose); // e.g. SecretPurposes.Credential
+```
+
+- **Every secret goes through `ISecretProtector`.** Nothing else may reference `IDataProtectionProvider` (or any
+  crypto API) for secrets; the only implementation using it is `DataProtectionSecretProtector` in `TimeOps.Infra`.
+- The scope binds ciphertext to its workspace and purpose (`SecretPurposes` constants): ciphertext copied to another
+  workspace or column does not decrypt.
+- Ciphertext is versioned: `<scheme>:<payload>` (today `dp1:`). `Decrypt` dispatches on the prefix, so a new
+  algorithm adds a scheme and old rows keep working until they are re-encrypted. Replacing Data Protection means
+  writing one new implementation, nothing else.
+- JSON secrets use the extension methods `EncryptJson<T>` / `DecryptJson<T>` on `ISecretProtector`.
+- Plaintext secrets never reach logs, exceptions, responses or step output.
+
+## EF configuration
+
+- One `IEntityTypeConfiguration<T>` per entity in `TimeOps.Infra/Configurations/`; snake_case table and column
+  names; enums `HasConversion<string>()` stored lowercase.
+- **Every string column has a max length**, including JSON and ciphertext columns (sized for their content). No
+  `text`/`max` columns. Entity columns: `HasMaxLength(Entity.XxxMaxLength)` in the configuration. Columns of a shared
+  base class (audit columns of `AuditedEntity`: `CreatedBy`, `UpdatedBy`) carry `[MaxLength(...)]` on the base
+  property once; entity configurations never repeat them.
+- Required/optional comes from nullability (`string` vs `string?`, nullable reference types are on); `IsRequired()`
+  and `[Required]` are not needed.
+- **Every entity's indexes are reviewed when it is added or a query is added**: unique constraints, composite FK
+  alternate keys `(workspace_id, id)`, an index for each foreign key (Postgres does not create them), and one for
+  each list/filter query. Document each index with the query it serves in `docs/database.md`; drop indexes no query
+  needs.
+
+## Endpoints (minimal API)
+
+- `public sealed class XxxEndpoints : IEndpoint` maps a route group (`/workspaces/{workspaceId:guid}/servers`), binds
+  the request, injects the service, returns `ApiResults.FromResult(http, await service.AddAsync(...))`.
+- Routes, tags and operation names are constants on the endpoint class (`Group`, `ById`, `Operations.Create`).
+  Every endpoint declares `.WithName(Operations.Xxx)` (OpenAPI `operationId`, used by the generated TS types: part of
+  the contract) and `.Produces<ApiResponse<T>>()` for its success shape.
+- No business logic, repositories or `DbContext` in endpoints.
+- Startup work that touches external resources (migrations, seeding) runs in a hosted service
+  (`Workers/DatabaseInitializer`, registered first so it runs before Data Protection reads the key ring).

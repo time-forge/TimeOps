@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <ItemGroup>
+        <PackageReference Include="FluentResults" />
+        <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\TimeOps.Domains\TimeOps.Domains.csproj" />
         <ProjectReference Include="..\TimeOps.Contracts\TimeOps.Contracts.csproj" />
         <ProjectReference Include="..\TimeOps.Provisioning\TimeOps.Provisioning.csproj" />

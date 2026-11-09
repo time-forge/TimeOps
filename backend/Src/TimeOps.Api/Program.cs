@@ -1,4 +1,32 @@
-// The platform API host (phase 2, see docs/roadmap.md). Endpoints are added later.
+using TimeOps.Api;
+using TimeOps.Api.Configs;
+using TimeOps.Api.Extensions;
+using TimeOps.Api.Workers;
+using TimeOps.Application;
+using TimeOps.Infra.Extensions;
+
 var builder = WebApplication.CreateBuilder(args);
+
+// Hosted services start in registration order: migrations must run before Data Protection's hosted service
+// reads the key ring from the database, so this stays the first registration.
+builder.Services.AddHostedService<DatabaseInitializer>();
+builder.Services.AddTimeOpsDatabase(builder.Configuration);
+builder.Services.AddTimeOpsServices();
+builder.Services.AddTimeOpsApplication();
+builder.Services.AddEndpoints();
+builder.Services.AddOpenApi();
+builder.Services.AddApiErrorHandling();
+
 var app = builder.Build();
-app.Run();
+
+app.UseApiErrorHandling();
+
+if (app.Environment.IsDevelopment())
+    app.MapOpenApi(ApiRoutes.OpenApiDocument);
+
+app.MapEndpoints(app.MapGroup(ApiRoutes.Prefix));
+
+await app.RunAsync();
+
+/// <summary>Entry point type, public so integration tests can host the Api (WebApplicationFactory&lt;Program&gt;).</summary>
+public partial class Program;

@@ -20,9 +20,11 @@ Design: `docs/roadmap.md` section 5.
 - Host-specific needs come in through engine interfaces: `IRemoteShell`, `IHostKeyStore`, credentials,
   `IProvisionReporter`.
 
-## Profiles and plans
+## Steps, profiles and playbooks
 
-- Profiles (one machine) and plans (several machines) are **YAML data**. Never add a C# class per profile or step.
+- Terminology: **step** (one idempotent action) → **profile** (steps for one machine) → **playbook** (profiles
+  across machines in order). "Plan" means dry-run only (`check_mode`).
+- Profiles and playbooks are **YAML data**. Never add a C# class per profile or step.
 - Strict parsing: unknown keys, missing required fields and unsupported `apiVersion`/`kind` are errors with the
   file and path in the message. A broken built-in profile fails startup.
 - Built-in profiles are embedded resources under `Data/Profiles/`.

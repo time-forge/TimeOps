@@ -1,10 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
     <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\TimeOps.Infra\TimeOps.Infra.csproj" />
         <ProjectReference Include="..\TimeOps.Migrations.Sqlite\TimeOps.Migrations.Sqlite.csproj" />
         <ProjectReference Include="..\TimeOps.Migrations.Postgres\TimeOps.Migrations.Postgres.csproj" />
         <ProjectReference Include="..\TimeOps.Contracts\TimeOps.Contracts.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="TimeOps.IntegrationTests" />
     </ItemGroup>
 
 </Project>

@@ -12,6 +12,25 @@ paths:
 
 Every model and query must work on **both** providers: the CLI runs SQLite, the Api may run Postgres.
 
+## Schema docs and multi-tenancy
+
+- `docs/database.md` (ERD + tables + indexes with the query each one serves) is updated in the same change as any
+  new table, column or index.
+- The workspace is the tenant: every business table has `workspace_id`, every query filters by it, every Api route
+  is scoped by `{workspaceId}`.
+- Child → parent references inside a workspace use a composite FK `(workspace_id, parent_id)` → parent alternate key
+  `(workspace_id, id)`, so cross-workspace references are impossible in the database.
+- On startup, after migrations, create the `Default` workspace (slug `default`) when none exists; idempotent.
+- Secrets: only through `ISecretProtector` (scope = workspace id + purpose); store ciphertext only; never return
+  secrets.
+- **Every string column has a max length** (`HasMaxLength` from a constant on the entity), JSON and ciphertext
+  included; no unbounded `text`/`max` columns. SQLite does not enforce lengths, so the entity and validator check the
+  same constant.
+- **Review indexes for every new entity or query**: unique constraints, composite FK alternate keys, an index per
+  foreign key, one per list/filter query; document each with the query it serves in `docs/database.md`.
+  The key ring is stored in the database (`data_protection_keys`) for now; known limitation in `docs/database.md`.
+- Enums are stored as lowercase strings; JSON snapshots that are never queried by field are `text` columns.
+
 ## Provider selection belongs to the host
 
 `TimeOps.Infra` exposes `AddTimeOpsData(Action<DbContextOptionsBuilder> configure)` and never reads a provider

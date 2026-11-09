@@ -5,15 +5,12 @@ export type ApiResponse<T> = {
   data: T
 }
 
-export type ApiFieldError = {
-  code: string | null
-  message: string
-}
-
+// Error standard: backend .claude/rules/backend.md "Errors". Branch on `code` (stable, UPPER_SNAKE_CASE), never on
+// `message`. `details` is only set for VALIDATION_FAILED: camelCase field name → messages.
 export type ApiError = {
-  code: string | null
+  code: string
   message: string
-  details?: Record<string, ApiFieldError[]> | null
+  details?: Record<string, string[]> | null
 }
 
 export type ApiErrorResponse = {

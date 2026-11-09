@@ -13,4 +13,7 @@
     <Project Path="Src/TimeOps.Cli/TimeOps.Cli.csproj" />
     <Project Path="Src/TimeOps.Api/TimeOps.Api.csproj" />
   </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/TimeOps.IntegrationTests/TimeOps.IntegrationTests.csproj" />
+  </Folder>
 </Solution>
