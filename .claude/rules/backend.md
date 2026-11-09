@@ -29,6 +29,8 @@ TimeOps.Api/Endpoints/ServerEndpoints.cs                minimal API
 
 - Aggregate roots derive from `AggregateRoot`: private setters, a validating constructor, a private parameterless
   constructor for EF, explicit behaviour methods (`TrustHostKey`, `RecordFacts`) instead of setters.
+- Exception: `User` and `Role` derive from Identity's `IdentityUser<Guid>` / `IdentityRole<Guid>` (single
+  inheritance). They still use `Guid.CreateVersion7()`, UTC `...At` timestamps and max length constants.
 - Business rules (state transitions, invariants) live in entity methods; services orchestrate.
 - **Every string property has a max length constant on the entity** (`public const int NameMaxLength = 200;`). The
   same constant is used by the EF configuration, the validator and the entity's own guard. No unbounded strings.
@@ -66,6 +68,9 @@ public sealed class ServerRepository(AppDbContext db) : Repository<Server>(db), 
     ...
 }
 ```
+
+Identity entities (`User`, `Role`) have no repository: services use `UserManager<User>` / `RoleManager<Role>`
+(Identity's store abstraction, not ASP.NET), which plays the repository's role for them.
 
 Rules:
 

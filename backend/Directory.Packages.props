@@ -14,6 +14,9 @@
         <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
         <PackageVersion Include="EFCore.NamingConventions" Version="10.0.1" />
         <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.14" />
+        <!-- Identity: Stores in Domains (no ASP.NET), EF stores in Infra (no Microsoft.AspNetCore.App) -->
+        <PackageVersion Include="Microsoft.Extensions.Identity.Stores" Version="10.0.14" />
+        <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.14" />
 
         <!-- Application -->
         <PackageVersion Include="FluentResults" Version="4.0.0" />

@@ -1,0 +1,37 @@
+using Microsoft.AspNetCore.Identity;
+
+namespace TimeOps.Domains.Entities;
+
+/// <summary>
+/// A person who signs in. Installation-level (no workspace): users and roles are global (docs/database.md).
+/// Derives from Identity's <see cref="IdentityUser{TKey}"/> instead of <c>AggregateRoot</c> (single inheritance); the
+/// documented exception in AGENTS.md "Domain conventions". Read and written through <c>UserManager&lt;User&gt;</c>.
+/// </summary>
+public sealed class User : IdentityUser<Guid>
+{
+    public const int EmailMaxLength = 256;
+    public const int PasswordHashMaxLength = 512;
+    public const int StampMaxLength = 64;
+    public const int PhoneNumberMaxLength = 32;
+
+    public User(string email, DateTime now)
+    {
+        var trimmed = email.Trim();
+        ArgumentException.ThrowIfNullOrWhiteSpace(trimmed, nameof(email));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(trimmed.Length, EmailMaxLength, nameof(email));
+        if (now.Kind != DateTimeKind.Utc)
+            throw new ArgumentException("Timestamps must be UTC.", nameof(now));
+
+        Id = Guid.CreateVersion7();
+        UserName = trimmed;
+        Email = trimmed;
+        SecurityStamp = Guid.NewGuid().ToString();
+        CreatedAt = now;
+    }
+
+    private User()
+    {
+    }
+
+    public DateTime CreatedAt { get; private set; }
+}
