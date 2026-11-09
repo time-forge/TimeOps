@@ -64,7 +64,7 @@ public static class InfraSetup
         return services;
     }
 
-    /// <summary>Startup: apply migrations, tune SQLite, create the default workspace.</summary>
+    /// <summary>Startup: apply migrations, tune SQLite, create the default workspace and the fixed roles.</summary>
     public static async Task InitializeTimeOpsDatabaseAsync(this IServiceProvider services, CancellationToken ct = default)
     {
         await using var scope = services.CreateAsyncScope();
@@ -79,5 +79,6 @@ public static class InfraSetup
         }
 
         await scope.ServiceProvider.GetRequiredService<IWorkspaceBootstrapService>().EnsureDefaultWorkspaceAsync(ct);
+        await scope.ServiceProvider.GetRequiredService<IRoleBootstrapService>().EnsureRolesAsync(ct);
     }
 }

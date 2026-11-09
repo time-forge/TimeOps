@@ -17,7 +17,11 @@ Every model and query must work on **both** providers: the CLI runs SQLite, the 
 - `docs/database.md` (ERD + tables + indexes with the query each one serves) is updated in the same change as any
   new table, column or index.
 - The workspace is the tenant: every business table has `workspace_id`, every query filters by it, every Api route
-  is scoped by `{workspaceId}`.
+  is scoped by `{workspaceId}`. Installation-level tables have none: Identity's `users`/`roles`/`user_roles`/...
+  (global users and roles) and `data_protection_keys`.
+- Identity tables are renamed (`users`, not `asp_net_users`) and their keys/indexes named by
+  `IdentityTables.ApplyNaming`; `users.lockout_end` stays Identity's `DateTimeOffset?` (the one exception to the UTC
+  `DateTime` rule; never queried or sorted).
 - Child → parent references inside a workspace use a composite FK `(workspace_id, parent_id)` → parent alternate key
   `(workspace_id, id)`, so cross-workspace references are impossible in the database.
 - On startup, after migrations, create the `Default` workspace (slug `default`) when none exists; idempotent.

@@ -12,6 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddHostedService<DatabaseInitializer>();
 builder.Services.AddTimeOpsDatabase(builder.Configuration);
 builder.Services.AddTimeOpsServices();
+builder.Services.AddTimeOpsIdentity();
 builder.Services.AddTimeOpsApplication();
 builder.Services.AddEndpoints();
 builder.Services.AddOpenApi();
