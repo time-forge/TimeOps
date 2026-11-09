@@ -43,6 +43,24 @@ public sealed class AuthEndpoints : IEndpoint
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
 
+        auth.MapPost(Login, async (LoginRequest request, HttpContext http, IAuthService service, CancellationToken ct) =>
+                await SignInAsync(http, await service.LoginAsync(request, ct)))
+            .AllowAnonymous()
+            .WithName(Operations.Login)
+            .Produces<ApiResponse<CurrentUserResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden);
+
+        auth.MapPost(Logout, async (HttpContext http) =>
+            {
+                await http.SignOutAsync(IdentityConstants.ApplicationScheme);
+                return Results.NoContent();
+            })
+            .WithName(Operations.Logout)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized);
+
         auth.MapGet(Me, async (ClaimsPrincipal user, HttpContext http, IAuthService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.GetCurrentUserAsync(UserId(user), ct)))
             .WithName(Operations.GetCurrentUser)
