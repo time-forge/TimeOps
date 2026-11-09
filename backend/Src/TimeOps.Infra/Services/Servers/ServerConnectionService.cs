@@ -13,6 +13,7 @@ namespace TimeOps.Infra.Services.Servers;
 public sealed class ServerConnectionService(
     IServerRepository servers,
     ICredentialRepository credentials,
+    IWorkspaceKeyService workspaceKeys,
     ServerSsh ssh,
     TimeProvider time,
     IValidator<TestConnectionRequest> validator) : IServerConnectionService
@@ -41,6 +42,11 @@ public sealed class ServerConnectionService(
             if (!sameMachine) return ServerErrors.CredentialNeeded;
             auth = ssh.Decrypt((await credentials.FindAsync(workspaceId, existing!.CredentialId, ct))!);
             expectedFingerprint = existing.HostKeyFingerprint;
+        }
+        else if (request.Auth is WorkspaceKeyServerAuth)
+        {
+            auth = ssh.Decrypt(await workspaceKeys.GetOrAddCredentialAsync(workspaceId, ct));
+            await credentials.SaveChangesAsync(ct); // keep a key created by this first test
         }
         else
         {

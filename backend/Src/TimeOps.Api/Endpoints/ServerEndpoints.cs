@@ -11,6 +11,7 @@ public sealed class ServerEndpoints : IEndpoint
     public const string Root = "/";
     public const string ById = "/{serverId:guid}";
     public const string TestConnection = "/test-connection";
+    public const string SshKey = "/ssh-key";
     private const string WorkspaceGroup = WorkspaceEndpoints.Group + WorkspaceEndpoints.ById;
 
     public static class Operations
@@ -21,6 +22,7 @@ public sealed class ServerEndpoints : IEndpoint
         public const string Update = "UpdateServer";
         public const string Delete = "DeleteServer";
         public const string Test = "TestServerConnection";
+        public const string GetSshKey = "GetWorkspaceSshKey";
     }
 
     public void Map(RouteGroupBuilder group)
@@ -31,6 +33,12 @@ public sealed class ServerEndpoints : IEndpoint
                 ApiResults.FromResult(http, await service.ListAsync(workspaceId, ct)))
             .WithName(Operations.List)
             .Produces<ApiResponse<IReadOnlyList<ServerSummaryResponse>>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
+
+        servers.MapGet(SshKey, async (Guid workspaceId, HttpContext http, IWorkspaceKeyService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.GetAsync(workspaceId, ct)))
+            .WithName(Operations.GetSshKey)
+            .Produces<ApiResponse<WorkspaceSshKeyResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
 
         servers.MapGet(ById, async (Guid workspaceId, Guid serverId, HttpContext http, IServerService service, CancellationToken ct) =>

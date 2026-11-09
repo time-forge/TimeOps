@@ -4,6 +4,7 @@ import { ArrowLeft, Cpu, Edit2, Key, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import type { ServerDetail, ServerMetrics } from "@/@types/models"
+import { authMethodLabel } from "@/components/servers/auth-method"
 import { ConfirmDeleteDialog } from "@/components/servers/confirm-delete-dialog"
 import { ServerDialog } from "@/components/servers/server-dialog"
 import { ServerStatusBadge } from "@/components/servers/server-status-badge"
@@ -341,9 +342,7 @@ function ConnectionCard({ server }: { server: ServerDetail }) {
       </div>
       <div className="space-y-3 text-xs">
         <Row label="Auth method">
-          <span className="font-semibold uppercase">
-            {server.authMethod === "ssh_key" ? "SSH key" : "password"}
-          </span>
+          <span className="font-semibold uppercase">{authMethodLabel[server.authMethod]}</span>
         </Row>
         <Row label="Credential">{c.name ?? "private to server"}</Row>
         {c.keyFingerprint && (

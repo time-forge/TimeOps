@@ -9,4 +9,7 @@ public interface ICredentialRepository : IRepository<Credential>
     Task<Credential?> FindAsync(Guid workspaceId, Guid credentialId, CancellationToken ct);
 
     Task<bool> NameExistsAsync(Guid workspaceId, string name, CancellationToken ct);
+
+    /// <summary>The workspace's generated key ("TimeOps key"), tracked; null until first requested.</summary>
+    Task<Credential?> FindWorkspaceKeyAsync(Guid workspaceId, CancellationToken ct);
 }

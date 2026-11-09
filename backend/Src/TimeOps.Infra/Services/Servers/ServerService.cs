@@ -16,6 +16,7 @@ public sealed class ServerService(
     IServerRepository servers,
     ICredentialRepository credentials,
     IWorkspaceRepository workspaces,
+    IWorkspaceKeyService workspaceKeys,
     ServerSsh ssh,
     IOptions<MonitoringOptions> options,
     TimeProvider time,
@@ -29,9 +30,9 @@ public sealed class ServerService(
         if (await workspaces.FindAsync(workspaceId, ct) is null) return WorkspaceErrors.NotFound(workspaceId);
 
         var items = await servers.ListAsync(workspaceId, ct);
-        var types = new Dictionary<Guid, CredentialType>();
+        var types = new Dictionary<Guid, AuthMethod>();
         foreach (var credentialId in items.Select(s => s.CredentialId).Distinct())
-            types[credentialId] = (await credentials.FindAsync(workspaceId, credentialId, ct))!.Type;
+            types[credentialId] = (await credentials.FindAsync(workspaceId, credentialId, ct))!.ToAuthMethod();
         return Result.Ok<IReadOnlyList<ServerSummaryResponse>>(items.Select(s => s.ToSummary(types[s.CredentialId])).ToList());
     }
 
@@ -50,24 +51,36 @@ public sealed class ServerService(
 
         var name = request.Name.Trim();
         if (await servers.NameExistsAsync(workspaceId, name, null, ct)) return ServerErrors.NameTaken(name);
-        var credentialName = string.IsNullOrWhiteSpace(request.CredentialName) ? null : request.CredentialName.Trim();
+        var useWorkspaceKey = request.Auth is WorkspaceKeyServerAuth;
+        // The workspace key is shared by design: a credential name only applies to a credential entered here.
+        var credentialName = useWorkspaceKey || string.IsNullOrWhiteSpace(request.CredentialName) ? null : request.CredentialName.Trim();
         if (credentialName is not null && await credentials.NameExistsAsync(workspaceId, credentialName, ct))
             return ServerErrors.CredentialNameTaken(credentialName);
 
-        var target = new SshTarget(request.Host.Trim(), request.Port, request.Username.Trim(), ServerSsh.ToSshAuth(request.Auth));
+        var workspaceKey = useWorkspaceKey ? await workspaceKeys.GetOrAddCredentialAsync(workspaceId, ct) : null;
+        var auth = workspaceKey is not null ? ssh.Decrypt(workspaceKey) : ServerSsh.ToSshAuth(request.Auth);
+        var target = new SshTarget(request.Host.Trim(), request.Port, request.Username.Trim(), auth);
         var probed = await ProbeAsync(target, request.TrustedHostKeyFingerprint, ct);
         if (probed.IsFailed) return probed.ToResult();
-        var encrypted = EncryptOrError(workspaceId, request.Auth);
-        if (encrypted.IsFailed) return encrypted.ToResult();
 
-        var (type, ciphertext, keyAlgorithm, keyFingerprint) = encrypted.Value;
         var now = Now;
-        var credential = new Credential(workspaceId, credentialName, type, ciphertext, keyAlgorithm, keyFingerprint, now);
+        Credential credential;
+        if (workspaceKey is not null)
+        {
+            credential = workspaceKey;
+        }
+        else
+        {
+            var encrypted = EncryptOrError(workspaceId, request.Auth);
+            if (encrypted.IsFailed) return encrypted.ToResult();
+            var (type, ciphertext, keyAlgorithm, keyFingerprint) = encrypted.Value;
+            credential = new Credential(workspaceId, credentialName, type, ciphertext, keyAlgorithm, keyFingerprint, now);
+            await credentials.AddAsync(credential, ct);
+        }
         credential.MarkUsed(now);
         var probe = probed.Value;
         var server = new Server(workspaceId, name, target.Host, target.Port, target.Username, credential.Id,
             probe.HostKey.Algorithm, probe.HostKey.Fingerprint, now);
-        await credentials.AddAsync(credential, ct);
         await servers.AddAsync(server, ct);
         Record(server, probe, now);
         await servers.AddSampleAsync(new ServerMetricSample(workspaceId, server.Id, ServerSsh.ToDomain(probe.Metrics!), now), ct);
@@ -94,24 +107,34 @@ public sealed class ServerService(
         var connectionChanged = host != server.Host || request.Port != server.Port || username != server.Username
                                 || request.Auth is not null || request.TrustedHostKeyFingerprint != server.HostKeyFingerprint;
         var now = Now;
+        Credential? replaced = null;
         if (connectionChanged)
         {
-            var auth = request.Auth is null ? ssh.Decrypt(credential) : ServerSsh.ToSshAuth(request.Auth);
+            var workspaceKey = request.Auth is WorkspaceKeyServerAuth ? await workspaceKeys.GetOrAddCredentialAsync(workspaceId, ct) : null;
+            var auth = workspaceKey is not null ? ssh.Decrypt(workspaceKey)
+                : request.Auth is null ? ssh.Decrypt(credential)
+                : ServerSsh.ToSshAuth(request.Auth);
             var probed = await ProbeAsync(new SshTarget(host, request.Port, username, auth), request.TrustedHostKeyFingerprint, ct);
             if (probed.IsFailed) return probed.ToResult();
 
-            if (request.Auth is not null)
+            if (workspaceKey is not null)
+            {
+                if (workspaceKey.Id != credential.Id) replaced = credential;
+                credential = workspaceKey;
+            }
+            else if (request.Auth is not null)
             {
                 var encrypted = EncryptOrError(workspaceId, request.Auth);
                 if (encrypted.IsFailed) return encrypted.ToResult();
                 var (type, ciphertext, keyAlgorithm, keyFingerprint) = encrypted.Value;
-                if (credential.IsPrivate)
+                if (credential.IsPrivate && !credential.IsWorkspaceKey)
                 {
                     credential.Replace(type, ciphertext, keyAlgorithm, keyFingerprint, now);
                 }
                 else
                 {
                     // A shared credential is never changed from one server's dialog: this server gets its own.
+                    if (!credential.IsWorkspaceKey) replaced = credential;
                     credential = new Credential(workspaceId, null, type, ciphertext, keyAlgorithm, keyFingerprint, now);
                     await credentials.AddAsync(credential, ct);
                 }
@@ -126,6 +149,9 @@ public sealed class ServerService(
         }
 
         server.Rename(name, now);
+        // A credential this server stopped using is removed when nothing else uses it (like on delete).
+        if (replaced is { IsWorkspaceKey: false } && !await servers.IsCredentialInUseAsync(workspaceId, replaced.Id, serverId, ct))
+            credentials.Delete(replaced);
         await servers.SaveChangesAsync(ct);
         return await DetailAsync(server, ct);
     }
@@ -138,7 +164,8 @@ public sealed class ServerService(
 
         servers.Delete(server);
         // For now a credential nobody uses any more is deleted too (named or not): nothing manages it yet.
-        if (credential is not null && !await servers.IsCredentialInUseAsync(workspaceId, credential.Id, serverId, ct))
+        // The workspace key (TimeOps key) stays: it is installed on machines and shown for new servers.
+        if (credential is { IsWorkspaceKey: false } && !await servers.IsCredentialInUseAsync(workspaceId, credential.Id, serverId, ct))
             credentials.Delete(credential);
         await servers.SaveChangesAsync(ct);
         return Result.Ok();

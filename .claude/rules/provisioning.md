@@ -14,7 +14,8 @@ Design: `docs/roadmap.md` section 5.
 ## Boundary
 
 - `TimeOps.Provisioning` references **no** other TimeOps project and no EF Core, ASP.NET, Wolverine, Mapster or
-  Scrutor. Allowed: SSH.NET, YamlDotNet, `Microsoft.Extensions.*.Abstractions`.
+  Scrutor. Allowed: SSH.NET, YamlDotNet, `Microsoft.Extensions.*.Abstractions`, and BouncyCastle through SSH.NET's
+  own dependency (`SshKeyGenerator` uses it for ed25519; .NET has none built in).
 - The engine never persists anything. It reports step events through `IProvisionReporter`; hosts and
   Application decide where they go (terminal, DB, SignalR).
 - Host-specific needs come in through engine interfaces: `IRemoteShell`, `IHostKeyStore`, credentials,

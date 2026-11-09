@@ -56,7 +56,8 @@ Contracts ◀── Cli, Api
   (EF Core through it is accepted; Identity.Stores holds `IdentityUser`/`IdentityRole` and is not ASP.NET): never
   ASP.NET, Application, Contracts or Infra.
 - **`TimeOps.Provisioning` references no other TimeOps project and no EF, ASP.NET or Wolverine.** Allowed:
-  SSH.NET, YamlDotNet, `Microsoft.Extensions.*.Abstractions`. See `.claude/rules/provisioning.md`.
+  SSH.NET, YamlDotNet, `Microsoft.Extensions.*.Abstractions` (BouncyCastle only via SSH.NET). See
+  `.claude/rules/provisioning.md`.
 - **`Application` and `Infra` must not reference ASP.NET** (`Microsoft.AspNetCore.App`), because the CLI is a host
   too. HTTP concerns (envelope, exception handler, ProblemDetails) live only in `TimeOps.Api`.
 - The CLI references `Migrations.Sqlite` only; the Api references both migration projects.

@@ -8,6 +8,9 @@ namespace TimeOps.Application.Features.Servers;
 
 public static class ServerMappings
 {
+    public static AuthMethod ToAuthMethod(this Credential credential) =>
+        credential.IsWorkspaceKey ? AuthMethod.WorkspaceKey : credential.Type.ToAuthMethod();
+
     public static AuthMethod ToAuthMethod(this CredentialType type) => type switch
     {
         CredentialType.Password => AuthMethod.Password,
@@ -24,19 +27,19 @@ public static class ServerMappings
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
     };
 
-    public static ServerSummaryResponse ToSummary(this Server server, CredentialType authType) =>
-        new(server.Id, server.Name, server.Host, server.Port, server.Username, authType.ToAuthMethod(),
+    public static ServerSummaryResponse ToSummary(this Server server, AuthMethod authMethod) =>
+        new(server.Id, server.Name, server.Host, server.Port, server.Username, authMethod,
             server.Status.ToContract(), server.StatusReason, OsLabel(server.Facts), server.Facts?.Arch,
             server.LatestMetrics is { } m && server.LatestMetricsAt is { } at ? m.ToResponse(at) : null,
             server.LastConnectedAt, server.CreatedAt);
 
     public static ServerDetailResponse ToDetail(this Server server, Credential credential, IEnumerable<ServerMetricSample> history)
     {
-        var s = server.ToSummary(credential.Type);
+        var s = server.ToSummary(credential.ToAuthMethod());
         return new ServerDetailResponse(
             s.Id, s.Name, s.Host, s.Port, s.Username, s.AuthMethod, s.Status, s.StatusReason, s.Os, s.Arch, s.Metrics,
             s.LastConnectedAt, s.CreatedAt,
-            new CredentialSummaryResponse(credential.Id, credential.Name, credential.Type.ToAuthMethod(), credential.KeyAlgorithm, credential.KeyFingerprint),
+            new CredentialSummaryResponse(credential.Id, credential.Name, credential.ToAuthMethod(), credential.KeyAlgorithm, credential.KeyFingerprint),
             new TrustedHostKeyResponse(server.HostKeyAlgorithm, server.HostKeyFingerprint, server.HostKeyTrustedAt),
             server.Facts is { } f && server.FactsGatheredAt is { } gatheredAt ? f.ToResponse(gatheredAt) : null,
             history.Select(sample => sample.ToMetrics().ToResponse(sample.SampledAt)).ToList());

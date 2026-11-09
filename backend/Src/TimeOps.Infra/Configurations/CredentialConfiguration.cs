@@ -7,6 +7,8 @@ namespace TimeOps.Infra.Configurations;
 public sealed class CredentialConfiguration : IEntityTypeConfiguration<Credential>
 {
     public const string TableName = "credentials";
+    public const string WorkspaceKeyIndex = "ux_credentials_workspace_key";
+    private const string WorkspaceKeyFilter = "source = 'generated'";
 
     public void Configure(EntityTypeBuilder<Credential> builder)
     {
@@ -18,6 +20,8 @@ public sealed class CredentialConfiguration : IEntityTypeConfiguration<Credentia
 
         builder.Property(c => c.Name).HasMaxLength(Credential.NameMaxLength);
         builder.Property(c => c.Type).HasSnakeCaseConversion();
+        builder.Property(c => c.Source).HasSnakeCaseConversion();
+        builder.Property(c => c.PublicKey).HasMaxLength(Credential.PublicKeyMaxLength);
         builder.Property(c => c.SecretCiphertext).HasMaxLength(Credential.SecretCiphertextMaxLength);
         builder.Property(c => c.KeyAlgorithm).HasMaxLength(Credential.KeyAlgorithmMaxLength);
         builder.Property(c => c.KeyFingerprint).HasMaxLength(Credential.KeyFingerprintMaxLength);
@@ -26,5 +30,7 @@ public sealed class CredentialConfiguration : IEntityTypeConfiguration<Credentia
 
         // Name uniqueness per workspace (NULL = private credentials, never equal to each other on both providers).
         builder.HasIndex(c => new { c.WorkspaceId, c.Name }).IsUnique();
+        // At most one generated key per workspace; also the lookup of "the TimeOps key". Same SQL on both providers.
+        builder.HasIndex(c => c.WorkspaceId).IsUnique().HasFilter(WorkspaceKeyFilter).HasDatabaseName(WorkspaceKeyIndex);
     }
 }

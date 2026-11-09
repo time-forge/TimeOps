@@ -211,11 +211,22 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("name");
 
+                    b.Property<string>("PublicKey")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("public_key");
+
                     b.Property<string>("SecretCiphertext")
                         .IsRequired()
                         .HasMaxLength(16000)
                         .HasColumnType("TEXT")
                         .HasColumnName("secret_ciphertext");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -241,6 +252,11 @@ namespace TimeOps.Migrations.Sqlite.Migrations
 
                     b.HasAlternateKey("WorkspaceId", "Id")
                         .HasName("ak_credentials_workspace_id_id");
+
+                    b.HasIndex("WorkspaceId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_credentials_workspace_key")
+                        .HasFilter("source = 'generated'");
 
                     b.HasIndex("WorkspaceId", "Name")
                         .IsUnique()

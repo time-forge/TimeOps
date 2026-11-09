@@ -16,6 +16,8 @@ public enum AuthMethod
 {
     Password,
     SshKey,
+    /// <summary>The workspace's generated key ("TimeOps key").</summary>
+    WorkspaceKey,
 }
 
 public enum ConnectionFailure
@@ -31,7 +33,17 @@ public enum ConnectionFailure
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "method")]
 [JsonDerivedType(typeof(PasswordServerAuth), "password")]
 [JsonDerivedType(typeof(SshKeyServerAuth), "ssh_key")]
+[JsonDerivedType(typeof(WorkspaceKeyServerAuth), "workspace_key")]
 public abstract record ServerAuth;
+
+/// <summary>Use the workspace's generated key (its public key must be in the server's authorized_keys).</summary>
+public sealed record WorkspaceKeyServerAuth : ServerAuth;
+
+/// <summary>
+/// The workspace's "TimeOps key": install <see cref="PublicKey"/> on a server (run <see cref="InstallCommand"/> there),
+/// then add the server with <c>auth: { method: "workspace_key" }</c>. The private key is never returned.
+/// </summary>
+public sealed record WorkspaceSshKeyResponse(string Algorithm, string Fingerprint, string PublicKey, string InstallCommand);
 
 public sealed record PasswordServerAuth(string Password) : ServerAuth;
 

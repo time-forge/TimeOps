@@ -16,6 +16,8 @@ import { Field, FieldError, FieldLabel, FieldSet } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { authMethodLabel } from "@/components/servers/auth-method"
+import { WorkspaceKeyPanel } from "@/components/servers/workspace-key-panel"
 import { Textarea } from "@/components/ui/textarea"
 import { useCreateServer, useTestConnection, useUpdateServer } from "@/hooks/api/use-server"
 import { applyApiErrors } from "@/lib/form-errors"
@@ -53,7 +55,7 @@ const serverFormSchema = z
       .min(1, "Username is required")
       .max(100, "Username must be 100 characters or less"),
     keepCurrentCredential: z.boolean(),
-    authMethod: z.enum(["password", "ssh_key"]),
+    authMethod: z.enum(["workspace_key", "password", "ssh_key"]),
     password: z.string(),
     privateKey: z.string(),
     passphrase: z.string(),
@@ -103,7 +105,8 @@ const emptyValues = (server?: ServerDetail | null): ServerFormValues => ({
   port: server?.port ?? DEFAULT_PORT,
   username: server?.username ?? DEFAULT_USERNAME,
   keepCurrentCredential: Boolean(server),
-  authMethod: server?.authMethod ?? "password",
+  // New servers default to the workspace key: nothing to type, no secret handed to TimeOps.
+  authMethod: server?.authMethod ?? "workspace_key",
   password: "",
   privateKey: "",
   passphrase: "",
@@ -135,6 +138,7 @@ export function ServerDialog({
         {/* Mounted only while open: every opening starts from fresh form state. */}
         <ServerDialogBody
           server={server}
+          workspaceId={workspaceId}
           onClose={() => onOpenChange(false)}
           testConnection={testConnection}
           createServer={createServer}
@@ -151,12 +155,14 @@ function ServerDialogBody({
   testConnection,
   createServer,
   updateServer,
+  workspaceId,
 }: {
   server?: ServerDetail | null
   onClose: () => void
   testConnection: ReturnType<typeof useTestConnection>
   createServer: ReturnType<typeof useCreateServer>
   updateServer: ReturnType<typeof useUpdateServer>
+  workspaceId?: string
 }) {
   const isEdit = Boolean(server)
   const isSaving = createServer.isPending || updateServer.isPending
@@ -189,6 +195,7 @@ function ServerDialogBody({
 
   const buildAuth = (v: ServerFormValues): ServerAuth | null => {
     if (isEdit && v.keepCurrentCredential) return null
+    if (v.authMethod === "workspace_key") return { method: "workspace_key" }
     return v.authMethod === "password"
       ? { method: "password", password: v.password }
       : { method: "ssh_key", privateKey: v.privateKey, passphrase: v.passphrase || null }
@@ -305,7 +312,10 @@ function ServerDialogBody({
         {
           ...common,
           auth: buildAuth(v)!,
-          credentialName: v.saveReusableCredential ? v.credentialName.trim() || common.name : null,
+          credentialName:
+            v.authMethod !== "workspace_key" && v.saveReusableCredential
+              ? v.credentialName.trim() || common.name
+              : null,
         },
         { onSuccess: () => done("Server added"), onError }
       )
@@ -428,7 +438,7 @@ function ServerDialogBody({
                     <span>Current credential retained</span>
                   </div>
                   <p className="text-[11px]">
-                    Method: {server?.credential.authMethod === "ssh_key" ? "SSH key" : "password"}
+                    Method: {server ? authMethodLabel[server.credential.authMethod] : ""}
                     {server?.credential.keyFingerprint && (
                       <span className="block truncate">
                         Fingerprint: {server.credential.keyFingerprint}
@@ -444,6 +454,10 @@ function ServerDialogBody({
                     render={({ field }) => (
                       <Tabs value={field.value} onValueChange={field.onChange}>
                         <TabsList className="w-full">
+                          <TabsTrigger value="workspace_key">
+                            <Server />
+                            TimeOps key
+                          </TabsTrigger>
                           <TabsTrigger value="password">
                             <Lock />
                             Password
@@ -457,7 +471,9 @@ function ServerDialogBody({
                     )}
                   />
 
-                  {values.authMethod === "password" ? (
+                  {values.authMethod === "workspace_key" ? (
+                    <WorkspaceKeyPanel workspaceId={workspaceId} />
+                  ) : values.authMethod === "password" ? (
                     <Field data-invalid={Boolean(errors.password)}>
                       <FieldLabel htmlFor="server-password">Password</FieldLabel>
                       <PasswordInput
@@ -519,7 +535,7 @@ function ServerDialogBody({
                     </>
                   )}
 
-                  {!isEdit && (
+                  {!isEdit && values.authMethod !== "workspace_key" && (
                     <div className="space-y-2 pt-1">
                       <Controller
                         control={form.control}

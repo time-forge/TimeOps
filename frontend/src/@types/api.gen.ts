@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/servers/ssh-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetWorkspaceSshKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/servers/{serverId}": {
         parameters: {
             query?: never;
@@ -220,8 +236,13 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["WorkspaceResponse"];
         };
+        ApiResponseOfWorkspaceSshKeyResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["WorkspaceSshKeyResponse"];
+        };
         /** @enum {unknown} */
-        AuthMethod: "password" | "ssh_key";
+        AuthMethod: "password" | "ssh_key" | "workspace_key";
         /** @enum {unknown} */
         ConnectionFailure: "unreachable" | "timeout" | "auth_failed" | "host_key_changed" | "unsupported_os" | null;
         CreateServerRequest: {
@@ -290,7 +311,7 @@ export interface components {
             mountPoint: null | string;
             fsType: null | string;
         };
-        ServerAuth: components["schemas"]["ServerAuthPasswordServerAuth"] | components["schemas"]["ServerAuthSshKeyServerAuth"];
+        ServerAuth: components["schemas"]["ServerAuthPasswordServerAuth"] | components["schemas"]["ServerAuthSshKeyServerAuth"] | components["schemas"]["ServerAuthWorkspaceKeyServerAuth"];
         ServerAuthPasswordServerAuth: {
             /** @enum {string} */
             method?: "password";
@@ -301,6 +322,10 @@ export interface components {
             method?: "ssh_key";
             privateKey: string;
             passphrase: null | string;
+        };
+        ServerAuthWorkspaceKeyServerAuth: {
+            /** @enum {string} */
+            method?: "workspace_key";
         };
         ServerDetailResponse: {
             /** Format: uuid */
@@ -448,6 +473,12 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: null | string;
+        };
+        WorkspaceSshKeyResponse: {
+            algorithm: string;
+            fingerprint: string;
+            publicKey: string;
+            installCommand: string;
         };
     };
     responses: never;
@@ -711,6 +742,37 @@ export interface operations {
             };
             /** @description Bad Gateway */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetWorkspaceSshKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfWorkspaceSshKeyResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

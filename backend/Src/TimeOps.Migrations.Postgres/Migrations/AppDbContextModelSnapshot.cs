@@ -222,11 +222,22 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
+                    b.Property<string>("PublicKey")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("public_key");
+
                     b.Property<string>("SecretCiphertext")
                         .IsRequired()
                         .HasMaxLength(16000)
                         .HasColumnType("character varying(16000)")
                         .HasColumnName("secret_ciphertext");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("source");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -252,6 +263,11 @@ namespace TimeOps.Migrations.Postgres.Migrations
 
                     b.HasAlternateKey("WorkspaceId", "Id")
                         .HasName("ak_credentials_workspace_id_id");
+
+                    b.HasIndex("WorkspaceId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_credentials_workspace_key")
+                        .HasFilter("source = 'generated'");
 
                     b.HasIndex("WorkspaceId", "Name")
                         .IsUnique()

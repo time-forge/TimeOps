@@ -11,6 +11,9 @@ public sealed class CredentialRepository(AppDbContext db) : Repository<Credentia
     public Task<Credential?> FindAsync(Guid workspaceId, Guid credentialId, CancellationToken ct) =>
         Set.FirstOrDefaultAsync(c => c.WorkspaceId == workspaceId && c.Id == credentialId, ct);
 
+    public Task<Credential?> FindWorkspaceKeyAsync(Guid workspaceId, CancellationToken ct) =>
+        Set.FirstOrDefaultAsync(c => c.WorkspaceId == workspaceId && c.Source == CredentialSource.Generated, ct);
+
     public Task<bool> NameExistsAsync(Guid workspaceId, string name, CancellationToken ct) =>
         Set.AnyAsync(c => c.WorkspaceId == workspaceId && c.Name == name, ct);
 }

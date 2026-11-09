@@ -64,6 +64,8 @@ erDiagram
         uuid workspace_id FK
         string name "nullable; UK per workspace; null = private"
         string type "password | ssh_key"
+        string source "imported | generated"
+        string public_key "nullable; generated only"
         string secret_ciphertext "encrypted JSON"
         string key_algorithm "nullable"
         string key_fingerprint "nullable"
@@ -279,13 +281,15 @@ UI later). **For now, deleting a server also deletes its credential when no othe
 | `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
 | `name` | string(200) | yes | Unique per workspace when set; null = private |
 | `type` | string(20) | no | `password` \| `ssh_key` |
+| `source` | string(20) | no | `imported` (entered by the user) \| `generated` (the workspace's **TimeOps key**, at most one per workspace) |
+| `public_key` | string(1000) | yes | `generated` only: `ssh-ed25519 AAAA… timeops-<id>` (shown with the install command) |
 | `secret_ciphertext` | string(16000) | no | `ISecretProtector` (`dp1:…`, scope = workspace + `credential`) of `{ password }` or `{ privateKey, passphrase }` |
 | `key_algorithm` | string(20) | yes | `ssh_key` only: `ed25519` \| `rsa` \| `ecdsa` |
 | `key_fingerprint` | string(100) | yes | `ssh_key` only, public key `SHA256:…`; shown instead of the secret |
 | `last_used_at` | datetime | yes | Updated on a successful connection |
 | audit columns | | | |
 
-Planned: `source` (imported/generated), `public_key`, rotation audit. Deleting one still used by a server is refused
+Planned: rotation audit, key rotation for the workspace key. Deleting one still used by a server is refused
 (`ON DELETE RESTRICT`).
 
 ### `servers`
@@ -489,6 +493,7 @@ needed; global roles stay as they are.
 | `user_roles` | `role_id` | FK index; users of a role |
 | `user_claims`, `user_logins`, `user_tokens`, `role_claims` | FK indexes (Identity) | Identity internals |
 | `credentials` | unique `(workspace_id, name)` | Name uniqueness (NULL names never collide) |
+| `credentials` | unique `(workspace_id)` **where** `source = 'generated'` (`ux_credentials_workspace_key`) | One TimeOps key per workspace; its lookup |
 | `credentials` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `servers` |
 | `servers` | unique `(workspace_id, name)` | Name uniqueness; list by workspace |
 | `servers` | `(workspace_id, credential_id)` | "Used by N servers"; in-use check on credential delete |

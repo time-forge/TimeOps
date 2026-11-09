@@ -6,6 +6,7 @@ import type {
   TestConnectionRequest,
   TestConnectionResponse,
   UpdateServerRequest,
+  WorkspaceSshKey,
 } from "@/@types/models"
 import { api } from "@/lib/api"
 import { unwrapApiResponse } from "@/lib/api-response"
@@ -16,6 +17,10 @@ export const serverService = {
   getList: (workspaceId: string) =>
     api
       .get<ApiResponse<ServerSummary[]>>(serversUrl(workspaceId))
+      .then((res) => unwrapApiResponse(res.data)),
+  getSshKey: (workspaceId: string) =>
+    api
+      .get<ApiResponse<WorkspaceSshKey>>(`${serversUrl(workspaceId)}/ssh-key`)
       .then((res) => unwrapApiResponse(res.data)),
   getById: (workspaceId: string, serverId: string) =>
     api

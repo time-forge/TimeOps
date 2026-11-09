@@ -31,6 +31,15 @@ export const useGetServerList = (workspaceId?: string) => {
   })
 }
 
+/** The workspace's "TimeOps key" (created by the Api on first request); it never changes on its own. */
+export const useGetWorkspaceSshKey = (workspaceId?: string) =>
+  useQuery({
+    queryKey: ["UseGetWorkspaceSshKey", workspaceId],
+    queryFn: () => serverService.getSshKey(workspaceId!),
+    enabled: Boolean(workspaceId),
+    staleTime: Infinity,
+  })
+
 export const useGetServerById = (workspaceId?: string, serverId?: string) => {
   const refetchInterval = useMetricsRefreshMs()
   return useQuery({
