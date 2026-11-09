@@ -10,33 +10,161 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as ClustersIndexRouteImport } from './routes/clusters/index'
+import { Route as ClustersClusterIdRouteRouteImport } from './routes/clusters/$clusterId/route'
+import { Route as RunsIndexRouteImport } from './routes/runs/index'
+import { Route as ServersIndexRouteImport } from './routes/servers/index'
+import { Route as ClustersClusterIdIndexRouteImport } from './routes/clusters/$clusterId/index'
+import { Route as ClustersClusterIdResourceRouteImport } from './routes/clusters/$clusterId/$resource'
+import { Route as ClustersClusterIdEventsRouteImport } from './routes/clusters/$clusterId/events'
+import { Route as ClustersClusterIdNodesRouteImport } from './routes/clusters/$clusterId/nodes'
+import { Route as ClustersClusterIdPodsRouteImport } from './routes/clusters/$clusterId/pods'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClustersIndexRoute = ClustersIndexRouteImport.update({
+  id: '/clusters/',
+  path: '/clusters/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClustersClusterIdRouteRoute = ClustersClusterIdRouteRouteImport.update({
+  id: '/clusters/$clusterId',
+  path: '/clusters/$clusterId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RunsIndexRoute = RunsIndexRouteImport.update({
+  id: '/runs/',
+  path: '/runs/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ServersIndexRoute = ServersIndexRouteImport.update({
+  id: '/servers/',
+  path: '/servers/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClustersClusterIdIndexRoute = ClustersClusterIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ClustersClusterIdRouteRoute,
+} as any)
+const ClustersClusterIdResourceRoute =
+  ClustersClusterIdResourceRouteImport.update({
+    id: '/$resource',
+    path: '/$resource',
+    getParentRoute: () => ClustersClusterIdRouteRoute,
+  } as any)
+const ClustersClusterIdEventsRoute = ClustersClusterIdEventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => ClustersClusterIdRouteRoute,
+} as any)
+const ClustersClusterIdNodesRoute = ClustersClusterIdNodesRouteImport.update({
+  id: '/nodes',
+  path: '/nodes',
+  getParentRoute: () => ClustersClusterIdRouteRoute,
+} as any)
+const ClustersClusterIdPodsRoute = ClustersClusterIdPodsRouteImport.update({
+  id: '/pods',
+  path: '/pods',
+  getParentRoute: () => ClustersClusterIdRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
+  '/clusters/$clusterId': typeof ClustersClusterIdRouteRouteWithChildren
+  '/clusters/': typeof ClustersIndexRoute
+  '/runs/': typeof RunsIndexRoute
+  '/servers/': typeof ServersIndexRoute
+  '/clusters/$clusterId/$resource': typeof ClustersClusterIdResourceRoute
+  '/clusters/$clusterId/events': typeof ClustersClusterIdEventsRoute
+  '/clusters/$clusterId/nodes': typeof ClustersClusterIdNodesRoute
+  '/clusters/$clusterId/pods': typeof ClustersClusterIdPodsRoute
+  '/clusters/$clusterId/': typeof ClustersClusterIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
+  '/clusters': typeof ClustersIndexRoute
+  '/runs': typeof RunsIndexRoute
+  '/servers': typeof ServersIndexRoute
+  '/clusters/$clusterId/$resource': typeof ClustersClusterIdResourceRoute
+  '/clusters/$clusterId/events': typeof ClustersClusterIdEventsRoute
+  '/clusters/$clusterId/nodes': typeof ClustersClusterIdNodesRoute
+  '/clusters/$clusterId/pods': typeof ClustersClusterIdPodsRoute
+  '/clusters/$clusterId': typeof ClustersClusterIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
+  '/clusters/$clusterId': typeof ClustersClusterIdRouteRouteWithChildren
+  '/clusters/': typeof ClustersIndexRoute
+  '/runs/': typeof RunsIndexRoute
+  '/servers/': typeof ServersIndexRoute
+  '/clusters/$clusterId/$resource': typeof ClustersClusterIdResourceRoute
+  '/clusters/$clusterId/events': typeof ClustersClusterIdEventsRoute
+  '/clusters/$clusterId/nodes': typeof ClustersClusterIdNodesRoute
+  '/clusters/$clusterId/pods': typeof ClustersClusterIdPodsRoute
+  '/clusters/$clusterId/': typeof ClustersClusterIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/settings'
+    | '/clusters/$clusterId'
+    | '/clusters/'
+    | '/runs/'
+    | '/servers/'
+    | '/clusters/$clusterId/$resource'
+    | '/clusters/$clusterId/events'
+    | '/clusters/$clusterId/nodes'
+    | '/clusters/$clusterId/pods'
+    | '/clusters/$clusterId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/settings'
+    | '/clusters'
+    | '/runs'
+    | '/servers'
+    | '/clusters/$clusterId/$resource'
+    | '/clusters/$clusterId/events'
+    | '/clusters/$clusterId/nodes'
+    | '/clusters/$clusterId/pods'
+    | '/clusters/$clusterId'
+  id:
+    | '__root__'
+    | '/'
+    | '/settings'
+    | '/clusters/$clusterId'
+    | '/clusters/'
+    | '/runs/'
+    | '/servers/'
+    | '/clusters/$clusterId/$resource'
+    | '/clusters/$clusterId/events'
+    | '/clusters/$clusterId/nodes'
+    | '/clusters/$clusterId/pods'
+    | '/clusters/$clusterId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SettingsRoute: typeof SettingsRoute
+  ClustersClusterIdRouteRoute: typeof ClustersClusterIdRouteRouteWithChildren
+  ClustersIndexRoute: typeof ClustersIndexRoute
+  RunsIndexRoute: typeof RunsIndexRoute
+  ServersIndexRoute: typeof ServersIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +176,108 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clusters/': {
+      id: '/clusters/'
+      path: '/clusters'
+      fullPath: '/clusters/'
+      preLoaderRoute: typeof ClustersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clusters/$clusterId': {
+      id: '/clusters/$clusterId'
+      path: '/clusters/$clusterId'
+      fullPath: '/clusters/$clusterId'
+      preLoaderRoute: typeof ClustersClusterIdRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/runs/': {
+      id: '/runs/'
+      path: '/runs'
+      fullPath: '/runs/'
+      preLoaderRoute: typeof RunsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/servers/': {
+      id: '/servers/'
+      path: '/servers'
+      fullPath: '/servers/'
+      preLoaderRoute: typeof ServersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clusters/$clusterId/': {
+      id: '/clusters/$clusterId/'
+      path: '/'
+      fullPath: '/clusters/$clusterId/'
+      preLoaderRoute: typeof ClustersClusterIdIndexRouteImport
+      parentRoute: typeof ClustersClusterIdRouteRoute
+    }
+    '/clusters/$clusterId/$resource': {
+      id: '/clusters/$clusterId/$resource'
+      path: '/$resource'
+      fullPath: '/clusters/$clusterId/$resource'
+      preLoaderRoute: typeof ClustersClusterIdResourceRouteImport
+      parentRoute: typeof ClustersClusterIdRouteRoute
+    }
+    '/clusters/$clusterId/events': {
+      id: '/clusters/$clusterId/events'
+      path: '/events'
+      fullPath: '/clusters/$clusterId/events'
+      preLoaderRoute: typeof ClustersClusterIdEventsRouteImport
+      parentRoute: typeof ClustersClusterIdRouteRoute
+    }
+    '/clusters/$clusterId/nodes': {
+      id: '/clusters/$clusterId/nodes'
+      path: '/nodes'
+      fullPath: '/clusters/$clusterId/nodes'
+      preLoaderRoute: typeof ClustersClusterIdNodesRouteImport
+      parentRoute: typeof ClustersClusterIdRouteRoute
+    }
+    '/clusters/$clusterId/pods': {
+      id: '/clusters/$clusterId/pods'
+      path: '/pods'
+      fullPath: '/clusters/$clusterId/pods'
+      preLoaderRoute: typeof ClustersClusterIdPodsRouteImport
+      parentRoute: typeof ClustersClusterIdRouteRoute
+    }
   }
 }
 
+interface ClustersClusterIdRouteRouteChildren {
+  ClustersClusterIdResourceRoute: typeof ClustersClusterIdResourceRoute
+  ClustersClusterIdEventsRoute: typeof ClustersClusterIdEventsRoute
+  ClustersClusterIdNodesRoute: typeof ClustersClusterIdNodesRoute
+  ClustersClusterIdPodsRoute: typeof ClustersClusterIdPodsRoute
+  ClustersClusterIdIndexRoute: typeof ClustersClusterIdIndexRoute
+}
+
+const ClustersClusterIdRouteRouteChildren: ClustersClusterIdRouteRouteChildren =
+  {
+    ClustersClusterIdResourceRoute: ClustersClusterIdResourceRoute,
+    ClustersClusterIdEventsRoute: ClustersClusterIdEventsRoute,
+    ClustersClusterIdNodesRoute: ClustersClusterIdNodesRoute,
+    ClustersClusterIdPodsRoute: ClustersClusterIdPodsRoute,
+    ClustersClusterIdIndexRoute: ClustersClusterIdIndexRoute,
+  }
+
+const ClustersClusterIdRouteRouteWithChildren =
+  ClustersClusterIdRouteRoute._addFileChildren(
+    ClustersClusterIdRouteRouteChildren,
+  )
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SettingsRoute: SettingsRoute,
+  ClustersClusterIdRouteRoute: ClustersClusterIdRouteRouteWithChildren,
+  ClustersIndexRoute: ClustersIndexRoute,
+  RunsIndexRoute: RunsIndexRoute,
+  ServersIndexRoute: ServersIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

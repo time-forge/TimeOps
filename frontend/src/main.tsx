@@ -4,6 +4,8 @@ import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react
 import { RouterProvider } from "@tanstack/react-router"
 import { Toaster, toast } from "sonner"
 
+import { TooltipProvider } from "@/components/ui/tooltip"
+
 import { getErrorMessage } from "@/lib/api-response"
 import { createAppRouter } from "@/router"
 import "@/index.css"
@@ -25,8 +27,10 @@ const router = createAppRouter(queryClient)
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-      <Toaster position="top-right" richColors />
+      <TooltipProvider>
+        <RouterProvider router={router} />
+      </TooltipProvider>
+      <Toaster position="top-right" richColors theme="dark" />
     </QueryClientProvider>
   </StrictMode>
 )

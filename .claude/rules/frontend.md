@@ -21,7 +21,9 @@ English only, no i18n. Patterns follow the sibling project `/Users/dev/project-r
 | Client state | zustand (`src/store/`) |
 | Logs | xterm.js (ANSI output from provisioning/build runs) |
 
-Not Radix: never add `radix-ui` or `@radix-ui/*`. Add shadcn components with `pnpm dlx shadcn@latest add <name>`.
+Not Radix: never add `radix-ui` or `@radix-ui/*` as a dependency or import them. (`cmdk`, used by the shadcn
+Command component, pulls `@radix-ui/react-dialog` transitively; that is accepted.) Add shadcn components with
+`pnpm dlx shadcn@latest add <name>`; components in the Base UI style use `render={<Link … />}` instead of `asChild`.
 
 TypeScript stays on 6.x until `typescript-eslint` and `openapi-typescript` support 7 (TS 7 has no JS API yet;
 both tools crash with it). When moving to TS 7, switch linting to Oxlint + tsgolint. TanStack Table (v9) is added
@@ -34,15 +36,28 @@ and installing them globally would rewrite other projects' lockfiles. Upgrade on
 
 ```
 src/
-  routes/          file routes; keep them thin, put page UI in components or pages
-  components/ui/   shadcn components (generated, edit sparingly)
-  components/      app shell and shared components
-  services/api/    one service object per resource (`server-service.ts`)
-  hooks/api/       one file of TanStack Query hooks per resource (`use-server.ts`) + `QUERY_KEYS`
-  @types/          `api.gen.ts` (generated, never edit) and `common.ts` (envelope types)
-  lib/             api.ts, api-response.ts, signalr.ts, utils.ts
-  store/           zustand stores
+  routes/              file routes: global pages, clusters/$clusterId/* (layout validates `?ns=`)
+  config/navigation.ts global and cluster menus (docs/ui.md); add a page here and it appears in sidebar + ⌘K
+  components/ui/       shadcn components (generated, edit sparingly)
+  components/layout/   app shell: header, context switcher, namespace select, sidebar, command menu, dock
+  components/shared/   page header, metric card, status badges, query/empty states
+  services/api/        one service per resource; HTTP implementation + mock switch
+  hooks/api/           one file of TanStack Query hooks per resource (`use-server.ts`) + `QUERY_KEYS`
+  mocks/               mock data and mock services (development only)
+  @types/              `api.gen.ts` (generated), `common.ts` (envelope), `models/` (temporary hand-written models)
+  lib/                 api.ts, api-response.ts, signalr.ts, env.ts, format.ts, utils.ts
+  store/               zustand stores (session, ui)
 ```
+
+## Mock data (until the Api exists)
+
+- `VITE_USE_MOCKS=true` (`.env.development`) makes every service use its mock in `src/mocks/services/`. `useMocks`
+  is false in production builds regardless of the variable.
+- Pages and hooks never import from `src/mocks/`; only `src/services/api/*` does. A mock service has exactly the
+  shape of its HTTP service (`export type XxxService = typeof httpXxxService`).
+- When an endpoint ships: generate types (`pnpm gen:api`), replace the model in `src/@types/models/`, and verify
+  the HTTP implementation against the Api. Delete the mock once every page uses the real endpoint.
+- The header shows a "Mock data" badge while mocks are active.
 
 ## API types and calls
 
