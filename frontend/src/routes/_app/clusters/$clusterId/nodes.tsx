@@ -16,7 +16,7 @@ import {
 import { useGetNodes } from "@/hooks/api/use-kube"
 import { percent } from "@/lib/format"
 
-export const Route = createFileRoute("/clusters/$clusterId/nodes")({
+export const Route = createFileRoute("/_app/clusters/$clusterId/nodes")({
   component: NodesPage,
 })
 

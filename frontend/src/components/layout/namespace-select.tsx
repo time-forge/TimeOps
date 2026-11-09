@@ -14,7 +14,7 @@ const ALL = "__all__"
 
 /** Namespace filter of the current cluster, kept in the `ns` search param so links preserve it. */
 export function NamespaceSelect({ clusterId }: { clusterId: string }) {
-  const { ns } = useSearch({ from: "/clusters/$clusterId" })
+  const { ns } = useSearch({ from: "/_app/clusters/$clusterId" })
   const navigate = useNavigate()
   const { data: namespaces = [] } = useGetNamespaces(clusterId)
 

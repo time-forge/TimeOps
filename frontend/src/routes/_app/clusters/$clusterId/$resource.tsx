@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/shared/query-state"
 import { findClusterPage } from "@/config/navigation"
 
 // Cluster pages listed in the navigation that do not have their own route file yet.
-export const Route = createFileRoute("/clusters/$clusterId/$resource")({
+export const Route = createFileRoute("/_app/clusters/$clusterId/$resource")({
   beforeLoad: ({ params }) => {
     if (!findClusterPage(params.resource)) throw notFound()
   },

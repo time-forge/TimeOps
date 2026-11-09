@@ -16,7 +16,7 @@ import {
 import { useGetPods } from "@/hooks/api/use-kube"
 import { formatAgo } from "@/lib/format"
 
-export const Route = createFileRoute("/clusters/$clusterId/pods")({
+export const Route = createFileRoute("/_app/clusters/$clusterId/pods")({
   component: PodsPage,
 })
 

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { useGetEvents } from "@/hooks/api/use-kube"
 import { formatAgo } from "@/lib/format"
 
-export const Route = createFileRoute("/clusters/$clusterId/events")({
+export const Route = createFileRoute("/_app/clusters/$clusterId/events")({
   component: EventsPage,
 })
 

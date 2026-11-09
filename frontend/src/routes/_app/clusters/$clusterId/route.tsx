@@ -5,7 +5,7 @@ import { useGetClusterById } from "@/hooks/api/use-cluster"
 
 export type ClusterSearch = { ns?: string }
 
-export const Route = createFileRoute("/clusters/$clusterId")({
+export const Route = createFileRoute("/_app/clusters/$clusterId")({
   // The namespace filter lives in the URL so every cluster page and link keeps it.
   validateSearch: (search: Record<string, unknown>): ClusterSearch => ({
     ns: typeof search.ns === "string" && search.ns.length > 0 ? search.ns : undefined,

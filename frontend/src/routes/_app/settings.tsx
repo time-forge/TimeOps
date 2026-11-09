@@ -5,7 +5,7 @@ import { ToneBadge } from "@/components/shared/status"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useMocks } from "@/lib/env"
 
-export const Route = createFileRoute("/settings")({
+export const Route = createFileRoute("/_app/settings")({
   component: SettingsPage,
 })
 

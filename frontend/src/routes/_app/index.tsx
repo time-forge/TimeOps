@@ -9,7 +9,7 @@ import { useGetRunList } from "@/hooks/api/use-run"
 import { useGetServerList } from "@/hooks/api/use-server"
 import { formatAgo } from "@/lib/format"
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_app/")({
   component: OverviewPage,
 })
 

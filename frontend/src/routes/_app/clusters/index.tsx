@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useGetClusterList } from "@/hooks/api/use-cluster"
 import { percent } from "@/lib/format"
 
-export const Route = createFileRoute("/clusters/")({
+export const Route = createFileRoute("/_app/clusters/")({
   component: ClustersPage,
 })
 

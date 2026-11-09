@@ -46,7 +46,7 @@ src/
   mocks/               mock data and mock services (development only)
   @types/              `api.gen.ts` (generated), `common.ts` (envelope), `models/` (temporary hand-written models)
   lib/                 api.ts, api-response.ts, signalr.ts, env.ts, format.ts, utils.ts
-  store/               zustand stores (session, ui)
+  store/               zustand stores (ui)
 ```
 
 ## Mock data (until the Api exists)
@@ -78,9 +78,17 @@ src/
 
 ## Auth
 
-- Local/desktop mode: `useSessionStore().apiToken` is sent as `Authorization: Bearer` by axios and as
-  `accessTokenFactory` by SignalR. No login screen.
-- Server mode (later): same-origin cookie auth.
+- Every host (web, desktop) uses the same-origin session cookie (`timeops.auth`, HttpOnly, SameSite=Strict) set by
+  `/api/v1/auth/login` or `/setup`. axios and SignalR send it automatically; there is no bearer token. API:
+  `docs/api/auth.md`.
+- App pages live under the pathless layout `routes/_app.tsx`; its `beforeLoad` sends the user to `/setup` while no
+  user exists, and to `/login?redirect=<href>` without a session. `/login` and `/setup` render outside the shell.
+- After login, navigate only through `safeRedirect` (`src/lib/redirect.ts`): relative paths only, no open redirect.
+- A 401 from any non-auth request (session expired) clears the query cache and goes to `/login?redirect=...`
+  (`onUnauthorizedResponse` in `src/lib/api.ts`, wired in `main.tsx`); 401s never show an error toast.
+- Auth queries (`meQuery`, `setupStatusQuery` in `hooks/api/use-auth.ts`) never retry. Mock mode: setup done, any
+  credentials sign in as a mock system admin.
+- Hiding buttons by role is cosmetic; the Api enforces access.
 
 ## Checks
 

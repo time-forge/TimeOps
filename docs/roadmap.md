@@ -136,7 +136,7 @@ Each adapter group in `TimeOps.Infra` exposes an `AddTimeOpsXxx()` extension met
   Conventions: [.claude/rules/frontend.md](../.claude/rules/frontend.md).
 - In development, Vite proxies `/api` and `/hubs` (SignalR) to the Api; in production the build is copied into the Api's `wwwroot`, so the platform ships as one container (and one desktop app).
 - API **types are generated from the Api's OpenAPI document** with openapi-typescript; services and hooks are written by hand (NetClaw pattern). CI fails when the generated types are out of date.
-- Auth: local/desktop mode uses a per-launch token from the desktop shell; server mode (later) uses same-origin cookie auth + antiforgery with a local admin account. No external auth server.
+- Auth: same-origin cookie auth (ASP.NET Core Identity) on every host, login required; the first run shows a setup page that creates the first `system admin`. CSRF protection: `SameSite=Strict` session cookie. Fixed global roles (`dev`, `admin`, `system admin`, `user`); RBAC and user management come later. No external auth server. Design: `docs/superpowers/specs/2026-11-09-auth-login-design.md`.
 - The UI talks only to the Api. The CLI and the UI never call each other.
 
 ---

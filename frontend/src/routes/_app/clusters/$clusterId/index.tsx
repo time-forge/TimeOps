@@ -9,7 +9,7 @@ import { formatAgo, percent } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 // Ported from the KubeLens reference (ClusterOverview), wired to TimeOps hooks and theme tokens.
-export const Route = createFileRoute("/clusters/$clusterId/")({
+export const Route = createFileRoute("/_app/clusters/$clusterId/")({
   component: ClusterOverviewPage,
 })
 

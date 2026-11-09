@@ -16,7 +16,7 @@ import { useGetClusterList } from "@/hooks/api/use-cluster"
 import { useGetServerList } from "@/hooks/api/use-server"
 import { formatAgo } from "@/lib/format"
 
-export const Route = createFileRoute("/servers/")({
+export const Route = createFileRoute("/_app/servers/")({
   component: ServersPage,
 })
 

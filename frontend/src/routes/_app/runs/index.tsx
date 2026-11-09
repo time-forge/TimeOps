@@ -15,7 +15,7 @@ import {
 import { useGetRunList } from "@/hooks/api/use-run"
 import { formatAgo, formatDuration } from "@/lib/format"
 
-export const Route = createFileRoute("/runs/")({
+export const Route = createFileRoute("/_app/runs/")({
   component: RunsPage,
 })
 
