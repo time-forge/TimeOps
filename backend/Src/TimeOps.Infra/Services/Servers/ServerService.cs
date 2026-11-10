@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Servers;
 using TimeOps.Application.Features.Workspaces;
+using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Servers;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
@@ -21,19 +22,28 @@ public sealed class ServerService(
     IOptions<MonitoringOptions> options,
     TimeProvider time,
     IValidator<CreateServerRequest> createValidator,
-    IValidator<UpdateServerRequest> updateValidator) : IServerService
+    IValidator<UpdateServerRequest> updateValidator,
+    IValidator<DeleteServersRequest> deleteManyValidator,
+    IValidator<ServerListRequest> listValidator) : IServerService
 {
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
-    public async Task<Result<IReadOnlyList<ServerSummaryResponse>>> ListAsync(Guid workspaceId, CancellationToken ct)
+    public async Task<Result<PagedResponse<ServerSummaryResponse>>> ListAsync(Guid workspaceId, ServerListRequest request, CancellationToken ct)
     {
+        var validation = await listValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid) return AppError.Validation(validation);
         if (await workspaces.FindAsync(workspaceId, ct) is null) return WorkspaceErrors.NotFound(workspaceId);
 
-        var items = await servers.ListAsync(workspaceId, ct);
+        var page = request.Page ?? 1;
+        var pageSize = request.PageSize ?? Paging.DefaultPageSize;
+        var search = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim().ToLowerInvariant();
+        var (items, total) = await servers.ListAsync(workspaceId, new ServerFilter(request.ParsedStatus?.ToDomain(), search,
+                NullIfEmpty(request.SortBy), request.SortDesc ?? false),
+            (page - 1) * pageSize, pageSize, ct);
         var types = new Dictionary<Guid, AuthMethod>();
         foreach (var credentialId in items.Select(s => s.CredentialId).Distinct())
             types[credentialId] = (await credentials.FindAsync(workspaceId, credentialId, ct))!.ToAuthMethod();
-        return Result.Ok<IReadOnlyList<ServerSummaryResponse>>(items.Select(s => s.ToSummary(types[s.CredentialId])).ToList());
+        return new PagedResponse<ServerSummaryResponse>(items.Select(s => s.ToSummary(types[s.CredentialId])).ToList(), total, page, pageSize);
     }
 
     public async Task<Result<ServerDetailResponse>> GetAsync(Guid workspaceId, Guid serverId, CancellationToken ct)
@@ -150,7 +160,7 @@ public sealed class ServerService(
 
         server.Rename(name, now);
         // A credential this server stopped using is removed when nothing else uses it (like on delete).
-        if (replaced is { IsWorkspaceKey: false } && !await servers.IsCredentialInUseAsync(workspaceId, replaced.Id, serverId, ct))
+        if (replaced is { IsWorkspaceKey: false } && !await servers.IsCredentialInUseAsync(workspaceId, replaced.Id, [serverId], ct))
             credentials.Delete(replaced);
         await servers.SaveChangesAsync(ct);
         return await DetailAsync(server, ct);
@@ -160,15 +170,40 @@ public sealed class ServerService(
     {
         var server = await servers.FindAsync(workspaceId, serverId, ct);
         if (server is null) return ServerErrors.NotFound(serverId);
-        var credential = await credentials.FindAsync(workspaceId, server.CredentialId, ct);
+        await DeleteServersAsync(workspaceId, [server], ct);
+        return Result.Ok();
+    }
 
-        servers.Delete(server);
+    public async Task<Result> DeleteManyAsync(Guid workspaceId, DeleteServersRequest request, CancellationToken ct)
+    {
+        var validation = await deleteManyValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid) return AppError.Validation(validation);
+
+        var found = new List<Server>();
+        foreach (var serverId in request.Ids.Distinct())
+        {
+            var server = await servers.FindAsync(workspaceId, serverId, ct);
+            if (server is null) return ServerErrors.NotFound(serverId);
+            found.Add(server);
+        }
+        await DeleteServersAsync(workspaceId, found, ct);
+        return Result.Ok();
+    }
+
+    /// <summary>One save: the servers, and each credential no remaining server uses.</summary>
+    private async Task DeleteServersAsync(Guid workspaceId, IReadOnlyList<Server> deleted, CancellationToken ct)
+    {
+        var deletedIds = deleted.Select(s => s.Id).ToHashSet();
+        foreach (var server in deleted) servers.Delete(server);
         // For now a credential nobody uses any more is deleted too (named or not): nothing manages it yet.
         // The workspace key (TimeOps key) stays: it is installed on machines and shown for new servers.
-        if (credential is { IsWorkspaceKey: false } && !await servers.IsCredentialInUseAsync(workspaceId, credential.Id, serverId, ct))
-            credentials.Delete(credential);
+        foreach (var credentialId in deleted.Select(s => s.CredentialId).Distinct())
+        {
+            var credential = await credentials.FindAsync(workspaceId, credentialId, ct);
+            if (credential is { IsWorkspaceKey: false } && !await servers.IsCredentialInUseAsync(workspaceId, credentialId, deletedIds, ct))
+                credentials.Delete(credential);
+        }
         await servers.SaveChangesAsync(ct);
-        return Result.Ok();
     }
 
     /// <summary>Connects with the trusted key and reads facts + one metrics sample; SSH failures become errors.</summary>
@@ -220,4 +255,6 @@ public sealed class ServerService(
         var history = await servers.ListSamplesAsync(server.WorkspaceId, server.Id, Now - options.Value.Retention, ct);
         return server.ToDetail(credential, history);
     }
+
+    private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

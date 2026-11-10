@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
+using TimeOps.EfCore.Extensions.Queries;
 using TimeOps.EfCore.Extensions.Repos;
 using TimeOps.Infra.Contexts;
 
@@ -17,9 +18,19 @@ public sealed class RunRepository(AppDbContext db) : Repository<ProvisionRun>(db
     public Task<ProvisionRun?> FindAsync(Guid workspaceId, Guid runId, CancellationToken ct) =>
         Set.FirstOrDefaultAsync(r => r.WorkspaceId == workspaceId && r.Id == runId, ct);
 
-    public async Task<IReadOnlyList<ProvisionRun>> ListAsync(Guid workspaceId, int limit, CancellationToken ct) =>
-        await Set.AsNoTracking().Where(r => r.WorkspaceId == workspaceId)
-            .OrderByDescending(r => r.QueuedAt).Take(limit).ToListAsync(ct);
+    public async Task<(IReadOnlyList<ProvisionRun> Items, int Total)> ListAsync(Guid workspaceId, RunFilter filter, int skip, int take,
+        CancellationToken ct)
+    {
+        var query = Set.AsNoTracking().Where(r => r.WorkspaceId == workspaceId);
+        if (filter.Status is { } status) query = query.Where(r => r.Status == status);
+        if (filter.CheckMode is { } checkMode) query = query.Where(r => r.CheckMode == checkMode);
+        // A free-text filter, not a lookup: lower() on both providers (ASCII-only on SQLite) is enough.
+        if (filter.Search is { } search)
+            query = query.Where(r => r.Profile.ToLower().Contains(search) || r.ServerName.ToLower().Contains(search));
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderByProperty(filter.SortBy ?? nameof(ProvisionRun.QueuedAt), filter.Descending).ThenBy(r => r.Id).Skip(skip).Take(take).ToListAsync(ct);
+        return (items, total);
+    }
 
     public Task<bool> HasActiveRunAsync(Guid workspaceId, Guid serverId, CancellationToken ct) =>
         Set.AnyAsync(r => r.WorkspaceId == workspaceId && r.ServerId == serverId
@@ -96,4 +107,5 @@ public sealed class RunRepository(AppDbContext db) : Repository<ProvisionRun>(db
 
     public Task<ProvisionRun?> FindForExecutionAsync(Guid runId, CancellationToken ct) =>
         Set.FirstOrDefaultAsync(r => r.Id == runId, ct);
+
 }

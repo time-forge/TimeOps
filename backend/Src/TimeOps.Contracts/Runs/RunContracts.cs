@@ -1,3 +1,5 @@
+using TimeOps.Contracts.Common;
+
 namespace TimeOps.Contracts.Runs;
 
 public enum RunStatus
@@ -62,3 +64,26 @@ public sealed record RunDetailResponse(RunResponse Run, IReadOnlyList<RunStepRes
 
 /// <summary>One masked log line. <see cref="Seq"/> is unique and increasing within a run.</summary>
 public sealed record RunLogLine(long Seq, Guid? StepId, string Text);
+
+/// <summary>
+/// Runs list query (<c>GET …/runs?page=&amp;pageSize=&amp;status=&amp;checkMode=&amp;search=</c>), newest first.
+/// <see cref="Status"/> is a <see cref="RunStatus"/> name as the API writes it (<c>failed</c>; case-insensitive).
+/// <see cref="Search"/> matches the profile or server name, case-insensitively. <see cref="SortBy"/> is a field of the
+/// response (<c>profile</c>, <c>serverName</c>); without it, newest first.
+/// </summary>
+public sealed record RunListRequest(int? Page, int? PageSize, string? Status, bool? CheckMode, string? Search,
+    string? SortBy = null, bool? SortDesc = null)
+{
+
+    public const int DefaultPageSize = Paging.DefaultPageSize;
+    public const int SearchMaxLength = Paging.SearchMaxLength;
+
+    /// <summary>The status filter, or null when absent or not a status name.</summary>
+    public RunStatus? ParsedStatus => Paging.ParseName<RunStatus>(Status);
+}
+
+/// <summary>Deletes several finished runs at once: all of them or none. Duplicates are ignored.</summary>
+public sealed record DeleteRunsRequest(IReadOnlyList<Guid> Ids)
+{
+    public const int MaxIds = 100;
+}

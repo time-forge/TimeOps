@@ -11,6 +11,7 @@ public static class RunErrors
         public const string InputInvalid = "RUN_INPUT_INVALID";
         public const string UnsupportedServer = "RUN_UNSUPPORTED_SERVER";
         public const string NotCancellable = "RUN_NOT_CANCELLABLE";
+        public const string Active = "RUN_ACTIVE";
     }
 
     private const int BadRequest = 400;
@@ -34,4 +35,7 @@ public static class RunErrors
 
     public static AppError NotCancellable(string status) =>
         AppError.Conflict(Codes.NotCancellable, $"The run is {status} and cannot be cancelled.");
+
+    public static AppError Active(Guid runId) =>
+        AppError.Conflict(Codes.Active, $"Run '{runId}' is queued or running. Cancel it or wait for it to finish, then delete it.");
 }

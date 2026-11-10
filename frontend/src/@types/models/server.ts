@@ -1,5 +1,5 @@
 // Server types come from the Api's OpenAPI document (pnpm gen:api); these are readable aliases only.
-import type { components } from "@/@types/api.gen"
+import type { components, operations } from "@/@types/api.gen"
 
 type Schemas = components["schemas"]
 
@@ -7,6 +7,8 @@ export type ServerStatus = Schemas["ServerStatus"]
 export type AuthMethod = Schemas["AuthMethod"]
 export type ConnectionFailure = Schemas["ConnectionFailure"]
 export type ServerSummary = Schemas["ServerSummaryResponse"]
+export type ServerPage = Schemas["PagedResponseOfServerSummaryResponse"]
+export type ServerListQuery = NonNullable<operations["GetServers"]["parameters"]["query"]>
 export type ServerDetail = Schemas["ServerDetailResponse"]
 export type ServerFacts = Schemas["ServerFactsResponse"]
 export type ServerMetrics = Schemas["ServerMetricsResponse"]
@@ -23,6 +25,10 @@ export type Filesystem = Schemas["FilesystemResponse"]
 export type WorkspaceSshKey = Schemas["WorkspaceSshKeyResponse"]
 export type RunStatus = Schemas["RunStatus"]
 export type Run = Schemas["RunResponse"]
+export type RunPage = Schemas["PagedResponseOfRunResponse"]
+export type RunListQuery = NonNullable<operations["GetRuns"]["parameters"]["query"]>
+export type DeleteServersRequest = Schemas["DeleteServersRequest"]
+export type DeleteRunsRequest = Schemas["DeleteRunsRequest"]
 export type RunDetail = Schemas["RunDetailResponse"]
 export type RunStep = Schemas["RunStepResponse"]
 export type RunLogLine = Schemas["RunLogLine"]

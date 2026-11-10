@@ -3,13 +3,20 @@ using TimeOps.EfCore.Extensions.Repos.Abstractions;
 
 namespace TimeOps.Domains.Repositories;
 
+/// <summary>
+/// Runs list filter and order; null = any. <see cref="Search"/> is lowercase and matches the profile or server name.
+/// <see cref="SortBy"/> is a property name (first letter case-insensitive); null = <see cref="ProvisionRun.QueuedAt"/>.
+/// </summary>
+public sealed record RunFilter(RunStatus? Status, bool? CheckMode, string? Search, string? SortBy = null, bool Descending = true);
+
 public interface IRunRepository : IRepository<ProvisionRun>
 {
     /// <summary>Tracked; null when missing or in another workspace.</summary>
     Task<ProvisionRun?> FindAsync(Guid workspaceId, Guid runId, CancellationToken ct);
 
-    /// <summary>Newest first.</summary>
-    Task<IReadOnlyList<ProvisionRun>> ListAsync(Guid workspaceId, int limit, CancellationToken ct);
+    /// <summary>In <see cref="RunFilter.SortBy"/> order (then id): the runs matching <paramref name="filter"/> after <paramref name="skip"/>, and how many match in all.</summary>
+    Task<(IReadOnlyList<ProvisionRun> Items, int Total)> ListAsync(Guid workspaceId, RunFilter filter, int skip, int take,
+        CancellationToken ct);
 
     Task<bool> HasActiveRunAsync(Guid workspaceId, Guid serverId, CancellationToken ct);
 

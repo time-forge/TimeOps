@@ -8,13 +8,14 @@ Design: `docs/superpowers/specs/2026-11-09-servers-ssh-design.md`. Types: `pnpm 
 
 | Method | Route | Body → success | Errors |
 |---|---|---|---|
-| GET | `/api/v1/workspaces/{ws}/servers` | `ServerSummaryResponse[]` (name order) | 404 `WORKSPACE_NOT_FOUND` |
+| GET | `/api/v1/workspaces/{ws}/servers?page=&pageSize=&status=&search=&sortBy=&sortDesc=` | `PagedResponse<ServerSummaryResponse> { items, total, page, pageSize }`. `page` 1–100000 (default 1), `pageSize` 1–100 (default 25), `status` a server status (`ready`; case-insensitive), `search` (≤ 200) matches the name or host, case-insensitively (ASCII-only on SQLite), `sortBy` a field of `ServerSummaryResponse` (`name` default, `host`, `status`, `createdAt`, …; sorted by that entity property, first letter case-insensitive; **no allowlist: an unknown field is a 500**, the UI only sends known ones), `sortDesc` (default false) | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/servers/ssh-key` | `WorkspaceSshKeyResponse { algorithm, fingerprint, publicKey, installCommand }` (creates the workspace key on first call) | 404 `WORKSPACE_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/servers/{id}` | `ServerDetailResponse` | 404 `SERVER_NOT_FOUND` |
 | POST | `/api/v1/workspaces/{ws}/servers/test-connection` | `TestConnectionRequest` → `TestConnectionResponse` (200 for every SSH outcome) | 400 `VALIDATION_FAILED` / `SERVER_INVALID_KEY` / `SERVER_CREDENTIAL_NEEDED`, 404 `SERVER_NOT_FOUND` |
 | POST | `/api/v1/workspaces/{ws}/servers` | `CreateServerRequest` → `ServerDetailResponse` | 400 `VALIDATION_FAILED` / `SERVER_INVALID_KEY` / `SERVER_UNSUPPORTED_OS`, 404 `WORKSPACE_NOT_FOUND`, 409 `SERVER_NAME_TAKEN` / `SERVER_CREDENTIAL_NAME_TAKEN` / `SERVER_HOST_KEY_MISMATCH`, 502 `SERVER_CONNECTION_FAILED` |
 | PUT | `/api/v1/workspaces/{ws}/servers/{id}` | `UpdateServerRequest` → `ServerDetailResponse` | as create, + 400 `SERVER_CREDENTIAL_NEEDED`, 404 `SERVER_NOT_FOUND` |
 | DELETE | `/api/v1/workspaces/{ws}/servers/{id}` | 204; also deletes its metrics history and its credential when no other server uses it (named or not, for now; never the workspace key) | 404 `SERVER_NOT_FOUND` |
+| POST | `/api/v1/workspaces/{ws}/servers/delete` | `DeleteServersRequest { ids }` (1–100, duplicates ignored) → 204. **All or none**: one id that is not a server of this workspace deletes nothing. Credentials as for DELETE, counting only the servers that remain. POST because some proxies drop DELETE bodies | 400 `VALIDATION_FAILED`, 404 `SERVER_NOT_FOUND` (the first unknown id) |
 | GET | `/api/v1/settings/ui` | `UiSettingsResponse { serverMetricsRefreshSeconds }` | |
 
 ## Bodies

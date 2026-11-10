@@ -190,7 +190,7 @@ export interface paths {
         get: operations["GetRunById"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["DeleteRun"];
         options?: never;
         head?: never;
         patch?: never;
@@ -222,6 +222,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["CancelRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/runs/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteRuns"];
         delete?: never;
         options?: never;
         head?: never;
@@ -286,6 +302,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["TestServerConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/servers/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteServers"];
         delete?: never;
         options?: never;
         head?: never;
@@ -371,16 +403,6 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["RunLogLine"][];
         };
-        ApiResponseOfIReadOnlyListOfRunResponse: {
-            success: boolean;
-            traceId: string;
-            data: null | components["schemas"]["RunResponse"][];
-        };
-        ApiResponseOfIReadOnlyListOfServerSummaryResponse: {
-            success: boolean;
-            traceId: string;
-            data: null | components["schemas"]["ServerSummaryResponse"][];
-        };
         ApiResponseOfIReadOnlyListOfWorkspaceProfileResponse: {
             success: boolean;
             traceId: string;
@@ -390,6 +412,16 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["WorkspaceResponse"][];
+        };
+        ApiResponseOfPagedResponseOfRunResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["PagedResponseOfRunResponse"];
+        };
+        ApiResponseOfPagedResponseOfServerSummaryResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["PagedResponseOfServerSummaryResponse"];
         };
         ApiResponseOfProfileTemplateResponse: {
             success: boolean;
@@ -485,6 +517,12 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        DeleteRunsRequest: {
+            ids: string[];
+        };
+        DeleteServersRequest: {
+            ids: string[];
+        };
         DiskResponse: {
             name: string;
             /** Format: int64 */
@@ -512,6 +550,24 @@ export interface components {
             email: string;
             password: string;
             rememberMe: boolean;
+        };
+        PagedResponseOfRunResponse: {
+            items: components["schemas"]["RunResponse"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        PagedResponseOfServerSummaryResponse: {
+            items: components["schemas"]["ServerSummaryResponse"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
         };
         PartitionResponse: {
             name: string;
@@ -1337,7 +1393,15 @@ export interface operations {
     };
     GetRuns: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                pageSize?: number;
+                status?: string;
+                checkMode?: boolean;
+                search?: string;
+                sortBy?: string;
+                sortDesc?: boolean;
+            };
             header?: never;
             path: {
                 workspaceId: string;
@@ -1352,7 +1416,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfRunResponse"];
+                    "application/json": components["schemas"]["ApiResponseOfPagedResponseOfRunResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
             /** @description Not Found */
@@ -1389,6 +1462,45 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1473,9 +1585,67 @@ export interface operations {
             };
         };
     };
-    GetServers: {
+    DeleteRuns: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteRunsRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetServers: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                status?: string;
+                search?: string;
+                sortBy?: string;
+                sortDesc?: boolean;
+            };
             header?: never;
             path: {
                 workspaceId: string;
@@ -1490,7 +1660,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfServerSummaryResponse"];
+                    "application/json": components["schemas"]["ApiResponseOfPagedResponseOfServerSummaryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
             /** @description Not Found */
@@ -1745,6 +1924,48 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiResponseOfTestConnectionResponse"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteServers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteServersRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {

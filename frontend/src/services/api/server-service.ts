@@ -1,8 +1,10 @@
 import type { ApiResponse } from "@/@types/common"
 import type {
   CreateServerRequest,
+  DeleteServersRequest,
   ServerDetail,
-  ServerSummary,
+  ServerListQuery,
+  ServerPage,
   TestConnectionRequest,
   TestConnectionResponse,
   UpdateServerRequest,
@@ -14,9 +16,9 @@ import { unwrapApiResponse } from "@/lib/api-response"
 const serversUrl = (workspaceId: string) => `/v1/workspaces/${workspaceId}/servers`
 
 export const serverService = {
-  getList: (workspaceId: string) =>
+  getList: (workspaceId: string, query: ServerListQuery) =>
     api
-      .get<ApiResponse<ServerSummary[]>>(serversUrl(workspaceId))
+      .get<ApiResponse<ServerPage>>(serversUrl(workspaceId), { params: query })
       .then((res) => unwrapApiResponse(res.data)),
   getSshKey: (workspaceId: string) =>
     api
@@ -43,5 +45,9 @@ export const serverService = {
       .then((res) => unwrapApiResponse(res.data)),
   remove: async (workspaceId: string, serverId: string): Promise<void> => {
     await api.delete(`${serversUrl(workspaceId)}/${serverId}`)
+  },
+  /** All or none: an unknown id deletes nothing (404). */
+  removeMany: async (workspaceId: string, request: DeleteServersRequest): Promise<void> => {
+    await api.post(`${serversUrl(workspaceId)}/delete`, request)
   },
 }

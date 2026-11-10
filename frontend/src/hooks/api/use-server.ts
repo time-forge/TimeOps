@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 
 import type {
   CreateServerRequest,
+  ServerListQuery,
   TestConnectionRequest,
   UpdateServerRequest,
 } from "@/@types/models"
@@ -9,7 +10,8 @@ import { useMetricsRefreshMs } from "@/hooks/api/use-settings"
 import { serverService } from "@/services/api/server-service"
 
 export const SERVER_QUERY_KEYS = {
-  UseGetServerList: (workspaceId?: string) => ["UseGetServerList", workspaceId],
+  UseGetServerList: (workspaceId?: string, query?: ServerListQuery) =>
+    query ? ["UseGetServerList", workspaceId, query] : ["UseGetServerList", workspaceId],
   UseGetServerById: (workspaceId?: string, serverId?: string) => [
     "UseGetServerById",
     workspaceId,
@@ -19,12 +21,15 @@ export const SERVER_QUERY_KEYS = {
   AllDetails: ["UseGetServerById"],
 }
 
-/** Polls at the Api's sampling interval and keeps showing the last data while refetching. */
-export const useGetServerList = (workspaceId?: string) => {
+/**
+ * One page of servers (searched, filtered and sorted by the Api). Polls at the Api's sampling interval and keeps
+ * showing the last data while refetching or loading another page.
+ */
+export const useGetServerList = (workspaceId: string | undefined, query: ServerListQuery) => {
   const refetchInterval = useMetricsRefreshMs()
   return useQuery({
-    queryKey: SERVER_QUERY_KEYS.UseGetServerList(workspaceId),
-    queryFn: () => serverService.getList(workspaceId!),
+    queryKey: SERVER_QUERY_KEYS.UseGetServerList(workspaceId, query),
+    queryFn: () => serverService.getList(workspaceId!, query),
     enabled: Boolean(workspaceId),
     refetchInterval,
     placeholderData: keepPreviousData,
@@ -93,6 +98,14 @@ export const useDeleteServer = (workspaceId?: string) => {
   return useMutation({
     mutationFn: (serverId: string) => serverService.remove(workspaceId!, serverId),
     // Only the list: refetching the deleted server's detail would 404 (its cache is garbage-collected).
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: SERVER_QUERY_KEYS.All }),
+  })
+}
+
+export const useDeleteServers = (workspaceId?: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: string[]) => serverService.removeMany(workspaceId!, { ids }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: SERVER_QUERY_KEYS.All }),
   })
 }

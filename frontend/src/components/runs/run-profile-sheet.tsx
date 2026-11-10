@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { isAxiosError } from "axios"
@@ -36,6 +36,7 @@ import {
   useValidateProfile,
 } from "@/hooks/api/use-profile"
 import { useStartRun } from "@/hooks/api/use-run"
+import { useDebounced } from "@/hooks/use-debounced"
 import { getErrorMessage } from "@/lib/api-response"
 import { cn } from "@/lib/utils"
 
@@ -98,15 +99,6 @@ const supported = (
   (p.supportedOs.length === 0 ||
     p.supportedOs.some((os) => server.os?.toLowerCase().startsWith(os))) &&
   (p.supportedArch.length === 0 || (server.arch !== null && p.supportedArch.includes(server.arch)))
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), ms)
-    return () => clearTimeout(timer)
-  }, [value, ms])
-  return debounced
-}
 
 function SheetBody({
   workspaceId,

@@ -8,7 +8,8 @@ Conventions: `.claude/rules/frontend.md`.
 
 Port status: Cluster Overview and metric cards are ported faithfully. Still simplified and to be re-ported from the
 reference: header (Clusters count, Create, Live/refresh), sidebar (collapsible sections, colored count badges),
-cluster fleet, Nodes, Pods, Events, bottom dock (Terminal/Logs/Port forwards tabs).
+cluster fleet, Nodes, Pods, Events. The reference's bottom dock (Terminal/Logs/Port forwards tabs) was removed: see
+"No bottom dock" below.
 
 ## Principles
 
@@ -27,8 +28,7 @@ cluster fleet, Nodes, Pods, Events, bottom dock (Terminal/Logs/Port forwards tab
 ├──────────────┬───────────────────────────────────────────────────────────────────────────┤
 │ sidebar      │ page                                                                      │
 │ (global or   │                                                                           │
-│  cluster)    ├───────────────────────────────────────────────────────────────────────────┤
-│              │ bottom dock: Logs · Terminal · Port forwards (collapsible)                │
+│  cluster)    │                                                                           │
 └──────────────┴───────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -36,7 +36,10 @@ cluster fleet, Nodes, Pods, Events, bottom dock (Terminal/Logs/Port forwards tab
 - **Namespace filter**: only inside a cluster; stored in the `ns` search param so links keep it.
 - **⌘K command menu**: jump to any page, cluster or (later) resource.
 - **Create ▾** depends on context: global → Server, Cluster, App; cluster → Resource from YAML.
-- **Bottom dock** is shared: run logs (provisioning, builds) at the global level, pod logs/shell in a cluster.
+- **No bottom dock**: the reference's dock took space on every page and stayed empty (the run page and the server
+  terminal page already show logs and shells full size). Later, if needed: a header "N running" indicator fed by a
+  workspace-level SignalR event (no polling), opening a Sheet with a run's live log; pod logs/shell get a Sheet or page
+  of their own.
 
 ## Navigation
 
@@ -87,13 +90,30 @@ Settings
 
 | Phase | Global | Cluster |
 |---|---|---|
-| **1 (now, mock data)** — built | Overview, Servers, Clusters, Runs, Settings; header, ⌘K menu, dock shell | Overview, Nodes, Pods, Events; other resources as placeholders |
-| 1 (next, mock data) | Create ▾ (Add server, Create/Import cluster forms), run log in the dock | Provisioning page |
+| **1 (now, mock data)** — built | Overview, Servers, Clusters, Runs, Settings; header, ⌘K menu | Overview, Nodes, Pods, Events; other resources as placeholders |
+| 1 (next, mock data) | Create ▾ (Add server, Create/Import cluster forms), header "N running" indicator over SignalR (later) | Provisioning page |
 | 1 (real Api) | same, wired to the Api | Overview, Nodes, Events from the Kubernetes API; Provisioning |
 | Later | Apps, Builds, Deployments, Domains, Certificates, Integrations | Workloads, Network, Config & Storage, YAML edit, Scale, Logs, Shell, Port forwards |
 
 Shell and port forwarding need the Api to proxy Kubernetes exec/port-forward: safe in desktop (local) mode; server
 mode needs authorization first.
+
+## List pages (Servers, Runs)
+
+- The page takes the full height: title and toolbar stay put, only the table scrolls (sticky header), and the footer
+  (count, rows per page, page buttons) stays at the bottom of the card (`ListPage`, `DataListCard`,
+  `TablePagination` in `components/shared/data-list.tsx`). On small screens the page scrolls as usual.
+- Toolbar: a search box (debounced 300 ms) and a status `Select` (Runs: also plan/apply), plus **Reset** while
+  filtering. Column headers with an arrow sort (click: ascending → descending → default order). Search, filters,
+  sort and page live in the URL (`?q=&status=&sortBy=&sortDesc=&page=&pageSize=`), so a link opens the same view;
+  changing a filter or the sort goes back to page 1.
+- The Api searches, filters, sorts and pages both lists; the browser only shows one page.
+- Runs: the same selection and bulk delete (finished runs only: queued/running rows cannot be selected; their ⋯ menu
+  offers **Cancel** instead of **Delete**). Deleting one run asks without typing (a run has no name).
+- Servers: a checkbox column (header = every row on this page, with a "some" state). Selecting shows "N selected",
+  **Clear** and **Delete (N)**; a row that leaves the screen (filter, search, page) leaves the selection, so a bulk
+  delete never touches a row the user cannot see. Deleting several asks to type `delete N servers` and lists their
+  names; one selected server uses the single delete dialog (type its name).
 
 ## Running a profile (plan first)
 
@@ -117,7 +137,7 @@ mode needs authorization first.
   terminal filling the rest of the page; when closed, a bar with the reason and **Reconnect** (plus **Review server**
   when the host key changed).
 - **Deviation from the reference:** the reference puts Terminal in the bottom dock. The server terminal is a page of
-  its own because the user asked for one and a shell needs the full window; the dock's Terminal tab stays for pod
-  shells later and can host the same `TerminalView` component.
+  its own because the user asked for one and a shell needs the full window; pod shells later can host the same
+  `TerminalView` component.
 - **Deviation:** the terminal uses fixed dark colours (`#09090b` background) in both themes instead of theme tokens:
   xterm.js needs concrete colours, and terminal programs assume a dark background.

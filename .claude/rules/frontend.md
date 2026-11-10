@@ -39,7 +39,7 @@ src/
   routes/              file routes: global pages, clusters/$clusterId/* (layout validates `?ns=`)
   config/navigation.ts global and cluster menus (docs/ui.md); add a page here and it appears in sidebar + ⌘K
   components/ui/       shadcn components (generated, edit sparingly)
-  components/layout/   app shell: header, context switcher, namespace select, sidebar, command menu, dock
+  components/layout/   app shell: header, context switcher, namespace select, sidebar, command menu
   components/shared/   page header, metric card, status badges, query/empty states
   services/api/        one service per resource; HTTP implementation + mock switch
   hooks/api/           one file of TanStack Query hooks per resource (`use-server.ts`) + `QUERY_KEYS`
@@ -73,6 +73,12 @@ src/
 - Risky actions go through `components/shared/confirm-dialog.tsx` (`ConfirmDialog`). Deleting a resource is
   `destructive` with `confirmText` = the resource's name (type-to-confirm, GitHub-style); low-risk confirmations
   leave `confirmText` unset.
+- **List pages** use `ListPage` / `DataListCard` / `TablePagination` (`components/shared/data-list.tsx`): full
+  height, sticky header (`STICKY_HEADER`, `Table containerClassName`), pagination footer; search, filters and page in
+  the URL (`validateSearch` with zod, `PAGE_SIZES` from `lib/data-list.ts`). Bulk selection uses `useRowSelection`
+  (only visible rows stay selected); a bulk delete is `destructive` with `confirmText` = `delete N <resources>`.
+  Lists are searched, filtered, sorted and paged by the Api (`PagedResponse<T>`, `?page&pageSize&search&sortBy&sortDesc`):
+  the search box uses `useDebouncedSearch`, sortable columns `SortableHead`.
 - URLs are always relative (`/api/...`, `/hubs/...`). The same build runs behind the Vite proxy, the Api and the
   desktop shell.
 

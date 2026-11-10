@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using TimeOps.Contracts.Common;
 
 namespace TimeOps.Contracts.Servers;
 
@@ -179,3 +180,22 @@ public sealed record UpdateServerRequest(
     string TrustedHostKeyFingerprint);
 
 public sealed record UiSettingsResponse(int ServerMetricsRefreshSeconds);
+
+/// <summary>Deletes several servers at once: all of them or none (an unknown id deletes nothing). Duplicates are ignored.</summary>
+public sealed record DeleteServersRequest(IReadOnlyList<Guid> Ids)
+{
+    public const int MaxIds = 100;
+}
+
+/// <summary>
+/// Servers list query (<c>GET …/servers?page=&amp;pageSize=&amp;status=&amp;search=</c>), in name order.
+/// <see cref="Status"/> is a <see cref="ServerStatus"/> name (<c>ready</c>; case-insensitive). <see cref="Search"/> matches the
+/// name or host, case-insensitively. <see cref="SortBy"/> is a field of the response (<c>createdAt</c>); default <c>name</c>.
+/// </summary>
+public sealed record ServerListRequest(int? Page, int? PageSize, string? Status, string? Search, string? SortBy = null,
+    bool? SortDesc = null)
+{
+
+    /// <summary>The status filter, or null when absent or not a status name.</summary>
+    public ServerStatus? ParsedStatus => Paging.ParseName<ServerStatus>(Status);
+}

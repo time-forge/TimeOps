@@ -1,4 +1,5 @@
 using FluentResults;
+using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Servers;
 
 namespace TimeOps.Application.Features.Servers;
@@ -6,7 +7,8 @@ namespace TimeOps.Application.Features.Servers;
 /// <summary>Server CRUD. Create/update connect over SSH and require the host key the user trusted.</summary>
 public interface IServerService
 {
-    Task<Result<IReadOnlyList<ServerSummaryResponse>>> ListAsync(Guid workspaceId, CancellationToken ct);
+    /// <summary>Name order, one page, filtered (validates the query).</summary>
+    Task<Result<PagedResponse<ServerSummaryResponse>>> ListAsync(Guid workspaceId, ServerListRequest request, CancellationToken ct);
 
     Task<Result<ServerDetailResponse>> GetAsync(Guid workspaceId, Guid serverId, CancellationToken ct);
 
@@ -16,6 +18,10 @@ public interface IServerService
 
     /// <summary>Also deletes the server's credential when no other server uses it (named or private).</summary>
     Task<Result> DeleteAsync(Guid workspaceId, Guid serverId, CancellationToken ct);
+
+    /// <summary>All or nothing: an id that is not a server of this workspace deletes nothing (404). Credentials as in
+    /// <see cref="DeleteAsync"/>, counting only servers that remain.</summary>
+    Task<Result> DeleteManyAsync(Guid workspaceId, DeleteServersRequest request, CancellationToken ct);
 }
 
 /// <summary>"Test connection" from the Add/Edit dialog: never saves anything.</summary>

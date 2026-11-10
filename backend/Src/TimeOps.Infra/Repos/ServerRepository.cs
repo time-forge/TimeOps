@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
+using TimeOps.EfCore.Extensions.Queries;
 using TimeOps.EfCore.Extensions.Repos;
 using TimeOps.Infra.Contexts;
 
@@ -13,15 +14,25 @@ public sealed class ServerRepository(AppDbContext db) : Repository<Server>(db), 
     public Task<Server?> FindAsync(Guid workspaceId, Guid serverId, CancellationToken ct) =>
         Set.FirstOrDefaultAsync(s => s.WorkspaceId == workspaceId && s.Id == serverId, ct);
 
-    public async Task<IReadOnlyList<Server>> ListAsync(Guid workspaceId, CancellationToken ct) =>
-        await Set.AsNoTracking().Where(s => s.WorkspaceId == workspaceId).OrderBy(s => s.Name).ToListAsync(ct);
+    public async Task<(IReadOnlyList<Server> Items, int Total)> ListAsync(Guid workspaceId, ServerFilter filter, int skip, int take,
+        CancellationToken ct)
+    {
+        var query = Set.AsNoTracking().Where(s => s.WorkspaceId == workspaceId);
+        if (filter.Status is { } status) query = query.Where(s => s.Status == status);
+        // A free-text filter, not a lookup: lower() on both providers (ASCII-only on SQLite) is enough.
+        if (filter.Search is { } search)
+            query = query.Where(s => s.Name.ToLower().Contains(search) || s.Host.ToLower().Contains(search));
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderByProperty(filter.SortBy ?? nameof(Server.Name), filter.Descending).ThenBy(s => s.Id).Skip(skip).Take(take).ToListAsync(ct);
+        return (items, total);
+    }
 
     public Task<bool> NameExistsAsync(Guid workspaceId, string name, Guid? exceptServerId, CancellationToken ct) =>
         Set.AnyAsync(s => s.WorkspaceId == workspaceId && s.Name == name && (exceptServerId == null || s.Id != exceptServerId), ct);
 
-    public Task<bool> IsCredentialInUseAsync(Guid workspaceId, Guid credentialId, Guid? exceptServerId, CancellationToken ct) =>
-        Set.AnyAsync(s => s.WorkspaceId == workspaceId && s.CredentialId == credentialId
-                          && (exceptServerId == null || s.Id != exceptServerId), ct);
+    public Task<bool> IsCredentialInUseAsync(Guid workspaceId, Guid credentialId, IReadOnlyCollection<Guid> exceptServerIds,
+        CancellationToken ct) =>
+        Set.AnyAsync(s => s.WorkspaceId == workspaceId && s.CredentialId == credentialId && !exceptServerIds.Contains(s.Id), ct);
 
     public async Task<IReadOnlyList<ServerRef>> ListMonitoringTargetsAsync(CancellationToken ct) =>
         await Set.AsNoTracking().Select(s => new ServerRef(s.WorkspaceId, s.Id)).ToListAsync(ct);
@@ -51,4 +62,5 @@ public sealed class ServerRepository(AppDbContext db) : Repository<Server>(db), 
 
     public Task<int> DeleteSamplesBeforeAsync(DateTime cutoff, CancellationToken ct) =>
         Samples.Where(s => s.SampledAt < cutoff).ExecuteDeleteAsync(ct);
+
 }

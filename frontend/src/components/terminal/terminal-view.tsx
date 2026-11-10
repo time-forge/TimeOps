@@ -14,7 +14,7 @@ const THEME = {
 
 /**
  * Interactive xterm.js view that fills its parent and refits on resize. Output is written as-is: it is the user's own
- * shell (unlike the read-only run log, which strips control sequences). Reusable by the bottom dock later.
+ * shell (unlike the read-only run log, which strips control sequences). Reusable by a cluster pod shell later.
  */
 export function TerminalView({ onReady }: { onReady: (handle: TerminalHandle | null) => void }) {
   const host = useRef<HTMLDivElement>(null)

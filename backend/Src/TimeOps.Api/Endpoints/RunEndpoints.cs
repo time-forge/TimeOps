@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using TimeOps.Application.Features.Runs;
+using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Runs;
 
 namespace TimeOps.Api.Endpoints;
@@ -12,6 +13,7 @@ public sealed class RunEndpoints : IEndpoint
     public const string ById = "/{runId:guid}";
     public const string Logs = "/{runId:guid}/logs";
     public const string Cancel = "/{runId:guid}/cancel";
+    public const string DeleteMany = "/delete";
     public const string ServerRuns = "/servers/{serverId:guid}/runs";
     private const string WorkspaceGroup = WorkspaceEndpoints.Group + WorkspaceEndpoints.ById;
     private const string UnknownUser = "unknown";
@@ -23,6 +25,8 @@ public sealed class RunEndpoints : IEndpoint
         public const string Get = "GetRunById";
         public const string GetLogs = "GetRunLogs";
         public const string CancelRun = "CancelRun";
+        public const string Delete = "DeleteRun";
+        public const string DeleteManyRuns = "DeleteRuns";
     }
 
     public void Map(RouteGroupBuilder group)
@@ -40,10 +44,14 @@ public sealed class RunEndpoints : IEndpoint
 
         var runs = workspace.MapGroup(Group);
 
-        runs.MapGet("/", async (Guid workspaceId, HttpContext http, IRunService service, CancellationToken ct) =>
-                ApiResults.FromResult(http, await service.ListAsync(workspaceId, ct)))
+        // Bound one by one (not [AsParameters]) so the query names stay camelCase in OpenAPI.
+        runs.MapGet("/", async (Guid workspaceId, int? page, int? pageSize, string? status, bool? checkMode, string? search,
+                    string? sortBy, bool? sortDesc, HttpContext http, IRunService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.ListAsync(workspaceId,
+                    new RunListRequest(page, pageSize, status, checkMode, search, sortBy, sortDesc), ct)))
             .WithName(Operations.List)
-            .Produces<ApiResponse<IReadOnlyList<RunResponse>>>()
+            .Produces<ApiResponse<PagedResponse<RunResponse>>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
 
         runs.MapGet(ById, async (Guid workspaceId, Guid runId, HttpContext http, IRunService service, CancellationToken ct) =>
@@ -62,6 +70,23 @@ public sealed class RunEndpoints : IEndpoint
                 ApiResults.FromResult(http, await service.CancelAsync(workspaceId, runId, ct)))
             .WithName(Operations.CancelRun)
             .Produces<ApiResponse<RunResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
+
+        runs.MapDelete(ById, async (Guid workspaceId, Guid runId, HttpContext http, IRunService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, runId, ct)))
+            .WithName(Operations.Delete)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
+
+        // POST, not DELETE with a body: some proxies and clients drop DELETE bodies.
+        runs.MapPost(DeleteMany, async (Guid workspaceId, DeleteRunsRequest request, HttpContext http, IRunService service,
+                    CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.DeleteManyAsync(workspaceId, request, ct)))
+            .WithName(Operations.DeleteManyRuns)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
     }

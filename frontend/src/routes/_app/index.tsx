@@ -14,14 +14,19 @@ export const Route = createFileRoute("/_app/")({
   component: OverviewPage,
 })
 
+const RECENT_RUNS = 5
+
 function OverviewPage() {
   const workspaceId = useWorkspaceId()
-  const servers = useGetServerList(workspaceId)
+  // Counts only: one row is enough to get each total.
+  const servers = useGetServerList(workspaceId, { pageSize: 1 })
+  const readyServers = useGetServerList(workspaceId, { status: "ready", pageSize: 1 })
   const clusters = useGetClusterList()
-  const runs = useGetRunList(workspaceId)
+  const runs = useGetRunList(workspaceId, { pageSize: RECENT_RUNS })
+  // Only the count is needed: one row is enough to get the total.
+  const running = useGetRunList(workspaceId, { status: "running", pageSize: 1 })
 
   const nodeCount = clusters.data?.reduce((sum, c) => sum + c.nodeCount, 0) ?? 0
-  const runningRuns = runs.data?.filter((r) => r.status === "running").length ?? 0
 
   return (
     <div className="space-y-5 p-5">
@@ -33,8 +38,8 @@ function OverviewPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           label="Servers"
-          value={servers.data?.length}
-          hint={`${servers.data?.filter((s) => s.status === "ready").length ?? 0} ready`}
+          value={servers.data?.total}
+          hint={`${readyServers.data?.total ?? 0} ready`}
         />
         <Stat
           label="Clusters"
@@ -48,8 +53,8 @@ function OverviewPage() {
         />
         <Stat
           label="Runs in progress"
-          value={runs.data ? runningRuns : undefined}
-          hint={`${runs.data?.length ?? 0} recent runs`}
+          value={running.data?.total}
+          hint={`${runs.data?.total ?? 0} runs in all`}
         />
       </div>
 
@@ -90,7 +95,7 @@ function OverviewPage() {
           </CardHeader>
           <CardContent className="space-y-1">
             <QueryState isLoading={runs.isLoading} error={runs.error} rows={3} />
-            {runs.data?.slice(0, 5).map((run) => (
+            {runs.data?.items.map((run) => (
               <Link
                 key={run.id}
                 to="/runs/$runId"

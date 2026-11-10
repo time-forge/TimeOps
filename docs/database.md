@@ -563,7 +563,7 @@ needed; global roles stay as they are.
 | `credentials` | unique `(workspace_id, name)` | Name uniqueness (NULL names never collide) |
 | `credentials` | unique `(workspace_id)` **where** `source = 'generated'` (`ux_credentials_workspace_key`) | One TimeOps key per workspace; its lookup |
 | `credentials` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `servers` |
-| `servers` | unique `(workspace_id, name)` | Name uniqueness; list by workspace |
+| `servers` | unique `(workspace_id, name)` | Name uniqueness; servers list in name order (default). Other sorts, status filter and search scan the workspace's rows (few per workspace) |
 | `servers` | `(workspace_id, credential_id)` | "Used by N servers"; in-use check on credential delete |
 | `servers` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `server_metric_samples` (and `cluster_nodes` later) |
 | `server_metric_samples` | `(workspace_id, server_id, sampled_at)` | History of a server (detail charts); FK index |
@@ -572,7 +572,7 @@ needed; global roles stay as they are.
 | `clusters` | unique `(workspace_id, id)` (alternate key) | Composite FK target |
 | `cluster_nodes` | unique `(workspace_id, server_id)` | A server is in at most one cluster |
 | `cluster_nodes` | `(workspace_id, cluster_id)` | Nodes of a cluster |
-| `provision_runs` | `(workspace_id, queued_at)` (now) | Runs page, newest first |
+| `provision_runs` | `(workspace_id, queued_at)` (now) | Runs page, newest first (default), paged; its filters (status, plan/apply, search on profile/server name) and other sorts scan the workspace's rows |
 | `provision_profiles` | unique `(workspace_id, name)` | Name uniqueness; profile list ordered by name; FK index |
 | `provision_profiles` | unique `(workspace_id, id)` (alternate key) | Composite FK target (future children) |
 | `provision_runs` | `(workspace_id, cluster_id, queued_at)` (planned) | A cluster's run history |

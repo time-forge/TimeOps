@@ -27,6 +27,15 @@ public static class ServerMappings
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
     };
 
+    public static DomainStatus ToDomain(this ContractStatus status) => status switch
+    {
+        ContractStatus.Unverified => DomainStatus.Unverified,
+        ContractStatus.Ready => DomainStatus.Ready,
+        ContractStatus.Warning => DomainStatus.Warning,
+        ContractStatus.Unreachable => DomainStatus.Unreachable,
+        _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
+    };
+
     public static ServerSummaryResponse ToSummary(this Server server, AuthMethod authMethod) =>
         new(server.Id, server.Name, server.Host, server.Port, server.Username, authMethod,
             server.Status.ToContract(), server.StatusReason, OsLabel(server.Facts), server.Facts?.Arch,

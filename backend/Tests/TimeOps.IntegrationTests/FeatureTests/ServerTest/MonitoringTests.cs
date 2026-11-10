@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using TimeOps.Application.Features.Servers;
+using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Servers;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
@@ -40,8 +41,8 @@ public sealed class MonitoringTests(ServerApiFactory api) : IClassFixture<Server
         Assert.True(detail.MetricsHistory[0].SampledAt <= detail.MetricsHistory[1].SampledAt);
         Assert.Equal(detail.MetricsHistory[1].SampledAt, detail.Metrics!.SampledAt);
         Assert.Equal(2, detail.Metrics.Filesystems.Count);
-        var list = await ApiAssert.Success<List<ServerSummaryResponse>>(await ws.Client.GetAsync(ws.Url(TimeOps.Api.Endpoints.ServerEndpoints.Group), Ct));
-        Assert.Equal(2, Assert.Single(list).Metrics!.Filesystems.Count);
+        var list = await ApiAssert.Success<PagedResponse<ServerSummaryResponse>>(await ws.Client.GetAsync(ws.Url(TimeOps.Api.Endpoints.ServerEndpoints.Group), Ct));
+        Assert.Equal(2, Assert.Single(list.Items).Metrics!.Filesystems.Count);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using FluentValidation;
+using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Servers;
 using TimeOps.Domains.Entities;
 
@@ -74,5 +75,31 @@ public sealed class TestConnectionRequestValidator : AbstractValidator<TestConne
             v.Add(new PasswordAuthValidator());
             v.Add(new SshKeyAuthValidator());
         });
+    }
+}
+
+public sealed class DeleteServersRequestValidator : AbstractValidator<DeleteServersRequest>
+{
+    public DeleteServersRequestValidator()
+    {
+        RuleFor(x => x.Ids).NotNull().NotEmpty();
+        RuleFor(x => x.Ids.Count).LessThanOrEqualTo(DeleteServersRequest.MaxIds).OverridePropertyName(nameof(DeleteServersRequest.Ids))
+            .When(x => x.Ids is not null);
+    }
+}
+
+public sealed class ServerListRequestValidator : AbstractValidator<ServerListRequest>
+{
+    private static readonly string InvalidStatusMessage =
+        $"Status must be one of: {string.Join(", ", Enum.GetNames<TimeOps.Contracts.Servers.ServerStatus>().Select(n => n.ToLowerInvariant()))}.";
+
+    public ServerListRequestValidator()
+    {
+        RuleFor(x => x.Page).InclusiveBetween(1, Paging.MaxPage);
+        RuleFor(x => x.PageSize).InclusiveBetween(1, Paging.MaxPageSize);
+        RuleFor(x => x.Search).MaximumLength(Paging.SearchMaxLength);
+        RuleFor(x => x.Status).Must((request, _) => request.ParsedStatus is not null)
+            .When(x => !string.IsNullOrEmpty(x.Status))
+            .WithMessage(InvalidStatusMessage);
     }
 }

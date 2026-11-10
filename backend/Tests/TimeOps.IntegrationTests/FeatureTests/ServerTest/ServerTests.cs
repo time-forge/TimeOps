@@ -5,6 +5,7 @@ using TimeOps.Api.Endpoints;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Servers;
 using TimeOps.Application.Features.Workspaces;
+using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Servers;
 using TimeOps.Domains.Repositories;
 using TimeOps.IntegrationTests.Infrastructure;
@@ -24,7 +25,7 @@ public sealed class ServerTests(ServerApiFactory api) : IClassFixture<ServerApiF
     {
         var ws = await TestWorkspace.CreateAsync(api);
 
-        Assert.Empty(await ApiAssert.Success<List<ServerSummaryResponse>>(await ws.Client.GetAsync(ws.Url(ServerEndpoints.Group), Ct)));
+        Assert.Empty((await ApiAssert.Success<PagedResponse<ServerSummaryResponse>>(await ws.Client.GetAsync(ws.Url(ServerEndpoints.Group), Ct))).Items);
     }
 
     [Fact]
@@ -69,8 +70,8 @@ public sealed class ServerTests(ServerApiFactory api) : IClassFixture<ServerApiF
         Assert.Null(server.Credential.Name);
         Assert.Null(server.Credential.KeyFingerprint);
 
-        var list = await ApiAssert.Success<List<ServerSummaryResponse>>(await ws.Client.GetAsync(ws.Url(ServerEndpoints.Group), Ct));
-        Assert.Equal(server.Id, Assert.Single(list).Id);
+        var list = await ApiAssert.Success<PagedResponse<ServerSummaryResponse>>(await ws.Client.GetAsync(ws.Url(ServerEndpoints.Group), Ct));
+        Assert.Equal(server.Id, Assert.Single(list.Items).Id);
     }
 
     [Fact]
@@ -130,7 +131,7 @@ public sealed class ServerTests(ServerApiFactory api) : IClassFixture<ServerApiF
 
         await ApiAssert.Error(await PostCreateAsync(ws, Create(host) with { TrustedHostKeyFingerprint = trusted }),
             HttpStatusCode.Conflict, ServerErrors.Codes.HostKeyMismatch);
-        Assert.Empty(await ApiAssert.Success<List<ServerSummaryResponse>>(await ws.Client.GetAsync(ws.Url(ServerEndpoints.Group), Ct)));
+        Assert.Empty((await ApiAssert.Success<PagedResponse<ServerSummaryResponse>>(await ws.Client.GetAsync(ws.Url(ServerEndpoints.Group), Ct))).Items);
     }
 
     [Fact]

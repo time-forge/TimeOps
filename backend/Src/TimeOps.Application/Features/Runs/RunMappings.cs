@@ -19,6 +19,17 @@ public static class RunMappings
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
     };
 
+    public static DomainStatus ToDomain(this ContractStatus status) => status switch
+    {
+        ContractStatus.Queued => DomainStatus.Queued,
+        ContractStatus.Running => DomainStatus.Running,
+        ContractStatus.Succeeded => DomainStatus.Succeeded,
+        ContractStatus.Failed => DomainStatus.Failed,
+        ContractStatus.Cancelled => DomainStatus.Cancelled,
+        ContractStatus.Interrupted => DomainStatus.Interrupted,
+        _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
+    };
+
     public static RunResponse ToResponse(this ProvisionRun r) =>
         new(r.Id, r.ServerId, r.ServerName, r.ServerHost, r.Profile, r.CheckMode, r.Status.ToContract(),
             JsonSerializer.Deserialize<Dictionary<string, string>>(r.InputsJson) ?? [],

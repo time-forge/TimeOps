@@ -1,4 +1,5 @@
 using TimeOps.Application.Features.Servers;
+using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Servers;
 
 namespace TimeOps.Api.Endpoints;
@@ -12,6 +13,7 @@ public sealed class ServerEndpoints : IEndpoint
     public const string ById = "/{serverId:guid}";
     public const string TestConnection = "/test-connection";
     public const string SshKey = "/ssh-key";
+    public const string DeleteMany = "/delete";
     private const string WorkspaceGroup = WorkspaceEndpoints.Group + WorkspaceEndpoints.ById;
 
     public static class Operations
@@ -21,6 +23,7 @@ public sealed class ServerEndpoints : IEndpoint
         public const string Create = "CreateServer";
         public const string Update = "UpdateServer";
         public const string Delete = "DeleteServer";
+        public const string DeleteMany = "DeleteServers";
         public const string Test = "TestServerConnection";
         public const string GetSshKey = "GetWorkspaceSshKey";
     }
@@ -29,10 +32,14 @@ public sealed class ServerEndpoints : IEndpoint
     {
         var servers = group.MapGroup(WorkspaceGroup + Group).WithTags(Tag);
 
-        servers.MapGet(Root, async (Guid workspaceId, HttpContext http, IServerService service, CancellationToken ct) =>
-                ApiResults.FromResult(http, await service.ListAsync(workspaceId, ct)))
+        // Query bound one by one (not [AsParameters]) so the names stay camelCase in OpenAPI.
+        servers.MapGet(Root, async (Guid workspaceId, int? page, int? pageSize, string? status, string? search, string? sortBy,
+                    bool? sortDesc, HttpContext http, IServerService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.ListAsync(workspaceId,
+                    new ServerListRequest(page, pageSize, status, search, sortBy, sortDesc), ct)))
             .WithName(Operations.List)
-            .Produces<ApiResponse<IReadOnlyList<ServerSummaryResponse>>>()
+            .Produces<ApiResponse<PagedResponse<ServerSummaryResponse>>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
 
         servers.MapGet(SshKey, async (Guid workspaceId, HttpContext http, IWorkspaceKeyService service, CancellationToken ct) =>
@@ -76,6 +83,14 @@ public sealed class ServerEndpoints : IEndpoint
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, serverId, ct)))
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
+
+        // POST, not DELETE with a body: some proxies and clients drop DELETE bodies.
+        servers.MapPost(DeleteMany, async (Guid workspaceId, DeleteServersRequest request, HttpContext http, IServerService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.DeleteManyAsync(workspaceId, request, ct)))
+            .WithName(Operations.DeleteMany)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
     }
 }

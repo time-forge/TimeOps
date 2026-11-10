@@ -7,6 +7,7 @@ using TimeOps.Application.Abstractions;
 using TimeOps.Application.Features.Runs;
 using TimeOps.Application.Features.Servers;
 using TimeOps.Application.Features.Workspaces;
+using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Runs;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
@@ -27,9 +28,10 @@ public sealed class RunService(
     IRunEvents events,
     RunInputVault vault,
     IValidator<StartRunRequest> validator,
+    IValidator<RunListRequest> listValidator,
+    IValidator<DeleteRunsRequest> deleteManyValidator,
     TimeProvider time) : IRunService
 {
-    private const int ListLimit = 100;
     private const string Masked = "****";
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
@@ -75,10 +77,20 @@ public sealed class RunService(
         return run.ToResponse();
     }
 
-    public async Task<Result<IReadOnlyList<RunResponse>>> ListAsync(Guid workspaceId, CancellationToken ct)
+    public async Task<Result<PagedResponse<RunResponse>>> ListAsync(Guid workspaceId, RunListRequest request, CancellationToken ct)
     {
+        var validation = await listValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid) return AppError.Validation(validation);
         if (await workspaces.FindAsync(workspaceId, ct) is null) return WorkspaceErrors.NotFound(workspaceId);
-        return Result.Ok<IReadOnlyList<RunResponse>>((await runs.ListAsync(workspaceId, ListLimit, ct)).Select(r => r.ToResponse()).ToList());
+
+        var page = request.Page ?? 1;
+        var pageSize = request.PageSize ?? RunListRequest.DefaultPageSize;
+        var search = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim().ToLowerInvariant();
+        // No sortBy: newest first. A sortBy without sortDesc: ascending.
+        var sortBy = string.IsNullOrWhiteSpace(request.SortBy) ? null : request.SortBy.Trim();
+        var filter = new RunFilter(request.ParsedStatus?.ToDomain(), request.CheckMode, search, sortBy, request.SortDesc ?? sortBy is null);
+        var (items, total) = await runs.ListAsync(workspaceId, filter, (page - 1) * pageSize, pageSize, ct);
+        return new PagedResponse<RunResponse>(items.Select(r => r.ToResponse()).ToList(), total, page, pageSize);
     }
 
     public async Task<Result<RunDetailResponse>> GetAsync(Guid workspaceId, Guid runId, CancellationToken ct)
@@ -121,6 +133,32 @@ public sealed class RunService(
         // Running here: the worker stops the current command and records "cancelled".
         if (run.Status == DomainStatus.Running && cancellation.Cancel(runId)) return run.ToResponse();
         return RunErrors.NotCancellable(run.Status.ToContract().ToString().ToLowerInvariant());
+    }
+
+    public Task<Result> DeleteAsync(Guid workspaceId, Guid runId, CancellationToken ct) =>
+        DeleteRunsAsync(workspaceId, [runId], ct);
+
+    public async Task<Result> DeleteManyAsync(Guid workspaceId, DeleteRunsRequest request, CancellationToken ct)
+    {
+        var validation = await deleteManyValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid) return AppError.Validation(validation);
+        return await DeleteRunsAsync(workspaceId, request.Ids.Distinct().ToList(), ct);
+    }
+
+    /// <summary>One save; steps and logs go by cascade. A finished run never becomes active again, so the check holds.</summary>
+    private async Task<Result> DeleteRunsAsync(Guid workspaceId, IReadOnlyList<Guid> runIds, CancellationToken ct)
+    {
+        var found = new List<ProvisionRun>();
+        foreach (var runId in runIds)
+        {
+            var run = await runs.FindAsync(workspaceId, runId, ct);
+            if (run is null) return RunErrors.NotFound(runId);
+            if (run.IsActive) return RunErrors.Active(runId);
+            found.Add(run);
+        }
+        foreach (var run in found) runs.Delete(run);
+        await runs.SaveChangesAsync(ct);
+        return Result.Ok();
     }
 }
 

@@ -250,10 +250,10 @@ public sealed class RunTests(ServerApiFactory api) : IClassFixture<ServerApiFact
         await using var scope = api.Services.CreateAsyncScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunRepository>();
         // Simulate a dead owner: a running row whose lease is in the past.
-        await runs.TryAddAsync(new TimeOps.Domains.Entities.ProvisionRun(ws.Id,
+        var orphan = new TimeOps.Domains.Entities.ProvisionRun(ws.Id,
             (await scope.ServiceProvider.GetRequiredService<IServerRepository>().FindAsync(ws.Id, server.Id, Ct))!,
-            "hello", "h", false, "{}", 4, "test", DateTime.UtcNow), Ct);
-        var orphan = (await runs.ListAsync(ws.Id, 1, Ct))[0];
+            "hello", "h", false, "{}", 4, "test", DateTime.UtcNow);
+        await runs.TryAddAsync(orphan, Ct);
         // The dead owner had started a step, then its lease ran out (step first: a live owner only adds steps while it holds the lease).
         await runs.AddStepAsync(new TimeOps.Domains.Entities.ProvisionRunStep(ws.Id, orphan.Id, 1, "s", "Step", DateTime.UtcNow), Ct);
         await runs.SaveChangesAsync(Ct);

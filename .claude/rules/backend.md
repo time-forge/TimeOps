@@ -95,6 +95,9 @@ Rules:
   services map to responses). Lists are `IReadOnlyList<T>`. Every method takes a `CancellationToken` (no default).
 - **No business rules** in repositories (no validation, no status changes, no errors): they answer queries.
 - **Unit of work:** one `DbContext` per scope; the service method calls `SaveChangesAsync` once per use case.
+- **Sorting a list:** `query.OrderByProperty(filter.SortBy ?? nameof(Entity.Default), filter.Descending).ThenBy(e => e.Id)`
+  (`Core/TimeOps.EfCore.Extensions/Queries`, `EF.Property`). `sortBy` is the response field name (camelCase); no
+  allowlist and no per-entity `switch` (agreed: a wrong name fails with 500, the frontend sends only known fields).
 - **Indexes:** every new query is checked against the indexes in `docs/database.md` (add one if needed, see
   "EF configuration").
 
