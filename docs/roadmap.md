@@ -380,6 +380,8 @@ Ansible does. Ideas taken from Ansible:
 - **Role / playbook**: here a **profile** (one machine, like an Ansible role) and a **playbook** (profiles across
   machines in order). A **plan** is a dry-run (`--check`).
 
+Full concept mapping (with what is built), the profile YAML format and how a step runs: [docs/provisioning.md](provisioning.md).
+
 ### 5.2 Approach: own engine, not Ansible itself
 
 | Option | Pros | Cons |

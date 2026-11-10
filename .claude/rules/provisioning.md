@@ -9,7 +9,8 @@ paths:
 
 # Provisioning engine rules
 
-Design: `docs/roadmap.md` section 5.
+Design: `docs/roadmap.md` section 5. Reference (Ansible mapping, profile format, step flow): `docs/provisioning.md`;
+update it when the profile format or step semantics change.
 
 ## Boundary
 
