@@ -1,0 +1,40 @@
+# Installs the helm CLI (pinned, checksum verified) for the helm and helm_repository modules. Safe to re-run: a machine
+# with that version reports ok. Helm 4 is the default (helm 3 has no further minor releases); the modules support both.
+apiVersion: timeops/v1
+kind: Profile
+metadata:
+  name: helm-cli
+  description: Installs a pinned helm CLI to /usr/local/bin (download from get.helm.sh, sha256 checked).
+spec:
+  supports:
+    os: [ubuntu, debian]
+    arch: [amd64, arm64]
+  inputs:
+    version:
+      type: string
+      default: v4.3.1
+      description: Helm version tag, e.g. v4.3.1 (or v3.22.1)
+  steps:
+    - name: Install download tools
+      module:
+        package: { name: [curl, tar, ca-certificates] }
+      become: true
+    - name: Install helm
+      check: command -v helm >/dev/null && [ "$(helm version --template '{{.Version}}')" = "$TIMEOPS_INPUT_VERSION" ]
+      run: |
+        set -e
+        case "$(uname -m)" in
+          x86_64) arch=amd64 ;;
+          aarch64 | arm64) arch=arm64 ;;
+          *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+        esac
+        dir=$(mktemp -d)
+        trap 'rm -rf "$dir"' EXIT
+        file="helm-$TIMEOPS_INPUT_VERSION-linux-$arch.tar.gz"
+        curl -fsSL -o "$dir/$file" "https://get.helm.sh/$file"
+        curl -fsSL -o "$dir/$file.sha256sum" "https://get.helm.sh/$file.sha256sum"
+        echo "$(cut -d' ' -f1 "$dir/$file.sha256sum")  $dir/$file" | sha256sum -c -
+        tar -xzf "$dir/$file" -C "$dir"
+        install -m 0755 "$dir/linux-$arch/helm" /usr/local/bin/helm
+      become: true
+      timeoutSeconds: 600

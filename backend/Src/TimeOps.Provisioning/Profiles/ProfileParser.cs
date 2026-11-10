@@ -28,6 +28,7 @@ public static partial class ProfileParser
     private static readonly IDeserializer Deserializer = new DeserializerBuilder()
         .WithNamingConvention(CamelCaseNamingConvention.Instance)
         .WithDuplicateKeyChecking()
+        .WithNodeDeserializer(new ModuleScalarNodeDeserializer(), w => w.OnTop())
         .Build();
 
     public static Profile Parse(string yaml, string source)

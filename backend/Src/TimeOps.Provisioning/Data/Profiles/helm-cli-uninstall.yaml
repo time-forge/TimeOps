@@ -1,0 +1,34 @@
+# Removes the helm CLI installed by helm-cli, and root's helm repositories, cache and plugins. Releases already installed
+# in a cluster are NOT touched (removing the CLI does not uninstall them; use the helm module with state: absent first).
+# Safe to re-run: a machine without helm reports ok.
+apiVersion: timeops/v1
+kind: Profile
+metadata:
+  name: helm-cli-uninstall
+  description: Removes the helm CLI (/usr/local/bin/helm) and root's helm repositories, cache and plugins. Releases in the cluster stay.
+spec:
+  supports:
+    os: [ubuntu, debian]
+  steps:
+    - name: Remove the helm binary
+      module:
+        shell: { cmd: rm -f /usr/local/bin/helm, removes: /usr/local/bin/helm }
+      become: true
+    - name: Remove helm repositories
+      module:
+        shell: { cmd: rm -rf /root/.config/helm, removes: /root/.config/helm }
+      become: true
+    - name: Remove the helm cache
+      module:
+        shell: { cmd: rm -rf /root/.cache/helm, removes: /root/.cache/helm }
+      become: true
+    - name: Remove helm plugins
+      module:
+        shell: { cmd: rm -rf /root/.local/share/helm, removes: /root/.local/share/helm }
+      become: true
+    # Another helm on PATH (snap, apt) is not ours to remove: it fails here with its path.
+    - name: Verify helm is gone
+      module:
+        shell: { cmd: 'if command -v helm >/dev/null; then echo "helm still found at $(command -v helm)" >&2; exit 1; fi' }
+      changedWhen: false
+      become: true

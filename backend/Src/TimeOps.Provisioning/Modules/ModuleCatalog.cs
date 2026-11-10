@@ -9,6 +9,8 @@ public static class ModuleCatalog
         new PackageModule(),
         new CopyModule(),
         new UfwModule(),
+        new HelmModule(),
+        new HelmRepositoryModule(),
     }.ToDictionary(m => m.Name, StringComparer.Ordinal);
 
     public static IReadOnlyCollection<string> Names => Modules.Keys;

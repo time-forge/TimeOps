@@ -56,4 +56,29 @@ public sealed class BuiltInProfileTests
         Assert.True(steps[3].ChangedWhenFalse);
         Assert.All(steps, s => Assert.True(s.Become));
     }
+
+    [Fact]
+    public void HelmCli_PinsAVersion_ChecksBeforeInstalling()
+    {
+        var profile = Catalog.Find("helm-cli")!;
+
+        Assert.Equal("v4.3.1", profile.Inputs.Single(i => i.Name == "version").Default);
+        Assert.Equal([PackageModule.ModuleName, null], profile.Steps.Select(ModuleOf));
+        Assert.NotNull(profile.Steps[1].Check);
+        Assert.Contains("sha256sum -c", profile.Steps[1].Run, StringComparison.Ordinal);
+        Assert.All(profile.Steps, s => Assert.True(s.Become));
+    }
+
+    [Fact]
+    public void HelmCliUninstall_IsIdempotent_KeepsReleases_AndVerifies()
+    {
+        var steps = Catalog.Find("helm-cli-uninstall")!.Steps;
+
+        Assert.All(steps, s => Assert.Equal(ShellModule.ModuleName, ModuleOf(s)));
+        Assert.Equal("/usr/local/bin/helm", ((ShellModule.Args)steps[0].Module!.Args).Removes);
+        Assert.All(steps.Take(steps.Count - 1), s => Assert.NotNull(((ShellModule.Args)s.Module!.Args).Removes));
+        Assert.True(steps[^1].ChangedWhenFalse);
+        Assert.DoesNotContain(steps, s => ((ShellModule.Args)s.Module!.Args).Cmd.Contains("helm uninstall", StringComparison.Ordinal));
+        Assert.All(steps, s => Assert.True(s.Become));
+    }
 }

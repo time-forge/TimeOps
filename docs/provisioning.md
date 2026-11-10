@@ -134,6 +134,8 @@ Names and arguments follow Ansible, so a role ports by copying its tasks. Code: 
 | `shell` | `ansible.builtin.shell` | `cmd` (required), `creates`, `removes` (absolute paths) | without `creates`/`removes`: `would run (plan)`; with one: `would change: run: <first line>` |
 | `package` | `ansible.builtin.package` / `apt` | `name` (string or list), `state: present \| absent` (default present), `update_cache`; apt waits up to 300 s for the dpkg lock | `install: ufw` / `remove: nano` |
 | `copy` | `ansible.builtin.copy` (`content`) | `content` (≤ 65536 UTF-8 bytes), `dest` (absolute), `mode` (`"0644"`; omitted: keep the file's mode, **600** for a new file since it may hold a secret) | `create <dest>` / `update <dest> (content, mode)` — never the content |
+| `helm` | `kubernetes.core.helm` | `name` (`release_name`), `namespace` (`release_namespace`), `chart_ref` (`repo/chart`, `oci://…`, HTTPS URL or absolute path; required when present), `chart_repo_url`, `chart_version` (unset: latest, not compared), `state` (`release_state`) `present \| absent`, `values` (`release_values`, a mapping), `create_namespace`, `wait`, `atomic`, `timeout` (Go duration, default `5m0s`), `update_repo_cache`, `purge` (default true; false keeps history), `kubeconfig` (`kubeconfig_path`), `binary_path` | `install web (bitnami/nginx 15.0.0) in apps` / `upgrade web: chart 15.0.0 → 16.1.0, values changed, status failed` / `uninstall web from apps` — never the values |
+| `helm_repository` | `kubernetes.core.helm_repository` | `name` (`repo_name`), `url` (`repo_url`), `state` (`repo_state`) `present \| absent`, `force_update` (`force`), `binary_path` | `add repo jetstack (https://…)` / `update repo jetstack: old → new` / `remove repo jetstack` |
 | `ufw` | `community.general.ufw` | `rule: allow \| deny \| reject \| limit` + `port` (1–65535 or `a:b`) + `proto: tcp \| udp \| any` (+ `delete: true` to remove it); **or** `state: enabled \| disabled` | `ufw allow 6443/tcp` / `ufw delete allow 6443/tcp` / `enable firewall`; without ufw: fails on apply, "would change" in plan; `delete` without ufw is `ok` |
 
 - Step keys work the same for module steps: `become`, `timeoutSeconds`, `sensitive`, `output` (`shell` stdout),
@@ -144,6 +146,43 @@ Names and arguments follow Ansible, so a role ports by copying its tasks. Code: 
   literal `$TIMEOPS_`. `shell.cmd` is never expanded: the remote shell reads the variables, as in shell steps.
 - Values reach module scripts only as `TIMEOPS_MODULE_*` environment variables; `copy` content travels base64 (exact
   bytes, trailing newlines kept). Each module script starts with `# timeops-module: <module> <phase>`.
+
+**Helm** (`helm`, `helm_repository`) runs the helm CLI on the machine (install it with the `helm-cli` profile; helm 4,
+or helm 3 ≥ 3.13). Like Ansible, `helm` reads the release (`helm get metadata` + `helm get values`) and upgrades only
+when the chart, an exact `chart_version`, the user values or the status (not `deployed`) differ; a version constraint
+(`~1.2`) is not compared. Apply is `helm upgrade --install --reset-values -f <values>`, re-read to verify; `absent` is
+`helm uninstall` (`--keep-history` when `purge: false`; an `uninstalled` release counts as absent). `atomic` is
+`--atomic` on helm 3 and `--rollback-on-failure` on helm 4.
+
+- `values` keep YAML's types: `tag: "1.10"` stays a string, `replicaCount: 2` a number, `enabled: true` a boolean;
+  `$TIMEOPS_*` references are expanded first (so `replicas: $TIMEOPS_INPUT_REPLICAS` is a number). They travel as
+  base64 JSON (≤ 65536 bytes) into a private temp file (`umask 077`, deleted after), never on the command line.
+  Secrets in values come from `sensitive` inputs.
+- On k3s, set `kubeconfig: /etc/rancher/k3s/k3s.yaml` and `become: true`. Repositories are per user: use the same
+  `become` for `helm_repository` and `helm`.
+- Not supported yet (rejected by the parser): `values_files`, `set_values`, repository credentials, `post_renderer`,
+  `force`, `replace`, `reuse_values`, `skip_crds`, `context`/`host`/`api_key`, `history_max` and the other flags; and
+  `helm diff`-based change detection.
+
+```yaml
+- name: Add the jetstack repository
+  module:
+    helm_repository: { name: jetstack, url: https://charts.jetstack.io }
+  become: true
+- name: Install cert-manager
+  module:
+    helm:
+      name: cert-manager
+      namespace: cert-manager
+      chart_ref: jetstack/cert-manager
+      chart_version: $TIMEOPS_INPUT_CERT_MANAGER_VERSION
+      create_namespace: true
+      wait: true
+      kubeconfig: /etc/rancher/k3s/k3s.yaml
+      values:
+        crds: { enabled: true }
+  become: true
+```
 
 Porting from Ansible: a module task → `module: { <name>: <same args> }`; `register` → `output`, `no_log` → `sensitive`,
 `changed_when: false` → `changedWhen: false`, `retries`/`delay` → `retries`/`delaySeconds`, `become` stays;
@@ -166,7 +205,9 @@ Not supported: `when`, `loop`, `until` expressions, handlers, Jinja2. User-writt
 | `hello` | Harmless diagnostic: `copy` writes `/tmp/timeops-hello`, `shell` reads uptime (inputs, outputs, modules) |
 | `base` | `package` (curl, ca-certificates, ufw), `ufw` allows the SSH port, then enables the firewall (`verifyConnectivity`) |
 | `k3s-server` | Pinned k3s server, single node: shell firewall step (no-op without ufw), shell install, `shell` waits for Ready (`retries: 60`, `delaySeconds: 5`), reads the node token (`sensitive`) |
-
+| `helm-cli` | Pinned helm CLI (`version` input, default `v4.3.1`) from get.helm.sh, sha256 checked, to `/usr/local/bin/helm`; `ok` when that version is installed |
+| `helm-cli-uninstall` | Removes `/usr/local/bin/helm` and root's helm repositories, cache and plugins (`shell` with `removes`: a machine without helm is `ok`), then verifies no `helm` is left on `PATH`. **Releases in the cluster stay** (uninstall them with `helm` `state: absent` first) |
 | `k3s-uninstall` | **Destructive**: k3s's own `k3s-uninstall.sh` / `k3s-agent-uninstall.sh` (`shell` with `removes`, so a machine without k3s is `ok`), deletes the 6443 ufw rule, verifies k3s is gone. Deletes all cluster data on the machine; touches nothing outside k3s |
 
-`base`, `k3s-server` and `k3s-uninstall` are written but not yet verified on a real VM (roadmap 5.8).
+`base`, `k3s-server`, `k3s-uninstall`, `helm-cli` and `helm-cli-uninstall` (and the helm modules) are written but not yet verified on a real
+VM (roadmap 5.8).

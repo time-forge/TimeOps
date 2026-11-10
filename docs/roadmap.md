@@ -542,7 +542,8 @@ Part A (modules in the engine) is **done** (2026-11-10): `shell`, `package`, `co
 `retries`, `delaySeconds`; built-in profiles rewritten; the UI starts runs with Plan and applies a finished plan.
 Reference: `docs/provisioning.md`. Part B is **done** too: templates API (list + detail), workspace profiles in the
 database (Add from a template, edit YAML in a Sheet with CodeMirror, save/delete), runs started from YAML with a stored
-snapshot (`docs/api/profiles.md`). Still open: permissions for editing/running profiles (RBAC), a cloud template
+snapshot (`docs/api/profiles.md`). Helm modules **done** (2026-11-10): `helm` and `helm_repository` (Ansible
+`kubernetes.core` names and aliases, a subset of arguments) and the `helm-cli` profile. Still open: permissions for editing/running profiles (RBAC), a cloud template
 catalog, import from Git, version history of a profile.
 
 Decided 2026-11-10: users will write their own profiles. The format stays **TimeOps's own** (`kind: Profile`; it does

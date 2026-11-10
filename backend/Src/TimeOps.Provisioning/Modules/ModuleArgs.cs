@@ -12,6 +12,9 @@ public sealed class ModuleArgs(IReadOnlyDictionary<string, object?> values, stri
 
     public bool Has(string name) => values.TryGetValue(name, out var value) && value is not null;
 
+    /// <summary>The argument as parsed (a mapping, list or <see cref="ModuleScalar"/>), for structured values.</summary>
+    public object? Raw(string name) => values.GetValueOrDefault(name);
+
     public string RequiredString(string name) =>
         OptionalString(name) is { Length: > 0 } value ? value : throw Error(name, "is required");
 
