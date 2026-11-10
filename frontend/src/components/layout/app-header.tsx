@@ -3,6 +3,7 @@ import { Search } from "lucide-react"
 
 import { ContextSwitcher } from "@/components/layout/context-switcher"
 import { NamespaceSelect } from "@/components/layout/namespace-select"
+import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { UserMenu } from "@/components/layout/user-menu"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
@@ -16,7 +17,10 @@ export function AppHeader() {
   const setCommandOpen = useUiStore((s) => s.setCommandOpen)
 
   return (
-    <header className="sticky top-0 z-50 flex h-(--header-height) w-full items-center gap-2 border-b bg-background px-3">
+    <header
+      data-slot="app-header"
+      className="sticky top-0 z-50 flex h-(--header-height) w-full items-center gap-2 border-b bg-background/80 px-3"
+    >
       <SidebarTrigger className="md:hidden" />
       <Link to="/" className="mr-2 flex items-center gap-2 font-semibold tracking-tight">
         <span className="flex size-7 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
@@ -41,6 +45,7 @@ export function AppHeader() {
 
       <div className="ml-auto flex items-center gap-2 md:ml-0">
         <DataSourceBadge />
+        <ThemeToggle />
         <UserMenu />
       </div>
     </header>

@@ -79,6 +79,10 @@ src/
   (only visible rows stay selected); a bulk delete is `destructive` with `confirmText` = `delete N <resources>`.
   Lists are searched, filtered, sorted and paged by the Api (`PagedResponse<T>`, `?page&pageSize&search&sortBy&sortDesc`):
   the search box uses `useDebouncedSearch`, sortable columns `SortableHead`.
+- **Colours come from the theme tokens** in `src/index.css` (`bg-card`, `text-success`, `border-info/30`, …), never
+  Tailwind palette classes or hex values in components: both themes must work. Libraries that need concrete colours
+  (xterm, CodeMirror, sonner) read `useThemeStore((s) => s.theme)`. The only exception is the interactive terminal
+  (always dark, `docs/ui.md`).
 - URLs are always relative (`/api/...`, `/hubs/...`). The same build runs behind the Vite proxy, the Api and the
   desktop shell.
 

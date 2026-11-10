@@ -48,7 +48,10 @@ export function DataListCard({
   footer?: React.ReactNode
 }) {
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border bg-card shadow-sm md:min-h-0 md:flex-1">
+    <div
+      data-slot="data-list-card"
+      className="flex flex-col overflow-hidden rounded-xl border bg-card shadow-sm md:min-h-0 md:flex-1"
+    >
       <div className="md:min-h-0 md:flex-1">{children}</div>
       {footer && <div className="shrink-0 border-t bg-muted/30 px-4 py-2.5">{footer}</div>}
     </div>

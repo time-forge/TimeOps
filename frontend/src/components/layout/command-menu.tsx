@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router"
 import { useEffect } from "react"
+import { SunMoon } from "lucide-react"
 
 import { StatusDot } from "@/components/shared/status"
 import {
@@ -13,6 +14,7 @@ import {
 import { clusterPages, globalFooterNav, globalNav } from "@/config/navigation"
 import { useGetClusterById, useGetClusterList } from "@/hooks/api/use-cluster"
 import { useClusterContext } from "@/hooks/use-cluster-context"
+import { useThemeStore } from "@/store/theme"
 import { useUiStore } from "@/store/ui"
 
 /** ⌘K / Ctrl+K: jump to any page or cluster. */
@@ -20,6 +22,7 @@ export function CommandMenu() {
   const open = useUiStore((s) => s.commandOpen)
   const setOpen = useUiStore((s) => s.setCommandOpen)
   const navigate = useNavigate()
+  const toggleTheme = useThemeStore((s) => s.toggle)
   const clusterId = useClusterContext()
   const { data: clusters = [] } = useGetClusterList()
   const { data: cluster } = useGetClusterById(clusterId ?? "")
@@ -71,6 +74,12 @@ export function CommandMenu() {
             ))}
           </CommandGroup>
         )}
+        <CommandGroup heading="Theme">
+          <CommandItem value="Toggle theme light dark" onSelect={() => go(toggleTheme)}>
+            <SunMoon />
+            Toggle theme
+          </CommandItem>
+        </CommandGroup>
         <CommandGroup heading="Go to">
           {globalItems.map((item) => (
             <CommandItem

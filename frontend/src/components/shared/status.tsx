@@ -22,7 +22,7 @@ const tone = {
   success: "border-success/30 bg-success/10 text-success",
   warning: "border-warning/30 bg-warning/10 text-warning",
   danger: "border-destructive/30 bg-destructive/10 text-destructive",
-  info: "border-primary/30 bg-primary/10 text-primary",
+  info: "border-info/30 bg-info/10 text-info",
   muted: "border-border bg-muted/40 text-muted-foreground",
 } as const
 

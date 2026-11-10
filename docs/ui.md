@@ -17,7 +17,19 @@ cluster fleet, Nodes, Pods, Events. The reference's bottom dock (Terminal/Logs/P
   domains, integrations, runs). *Cluster* holds that cluster's Kubernetes resources, Lens-style.
 - **TimeOps concepts are global, raw Kubernetes resources live in a cluster.** An app can deploy to several
   clusters. Workloads deployed by TimeOps carry the label `timeops.io/app` and link back to their app.
-- **Dark theme by default** (shadcn tokens in `src/index.css`); light theme later without touching components.
+- **Theme** (KubeLens reference, `~/Downloads/k8s`): tokens in `src/index.css`, components use tokens only.
+  - Colours: violet accent (`--primary` violet-600, `--info` violet-400 dark / violet-600 light), status emerald
+    (`--success`), amber (`--warning`), rose (`--destructive`), slate text; charts violet, indigo, emerald, amber, rose.
+  - Dark (default): background `#08090e`; light: slate-50 `#f8fafc`. Both have an ambient glow on `body` (violet top
+    right, indigo bottom left).
+  - Glass: cards (`[data-slot=card]`, `[data-slot=data-list-card]`) and the header are translucent with
+    `backdrop-filter: blur(16px)`; popovers and dialogs stay opaque for readability.
+  - Fonts: Plus Jakarta Sans (text), JetBrains Mono (mono), bundled with `@fontsource` (no CDN: the desktop app works
+    offline).
+  - Switching: header Sun/Moon menu (Light · Dark · System) and "Toggle theme" in ⌘K. The choice is stored in
+    `localStorage` (`timeops.theme`, default dark); an inline script in `index.html` sets the `dark` class before the
+    first paint (no flash). Toasts, the YAML editor and the run log follow the theme (the log has its own ANSI palette
+    per theme, `run-log.tsx`).
 - **Unbuilt features are hidden**, not shown as "coming soon". The navigation config marks what each phase enables.
 
 ## Layout

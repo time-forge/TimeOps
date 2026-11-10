@@ -1,14 +1,68 @@
 import { useEffect, useRef } from "react"
 import { FitAddon } from "@xterm/addon-fit"
-import { Terminal } from "@xterm/xterm"
+import { Terminal, type ITheme } from "@xterm/xterm"
 import "@xterm/xterm/css/xterm.css"
 
 import type { RunLogLine, RunStep } from "@/@types/models"
+import type { Theme } from "@/lib/theme"
+import { useThemeStore } from "@/store/theme"
 
 const CYAN = "\x1b[36m"
 const DIM = "\x1b[2m"
 const RESET = "\x1b[0m"
 const MASKED = "****"
+const FONT = '"JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace'
+
+/**
+ * Log colours per app theme (xterm needs concrete colours, not CSS tokens). Transparent background: the card shows
+ * through. ANSI colours are darker on light so remote output (yellow, cyan, …) stays readable on white.
+ */
+const LOG_THEMES: Record<Theme, ITheme> = {
+  dark: {
+    background: "#00000000",
+    foreground: "#e2e8f0",
+    cursor: "#e2e8f0",
+    selectionBackground: "#7c3aed55",
+    black: "#1e293b",
+    red: "#fb7185",
+    green: "#34d399",
+    yellow: "#fbbf24",
+    blue: "#60a5fa",
+    magenta: "#c084fc",
+    cyan: "#22d3ee",
+    white: "#e2e8f0",
+    brightBlack: "#64748b",
+    brightRed: "#fda4af",
+    brightGreen: "#6ee7b7",
+    brightYellow: "#fcd34d",
+    brightBlue: "#93c5fd",
+    brightMagenta: "#d8b4fe",
+    brightCyan: "#67e8f9",
+    brightWhite: "#f8fafc",
+  },
+  light: {
+    background: "#00000000",
+    foreground: "#0f172a",
+    cursor: "#0f172a",
+    selectionBackground: "#7c3aed33",
+    black: "#0f172a",
+    red: "#be123c",
+    green: "#047857",
+    yellow: "#b45309",
+    blue: "#1d4ed8",
+    magenta: "#7e22ce",
+    cyan: "#0e7490",
+    white: "#475569",
+    brightBlack: "#64748b",
+    brightRed: "#e11d48",
+    brightGreen: "#059669",
+    brightYellow: "#d97706",
+    brightBlue: "#2563eb",
+    brightMagenta: "#9333ea",
+    brightCyan: "#0891b2",
+    brightWhite: "#1e293b",
+  },
+}
 
 /**
  * Remote output may contain terminal control sequences. Colours (SGR, `ESC[…m`) are kept; every other escape
@@ -28,15 +82,16 @@ export function RunLog({ lines, steps }: { lines: RunLogLine[]; steps: RunStep[]
   const written = useRef<number[]>([])
   const lastStep = useRef<string | null | undefined>(undefined)
   const stepNames = useRef(new Map<string, string>())
+  const theme = useThemeStore((s) => s.theme)
 
   useEffect(() => {
     const term = new Terminal({
       convertEol: true,
       disableStdin: true,
       fontSize: 12,
-      fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+      fontFamily: FONT,
       scrollback: 20000,
-      theme: { background: "#00000000" },
+      theme: LOG_THEMES[useThemeStore.getState().theme],
       allowTransparency: true,
     })
     const fit = new FitAddon()
@@ -54,6 +109,11 @@ export function RunLog({ lines, steps }: { lines: RunLogLine[]; steps: RunStep[]
       terminal.current = null
     }
   }, [])
+
+  // Switching the app theme recolours the log in place (the text stays).
+  useEffect(() => {
+    if (terminal.current) terminal.current.options.theme = LOG_THEMES[theme]
+  }, [theme])
 
   useEffect(() => {
     for (const step of steps) stepNames.current.set(step.id, `${step.sequence}. ${step.name}`)

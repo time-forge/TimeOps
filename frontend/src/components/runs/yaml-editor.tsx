@@ -3,6 +3,8 @@ import { yaml } from "@codemirror/lang-yaml"
 import { linter, lintGutter, type Diagnostic } from "@codemirror/lint"
 import CodeMirror from "@uiw/react-codemirror"
 
+import { useThemeStore } from "@/store/theme"
+
 export type YamlError = { message: string; line?: number | null }
 
 /**
@@ -20,6 +22,7 @@ export function YamlEditor({
   readOnly?: boolean
   error?: YamlError | null
 }) {
+  const theme = useThemeStore((s) => s.theme)
   const extensions = useMemo(
     () => [
       yaml(),
@@ -43,7 +46,7 @@ export function YamlEditor({
       readOnly={readOnly}
       editable={!readOnly}
       extensions={extensions}
-      theme="dark"
+      theme={theme}
       height="100%"
       className="h-full overflow-hidden rounded-md border text-xs"
       basicSetup={{ foldGutter: true, highlightActiveLine: !readOnly }}

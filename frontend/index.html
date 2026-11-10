@@ -1,9 +1,22 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TimeOps</title>
+    <!-- Theme before first paint (no light flash): same key and default as src/lib/theme.ts. -->
+    <script>
+      ;(function () {
+        var choice = "dark"
+        try {
+          choice = localStorage.getItem("timeops.theme") || "dark"
+        } catch (e) {}
+        var dark =
+          choice === "dark" ||
+          (choice === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches)
+        document.documentElement.classList.toggle("dark", dark)
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
