@@ -48,6 +48,56 @@ public interface IRemoteShell : IAsyncDisposable
     HostKeyInfo HostKey { get; }
 
     Task<CommandResult> RunAsync(string command, TimeSpan timeout, CancellationToken ct);
+
+    /// <summary>
+    /// Runs a command, writes <paramref name="stdin"/> to it (then end of input), and reports each output line as it
+    /// arrives (stdout and stderr); returns the exit code. Secrets travel on stdin, never on the command line.
+    /// </summary>
+    Task<int> RunStreamingAsync(string command, string? stdin, TimeSpan timeout, Action<string, bool> onLine, CancellationToken ct);
+
+    /// <summary>
+    /// Opens an interactive shell with a PTY (<see cref="TerminalSize"/>), driven by the user's keystrokes. The session
+    /// takes over this connection: disposing the session closes it, and the shell must not be used or disposed after.
+    /// </summary>
+    Task<ITerminalSession> OpenTerminalAsync(TerminalSize size, CancellationToken ct);
+}
+
+/// <summary>Size of a terminal window in character cells.</summary>
+public readonly record struct TerminalSize
+{
+    public const int MaxCells = 1000;
+
+    public TerminalSize(int columns, int rows)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1, nameof(columns));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(columns, MaxCells, nameof(columns));
+        ArgumentOutOfRangeException.ThrowIfLessThan(rows, 1, nameof(rows));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(rows, MaxCells, nameof(rows));
+        Columns = columns;
+        Rows = rows;
+    }
+
+    public int Columns { get; }
+
+    public int Rows { get; }
+
+    public static bool IsValid(int columns, int rows) => columns is >= 1 and <= MaxCells && rows is >= 1 and <= MaxCells;
+}
+
+/// <summary>
+/// An interactive shell (PTY) on a server. Input and output are raw bytes (UTF-8 in practice) and never logged.
+/// Owns its SSH connection.
+/// </summary>
+public interface ITerminalSession : IAsyncDisposable
+{
+    /// <summary>Sends keystrokes (or pasted text) to the shell.</summary>
+    ValueTask WriteAsync(ReadOnlyMemory<byte> input, CancellationToken ct);
+
+    /// <summary>Tells the shell the window size changed (SSH <c>window-change</c>).</summary>
+    void Resize(TerminalSize size);
+
+    /// <summary>Reads the next output; returns 0 once the remote shell has exited or the connection closed.</summary>
+    ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct);
 }
 
 public interface ISshConnector

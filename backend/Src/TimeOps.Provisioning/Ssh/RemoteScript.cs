@@ -8,8 +8,13 @@ namespace TimeOps.Provisioning.Ssh;
 /// </summary>
 internal static class RemoteScript
 {
-    public static string Command(string script) =>
-        $"echo {Convert.ToBase64String(Encoding.UTF8.GetBytes(script.ReplaceLineEndings("\n")))} | base64 -d | sh";
+    public const string Shell = "sh";
+
+    /// <summary>Root via non-interactive sudo (fails instead of prompting when a password would be needed).</summary>
+    public const string Sudo = "sudo -n sh";
+
+    public static string Command(string script, string interpreter = Shell) =>
+        $"echo {Convert.ToBase64String(Encoding.UTF8.GetBytes(script.ReplaceLineEndings("\n")))} | base64 -d | {interpreter}";
 
     /// <summary>Every value of a repeated "key=value" line, in output order (e.g. one per disk).</summary>
     public static IReadOnlyList<string> Values(string output, string key)

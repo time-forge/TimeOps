@@ -18,7 +18,7 @@ function OverviewPage() {
   const workspaceId = useWorkspaceId()
   const servers = useGetServerList(workspaceId)
   const clusters = useGetClusterList()
-  const runs = useGetRunList()
+  const runs = useGetRunList(workspaceId)
 
   const nodeCount = clusters.data?.reduce((sum, c) => sum + c.nodeCount, 0) ?? 0
   const runningRuns = runs.data?.filter((r) => r.status === "running").length ?? 0
@@ -91,14 +91,19 @@ function OverviewPage() {
           <CardContent className="space-y-1">
             <QueryState isLoading={runs.isLoading} error={runs.error} rows={3} />
             {runs.data?.slice(0, 5).map((run) => (
-              <div key={run.id} className="flex items-center gap-3 rounded-md px-2 py-2">
-                <span className="font-mono text-xs text-muted-foreground">{run.id}</span>
-                <span className="flex-1 truncate text-sm">{run.target}</span>
+              <Link
+                key={run.id}
+                to="/runs/$runId"
+                params={{ runId: run.id }}
+                className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted/50"
+              >
+                <span className="font-mono text-xs text-muted-foreground">{run.profile}</span>
+                <span className="flex-1 truncate text-sm">{run.serverName}</span>
                 <RunStatusBadge status={run.status} />
                 <span className="w-16 text-right text-xs text-muted-foreground">
-                  {formatAgo(run.startedAt)}
+                  {formatAgo(run.queuedAt)}
                 </span>
-              </div>
+              </Link>
             ))}
           </CardContent>
         </Card>

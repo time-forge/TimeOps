@@ -24,6 +24,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<ServerMetricSample> ServerMetricSamples => Set<ServerMetricSample>();
 
+    public DbSet<ProvisionRun> ProvisionRuns => Set<ProvisionRun>();
+
+    public DbSet<ProvisionRunStep> ProvisionRunSteps => Set<ProvisionRunStep>();
+
+    public DbSet<ProvisionRunLog> ProvisionRunLogs => Set<ProvisionRunLog>();
+
     /// <summary>ASP.NET Data Protection key ring (installation level; known limitation in docs/database.md).</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 

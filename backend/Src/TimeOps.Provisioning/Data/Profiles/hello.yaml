@@ -1,0 +1,23 @@
+# Harmless diagnostic: proves the engine end to end (check → run → re-check, inputs, outputs).
+apiVersion: timeops/v1
+kind: Profile
+metadata:
+  name: hello
+  description: Writes a marker file in /tmp and reads the machine's uptime. Changes nothing else.
+spec:
+  inputs:
+    message:
+      type: string
+      default: hello from TimeOps
+      description: Text written to /tmp/timeops-hello
+  steps:
+    - name: Show who and where
+      run: echo "user=$(id -un) host=$(hostname) kernel=$(uname -r)"
+    - name: Write marker file
+      check: test -f /tmp/timeops-hello && grep -qxF -- "$TIMEOPS_INPUT_MESSAGE" /tmp/timeops-hello
+      run: printf '%s\n' "$TIMEOPS_INPUT_MESSAGE" > /tmp/timeops-hello
+    - name: Read uptime
+      run: cut -d' ' -f1 /proc/uptime
+      output: uptime_seconds
+    - name: Report
+      run: echo "marker written; uptime ${TIMEOPS_OUTPUT_UPTIME_SECONDS}s"

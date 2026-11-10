@@ -40,19 +40,6 @@ export type Cluster = {
   createdAt: string
 }
 
-export type RunKind = "provision" | "build" | "deploy"
-export type RunStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled" | "interrupted"
-
-export type Run = {
-  id: string
-  kind: RunKind
-  target: string
-  status: RunStatus
-  startedAt: string
-  finishedAt: string | null
-  steps: { total: number; changed: number; failed: number }
-}
-
 export type NodeRole = "control-plane" | "worker"
 
 export type KubeNode = {
@@ -93,3 +80,4 @@ export type KubeEvent = {
 }
 
 export * from "./server"
+export * from "./terminal"

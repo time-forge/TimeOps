@@ -11,7 +11,7 @@ automatically (same origin). Responses use the standard envelope (`.claude/rules
 | GET | `/api/v1/auth/setup` | anonymous | `200 { needsSetup }` — true while no user exists | |
 | POST | `/api/v1/auth/setup` | anonymous | `200 CurrentUserResponse` + cookie; the user gets role `system admin` | 400 `VALIDATION_FAILED`, 409 `AUTH_SETUP_COMPLETED` |
 | POST | `/api/v1/auth/login` | anonymous | `200 CurrentUserResponse` + cookie (persistent 14 days when `rememberMe`) | 400 `VALIDATION_FAILED`, 401 `AUTH_INVALID_CREDENTIALS`, 403 `AUTH_LOCKED_OUT` |
-| POST | `/api/v1/auth/logout` | anonymous | `204`, cookie removed (also when the session already expired) | |
+| POST | `/api/v1/auth/logout` | anonymous | `204`, cookie removed (also when the session already expired); with a valid session, the user's open terminals are closed first (`signed_out`, `docs/api/terminal.md`) | |
 | GET | `/api/v1/auth/me` | signed in | `200 CurrentUserResponse` | 401 `UNAUTHORIZED`, 401 `AUTH_SESSION_EXPIRED` |
 
 `CurrentUserResponse`: `{ id, email, roles: string[], createdAt }`. Roles are the fixed names `dev`, `admin`,

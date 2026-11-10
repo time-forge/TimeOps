@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { Link, createFileRoute } from "@tanstack/react-router"
 
 import { PageHeader } from "@/components/shared/page-header"
 import { QueryState } from "@/components/shared/query-state"
@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useGetRunList } from "@/hooks/api/use-run"
+import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { formatAgo, formatDuration } from "@/lib/format"
 
 export const Route = createFileRoute("/_app/runs/")({
@@ -20,51 +21,70 @@ export const Route = createFileRoute("/_app/runs/")({
 })
 
 function RunsPage() {
-  const { data: runs, isLoading, error } = useGetRunList()
+  const workspaceId = useWorkspaceId()
+  const { data: runs, isLoading, error } = useGetRunList(workspaceId)
 
   return (
     <div className="space-y-5 p-5">
       <PageHeader
         title="Runs"
-        description="Provisioning, build and deploy runs with their step results."
+        description="Profiles applied to servers, with their step results and logs."
       />
       <QueryState isLoading={isLoading} error={error} />
-      {runs && (
+      {runs && runs.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          No runs yet. Open a server and choose “Run profile”.
+        </p>
+      )}
+      {runs && runs.length > 0 && (
         <Card className="py-0">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Run</TableHead>
-                <TableHead>Kind</TableHead>
-                <TableHead>Target</TableHead>
+                <TableHead>Profile</TableHead>
+                <TableHead>Server</TableHead>
+                <TableHead>Mode</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Steps</TableHead>
-                <TableHead className="text-right">Started</TableHead>
+                <TableHead>By</TableHead>
+                <TableHead className="text-right">Queued</TableHead>
                 <TableHead className="text-right">Duration</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {runs.map((run) => (
                 <TableRow key={run.id}>
-                  <TableCell className="font-mono text-xs">{run.id}</TableCell>
                   <TableCell>
-                    <ToneBadge tone="muted">{run.kind}</ToneBadge>
+                    <Link
+                      to="/runs/$runId"
+                      params={{ runId: run.id }}
+                      className="font-mono text-xs font-medium hover:underline"
+                    >
+                      {run.profile}
+                    </Link>
                   </TableCell>
-                  <TableCell className="text-sm">{run.target}</TableCell>
+                  <TableCell className="text-sm">{run.serverName}</TableCell>
+                  <TableCell>
+                    <ToneBadge tone={run.checkMode ? "info" : "muted"}>
+                      {run.checkMode ? "plan" : "apply"}
+                    </ToneBadge>
+                  </TableCell>
                   <TableCell>
                     <RunStatusBadge status={run.status} />
                   </TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">
-                    {run.steps.total} total · {run.steps.changed} changed
-                    {run.steps.failed > 0 && (
-                      <span className="text-destructive"> · {run.steps.failed} failed</span>
+                    {run.countOk + run.countChanged + run.countFailed + run.countSkipped}/
+                    {run.stepCount} · {run.countChanged} changed
+                    {run.countFailed > 0 && (
+                      <span className="text-destructive"> · {run.countFailed} failed</span>
                     )}
                   </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{run.triggeredBy}</TableCell>
                   <TableCell className="text-right text-xs text-muted-foreground">
-                    {formatAgo(run.startedAt)}
+                    {formatAgo(run.queuedAt)}
                   </TableCell>
                   <TableCell className="text-right font-mono text-xs">
-                    {formatDuration(run.startedAt, run.finishedAt)}
+                    {run.startedAt ? formatDuration(run.startedAt, run.finishedAt) : "—"}
                   </TableCell>
                 </TableRow>
               ))}

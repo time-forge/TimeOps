@@ -1,4 +1,4 @@
-import type { Cluster, KubeEvent, KubeNode, Pod, Run } from "@/@types/models"
+import type { Cluster, KubeEvent, KubeNode, Pod } from "@/@types/models"
 import { minutesAgo } from "@/mocks/delay"
 
 export const clusters: Cluster[] = [
@@ -355,42 +355,3 @@ export const eventsByCluster: Record<string, KubeEvent[]> = {
     ),
   ],
 }
-
-export const runs: Run[] = [
-  {
-    id: "run-108",
-    kind: "provision",
-    target: "lab-arm · oracle-arm-1",
-    status: "running",
-    startedAt: minutesAgo(2),
-    finishedAt: null,
-    steps: { total: 9, changed: 3, failed: 0 },
-  },
-  {
-    id: "run-107",
-    kind: "provision",
-    target: "home-k3s · hetzner-fsn-2",
-    status: "succeeded",
-    startedAt: minutesAgo(60 * 3),
-    finishedAt: minutesAgo(60 * 3 - 4),
-    steps: { total: 9, changed: 2, failed: 0 },
-  },
-  {
-    id: "run-106",
-    kind: "provision",
-    target: "home-k3s · hetzner-fsn-1",
-    status: "failed",
-    startedAt: minutesAgo(60 * 5),
-    finishedAt: minutesAgo(60 * 5 - 1),
-    steps: { total: 9, changed: 1, failed: 1 },
-  },
-  {
-    id: "run-105",
-    kind: "provision",
-    target: "spare-vps",
-    status: "interrupted",
-    startedAt: minutesAgo(60 * 26),
-    finishedAt: minutesAgo(60 * 26 - 2),
-    steps: { total: 9, changed: 0, failed: 0 },
-  },
-]

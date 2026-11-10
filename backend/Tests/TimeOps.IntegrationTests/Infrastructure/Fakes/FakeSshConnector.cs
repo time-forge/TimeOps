@@ -21,6 +21,36 @@ public sealed class FakeSshConnector : ISshConnector
     private readonly ConcurrentDictionary<string, Func<Task>> _onRun = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, Exception> _runFailures = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Profile scripts run (host, decoded script), for assertions.</summary>
+    public ConcurrentQueue<(string Host, string Script)> Scripts { get; } = new();
+
+    /// <summary>
+    /// How profile commands answer: by default every command succeeds and echoes its last line, so `check`-less steps
+    /// change and `check` steps are ok. Tests replace it to script failures or slow steps.
+    /// </summary>
+    public Func<string, string, (int Exit, string Output)> ProfileRunner { get; set; } =
+        (_, script) => (0, "ran: " + script.Split('\n', StringSplitOptions.RemoveEmptyEntries).Last());
+
+    /// <summary>Terminal sessions opened, oldest first (echo shell, see <see cref="FakeTerminal"/>).</summary>
+    public ConcurrentQueue<FakeTerminal> Terminals { get; } = new();
+
+    /// <summary>Last terminal opened per host.</summary>
+    public ConcurrentDictionary<string, FakeTerminal> TerminalHosts { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly ConcurrentDictionary<string, (TaskCompletionSource Reached, Task Release)> _terminalGates =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The next terminal opened on <paramref name="host"/> waits for <paramref name="release"/> (a slow PTY handshake);
+    /// the returned task completes when the open has started waiting.
+    /// </summary>
+    public Task HoldNextTerminalOpen(string host, Task release)
+    {
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _terminalGates[host] = (reached, release);
+        return reached.Task;
+    }
+
     /// <summary>Every connection attempt, for assertions ("no SSH on rename").</summary>
     public ConcurrentQueue<SshTarget> Connections { get; } = new();
 
@@ -78,6 +108,31 @@ public sealed class FakeSshConnector : ISshConnector
             return new CommandResult(0, output, "");
         }
 
+        public async Task<int> RunStreamingAsync(string command, string? stdin, TimeSpan timeout, Action<string, bool> onLine, CancellationToken ct)
+        {
+            if (owner._onRun.TryRemove(host, out var action)) await action();
+            if (owner._runFailures.TryRemove(host, out var failure)) throw failure;
+            ct.ThrowIfCancellationRequested();
+            var script = stdin ?? throw new InvalidOperationException("Profile scripts travel on stdin.");
+            owner.Scripts.Enqueue((host, script));
+            var result = owner.ProfileRunner(host, script);
+            foreach (var line in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)) onLine(line, false);
+            return result.Exit;
+        }
+
+        public async Task<ITerminalSession> OpenTerminalAsync(TerminalSize size, CancellationToken ct)
+        {
+            if (owner._terminalGates.TryRemove(host, out var gate))
+            {
+                gate.Reached.TrySetResult();
+                await gate.Release; // like SSH.NET's CreateShellStream, the handshake ignores the token
+            }
+            var terminal = new FakeTerminal(size);
+            owner.Terminals.Enqueue(terminal);
+            owner.TerminalHosts[host] = terminal;
+            return terminal;
+        }
+
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
         private string Metrics() =>
@@ -131,5 +186,62 @@ public sealed class FakeSshConnector : ISshConnector
                     mount=/dev/sdb1|/var/lib/rancher|xfs
                     """;
         }
+    }
+}
+
+/// <summary>
+/// Echo shell: prints <see cref="Prompt"/> on open, echoes every input chunk, and ends after <see cref="ExitInput"/>.
+/// </summary>
+public sealed class FakeTerminal : ITerminalSession
+{
+    public const string Prompt = "fake-shell$ ";
+    public const string ExitInput = "exit\r";
+
+    private readonly System.Threading.Channels.Channel<byte[]> _output = System.Threading.Channels.Channel.CreateUnbounded<byte[]>();
+    private byte[]? _pending;
+    private int _offset;
+
+    public FakeTerminal(TerminalSize size)
+    {
+        Sizes.Enqueue(size);
+        _output.Writer.TryWrite(Encoding.UTF8.GetBytes(Prompt));
+    }
+
+    public ConcurrentQueue<TerminalSize> Sizes { get; } = new();
+
+    public bool Disposed { get; private set; }
+
+    /// <summary>Completes when the session is disposed.</summary>
+    public TaskCompletionSource DisposedSignal { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public ValueTask WriteAsync(ReadOnlyMemory<byte> input, CancellationToken ct)
+    {
+        var text = Encoding.UTF8.GetString(input.Span);
+        _output.Writer.TryWrite(input.ToArray());
+        if (text == ExitInput) _output.Writer.TryComplete();
+        return ValueTask.CompletedTask;
+    }
+
+    public void Resize(TerminalSize size) => Sizes.Enqueue(size);
+
+    public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct)
+    {
+        if (_pending is null || _offset >= _pending.Length)
+        {
+            if (!await _output.Reader.WaitToReadAsync(ct) || !_output.Reader.TryRead(out _pending)) return 0;
+            _offset = 0;
+        }
+        var count = Math.Min(buffer.Length, _pending.Length - _offset);
+        _pending.AsMemory(_offset, count).CopyTo(buffer);
+        _offset += count;
+        return count;
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        Disposed = true;
+        _output.Writer.TryComplete();
+        DisposedSignal.TrySetResult();
+        return ValueTask.CompletedTask;
     }
 }

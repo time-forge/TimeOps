@@ -1,16 +1,31 @@
 import type { ApiResponse } from "@/@types/common"
-import type { Run } from "@/@types/models"
+import type { Profile, Run, RunDetail, RunLogLine, StartRunRequest } from "@/@types/models"
 import { api } from "@/lib/api"
 import { unwrapApiResponse } from "@/lib/api-response"
-import { useMocks } from "@/lib/env"
-import { mockRunService } from "@/mocks/services/run-service"
 
-const baseUrl = "/v1/runs"
+const runsUrl = (workspaceId: string) => `/v1/workspaces/${workspaceId}/runs`
 
-const httpRunService = {
-  getList: () => api.get<ApiResponse<Run[]>>(baseUrl).then((res) => unwrapApiResponse(res.data)),
+export const runService = {
+  getProfiles: () =>
+    api.get<ApiResponse<Profile[]>>("/v1/profiles").then((res) => unwrapApiResponse(res.data)),
+  getList: (workspaceId: string) =>
+    api.get<ApiResponse<Run[]>>(runsUrl(workspaceId)).then((res) => unwrapApiResponse(res.data)),
+  getById: (workspaceId: string, runId: string) =>
+    api
+      .get<ApiResponse<RunDetail>>(`${runsUrl(workspaceId)}/${runId}`)
+      .then((res) => unwrapApiResponse(res.data)),
+  getLogs: (workspaceId: string, runId: string, afterSeq: number) =>
+    api
+      .get<ApiResponse<RunLogLine[]>>(`${runsUrl(workspaceId)}/${runId}/logs`, {
+        params: { afterSeq },
+      })
+      .then((res) => unwrapApiResponse(res.data)),
+  start: (workspaceId: string, serverId: string, request: StartRunRequest) =>
+    api
+      .post<ApiResponse<Run>>(`/v1/workspaces/${workspaceId}/servers/${serverId}/runs`, request)
+      .then((res) => unwrapApiResponse(res.data)),
+  cancel: (workspaceId: string, runId: string) =>
+    api
+      .post<ApiResponse<Run>>(`${runsUrl(workspaceId)}/${runId}/cancel`)
+      .then((res) => unwrapApiResponse(res.data)),
 }
-
-export type RunService = typeof httpRunService
-
-export const runService: RunService = useMocks ? mockRunService : httpRunService

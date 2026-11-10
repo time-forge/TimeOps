@@ -37,6 +37,13 @@ paths:
 - One DB write per state change, not per log line. Mask secrets before logging or persisting output.
 - Clean up temp workspaces in `finally`.
 
+## Provisioning runs (implemented)
+
+`RunWorker` (Api) + `IRunExecutionService` (Infra): claim = `ExecuteUpdate` queued → running with owner + lease, lease
+renewed every `Provisioning:LeaseRenewSeconds`, expired leases → `interrupted` on start, queued re-enqueued. Logs:
+`RunReporter` numbers lines per run, pushes them live (`IRunEvents` → SignalR `/hubs/runs`), stores chunks (flush
+interval / chunk size / step end). Sensitive inputs of queued runs live in memory only (`RunInputVault`).
+
 ## Scaling
 
 The Api design assumes a single instance. With several replicas (Postgres only), replace `IBuildQueue` with a

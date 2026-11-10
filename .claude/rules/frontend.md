@@ -52,7 +52,7 @@ src/
 ## Mock data (until the Api exists)
 
 - `VITE_USE_MOCKS=true` (`.env.development`) makes the services of resources **the Api does not serve yet**
-  (`MOCKED_RESOURCES` in `src/lib/env.ts`: clusters, runs, kube) use their mock in `src/mocks/services/`.
+  (`MOCKED_RESOURCES` in `src/lib/env.ts`: clusters, kube) use their mock in `src/mocks/services/`.
   `useMocks` is false in production builds regardless of the variable.
 - **Auth and every shipped endpoint are never mocked** (`authService` always calls the Api): the Api must run during
   frontend development (`dotnet run --project Src/TimeOps.Api`, SQLite, zero setup). A "no login" mode, if ever
@@ -78,9 +78,13 @@ src/
 
 ## Realtime (SignalR)
 
-- One hub per concern (e.g. `/hubs/runs`). Subscribe per object (`SubscribeRun(runId)`).
-- Events carry a sequence number. On connect and on `onreconnected`: reload persisted state over REST, then apply
-  only events with a higher sequence number. No event may be lost while disconnected.
+- One hub per concern (e.g. `/hubs/runs`). Subscribe per object (`Subscribe(workspaceId, runId, afterSeq)`).
+- Events carry a sequence number. On connect and on `onreconnected`: subscribe, **then** reload persisted state over
+  REST (lines and the object itself), and keep items by sequence (dedupe + sort), so nothing is lost or doubled
+  (`hooks/use-run-log.ts`). Remote text written to a read-only xterm (run logs) is sanitized (colours only).
+- Exception: the interactive terminal (`components/terminal/terminal-view.tsx`, `hooks/use-terminal.ts`,
+  `/hubs/terminal`) writes output as-is, because `vim`/`top` need cursor control. It has no sequence numbers and no
+  reattach: a dropped connection ends the session (`docs/api/terminal.md`).
 - Hooks (e.g. `useRunStream(runId)`) write into the TanStack Query cache and close the connection on unmount.
 
 ## Auth

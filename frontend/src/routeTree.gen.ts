@@ -17,6 +17,7 @@ import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppClustersIndexRouteImport } from './routes/_app/clusters/index'
 import { Route as AppClustersClusterIdRouteRouteImport } from './routes/_app/clusters/$clusterId/route'
 import { Route as AppRunsIndexRouteImport } from './routes/_app/runs/index'
+import { Route as AppRunsRunIdRouteImport } from './routes/_app/runs/$runId'
 import { Route as AppServersIndexRouteImport } from './routes/_app/servers/index'
 import { Route as AppServersServerIdRouteImport } from './routes/_app/servers/$serverId'
 import { Route as AppClustersClusterIdIndexRouteImport } from './routes/_app/clusters/$clusterId/index'
@@ -24,6 +25,7 @@ import { Route as AppClustersClusterIdResourceRouteImport } from './routes/_app/
 import { Route as AppClustersClusterIdEventsRouteImport } from './routes/_app/clusters/$clusterId/events'
 import { Route as AppClustersClusterIdNodesRouteImport } from './routes/_app/clusters/$clusterId/nodes'
 import { Route as AppClustersClusterIdPodsRouteImport } from './routes/_app/clusters/$clusterId/pods'
+import { Route as AppServersServerIdTerminalRouteImport } from './routes/_app/servers/$serverId_.terminal'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -63,6 +65,11 @@ const AppClustersClusterIdRouteRoute =
 const AppRunsIndexRoute = AppRunsIndexRouteImport.update({
   id: '/runs/',
   path: '/runs/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRunsRunIdRoute = AppRunsRunIdRouteImport.update({
+  id: '/runs/$runId',
+  path: '/runs/$runId',
   getParentRoute: () => AppRoute,
 } as any)
 const AppServersIndexRoute = AppServersIndexRouteImport.update({
@@ -105,6 +112,12 @@ const AppClustersClusterIdPodsRoute =
     path: '/pods',
     getParentRoute: () => AppClustersClusterIdRouteRoute,
   } as any)
+const AppServersServerIdTerminalRoute =
+  AppServersServerIdTerminalRouteImport.update({
+    id: '/servers/$serverId_/terminal',
+    path: '/servers/$serverId/terminal',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -112,6 +125,7 @@ export interface FileRoutesByFullPath {
   '/setup': typeof SetupRoute
   '/settings': typeof AppSettingsRoute
   '/clusters/$clusterId': typeof AppClustersClusterIdRouteRouteWithChildren
+  '/runs/$runId': typeof AppRunsRunIdRoute
   '/servers/$serverId': typeof AppServersServerIdRoute
   '/clusters/': typeof AppClustersIndexRoute
   '/runs/': typeof AppRunsIndexRoute
@@ -120,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/clusters/$clusterId/events': typeof AppClustersClusterIdEventsRoute
   '/clusters/$clusterId/nodes': typeof AppClustersClusterIdNodesRoute
   '/clusters/$clusterId/pods': typeof AppClustersClusterIdPodsRoute
+  '/servers/$serverId/terminal': typeof AppServersServerIdTerminalRoute
   '/clusters/$clusterId/': typeof AppClustersClusterIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -127,6 +142,7 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
+  '/runs/$runId': typeof AppRunsRunIdRoute
   '/servers/$serverId': typeof AppServersServerIdRoute
   '/clusters': typeof AppClustersIndexRoute
   '/runs': typeof AppRunsIndexRoute
@@ -135,6 +151,7 @@ export interface FileRoutesByTo {
   '/clusters/$clusterId/events': typeof AppClustersClusterIdEventsRoute
   '/clusters/$clusterId/nodes': typeof AppClustersClusterIdNodesRoute
   '/clusters/$clusterId/pods': typeof AppClustersClusterIdPodsRoute
+  '/servers/$serverId/terminal': typeof AppServersServerIdTerminalRoute
   '/clusters/$clusterId': typeof AppClustersClusterIdIndexRoute
 }
 export interface FileRoutesById {
@@ -145,6 +162,7 @@ export interface FileRoutesById {
   '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
   '/_app/clusters/$clusterId': typeof AppClustersClusterIdRouteRouteWithChildren
+  '/_app/runs/$runId': typeof AppRunsRunIdRoute
   '/_app/servers/$serverId': typeof AppServersServerIdRoute
   '/_app/clusters/': typeof AppClustersIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
@@ -153,6 +171,7 @@ export interface FileRoutesById {
   '/_app/clusters/$clusterId/events': typeof AppClustersClusterIdEventsRoute
   '/_app/clusters/$clusterId/nodes': typeof AppClustersClusterIdNodesRoute
   '/_app/clusters/$clusterId/pods': typeof AppClustersClusterIdPodsRoute
+  '/_app/servers/$serverId_/terminal': typeof AppServersServerIdTerminalRoute
   '/_app/clusters/$clusterId/': typeof AppClustersClusterIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -163,6 +182,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/settings'
     | '/clusters/$clusterId'
+    | '/runs/$runId'
     | '/servers/$serverId'
     | '/clusters/'
     | '/runs/'
@@ -171,6 +191,7 @@ export interface FileRouteTypes {
     | '/clusters/$clusterId/events'
     | '/clusters/$clusterId/nodes'
     | '/clusters/$clusterId/pods'
+    | '/servers/$serverId/terminal'
     | '/clusters/$clusterId/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -178,6 +199,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/settings'
     | '/'
+    | '/runs/$runId'
     | '/servers/$serverId'
     | '/clusters'
     | '/runs'
@@ -186,6 +208,7 @@ export interface FileRouteTypes {
     | '/clusters/$clusterId/events'
     | '/clusters/$clusterId/nodes'
     | '/clusters/$clusterId/pods'
+    | '/servers/$serverId/terminal'
     | '/clusters/$clusterId'
   id:
     | '__root__'
@@ -195,6 +218,7 @@ export interface FileRouteTypes {
     | '/_app/settings'
     | '/_app/'
     | '/_app/clusters/$clusterId'
+    | '/_app/runs/$runId'
     | '/_app/servers/$serverId'
     | '/_app/clusters/'
     | '/_app/runs/'
@@ -203,6 +227,7 @@ export interface FileRouteTypes {
     | '/_app/clusters/$clusterId/events'
     | '/_app/clusters/$clusterId/nodes'
     | '/_app/clusters/$clusterId/pods'
+    | '/_app/servers/$serverId_/terminal'
     | '/_app/clusters/$clusterId/'
   fileRoutesById: FileRoutesById
 }
@@ -270,6 +295,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRunsIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/runs/$runId': {
+      id: '/_app/runs/$runId'
+      path: '/runs/$runId'
+      fullPath: '/runs/$runId'
+      preLoaderRoute: typeof AppRunsRunIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/servers/': {
       id: '/_app/servers/'
       path: '/servers'
@@ -319,6 +351,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppClustersClusterIdPodsRouteImport
       parentRoute: typeof AppClustersClusterIdRouteRoute
     }
+    '/_app/servers/$serverId_/terminal': {
+      id: '/_app/servers/$serverId_/terminal'
+      path: '/servers/$serverId/terminal'
+      fullPath: '/servers/$serverId/terminal'
+      preLoaderRoute: typeof AppServersServerIdTerminalRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -348,20 +387,24 @@ interface AppRouteChildren {
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppClustersClusterIdRouteRoute: typeof AppClustersClusterIdRouteRouteWithChildren
+  AppRunsRunIdRoute: typeof AppRunsRunIdRoute
   AppServersServerIdRoute: typeof AppServersServerIdRoute
   AppClustersIndexRoute: typeof AppClustersIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
   AppServersIndexRoute: typeof AppServersIndexRoute
+  AppServersServerIdTerminalRoute: typeof AppServersServerIdTerminalRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
   AppClustersClusterIdRouteRoute: AppClustersClusterIdRouteRouteWithChildren,
+  AppRunsRunIdRoute: AppRunsRunIdRoute,
   AppServersServerIdRoute: AppServersServerIdRoute,
   AppClustersIndexRoute: AppClustersIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,
   AppServersIndexRoute: AppServersIndexRoute,
+  AppServersServerIdTerminalRoute: AppServersServerIdTerminalRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

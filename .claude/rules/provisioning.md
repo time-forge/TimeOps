@@ -35,8 +35,15 @@ Design: `docs/roadmap.md` section 5.
 
 ## Remote commands
 
+- Engine: `ProvisionEngine.ApplyAsync` (`Engine/`); profiles: `Profiles/` (strict `ProfileParser`, embedded built-ins in
+  `Data/Profiles/*.yaml`, `ProfileCatalog`). Input/output values travel base64-encoded inside the script
+  (`NAME="$(printf '%s' '<b64>' | base64 -d)"`), so no value is ever parsed by the remote shell.
+- A step marked `sensitive` never logs its output (not even before capture); its captured value is masked afterwards.
+
 - Inputs reach commands only as environment variables (`TIMEOPS_INPUT_*`), never by string concatenation.
-- `become: true` uses `sudo`; a sudo password goes over stdin (`sudo -S`) and is never logged.
+- `become: true` uses `sudo -n` (root or NOPASSWD sudo today). A sudo password, when added, goes over stdin
+  (`sudo -S`) and is never logged.
+- The step script reaches the server on stdin into a private temp file; the command line is fixed and holds no value.
 - Outputs marked `sensitive` are masked in logs, step results and error messages.
 - Steps that can cut access (firewall, sshd config) set `verifyConnectivity: true`; the engine then proves a
   **new** SSH connection works before continuing. Open the SSH port before enabling a firewall; disable password
@@ -51,6 +58,10 @@ Design: `docs/roadmap.md` section 5.
 - Read-only scripts (facts, metrics) are engine constants sent base64-encoded to `sh`, whatever the login shell.
 
 - Pin host keys on first connect (fingerprint confirmed by the user); refuse when it changes.
+- Interactive terminal: `IRemoteShell.OpenTerminalAsync(TerminalSize)` → `ITerminalSession` (SSH.NET `ShellStream`,
+  `xterm-256color`). The session **owns the connection** (disposing it closes the client; the shell is not used or
+  disposed after). Keystrokes go to the PTY as-is: the one place user input reaches a server without being an
+  environment variable, because the user drives the shell; no command is built from it. Never log its input/output.
 - The CLI reads keys from the path in `cluster.yaml` / `CredentialRef`; it never copies key material into the DB.
 
 ## Tests

@@ -65,6 +65,8 @@ Settings
 |---|---|
 | `/` | Global overview |
 | `/servers` | Servers |
+| `/servers/$serverId` | Server detail |
+| `/servers/$serverId/terminal` | Interactive SSH terminal of one server (file `$serverId_.terminal.tsx`) |
 | `/clusters` | Cluster fleet |
 | `/clusters/$clusterId` | Cluster overview |
 | `/clusters/$clusterId/nodes` · `/events` · `/pods` · … | Cluster resources (`?ns=` filter) |
@@ -92,3 +94,16 @@ Settings
 
 Shell and port forwarding need the Api to proxy Kubernetes exec/port-forward: safe in desktop (local) mode; server
 mode needs authorization first.
+
+## Server terminal
+
+- Opened from the **Terminal** item of a row's actions menu on `/servers` and the **Terminal** button in the server
+  detail header; both go to `/servers/$serverId/terminal`.
+- Page: back link to the server, title with a state badge (Connecting / Connected / Closed), `user@host:port`, the
+  terminal filling the rest of the page; when closed, a bar with the reason and **Reconnect** (plus **Review server**
+  when the host key changed).
+- **Deviation from the reference:** the reference puts Terminal in the bottom dock. The server terminal is a page of
+  its own because the user asked for one and a shell needs the full window; the dock's Terminal tab stays for pod
+  shells later and can host the same `TerminalView` component.
+- **Deviation:** the terminal uses fixed dark colours (`#09090b` background) in both themes instead of theme tokens:
+  xterm.js needs concrete colours, and terminal programs assume a dark background.

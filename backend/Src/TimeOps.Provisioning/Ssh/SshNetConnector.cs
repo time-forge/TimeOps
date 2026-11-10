@@ -95,9 +95,57 @@ public sealed class SshNetConnector : ISshConnector
             }
         }
 
+        public async Task<int> RunStreamingAsync(string command, string? stdin, TimeSpan timeout, Action<string, bool> onLine, CancellationToken ct)
+        {
+            // The step timeout also bounds reading: a process holding its streams open cannot outlive it.
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(timeout);
+            try
+            {
+                using var cmd = client.CreateCommand(command);
+                cmd.CommandTimeout = timeout;
+                var execution = cmd.ExecuteAsync(deadline.Token);
+                if (stdin is not null)
+                {
+                    await using var input = cmd.CreateInputStream();
+                    await input.WriteAsync(System.Text.Encoding.UTF8.GetBytes(stdin), deadline.Token);
+                } // disposing sends end of input
+                // Both streams are read while the command runs, so lines reach the reporter live.
+                await Task.WhenAll(PumpAsync(cmd.OutputStream, false), PumpAsync(cmd.ExtendedOutputStream, true));
+                await execution;
+                return cmd.ExitStatus ?? -1;
+
+                async Task PumpAsync(Stream stream, bool isError)
+                {
+                    using var reader = new StreamReader(stream);
+                    while (await reader.ReadLineAsync(deadline.Token) is { } line) onLine(line, isError);
+                }
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                throw new SshConnectException(SshFailure.Timeout, CommandTimeoutMessage, HostKey);
+            }
+            catch (Exception error) when (!ct.IsCancellationRequested && error is not SshConnectException)
+            {
+                throw error is SshOperationTimeoutException or TimeoutException or OperationCanceledException
+                    ? new SshConnectException(SshFailure.Timeout, CommandTimeoutMessage, HostKey)
+                    : new SshConnectException(SshFailure.Unreachable, ConnectionLostMessage, HostKey);
+            }
+        }
+
+        public Task<ITerminalSession> OpenTerminalAsync(TerminalSize size, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            _handedOver = true;
+            return Task.FromResult(SshNetTerminalSession.Open(client, HostKey, size));
+        }
+
+        private bool _handedOver;
+
         public ValueTask DisposeAsync()
         {
-            client.Dispose();
+            // After OpenTerminalAsync the terminal session owns the client.
+            if (!_handedOver) client.Dispose();
             return ValueTask.CompletedTask;
         }
     }

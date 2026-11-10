@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using TimeOps.Application.Features.Auth;
+using TimeOps.Application.Features.Terminal;
 using TimeOps.Contracts.Auth;
 
 namespace TimeOps.Api.Endpoints;
@@ -52,8 +53,10 @@ public sealed class AuthEndpoints : IEndpoint
             .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized)
             .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden);
 
-        auth.MapPost(Logout, async (HttpContext http) =>
+        auth.MapPost(Logout, async (HttpContext http, ITerminalService terminals) =>
             {
+                // Open terminals are shells on servers: they end with the sign-in, not with the browser tab.
+                if (http.User.Identity?.IsAuthenticated == true) await terminals.CloseAllForUserAsync(UserId(http.User));
                 await http.SignOutAsync(IdentityConstants.ApplicationScheme);
                 return Results.NoContent();
             })
@@ -83,7 +86,7 @@ public sealed class AuthEndpoints : IEndpoint
         return ApiResults.Ok(http, grant.User);
     }
 
-    /// <summary>Identity puts the user id in <see cref="ClaimTypes.NameIdentifier"/>; the fallback policy guarantees a user.</summary>
+    /// <summary>Identity puts the user id in <see cref="ClaimTypes.NameIdentifier"/> (authenticated callers only).</summary>
     private static Guid UserId(ClaimsPrincipal user) =>
         Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)
                    ?? throw new InvalidOperationException("Authenticated principal without a user id."));

@@ -1,0 +1,35 @@
+# Single-node k3s server (roadmap 5.3). Version is pinned by the caller; never "latest".
+apiVersion: timeops/v1
+kind: Profile
+metadata:
+  name: k3s-server
+  description: Installs a pinned k3s server (single node, schedulable) and reads its node token.
+spec:
+  supports:
+    os: [ubuntu, debian]
+    arch: [amd64, arm64]
+  inputs:
+    version:
+      type: string
+      required: true
+      description: k3s version, e.g. v1.31.4+k3s1
+  steps:
+    - name: Allow the Kubernetes API in the firewall
+      check: "! command -v ufw >/dev/null || ufw status | grep -qE '^6443/tcp +ALLOW' || ufw status | grep -q 'Status: inactive'"
+      run: ufw allow 6443/tcp
+      become: true
+    - name: Install k3s
+      check: k3s --version 2>/dev/null | grep -qF "$TIMEOPS_INPUT_VERSION"
+      run: curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="$TIMEOPS_INPUT_VERSION" sh -s - server
+      become: true
+      timeoutSeconds: 1200
+    - name: Wait for the node to be ready
+      check: k3s kubectl get nodes 2>/dev/null | grep -q " Ready"
+      run: for i in $(seq 1 60); do k3s kubectl get nodes 2>/dev/null | grep -q " Ready" && exit 0; sleep 5; done; exit 1
+      become: true
+      timeoutSeconds: 400
+    - name: Read node token
+      run: cat /var/lib/rancher/k3s/server/node-token
+      become: true
+      output: node_token
+      sensitive: true

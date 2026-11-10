@@ -106,6 +106,13 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
         return client;
     }
 
+    /// <summary>The admin's session cookie ("name=value"), e.g. for a SignalR client.</summary>
+    public async Task<string> GetAuthCookieAsync()
+    {
+        await CreateSignedInClientAsync();
+        return _authCookie!;
+    }
+
     private async Task<string> CompleteSetupAsync()
     {
         var response = await CreateClient().PostAsJsonAsync(SetupRoute, new SetupRequest(AdminEmail, AdminPassword));
@@ -127,6 +134,9 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
         builder.UseSetting(DatabaseConfig.ProviderKey, _provider);
         // Tests drive monitoring explicitly (IServerMonitoringService); the background worker stays off.
         builder.UseSetting(MonitoringEnabledKey, bool.FalseString);
+        // Short leases so the worker's periodic sweep is observable in tests.
+        builder.UseSetting("Provisioning:LeaseRenewSeconds", "5");
+        builder.UseSetting("Provisioning:LeaseSeconds", "15");
         builder.UseSetting($"ConnectionStrings:{DatabaseConfig.ConnectionStringName}", ConnectionString());
         builder.ConfigureTestServices(services =>
         {

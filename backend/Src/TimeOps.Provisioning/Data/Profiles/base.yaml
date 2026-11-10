@@ -1,0 +1,28 @@
+# Baseline for a fresh Ubuntu/Debian server. Opens SSH in the firewall before enabling it.
+apiVersion: timeops/v1
+kind: Profile
+metadata:
+  name: base
+  description: Installs base packages and enables the firewall with SSH allowed.
+spec:
+  supports:
+    os: [ubuntu, debian]
+  inputs:
+    ssh_port:
+      type: int
+      description: SSH port to keep open in the firewall (default — the port TimeOps connects to)
+  steps:
+    - name: Install base packages
+      check: dpkg -s curl ca-certificates ufw >/dev/null 2>&1
+      run: DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq curl ca-certificates ufw
+      become: true
+      timeoutSeconds: 900
+    - name: Allow SSH before enabling the firewall
+      check: ufw status | grep -qE "^${TIMEOPS_INPUT_SSH_PORT:-$TIMEOPS_SSH_PORT}/tcp +ALLOW"
+      run: ufw allow "${TIMEOPS_INPUT_SSH_PORT:-$TIMEOPS_SSH_PORT}/tcp"
+      become: true
+    - name: Enable the firewall
+      check: 'ufw status | grep -q "Status: active"'
+      run: ufw --force enable
+      become: true
+      verifyConnectivity: true

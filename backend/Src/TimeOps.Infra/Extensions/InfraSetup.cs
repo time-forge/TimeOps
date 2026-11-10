@@ -9,7 +9,9 @@ using TimeOps.EfCore.Extensions.Repos;
 using TimeOps.EfCore.Extensions.Repos.Abstractions;
 using TimeOps.Infra.Contexts;
 using TimeOps.Infra.Security;
+using TimeOps.Infra.Services.Runs;
 using TimeOps.Infra.Services.Servers;
+using TimeOps.Infra.Services.Terminal;
 using TimeOps.Provisioning;
 
 namespace TimeOps.Infra.Extensions;
@@ -62,6 +64,13 @@ public static class InfraSetup
         services.TryAddSingleton(TimeProvider.System);
         services.AddTimeOpsProvisioning();
         services.AddScoped<ServerSsh>();
+        // Runs: in-process queue, live log buffer, cancellation registry and secret inputs (single Api instance).
+        services.AddSingleton<IRunQueue, InMemoryRunQueue>();
+        services.AddSingleton<IRunLogBuffer, InMemoryRunLogBuffer>();
+        services.AddSingleton<IRunCancellation, InMemoryRunCancellation>();
+        services.AddSingleton<RunInputVault>();
+        // Terminal: live PTY sessions outlive any scope (single Api instance).
+        services.AddSingleton<ITerminalSessions, InMemoryTerminalSessions>();
 
         services.Scan(scan => scan
             .FromAssemblies(typeof(InfraSetup).Assembly, typeof(ApplicationSetup).Assembly)

@@ -1,9 +1,19 @@
 import { useState } from "react"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
-import { ArrowLeft, Cpu, Edit2, Key, Server, Trash2 } from "lucide-react"
+import {
+  ArrowLeft,
+  Cpu,
+  Edit2,
+  Key,
+  ListChecks,
+  Server,
+  SquareTerminal,
+  Trash2,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import type { ServerDetail, ServerMetrics } from "@/@types/models"
+import { ProvisionDialog } from "@/components/runs/provision-dialog"
 import { authMethodLabel } from "@/components/servers/auth-method"
 import { ConfirmDeleteDialog } from "@/components/servers/confirm-delete-dialog"
 import { ServerDialog } from "@/components/servers/server-dialog"
@@ -31,6 +41,7 @@ function ServerDetailPage() {
   const { data: server, isLoading, error } = useGetServerById(workspaceId, serverId)
   const deleteServer = useDeleteServer(workspaceId)
   const [isEditOpen, setIsEditOpen] = useState(false)
+  const [isProvisionOpen, setIsProvisionOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
 
   if (isLoading || (!server && !error)) {
@@ -95,6 +106,17 @@ function ServerDetailPage() {
           </p>
         </div>
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <Button onClick={() => setIsProvisionOpen(true)}>
+            <ListChecks data-icon="inline-start" />
+            Run profile
+          </Button>
+          <Button
+            variant="outline"
+            render={<Link to="/servers/$serverId/terminal" params={{ serverId: server.id }} />}
+          >
+            <SquareTerminal data-icon="inline-start" />
+            Terminal
+          </Button>
           <Button variant="outline" onClick={() => setIsEditOpen(true)}>
             <Edit2 data-icon="inline-start" />
             Edit
@@ -122,6 +144,12 @@ function ServerDetailPage() {
         <ConnectionCard server={server} />
       </div>
 
+      <ProvisionDialog
+        open={isProvisionOpen}
+        onOpenChange={setIsProvisionOpen}
+        workspaceId={workspaceId}
+        server={server}
+      />
       <ServerDialog
         open={isEditOpen}
         onOpenChange={setIsEditOpen}

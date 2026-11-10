@@ -68,6 +68,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/servers/{serverId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StartRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRunById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/runs/{runId}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRunLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/runs/{runId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetProfiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/servers": {
         parameters: {
             query?: never;
@@ -201,6 +297,21 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["CurrentUserResponse"];
         };
+        ApiResponseOfIReadOnlyListOfProfileResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ProfileResponse"][];
+        };
+        ApiResponseOfIReadOnlyListOfRunLogLine: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["RunLogLine"][];
+        };
+        ApiResponseOfIReadOnlyListOfRunResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["RunResponse"][];
+        };
         ApiResponseOfIReadOnlyListOfServerSummaryResponse: {
             success: boolean;
             traceId: string;
@@ -210,6 +321,16 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["WorkspaceResponse"][];
+        };
+        ApiResponseOfRunDetailResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["RunDetailResponse"];
+        };
+        ApiResponseOfRunResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["RunResponse"];
         };
         ApiResponseOfServerDetailResponse: {
             success: boolean;
@@ -310,6 +431,86 @@ export interface components {
             sizeBytes: number;
             mountPoint: null | string;
             fsType: null | string;
+        };
+        ProfileInputResponse: {
+            name: string;
+            type: string;
+            required: boolean;
+            default: null | string;
+            sensitive: boolean;
+            description: null | string;
+        };
+        ProfileResponse: {
+            name: string;
+            description: string;
+            supportedOs: string[];
+            supportedArch: string[];
+            inputs: components["schemas"]["ProfileInputResponse"][];
+            steps: string[];
+        };
+        RunDetailResponse: {
+            run: components["schemas"]["RunResponse"];
+            steps: components["schemas"]["RunStepResponse"][];
+        };
+        RunLogLine: {
+            /** Format: int64 */
+            seq: number;
+            /** Format: uuid */
+            stepId: null | string;
+            text: string;
+        };
+        RunResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            serverId: string;
+            serverName: string;
+            serverHost: string;
+            profile: string;
+            checkMode: boolean;
+            status: components["schemas"]["RunStatus"];
+            inputs: {
+                [key: string]: string;
+            };
+            /** Format: int32 */
+            stepCount: number;
+            /** Format: int32 */
+            countOk: number;
+            /** Format: int32 */
+            countChanged: number;
+            /** Format: int32 */
+            countFailed: number;
+            /** Format: int32 */
+            countSkipped: number;
+            triggeredBy: string;
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            errorMessage: null | string;
+            /** Format: int64 */
+            lastSeq: number;
+            logTruncated: boolean;
+        };
+        /** @enum {unknown} */
+        RunStatus: "queued" | "running" | "succeeded" | "failed" | "cancelled" | "interrupted";
+        RunStepResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            sequence: number;
+            key: string;
+            name: string;
+            status: string;
+            message: null | string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            /** Format: int32 */
+            durationMs: null | number;
         };
         ServerAuth: components["schemas"]["ServerAuthPasswordServerAuth"] | components["schemas"]["ServerAuthSshKeyServerAuth"] | components["schemas"]["ServerAuthWorkspaceKeyServerAuth"];
         ServerAuthPasswordServerAuth: {
@@ -419,6 +620,13 @@ export interface components {
         };
         SetupStatusResponse: {
             needsSetup: boolean;
+        };
+        StartRunRequest: {
+            profile: string;
+            inputs: null | {
+                [key: string]: string;
+            };
+            checkMode: boolean;
         };
         TestConnectionRequest: {
             /** Format: uuid */
@@ -654,6 +862,218 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    StartRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRunRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfRunResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfRunResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetRunById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfRunDetailResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetRunLogs: {
+        parameters: {
+            query?: {
+                afterSeq?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfRunLogLine"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CancelRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfRunResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfProfileResponse"];
                 };
             };
         };

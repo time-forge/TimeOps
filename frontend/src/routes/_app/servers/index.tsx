@@ -1,6 +1,15 @@
 import { useState } from "react"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
-import { Edit2, ExternalLink, MoreVertical, Plus, Search, Server, Trash2 } from "lucide-react"
+import {
+  Edit2,
+  ExternalLink,
+  MoreVertical,
+  Plus,
+  Search,
+  Server,
+  SquareTerminal,
+  Trash2,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import type { ServerMetrics, ServerSummary } from "@/@types/models"
@@ -174,6 +183,9 @@ function ServersPage() {
                   onEdit={() => setEditId(server.id)}
                   onDelete={() => setToDelete(server)}
                   onView={() => open(server.id)}
+                  onTerminal={() =>
+                    navigate({ to: "/servers/$serverId/terminal", params: { serverId: server.id } })
+                  }
                 />
               ))
             )}
@@ -202,11 +214,13 @@ function ServersPage() {
 function ServerRow({
   server,
   onView,
+  onTerminal,
   onEdit,
   onDelete,
 }: {
   server: ServerSummary
   onView: () => void
+  onTerminal: () => void
   onEdit: () => void
   onDelete: () => void
 }) {
@@ -272,6 +286,10 @@ function ServerRow({
             <DropdownMenuItem onClick={onView}>
               <ExternalLink />
               View
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onTerminal}>
+              <SquareTerminal />
+              Terminal
             </DropdownMenuItem>
             <DropdownMenuItem onClick={onEdit}>
               <Edit2 />

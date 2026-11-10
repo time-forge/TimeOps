@@ -138,6 +138,9 @@ Each adapter group in `TimeOps.Infra` exposes an `AddTimeOpsXxx()` extension met
 - API **types are generated from the Api's OpenAPI document** with openapi-typescript; services and hooks are written by hand (NetClaw pattern). CI fails when the generated types are out of date.
 - Auth: same-origin cookie auth (ASP.NET Core Identity) on every host, login required; the first run shows a setup page that creates the first `system admin`. CSRF protection: `SameSite=Strict` session cookie plus a `Sec-Fetch-Site: same-origin` check on unsafe methods. Before deploying behind a TLS-terminating proxy: forwarded headers (known proxies) or a forced `Secure` cookie, and a recovery path for a locked-out only admin (CLI password reset); login rate limiting per IP. Fixed global roles (`dev`, `admin`, `system admin`, `user`); RBAC and user management come later. No external auth server. Auth is never mocked in the frontend; if a single-user "no login" mode is ever needed (e.g. desktop), it is an Api setting (`Auth:Mode = none`), not a frontend flag. Design: `docs/superpowers/specs/2026-11-09-auth-login-design.md`.
 - The UI talks only to the Api. The CLI and the UI never call each other.
+- **Server terminal** (done): interactive SSH shell in the browser (`/servers/$serverId/terminal`, SignalR
+  `/hubs/terminal`, xterm.js). Sessions live in the Api process: several Api replicas need sticky sessions for the
+  hub. Permissions (who may open a shell) and session recording come later. API: `docs/api/terminal.md`.
 
 ---
 
@@ -501,7 +504,8 @@ timeops run list | show <id>
 - The CLI never stores private keys, only their path. The platform encrypts keys with Data Protection.
 - **Host key pinning**: store the fingerprint on first connect (shown to the user to confirm); refuse to connect
   if it changes later.
-- Commands are fixed in profiles; user input is passed as environment variables only.
+- Commands are fixed in profiles; user input is passed as environment variables only (the interactive terminal is
+  the exception: the user drives the PTY, TimeOps builds no command from it).
 - Prefer a dedicated user with `sudo` over `root`. Disable SSH password login only after a key login succeeded.
 
 ### 5.7 Expansion plan
@@ -517,15 +521,15 @@ The model supports N nodes from the start; phase 1 only accepts one `server` nod
 
 ### 5.8 Phase 1 checklist
 
-- [ ] `TimeOps.Provisioning`: profile/playbook model, strict YAML parser, built-in profile loading
-- [ ] `IRemoteShell` on SSH.NET: run, sudo, upload, timeout, cancellation, host key pinning (done: connect with password/key, run, timeout, pinning — `ISshConnector`; sudo and upload remain)
+- [x] `TimeOps.Provisioning`: profile model, strict YAML parser, built-in profile loading (playbooks across servers: later)
+- [ ] `IRemoteShell` on SSH.NET: run, sudo, upload, timeout, cancellation, host key pinning (done: connect with password/key, run, timeout, pinning — `ISshConnector`; interactive PTY terminal; sudo and upload remain)
 - [x] Facts gathering (OS, version, arch, k3s/Docker version) + metrics sampling (servers, `docs/api/servers.md`)
-- [ ] Step engine: check → apply → verify, outputs, sensitive masking, `verifyConnectivity`, dry-run
+- [x] Step engine: check → apply → verify, outputs, sensitive masking, `verifyConnectivity`, dry-run (no `upload` yet)
 - [ ] Domain + EF model for servers, clusters, runs (SQLite migrations; Postgres migrations kept in sync)
 - [ ] Services: add server, apply cluster, get run; run leases and per-cluster lock
 - [ ] Api: provisioning endpoints, runs as jobs, SignalR `/hubs/runs`, OpenAPI document, local mode (127.0.0.1, per-launch token, `Host`/`Origin` check)
 - [ ] React: servers, clusters, Apply, realtime run log (xterm.js)
-- [ ] Profiles: `base` (packages, ufw, ssh hardening), `k3s-server`
+- [ ] Profiles: `base` (packages, ufw; ssh hardening later), `k3s-server` — written, not yet verified on a real VM (`hello` is)
 - [ ] E2E test on a real VM (Multipass/Lima)
 
 ---

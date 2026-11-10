@@ -20,7 +20,7 @@ roles** (ASP.NET Core Identity).
 | Profiles, playbooks | YAML embedded in the code, not in the database. Every run stores a **snapshot** of what it executed. |
 | Groups | None. A node's role in a cluster (`server`/`agent`) is the group; server labels come later. |
 | Cluster membership | A server belongs to **at most one cluster**. |
-| Run logs | Stored in the database in **chunks** (one row per ~1 s / 64 KB / step end), never one row per line. |
+| Run logs | Stored in the database in **chunks** (one row per ~1 s / 64 KB / step end), never one row per line. Configurable: `Provisioning:LogFlushMilliseconds` (default 1000, 100–10000), `Provisioning:LogChunkCharacters` (default 65536, 1024–131072 = `content` max length), `Provisioning:MaxLogBytes` (default 20 MiB; then `log_truncated`). `provision_runs` keeps only the log summary (`last_seq`, `log_bytes`, `log_truncated`). |
 | History rows | Runs keep `server_id` **without a foreign key** plus a name/host snapshot, so history survives server deletion. |
 
 ## Multi-tenancy rules
@@ -43,8 +43,9 @@ erDiagram
     clusters ||--o{ cluster_nodes : has
     servers ||--o| cluster_nodes : "member of (max one cluster)"
     clusters |o--o{ provision_runs : "run history"
-    provision_runs ||--o{ provision_run_servers : "recap per server"
-    provision_run_servers ||--o{ provision_run_steps : "step results"
+    provision_runs ||--o{ provision_run_servers : "recap per server (planned)"
+    provision_runs ||--o{ provision_run_steps : "step results (today: directly per run)"
+    provision_run_servers ||--o{ provision_run_steps : "step results (planned)"
     provision_runs ||--o{ provision_run_logs : "log chunks"
     provision_run_steps |o--o{ provision_run_logs : "output of"
     users ||--o{ user_roles : has
@@ -140,11 +141,17 @@ erDiagram
         uuid id PK
         uuid workspace_id FK
         uuid cluster_id FK "nullable"
-        uuid server_id "nullable, no FK"
-        string playbook
-        string action "apply | upgrade | uninstall"
+        uuid server_id "nullable, no FK (today: required)"
+        string server_name "snapshot"
+        string server_host "snapshot"
+        string playbook "planned"
+        string profile
+        string profile_hash
+        string action "planned; apply | upgrade | uninstall"
         bool check_mode "true = plan"
-        string spec_snapshot_json
+        string inputs_json "sensitive values masked"
+        string spec_snapshot_json "planned"
+        int step_count
         string status "queued | running | succeeded | failed | cancelled | interrupted"
         string trigger "user | retry"
         string triggered_by
@@ -157,10 +164,11 @@ erDiagram
         int count_changed
         int count_failed
         int count_skipped
-        int count_unreachable
+        int count_unreachable "planned"
         string error_message "nullable"
         bigint log_bytes
         bool log_truncated
+        bigint last_seq
     }
 
     provision_run_servers {
@@ -184,9 +192,9 @@ erDiagram
         uuid id PK
         uuid workspace_id FK
         uuid run_id FK
-        uuid run_server_id FK
+        uuid run_server_id FK "planned"
         int sequence
-        string profile
+        string profile "planned"
         string step_key
         string name
         string status "running | ok | changed | failed | skipped"
@@ -200,7 +208,7 @@ erDiagram
         uuid id PK
         uuid workspace_id FK
         uuid run_id FK
-        uuid run_server_id "nullable, no FK"
+        uuid run_server_id "planned; nullable, no FK"
         uuid step_id "nullable, no FK"
         bigint seq_from
         bigint seq_to
@@ -358,6 +366,25 @@ Which server is in which cluster, with which role (the "group").
 | `status` | string(20) | no | `pending` \| `joined` \| `failed` \| `removing` |
 | `joined_at` | datetime | yes | |
 
+### Implemented now: single-server runs (2026-11-09)
+
+The tables below describe the full design (clusters, playbooks across servers). What exists today is the
+single-server subset; the rest is added with clusters:
+
+- `provision_runs`: `id`, `workspace_id` (FK, cascade), `server_id` (**required** today, no FK), `server_name` (200) / `server_host` (255)
+  snapshots, `profile` (100), `profile_hash` (32), `check_mode`, `inputs_json` (8000; sensitive values `****`),
+  `step_count`, `status` (`queued | running | succeeded | failed | cancelled | interrupted`), `triggered_by` (500),
+  `owner_id` (200), `lease_expires_at`, `queued_at`, `started_at`, `finished_at`, `count_ok/changed/failed/skipped`,
+  `error_message` (4000), `log_bytes`, `log_truncated`, `last_seq`, audit columns. Not yet: `cluster_id`,
+  `playbook`, `action`, `trigger`, `spec_snapshot_json`, `count_unreachable`.
+- `provision_run_steps`: as below, but `run_server_id` (one server per run) and `profile` (one profile per run, on
+  `provision_runs.profile`) are not created yet; composite FK `(workspace_id, run_id)` → `provision_runs`, cascade.
+- `provision_run_logs`: as below without `run_server_id`; composite FK `(workspace_id, run_id)`, cascade.
+- `provision_run_servers`: not created yet.
+- Retention of runs: not implemented yet (see "Retention").
+
+Indexes: the rows marked "now" in "Indexes" below; the others come with clusters.
+
 ### `provision_runs`
 
 One execution of a playbook (Ansible: one `ansible-playbook` run).
@@ -367,23 +394,31 @@ One execution of a playbook (Ansible: one `ansible-playbook` run).
 | `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
 | `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
 | `cluster_id` | uuid | yes | Composite FK → `clusters`, cascade delete (history belongs to the cluster) |
-| `server_id` | uuid | yes | For single-server playbooks (later, e.g. `docker-host`); no FK |
-| `playbook` | string(100) | no | e.g. `k3s-cluster` |
-| `action` | string(20) | no | `apply` \| `upgrade` \| `uninstall` |
+| `server_id` | uuid | yes | For single-server runs; no FK (history survives server deletion). Today required (only single-server runs exist) |
+| `server_name` | string(200) | no | Snapshot when queued (single-server runs; per-server snapshots later in `provision_run_servers`) |
+| `server_host` | string(255) | no | Snapshot when queued |
+| `playbook` | string(100) | no | e.g. `k3s-cluster`. Planned (with clusters) |
+| `profile` | string(100) | no | Profile that ran, e.g. `k3s-server` (single-server runs) |
+| `profile_hash` | string(32) | no | Hash of the profile content that ran |
+| `action` | string(20) | no | `apply` \| `upgrade` \| `uninstall`. Planned |
 | `check_mode` | bool | no | `true` = plan (dry-run): nothing is changed |
-| `spec_snapshot_json` | string(64000) | no | Exactly what ran: playbook/profile versions and content hash, non-secret inputs, target servers and roles |
+| `inputs_json` | string(8000) | no | Inputs of the run; sensitive values stored as `****` |
+| `spec_snapshot_json` | string(64000) | no | Exactly what ran: playbook/profile versions and content hash, non-secret inputs, target servers and roles. Planned |
+| `step_count` | int | no | Steps of the profile (progress) |
 | `status` | string(20) | no | `queued` \| `running` \| `succeeded` \| `failed` \| `cancelled` \| `interrupted` |
-| `trigger` | string(20) | no | `user` \| `retry` |
+| `trigger` | string(20) | no | `user` \| `retry`. Planned |
 | `triggered_by` | string(500) | no | Actor |
 | `owner_id` | string(200) | yes | Process/worker that runs it |
 | `lease_expires_at` | datetime | yes | Extended by the owner; expired = interrupted (never re-run automatically) |
 | `queued_at` | datetime | no | |
 | `started_at` | datetime | yes | |
 | `finished_at` | datetime | yes | |
-| `count_ok` … `count_unreachable` | int | no | Recap totals over all servers (ok, changed, failed, skipped, unreachable) |
+| `count_ok` … `count_unreachable` | int | no | Recap totals over all servers (ok, changed, failed, skipped, unreachable); `count_unreachable` planned |
 | `error_message` | string(4000) | yes | Masked |
 | `log_bytes` | bigint | no | Stored log size |
-| `log_truncated` | bool | no | Set when the per-run log cap (~20 MB) is reached |
+| `log_truncated` | bool | no | Set when the per-run log cap (`Provisioning:MaxLogBytes`, default 20 MiB) is reached |
+| `last_seq` | bigint | no | Last log line sequence stored in `provision_run_logs` (0 = none); live viewers continue after it |
+| `created_by`, `created_at`, `updated_by`, `updated_at` | | | Audit columns (`AuditedEntity`) |
 
 ### `provision_run_servers`
 
@@ -431,7 +466,7 @@ UI can filter by server or step.
 |---|---|---|---|
 | `id` | uuid | no | PK |
 | `workspace_id` | uuid | no | |
-| `run_id` | uuid | no | FK → `provision_runs`, cascade delete |
+| `run_id` | uuid | no | Composite FK `(workspace_id, run_id)` → `provision_runs`, cascade delete |
 | `run_server_id` | uuid | yes | Null for run-level lines. No FK: chunks are deleted with their run |
 | `step_id` | uuid | yes | Null for run-level or server-level lines. No FK (same reason) |
 | `seq_from`, `seq_to` | bigint | no | Line sequence numbers (per run, monotonic) covered by this chunk |
@@ -504,22 +539,23 @@ needed; global roles stay as they are.
 | `clusters` | unique `(workspace_id, id)` (alternate key) | Composite FK target |
 | `cluster_nodes` | unique `(workspace_id, server_id)` | A server is in at most one cluster |
 | `cluster_nodes` | `(workspace_id, cluster_id)` | Nodes of a cluster |
-| `provision_runs` | `(workspace_id, queued_at)` | Runs page, newest first |
-| `provision_runs` | `(workspace_id, cluster_id, queued_at)` | A cluster's run history |
-| `provision_runs` | unique `(cluster_id)` **where** `status IN ('queued','running')` | One active run per cluster (partial index, SQLite and Postgres) |
-| `provision_runs` | unique `(server_id)` **where** `cluster_id IS NULL AND status IN ('queued','running')` | One active single-server run per server |
-| `provision_runs` | `(status, lease_expires_at)` | Finding runs with expired leases |
-| `provision_runs` | unique `(workspace_id, id)` (alternate key) | Composite FK target from run children |
-| `provision_run_servers` | unique `(run_id, server_id)` | Recap of a run |
-| `provision_run_steps` | `(run_id, sequence)` | Step list of a run |
-| `provision_run_steps` | `(run_server_id)` | FK index (cascade delete from `provision_run_servers`) |
-| `provision_run_logs` | unique `(run_id, seq_from)` | Ordered replay and `afterSeq` paging |
-| `provision_run_logs` | `(run_id, step_id, seq_from)` | Log of one step (UI filter) |
+| `provision_runs` | `(workspace_id, queued_at)` (now) | Runs page, newest first |
+| `provision_runs` | `(workspace_id, cluster_id, queued_at)` (planned) | A cluster's run history |
+| `provision_runs` | unique `(cluster_id)` **where** `status IN ('queued','running')` (planned) | One active run per cluster (partial index, SQLite and Postgres) |
+| `provision_runs` | unique `(server_id)` **where** `status IN ('queued','running')` (now, `ux_provision_runs_active_server`) | One active run per server; `TryAddAsync` maps its violation to a conflict. Gets `cluster_id IS NULL AND` in the filter when cluster runs are added |
+| `provision_runs` | `(status, lease_expires_at)` (now) | Worker: queued backlog, runs with expired leases |
+| `provision_runs` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from run children |
+| `provision_run_servers` | unique `(run_id, server_id)` (planned) | Recap of a run |
+| `provision_run_steps` | `(workspace_id, run_id, sequence)` (now) | Step list of a run; FK index |
+| `provision_run_steps` | `(run_server_id)` (planned) | FK index (cascade delete from `provision_run_servers`) |
+| `provision_run_logs` | unique `(workspace_id, run_id, seq_from)` (now) | Ordered replay and `afterSeq` paging; FK index |
+| `provision_run_logs` | `(workspace_id, run_id, step_id, seq_from)` (planned) | Log of one step (UI filter) |
 
 ## Retention
 
-Keep the last N runs per cluster and/or X days (setting, validated at startup); deleting a run cascades to its
-servers, steps and logs. Log size per run is capped (~20 MB, `log_truncated`).
+**Planned (not implemented yet):** keep the last N runs per cluster and/or X days (setting, validated at startup);
+deleting a run cascades to its servers, steps and logs. **Implemented:** log size per run is capped
+(`Provisioning:MaxLogBytes`, default 20 MiB; then `log_truncated`).
 
 ## Open for later versions
 

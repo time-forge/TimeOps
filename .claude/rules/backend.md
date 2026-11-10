@@ -80,7 +80,10 @@ Rules:
   filters by it, even when looking up by id (a server of another workspace is "not found"). Services never write
   `Where(x => x.WorkspaceId == ...)`. Exceptions: `IWorkspaceRepository` (the tenant root takes its own id) and the
   monitoring worker's `IServerRepository.ListMonitoringTargetsAsync` / `DeleteSamplesBeforeAsync` (all workspaces,
-  returning only ids or deleting by age; each server is then loaded with its workspace id).
+  returning only ids or deleting by age; each server is then loaded with its workspace id), and the run worker's
+  `IRunRepository.ListQueuedIdsAsync` / `InterruptExpiredAsync` / `TryClaimAsync` / `RenewLeaseAsync` /
+  `FindForExecutionAsync` (by run id, after a claim). `IRunRepository.TryAddAsync` saves itself to turn the
+  one-active-run index violation into a result.
 - **Services use named methods only.** They never call `Query()` / `QueryNoTracking()` or compose LINQ on an
   `IQueryable`, and never inject the generic `IRepository<T>`: a missing query becomes a new, named repository
   method. (Inherited members services may use: `AddAsync`, `Delete`, `SaveChangesAsync`.)
@@ -122,6 +125,10 @@ Rules:
 - First line of every command method validates the request:
   `if (!validation.IsValid) return AppError.Validation(validation);`. All failures follow "Errors" below.
 - The service method calls `SaveChangesAsync` once (unit of work).
+- In-process state that outlives a scope (run log buffer, run cancellation, live terminal sessions) is a port in
+  `TimeOps.Application/Abstractions/` with an `InMemory*` implementation registered by hand as a singleton in
+  `InfraSetup` (`IRunLogBuffer`, `ITerminalSessions`). Work that continues after a scoped service returns (the
+  terminal output pump) uses only singletons.
 - Shared logic used by several services (slug generation, bootstrap): interface in `TimeOps.Application/Services/`,
   implementation in `TimeOps.Infra/Services/{Feature}/`, injected like any other service.
 

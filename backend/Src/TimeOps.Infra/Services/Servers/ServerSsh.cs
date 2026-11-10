@@ -59,6 +59,11 @@ public sealed class ServerSsh(ISshConnector connector, ISecretProtector secrets,
         }
     }
 
+    /// <summary>An open session with the server's pinned host key (runs, monitoring).</summary>
+    public Task<IRemoteShell> ConnectPinnedAsync(Server server, Credential credential, CancellationToken ct) =>
+        connector.ConnectAsync(new SshTarget(server.Host, server.Port, server.Username, Decrypt(credential)), server.HostKeyFingerprint,
+            Options.ConnectTimeout, ct);
+
     /// <summary>Connects (pinned key when <paramref name="expectedFingerprint"/> is set), then reads facts and/or metrics.</summary>
     public async Task<ProbeResult> ProbeAsync(SshTarget target, string? expectedFingerprint, bool facts, bool metrics, CancellationToken ct)
     {

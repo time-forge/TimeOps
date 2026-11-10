@@ -3,7 +3,13 @@
     <!-- Engine boundary (.claude/rules/provisioning.md): SSH.NET + Microsoft.Extensions.*.Abstractions only. -->
     <ItemGroup>
         <PackageReference Include="SSH.NET" />
+        <PackageReference Include="YamlDotNet" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    </ItemGroup>
+
+    <!-- Built-in profiles and playbooks are data, embedded in the assembly (.claude/rules/provisioning.md). -->
+    <ItemGroup>
+        <EmbeddedResource Include="Data\Profiles\*.yaml" LogicalName="TimeOps.Provisioning.Profiles.%(Filename).yaml" />
     </ItemGroup>
 
     <ItemGroup>
