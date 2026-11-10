@@ -3,11 +3,6 @@ using TimeOps.Contracts.Runs;
 
 namespace TimeOps.Application.Features.Runs;
 
-public interface IProfileService
-{
-    IReadOnlyList<ProfileResponse> List();
-}
-
 public interface IRunService
 {
     /// <summary>Queues a run (validates profile, inputs, supported OS, one active run per server) and wakes the worker.</summary>

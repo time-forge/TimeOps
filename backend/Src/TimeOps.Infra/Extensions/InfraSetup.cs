@@ -9,6 +9,7 @@ using TimeOps.EfCore.Extensions.Repos;
 using TimeOps.EfCore.Extensions.Repos.Abstractions;
 using TimeOps.Infra.Contexts;
 using TimeOps.Infra.Security;
+using TimeOps.Infra.Services.Profiles;
 using TimeOps.Infra.Services.Runs;
 using TimeOps.Infra.Services.Servers;
 using TimeOps.Infra.Services.Terminal;
@@ -71,6 +72,8 @@ public static class InfraSetup
         services.AddSingleton<RunInputVault>();
         // Terminal: live PTY sessions outlive any scope (single Api instance).
         services.AddSingleton<ITerminalSessions, InMemoryTerminalSessions>();
+        // Profile templates: the built-ins today; a cloud catalog later replaces this registration only.
+        services.AddSingleton<IProfileTemplateSource, BuiltInProfileTemplateSource>();
 
         services.Scan(scan => scan
             .FromAssemblies(typeof(InfraSetup).Assembly, typeof(ApplicationSetup).Assembly)

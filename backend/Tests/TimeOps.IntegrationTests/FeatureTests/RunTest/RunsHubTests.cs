@@ -18,6 +18,7 @@ public sealed class RunsHubTests(ServerApiFactory api) : IClassFixture<ServerApi
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(20);
+    private static readonly string Hello = TimeOps.Provisioning.Profiles.ProfileCatalog.LoadBuiltIns().FindYaml("hello")!;
 
     private async Task<HubConnection> ConnectAsync()
     {
@@ -61,7 +62,7 @@ public sealed class RunsHubTests(ServerApiFactory api) : IClassFixture<ServerApi
         });
 
         var started = await ApiAssert.Success<RunResponse>(await ws.Client.PostAsJsonAsync(ws.Url($"/servers/{server.Id}/runs"),
-            new StartRunRequest("hello", null, false), TestJson.Options, Ct));
+            new StartRunRequest(Hello, null, false, null, "hello"), TestJson.Options, Ct));
         await executing.Task.WaitAsync(WaitLimit, Ct);
         var buffered = await hub.InvokeAsync<List<RunLogLine>>(nameof(RunsHub.Subscribe), ws.Id, started.Id, 0L, Ct);
         foreach (var line in buffered) lines.TryAdd(line.Seq, line);
@@ -82,7 +83,7 @@ public sealed class RunsHubTests(ServerApiFactory api) : IClassFixture<ServerApi
         var other = await TestWorkspace.CreateAsync(api);
         var server = await CreateAsync(owner, Create(NewHost()));
         var run = await ApiAssert.Success<RunResponse>(await owner.Client.PostAsJsonAsync(owner.Url($"/servers/{server.Id}/runs"),
-            new StartRunRequest("hello", null, true), TestJson.Options, Ct));
+            new StartRunRequest(Hello, null, true, null, "hello"), TestJson.Options, Ct));
         await using var hub = await ConnectAsync();
 
         await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync<List<RunLogLine>>(nameof(RunsHub.Subscribe), other.Id, run.Id, 0L, Ct));

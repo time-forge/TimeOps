@@ -8,7 +8,6 @@ public static class RunErrors
     {
         public const string NotFound = "RUN_NOT_FOUND";
         public const string ServerBusy = "RUN_SERVER_BUSY";
-        public const string ProfileNotFound = "RUN_PROFILE_NOT_FOUND";
         public const string InputInvalid = "RUN_INPUT_INVALID";
         public const string UnsupportedServer = "RUN_UNSUPPORTED_SERVER";
         public const string NotCancellable = "RUN_NOT_CANCELLABLE";
@@ -22,9 +21,6 @@ public static class RunErrors
 
     public static AppError ServerBusy(string server) =>
         AppError.Conflict(Codes.ServerBusy, $"Server '{server}' already has a queued or running run. Wait for it or cancel it.");
-
-    public static AppError ProfileNotFound(string profile) =>
-        AppError.NotFound(Codes.ProfileNotFound, $"Profile '{profile}' does not exist.");
 
     public static AppError InputInvalid(IReadOnlyDictionary<string, string> errors)
     {

@@ -1,0 +1,31 @@
+# Removes k3s with its own uninstall scripts (they stop k3s, unmount, clean CNI interfaces/iptables and delete k3s's
+# files). DESTRUCTIVE: every workload, volume and the cluster datastore on this machine are deleted. Touches nothing
+# outside k3s (no /var/lib/cni, /etc/rancher or ~/.kube wipes). Safe to re-run: a machine without k3s reports ok.
+apiVersion: timeops/v1
+kind: Profile
+metadata:
+  name: k3s-uninstall
+  description: "DESTRUCTIVE: removes k3s and deletes all cluster data on this machine (workloads, volumes, datastore)."
+spec:
+  supports:
+    os: [ubuntu, debian]
+  steps:
+    - name: Uninstall k3s server
+      module:
+        shell: { cmd: /usr/local/bin/k3s-uninstall.sh, removes: /usr/local/bin/k3s-uninstall.sh }
+      become: true
+      timeoutSeconds: 600
+    - name: Uninstall k3s agent
+      module:
+        shell: { cmd: /usr/local/bin/k3s-agent-uninstall.sh, removes: /usr/local/bin/k3s-agent-uninstall.sh }
+      become: true
+      timeoutSeconds: 600
+    - name: Close the Kubernetes API port
+      module:
+        ufw: { rule: allow, port: 6443, proto: tcp, delete: true }
+      become: true
+    - name: Verify k3s is gone
+      module:
+        shell: { cmd: "! command -v k3s >/dev/null && ! systemctl list-unit-files 'k3s*' 2>/dev/null | grep -q '^k3s'" }
+      changedWhen: false
+      become: true

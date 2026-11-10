@@ -1,13 +1,11 @@
 import type { ApiResponse } from "@/@types/common"
-import type { Profile, Run, RunDetail, RunLogLine, StartRunRequest } from "@/@types/models"
+import type { Run, RunDetail, RunLogLine, StartRunRequest } from "@/@types/models"
 import { api } from "@/lib/api"
 import { unwrapApiResponse } from "@/lib/api-response"
 
 const runsUrl = (workspaceId: string) => `/v1/workspaces/${workspaceId}/runs`
 
 export const runService = {
-  getProfiles: () =>
-    api.get<ApiResponse<Profile[]>>("/v1/profiles").then((res) => unwrapApiResponse(res.data)),
   getList: (workspaceId: string) =>
     api.get<ApiResponse<Run[]>>(runsUrl(workspaceId)).then((res) => unwrapApiResponse(res.data)),
   getById: (workspaceId: string, runId: string) =>

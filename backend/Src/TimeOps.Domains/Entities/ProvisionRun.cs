@@ -27,11 +27,18 @@ public sealed class ProvisionRun : AggregateRoot
     public const int TriggeredByMaxLength = 500;
     public const int OwnerIdMaxLength = 200;
     public const int ErrorMessageMaxLength = 4000;
+    public const int ProfileYamlMaxLength = ProvisionProfile.YamlMaxLength;
+    public const int SourceTemplateMaxLength = ProvisionProfile.SourceTemplateMaxLength;
 
     public ProvisionRun(Guid workspaceId, Server server, string profile, string profileHash, bool checkMode, string inputsJson,
-        int stepCount, string triggeredBy, DateTime now)
+        int stepCount, string triggeredBy, DateTime now, string? profileYaml = null, Guid? profileId = null, string? sourceTemplate = null)
         : base(createdBy: triggeredBy, createdAt: now)
     {
+        if (profileYaml is not null) ArgumentOutOfRangeException.ThrowIfGreaterThan(profileYaml.Length, ProfileYamlMaxLength, nameof(profileYaml));
+        if (sourceTemplate is not null) ArgumentOutOfRangeException.ThrowIfGreaterThan(sourceTemplate.Length, SourceTemplateMaxLength, nameof(sourceTemplate));
+        ProfileYaml = profileYaml;
+        ProfileId = profileId;
+        SourceTemplate = sourceTemplate;
         WorkspaceId = workspaceId;
         ServerId = server.Id;
         ServerName = server.Name;
@@ -51,6 +58,15 @@ public sealed class ProvisionRun : AggregateRoot
     }
 
     public Guid WorkspaceId { get; private set; }
+
+    /// <summary>The exact YAML this run executes (null for runs created before snapshots: built-in by name).</summary>
+    public string? ProfileYaml { get; private set; }
+
+    /// <summary>Workspace profile it was started from; no foreign key (history survives deletion).</summary>
+    public Guid? ProfileId { get; private set; }
+
+    /// <summary>Template it was started from, when it came straight from one.</summary>
+    public string? SourceTemplate { get; private set; }
 
     /// <summary>No foreign key: history survives the server's deletion (name and host are snapshots).</summary>
     public Guid ServerId { get; private set; }

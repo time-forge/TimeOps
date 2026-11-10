@@ -1,3 +1,8 @@
+using TimeOps.Application.Abstractions;
+using TimeOps.IntegrationTests.FeatureTests.ProfileTest;
+using TimeOps.Contracts.Profiles;
+using TimeOps.Application.Features.Profiles;
+using TimeOps.Provisioning.Profiles;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,6 +14,7 @@ using TimeOps.Contracts.Servers;
 using TimeOps.Domains.Repositories;
 using TimeOps.IntegrationTests.FeatureTests.ServerTest;
 using TimeOps.IntegrationTests.Infrastructure;
+using TimeOps.Provisioning.Modules;
 using Xunit;
 using static TimeOps.IntegrationTests.FeatureTests.ServerTest.ServerRequests;
 
@@ -23,9 +29,16 @@ public sealed class RunTests(ServerApiFactory api) : IClassFixture<ServerApiFact
     private static string StartUrl(TestWorkspace ws, Guid serverId) => ws.Url($"/servers/{serverId}/runs");
     private static string RunUrl(TestWorkspace ws, Guid runId) => ws.Url($"{RunEndpoints.Group}/{runId}");
 
-    private static Task<HttpResponseMessage> StartAsync(TestWorkspace ws, Guid serverId, string profile,
+    private static readonly ProfileCatalog Templates = ProfileCatalog.LoadBuiltIns();
+
+    /// <summary>Starts a built-in template by name (its YAML, as the UI sends it).</summary>
+    private static Task<HttpResponseMessage> StartAsync(TestWorkspace ws, Guid serverId, string template,
         Dictionary<string, string>? inputs = null, bool checkMode = false) =>
-        ws.Client.PostAsJsonAsync(StartUrl(ws, serverId), new StartRunRequest(profile, inputs, checkMode), TestJson.Options, Ct);
+        StartYamlAsync(ws, serverId, Templates.FindYaml(template)!, inputs, checkMode, template: template);
+
+    private static Task<HttpResponseMessage> StartYamlAsync(TestWorkspace ws, Guid serverId, string yaml,
+        Dictionary<string, string>? inputs = null, bool checkMode = false, Guid? profileId = null, string? template = null) =>
+        ws.Client.PostAsJsonAsync(StartUrl(ws, serverId), new StartRunRequest(yaml, inputs, checkMode, profileId, template), TestJson.Options, Ct);
 
     private static async Task<RunDetailResponse> WaitForEndAsync(TestWorkspace ws, Guid runId)
     {
@@ -41,17 +54,6 @@ public sealed class RunTests(ServerApiFactory api) : IClassFixture<ServerApiFact
 
     private static async Task<List<RunLogLine>> LogsAsync(TestWorkspace ws, Guid runId, long afterSeq = 0) =>
         await ApiAssert.Success<List<RunLogLine>>(await ws.Client.GetAsync($"{RunUrl(ws, runId)}/logs?afterSeq={afterSeq}", Ct));
-
-    [Fact]
-    public async Task Profiles_ListsBuiltIns()
-    {
-        var client = await api.CreateSignedInClientAsync();
-
-        var profiles = await ApiAssert.Success<List<ProfileResponse>>(await client.GetAsync(ApiRoutes.Prefix + ProfileEndpoints.Group, Ct));
-
-        Assert.Contains(profiles, p => p.Name == "hello" && p.Steps.Count == 4);
-        Assert.Contains(profiles, p => p.Name == "k3s-server" && p.Inputs.Any(i => i.Name == "version" && i.Required));
-    }
 
     [Fact]
     public async Task Hello_Succeeds_WithStepsAndOrderedLogs()
@@ -101,9 +103,7 @@ public sealed class RunTests(ServerApiFactory api) : IClassFixture<ServerApiFact
         var ws = await TestWorkspace.CreateAsync(api);
         var host = NewHost();
         var server = await CreateAsync(ws, Create(host));
-        api.Ssh.ProfileRunner = (h, script) => h == host && script.Contains("/tmp/timeops-hello", StringComparison.Ordinal)
-            ? (1, "permission denied")
-            : (0, "fine");
+        api.Ssh.FailModulePhase(host, CopyModule.ModuleName, CopyModule.Phases.Apply);
 
         var started = await ApiAssert.Success<RunResponse>(await StartAsync(ws, server.Id, "hello"));
         var done = await WaitForEndAsync(ws, started.Id);
@@ -120,7 +120,8 @@ public sealed class RunTests(ServerApiFactory api) : IClassFixture<ServerApiFact
         var ws = await TestWorkspace.CreateAsync(api);
         var server = await CreateAsync(ws, Create(NewHost()));
 
-        await ApiAssert.Error(await StartAsync(ws, server.Id, "nope"), HttpStatusCode.NotFound, RunErrors.Codes.ProfileNotFound);
+        await ApiAssert.Error(await StartYamlAsync(ws, server.Id, Templates.FindYaml("hello")!, template: "nope"), HttpStatusCode.NotFound,
+            ProfileErrors.Codes.TemplateNotFound);
     }
 
     [Fact]
@@ -178,14 +179,16 @@ public sealed class RunTests(ServerApiFactory api) : IClassFixture<ServerApiFact
         var ws = await TestWorkspace.CreateAsync(api);
         var host = NewHost();
         var server = await CreateAsync(ws, Create(host));
-        api.Ssh.ProfileRunner = (h, script) => (h == host && script.Contains("test -f", StringComparison.Ordinal) ? 1 : 0, "x");
-
         var started = await ApiAssert.Success<RunResponse>(await StartAsync(ws, server.Id, "hello", checkMode: true));
         var done = await WaitForEndAsync(ws, started.Id);
 
         Assert.True(done.Run.CheckMode);
-        Assert.All(done.Steps, s => Assert.Equal("skipped", s.Status));
-        Assert.DoesNotContain(api.Ssh.Scripts, s => s.Host == host && s.Script.Contains("> /tmp/timeops-hello", StringComparison.Ordinal));
+        // The copy step would change (counted as changed, like Ansible check mode); the shell steps cannot be predicted.
+        Assert.Equal(["skipped", "changed", "skipped", "skipped"], done.Steps.Select(s => s.Status));
+        Assert.StartsWith("would change: create /tmp/timeops-hello", done.Steps[1].Message, StringComparison.Ordinal);
+        Assert.Equal(1, done.Run.CountChanged);
+        Assert.Equal(3, done.Run.CountSkipped);
+        Assert.DoesNotContain((host, CopyModule.ModuleName, CopyModule.Phases.Apply), api.Ssh.ModulePhases);
     }
 
     [Fact]
@@ -263,5 +266,99 @@ public sealed class RunTests(ServerApiFactory api) : IClassFixture<ServerApiFact
         var step = Assert.Single(detail.Steps);
         Assert.Equal("failed", step.Status);
         Assert.NotNull(step.FinishedAt);
+    }
+
+    [Fact]
+    public async Task Start_FromInlineYaml_StoresSnapshot_AndRunsIt()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var server = await CreateAsync(ws, Create(NewHost()));
+        var yaml = ProfileTests.Yaml("custom", "echo custom-step");
+
+        var started = await ApiAssert.Success<RunResponse>(await StartYamlAsync(ws, server.Id, yaml, new() { ["token"] = "t0k" }));
+        var done = await WaitForEndAsync(ws, started.Id);
+
+        Assert.Equal(RunStatus.Succeeded, done.Run.Status);
+        Assert.Equal("custom", done.Run.Profile);
+        Assert.Equal(yaml, done.ProfileYaml);
+        Assert.Contains(await LogsAsync(ws, started.Id), l => l.Text.Contains("echo custom-step", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Start_EditingProfileAfterQueue_DoesNotChangeTheRun()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var host = NewHost();
+        var server = await CreateAsync(ws, Create(host));
+        var profile = await ApiAssert.Success<WorkspaceProfileDetailResponse>(await ws.Client.PostAsJsonAsync(ws.Url(ProfileEndpoints.Group),
+            new CreateProfileRequest(ProfileTests.Yaml("mine", "echo original"), null), TestJson.Options, Ct));
+        var gate = new TaskCompletionSource();
+        api.Ssh.DuringNextRun(host, () => gate.Task);
+
+        var started = await ApiAssert.Success<RunResponse>(await StartYamlAsync(ws, server.Id, profile.Yaml, new() { ["token"] = "x" },
+            profileId: profile.Profile.Id));
+        await ApiAssert.Success<WorkspaceProfileDetailResponse>(await ws.Client.PutAsJsonAsync(ws.Url($"{ProfileEndpoints.Group}/{profile.Profile.Id}"),
+            new UpdateProfileRequest(ProfileTests.Yaml("mine", "echo edited")), TestJson.Options, Ct));
+        gate.SetResult();
+        var done = await WaitForEndAsync(ws, started.Id);
+
+        var lines = await LogsAsync(ws, started.Id);
+        Assert.Contains(lines, l => l.Text.Contains("echo original", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, l => l.Text.Contains("echo edited", StringComparison.Ordinal));
+        Assert.Contains("echo original", done.ProfileYaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Start_InvalidYaml_IsAFieldError()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var server = await CreateAsync(ws, Create(NewHost()));
+
+        await ApiAssert.Error(await StartYamlAsync(ws, server.Id, "kind: nope"), HttpStatusCode.BadRequest, ProfileErrors.Codes.Invalid);
+    }
+
+    [Fact]
+    public async Task Start_ProfileIdOfAnotherWorkspace_IsNotFound()
+    {
+        var owner = await TestWorkspace.CreateAsync(api);
+        var other = await TestWorkspace.CreateAsync(api);
+        var profile = await ApiAssert.Success<WorkspaceProfileDetailResponse>(await owner.Client.PostAsJsonAsync(owner.Url(ProfileEndpoints.Group),
+            new CreateProfileRequest(ProfileTests.Yaml("theirs"), null), TestJson.Options, Ct));
+        var server = await CreateAsync(other, Create(NewHost()));
+
+        await ApiAssert.Error(await StartYamlAsync(other, server.Id, profile.Yaml, new() { ["token"] = "x" }, profileId: profile.Profile.Id),
+            HttpStatusCode.NotFound, ProfileErrors.Codes.NotFound);
+    }
+
+    [Fact]
+    public async Task OldRunWithoutSnapshot_RunsFromTheBuiltInCatalog()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var created = await CreateAsync(ws, Create(NewHost()));
+        Guid runId;
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            var server = (await scope.ServiceProvider.GetRequiredService<IServerRepository>().FindAsync(ws.Id, created.Id, Ct))!;
+            var hello = Templates.Find("hello")!;
+            var run = new TimeOps.Domains.Entities.ProvisionRun(ws.Id, server, hello.Name, hello.ContentHash, false, "{}", hello.Steps.Count, "test", DateTime.UtcNow);
+            Assert.True(await scope.ServiceProvider.GetRequiredService<IRunRepository>().TryAddAsync(run, Ct));
+            runId = run.Id;
+        }
+        api.Services.GetRequiredService<IRunQueue>().Enqueue(runId);
+
+        var done = await WaitForEndAsync(ws, runId);
+
+        Assert.Equal(RunStatus.Succeeded, done.Run.Status);
+        Assert.Null(done.ProfileYaml);
+    }
+
+    [Fact]
+    public async Task Start_NameLongerThan100_IsAFieldErrorNot500()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var server = await CreateAsync(ws, Create(NewHost()));
+
+        await ApiAssert.Error(await StartYamlAsync(ws, server.Id, ProfileTests.Yaml(new string('n', 101)), new() { ["token"] = "x" }),
+            HttpStatusCode.BadRequest, ProfileErrors.Codes.Invalid);
     }
 }

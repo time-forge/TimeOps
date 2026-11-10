@@ -95,6 +95,20 @@ Settings
 Shell and port forwarding need the Api to proxy Kubernetes exec/port-forward: safe in desktop (local) mode; server
 mode needs authorization first.
 
+## Running a profile (plan first)
+
+- **Run profile** (server detail) opens a **Sheet** (no separate Profiles page): left, a search box with "My profiles"
+  (workspace) and "Templates"; right, a CodeMirror YAML editor (validated by the Api as you type; a syntax error's line
+  is marked), the inputs form from the validated YAML, and the note "Do not put secrets in YAML — use a sensitive
+  input". Buttons: **Plan** (primary), **Apply now**, **Add to workspace**, and for a workspace profile **Save** /
+  **Delete** (type-to-confirm). Plan/Apply run the YAML shown, saved or not.
+- A run page shows **View YAML** (the run's snapshot, read-only).
+- A plan run's page lists each step with what would change (`would change: install: ufw`). Icons and counts read
+  **would change** (yellow, `changed`) and **would run** (blue, `skipped`: cannot be predicted) instead of
+  changed/skipped. A note that a plan is not a
+  guarantee, and **Apply this plan**: it starts an apply with the same profile and inputs, or reopens the dialog
+  prefilled when the plan had sensitive inputs (they are never stored, so they are asked again).
+
 ## Server terminal
 
 - Opened from the **Terminal** item of a row's actions menu on `/servers` and the **Terminal** button in the server

@@ -1,3 +1,5 @@
+using TimeOps.Provisioning.Modules;
+
 namespace TimeOps.Provisioning.Profiles;
 
 public static class ProfileInputTypes
@@ -20,7 +22,16 @@ public sealed record ProfileStep(
     string? Output,
     bool Sensitive,
     bool VerifyConnectivity,
-    int? TimeoutSeconds);
+    int? TimeoutSeconds,
+    ModuleCall? Module = null,
+    bool ChangedWhenFalse = false,
+    int Retries = 0,
+    int DelaySeconds = ProfileStep.DefaultDelaySeconds)
+{
+    public const int DefaultDelaySeconds = 5;
+    public const int MaxRetries = 100;
+    public const int MaxDelaySeconds = 300;
+}
 
 /// <summary>Where a profile may run; empty lists mean "any".</summary>
 public sealed record ProfileSupports(IReadOnlyList<string> Os, IReadOnlyList<string> Arch)
@@ -40,7 +51,11 @@ public sealed record Profile(
     string ContentHash);
 
 /// <summary>A profile file is invalid; the message names the source and the path inside it.</summary>
-public sealed class ProfileFormatException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class ProfileFormatException(string message, Exception? inner = null, int? line = null) : Exception(message, inner)
+{
+    /// <summary>1-based line of a YAML syntax error, when known (an editor can mark it).</summary>
+    public int? Line { get; } = line;
+}
 
 /// <summary>Run inputs do not match the profile; <see cref="Errors"/> maps input name → message.</summary>
 public sealed class ProfileInputException(IReadOnlyDictionary<string, string> errors)

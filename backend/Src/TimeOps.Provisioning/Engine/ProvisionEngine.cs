@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using TimeOps.Provisioning.Modules;
 using TimeOps.Provisioning.Profiles;
 using TimeOps.Provisioning.Ssh;
 
@@ -18,7 +19,8 @@ public sealed record StepResult(StepStatus Status, string? Message, TimeSpan Dur
 
 public sealed record ProvisionResult(bool Succeeded, IReadOnlyList<StepResult> Steps);
 
-/// <param name="CheckMode">Plan: only `check` commands run; nothing is changed.</param>
+/// <param name="CheckMode">Plan: only `check` commands run; nothing is changed. A step that would change reports
+/// <see cref="StepStatus.Changed"/>; one whose outcome cannot be predicted reports <see cref="StepStatus.Skipped"/>.</param>
 /// <param name="IsRoot">The SSH user is root: `become` needs no sudo.</param>
 /// <param name="SshPort">Exported as <c>TIMEOPS_SSH_PORT</c> (e.g. keep it open in a firewall).</param>
 public sealed record ProvisionOptions(bool CheckMode, bool IsRoot, TimeSpan DefaultStepTimeout, int SshPort = 22);
@@ -53,6 +55,10 @@ public static class ProvisionEngine
     private const string RunnerFormat =
         "sh -c 'umask 077; f=$(mktemp) || exit 125; cat > \"$f\"; {0} \"$f\" < /dev/null; rc=$?; rm -f \"$f\"; exit $rc'";
     private const string WouldChange = "would change (plan)";
+    private const string WouldChangeFormat = "would change: {0}";
+    private const string RetryingFormat = "retrying ({0}/{1}) in {2}s: {3}";
+    /// <summary>First line of every module script (lets tests and logs tell module phases apart).</summary>
+    public const string ModuleMarkerFormat = "# timeops-module: {0} {1}";
     private const string WouldRun = "would run (plan)";
     private const string StillFailing = "`check` still fails after `run`";
     private const string SensitiveLine = "**** (sensitive output hidden)";
@@ -81,6 +87,14 @@ public static class ProvisionEngine
             await reporter.StepStartedAsync(index, step, ct);
             var watch = Stopwatch.StartNew();
             var (status, message) = await RunStepAsync(shell, reconnect, step, index, env, masker, options, reporter, ct);
+            // Ansible `retries`/`delay` (until: result is succeeded): apply only, never in plan.
+            for (var attempt = 1; status == StepStatus.Failed && !options.CheckMode && attempt <= step.Retries; attempt++)
+            {
+                reporter.Line(index, masker.Mask(string.Format(CultureInfo.InvariantCulture, RetryingFormat, attempt, step.Retries,
+                    step.DelaySeconds, message)), false);
+                await Task.Delay(TimeSpan.FromSeconds(step.DelaySeconds), ct);
+                (status, message) = await RunStepAsync(shell, reconnect, step, index, env, masker, options, reporter, ct);
+            }
             var result = new StepResult(status, message is null ? null : masker.Mask(message), watch.Elapsed);
             results.Add(result);
             await reporter.StepFinishedAsync(index, step, result, ct);
@@ -99,6 +113,9 @@ public static class ProvisionEngine
 
         try
         {
+            if (step.Module is { } call)
+                return await RunModuleAsync(shell, reconnect, step, call, become, index, env, masker, options, reporter, timeout, ct);
+
             if (step.Check is { } check)
             {
                 var checkRun = await ExecuteAsync(shell, check, become, step.Sensitive, env, index, masker, reporter, timeout, ct);
@@ -107,7 +124,8 @@ public static class ProvisionEngine
                     if (step.Run is null) Capture(step, checkRun.StdOut, env, masker);
                     return (StepStatus.Ok, null);
                 }
-                if (options.CheckMode) return (StepStatus.Skipped, WouldChange);
+                // Ansible check mode: a step that would change reports `changed` (unless `changedWhen: false`).
+                if (options.CheckMode) return step.ChangedWhenFalse ? (StepStatus.Ok, null) : (StepStatus.Changed, WouldChange);
             }
             else if (options.CheckMode)
             {
@@ -125,23 +143,68 @@ public static class ProvisionEngine
                 if (again.Exit != 0) return (StepStatus.Failed, StillFailing);
             }
 
-            if (step.VerifyConnectivity && reconnect is not null)
-            {
-                try
-                {
-                    await using var probe = await reconnect(ct);
-                }
-                catch (SshConnectException error)
-                {
-                    return (StepStatus.Failed, string.Format(CultureInfo.InvariantCulture, ConnectivityLost, error.Message));
-                }
-            }
+            if (await VerifyConnectivityAsync(step, reconnect, ct) is { } lost) return (StepStatus.Failed, lost);
 
-            return (StepStatus.Changed, null);
+            return (step.ChangedWhenFalse ? StepStatus.Ok : StepStatus.Changed, null);
         }
         catch (SshConnectException error)
         {
             return (StepStatus.Failed, error.Message);
+        }
+        catch (ModuleFailedException error)
+        {
+            return (StepStatus.Failed, error.Message);
+        }
+    }
+
+    private static async Task<(StepStatus, string?)> RunModuleAsync(IRemoteShell shell, Func<CancellationToken, Task<IRemoteShell>>? reconnect,
+        ProfileStep step, ModuleCall call, bool become, int index, Dictionary<string, string> env, Masker masker, ProvisionOptions options,
+        IProvisionReporter reporter, TimeSpan timeout, CancellationToken ct)
+    {
+        var moduleShell = new ModuleShell(shell, call.Module.Name, become, step.Sensitive, env, index, masker, reporter, timeout);
+        var result = await call.Module.ExecuteAsync(call.Args, text => ValueExpander.Expand(text, env), moduleShell, options.CheckMode, ct);
+        var diff = result.Diff is null ? null : masker.Mask(result.Diff);
+
+        if (options.CheckMode)
+        {
+            if (result.WouldRun) return (StepStatus.Skipped, WouldRun);
+            if (!result.Changed || step.ChangedWhenFalse) return (StepStatus.Ok, null);
+            return (StepStatus.Changed, diff is null ? WouldChange : string.Format(CultureInfo.InvariantCulture, WouldChangeFormat, diff));
+        }
+
+        if (result.Output is { } output) Capture(step, output, env, masker);
+        if (!result.Changed || step.ChangedWhenFalse) return (StepStatus.Ok, null);
+        if (await VerifyConnectivityAsync(step, reconnect, ct) is { } lost) return (StepStatus.Failed, lost);
+        return (StepStatus.Changed, diff);
+    }
+
+    /// <summary>Null when the step does not ask for it or a new SSH connection works.</summary>
+    private static async Task<string?> VerifyConnectivityAsync(ProfileStep step, Func<CancellationToken, Task<IRemoteShell>>? reconnect,
+        CancellationToken ct)
+    {
+        if (!step.VerifyConnectivity || reconnect is null) return null;
+        try
+        {
+            await using var probe = await reconnect(ct);
+            return null;
+        }
+        catch (SshConnectException error)
+        {
+            return string.Format(CultureInfo.InvariantCulture, ConnectivityLost, error.Message);
+        }
+    }
+
+    /// <summary>Runs module scripts like shell steps (same become, timeout, masking and log), marker line first.</summary>
+    private sealed class ModuleShell(IRemoteShell shell, string module, bool become, bool sensitive, Dictionary<string, string> env, int index,
+        Masker masker, IProvisionReporter reporter, TimeSpan timeout) : IModuleShell
+    {
+        public async Task<(int Exit, string StdOut)> RunAsync(string phase, string script, IReadOnlyDictionary<string, string> moduleEnv,
+            CancellationToken ct)
+        {
+            var merged = new Dictionary<string, string>(env, StringComparer.Ordinal);
+            foreach (var (name, value) in moduleEnv) merged[name] = value;
+            var command = string.Format(CultureInfo.InvariantCulture, ModuleMarkerFormat, module, phase) + "\n" + script;
+            return await ExecuteAsync(shell, command, become, sensitive, merged, index, masker, reporter, timeout, ct);
         }
     }
 

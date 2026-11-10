@@ -536,6 +536,32 @@ The model supports N nodes from the start; phase 1 only accepts one `server` nod
 
 ---
 
+### 5.9 User-written profiles and modules
+
+Part A (modules in the engine) is **done** (2026-11-10): `shell`, `package`, `copy`, `ufw`; step keys `changedWhen`,
+`retries`, `delaySeconds`; built-in profiles rewritten; the UI starts runs with Plan and applies a finished plan.
+Reference: `docs/provisioning.md`. Part B is **done** too: templates API (list + detail), workspace profiles in the
+database (Add from a template, edit YAML in a Sheet with CodeMirror, save/delete), runs started from YAML with a stored
+snapshot (`docs/api/profiles.md`). Still open: permissions for editing/running profiles (RBAC), a cloud template
+catalog, import from Git, version history of a profile.
+
+Decided 2026-11-10: users will write their own profiles. The format stays **TimeOps's own** (`kind: Profile`; it does
+not read Ansible YAML), but **modules follow Ansible's names and parameters** (`package`, `service`, `file`/`copy`,
+`user`, `lineinfile`, `ufw`, …), so porting an Ansible role is mostly copying its tasks and renaming a few keys.
+
+- A step is either a **module** (idempotency built in: no `check`) or **shell** (`check` + `run`, as today); one
+  profile mixes both. The profile author chooses per step; the person running it only gives inputs.
+- A shell step without `check` runs every time and reports `changed`: validation warns (does not block), like
+  `ansible-lint` on `command` without `changed_when`.
+- Modules are engine code in `TimeOps.Provisioning` (one class per module, still agentless: shell commands under the
+  hood), never C# per profile. Order: `file`/`upload` (config files) → `package` (apt) → `service` (systemd) → the rest
+  when profiles need them. Until then, a small embedded shell helper library may shorten shell checks.
+- Also needed: storing user profiles per workspace (versioned, or from Git), permissions for writing/running them (a
+  profile runs shell as root), a YAML editor with strict validation and lint in the UI.
+- Mapping and format: `docs/provisioning.md`.
+
+---
+
 ## 6. Environment setup
 
 ### 6.1 Docker-only server (Ubuntu)

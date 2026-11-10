@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using YamlDotNet.Core;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
+using TimeOps.Provisioning.Modules;
 
 namespace TimeOps.Provisioning.Profiles;
 
@@ -14,6 +15,9 @@ public static partial class ProfileParser
     public const string ApiVersion = "timeops/v1";
     public const string Kind = "Profile";
     public const int MaxTimeoutSeconds = 3600;
+    /// <summary>Same limits as the stored columns (workspace profiles, runs): a longer name is a profile error, not a crash.</summary>
+    public const int MaxNameLength = 100;
+    public const int MaxDescriptionLength = 500;
 
     [GeneratedRegex("^[a-z][a-z0-9_]*$")]
     private static partial Regex IdentifierRegex();
@@ -35,13 +39,17 @@ public static partial class ProfileParser
         }
         catch (YamlException error)
         {
-            throw new ProfileFormatException($"{source} (line {error.Start.Line}, column {error.Start.Column}): {Inner(error).Message}", error);
+            throw new ProfileFormatException($"{source} (line {error.Start.Line}, column {error.Start.Column}): {Inner(error).Message}", error,
+                (int)error.Start.Line);
         }
 
         if (doc.ApiVersion != ApiVersion) throw Error(source, "apiVersion", $"must be '{ApiVersion}'");
         if (doc.Kind != Kind) throw Error(source, "kind", $"must be '{Kind}'");
         var name = doc.Metadata?.Name;
         if (string.IsNullOrWhiteSpace(name)) throw Error(source, "metadata.name", "is required");
+        if (name.Length > MaxNameLength) throw Error(source, "metadata.name", $"must be at most {MaxNameLength} characters");
+        if (doc.Metadata!.Description?.Length > MaxDescriptionLength)
+            throw Error(source, "metadata.description", $"must be at most {MaxDescriptionLength} characters");
         var spec = doc.Spec ?? throw Error(source, "spec", "is required");
 
         var inputs = new List<ProfileInput>();
@@ -51,6 +59,9 @@ public static partial class ProfileParser
             if (!IdentifierRegex().IsMatch(inputName)) throw Error(source, path, "must be lowercase letters, digits and '_'");
             var type = input?.Type ?? ProfileInputTypes.String;
             if (!ProfileInputTypes.All.Contains(type)) throw Error(source, $"{path}.type", $"'{type}' is not one of string, int, bool");
+            // Profiles are code and hold no secrets: a sensitive value is always entered at run time.
+            if (input?.Sensitive == true && input.Default is not null)
+                throw Error(source, $"{path}.default", "is not allowed on a sensitive input (enter it when running)");
             if (input?.Default is { } value && ProfileInputs.TypeError(type, value) is { } problem)
                 throw Error(source, $"{path}.default", problem);
             inputs.Add(new ProfileInput(inputName, type, input?.Required ?? false, input?.Default, input?.Sensitive ?? false, input?.Description));
@@ -62,8 +73,14 @@ public static partial class ProfileParser
         {
             var path = $"spec.steps[{index}]";
             if (string.IsNullOrWhiteSpace(step.Name)) throw Error(source, $"{path}.name", "is required");
-            if (string.IsNullOrWhiteSpace(step.Run) && string.IsNullOrWhiteSpace(step.Check))
-                throw Error(source, path, "needs `run` or `check`");
+            var hasShell = !string.IsNullOrWhiteSpace(step.Run) || !string.IsNullOrWhiteSpace(step.Check);
+            if (step.Module is not null && hasShell) throw Error(source, path, "cannot combine module with check/run");
+            if (step.Module is null && !hasShell) throw Error(source, path, "needs `run`, `check` or `module`");
+            var module = step.Module is null ? null : ParseModule(step.Module, source, $"{path}.module");
+            if (step.Retries is < 0 or > ProfileStep.MaxRetries)
+                throw Error(source, $"{path}.retries", $"must be between 0 and {ProfileStep.MaxRetries}");
+            if (step.DelaySeconds is < 1 or > ProfileStep.MaxDelaySeconds)
+                throw Error(source, $"{path}.delaySeconds", $"must be between 1 and {ProfileStep.MaxDelaySeconds}");
             var key = string.IsNullOrWhiteSpace(step.Key) ? Slug(step.Name) : step.Key;
             if (!keys.Add(key)) throw Error(source, $"{path}.key", $"duplicate step key '{key}'");
             if (step.Output is { } output && !IdentifierRegex().IsMatch(output))
@@ -71,13 +88,23 @@ public static partial class ProfileParser
             if (step.TimeoutSeconds is < 1 or > MaxTimeoutSeconds)
                 throw Error(source, $"{path}.timeoutSeconds", $"must be between 1 and {MaxTimeoutSeconds}");
             steps.Add(new ProfileStep(key, step.Name, Blank(step.Check), Blank(step.Run), step.Become, step.Output, step.Sensitive,
-                step.VerifyConnectivity, step.TimeoutSeconds));
+                step.VerifyConnectivity, step.TimeoutSeconds, module, step.ChangedWhen == false, step.Retries ?? 0,
+                step.DelaySeconds ?? ProfileStep.DefaultDelaySeconds));
         }
         if (steps.Count == 0) throw Error(source, "spec.steps", "needs at least one step");
 
         return new Profile(name, doc.Metadata!.Description ?? "",
             new ProfileSupports(spec.Supports?.Os ?? [], spec.Supports?.Arch ?? []), inputs, steps,
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(yaml))).ToLower(CultureInfo.InvariantCulture)[..16]);
+    }
+
+    /// <summary>Exactly one module per step; its arguments are parsed strictly by the module itself.</summary>
+    private static ModuleCall ParseModule(Dictionary<string, Dictionary<string, object?>?> doc, string source, string path)
+    {
+        if (doc.Count != 1) throw Error(source, path, "must name exactly one module");
+        var (name, args) = doc.Single();
+        var module = ModuleCatalog.Find(name) ?? throw Error(source, path, $"'{name}' is not a module");
+        return new ModuleCall(module, module.ParseArgs(new ModuleArgs(args ?? [], source, $"{path}.{name}")));
     }
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -137,5 +164,9 @@ public static partial class ProfileParser
         public bool Sensitive { get; set; }
         public bool VerifyConnectivity { get; set; }
         public int? TimeoutSeconds { get; set; }
+        public Dictionary<string, Dictionary<string, object?>?>? Module { get; set; }
+        public bool? ChangedWhen { get; set; }
+        public int? Retries { get; set; }
+        public int? DelaySeconds { get; set; }
     }
 }

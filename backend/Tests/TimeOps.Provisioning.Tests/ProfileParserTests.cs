@@ -104,4 +104,34 @@ public sealed class ProfileParserTests
     [InlineData("debian", "arm64", false)]
     public void Supports_ChecksOsAndArch(string os, string arch, bool expected) =>
         Assert.Equal(expected, ProfileParser.Parse(Valid, Source).Supports.Allows(os, arch));
+
+    [Fact]
+    public void SyntaxError_CarriesLine()
+    {
+        const string yaml = "apiVersion: timeops/v1\nkind: Profile\nmetadata: { name: t }\nspec:\n  steps:\n   - name: a\n  run: x\n";
+
+        var error = Assert.Throws<ProfileFormatException>(() => ProfileParser.Parse(yaml, "t.yaml"));
+
+        Assert.NotNull(error.Line);
+        Assert.InRange(error.Line!.Value, 5, 7);
+    }
+
+    [Fact]
+    public void SensitiveInputWithDefault_IsRejected()
+    {
+        const string yaml = "apiVersion: timeops/v1\nkind: Profile\nmetadata: { name: t }\nspec:\n  inputs:\n    token: { sensitive: true, default: abc }\n  steps:\n    - { name: a, run: x }\n";
+
+        var error = Assert.Throws<ProfileFormatException>(() => ProfileParser.Parse(yaml, "t.yaml"));
+
+        Assert.Contains("spec.inputs.token.default", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Catalog_FindYaml_ReturnsTheEmbeddedFile()
+    {
+        var catalog = ProfileCatalog.LoadBuiltIns();
+
+        Assert.Contains("kind: Profile", catalog.FindYaml("hello"), StringComparison.Ordinal);
+        Assert.Null(catalog.FindYaml("nope"));
+    }
 }

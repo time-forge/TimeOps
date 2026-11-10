@@ -35,6 +35,9 @@ export function useRunLog(workspaceId: string | undefined, runId: string, live: 
     let disposed = false
 
     const merge = (incoming: RunLogLine[]) => {
+      // A disposed effect must not touch the shared store: it could not render the lines, and the next effect
+      // (same run) would then see them as already known and never render them either.
+      if (disposed) return
       let added = false
       for (const line of incoming) {
         if (!bySeq.has(line.seq)) {
@@ -42,7 +45,7 @@ export function useRunLog(workspaceId: string | undefined, runId: string, live: 
           added = true
         }
       }
-      if (!added || disposed) return
+      if (!added) return
       const lines = [...bySeq.values()].sort((a, b) => a.seq - b.seq)
       setState({ runId, lines })
     }

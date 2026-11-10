@@ -3,7 +3,7 @@
 Schema of the TimeOps database, shared by every host (CLI, desktop, Api) and both providers (SQLite, Postgres).
 Update this file with every new table, column or index. Conventions: `.claude/rules/database.md`.
 
-Scope of this version: **workspaces, credentials, servers**, **provisioning** (clusters, runs, logs) and **users /
+Scope of this version: **workspaces, credentials, servers**, **provisioning** (clusters, runs, logs, workspace profiles) and **users /
 roles** (ASP.NET Core Identity).
 
 ## Decisions
@@ -38,6 +38,7 @@ erDiagram
     workspaces ||--o{ servers : owns
     workspaces ||--o{ clusters : owns
     workspaces ||--o{ provision_runs : owns
+    workspaces ||--o{ provision_profiles : owns
     credentials ||--o{ servers : authenticates
     servers ||--o{ server_metric_samples : "metrics history"
     clusters ||--o{ cluster_nodes : has
@@ -169,6 +170,19 @@ erDiagram
         bigint log_bytes
         bool log_truncated
         bigint last_seq
+        string profile_yaml "nullable; YAML snapshot"
+        uuid profile_id "nullable, no FK"
+        string source_template "nullable"
+    }
+
+    provision_profiles {
+        uuid id PK
+        uuid workspace_id FK
+        string name "UK per workspace"
+        string description
+        string yaml
+        string content_hash
+        string source_template "nullable"
     }
 
     provision_run_servers {
@@ -418,7 +432,26 @@ One execution of a playbook (Ansible: one `ansible-playbook` run).
 | `log_bytes` | bigint | no | Stored log size |
 | `log_truncated` | bool | no | Set when the per-run log cap (`Provisioning:MaxLogBytes`, default 20 MiB) is reached |
 | `last_seq` | bigint | no | Last log line sequence stored in `provision_run_logs` (0 = none); live viewers continue after it |
+| `profile_yaml` | string(64000) | yes | The exact YAML the run executes (snapshot taken at start); null for runs created before snapshots (run from the built-in catalog by `profile`) |
+| `profile_id` | uuid | yes | Workspace profile it was started from; no FK (history survives deletion) |
+| `source_template` | string(100) | yes | Template it was started from |
 | `created_by`, `created_at`, `updated_by`, `updated_at` | | | Audit columns (`AuditedEntity`) |
+
+### `provision_profiles`
+
+A workspace's own profile (YAML), usually added from a template; managed by the user, never updated from the template.
+YAML holds no secrets (a `default` on a sensitive input is rejected).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
+| `name` | string(100) | no | `metadata.name` of the YAML; unique per workspace |
+| `description` | string(500) | no | `metadata.description` |
+| `yaml` | string(64000) | no | Valid when saved (strict parser) |
+| `content_hash` | string(32) | no | Hash of the YAML (as on runs) |
+| `source_template` | string(100) | yes | Template it was added from |
+| `created_by`, `created_at`, `updated_by`, `updated_at` | | | Audit columns |
 
 ### `provision_run_servers`
 
@@ -540,6 +573,8 @@ needed; global roles stay as they are.
 | `cluster_nodes` | unique `(workspace_id, server_id)` | A server is in at most one cluster |
 | `cluster_nodes` | `(workspace_id, cluster_id)` | Nodes of a cluster |
 | `provision_runs` | `(workspace_id, queued_at)` (now) | Runs page, newest first |
+| `provision_profiles` | unique `(workspace_id, name)` | Name uniqueness; profile list ordered by name; FK index |
+| `provision_profiles` | unique `(workspace_id, id)` (alternate key) | Composite FK target (future children) |
 | `provision_runs` | `(workspace_id, cluster_id, queued_at)` (planned) | A cluster's run history |
 | `provision_runs` | unique `(cluster_id)` **where** `status IN ('queued','running')` (planned) | One active run per cluster (partial index, SQLite and Postgres) |
 | `provision_runs` | unique `(server_id)` **where** `status IN ('queued','running')` (now, `ux_provision_runs_active_server`) | One active run per server; `TryAddAsync` maps its violation to a conflict. Gets `cluster_id IS NULL AND` in the filter when cluster runs are added |

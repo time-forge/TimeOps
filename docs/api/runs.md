@@ -1,6 +1,6 @@
 # Runs API
 
-Provisioning runs apply a built-in YAML **profile** to one server over SSH. Design:
+Provisioning runs apply a YAML **profile** (a template, a workspace profile or edited YAML; `docs/api/profiles.md`) to one server over SSH. Design:
 `docs/superpowers/specs/2026-11-09-provisioning-runs-design.md`. Profiles: `backend/Src/TimeOps.Provisioning/Data/Profiles/`.
 Every route needs a session; enums are snake_case strings.
 
@@ -8,14 +8,18 @@ Every route needs a session; enums are snake_case strings.
 
 | Method | Route | Body → success | Errors |
 |---|---|---|---|
-| GET | `/api/v1/profiles` | `ProfileResponse[]` (name, description, supportedOs/Arch, inputs, step names) | |
-| POST | `/api/v1/workspaces/{ws}/servers/{serverId}/runs` | `StartRunRequest { profile, inputs, checkMode }` → `RunResponse` (queued) | 400 `RUN_INPUT_INVALID` (`details["inputs.<name>"]`), 400 `RUN_UNSUPPORTED_SERVER`, 404 `SERVER_NOT_FOUND`, 404 `RUN_PROFILE_NOT_FOUND`, 409 `RUN_SERVER_BUSY` |
+| POST | `/api/v1/workspaces/{ws}/servers/{serverId}/runs` | `StartRunRequest { yaml, inputs, checkMode, profileId?, template? }` → `RunResponse` (queued). `yaml` is what runs (≤ 64000 chars); `profileId`/`template` only record its origin | 400 `VALIDATION_FAILED`, 400 `PROFILE_INVALID` (`details["yaml"]`), 400 `RUN_INPUT_INVALID` (`details["inputs.<name>"]`), 400 `RUN_UNSUPPORTED_SERVER`, 404 `SERVER_NOT_FOUND`, 404 `PROFILE_NOT_FOUND` (profileId of another workspace), 404 `PROFILE_TEMPLATE_NOT_FOUND`, 409 `RUN_SERVER_BUSY` |
 | GET | `/api/v1/workspaces/{ws}/runs` | latest 100 `RunResponse`, newest first | 404 `WORKSPACE_NOT_FOUND` |
-| GET | `/api/v1/workspaces/{ws}/runs/{runId}` | `RunDetailResponse { run, steps }` | 404 `RUN_NOT_FOUND` |
+| GET | `/api/v1/workspaces/{ws}/runs/{runId}` | `RunDetailResponse { run, steps, profileYaml }` (`profileYaml`: the exact YAML run; null for runs created before snapshots) | 404 `RUN_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/runs/{runId}/logs?afterSeq=` | stored `RunLogLine { seq, stepId, text }[]` after `afterSeq` | 404 `RUN_NOT_FOUND` |
 | POST | `/api/v1/workspaces/{ws}/runs/{runId}/cancel` | `RunResponse` (queued → cancelled at once; running → the **current command is stopped** and the run ends `cancelled`, its step `failed` "Cancelled by a user") | 404 `RUN_NOT_FOUND`, 409 `RUN_NOT_CANCELLABLE` |
 
-- `checkMode: true` = **plan**: only `check` commands run; steps that would change are `skipped` with "would change (plan)".
+- `checkMode: true` = **plan**: only reads run (shell `check`, module read phases); steps that would change are
+  `changed` (as in Ansible check mode; `ok` with `changedWhen: false`) with `would change: <diff>` for modules (e.g. `would change: install: ufw`, `would change: create
+  /tmp/timeops-hello`) or "would change (plan)" for shell steps; steps that cannot be predicted are `skipped` with "would run (plan)".
+  So a plan's `countChanged` is "would change" and `countSkipped` is "would run"; the UI labels them that way.
+  On apply, a changed module step's `message` is its diff. A step with `changedWhen: false` reports `ok`.
+- A step with `retries` logs `retrying (n/N) in Ns: <reason>` between attempts (apply only).
 - `status`: `queued` → `running` → `succeeded` | `failed` | `cancelled` | `interrupted` (TimeOps stopped or its process died
   mid-run; never re-run automatically).
 - Step `status`: `running` | `ok` (already in the desired state) | `changed` | `failed` | `skipped`.

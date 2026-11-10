@@ -1,3 +1,4 @@
+using TimeOps.Application.Features.Profiles;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -77,7 +78,8 @@ public sealed class RunExecutionService(
     {
         var server = await servers.FindAsync(run.WorkspaceId, run.ServerId, ct);
         if (server is null) return (RunStatus.Failed, ServerGone);
-        var profile = catalog.Find(run.Profile);
+        // The run's own snapshot; runs created before snapshots fall back to the built-in profile by name.
+        var profile = run.ProfileYaml is { } yaml ? ProfileParser.Parse(yaml, ProfileYaml.Source) : catalog.Find(run.Profile);
         if (profile is null) return (RunStatus.Failed, ProfileGone);
         var inputs = vaulted ?? JsonSerializer.Deserialize<Dictionary<string, string>>(run.InputsJson) ?? [];
         if (profile.Inputs.Any(i => i.Sensitive && inputs.TryGetValue(i.Name, out var v) && v == Masked)) return (RunStatus.Failed, SecretsLost);

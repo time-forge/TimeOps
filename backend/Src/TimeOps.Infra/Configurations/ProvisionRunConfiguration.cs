@@ -26,6 +26,8 @@ public sealed class ProvisionRunConfiguration : IEntityTypeConfiguration<Provisi
         builder.Property(r => r.TriggeredBy).HasMaxLength(ProvisionRun.TriggeredByMaxLength);
         builder.Property(r => r.OwnerId).HasMaxLength(ProvisionRun.OwnerIdMaxLength);
         builder.Property(r => r.ErrorMessage).HasMaxLength(ProvisionRun.ErrorMessageMaxLength);
+        builder.Property(r => r.ProfileYaml).HasMaxLength(ProvisionRun.ProfileYamlMaxLength);
+        builder.Property(r => r.SourceTemplate).HasMaxLength(ProvisionRun.SourceTemplateMaxLength);
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(r => r.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
 

@@ -66,21 +66,3 @@ public sealed class RunEndpoints : IEndpoint
             .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
     }
 }
-
-/// <summary>Built-in profiles (not workspace-scoped: they ship with TimeOps).</summary>
-public sealed class ProfileEndpoints : IEndpoint
-{
-    public const string Group = "/profiles";
-    public const string Tag = "Profiles";
-
-    public static class Operations
-    {
-        public const string List = "GetProfiles";
-    }
-
-    public void Map(RouteGroupBuilder group) =>
-        group.MapGroup(Group).WithTags(Tag)
-            .MapGet("/", (HttpContext http, IProfileService service) => ApiResults.Ok(http, service.List()))
-            .WithName(Operations.List)
-            .Produces<ApiResponse<IReadOnlyList<ProfileResponse>>>();
-}

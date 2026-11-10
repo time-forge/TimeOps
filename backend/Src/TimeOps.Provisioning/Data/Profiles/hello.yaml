@@ -1,4 +1,4 @@
-# Harmless diagnostic: proves the engine end to end (check → run → re-check, inputs, outputs).
+# Harmless diagnostic: proves the engine end to end (modules, inputs, outputs). Changes only /tmp/timeops-hello.
 apiVersion: timeops/v1
 kind: Profile
 metadata:
@@ -12,12 +12,18 @@ spec:
       description: Text written to /tmp/timeops-hello
   steps:
     - name: Show who and where
-      run: echo "user=$(id -un) host=$(hostname) kernel=$(uname -r)"
+      module:
+        shell: { cmd: 'echo "user=$(id -un) host=$(hostname) kernel=$(uname -r)"' }
+      changedWhen: false
     - name: Write marker file
-      check: test -f /tmp/timeops-hello && grep -qxF -- "$TIMEOPS_INPUT_MESSAGE" /tmp/timeops-hello
-      run: printf '%s\n' "$TIMEOPS_INPUT_MESSAGE" > /tmp/timeops-hello
+      module:
+        copy: { content: "$TIMEOPS_INPUT_MESSAGE\n", dest: /tmp/timeops-hello, mode: "0644" }
     - name: Read uptime
-      run: cut -d' ' -f1 /proc/uptime
+      module:
+        shell: { cmd: "cut -d' ' -f1 /proc/uptime" }
+      changedWhen: false
       output: uptime_seconds
     - name: Report
-      run: echo "marker written; uptime ${TIMEOPS_OUTPUT_UPTIME_SECONDS}s"
+      module:
+        shell: { cmd: 'echo "marker written; uptime ${TIMEOPS_OUTPUT_UPTIME_SECONDS}s"' }
+      changedWhen: false

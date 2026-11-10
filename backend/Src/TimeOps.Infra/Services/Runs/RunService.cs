@@ -1,3 +1,4 @@
+using TimeOps.Application.Features.Profiles;
 using System.Text.Json;
 using FluentResults;
 using FluentValidation;
@@ -14,19 +15,12 @@ using DomainStatus = TimeOps.Domains.Entities.RunStatus;
 
 namespace TimeOps.Infra.Services.Runs;
 
-public sealed class ProfileService(ProfileCatalog catalog) : IProfileService
-{
-    public IReadOnlyList<ProfileResponse> List() =>
-        catalog.All.Select(p => new ProfileResponse(p.Name, p.Description, p.Supports.Os, p.Supports.Arch,
-            p.Inputs.Select(i => new ProfileInputResponse(i.Name, i.Type, i.Required, i.Sensitive ? null : i.Default, i.Sensitive, i.Description)).ToList(),
-            p.Steps.Select(s => s.Name).ToList())).ToList();
-}
-
 public sealed class RunService(
     IRunRepository runs,
     IServerRepository servers,
     IWorkspaceRepository workspaces,
-    ProfileCatalog catalog,
+    IProfileRepository profiles,
+    IProfileTemplateSource templates,
     IRunQueue queue,
     IRunCancellation cancellation,
     IRunLogBuffer buffer,
@@ -47,8 +41,13 @@ public sealed class RunService(
 
         var server = await servers.FindAsync(workspaceId, serverId, ct);
         if (server is null) return ServerErrors.NotFound(serverId);
-        var profile = catalog.Find(request.Profile?.Trim() ?? "");
-        if (profile is null) return RunErrors.ProfileNotFound(request.Profile ?? "");
+        var parsed = ProfileYaml.Parse(request.Yaml);
+        if (parsed.IsFailed) return parsed.ToResult();
+        var profile = parsed.Value;
+        if (request.ProfileId is { } profileId && await profiles.FindAsync(workspaceId, profileId, ct) is null)
+            return ProfileErrors.NotFound(profileId);
+        var template = string.IsNullOrWhiteSpace(request.Template) ? null : request.Template.Trim();
+        if (template is not null && await templates.FindAsync(template, ct) is null) return ProfileErrors.TemplateNotFound(template);
 
         IReadOnlyDictionary<string, string> inputs;
         try
@@ -67,7 +66,7 @@ public sealed class RunService(
         var stored = inputs.ToDictionary(kv => kv.Key,
             kv => profile.Inputs.First(i => i.Name == kv.Key).Sensitive ? Masked : kv.Value, StringComparer.Ordinal);
         var run = new ProvisionRun(workspaceId, server, profile.Name, profile.ContentHash, request.CheckMode,
-            JsonSerializer.Serialize(stored), profile.Steps.Count, triggeredBy, Now);
+            JsonSerializer.Serialize(stored), profile.Steps.Count, triggeredBy, Now, request.Yaml, request.ProfileId, template);
         if (!await runs.TryAddAsync(run, ct)) return RunErrors.ServerBusy(server.Name);
 
         // Sensitive values are not stored: the worker gets them from this process only.
@@ -87,7 +86,7 @@ public sealed class RunService(
         var run = await runs.FindAsync(workspaceId, runId, ct);
         if (run is null) return RunErrors.NotFound(runId);
         var steps = await runs.ListStepsAsync(workspaceId, runId, ct);
-        return new RunDetailResponse(run.ToResponse(), steps.Select(s => s.ToResponse()).ToList());
+        return new RunDetailResponse(run.ToResponse(), steps.Select(s => s.ToResponse()).ToList(), run.ProfileYaml);
     }
 
     public async Task<Result<IReadOnlyList<RunLogLine>>> GetLogsAsync(Guid workspaceId, Guid runId, long afterSeq, CancellationToken ct)

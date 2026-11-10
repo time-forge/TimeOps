@@ -45,3 +45,12 @@ export function formatUptime(seconds: number): string {
   if (minutes > 0) return `${minutes}m`
   return `${Math.floor(seconds)}s`
 }
+
+/**
+ * Label of a step count. In a plan (Ansible check mode) `changed` means "would change" and `skipped` means
+ * "would run": the step's outcome cannot be predicted without running it.
+ */
+export function stepCountLabel(status: "changed" | "skipped", plan: boolean) {
+  if (!plan) return status
+  return status === "changed" ? "would change" : "would run"
+}

@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/table"
 import { useGetRunList } from "@/hooks/api/use-run"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
-import { formatAgo, formatDuration } from "@/lib/format"
+import { formatAgo, formatDuration, stepCountLabel } from "@/lib/format"
 
 export const Route = createFileRoute("/_app/runs/")({
   component: RunsPage,
@@ -74,7 +74,7 @@ function RunsPage() {
                   </TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">
                     {run.countOk + run.countChanged + run.countFailed + run.countSkipped}/
-                    {run.stepCount} · {run.countChanged} changed
+                    {run.stepCount} · {run.countChanged} {stepCountLabel("changed", run.checkMode)}
                     {run.countFailed > 0 && (
                       <span className="text-destructive"> · {run.countFailed} failed</span>
                     )}

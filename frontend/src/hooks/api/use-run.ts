@@ -6,19 +6,11 @@ import { runService } from "@/services/api/run-service"
 export const RUN_QUERY_KEYS = {
   UseGetRunList: (workspaceId?: string) => ["UseGetRunList", workspaceId],
   UseGetRunById: (workspaceId?: string, runId?: string) => ["UseGetRunById", workspaceId, runId],
-  UseGetProfiles: () => ["UseGetProfiles"],
 }
 
 const ACTIVE_POLL_MS = 3000
 export const isActive = (run: Pick<Run, "status">) =>
   run.status === "queued" || run.status === "running"
-
-export const useGetProfiles = () =>
-  useQuery({
-    queryKey: RUN_QUERY_KEYS.UseGetProfiles(),
-    queryFn: runService.getProfiles,
-    staleTime: Infinity,
-  })
 
 /** Polls while a run is active (the run page itself follows SignalR). */
 export const useGetRunList = (workspaceId?: string) =>

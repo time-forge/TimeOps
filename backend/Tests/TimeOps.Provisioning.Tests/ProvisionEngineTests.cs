@@ -24,6 +24,110 @@ public sealed class ProvisionEngineTests
         new(checkMode, root, TimeSpan.FromSeconds(30));
 
     [Fact]
+    public async Task ModuleStep_ChangedWhenFalse_ReportsOk()
+    {
+        var shell = new ScriptedShell().On("uptime", 0, "12.3");
+
+        var result = await ProvisionEngine.ApplyAsync(shell, null,
+            Profile("    - { name: S, module: { shell: { cmd: uptime } }, changedWhen: false }"),
+            new Dictionary<string, string>(), Options(), new RecordingReporter(), Ct);
+
+        Assert.Equal(StepStatus.Ok, Assert.Single(result.Steps).Status);
+    }
+
+    [Fact]
+    public async Task ShellStep_ChangedWhenFalse_ReportsOk()
+    {
+        var shell = new ScriptedShell().On("uptime", 0);
+
+        var result = await ProvisionEngine.ApplyAsync(shell, null, Profile("    - { name: S, run: uptime, changedWhen: false }"),
+            new Dictionary<string, string>(), Options(), new RecordingReporter(), Ct);
+
+        Assert.Equal(StepStatus.Ok, Assert.Single(result.Steps).Status);
+    }
+
+    [Fact]
+    public async Task ModuleStep_ScriptStartsWithMarker_AndOutputFlows()
+    {
+        var shell = new ScriptedShell().On("read-it", 0, "v1").On("use-it", 0);
+
+        var result = await ProvisionEngine.ApplyAsync(shell, null, Profile("""
+                - { name: A, module: { shell: { cmd: read-it } }, output: value }
+                - { name: B, run: use-it }
+            """), new Dictionary<string, string>(), Options(), new RecordingReporter(), Ct);
+
+        Assert.True(result.Succeeded);
+        Assert.Contains(shell.Decoded, s => s.Split('\n').Contains("# timeops-module: shell run"));
+        Assert.Contains(shell.Decoded, s => s.Contains("TIMEOPS_OUTPUT_VALUE", StringComparison.Ordinal) && s.Contains("use-it", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ModuleStep_Plan_WouldRun_IsSkipped()
+    {
+        var shell = new ScriptedShell();
+
+        var result = await ProvisionEngine.ApplyAsync(shell, null, Profile("    - { name: S, module: { shell: { cmd: install } } }"),
+            new Dictionary<string, string>(), Options(checkMode: true), new RecordingReporter(), Ct);
+
+        Assert.Equal(StepStatus.Skipped, result.Steps[0].Status);
+        Assert.Equal("would run (plan)", result.Steps[0].Message);
+        Assert.Empty(shell.Commands);
+    }
+
+    [Fact]
+    public async Task Retries_FailedStepRetriedThenSucceeds_IsChangedAndLogsRetry()
+    {
+        var shell = new ScriptedShell().OnSequence("flaky", [1, 0]);
+        var reporter = new RecordingReporter();
+
+        var result = await ProvisionEngine.ApplyAsync(shell, null, Profile("    - { name: S, run: flaky, retries: 2, delaySeconds: 1 }"),
+            new Dictionary<string, string>(), Options(), reporter, Ct);
+
+        Assert.Equal(StepStatus.Changed, Assert.Single(result.Steps).Status);
+        Assert.Contains(reporter.Lines, l => l.StartsWith("retrying (1/2) in 1s", StringComparison.Ordinal));
+        Assert.Equal(2, shell.Commands.Count);
+    }
+
+    [Fact]
+    public async Task Retries_AllAttemptsFail_FailsAfterRetries()
+    {
+        var shell = new ScriptedShell().On("broken", 1);
+
+        var result = await ProvisionEngine.ApplyAsync(shell, null, Profile("    - { name: S, run: broken, retries: 1, delaySeconds: 1 }"),
+            new Dictionary<string, string>(), Options(), new RecordingReporter(), Ct);
+
+        Assert.Equal(StepStatus.Failed, Assert.Single(result.Steps).Status);
+        Assert.Equal(2, shell.Commands.Count);
+    }
+
+    [Fact]
+    public async Task Retries_NotUsedInPlan()
+    {
+        var shell = new ScriptedShell().On("is-done", 1);
+
+        var result = await ProvisionEngine.ApplyAsync(shell, null,
+            Profile("    - { name: S, check: is-done, run: x, retries: 3, delaySeconds: 1 }"),
+            new Dictionary<string, string>(), Options(checkMode: true), new RecordingReporter(), Ct);
+
+        Assert.Equal(StepStatus.Changed, result.Steps[0].Status);
+        Assert.Single(shell.Commands);
+    }
+
+    [Fact]
+    public async Task Retries_CancelledDuringDelay_Stops()
+    {
+        var shell = new ScriptedShell().On("broken", 1);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        shell.OnRun = _ => cts.CancelAfter(TimeSpan.FromMilliseconds(100));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ProvisionEngine.ApplyAsync(shell, null,
+            Profile("    - { name: S, run: broken, retries: 5, delaySeconds: 30 }"),
+            new Dictionary<string, string>(), Options(), new RecordingReporter(), cts.Token));
+
+        Assert.Single(shell.Commands);
+    }
+
+    [Fact]
     public async Task Step_CheckPasses_IsOkAndRunIsSkipped()
     {
         var shell = new ScriptedShell().On("is-done", 0).On("do-it", 0);
@@ -84,8 +188,22 @@ public sealed class ProvisionEngineTests
             new Dictionary<string, string>(), Options(checkMode: true), new RecordingReporter(), Ct);
 
         Assert.True(result.Succeeded);
-        Assert.Equal(StepStatus.Skipped, result.Steps[0].Status);
+        // Ansible check mode: a step that would change reports `changed`; only unpredictable steps are skipped.
+        Assert.Equal(StepStatus.Changed, result.Steps[0].Status);
         Assert.Contains("would change", result.Steps[0].Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(shell.Commands, c => c.Contains("do-it", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task CheckMode_ChangedWhenFalse_IsOk()
+    {
+        var shell = new ScriptedShell().On("is-done", 1);
+
+        var result = await ProvisionEngine.ApplyAsync(shell, null,
+            Profile("    - { name: S, check: is-done, run: do-it, changedWhen: false }"),
+            new Dictionary<string, string>(), Options(checkMode: true), new RecordingReporter(), Ct);
+
+        Assert.Equal(StepStatus.Ok, result.Steps[0].Status);
         Assert.DoesNotContain(shell.Commands, c => c.Contains("do-it", StringComparison.Ordinal));
     }
 

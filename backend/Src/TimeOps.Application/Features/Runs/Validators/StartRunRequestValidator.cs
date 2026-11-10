@@ -14,7 +14,8 @@ public sealed class StartRunRequestValidator : AbstractValidator<StartRunRequest
 
     public StartRunRequestValidator()
     {
-        RuleFor(x => x.Profile).NotEmpty().MaximumLength(ProvisionRun.ProfileMaxLength);
+        RuleFor(x => x.Yaml).NotEmpty().MaximumLength(ProvisionRun.ProfileYamlMaxLength);
+        RuleFor(x => x.Template).MaximumLength(ProvisionRun.SourceTemplateMaxLength);
         RuleFor(x => x.Inputs!)
             .Must(i => i.Count <= MaxInputs).WithMessage($"At most {MaxInputs} inputs.")
             .Must(i => i.All(kv => kv.Key.Length <= InputNameMaxLength && kv.Value.Length <= InputValueMaxLength))

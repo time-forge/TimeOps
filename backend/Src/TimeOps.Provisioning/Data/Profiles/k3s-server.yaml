@@ -14,6 +14,7 @@ spec:
       required: true
       description: k3s version, e.g. v1.31.4+k3s1
   steps:
+    # Shell, not the ufw module: this step must be a no-op on machines without ufw (or with it inactive).
     - name: Allow the Kubernetes API in the firewall
       check: "! command -v ufw >/dev/null || ufw status | grep -qE '^6443/tcp +ALLOW' || ufw status | grep -q 'Status: inactive'"
       run: ufw allow 6443/tcp
@@ -24,12 +25,16 @@ spec:
       become: true
       timeoutSeconds: 1200
     - name: Wait for the node to be ready
-      check: k3s kubectl get nodes 2>/dev/null | grep -q " Ready"
-      run: for i in $(seq 1 60); do k3s kubectl get nodes 2>/dev/null | grep -q " Ready" && exit 0; sleep 5; done; exit 1
+      module:
+        shell: { cmd: 'k3s kubectl get nodes 2>/dev/null | grep -q " Ready"' }
+      changedWhen: false
+      retries: 60
+      delaySeconds: 5
       become: true
-      timeoutSeconds: 400
     - name: Read node token
-      run: cat /var/lib/rancher/k3s/server/node-token
+      module:
+        shell: { cmd: cat /var/lib/rancher/k3s/server/node-token }
+      changedWhen: false
       become: true
       output: node_token
       sensitive: true

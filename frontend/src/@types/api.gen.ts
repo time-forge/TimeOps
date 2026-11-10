@@ -68,6 +68,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetProfiles"];
+        put?: never;
+        post: operations["CreateProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/profiles/{profileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetProfileById"];
+        put: operations["UpdateProfile"];
+        post?: never;
+        delete: operations["DeleteProfile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/profiles/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidateProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetProfileTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-templates/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetProfileTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/servers/{serverId}/runs": {
         parameters: {
             query?: never;
@@ -142,22 +222,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["CancelRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/profiles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetProfiles"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -297,10 +361,10 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["CurrentUserResponse"];
         };
-        ApiResponseOfIReadOnlyListOfProfileResponse: {
+        ApiResponseOfIReadOnlyListOfProfileSummaryResponse: {
             success: boolean;
             traceId: string;
-            data: null | components["schemas"]["ProfileResponse"][];
+            data: null | components["schemas"]["ProfileSummaryResponse"][];
         };
         ApiResponseOfIReadOnlyListOfRunLogLine: {
             success: boolean;
@@ -317,10 +381,25 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["ServerSummaryResponse"][];
         };
+        ApiResponseOfIReadOnlyListOfWorkspaceProfileResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["WorkspaceProfileResponse"][];
+        };
         ApiResponseOfIReadOnlyListOfWorkspaceResponse: {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["WorkspaceResponse"][];
+        };
+        ApiResponseOfProfileTemplateResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ProfileTemplateResponse"];
+        };
+        ApiResponseOfProfileValidationResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ProfileValidationResponse"];
         };
         ApiResponseOfRunDetailResponse: {
             success: boolean;
@@ -352,6 +431,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["UiSettingsResponse"];
         };
+        ApiResponseOfWorkspaceProfileDetailResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["WorkspaceProfileDetailResponse"];
+        };
         ApiResponseOfWorkspaceResponse: {
             success: boolean;
             traceId: string;
@@ -366,6 +450,10 @@ export interface components {
         AuthMethod: "password" | "ssh_key" | "workspace_key";
         /** @enum {unknown} */
         ConnectionFailure: "unreachable" | "timeout" | "auth_failed" | "host_key_changed" | "unsupported_os" | null;
+        CreateProfileRequest: {
+            yaml: string;
+            sourceTemplate: null | string;
+        };
         CreateServerRequest: {
             name: string;
             host: string;
@@ -440,17 +528,36 @@ export interface components {
             sensitive: boolean;
             description: null | string;
         };
-        ProfileResponse: {
+        ProfileSummaryResponse: {
+            name: string;
+            description: string;
+            supportedOs: string[];
+            supportedArch: string[];
+            /** Format: int32 */
+            stepCount: number;
+        };
+        ProfileTemplateResponse: {
             name: string;
             description: string;
             supportedOs: string[];
             supportedArch: string[];
             inputs: components["schemas"]["ProfileInputResponse"][];
             steps: string[];
+            yaml: string;
+        };
+        ProfileValidationResponse: {
+            valid: boolean;
+            error: null | string;
+            /** Format: int32 */
+            line: null | number;
+            name: null | string;
+            inputs: components["schemas"]["ProfileInputResponse"][];
+            steps: string[];
         };
         RunDetailResponse: {
             run: components["schemas"]["RunResponse"];
             steps: components["schemas"]["RunStepResponse"][];
+            profileYaml: null | string;
         };
         RunLogLine: {
             /** Format: int64 */
@@ -622,11 +729,14 @@ export interface components {
             needsSetup: boolean;
         };
         StartRunRequest: {
-            profile: string;
+            yaml: string;
             inputs: null | {
                 [key: string]: string;
             };
             checkMode: boolean;
+            /** Format: uuid */
+            profileId?: null | string;
+            template?: null | string;
         };
         TestConnectionRequest: {
             /** Format: uuid */
@@ -657,6 +767,9 @@ export interface components {
             /** Format: int32 */
             serverMetricsRefreshSeconds: number;
         };
+        UpdateProfileRequest: {
+            yaml: string;
+        };
         UpdateServerRequest: {
             name: string;
             host: string;
@@ -670,6 +783,31 @@ export interface components {
             name: string;
             slug: string;
             description: null | string;
+        };
+        ValidateProfileRequest: {
+            yaml: string;
+        };
+        WorkspaceProfileDetailResponse: {
+            profile: components["schemas"]["WorkspaceProfileResponse"];
+            inputs: components["schemas"]["ProfileInputResponse"][];
+            steps: string[];
+            yaml: string;
+        };
+        WorkspaceProfileResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            supportedOs: string[];
+            supportedArch: string[];
+            /** Format: int32 */
+            stepCount: number;
+            sourceTemplate: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: null | string;
+            parseError?: null | string;
         };
         WorkspaceResponse: {
             /** Format: uuid */
@@ -857,6 +995,283 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfWorkspaceProfileResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CreateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfWorkspaceProfileDetailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetProfileById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfWorkspaceProfileDetailResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfWorkspaceProfileDetailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    ValidateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfProfileValidationResponse"];
+                };
+            };
+        };
+    };
+    GetProfileTemplates: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfProfileSummaryResponse"];
+                };
+            };
+        };
+    };
+    GetProfileTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfProfileTemplateResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1054,26 +1469,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-        };
-    };
-    GetProfiles: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfProfileResponse"];
                 };
             };
         };

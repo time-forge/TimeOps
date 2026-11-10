@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text;
+using TimeOps.Provisioning.Modules;
 using TimeOps.Provisioning.Ssh;
 
 namespace TimeOps.IntegrationTests.Infrastructure.Fakes;
@@ -51,6 +52,18 @@ public sealed class FakeSshConnector : ISshConnector
         return reached.Task;
     }
 
+    private readonly ConcurrentDictionary<string, FakeMachine> _machines = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<(string Host, string Module, string Phase), int> _moduleFailures = new();
+
+    /// <summary>Module phases run, oldest first: (host, module, phase).</summary>
+    public ConcurrentQueue<(string Host, string Module, string Phase)> ModulePhases { get; } = new();
+
+    /// <summary>The machine at <paramref name="host"/> (files, packages, firewall) as module scripts see it.</summary>
+    public FakeMachine Machine(string host) => _machines.GetOrAdd(host, _ => new FakeMachine());
+
+    /// <summary>The next <paramref name="phase"/> of <paramref name="module"/> on <paramref name="host"/> exits 1.</summary>
+    public void FailModulePhase(string host, string module, string phase) => _moduleFailures[(host, module, phase)] = 1;
+
     /// <summary>Every connection attempt, for assertions ("no SSH on rename").</summary>
     public ConcurrentQueue<SshTarget> Connections { get; } = new();
 
@@ -95,6 +108,15 @@ public sealed class FakeSshConnector : ISshConnector
         return Task.FromResult<IRemoteShell>(new Shell(this, host, presented));
     }
 
+    private (int Exit, string Output) RunModule(string host, string module, string phase, string script)
+    {
+        ModulePhases.Enqueue((host, module, phase));
+        if (_moduleFailures.TryRemove((host, module, phase), out _)) return (1, "simulated failure");
+        // `shell run` is the profile's own command: answered like a shell step.
+        if (module == ShellModule.ModuleName && phase == ShellModule.Phases.Run) return ProfileRunner(host, script);
+        return Machine(host).Answer(module, phase, FakeMachine.Exports(script));
+    }
+
     private sealed class Shell(FakeSshConnector owner, string host, HostKeyInfo hostKey) : IRemoteShell
     {
         public HostKeyInfo HostKey { get; } = hostKey;
@@ -115,7 +137,9 @@ public sealed class FakeSshConnector : ISshConnector
             ct.ThrowIfCancellationRequested();
             var script = stdin ?? throw new InvalidOperationException("Profile scripts travel on stdin.");
             owner.Scripts.Enqueue((host, script));
-            var result = owner.ProfileRunner(host, script);
+            var result = FakeMachine.Marker(script) is { } marker
+                ? owner.RunModule(host, marker.Module, marker.Phase, script)
+                : owner.ProfileRunner(host, script);
             foreach (var line in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)) onLine(line, false);
             return result.Exit;
         }

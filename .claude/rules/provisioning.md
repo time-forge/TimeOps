@@ -27,6 +27,17 @@ update it when the profile format or step semantics change.
 - Terminology: **step** (one idempotent action) → **profile** (steps for one machine) → **playbook** (profiles
   across machines in order). "Plan" means dry-run only (`check_mode`).
 - Profiles and playbooks are **YAML data**. Never add a C# class per profile or step.
+- Modules (`Modules/`, roadmap 5.9) are the exception that is engine code: one class per module in
+  `TimeOps.Provisioning`, named and parameterised like the Ansible module it mirrors (`package`, `service`, `file`, …)
+  so Ansible roles port easily. TimeOps never parses Ansible YAML.
+- A module follows five phases: read state → compare → plan returns the diff → apply → re-read and verify (never
+  `changed` without verifying; plan never runs an apply phase). Exception: `shell` runs the profile's own `cmd` and,
+  like Ansible, does not re-test `creates`/`removes` afterwards. Module scripts are fixed constants (except `shell.cmd`);
+  the engine prepends `# timeops-module: <module> <phase>`; values travel only as `TIMEOPS_MODULE_*` env vars, after strict validation.
+  Diffs never contain file contents or secrets. Args are parsed strictly at load time (`ModuleArgs`); `$TIMEOPS_*`
+  references are expanded by `ValueExpander` at run time, never in `shell.cmd`.
+- A new module needs unit tests with `FakeModuleShell` and, when a built-in profile uses it, support in the
+  integration `FakeMachine`.
 - Strict parsing: unknown keys, missing required fields and unsupported `apiVersion`/`kind` are errors with the
   file and path in the message. A broken built-in profile fails startup.
 - Built-in profiles are embedded resources under `Data/Profiles/`.

@@ -13,7 +13,7 @@ import {
 import { toast } from "sonner"
 
 import type { ServerDetail, ServerMetrics } from "@/@types/models"
-import { ProvisionDialog } from "@/components/runs/provision-dialog"
+import { RunProfileSheet } from "@/components/runs/run-profile-sheet"
 import { authMethodLabel } from "@/components/servers/auth-method"
 import { ConfirmDeleteDialog } from "@/components/servers/confirm-delete-dialog"
 import { ServerDialog } from "@/components/servers/server-dialog"
@@ -144,7 +144,7 @@ function ServerDetailPage() {
         <ConnectionCard server={server} />
       </div>
 
-      <ProvisionDialog
+      <RunProfileSheet
         open={isProvisionOpen}
         onOpenChange={setIsProvisionOpen}
         workspaceId={workspaceId}
