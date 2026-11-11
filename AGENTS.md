@@ -39,6 +39,7 @@ backend/                          .NET solution (TimeOps.slnx, global.json, Dire
 frontend/                         React UI (Vite, TS, TanStack, shadcn on Base UI); see .claude/rules/frontend.md
 deploy/                           Dockerfile, compose, install.sh, k8s (later)
 docs/                             roadmap.md, ui.md, database.md (ERD; update with every schema change), provisioning.md
+  user-guide/                     end-user docs (how to use the UI); update when a user-facing flow changes
 ```
 
 `TimeOps.slnx` uses the `.slnx` format: keep `<Folder>`/`<Project>` entries in sync with the directories.
