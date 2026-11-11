@@ -500,6 +500,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/{kind}/{name}/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterResourceDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/secrets/{name}/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterSecretData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["UpdateClusterSecretData"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/{kind}/{name}/yaml": {
         parameters: {
             query?: never;
@@ -1043,6 +1075,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["ProfileValidationResponse"];
         };
+        ApiResponseOfResourceDetailResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ResourceDetailResponse"];
+        };
         ApiResponseOfResourceListResponseOfConfigMapSummary: {
             success: boolean;
             traceId: string;
@@ -1122,6 +1159,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["RunResponse"];
+        };
+        ApiResponseOfSecretDataResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["SecretDataResponse"];
         };
         ApiResponseOfServerDetailResponse: {
             success: boolean;
@@ -1667,6 +1709,21 @@ export interface components {
             yaml: string;
             resourceVersion: string;
         };
+        ResourceDetailResponse: {
+            meta: components["schemas"]["ResourceMeta"];
+            resourceVersion: string;
+            labels: {
+                [key: string]: string;
+            };
+            annotations: {
+                [key: string]: string;
+            };
+            ownerKind: null | string;
+            ownerName: null | string;
+            appName: null | string;
+            events: components["schemas"]["EventSummary"][];
+            secret: null | components["schemas"]["SecretDetail"];
+        };
         ResourceListResponseOfConfigMapSummary: {
             items: components["schemas"]["ConfigMapSummary"][];
             truncated: boolean;
@@ -1829,10 +1886,23 @@ export interface components {
             runId: null | string;
             reason: null | string;
         };
+        SecretDataResponse: {
+            resourceVersion: string;
+            values: components["schemas"]["SecretValueResponse"][];
+        };
+        SecretDetail: {
+            type: null | string;
+            keys: components["schemas"]["SecretKeySummary"][];
+            storeKeys: components["schemas"]["SecretStoreKey"][];
+        };
         SecretKeySummary: {
             name: string;
             /** Format: int32 */
             bytes: number;
+        };
+        SecretStoreKey: {
+            key: string;
+            secretName: string;
         };
         SecretSummary: {
             meta: components["schemas"]["ResourceMeta"];
@@ -1846,6 +1916,13 @@ export interface components {
             clusterName: null | string;
             /** Format: int32 */
             appliedVersion: null | number;
+        };
+        SecretValueResponse: {
+            name: string;
+            value: null | string;
+            /** Format: int32 */
+            bytes: number;
+            binary: boolean;
         };
         ServerAuth: components["schemas"]["ServerAuthPasswordServerAuth"] | components["schemas"]["ServerAuthSshKeyServerAuth"] | components["schemas"]["ServerAuthWorkspaceKeyServerAuth"];
         ServerAuthPasswordServerAuth: {
@@ -2040,6 +2117,13 @@ export interface components {
         };
         UpdateProfileRequest: {
             yaml: string;
+        };
+        UpdateSecretDataRequest: {
+            resourceVersion: string;
+            set: null | {
+                [key: string]: string;
+            };
+            remove: null | string[];
         };
         UpdateSecretRequest: {
             value: null | string;
@@ -3607,6 +3691,179 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterResourceDetail: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+                kind: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceDetailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterSecretData: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSecretDataResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateClusterSecretData: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSecretDataRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSecretDataResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

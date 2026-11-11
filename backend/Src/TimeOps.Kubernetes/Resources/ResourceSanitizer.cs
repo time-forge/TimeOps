@@ -32,7 +32,11 @@ public static class ResourceSanitizer
     /// The catalog kind the object was read as. Items of a LIST response carry no <c>kind</c>, so it is never sniffed
     /// from the object: a Secret is always recognised.
     /// </param>
-    public static SanitizedObject Sanitize(ResourceKind kind, JsonObject obj)
+    /// <param name="revealSecretData">
+    /// Keep a Secret's <c>data</c> as stored (base64), for the YAML editor only (an audited reveal). <c>stringData</c>,
+    /// managed fields and last-applied are still removed.
+    /// </param>
+    public static SanitizedObject Sanitize(ResourceKind kind, JsonObject obj, bool revealSecretData = false)
     {
         var body = (JsonObject)obj.DeepClone();
         if (body[Manifest.MetadataField] is JsonObject metadata)
@@ -45,6 +49,11 @@ public static class ResourceSanitizer
             }
         }
         if (kind != ResourceKinds.Secret) return new SanitizedObject(body, null);
+        if (revealSecretData)
+        {
+            body.Remove(StringDataField);
+            return new SanitizedObject(body, null);
+        }
 
         var keys = new List<SecretKeyInfo>();
         var hidden = new JsonObject();
@@ -71,9 +80,9 @@ public static class ResourceSanitizer
     }
 
     /// <summary>The object for the YAML editor: sanitized, without <c>status</c> (the server owns it).</summary>
-    public static JsonObject ForEditor(ResourceKind kind, JsonObject obj)
+    public static JsonObject ForEditor(ResourceKind kind, JsonObject obj, bool revealSecretData = false)
     {
-        var body = Sanitize(kind, obj).Body;
+        var body = Sanitize(kind, obj, revealSecretData).Body;
         body.Remove(StatusField);
         return body;
     }

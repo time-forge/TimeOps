@@ -16,7 +16,16 @@ public interface IClusterResourceService
     /// </summary>
     Task<Result<ResourceListResponse<TSummary>>> ListAsync<TSummary>(Guid workspaceId, Guid clusterId, string? ns, CancellationToken ct);
 
-    /// <summary>The object as YAML for the editor (sanitized: no Secret values, no managed fields).</summary>
+    /// <summary>
+    /// The detail sheet: properties, the object's events and, for Secrets, key names, sizes and the keys an application
+    /// fills from workspace secrets (no values).
+    /// </summary>
+    Task<Result<ResourceDetailResponse>> GetDetailAsync(Guid workspaceId, Guid clusterId, string kind, string? ns, string name, CancellationToken ct);
+
+    /// <summary>
+    /// The object as YAML for the editor (no managed fields, status or last-applied). A Secret's <c>data</c> is included
+    /// in base64 and the read is audited as a reveal.
+    /// </summary>
     Task<Result<ResourceYamlResponse>> GetYamlAsync(Guid workspaceId, Guid clusterId, string kind, string? ns, string name, CancellationToken ct);
 
     /// <summary>Replaces the object with edited YAML, conditionally on its resource version (field manager <c>timeops-ui</c>).</summary>
@@ -39,4 +48,13 @@ public interface IWorkloadService
 public interface IPodLogService
 {
     Task<Result<PodLogResponse>> ReadAsync(Guid workspaceId, Guid clusterId, string ns, string pod, PodLogRequest request, CancellationToken ct);
+}
+
+/// <summary>A Secret's values: read all at once (audited reveal) and changed per key (audited update).</summary>
+public interface IClusterSecretService
+{
+    Task<Result<SecretDataResponse>> RevealAsync(Guid workspaceId, Guid clusterId, string ns, string name, CancellationToken ct);
+
+    Task<Result<SecretDataResponse>> UpdateAsync(Guid workspaceId, Guid clusterId, string ns, string name, UpdateSecretDataRequest request,
+        CancellationToken ct);
 }

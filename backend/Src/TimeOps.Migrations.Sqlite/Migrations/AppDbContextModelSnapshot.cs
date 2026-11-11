@@ -589,6 +589,108 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                     b.ToTable("application_run_logs", (string)null);
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.AuditEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("action");
+
+                    b.Property<string>("ActorName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("actor_name");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("category");
+
+                    b.Property<Guid?>("ClusterId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cluster_id");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("details");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("outcome");
+
+                    b.Property<string>("TargetKey")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("target_key");
+
+                    b.Property<string>("TargetName")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("target_name");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("target_type");
+
+                    b.Property<string>("TraceId")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("trace_id");
+
+                    b.Property<Guid?>("WorkspaceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audit_events");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("ix_audit_events_occurred_at");
+
+                    b.HasIndex("WorkspaceId", "OccurredAt")
+                        .HasDatabaseName("ix_audit_events_failures")
+                        .HasFilter("outcome <> 'succeeded'");
+
+                    b.HasIndex("WorkspaceId", "ActorUserId", "OccurredAt")
+                        .HasDatabaseName("ix_audit_events_workspace_id_actor_user_id_occurred_at");
+
+                    b.HasIndex("WorkspaceId", "Category", "OccurredAt")
+                        .HasDatabaseName("ix_audit_events_workspace_id_category_occurred_at");
+
+                    b.HasIndex("WorkspaceId", "ClusterId", "OccurredAt")
+                        .HasDatabaseName("ix_audit_events_workspace_id_cluster_id_occurred_at");
+
+                    b.HasIndex("WorkspaceId", "OccurredAt", "Id")
+                        .HasDatabaseName("ix_audit_events_workspace_id_occurred_at_id");
+
+                    b.HasIndex("WorkspaceId", "TargetType", "TargetKey", "OccurredAt")
+                        .HasDatabaseName("ix_audit_events_workspace_id_target_type_target_key_occurred_at");
+
+                    b.ToTable("audit_events", (string)null);
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.Cluster", b =>
                 {
                     b.Property<Guid>("Id")

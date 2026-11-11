@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import type { PodLogQuery, ResourceKind } from "@/@types/models"
+import type { PodLogQuery, ResourceKind, UpdateSecretDataRequest } from "@/@types/models"
 import { clusterResourceService } from "@/services/api/cluster-resource-service"
 import { useUiStore } from "@/store/ui"
 
@@ -21,6 +21,19 @@ export const CLUSTER_RESOURCE_QUERY_KEYS = {
     name?: string,
     namespace?: string | null
   ) => ["UseGetResourceYaml", workspaceId, clusterId, kind, name, namespace ?? null],
+  UseGetResourceDetail: (
+    workspaceId?: string,
+    clusterId?: string,
+    kind?: ResourceKind,
+    name?: string,
+    namespace?: string | null
+  ) => ["UseGetResourceDetail", workspaceId, clusterId, kind, name, namespace ?? null],
+  UseRevealSecret: (
+    workspaceId?: string,
+    clusterId?: string,
+    name?: string,
+    namespace?: string
+  ) => ["UseRevealSecret", workspaceId, clusterId, name, namespace],
   UseGetPodLogs: (
     workspaceId?: string,
     clusterId?: string,
@@ -177,3 +190,76 @@ export const useGetNamespaceNames = (workspaceId: string | undefined, clusterId:
     staleTime: 60_000,
     retry: false,
   })
+
+/** The detail sheet; not polled (refresh by hand) so the sheet does not change under the user. */
+export const useGetResourceDetail = (
+  workspaceId: string | undefined,
+  clusterId: string,
+  kind: ResourceKind,
+  name: string | undefined,
+  namespace?: string | null
+) =>
+  useQuery({
+    queryKey: CLUSTER_RESOURCE_QUERY_KEYS.UseGetResourceDetail(
+      workspaceId,
+      clusterId,
+      kind,
+      name,
+      namespace
+    ),
+    queryFn: () =>
+      clusterResourceService.getDetail(workspaceId!, clusterId, kind, name!, namespace),
+    enabled: Boolean(workspaceId && name),
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+  })
+
+/**
+ * A Secret's values: loaded only when `enabled` (the first eye click), kept while the sheet is open, dropped from
+ * the cache when it closes. Each load is an audited reveal, so it never refetches by itself.
+ */
+export const useRevealSecret = (
+  workspaceId: string | undefined,
+  clusterId: string,
+  name: string,
+  namespace: string,
+  enabled: boolean
+) =>
+  useQuery({
+    queryKey: CLUSTER_RESOURCE_QUERY_KEYS.UseRevealSecret(workspaceId, clusterId, name, namespace),
+    queryFn: () => clusterResourceService.revealSecret(workspaceId!, clusterId, name, namespace),
+    enabled: Boolean(workspaceId) && enabled,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  })
+
+export const useUpdateSecretData = (workspaceId: string | undefined, clusterId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      name,
+      namespace,
+      request,
+    }: {
+      name: string
+      namespace: string
+      request: UpdateSecretDataRequest
+    }) => clusterResourceService.updateSecret(workspaceId!, clusterId, name, namespace, request),
+    onSuccess: (data, { name, namespace }) => {
+      // The response holds the new values: keep them as the revealed data, refresh detail and list.
+      queryClient.setQueryData(
+        CLUSTER_RESOURCE_QUERY_KEYS.UseRevealSecret(workspaceId, clusterId, name, namespace),
+        data
+      )
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["UseGetResourceDetail"] }),
+        queryClient.invalidateQueries({ queryKey: ["UseGetResourceList"] }),
+      ])
+    },
+    meta: { skipErrorToast: true },
+  })
+}

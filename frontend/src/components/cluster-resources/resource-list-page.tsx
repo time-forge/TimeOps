@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { Link, useParams, useSearch } from "@tanstack/react-router"
-import { type LucideIcon, FileCode, Pause, Play, RefreshCw, Search, Trash2 } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
 
 import type { ResourceKind, ResourceSummaries } from "@/@types/models"
 import { DeleteResourceDialog } from "@/components/cluster-resources/resource-dialogs"
@@ -13,6 +13,8 @@ import {
   type SortState,
   TablePagination,
 } from "@/components/shared/data-list"
+import { IconButton } from "@/components/shared/icon-button"
+import { Icon } from "@/components/shared/icons"
 import { type Tone, ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -84,7 +86,7 @@ export function ResourceListPage<K extends ResourceKind>({
   kind,
   title,
   description,
-  icon: Icon,
+  icon: KindIcon,
   columns,
   tone,
   subline,
@@ -163,7 +165,7 @@ export function ResourceListPage<K extends ResourceKind>({
       <div className="flex shrink-0 flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2">
-            <Icon className="size-6 text-primary" />
+            <KindIcon className="size-6 text-primary" />
             <h1 className="text-2xl font-extrabold tracking-tight">
               {title} ({data ? visible.length : "…"})
             </h1>
@@ -184,24 +186,26 @@ export function ResourceListPage<K extends ResourceKind>({
             }
             className={cn(live && "border-success/30 bg-success/10 text-success")}
           >
-            {live ? <Pause data-icon="inline-start" /> : <Play data-icon="inline-start" />}
+            <Icon name={live ? "pause" : "play"} data-icon="inline-start" />
             {live ? "Live" : "Paused"}
           </Button>
-          <Button
+          <IconButton
+            icon="refresh"
+            label="Refresh now"
             variant="outline"
-            size="icon-sm"
-            aria-label="Refresh"
+            spin={isFetching}
             onClick={() => void refetch()}
-          >
-            <RefreshCw className={cn(isFetching && "animate-spin")} />
-          </Button>
+          />
         </div>
       </div>
 
       <div className="flex shrink-0 flex-col items-stretch justify-between gap-3 rounded-xl border bg-card p-3 sm:flex-row sm:items-center">
         <div className="flex flex-1 items-center gap-2">
           <div className="relative w-full max-w-md">
-            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Icon
+              name="search"
+              className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            />
             <Input
               value={search}
               onChange={(e) => {
@@ -311,7 +315,7 @@ export function ResourceListPage<K extends ResourceKind>({
                 >
                   <div className="mx-auto max-w-xs space-y-3 whitespace-normal">
                     <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-muted">
-                      <Icon className="size-5" />
+                      <KindIcon className="size-5" />
                     </div>
                     <p className="text-sm font-semibold text-foreground">
                       {all.length === 0 ? `No ${noun}` : `No ${noun} match the filter`}
@@ -338,7 +342,7 @@ export function ResourceListPage<K extends ResourceKind>({
                           iconTone[tone?.(item) ?? "info"]
                         )}
                       >
-                        <Icon className="size-3.5" />
+                        <KindIcon className="size-3.5" />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
@@ -379,26 +383,19 @@ export function ResourceListPage<K extends ResourceKind>({
                   <TableCell className="px-4 text-right">
                     <div className="flex justify-end gap-1">
                       {rowActions?.(item)}
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`${info.edit ? "View or edit" : "View"} YAML of ${item.meta.name}`}
-                        title={info.edit ? "View / edit YAML" : "View YAML"}
+                      {/* Pencil = edit; read-only kinds only view their YAML. */}
+                      <IconButton
+                        icon={info.edit ? "edit" : "viewYaml"}
+                        label={`${info.edit ? "Edit" : "View"} YAML of ${item.meta.name}`}
                         onClick={() => setYamlOf(item)}
-                      >
-                        <FileCode />
-                      </Button>
+                      />
                       {info.delete && (
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Delete ${item.meta.name}`}
-                          title={`Delete ${info.kind}`}
-                          className="hover:text-destructive"
+                        <IconButton
+                          icon="delete"
+                          label={`Delete ${item.meta.name}`}
+                          tone="danger"
                           onClick={() => setDeleting(item)}
-                        >
-                          <Trash2 />
-                        </Button>
+                        />
                       )}
                     </div>
                   </TableCell>

@@ -209,3 +209,54 @@ Ported from the KubeLens reference (`~/Downloads/k8s`), element for element, wit
 - Logs are an envelope `PodLogResponse { text }`, not `text/plain`, like every other response.
 - Secret YAML shows `data` keys with `"(hidden, N bytes)"` instead of dropping `data`, so the read-only YAML still names
   the keys.
+
+## Phase 2: Secret detail and audit log (decided 2026-11-11)
+
+### Decisions (user)
+
+| Topic | Decision |
+|---|---|
+| Detail | A **Detail** row button (next to Edit YAML and Delete) opens a Lens-style sheet: Properties, Events, Data. Secrets first; other kinds after review |
+| Values | Never in lists. Masked by default; the first eye click loads **all values of the Secret in one call**. Decoded text in the sheet; YAML edit keeps `data` in base64 like kubectl / Lens |
+| Edit | Values are edited in the sheet (Save) or as YAML (Edit). Everyone may read and change them for now; permissions are added later as endpoint policies |
+| Audit | One `audit_events` table for the whole platform, written by `IAuditService` from any feature. Sorted by date only (newest first) |
+
+### Builder's calls
+
+- **Routes** (under `/workspaces/{ws}/clusters/{clusterId}/resources`):
+  - `GET /{kind}/{name}/detail` returns Properties, Events (`fieldSelector=involvedObject.uid=`) and `appId` / `appName`. Secrets add their type, key names and sizes, and the keys a TimeOps application fills from a workspace secret. **No values.** The route is generic, so other kinds reuse it.
+  - `GET /secrets/{name}/data` returns every value decoded (UTF-8; binary keys are flagged and carry no text) plus the `resourceVersion`. It sends `Cache-Control: no-store` and is audited as `secret.reveal`.
+  - `PATCH /secrets/{name}/data` takes `{ resourceVersion, set, remove }`. The server sends a merge patch with `metadata.resourceVersion`, so a stale version answers 409. It is audited as `secret.update`, with key names only.
+  - Secret YAML (`GET /{kind}/{name}/yaml`) now returns the real `data` (base64) and is audited as a reveal. Secrets become editable (`PUT`).
+- **Workspace-secret keys:** the keys a TimeOps application fills from `${{ secrets.X }}` are the keys of its managed Secret and the `stringData` keys of a Secret in a YAML source. These get a per-key warning: "The next apply writes workspace secret X". Helm sources get the generic managed-object warning.
+- **Audit table** `audit_events` (append-only, no FK, so history survives deletes). Columns:
+  - `id` (v7) and `occurred_at`
+  - `workspace_id?` (null for installation events)
+  - `category` (enum) and `action` (constants in `AuditActions`)
+  - `outcome` (`succeeded` / `failed` / `denied`)
+  - `actor_user_id?` and `actor_name` (snapshot)
+  - `cluster_id?`
+  - `target_type`, `target_key` and `target_name`. `target_key` is a natural key such as `Secret/default/db`, so history survives a delete and recreate; the uid goes in `details`.
+  - `details` (JSON, at most 4000 characters, **never values**) and `trace_id`
+- **Indexes**, all ending in `occurred_at` so a time range plus `LIMIT` stops early:
+
+  | Index | Serves |
+  |---|---|
+  | `(workspace_id, occurred_at, id)` | Feed and keyset cursor |
+  | `(workspace_id, category, occurred_at)` | Filter by category |
+  | `(workspace_id, actor_user_id, occurred_at)` | Filter by actor |
+  | `(workspace_id, cluster_id, occurred_at)` | Filter by cluster |
+  | `(workspace_id, target_type, target_key, occurred_at)` | Object history |
+  | `(workspace_id, occurred_at) WHERE outcome <> 'succeeded'` | Failed and denied events only |
+  | `(occurred_at)` | Retention and the system-wide view |
+
+  The reading API and the page come later. They will use: newest first only, a cursor rather than offset or total, and a time range on every query (default 7 days). Search will be a contains match inside that range.
+- **Writing:**
+  - `IAuditService.RecordAsync(AuditEntry)` saves at once. A failure is logged, never thrown, because the audited action already happened.
+  - Reveals are recorded **before** the values are returned.
+  - The actor comes from `ICurrentActor` (port in Application, `HttpContext` implementation in Api). Workers and tests fall back to `System`.
+  - Reads (lists, polling, views) are not audited, except reveals.
+- **Audited now:**
+  - `secret.reveal` and `secret.update`
+  - `resource.update` (YAML) and `resource.delete`
+  - `workload.restart` and `workload.scale`

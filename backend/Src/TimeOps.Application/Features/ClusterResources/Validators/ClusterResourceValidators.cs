@@ -41,3 +41,25 @@ public sealed class PodLogRequestValidator : AbstractValidator<PodLogRequest>
         RuleFor(x => x.SinceSeconds).InclusiveBetween(1, ClusterResourceLimits.MaxSinceSeconds);
     }
 }
+
+public sealed class UpdateSecretDataRequestValidator : AbstractValidator<UpdateSecretDataRequest>
+{
+    private const string KeyMessage = "Use letters, digits, '-', '_' and '.' only (at most 253).";
+    private const string NoChangeMessage = "Set or remove at least one key.";
+    private const string BothMessage = "A key cannot be set and removed at once.";
+    private const string SizeMessage = "The values are larger than a Secret can hold (1 MiB).";
+
+    public UpdateSecretDataRequestValidator()
+    {
+        RuleFor(x => x.ResourceVersion).NotEmpty().MaximumLength(ClusterResourceLimits.ResourceVersionMaxLength);
+        RuleFor(x => x).Must(x => (x.Set?.Count ?? 0) + (x.Remove?.Count ?? 0) > 0).WithMessage(NoChangeMessage)
+            .OverridePropertyName(nameof(UpdateSecretDataRequest.Set));
+        RuleForEach(x => x.Set!.Keys).Must(SecretData.IsValidKey).WithMessage(KeyMessage).When(x => x.Set is not null)
+            .OverridePropertyName(nameof(UpdateSecretDataRequest.Set));
+        RuleForEach(x => x.Remove).Must(SecretData.IsValidKey).WithMessage(KeyMessage).When(x => x.Remove is not null);
+        RuleFor(x => x).Must(x => x.Set is null || x.Remove is null || !x.Remove.Any(x.Set.ContainsKey)).WithMessage(BothMessage)
+            .OverridePropertyName(nameof(UpdateSecretDataRequest.Remove));
+        RuleFor(x => x.Set).Must(set => set is null || set.Sum(p => System.Text.Encoding.UTF8.GetByteCount(p.Key) + System.Text.Encoding.UTF8.GetByteCount(p.Value)) <= SecretData.MaxBytes)
+            .WithMessage(SizeMessage);
+    }
+}

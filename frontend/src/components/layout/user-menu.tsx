@@ -1,5 +1,7 @@
 import { useNavigate } from "@tanstack/react-router"
-import { LogOut, UserRound } from "lucide-react"
+import { LogOut } from "lucide-react"
+
+import { Icon } from "@/components/shared/icons"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -26,7 +28,7 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Account" />}>
-        <UserRound />
+        <Icon name="account" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuGroup>

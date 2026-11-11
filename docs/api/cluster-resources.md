@@ -24,7 +24,7 @@ and is **required** on object routes of namespaced kinds (ignored for `nodes`, `
 | `services` | Service | edit, delete |
 | `ingresses` | Ingress (`networking.k8s.io/v1`) | edit, delete |
 | `configmaps` | ConfigMap | edit, delete |
-| `secrets` | Secret | delete only: **values are never returned**, YAML is read-only |
+| `secrets` | Secret | edit, delete; detail sheet with values on request (see "Secret values") |
 | `pvcs` | PersistentVolumeClaim | edit, delete |
 
 ## Endpoints
@@ -32,8 +32,11 @@ and is **required** on object routes of namespaced kinds (ignored for `nodes`, `
 | Method | Route | Body → success | Errors |
 |---|---|---|---|
 | GET | `/{slug}?namespace=` (one route per slug above) | `ResourceListResponse<XxxSummary> { items, truncated, metricsAvailable }`: every object of the kind (one namespace or all), read in pages of 500 up to **2000** (`truncated` beyond). Not sorted or paged: the page does it | 404 `CLUSTER_NOT_FOUND`, 403 `CLUSTER_RESOURCE_FORBIDDEN` (the cluster's RBAC refused), 502 `CLUSTER_UNREACHABLE` / `CLUSTER_KUBECONFIG_UNREADABLE` |
+| GET | `/{kind}/{name}/detail?namespace=` | `ResourceDetailResponse { meta, resourceVersion, labels, annotations, ownerKind, ownerName, appName, events[], secret? }`. `events`: the object's own events (`involvedObject.uid`), newest first, ≤ 100. `secret` (Secrets only): `{ type, keys[] { name, bytes }, storeKeys[] { key, secretName } }`, **no values** | 404 `CLUSTER_RESOURCE_KIND_UNKNOWN` / `CLUSTER_RESOURCE_NOT_FOUND`, 400 `CLUSTER_RESOURCE_NAMESPACE_REQUIRED`, + list errors |
+| GET | `/secrets/{name}/data?namespace=` | `SecretDataResponse { resourceVersion, values[] { name, value, bytes, binary } }`: every value decoded (UTF-8; `binary` values have `value: null`). `Cache-Control: no-store`. **Audited** (`secret.reveal`, key names only) before it is returned | 404, 400, + list errors |
+| PATCH | `/secrets/{name}/data?namespace=` | `UpdateSecretDataRequest { resourceVersion, set?: { key: text }, remove?: [key] }` → `SecretDataResponse` (new values and version). Merge patch with `metadata.resourceVersion`, field manager `timeops-ui`. **Audited** (`secret.update`, keys set / removed) | 400 `VALIDATION_FAILED` (key names `[-._a-zA-Z0-9]`, ≤ 253; at least one change; a key not both set and removed; ≤ 1 MiB), 404, **409 `CLUSTER_RESOURCE_CONFLICT`**, + list errors |
 | GET | `/{kind}/{name}/yaml?namespace=` | `ResourceYamlResponse { yaml, resourceVersion, readOnly, appId, appName }` | 404 `CLUSTER_RESOURCE_KIND_UNKNOWN` / `CLUSTER_RESOURCE_NOT_FOUND`, 400 `CLUSTER_RESOURCE_NAMESPACE_REQUIRED`, + list errors |
-| PUT | `/{kind}/{name}?namespace=` | `ReplaceResourceRequest { yaml, resourceVersion }` (yaml ≤ 1 MiB UTF-8) → `ResourceYamlResponse` of the saved object | 400 `VALIDATION_FAILED` / `CLUSTER_RESOURCE_INVALID` (not one document, kind / name / namespace changed, or the API server's message) / `CLUSTER_RESOURCE_NAMESPACE_REQUIRED`, 403 `CLUSTER_RESOURCE_READ_ONLY` (secrets, nodes, namespaces, events), 404, **409 `CLUSTER_RESOURCE_CONFLICT`** (changed since it was opened: reload), + list errors |
+| PUT | `/{kind}/{name}?namespace=` | `ReplaceResourceRequest { yaml, resourceVersion }` (yaml ≤ 1 MiB UTF-8) → `ResourceYamlResponse` of the saved object | 400 `VALIDATION_FAILED` / `CLUSTER_RESOURCE_INVALID` (not one document, kind / name / namespace changed, or the API server's message) / `CLUSTER_RESOURCE_NAMESPACE_REQUIRED`, 403 `CLUSTER_RESOURCE_READ_ONLY` (nodes, namespaces, events), 404, **409 `CLUSTER_RESOURCE_CONFLICT`** (changed since it was opened: reload), + list errors |
 | DELETE | `/{kind}/{name}?namespace=` | 204 (background propagation: owned objects are deleted too) | 403 `CLUSTER_RESOURCE_READ_ONLY` (nodes, namespaces, events), 404, 400, + list errors |
 | POST | `/{kind}/{name}/restart?namespace=` | 204: rolling restart (deployments, statefulsets, daemonsets) | 400 `CLUSTER_RESOURCE_ACTION_UNSUPPORTED` / `CLUSTER_RESOURCE_NAMESPACE_REQUIRED`, 404, + list errors |
 | POST | `/{kind}/{name}/scale?namespace=` | `ScaleWorkloadRequest { replicas }` (0–1000) → 204 (deployments, statefulsets) | 400 `VALIDATION_FAILED` / `CLUSTER_RESOURCE_ACTION_UNSUPPORTED`, 404, + list errors |
@@ -62,11 +65,19 @@ and is **required** on object routes of namespaced kinds (ignored for `nodes`, `
 
 ## Rules
 
-- **Secrets:** list and YAML never contain values. The Api strips `data`, `stringData`, the
-  `kubectl.kubernetes.io/last-applied-configuration` annotation and `managedFields` (Helm release Secrets included);
-  each value becomes `"(hidden, N bytes)"`. Secret YAML is read-only until permissions exist.
+- **Secrets:** lists and details never contain values: the Api strips `data`, `stringData`, the
+  `kubectl.kubernetes.io/last-applied-configuration` annotation and `managedFields` (Helm release Secrets included).
+  Values come only from `GET /secrets/{name}/data` (decoded) and the Secret's YAML (`data` in base64, like kubectl);
+  both send `Cache-Control: no-store` and are audited as `secret.reveal`. Everyone signed in may read and change them
+  for now; permissions will guard these endpoints (`.RequireAuthorization(...)`) without changing the services.
+- **Secret values and deploys:** keys listed in `storeKeys` are filled from a workspace secret by a TimeOps
+  application (its managed Secret, or `stringData` of a Secret in a YAML source): its next apply writes that value
+  again. Other keys of an application's Secret keep the cluster's value (generated-secret preservation). Pods read a
+  changed Secret after a restart (env) or within about a minute (volumes, if the app re-reads the file).
 - **YAML editor:** the YAML has no `status`, `managedFields` or last-applied annotation. A save is a `PUT` with the
   `resourceVersion` the editor was opened with; the Api keeps the object's last-applied annotation and status.
+- **Audit:** writes (YAML replace, delete, restart, scale, Secret update) and Secret reveals are recorded in
+  `audit_events` (`docs/database.md`), with key names only.
 - **Field manager `timeops-ui`** for every write (edit, restart, scale), not `timeops` (deploys). The next deploy of the
   owning application restores the fields its manifests set; fields added by hand stay.
 - **Logs** are passed through only: never logged or stored by TimeOps.

@@ -4,7 +4,10 @@ using TimeOps.Api.Endpoints;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.ClusterResources;
 using TimeOps.Application.Features.Clusters;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using TimeOps.Contracts.ClusterResources;
+using TimeOps.Domains.Entities;
 using TimeOps.IntegrationTests.FeatureTests.ClusterTest;
 using TimeOps.IntegrationTests.Infrastructure;
 using TimeOps.Kubernetes.Resources;
@@ -184,20 +187,149 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
     }
 
     [Fact]
-    public async Task GetYaml_Secret_IsReadOnly_WithHiddenValues()
+    public async Task GetYaml_Secret_ReturnsBase64Data_IsAudited_AndEditable()
     {
         var (ws, clusterId) = await ClusterAsync();
         var ns = Ns();
         api.Kube.Put($"/api/v1/namespaces/{ns}/secrets/db", "apiVersion: v1\nkind: Secret\nmetadata: { name: db, resourceVersion: \"3\" }\ndata: { password: aHVudGVyMg== }");
 
-        var yaml = await ApiAssert.Success<ResourceYamlResponse>(await ws.Client.GetAsync(Url(ws, clusterId, $"secrets/db/yaml?namespace={ns}"), Ct));
+        var response = await ws.Client.GetAsync(Url(ws, clusterId, $"secrets/db/yaml?namespace={ns}"), Ct);
+        var yaml = await ApiAssert.Success<ResourceYamlResponse>(response);
 
-        Assert.True(yaml.ReadOnly);
-        Assert.Equal("3", yaml.ResourceVersion);
-        Assert.DoesNotContain("aHVudGVyMg", yaml.Yaml, StringComparison.Ordinal);
-        Assert.Contains(ResourceSanitizer.HiddenValue(7), yaml.Yaml, StringComparison.Ordinal);
-        await ApiAssert.Error(await ws.Client.PutAsJsonAsync(Url(ws, clusterId, $"secrets/db?namespace={ns}"),
-            new ReplaceResourceRequest(yaml.Yaml, "3"), TestJson.Options, Ct), HttpStatusCode.Forbidden, ClusterResourceErrors.Codes.ReadOnly);
+        Assert.False(yaml.ReadOnly);
+        Assert.Contains("password: aHVudGVyMg==", yaml.Yaml, StringComparison.Ordinal);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        var reveal = Assert.Single(await AuditAsync(ws.Id, $"Secret/{ns}/db"));
+        Assert.Equal((AuditActions.SecretReveal, AuditCategory.ClusterResource, TimeOpsApiFactory.AdminEmail),
+            (reveal.Action, reveal.Category, reveal.ActorName));
+        Assert.Contains("password", reveal.Details, StringComparison.Ordinal);
+        Assert.DoesNotContain("aHVudGVyMg", reveal.Details, StringComparison.Ordinal);
+
+        var saved = await ApiAssert.Success<ResourceYamlResponse>(await ws.Client.PutAsJsonAsync(Url(ws, clusterId, $"secrets/db?namespace={ns}"),
+            new ReplaceResourceRequest(yaml.Yaml.Replace("aHVudGVyMg==", "bmV3", StringComparison.Ordinal), "3"), TestJson.Options, Ct));
+        Assert.Equal("bmV3", (string?)api.Kube.Objects[$"/api/v1/namespaces/{ns}/secrets/db"]["data"]!["password"]);
+        Assert.Equal("4", saved.ResourceVersion);
+        Assert.Contains(await AuditAsync(ws.Id, $"Secret/{ns}/db"), e => e.Action == AuditActions.ResourceUpdate);
+    }
+
+    [Fact]
+    public async Task SecretDetail_KeysEventsAndStoreKeys_NoValues()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        api.Kube.Put($"/api/v1/namespaces/{ns}/secrets/db", """
+            apiVersion: v1
+            kind: Secret
+            metadata: { name: db, uid: u-db, resourceVersion: "9", labels: { team: a }, annotations: { note: x } }
+            type: Opaque
+            data: { DB_PASSWORD: aHVudGVyMg==, TOKEN: YQ== }
+            """);
+        api.Kube.Put($"/api/v1/namespaces/{ns}/events/db.1", """
+            apiVersion: v1
+            kind: Event
+            metadata: { name: db.1 }
+            involvedObject: { kind: Secret, name: db, uid: u-db }
+            type: Warning
+            reason: Rotated
+            message: rotated
+            """);
+        api.Kube.Put($"/api/v1/namespaces/{ns}/events/other.1", "apiVersion: v1\nkind: Event\nmetadata: { name: other.1 }\ninvolvedObject: { uid: u-other }");
+
+        var response = await ws.Client.GetAsync(Url(ws, clusterId, $"secrets/db/detail?namespace={ns}"), Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        var detail = await ApiAssert.Success<ResourceDetailResponse>(response);
+
+        Assert.DoesNotContain("aHVudGVyMg", body, StringComparison.Ordinal);
+        Assert.Equal(("9", "a", "x"), (detail.ResourceVersion, detail.Labels["team"], detail.Annotations["note"]));
+        Assert.Equal("Opaque", detail.Secret!.Type);
+        Assert.Equal([new SecretKeySummary("DB_PASSWORD", 7), new SecretKeySummary("TOKEN", 1)], detail.Secret.Keys);
+        Assert.Equal("Rotated", Assert.Single(detail.Events).Reason);
+        Assert.Empty(detail.Secret.StoreKeys);
+        Assert.Empty(await AuditAsync(ws.Id, $"Secret/{ns}/db"));   // the detail reveals nothing
+    }
+
+    [Fact]
+    public async Task SecretData_Reveal_ThenUpdate_AuditsKeyNamesOnly()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        var path = $"/api/v1/namespaces/{ns}/secrets/db";
+        api.Kube.Put(path, "apiVersion: v1\nkind: Secret\nmetadata: { name: db, resourceVersion: \"5\" }\ndata: { DB_PASSWORD: cEBzcyJ3b3JkLTEyMw==, OLD: YQ==, BIN: //79 }");
+        var url = Url(ws, clusterId, $"secrets/db/data?namespace={ns}");
+
+        var revealResponse = await ws.Client.GetAsync(url, Ct);
+        var revealed = await ApiAssert.Success<SecretDataResponse>(revealResponse);
+
+        Assert.Equal("no-store", revealResponse.Headers.CacheControl?.ToString());
+        Assert.Equal("5", revealed.ResourceVersion);
+        Assert.Equal([new SecretValueResponse("BIN", null, 3, true), new SecretValueResponse("DB_PASSWORD", "p@ss\"word-123", 13, false),
+            new SecretValueResponse("OLD", "a", 1, false)], revealed.Values);
+
+        var updated = await ApiAssert.Success<SecretDataResponse>(await ws.Client.PatchAsJsonAsync(url,
+            new UpdateSecretDataRequest("5", new Dictionary<string, string> { ["DB_PASSWORD"] = "n3w", ["API_KEY"] = "k" }, ["OLD"]), TestJson.Options, Ct));
+
+        Assert.Equal("6", updated.ResourceVersion);
+        var data = api.Kube.Objects[path]["data"]!.AsObject();
+        Assert.Equal(("bjN3", "aw==", false), ((string?)data["DB_PASSWORD"], (string?)data["API_KEY"], data.ContainsKey("OLD")));
+        Assert.Contains(api.Kube.Requests, r => r.Method == "PATCH" && r.PathAndQuery == $"{path}?fieldManager=timeops-ui");
+
+        var events = await AuditAsync(ws.Id, $"Secret/{ns}/db");
+        Assert.Equal([AuditActions.SecretReveal, AuditActions.SecretUpdate], events.Select(e => e.Action));
+        Assert.All(events, e => Assert.Equal(clusterId, e.ClusterId));
+        Assert.Contains("API_KEY", events[1].Details, StringComparison.Ordinal);
+        Assert.DoesNotContain("n3w", string.Join(' ', events.Select(e => e.Details)), StringComparison.Ordinal);
+        Assert.DoesNotContain(api.Logs.Entries, e => e.Contains("n3w", StringComparison.Ordinal) || e.Contains("word-123", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SecretData_Update_StaleVersion_IsConflict_InvalidRequest_IsBadRequest()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        api.Kube.Put($"/api/v1/namespaces/{ns}/secrets/db", "apiVersion: v1\nkind: Secret\nmetadata: { name: db, resourceVersion: \"5\" }\ndata: { A: YQ== }");
+        var url = Url(ws, clusterId, $"secrets/db/data?namespace={ns}");
+
+        await ApiAssert.Error(await ws.Client.PatchAsJsonAsync(url,
+            new UpdateSecretDataRequest("4", new Dictionary<string, string> { ["A"] = "b" }, null), TestJson.Options, Ct),
+            HttpStatusCode.Conflict, ClusterResourceErrors.Codes.Conflict);
+        await ApiAssert.Error(await ws.Client.PatchAsJsonAsync(url,
+            new UpdateSecretDataRequest("5", new Dictionary<string, string> { ["bad key"] = "b" }, null), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+        await ApiAssert.Error(await ws.Client.PatchAsJsonAsync(url, new UpdateSecretDataRequest("5", null, null), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+        await ApiAssert.Error(await ws.Client.GetAsync(Url(ws, clusterId, $"secrets/gone/data?namespace={ns}"), Ct),
+            HttpStatusCode.NotFound, ClusterResourceErrors.Codes.NotFound);
+        Assert.Empty(await AuditAsync(ws.Id, $"Secret/{ns}/db"));
+    }
+
+    [Fact]
+    public async Task SecretDetail_ManagedSecretOfApp_ListsStoreKeys()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        Guid appId;
+        using (var scope = api.Services.CreateScope())
+        {
+            var apps = scope.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IAppRepository>();
+            var protector = scope.ServiceProvider.GetRequiredService<TimeOps.Application.Abstractions.ISecretProtector>();
+            const string yaml = "apiVersion: v1\nkind: Secret\nmetadata: { name: creds }\nstringData: { URL: \"${{ secrets.DATABASE_URL }}\", PLAIN: x }";
+            var (yamlCt, _) = TimeOps.Application.Features.Apps.AppSourceProtection.Protect(protector, ws.Id, yaml, null);
+            var app = new App(ws.Id, clusterId, "web", ns, AppSourceType.Yaml, null, null, null, yamlCt, null, false, false,
+                App.DefaultTimeoutSeconds, "t", DateTime.UtcNow);
+            app.SetSecrets(["DATABASE_URL", "DB_PASSWORD"], "db", ["DB_PASSWORD"]);
+            await apps.AddAsync(app, Ct);
+            await apps.SaveChangesAsync(Ct);
+            appId = app.Id;
+        }
+        api.Kube.Put($"/api/v1/namespaces/{ns}/secrets/db", $"apiVersion: v1\nkind: Secret\nmetadata: {{ name: db, labels: {{ timeops.io/app: \"{appId}\" }} }}\ndata: {{ DB_PASSWORD: YQ== }}");
+        api.Kube.Put($"/api/v1/namespaces/{ns}/secrets/creds", $"apiVersion: v1\nkind: Secret\nmetadata: {{ name: creds, labels: {{ timeops.io/app: \"{appId}\" }} }}\ndata: {{ URL: YQ==, PLAIN: YQ== }}");
+
+        var managed = await ApiAssert.Success<ResourceDetailResponse>(await ws.Client.GetAsync(Url(ws, clusterId, $"secrets/db/detail?namespace={ns}"), Ct));
+        var fromYaml = await ApiAssert.Success<ResourceDetailResponse>(await ws.Client.GetAsync(Url(ws, clusterId, $"secrets/creds/detail?namespace={ns}"), Ct));
+
+        Assert.Equal(("web", appId), (managed.AppName, managed.Meta.AppId));
+        Assert.Equal([new SecretStoreKey("DB_PASSWORD", "DB_PASSWORD")], managed.Secret!.StoreKeys);
+        Assert.Equal([new SecretStoreKey("URL", "DATABASE_URL")], fromYaml.Secret!.StoreKeys);
     }
 
     [Fact]
@@ -248,6 +380,7 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
         Assert.Equal(HttpStatusCode.NoContent, (await ws.Client.DeleteAsync(Url(ws, clusterId, $"pods/p?namespace={ns}"), Ct)).StatusCode);
 
         Assert.False(api.Kube.Objects.ContainsKey($"/api/v1/namespaces/{ns}/pods/p"));
+        Assert.Equal(AuditActions.ResourceDelete, Assert.Single(await AuditAsync(ws.Id, $"Pod/{ns}/p")).Action);
         await ApiAssert.Error(await ws.Client.DeleteAsync(Url(ws, clusterId, $"pods/p?namespace={ns}"), Ct), HttpStatusCode.NotFound,
             ClusterResourceErrors.Codes.NotFound);
         await ApiAssert.Error(await ws.Client.DeleteAsync(Url(ws, clusterId, $"namespaces/{ns}"), Ct), HttpStatusCode.Forbidden,
@@ -256,6 +389,15 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
             ClusterResourceErrors.Codes.NamespaceRequired);
         await ApiAssert.Error(await ws.Client.DeleteAsync(Url(ws, clusterId, $"widgets/p?namespace={ns}"), Ct), HttpStatusCode.NotFound,
             ClusterResourceErrors.Codes.KindUnknown);
+    }
+
+    private async Task<List<AuditEvent>> AuditAsync(Guid workspaceId, string targetKey)
+    {
+        using var scope = api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TimeOps.Infra.Contexts.AppDbContext>();
+        return await db.Set<AuditEvent>().AsNoTracking()
+            .Where(e => e.WorkspaceId == workspaceId && e.TargetKey == targetKey)
+            .OrderBy(e => e.OccurredAt).ThenBy(e => e.Id).ToListAsync(Ct);
     }
 
     [Fact]
@@ -274,6 +416,9 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
         Assert.Equal(3, (int?)deployment["spec"]!["replicas"]);
         Assert.NotNull(deployment["spec"]!["template"]!["metadata"]!["annotations"]![WorkloadPatches.RestartedAtAnnotation]);
         Assert.Contains(api.Kube.Requests, r => r.Method == "PATCH" && r.PathAndQuery == $"{path}/scale?fieldManager=timeops-ui");
+        var audit = await AuditAsync(ws.Id, $"Deployment/{ns}/web");
+        Assert.Equal([AuditActions.WorkloadScale, AuditActions.WorkloadRestart], audit.Select(e => e.Action));
+        Assert.Equal("{\"replicas\":3}", audit[0].Details);
     }
 
     [Fact]

@@ -1,5 +1,7 @@
 import { Check, Monitor, Moon, Sun } from "lucide-react"
 
+import { Icon } from "@/components/shared/icons"
+
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -25,7 +27,10 @@ export function ThemeToggle() {
       <DropdownMenuTrigger
         render={<Button variant="outline" size="icon-sm" aria-label="Change theme" />}
       >
-        {theme === "dark" ? <Moon className="text-info" /> : <Sun className="text-warning" />}
+        <Icon
+          name={theme === "dark" ? "themeDark" : "themeLight"}
+          className={theme === "dark" ? "text-info" : "text-warning"}
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-36">
         {CHOICES.map(({ value, label, icon: Icon }) => (

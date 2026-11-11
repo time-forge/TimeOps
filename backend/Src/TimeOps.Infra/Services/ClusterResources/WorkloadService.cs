@@ -3,7 +3,9 @@ using FluentValidation;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.ClusterResources;
+using TimeOps.Application.Services;
 using TimeOps.Contracts.ClusterResources;
+using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
 using TimeOps.Kubernetes.Connection;
 using TimeOps.Kubernetes.Resources;
@@ -14,6 +16,7 @@ public sealed class WorkloadService(
     IClusterRepository clusters,
     IClusterConnector connector,
     TimeProvider time,
+    IAuditService audit,
     IValidator<ScaleWorkloadRequest> scaleValidator) : IWorkloadService
 {
     private const string Restarted = "restarted";
@@ -25,7 +28,10 @@ public sealed class WorkloadService(
         if (target.IsFailed) return target.ToResult();
         var (resource, scope) = target.Value;
         var patch = WorkloadPatches.Restart(time.GetUtcNow().UtcDateTime);
-        return await PatchAsync(workspaceId, clusterId, resource, scope, name, string.Empty, patch, KubeRest.StrategicMergePatchContentType, ct);
+        var result = await PatchAsync(workspaceId, clusterId, resource, scope, name, string.Empty, patch, KubeRest.StrategicMergePatchContentType, ct);
+        if (result.IsSuccess)
+            await audit.RecordAsync(ResourceAudit.Entry(workspaceId, clusterId, resource, scope, name, AuditActions.WorkloadRestart), ct);
+        return result;
     }
 
     public async Task<Result> ScaleAsync(Guid workspaceId, Guid clusterId, string kind, string ns, string name, ScaleWorkloadRequest request,
@@ -36,8 +42,12 @@ public sealed class WorkloadService(
         var target = Workload(kind, ns, ResourceActions.Scale, Scaled);
         if (target.IsFailed) return target.ToResult();
         var (resource, scope) = target.Value;
-        return await PatchAsync(workspaceId, clusterId, resource, scope, name, WorkloadPatches.ScaleSubresource,
+        var result = await PatchAsync(workspaceId, clusterId, resource, scope, name, WorkloadPatches.ScaleSubresource,
             WorkloadPatches.Scale(request.Replicas), KubeRest.MergePatchContentType, ct);
+        if (result.IsSuccess)
+            await audit.RecordAsync(ResourceAudit.Entry(workspaceId, clusterId, resource, scope, name, AuditActions.WorkloadScale,
+                new Dictionary<string, object?> { [ResourceAudit.ReplicasDetail] = request.Replicas }), ct);
+        return result;
     }
 
     private static Result<(ResourceKind Kind, string Namespace)> Workload(string kind, string ns, ResourceActions action, string verb)

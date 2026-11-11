@@ -1,7 +1,6 @@
 import { useState } from "react"
-import { Eye, EyeOff } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/shared/icon-button"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 
@@ -26,16 +25,13 @@ export function SecretValueInput({ className, ...props }: React.ComponentProps<"
         )}
         {...props}
       />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
+      {/* The icon shows the action (eye-off = hide), like the password field. */}
+      <IconButton
+        icon={shown ? "hide" : "show"}
+        label={shown ? "Hide value" : "Show value"}
         className="absolute top-1.5 right-1.5"
-        aria-label={shown ? "Hide value" : "Show value"}
         onClick={() => setShown((s) => !s)}
-      >
-        {shown ? <EyeOff /> : <Eye />}
-      </Button>
+      />
     </div>
   )
 }

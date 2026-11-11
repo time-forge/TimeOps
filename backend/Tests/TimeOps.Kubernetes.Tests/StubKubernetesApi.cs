@@ -147,10 +147,13 @@ public sealed class StubKubernetesApi : DelegatingHandler
                 return (HttpStatusCode.OK, obj.ToJsonString());
             case "GET" when Collections.Contains(path[(path.LastIndexOf('/') + 1)..]):
                 var items = new JsonArray();
+                var uidSelector = FieldSelectorUid(request.PathAndQuery);
                 foreach (var (key, value) in Objects.OrderBy(o => o.Key, StringComparer.Ordinal))
                 {
                     var parent = key[..key.LastIndexOf('/')];
-                    if (parent == path || WithoutNamespace(parent) == path) items.Add(value.DeepClone());
+                    if (parent != path && WithoutNamespace(parent) != path) continue;
+                    if (uidSelector is not null && (string?)value["involvedObject"]?["uid"] != uidSelector) continue;
+                    items.Add(value.DeepClone());
                 }
                 return (HttpStatusCode.OK, new JsonObject { ["kind"] = "List", ["metadata"] = new JsonObject(), ["items"] = items }.ToJsonString());
             case "DELETE" when Objects.Remove(path):
@@ -170,7 +173,12 @@ public sealed class StubKubernetesApi : DelegatingHandler
             {
                 var target = path.EndsWith("/scale", StringComparison.Ordinal) ? path[..^"/scale".Length] : path;
                 if (!Objects.TryGetValue(target, out var current)) return (HttpStatusCode.NotFound, notFound);
-                Merge(current, (JsonObject)JsonNode.Parse(request.Body!)!);
+                var patch = (JsonObject)JsonNode.Parse(request.Body!)!;
+                var version = (string?)current["metadata"]?["resourceVersion"] ?? "1";
+                // A resourceVersion in the patch makes it conditional, like the API server.
+                if ((string?)patch["metadata"]?["resourceVersion"] is { } sent && sent != version) return (HttpStatusCode.Conflict, conflict);
+                Merge(current, patch);
+                current["metadata"]!["resourceVersion"] = (int.Parse(version, System.Globalization.CultureInfo.InvariantCulture) + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
                 return (HttpStatusCode.OK, current.ToJsonString());
             }
             case "PATCH":
@@ -187,6 +195,17 @@ public sealed class StubKubernetesApi : DelegatingHandler
             default:
                 return (HttpStatusCode.NotFound, notFound);
         }
+    }
+
+    /// <summary>The uid of a <c>fieldSelector=involvedObject.uid=…</c> query (events of one object), if any.</summary>
+    private static string? FieldSelectorUid(string pathAndQuery)
+    {
+        const string marker = "fieldSelector=";
+        var at = pathAndQuery.IndexOf(marker, StringComparison.Ordinal);
+        if (at < 0) return null;
+        var value = Uri.UnescapeDataString(pathAndQuery[(at + marker.Length)..].Split('&')[0]);
+        const string uid = "involvedObject.uid=";
+        return value.StartsWith(uid, StringComparison.Ordinal) ? value[uid.Length..] : null;
     }
 
     /// <summary><c>/api/v1/namespaces/ns/pods</c> → <c>/api/v1/pods</c>.</summary>

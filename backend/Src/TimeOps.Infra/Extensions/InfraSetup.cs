@@ -69,6 +69,8 @@ public static class InfraSetup
     public static IServiceCollection AddTimeOpsServices(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
+        // Hosts with users (the Api) replace it with the request's user.
+        services.TryAddScoped<ICurrentActor, NoActor>();
         services.AddTimeOpsProvisioning();
         services.AddScoped<ServerSsh>();
         // Runs: in-process queue, live log buffer, cancellation registry and secret inputs (single Api instance).

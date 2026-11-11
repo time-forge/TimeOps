@@ -68,8 +68,11 @@ public static class ResourceKinds
     public static readonly ResourceKind Service = new(Services, Core, "Service", "services", true, EditDelete);
     public static readonly ResourceKind Ingress = new(Ingresses, Networking, "Ingress", "ingresses", true, EditDelete);
     public static readonly ResourceKind ConfigMap = new(ConfigMaps, Core, "ConfigMap", "configmaps", true, EditDelete);
-    /// <summary>Values never leave the engine (<see cref="ResourceSanitizer"/>); YAML is read-only, delete is allowed.</summary>
-    public static readonly ResourceKind Secret = new(Secrets, Core, "Secret", "secrets", true, ResourceActions.Delete);
+    /// <summary>
+    /// Values never appear in lists or details (<see cref="ResourceSanitizer"/>); they are read and changed only through
+    /// <see cref="SecretData"/> and the YAML editor, both audited.
+    /// </summary>
+    public static readonly ResourceKind Secret = new(Secrets, Core, "Secret", "secrets", true, EditDelete);
     public static readonly ResourceKind Pvc = new(Pvcs, Core, "PersistentVolumeClaim", "persistentvolumeclaims", true, EditDelete);
 
     public static IReadOnlyList<ResourceKind> All { get; } =

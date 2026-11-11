@@ -342,6 +342,23 @@ erDiagram
         string role "owner | admin | member"
         datetime joined_at
     }
+
+    audit_events {
+        uuid id PK
+        uuid workspace_id "nullable; no FK"
+        datetime occurred_at
+        string category
+        string action
+        string outcome
+        uuid actor_user_id "nullable"
+        string actor_name
+        uuid cluster_id "nullable; no FK"
+        string target_type
+        string target_key
+        string target_name
+        string details "nullable; JSON, no values"
+        string trace_id "nullable"
+    }
 ```
 
 ## Tables
@@ -677,6 +694,32 @@ UI can filter by server or step.
 buffer above that `seq`, then live lines. The client drops duplicate `seq`s, so no line is lost on reconnect or when
 opening a run halfway.
 
+### `audit_events`
+
+Append-only audit trail for every feature (`IAuditService.RecordAsync`), added 2026-11-11. **No foreign keys**: the
+history outlives deleted workspaces, clusters and users. Not an aggregate root (own time and actor, never updated).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK, v7 (time-ordered; cursor tiebreak) |
+| `workspace_id` | uuid | yes | Null for installation-level events (login, users) |
+| `occurred_at` | datetime | no | UTC |
+| `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` |
+| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale` |
+| `outcome` | string(20) | no | `succeeded` \| `failed` \| `denied` (today only `succeeded` is written; `denied` comes with permissions) |
+| `actor_user_id` | uuid | yes | Null when no user (workers) |
+| `actor_name` | string(256) | no | The user's name at that time (`System` without a user) |
+| `cluster_id` | uuid | yes | Cluster of a Kubernetes object |
+| `target_type` | string(50) | no | `Secret`, `Deployment`, … |
+| `target_key` | string(600) | no | Stable key for an object's history: `Kind/namespace/name` (a recreated object keeps its history), entity id for TimeOps objects |
+| `target_name` | string(600) | no | Display name (`default/db`) |
+| `details` | string(4000) | yes | Small JSON naming things (keys, replicas, uid). **Never secret values** |
+| `trace_id` | string(32) | yes | W3C trace id of the request (matches the logs) |
+
+Reads (audit page, API) come later: newest first only, keyset cursor `(occurred_at, id)` (no offset, no total),
+always a time range (default 7 days); filters by category / action, actor, cluster, outcome, object, and a contains
+search inside the range. Lists, polling and views are not audited, only writes and Secret reveals.
+
 ### `data_protection_keys`
 
 Installation-level key ring of ASP.NET Data Protection (`PersistKeysToDbContext`), renamed to snake_case:
@@ -752,6 +795,13 @@ needed; global roles stay as they are.
 | `workspace_secrets` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `secret_apply_items` |
 | `secret_apply_items` | `(status, cluster_id, order)` (now) | Sequencer: clusters with pending items (`ListPendingApplyClusterIdsAsync`), each cluster's next pending item (`FindNextPendingApplyItemAsync`; its `created_at` tiebreak is sorted in the few pending rows of a cluster) |
 | `secret_apply_items` | `(workspace_id, secret_id)` (now) | FK index (cascade delete with the secret) |
+| `audit_events` | `(workspace_id, occurred_at, id)` (now) | Workspace feed, newest first, keyset cursor; time range |
+| `audit_events` | `(workspace_id, category, occurred_at)` (now) | Filter by category (action filtered in the scan) |
+| `audit_events` | `(workspace_id, actor_user_id, occurred_at)` (now) | Filter by actor within the workspace |
+| `audit_events` | `(workspace_id, cluster_id, occurred_at)` (now) | Filter by cluster |
+| `audit_events` | `(workspace_id, target_type, target_key, occurred_at)` (now) | History of one object (detail sheet) |
+| `audit_events` | `(workspace_id, occurred_at)` **where** `outcome <> 'succeeded'` (now, `ix_audit_events_failures`) | "Failed / denied only" (few rows) |
+| `audit_events` | `(occurred_at)` (now) | Retention delete across workspaces; system-wide view |
 | `provision_runs` | `(workspace_id, queued_at)` (now) | Runs page, newest first (default), paged; its filters (status, plan/apply, search on profile/server name) and other sorts scan the workspace's rows |
 | `provision_profiles` | unique `(workspace_id, name)` | Name uniqueness; profile list ordered by name; FK index |
 | `provision_profiles` | unique `(workspace_id, id)` (alternate key) | Composite FK target (future children) |
@@ -767,6 +817,9 @@ needed; global roles stay as they are.
 | `provision_run_logs` | `(workspace_id, run_id, step_id, seq_from)` (planned) | Log of one step (UI filter) |
 
 ## Retention
+
+**Audit events (planned):** `Audit:RetentionDays` (validated at startup), deleted by a worker through the
+`(occurred_at)` index.
 
 **Planned (not implemented yet):** keep the last N runs per cluster and/or X days (setting, validated at startup);
 deleting a run cascades to its servers, steps and logs. **Implemented:** log size per run is capped

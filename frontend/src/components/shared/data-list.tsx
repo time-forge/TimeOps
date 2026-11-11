@@ -1,14 +1,6 @@
-import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-} from "lucide-react"
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/shared/icon-button"
 import {
   Select,
   SelectContent,
@@ -121,42 +113,34 @@ export function TablePagination({
           <span className="font-medium text-foreground">{pages}</span>
         </span>
         <div className="flex items-center gap-1">
-          <Button
+          <IconButton
+            icon="first"
+            label="First page"
             variant="outline"
-            size="icon-sm"
-            aria-label="First page"
             disabled={page <= 1}
             onClick={() => onPageChange(1)}
-          >
-            <ChevronsLeft />
-          </Button>
-          <Button
+          />
+          <IconButton
+            icon="previous"
+            label="Previous page"
             variant="outline"
-            size="icon-sm"
-            aria-label="Previous page"
             disabled={page <= 1}
             onClick={() => onPageChange(page - 1)}
-          >
-            <ChevronLeft />
-          </Button>
-          <Button
+          />
+          <IconButton
+            icon="next"
+            label="Next page"
             variant="outline"
-            size="icon-sm"
-            aria-label="Next page"
             disabled={page >= pages}
             onClick={() => onPageChange(page + 1)}
-          >
-            <ChevronRight />
-          </Button>
-          <Button
+          />
+          <IconButton
+            icon="last"
+            label="Last page"
             variant="outline"
-            size="icon-sm"
-            aria-label="Last page"
             disabled={page >= pages}
             onClick={() => onPageChange(pages)}
-          >
-            <ChevronsRight />
-          </Button>
+          />
         </div>
       </div>
     </div>

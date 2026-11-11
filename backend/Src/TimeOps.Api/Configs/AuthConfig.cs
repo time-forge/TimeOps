@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using TimeOps.Application.Abstractions;
 using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Configs;
@@ -48,6 +50,10 @@ public static class AuthConfig
                 .RequireAuthenticatedUser()
                 .Build())
             .AddPolicy(Policies.SystemAdmin, policy => policy.RequireRole(Roles.SystemAdmin));
+
+        // Who acts (audit trail): the request's user instead of Infra's default "no actor".
+        services.AddHttpContextAccessor();
+        services.Replace(ServiceDescriptor.Scoped<ICurrentActor, HttpCurrentActor>());
 
         return services;
     }

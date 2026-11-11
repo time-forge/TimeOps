@@ -1,12 +1,13 @@
 import { useState } from "react"
 import { Link, createFileRoute } from "@tanstack/react-router"
-import { KeyRound, Pencil, Plus, Trash2 } from "lucide-react"
+import { KeyRound, Plus } from "lucide-react"
 import { toast } from "sonner"
 
 import type { WorkspaceSecret } from "@/@types/models"
 import { CreateSecretDialog } from "@/components/secrets/create-secret-dialog"
 import { EditSecretDialog } from "@/components/secrets/edit-secret-dialog"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
+import { IconButton } from "@/components/shared/icon-button"
 import { DataListCard, ListPage } from "@/components/shared/data-list"
 import { ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
@@ -154,18 +155,15 @@ function SecretsPage() {
                     </TableCell>
                     <TableCell className="px-4 text-right">
                       <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Edit ${secret.name}`}
+                        <IconButton
+                          icon="edit"
+                          label={`Edit ${secret.name}`}
                           onClick={() => setEditing(secret)}
-                        >
-                          <Pencil />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Delete ${secret.name}`}
+                        />
+                        <IconButton
+                          icon="delete"
+                          label={`Delete ${secret.name}`}
+                          tone="danger"
                           disabled={secret.usedBy.length > 0}
                           title={
                             secret.usedBy.length > 0
@@ -173,9 +171,7 @@ function SecretsPage() {
                               : undefined
                           }
                           onClick={() => setDeleting(secret)}
-                        >
-                          <Trash2 />
-                        </Button>
+                        />
                       </div>
                     </TableCell>
                   </TableRow>

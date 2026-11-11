@@ -1,0 +1,117 @@
+using TimeOps.EfCore.Extensions.Entities;
+
+namespace TimeOps.Domains.Entities;
+
+/// <summary>Area an audit event belongs to (filterable; stored lowercase).</summary>
+public enum AuditCategory
+{
+    ClusterResource,
+    WorkspaceSecret,
+    Cluster,
+    Server,
+    Application,
+    Auth,
+}
+
+public enum AuditOutcome
+{
+    Succeeded,
+    Failed,
+    Denied,
+}
+
+/// <summary>Action names of audit events (stable: stored and filtered on).</summary>
+public static class AuditActions
+{
+    public const string SecretReveal = "secret.reveal";
+    public const string SecretUpdate = "secret.update";
+    public const string ResourceUpdate = "resource.update";
+    public const string ResourceDelete = "resource.delete";
+    public const string WorkloadRestart = "workload.restart";
+    public const string WorkloadScale = "workload.scale";
+}
+
+/// <summary>
+/// One audited action (who did what to which object, when, with which outcome). Append-only: never updated or
+/// deleted except by retention. No foreign keys, so the history outlives deleted workspaces, clusters and users.
+/// <see cref="Details"/> is a small JSON object that names things (keys, replicas), <b>never secret values</b>.
+/// Not an <c>AggregateRoot</c>: it has its own time and actor and no "updated" state.
+/// </summary>
+public sealed class AuditEvent : Entity<Guid>
+{
+    public const int ActionMaxLength = 100;
+    public const int ActorNameMaxLength = 256;
+    public const int TargetTypeMaxLength = 50;
+    public const int TargetKeyMaxLength = 600;
+    public const int TargetNameMaxLength = 600;
+    public const int DetailsMaxLength = 4000;
+    public const int TraceIdMaxLength = 32;
+    /// <summary>Stored when the actor is unknown (no user: workers, startup).</summary>
+    public const string SystemActor = "System";
+
+    public AuditEvent(Guid? workspaceId, DateTime occurredAt, AuditCategory category, string action, AuditOutcome outcome,
+        Guid? actorUserId, string? actorName, Guid? clusterId, string targetType, string targetKey, string targetName, string? details,
+        string? traceId)
+        : base(Guid.CreateVersion7())
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(action);
+        ArgumentException.ThrowIfNullOrWhiteSpace(targetType);
+        ArgumentException.ThrowIfNullOrWhiteSpace(targetKey);
+        if (details is not null) ArgumentOutOfRangeException.ThrowIfGreaterThan(details.Length, DetailsMaxLength, nameof(details));
+        WorkspaceId = workspaceId;
+        OccurredAt = occurredAt;
+        Category = category;
+        Action = Bound(action, ActionMaxLength);
+        Outcome = outcome;
+        ActorUserId = actorUserId;
+        ActorName = Bound(string.IsNullOrWhiteSpace(actorName) ? SystemActor : actorName, ActorNameMaxLength);
+        ClusterId = clusterId;
+        TargetType = Bound(targetType, TargetTypeMaxLength);
+        TargetKey = Bound(targetKey, TargetKeyMaxLength);
+        TargetName = Bound(targetName, TargetNameMaxLength);
+        Details = details;
+        TraceId = traceId is null ? null : Bound(traceId, TraceIdMaxLength);
+    }
+
+    private AuditEvent()
+    {
+    }
+
+    /// <summary>Null for installation-level events (login, users).</summary>
+    public Guid? WorkspaceId { get; private set; }
+
+    public DateTime OccurredAt { get; private set; }
+
+    public AuditCategory Category { get; private set; }
+
+    /// <summary>One of <see cref="AuditActions"/>.</summary>
+    public string Action { get; private set; } = null!;
+
+    public AuditOutcome Outcome { get; private set; }
+
+    public Guid? ActorUserId { get; private set; }
+
+    /// <summary>The actor's name when it happened (a later rename does not change the history).</summary>
+    public string ActorName { get; private set; } = null!;
+
+    public Guid? ClusterId { get; private set; }
+
+    /// <summary>Kind of object, e.g. <c>Secret</c>, <c>Deployment</c>, <c>Server</c>.</summary>
+    public string TargetType { get; private set; } = null!;
+
+    /// <summary>
+    /// Stable key of the object for its history: Kubernetes objects <c>Kind/namespace/name</c> (a recreated object keeps
+    /// its history; the uid goes in <see cref="Details"/>), TimeOps entities their id.
+    /// </summary>
+    public string TargetKey { get; private set; } = null!;
+
+    /// <summary>Display name, e.g. <c>default/db</c>.</summary>
+    public string TargetName { get; private set; } = null!;
+
+    public string? Details { get; private set; }
+
+    /// <summary>W3C trace id of the request (matches the logs).</summary>
+    public string? TraceId { get; private set; }
+
+    private static string Bound(string text, int max) => text.Length > max ? text[..max] : text;
+}

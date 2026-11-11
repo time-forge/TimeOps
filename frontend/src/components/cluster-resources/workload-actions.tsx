@@ -1,11 +1,11 @@
 import { useState } from "react"
-import { RotateCcw, Scaling } from "lucide-react"
 
 import type { ResourceKind, ResourceMeta } from "@/@types/models"
 import {
   RestartWorkloadDialog,
   ScaleWorkloadDialog,
 } from "@/components/cluster-resources/resource-dialogs"
+import { Icon } from "@/components/shared/icons"
 import { Button } from "@/components/ui/button"
 import { KIND_INFO } from "@/lib/cluster-resource"
 
@@ -28,7 +28,7 @@ export function useWorkloadActions(clusterId: string, kind: ResourceKind) {
           aria-label={`Scale ${meta.name}`}
           onClick={() => setScaling({ meta, replicas })}
         >
-          <Scaling data-icon="inline-start" />
+          <Icon name="scale" data-icon="inline-start" />
           Scale
         </Button>
       )}
@@ -41,7 +41,7 @@ export function useWorkloadActions(clusterId: string, kind: ResourceKind) {
           title="Trigger a rolling restart"
           onClick={() => setRestarting(meta)}
         >
-          <RotateCcw data-icon="inline-start" />
+          <Icon name="restart" data-icon="inline-start" />
           Restart
         </Button>
       )}

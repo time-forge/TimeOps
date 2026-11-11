@@ -1,20 +1,11 @@
 import { useEffect, useState } from "react"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
-import {
-  Edit2,
-  ExternalLink,
-  MoreVertical,
-  Plus,
-  Search,
-  Server,
-  SquareTerminal,
-  Trash2,
-  X,
-} from "lucide-react"
+import { Edit2, ExternalLink, Plus, Search, Server, SquareTerminal, Trash2, X } from "lucide-react"
 import { toast } from "sonner"
 import { z } from "zod"
 
 import type { ServerMetrics, ServerStatus, ServerSummary } from "@/@types/models"
+import { Icon } from "@/components/shared/icons"
 import { ConfirmDeleteDialog } from "@/components/servers/confirm-delete-dialog"
 import { ServerDialog } from "@/components/servers/server-dialog"
 import { ServerStatusBadge } from "@/components/servers/server-status-badge"
@@ -490,7 +481,7 @@ function ServerRow({
               <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${server.name}`} />
             }
           >
-            <MoreVertical />
+            <Icon name="more" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-32">
             <DropdownMenuItem onClick={onView}>

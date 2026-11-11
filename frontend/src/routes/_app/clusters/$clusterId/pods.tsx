@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
-import { Box, ScrollText } from "lucide-react"
+import { Box } from "lucide-react"
 
 import type { PodSummary } from "@/@types/models"
 import {
@@ -13,7 +13,7 @@ import {
 } from "@/components/cluster-resources/cells"
 import { PodLogsSheet } from "@/components/cluster-resources/pod-logs-sheet"
 import { ResourceListPage } from "@/components/cluster-resources/resource-list-page"
-import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/shared/icon-button"
 import { podTone } from "@/lib/cluster-resource"
 import { cn } from "@/lib/utils"
 
@@ -126,15 +126,7 @@ function PodsPage() {
           },
         ]}
         rowActions={(p) => (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Logs of ${p.meta.name}`}
-            title="Pod logs"
-            onClick={() => setLogsOf(p)}
-          >
-            <ScrollText />
-          </Button>
+          <IconButton icon="logs" label={`Logs of ${p.meta.name}`} onClick={() => setLogsOf(p)} />
         )}
       />
       <PodLogsSheet

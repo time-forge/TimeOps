@@ -24,6 +24,7 @@ public sealed class KubeRest
     private const string LimitQuery = "?limit=";
     private const string ContinueQuery = "&continue=";
     private const string FieldManagerQuery = "?fieldManager=";
+    private const string FieldSelectorQuery = "&fieldSelector=";
     private const string ContinueField = "continue";
     private const string JsonContentType = "application/json";
     private const string DryRunAll = "All";
@@ -76,7 +77,9 @@ public sealed class KubeRest
     /// Lists a collection page by page (<c>limit</c> / <c>continue</c>) until it ends or <paramref name="cap"/> items
     /// were read; <c>Truncated</c> is true when more items exist.
     /// </summary>
-    public async Task<(IReadOnlyList<JsonObject> Items, bool Truncated)> ListAsync(string collectionPath, int cap, CancellationToken ct)
+    /// <param name="fieldSelector">Optional server-side filter, e.g. <c>involvedObject.uid=…</c> for an object's events.</param>
+    public async Task<(IReadOnlyList<JsonObject> Items, bool Truncated)> ListAsync(string collectionPath, int cap, CancellationToken ct,
+        string? fieldSelector = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cap);
         var items = new List<JsonObject>();
@@ -85,6 +88,7 @@ public sealed class KubeRest
         {
             var limit = Math.Min(ListPageSize, cap - items.Count);
             var query = LimitQuery + limit.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + (fieldSelector is null ? string.Empty : FieldSelectorQuery + Uri.EscapeDataString(fieldSelector))
                 + (next is null ? string.Empty : ContinueQuery + Uri.EscapeDataString(next));
             using var response = await SendAsync(HttpMethod.Get, collectionPath + query, null, ct).ConfigureAwait(false);
             var page = await ReadAsync(response, ct).ConfigureAwait(false);

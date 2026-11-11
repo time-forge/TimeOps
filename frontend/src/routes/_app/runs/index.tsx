@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
-import { ExternalLink, MoreVertical, PlayCircle, Search, Square, Trash2, X } from "lucide-react"
+import { ExternalLink, PlayCircle, Search, Square, Trash2, X } from "lucide-react"
 import { toast } from "sonner"
 import { z } from "zod"
 
 import type { Run, RunStatus } from "@/@types/models"
+import { Icon } from "@/components/shared/icons"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import {
   DataListCard,
@@ -405,7 +406,7 @@ function RunsPage() {
                           />
                         }
                       >
-                        <MoreVertical />
+                        <Icon name="more" />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-32">
                         <DropdownMenuItem

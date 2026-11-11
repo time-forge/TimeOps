@@ -92,7 +92,8 @@ Settings
 | `/clusters/$clusterId/nodes` · `/namespaces` · `/events` | Read-only lists (nodes with capacity, usage and pod count; namespaces; events newest first) |
 | `/clusters/$clusterId/deployments` · `/statefulsets` · `/daemonsets` · `/jobs` | Workloads: YAML view / edit, delete; Scale (deployments, statefulsets) and Restart (+ daemonsets) |
 | `/clusters/$clusterId/pods` | Pods: status tabs (All / Running / CrashLoopBackOff / Pending); Lens columns Containers (one **circle** per container: green running + ready, amber not ready / waiting, red failing, grey terminated with exit 0; hover for state and reason), Controlled by (linked when TimeOps has the owner's page), QoS; logs Sheet, YAML, delete |
-| `/clusters/$clusterId/services` · `/ingresses` · `/configmaps` · `/secrets` · `/pvcs` | Network, config and storage: YAML view / edit, delete (Secrets: key names and sizes only, YAML read-only) |
+| `/clusters/$clusterId/services` · `/ingresses` · `/configmaps` · `/pvcs` | Network, config and storage: YAML view / edit, delete |
+| `/clusters/$clusterId/secrets` | Secrets: key names and sizes in the list; row **Detail** opens the Lens-style sheet (Properties, Events, Data with masked values, eye per key, edit / add / remove keys, Save; Edit YAML with base64 `data`; Delete) |
 | `/clusters/$clusterId/$resource` | Pages in the navigation not built yet (port forwards, provisioning): "Coming later" |
 | `/applications` | Applications (standard list: search, cluster filter, sort, paging) |
 | `/applications/new` | New application (`?clusterId=` preselects the cluster) |
@@ -143,8 +144,13 @@ mode needs authorization first.
   a warning that the application's next deploy restores its fields (or recreates a deleted object).
 - **YAML editor** (port of `YamlEditorModal`): CodeMirror; the button reads **Save** (a replace, conditional on the
   version opened) instead of the reference's "Apply Manifest (kubectl apply)"; a conflict offers "Reload".
-- **Deviations from the reference:** Secrets show key names and sizes only (no Reveal / Copy value) until
-  permissions exist; ConfigMaps and Secrets are a table, not the reference's card grid; no Shell / Port forward row
+- **Secret detail sheet** (Lens port, `components/cluster-resources/secret-detail-sheet.tsx`): header icons Edit
+  (YAML), Delete, close; Properties (created, name, namespace link, labels, annotations, type, application); Events;
+  Data. **Deviation from Lens:** values are masked (`••••`) instead of shown in base64; the first eye click loads every
+  value in one audited call (`secret.reveal`) and the eye then only shows / hides. Values are edited as plain text and
+  saved with a conflict check; keys filled from a workspace secret show "the next apply writes it again" with a link.
+  Values leave the browser cache when the sheet closes.
+- **Deviations from the reference:** ConfigMaps and Secrets are a table, not the reference's card grid; no Shell / Port forward row
   buttons yet; logs open in a **Sheet** (container, lines, previous, timestamps, wrap, filter, download, Live polling)
   instead of the streaming bottom dock; Nodes, Namespaces and Events are read-only.
 

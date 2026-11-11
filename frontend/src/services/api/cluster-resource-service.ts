@@ -3,9 +3,12 @@ import type {
   PodLog,
   PodLogQuery,
   ReplaceResourceRequest,
+  ResourceDetail,
   ResourceKind,
   ResourceList,
   ResourceYaml,
+  SecretData,
+  UpdateSecretDataRequest,
 } from "@/@types/models"
 import { api } from "@/lib/api"
 import { unwrapApiResponse } from "@/lib/api-response"
@@ -31,6 +34,41 @@ export const clusterResourceService = {
       .get<ApiResponse<ResourceList<K>>>(`${resourcesUrl(workspaceId, clusterId)}/${kind}`, {
         params: nsParams(namespace),
       })
+      .then((res) => unwrapApiResponse(res.data)),
+  /** Properties and events (Secrets: key names and sizes, never values). */
+  getDetail: (
+    workspaceId: string,
+    clusterId: string,
+    kind: ResourceKind,
+    name: string,
+    namespace?: string | null
+  ) =>
+    api
+      .get<ApiResponse<ResourceDetail>>(`${objectUrl(workspaceId, clusterId, kind, name)}/detail`, {
+        params: nsParams(namespace),
+      })
+      .then((res) => unwrapApiResponse(res.data)),
+  /** Every value of a Secret, decoded. Audited as a reveal; never cached. */
+  revealSecret: (workspaceId: string, clusterId: string, name: string, namespace: string) =>
+    api
+      .get<ApiResponse<SecretData>>(`${objectUrl(workspaceId, clusterId, "secrets", name)}/data`, {
+        params: nsParams(namespace),
+      })
+      .then((res) => unwrapApiResponse(res.data)),
+  /** Sets / removes keys, conditional on the version the sheet loaded (409 when it changed). */
+  updateSecret: (
+    workspaceId: string,
+    clusterId: string,
+    name: string,
+    namespace: string,
+    request: UpdateSecretDataRequest
+  ) =>
+    api
+      .patch<ApiResponse<SecretData>>(
+        `${objectUrl(workspaceId, clusterId, "secrets", name)}/data`,
+        request,
+        { params: nsParams(namespace) }
+      )
       .then((res) => unwrapApiResponse(res.data)),
   getYaml: (
     workspaceId: string,

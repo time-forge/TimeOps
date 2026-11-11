@@ -1,7 +1,6 @@
 import { useState } from "react"
-import { Check, Copy } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/shared/icon-button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 const HEAD = 12
@@ -31,15 +30,13 @@ export function Fingerprint({ value }: { value: string }) {
         </TooltipTrigger>
         <TooltipContent className="max-w-none font-mono">{value}</TooltipContent>
       </Tooltip>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        aria-label={copied ? "Copied" : "Copy fingerprint"}
+      <IconButton
+        icon={copied ? "copied" : "copy"}
+        label={copied ? "Copied" : "Copy fingerprint"}
+        size="xs"
+        iconClassName={copied ? "text-success" : undefined}
         onClick={copy}
-      >
-        {copied ? <Check className="text-success" /> : <Copy />}
-      </Button>
+      />
     </span>
   )
 }

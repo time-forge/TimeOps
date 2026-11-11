@@ -126,7 +126,9 @@ function YamlBody({
             ? kind === "secrets"
               ? "Secret values are hidden: TimeOps shows key names and sizes only."
               : `${info.kind} objects cannot be changed from TimeOps.`
-            : "Saving replaces the object. Status and managed fields are left out and kept by the cluster."}
+            : kind === "secrets"
+              ? "Values under data are base64, as stored. Opening this YAML is recorded in the audit log; the Detail sheet edits values as plain text."
+              : "Saving replaces the object. Status and managed fields are left out and kept by the cluster."}
         </DialogDescription>
       </DialogHeader>
 

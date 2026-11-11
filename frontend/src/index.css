@@ -143,6 +143,13 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* Tailwind v4's preflight gives buttons `cursor: default`; clickable controls show a pointer again. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
   body {
     @apply bg-background text-foreground antialiased;
     /* Ambient glow (reference): violet at the top right, indigo at the bottom left; fixed while pages scroll. */

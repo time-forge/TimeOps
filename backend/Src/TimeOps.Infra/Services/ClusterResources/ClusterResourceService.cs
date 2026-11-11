@@ -4,8 +4,11 @@ using FluentResults;
 using FluentValidation;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
+using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.ClusterResources;
+using TimeOps.Application.Services;
 using TimeOps.Contracts.ClusterResources;
+using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
 using TimeOps.Kubernetes.Connection;
 using TimeOps.Kubernetes.Manifests;
@@ -17,10 +20,20 @@ public sealed class ClusterResourceService(
     IClusterRepository clusters,
     IClusterConnector connector,
     IAppRepository apps,
+    ISecretProtector secrets,
+    IAuditService audit,
     IValidator<ReplaceResourceRequest> replaceValidator) : IClusterResourceService
 {
     private const string NodeNameField = "nodeName";
     private const string SpecField = "spec";
+    private const string UidField = "uid";
+    private const string LabelsField = "labels";
+    private const string TypeField = "type";
+    private const string OwnerReferencesField = "ownerReferences";
+    private const string KindField = "kind";
+    private const string EventSelectorPrefix = "involvedObject.uid=";
+    /// <summary>Most events a detail shows (newest first).</summary>
+    public const int DetailEventCap = 100;
 
     public Task<Result<ResourceListResponse<TSummary>>> ListAsync<TSummary>(Guid workspaceId, Guid clusterId, string? ns, CancellationToken ct)
     {
@@ -37,6 +50,49 @@ public sealed class ClusterResourceService(
         }, ct);
     }
 
+    public async Task<Result<ResourceDetailResponse>> GetDetailAsync(Guid workspaceId, Guid clusterId, string kind, string? ns, string name,
+        CancellationToken ct)
+    {
+        var target = Target(kind, ns);
+        if (target.IsFailed) return target.ToResult();
+        var (resource, scope) = target.Value;
+        return await ClusterApiCalls.RunAsync<ResourceDetailResponse>(clusters, connector, workspaceId, clusterId, async (session, _) =>
+        {
+            var live = await session.Rest.GetAsync(ResourceKinds.ObjectPath(resource, scope, name), ct);
+            if (live is null) return ClusterResourceErrors.NotFound(resource.Kind, scope, name);
+            var sanitized = ResourceSanitizer.Sanitize(resource, live);
+            var body = sanitized.Body;
+            var metadata = body[Manifest.MetadataField] as JsonObject ?? [];
+            var meta = ResourceSummaries.Meta(body);
+            var app = meta.AppId is { } appId ? await apps.FindAsync(workspaceId, appId, ct) : null;
+            var owner = (metadata[OwnerReferencesField] as JsonArray)?.FirstOrDefault();
+
+            // The object's own events: same namespace (all namespaces for cluster-scoped objects), by uid.
+            var events = new List<EventSummary>();
+            if (!string.IsNullOrEmpty(meta.Uid))
+            {
+                var (items, _) = await session.Rest.ListAsync(ResourceKinds.CollectionPath(ResourceKinds.Event, scope), DetailEventCap, ct,
+                    EventSelectorPrefix + meta.Uid);
+                var map = ResourceSummaries.For<EventSummary>();
+                events.AddRange(items.Select(e => map.Map(ResourceSanitizer.Sanitize(ResourceKinds.Event, e), ResourceExtras.None))
+                    .OrderByDescending(e => e.LastSeenAt));
+            }
+
+            SecretDetail? secret = null;
+            if (resource == ResourceKinds.Secret)
+            {
+                var yaml = app is { SourceType: AppSourceType.Yaml } ? secrets.Reveal(workspaceId, app.YamlCiphertext, null).Yaml : null;
+                secret = new SecretDetail((string?)body[TypeField],
+                    (sanitized.SecretKeys ?? []).Select(k => new SecretKeySummary(k.Name, k.Bytes)).ToList(),
+                    app is null || scope is null ? [] : SecretStoreKeys.Find(app, yaml, scope, name));
+            }
+
+            return new ResourceDetailResponse(meta, (string?)metadata[ResourceSanitizer.ResourceVersionField] ?? "",
+                Strings(metadata[LabelsField]), Strings(metadata[Manifest.AnnotationsField]),
+                (string?)owner?[KindField], (string?)owner?[Manifest.NameField], app?.Name, events, secret);
+        }, ct);
+    }
+
     public async Task<Result<ResourceYamlResponse>> GetYamlAsync(Guid workspaceId, Guid clusterId, string kind, string? ns, string name, CancellationToken ct)
     {
         var target = Target(kind, ns);
@@ -46,6 +102,16 @@ public sealed class ClusterResourceService(
         {
             var live = await session.Rest.GetAsync(ResourceKinds.ObjectPath(resource, scope, name), ct);
             if (live is null) return ClusterResourceErrors.NotFound(resource.Kind, scope, name);
+            if (resource == ResourceKinds.Secret)
+            {
+                // The editor gets the real data: recorded before it is returned.
+                await audit.RecordAsync(ResourceAudit.Entry(workspaceId, clusterId, resource, scope, name, AuditActions.SecretReveal,
+                    new Dictionary<string, object?>
+                    {
+                        [ResourceAudit.ViaDetail] = ResourceAudit.ViaYaml,
+                        [ResourceAudit.KeysDetail] = SecretData.Decode(live).Select(v => v.Name).ToList(),
+                    }), ct);
+            }
             return await YamlResponseAsync(workspaceId, resource, live, ct);
         }, ct);
     }
@@ -77,6 +143,8 @@ public sealed class ClusterResourceService(
             try
             {
                 var replaced = await session.Rest.ReplaceAsync(path, body, ct);
+                await audit.RecordAsync(ResourceAudit.Entry(workspaceId, clusterId, resource, scope, name, AuditActions.ResourceUpdate,
+                    new Dictionary<string, object?> { [ResourceAudit.UidDetail] = (string?)live[Manifest.MetadataField]?[UidField] }), ct);
                 return await YamlResponseAsync(workspaceId, resource, replaced, ct);
             }
             catch (KubeApiException error) when (error.Status == HttpStatusCode.Conflict)
@@ -94,9 +162,12 @@ public sealed class ClusterResourceService(
         if (!resource.Allows(ResourceActions.Delete)) return ClusterResourceErrors.ReadOnly(resource.Kind);
 
         return await ClusterApiCalls.RunAsync(clusters, connector, workspaceId, clusterId, async (session, _) =>
-            await session.Rest.DeleteAsync(ResourceKinds.ObjectPath(resource, scope, name), ct)
-                ? Result.Ok()
-                : ClusterResourceErrors.NotFound(resource.Kind, scope, name), ct);
+        {
+            if (!await session.Rest.DeleteAsync(ResourceKinds.ObjectPath(resource, scope, name), ct))
+                return ClusterResourceErrors.NotFound(resource.Kind, scope, name);
+            await audit.RecordAsync(ResourceAudit.Entry(workspaceId, clusterId, resource, scope, name, AuditActions.ResourceDelete), ct);
+            return Result.Ok();
+        }, ct);
     }
 
     /// <summary>The catalog kind and the namespace to use (required for namespaced kinds, ignored otherwise).</summary>
@@ -114,9 +185,14 @@ public sealed class ClusterResourceService(
         var appId = ResourceSummaries.AppId(live);
         var appName = appId is { } id ? (await apps.FindAsync(workspaceId, id, ct))?.Name : null;
         var version = (string?)live[Manifest.MetadataField]?[ResourceSanitizer.ResourceVersionField] ?? "";
-        return new ResourceYamlResponse(YamlWriter.Write(ResourceSanitizer.ForEditor(kind, live)), version, !kind.Allows(ResourceActions.Edit),
-            appId, appName);
+        var editor = ResourceSanitizer.ForEditor(kind, live, revealSecretData: kind == ResourceKinds.Secret);
+        return new ResourceYamlResponse(YamlWriter.Write(editor), version, !kind.Allows(ResourceActions.Edit), appId, appName);
     }
+
+    /// <summary>A labels / annotations map as strings (non-string values written as JSON).</summary>
+    private static Dictionary<string, string> Strings(JsonNode? node) =>
+        (node as JsonObject ?? []).ToDictionary(p => p.Key,
+            p => p.Value is JsonValue v && v.TryGetValue<string>(out var text) ? text : p.Value?.ToJsonString() ?? "", StringComparer.Ordinal);
 
     private static async Task<ResourceExtras> ExtrasAsync(KubeRest rest, ResourceExtrasNeeded needs, string? ns, CancellationToken ct)
     {

@@ -1,19 +1,10 @@
 import { useState } from "react"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import {
-  Boxes,
-  ChevronDown,
-  FileKey,
-  KeyRound,
-  MoreVertical,
-  Plug,
-  Plus,
-  Server,
-  Trash2,
-} from "lucide-react"
+import { Boxes, ChevronDown, FileKey, KeyRound, Plug, Plus, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import type { Cluster } from "@/@types/models"
+import { Icon } from "@/components/shared/icons"
 import { AddClusterDialog } from "@/components/clusters/add-cluster-dialog"
 import { ClusterSourceBadges, ClusterStatusBadge } from "@/components/clusters/cluster-status-badge"
 import { KubeconfigDialog } from "@/components/clusters/kubeconfig-dialog"
@@ -192,7 +183,7 @@ function ClustersPage() {
                       <DropdownMenuTrigger
                         render={<Button variant="ghost" size="icon-sm" aria-label="Actions" />}
                       >
-                        <MoreVertical />
+                        <Icon name="more" />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem

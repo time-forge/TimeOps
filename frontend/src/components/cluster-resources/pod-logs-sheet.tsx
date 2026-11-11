@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Download, Pause, Play, RefreshCw, Search } from "lucide-react"
 
 import type { PodSummary } from "@/@types/models"
+import { IconButton } from "@/components/shared/icon-button"
+import { Icon } from "@/components/shared/icons"
 import { QueryState } from "@/components/shared/query-state"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -146,7 +147,10 @@ function LogsBody({ clusterId, pod }: { clusterId: string; pod: PodSummary }) {
           </SelectContent>
         </Select>
         <div className="relative w-48">
-          <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Icon
+            name="search"
+            className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+          />
           <Input
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
@@ -182,26 +186,23 @@ function LogsBody({ clusterId, pod }: { clusterId: string; pod: PodSummary }) {
             disabled={previous}
             className={cn(follow && !previous && "border-success/30 bg-success/10 text-success")}
           >
-            {follow ? <Pause data-icon="inline-start" /> : <Play data-icon="inline-start" />}
+            <Icon name={follow ? "pause" : "play"} data-icon="inline-start" />
             {follow ? "Live" : "Paused"}
           </Button>
-          <Button
+          <IconButton
+            icon="refresh"
+            label="Refresh now"
             variant="outline"
-            size="icon-sm"
-            aria-label="Refresh"
+            spin={isFetching}
             onClick={() => void refetch()}
-          >
-            <RefreshCw className={cn(isFetching && "animate-spin")} />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Download log"
+          />
+          <IconButton
+            icon="download"
+            label="Download log"
             title="Download as .log"
+            variant="outline"
             onClick={download}
-          >
-            <Download />
-          </Button>
+          />
         </div>
       </div>
 

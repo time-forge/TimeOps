@@ -78,9 +78,12 @@ Spec: `docs/superpowers/specs/2026-11-11-cluster-resources-design.md`; API: `doc
   (409 → `CLUSTER_RESOURCE_CONFLICT`); restart = pod-template annotation `kubectl.kubernetes.io/restartedAt`; scale = merge
   patch of `/scale`.
 - `ResourceSanitizer` runs on everything that leaves the engine: drops `managedFields` and the
-  `kubectl.kubernetes.io/last-applied-configuration` annotation; for Secrets also `data` / `stringData` (key names and
-  sizes only, Helm release Secrets included). Secret, Node, Namespace and Event YAML is read-only (`CLUSTER_RESOURCE_READ_ONLY`).
-  A replace puts back the live object's last-applied annotation.
+  `kubectl.kubernetes.io/last-applied-configuration` annotation; for Secrets also `data` / `stringData` in lists and
+  details (key names and sizes only, Helm release Secrets included). Secret values leave only through
+  `ClusterSecretService` (`SecretData`: decoded, merge patch with `resourceVersion`) and the Secret's YAML (base64
+  `data`, `revealSecretData`); every such read is audited **before** returning (`secret.reveal`), every change after it
+  (`secret.update`, key names only), responses `Cache-Control: no-store`. Node, Namespace and Event are read-only
+  (`CLUSTER_RESOURCE_READ_ONLY`). A replace puts back the live object's last-applied annotation.
 - Pod logs are passed through only: never logged or stored, capped (`tailLines` ≤ 5000, `limitBytes` 1 MiB).
 - Objects labelled `timeops.io/app` carry their application id; the UI warns before edit, scale, restart and delete.
 

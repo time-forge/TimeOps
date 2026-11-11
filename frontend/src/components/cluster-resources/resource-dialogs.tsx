@@ -37,11 +37,14 @@ export function DeleteResourceDialog({
   kind,
   target,
   onOpenChange,
+  onDeleted,
 }: {
   clusterId: string
   kind: ResourceKind
   target: ResourceMeta | null
   onOpenChange: (open: boolean) => void
+  /** Called after a successful delete (e.g. to close a detail sheet). */
+  onDeleted?: () => void
 }) {
   const remove = useDeleteResource(useWorkspaceId(), clusterId)
   const info = KIND_INFO[kind]
@@ -74,6 +77,7 @@ export function DeleteResourceDialog({
             onSuccess: () => {
               toast.success(`${info.kind} ${target.name} deleted`)
               onOpenChange(false)
+              onDeleted?.()
             },
           }
         )

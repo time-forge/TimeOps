@@ -22,6 +22,10 @@ export type PvcSummary = Schemas["PvcSummary"]
 export type ResourceYaml = Schemas["ResourceYamlResponse"]
 export type ReplaceResourceRequest = Schemas["ReplaceResourceRequest"]
 export type PodLog = Schemas["PodLogResponse"]
+export type ResourceDetail = Schemas["ResourceDetailResponse"]
+export type SecretData = Schemas["SecretDataResponse"]
+export type SecretValue = Schemas["SecretValueResponse"]
+export type UpdateSecretDataRequest = Schemas["UpdateSecretDataRequest"]
 
 /** Summary type per catalog slug (the URL segment under /clusters/$clusterId and the Api's /resources/{kind}). */
 export type ResourceSummaries = {

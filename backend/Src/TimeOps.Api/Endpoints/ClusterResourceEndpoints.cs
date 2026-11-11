@@ -15,6 +15,10 @@ public sealed class ClusterResourceEndpoints : IEndpoint
     public const string Tag = "Cluster resources";
     public const string ByName = "/{kind}/{name}";
     public const string Yaml = ByName + "/yaml";
+    public const string Detail = ByName + "/detail";
+    /// <summary>A Secret's values (reveal / update); separate from the detail so permissions can guard it alone later.</summary>
+    public const string SecretData = "/" + ResourceKinds.Secrets + "/{name}/data";
+    private const string NoStore = "no-store";
     public const string Restart = ByName + "/restart";
     public const string Scale = ByName + "/scale";
     public const string Logs = "/" + ResourceKinds.Pods + "/{name}/logs";
@@ -38,6 +42,9 @@ public sealed class ClusterResourceEndpoints : IEndpoint
         public const string ListSecrets = "GetClusterSecrets";
         public const string ListPvcs = "GetClusterPvcs";
         public const string GetYaml = "GetClusterResourceYaml";
+        public const string GetDetail = "GetClusterResourceDetail";
+        public const string RevealSecret = "GetClusterSecretData";
+        public const string UpdateSecret = "UpdateClusterSecretData";
         public const string Replace = "ReplaceClusterResource";
         public const string Delete = "DeleteClusterResource";
         public const string Restart = "RestartClusterWorkload";
@@ -63,9 +70,46 @@ public sealed class ClusterResourceEndpoints : IEndpoint
         MapList<SecretSummary>(resources, ResourceKinds.Secrets, Operations.ListSecrets);
         MapList<PvcSummary>(resources, ResourceKinds.Pvcs, Operations.ListPvcs);
 
+        resources.MapGet(Detail, async (Guid workspaceId, Guid clusterId, string kind, string name, [FromQuery(Name = NamespaceQuery)] string? ns,
+                    HttpContext http, IClusterResourceService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.GetDetailAsync(workspaceId, clusterId, kind, ns, name, ct)))
+            .WithName(Operations.GetDetail)
+            .Produces<ApiResponse<ResourceDetailResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
+
+        resources.MapGet(SecretData, async (Guid workspaceId, Guid clusterId, string name, [FromQuery(Name = NamespaceQuery)] string? ns,
+                    HttpContext http, IClusterSecretService service, CancellationToken ct) =>
+                {
+                    NeverCache(http);
+                    return ApiResults.FromResult(http, await service.RevealAsync(workspaceId, clusterId, ns ?? string.Empty, name, ct));
+                })
+            .WithName(Operations.RevealSecret)
+            .Produces<ApiResponse<SecretDataResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
+
+        resources.MapPatch(SecretData, async (Guid workspaceId, Guid clusterId, string name, [FromQuery(Name = NamespaceQuery)] string? ns,
+                    UpdateSecretDataRequest request, HttpContext http, IClusterSecretService service, CancellationToken ct) =>
+                {
+                    NeverCache(http);
+                    return ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, clusterId, ns ?? string.Empty, name, request, ct));
+                })
+            .WithName(Operations.UpdateSecret)
+            .Produces<ApiResponse<SecretDataResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict)
+            .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
+
         resources.MapGet(Yaml, async (Guid workspaceId, Guid clusterId, string kind, string name, [FromQuery(Name = NamespaceQuery)] string? ns,
                     HttpContext http, IClusterResourceService service, CancellationToken ct) =>
-                ApiResults.FromResult(http, await service.GetYamlAsync(workspaceId, clusterId, kind, ns, name, ct)))
+                {
+                    NeverCache(http);   // a Secret's YAML holds its data
+                    return ApiResults.FromResult(http, await service.GetYamlAsync(workspaceId, clusterId, kind, ns, name, ct));
+                })
             .WithName(Operations.GetYaml)
             .Produces<ApiResponse<ResourceYamlResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -122,6 +166,9 @@ public sealed class ClusterResourceEndpoints : IEndpoint
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
     }
+
+    /// <summary>Responses that can hold Secret values are never cached by the browser or a proxy.</summary>
+    private static void NeverCache(HttpContext http) => http.Response.Headers.CacheControl = NoStore;
 
     private static void MapList<T>(RouteGroupBuilder resources, string slug, string operation) =>
         resources.MapGet("/" + slug, async (Guid workspaceId, Guid clusterId, [FromQuery(Name = NamespaceQuery)] string? ns, HttpContext http,

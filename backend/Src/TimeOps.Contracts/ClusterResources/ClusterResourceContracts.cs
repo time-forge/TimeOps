@@ -143,3 +143,36 @@ public sealed record PodLogRequest(string? Container, int? TailLines, int? Since
 
 /// <summary>The last lines of a container's log (at most 1 MiB). Never stored or logged by TimeOps.</summary>
 public sealed record PodLogResponse(string Text);
+
+/// <summary>A Secret key a TimeOps application fills from a workspace secret: the next apply writes that value again.</summary>
+public sealed record SecretStoreKey(string Key, string SecretName);
+
+/// <summary>Secret part of a detail: key names and sizes, never values.</summary>
+public sealed record SecretDetail(string? Type, IReadOnlyList<SecretKeySummary> Keys, IReadOnlyList<SecretStoreKey> StoreKeys);
+
+/// <summary>
+/// The detail sheet of one object (Lens "Properties" + "Events"). <see cref="Secret"/> is set for Secrets only and
+/// holds no values (they come from the audited data endpoint). <see cref="AppName"/> is set when the application exists.
+/// </summary>
+public sealed record ResourceDetailResponse(
+    ResourceMeta Meta,
+    string ResourceVersion,
+    IReadOnlyDictionary<string, string> Labels,
+    IReadOnlyDictionary<string, string> Annotations,
+    string? OwnerKind,
+    string? OwnerName,
+    string? AppName,
+    IReadOnlyList<EventSummary> Events,
+    SecretDetail? Secret);
+
+/// <summary>One value, decoded. <see cref="Value"/> is null for a binary (non UTF-8) value, shown by size only.</summary>
+public sealed record SecretValueResponse(string Name, string? Value, int Bytes, bool Binary);
+
+/// <summary>Every value of a Secret, decoded (an audited reveal). Never cached by the browser (<c>no-store</c>).</summary>
+public sealed record SecretDataResponse(string ResourceVersion, IReadOnlyList<SecretValueResponse> Values);
+
+/// <summary>
+/// Changes values of a Secret based on the version the sheet loaded. <see cref="Set"/>: key → new text value (added or
+/// replaced); <see cref="Remove"/>: keys to delete.
+/// </summary>
+public sealed record UpdateSecretDataRequest(string ResourceVersion, IReadOnlyDictionary<string, string>? Set, IReadOnlyList<string>? Remove);

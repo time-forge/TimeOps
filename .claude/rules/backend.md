@@ -231,6 +231,20 @@ public readonly record struct SecretScope(Guid WorkspaceId, string Purpose); // 
 - JSON secrets use the extension methods `EncryptJson<T>` / `DecryptJson<T>` on `ISecretProtector`.
 - Plaintext secrets never reach logs, exceptions, responses or step output.
 
+## Audit log
+
+- Actions people should be able to trace (changes, deletes, secret reveals) call
+  `IAuditService.RecordAsync(new AuditEntry(...), ct)` (`TimeOps.Application/Services`) **after** their own save. It
+  saves the event itself and logs, never throws, a failure. Reads that expose secret values are recorded **before**
+  the values are returned. Plain reads, lists and polling are not audited.
+- `action` is a constant of `AuditActions` (Domains, next to `AuditEvent`); add new ones there, never a literal.
+  `target_key` is stable across recreation (`Kind/namespace/name`, or the entity id).
+- `Details` names things (keys, replicas, ids), **never values or secrets**.
+- The actor comes from `ICurrentActor` (Api: the request's user; workers and CLI: none, stored as `System`); services
+  do not pass actor strings for auditing.
+- Table, columns and indexes: `docs/database.md` `audit_events`. Reads (later) are newest first only, keyset cursor, a
+  time range on every query.
+
 ## EF configuration
 
 - One `IEntityTypeConfiguration<T>` per entity in `TimeOps.Infra/Configurations/`; snake_case table and column

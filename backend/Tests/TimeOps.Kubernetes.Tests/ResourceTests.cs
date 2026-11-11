@@ -40,7 +40,8 @@ public sealed class ResourceTests
         Assert.Equal("/api/v1/pods", ResourceKinds.CollectionPath(ResourceKinds.Pod, null));
         Assert.Equal("/api/v1/nodes/n1", ResourceKinds.ObjectPath(ResourceKinds.Node, "ignored", "n1"));
         Assert.Equal("/apis/networking.k8s.io/v1/ingresses", ResourceKinds.CollectionPath(ResourceKinds.Ingress, null));
-        Assert.False(ResourceKinds.Secret.Allows(ResourceActions.Edit));
+        Assert.True(ResourceKinds.Secret.Allows(ResourceActions.Edit));
+        Assert.False(ResourceKinds.Node.Allows(ResourceActions.Edit));
         Assert.True(ResourceKinds.Deployment.Allows(ResourceActions.Scale));
     }
 
@@ -85,6 +86,32 @@ public sealed class ResourceTests
 
         Assert.DoesNotContain("aHVudGVyMg", result.Body.ToJsonString(), StringComparison.Ordinal);
         Assert.Equal([new SecretKeyInfo("password", 7)], result.SecretKeys);
+    }
+
+    [Fact]
+    public void Sanitize_RevealForEditor_KeepsBase64Data_DropsStringDataAndLastApplied()
+    {
+        var body = ResourceSanitizer.ForEditor(ResourceKinds.Secret, Obj(SecretYaml), revealSecretData: true);
+
+        Assert.Equal("aHVudGVyMg==", (string?)body["data"]!["password"]);
+        Assert.Null(body["stringData"]);
+        Assert.DoesNotContain("last-applied", body.ToJsonString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SecretData_DecodesText_FlagsBinary_AndBuildsConditionalPatch()
+    {
+        var secret = (JsonObject)JsonNode.Parse("""{"data":{"pw":"cEBzcyJ3b3JkLTEyMw==","bin":"//79"},"stringData":{"extra":"x"}}""")!;
+
+        var values = SecretData.Decode(secret);
+
+        Assert.Equal([new SecretValue("bin", null, 3), new SecretValue("extra", "x", 1), new SecretValue("pw", "p@ss\"word-123", 13)], values);
+        Assert.True(values[0].Binary);
+        var patch = SecretData.Patch("7", new Dictionary<string, string> { ["pw"] = "new" }, ["old"]);
+        Assert.Equal("""{"metadata":{"resourceVersion":"7"},"data":{"pw":"bmV3","old":null}}""", patch.ToJsonString());
+        Assert.Throws<SecretDataException>(() => SecretData.Patch("7", new Dictionary<string, string> { ["bad key"] = "v" }, []));
+        Assert.True(SecretData.IsValidKey("DB_PASSWORD.v-1"));
+        Assert.False(SecretData.IsValidKey(""));
     }
 
     [Fact]

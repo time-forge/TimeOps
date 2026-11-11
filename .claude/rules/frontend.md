@@ -83,6 +83,13 @@ src/
   the Api returns the whole list (capped, `truncated`) and the page searches, sorts and pages it in the browser with
   the same components (`components/cluster-resources/`). They poll (`refetchInterval`, paused by the page's Live
   toggle) instead of using SignalR.
+- **Action icons come from the registry** `components/shared/icons.tsx` (`ICONS`, `<Icon name="edit" />`), never
+  imported from `lucide-react` in pages: changing an icon, or the icon library, happens there only. Buttons showing
+  only an icon are `<IconButton icon="delete" label="Delete db" tone="danger" />` (`components/shared/icon-button.tsx`):
+  `label` is the accessible name and the tooltip. Dropdown triggers keep `render={<Button size="icon-sm" … />}` (Base
+  UI) with `<Icon name="more" />` inside. Decorative kind / navigation icons (`config/navigation.ts`, page titles) may
+  still import lucide directly. Every clickable control shows a pointer (`index.css`; Tailwind v4 defaults buttons to
+  `cursor: default`).
 - **Colours come from the theme tokens** in `src/index.css` (`bg-card`, `text-success`, `border-info/30`, …), never
   Tailwind palette classes or hex values in components: both themes must work. Libraries that need concrete colours
   (xterm, CodeMirror, sonner) read `useThemeStore((s) => s.theme)`. The only exception is the interactive terminal

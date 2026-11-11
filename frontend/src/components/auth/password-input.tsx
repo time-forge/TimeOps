@@ -1,5 +1,7 @@
 import { useState } from "react"
-import { Eye, EyeOff, Lock } from "lucide-react"
+import { Lock } from "lucide-react"
+
+import { Icon } from "@/components/shared/icons"
 
 import {
   InputGroup,
@@ -23,7 +25,7 @@ export function PasswordInput(props: React.ComponentProps<typeof InputGroupInput
           aria-label={visible ? "Hide password" : "Show password"}
           onClick={() => setVisible((v) => !v)}
         >
-          {visible ? <EyeOff /> : <Eye />}
+          <Icon name={visible ? "hide" : "show"} />
         </InputGroupButton>
       </InputGroupAddon>
     </InputGroup>

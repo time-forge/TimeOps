@@ -117,7 +117,7 @@ export const KIND_INFO: Record<
   secrets: {
     kind: "Secret",
     namespaced: true,
-    edit: false,
+    edit: true,
     delete: true,
     restart: false,
     scale: false,
