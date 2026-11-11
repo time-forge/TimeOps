@@ -1,0 +1,54 @@
+using TimeOps.Kubernetes.Manifests;
+
+namespace TimeOps.Kubernetes.Apply;
+
+public enum ObjectAction
+{
+    Create,
+    Update,
+    Unchanged,
+    Conflict,
+    Prune,
+    Kept,
+    Delete,
+}
+
+/// <summary>What happens (plan) or happened (apply) to one object. <see cref="ChangedPaths"/> never holds values.</summary>
+public sealed record ObjectResult(string Key, ObjectAction Action, IReadOnlyList<string> ChangedPaths, string? Message);
+
+/// <summary>An object the application owns, stored after a successful apply (prune / uninstall set).</summary>
+public sealed record InventoryItem(string ApiVersion, string Kind, string? Namespace, string Name)
+{
+    public string Group => ApiVersion.Contains('/') ? ApiVersion[..ApiVersion.IndexOf('/')] : "";
+
+    /// <summary>Same identity as <see cref="Manifest.Key"/> (the version is not part of it).</summary>
+    public string Key => $"{Group}/{Kind}/{Namespace}/{Name}";
+
+    public static InventoryItem From(Manifest manifest) => new(manifest.ApiVersion, manifest.Kind, manifest.Namespace, manifest.Name);
+}
+
+/// <param name="Revision">The revision this apply writes (the application's current revision + 1).</param>
+public sealed record ApplyOptions(Guid AppId, int Revision, string Namespace, bool AdoptExisting, bool OverwriteSecrets, TimeSpan HealthTimeout);
+
+/// <param name="Inventory">After success: what the application now owns. After a failure: previous ∪ applied.</param>
+public sealed record ApplyOutcome(IReadOnlyList<ObjectResult> Results, IReadOnlyList<InventoryItem> Inventory, bool Succeeded, string? Error);
+
+/// <summary>Step names the applier reports through <see cref="IApplyReporter.StepAsync"/>.</summary>
+public static class ApplySteps
+{
+    public const string Apply = "Apply";
+    public const string WaitForHealth = "Wait for health";
+    public const string Prune = "Prune";
+    public const string Delete = "Delete";
+    public const string WaitForDeletion = "Wait for deletion";
+}
+
+/// <summary>
+/// An apply or uninstall stopped by something other than a reported failure (cancellation, lost connection, timeout)
+/// after it may have written to the cluster. <see cref="Partial"/> holds what it did so far: its inventory is
+/// previous ∪ applied, so callers never forget objects that already exist.
+/// </summary>
+public sealed class ApplyAbortedException(ApplyOutcome partial, Exception inner) : Exception(inner.Message, inner)
+{
+    public ApplyOutcome Partial { get; } = partial;
+}

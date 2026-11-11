@@ -14,6 +14,10 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppApplicationRunsRunIdRouteImport } from './routes/_app/application-runs/$runId'
+import { Route as AppApplicationsIndexRouteImport } from './routes/_app/applications/index'
+import { Route as AppApplicationsAppIdRouteImport } from './routes/_app/applications/$appId'
+import { Route as AppApplicationsNewRouteImport } from './routes/_app/applications/new'
 import { Route as AppClustersIndexRouteImport } from './routes/_app/clusters/index'
 import { Route as AppClustersClusterIdRouteRouteImport } from './routes/_app/clusters/$clusterId/route'
 import { Route as AppRunsIndexRouteImport } from './routes/_app/runs/index'
@@ -49,6 +53,26 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppApplicationRunsRunIdRoute = AppApplicationRunsRunIdRouteImport.update({
+  id: '/application-runs/$runId',
+  path: '/application-runs/$runId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppApplicationsIndexRoute = AppApplicationsIndexRouteImport.update({
+  id: '/applications/',
+  path: '/applications/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppApplicationsAppIdRoute = AppApplicationsAppIdRouteImport.update({
+  id: '/applications/$appId',
+  path: '/applications/$appId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppApplicationsNewRoute = AppApplicationsNewRouteImport.update({
+  id: '/applications/new',
+  path: '/applications/new',
   getParentRoute: () => AppRoute,
 } as any)
 const AppClustersIndexRoute = AppClustersIndexRouteImport.update({
@@ -125,8 +149,12 @@ export interface FileRoutesByFullPath {
   '/setup': typeof SetupRoute
   '/settings': typeof AppSettingsRoute
   '/clusters/$clusterId': typeof AppClustersClusterIdRouteRouteWithChildren
+  '/application-runs/$runId': typeof AppApplicationRunsRunIdRoute
+  '/applications/$appId': typeof AppApplicationsAppIdRoute
+  '/applications/new': typeof AppApplicationsNewRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/servers/$serverId': typeof AppServersServerIdRoute
+  '/applications/': typeof AppApplicationsIndexRoute
   '/clusters/': typeof AppClustersIndexRoute
   '/runs/': typeof AppRunsIndexRoute
   '/servers/': typeof AppServersIndexRoute
@@ -142,8 +170,12 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
+  '/application-runs/$runId': typeof AppApplicationRunsRunIdRoute
+  '/applications/$appId': typeof AppApplicationsAppIdRoute
+  '/applications/new': typeof AppApplicationsNewRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/servers/$serverId': typeof AppServersServerIdRoute
+  '/applications': typeof AppApplicationsIndexRoute
   '/clusters': typeof AppClustersIndexRoute
   '/runs': typeof AppRunsIndexRoute
   '/servers': typeof AppServersIndexRoute
@@ -162,8 +194,12 @@ export interface FileRoutesById {
   '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
   '/_app/clusters/$clusterId': typeof AppClustersClusterIdRouteRouteWithChildren
+  '/_app/application-runs/$runId': typeof AppApplicationRunsRunIdRoute
+  '/_app/applications/$appId': typeof AppApplicationsAppIdRoute
+  '/_app/applications/new': typeof AppApplicationsNewRoute
   '/_app/runs/$runId': typeof AppRunsRunIdRoute
   '/_app/servers/$serverId': typeof AppServersServerIdRoute
+  '/_app/applications/': typeof AppApplicationsIndexRoute
   '/_app/clusters/': typeof AppClustersIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
   '/_app/servers/': typeof AppServersIndexRoute
@@ -182,8 +218,12 @@ export interface FileRouteTypes {
     | '/setup'
     | '/settings'
     | '/clusters/$clusterId'
+    | '/application-runs/$runId'
+    | '/applications/$appId'
+    | '/applications/new'
     | '/runs/$runId'
     | '/servers/$serverId'
+    | '/applications/'
     | '/clusters/'
     | '/runs/'
     | '/servers/'
@@ -199,8 +239,12 @@ export interface FileRouteTypes {
     | '/setup'
     | '/settings'
     | '/'
+    | '/application-runs/$runId'
+    | '/applications/$appId'
+    | '/applications/new'
     | '/runs/$runId'
     | '/servers/$serverId'
+    | '/applications'
     | '/clusters'
     | '/runs'
     | '/servers'
@@ -218,8 +262,12 @@ export interface FileRouteTypes {
     | '/_app/settings'
     | '/_app/'
     | '/_app/clusters/$clusterId'
+    | '/_app/application-runs/$runId'
+    | '/_app/applications/$appId'
+    | '/_app/applications/new'
     | '/_app/runs/$runId'
     | '/_app/servers/$serverId'
+    | '/_app/applications/'
     | '/_app/clusters/'
     | '/_app/runs/'
     | '/_app/servers/'
@@ -272,6 +320,34 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/application-runs/$runId': {
+      id: '/_app/application-runs/$runId'
+      path: '/application-runs/$runId'
+      fullPath: '/application-runs/$runId'
+      preLoaderRoute: typeof AppApplicationRunsRunIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/applications/': {
+      id: '/_app/applications/'
+      path: '/applications'
+      fullPath: '/applications/'
+      preLoaderRoute: typeof AppApplicationsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/applications/$appId': {
+      id: '/_app/applications/$appId'
+      path: '/applications/$appId'
+      fullPath: '/applications/$appId'
+      preLoaderRoute: typeof AppApplicationsAppIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/applications/new': {
+      id: '/_app/applications/new'
+      path: '/applications/new'
+      fullPath: '/applications/new'
+      preLoaderRoute: typeof AppApplicationsNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/clusters/': {
@@ -387,8 +463,12 @@ interface AppRouteChildren {
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppClustersClusterIdRouteRoute: typeof AppClustersClusterIdRouteRouteWithChildren
+  AppApplicationRunsRunIdRoute: typeof AppApplicationRunsRunIdRoute
+  AppApplicationsAppIdRoute: typeof AppApplicationsAppIdRoute
+  AppApplicationsNewRoute: typeof AppApplicationsNewRoute
   AppRunsRunIdRoute: typeof AppRunsRunIdRoute
   AppServersServerIdRoute: typeof AppServersServerIdRoute
+  AppApplicationsIndexRoute: typeof AppApplicationsIndexRoute
   AppClustersIndexRoute: typeof AppClustersIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
   AppServersIndexRoute: typeof AppServersIndexRoute
@@ -399,8 +479,12 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
   AppClustersClusterIdRouteRoute: AppClustersClusterIdRouteRouteWithChildren,
+  AppApplicationRunsRunIdRoute: AppApplicationRunsRunIdRoute,
+  AppApplicationsAppIdRoute: AppApplicationsAppIdRoute,
+  AppApplicationsNewRoute: AppApplicationsNewRoute,
   AppRunsRunIdRoute: AppRunsRunIdRoute,
   AppServersServerIdRoute: AppServersServerIdRoute,
+  AppApplicationsIndexRoute: AppApplicationsIndexRoute,
   AppClustersIndexRoute: AppClustersIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,
   AppServersIndexRoute: AppServersIndexRoute,

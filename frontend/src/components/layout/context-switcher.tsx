@@ -14,12 +14,14 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useGetClusterList } from "@/hooks/api/use-cluster"
 import { useClusterContext } from "@/hooks/use-cluster-context"
+import { useWorkspaceId } from "@/hooks/use-workspace-id"
+import { clusterHealth } from "@/lib/cluster"
 
 /** Header switch between the global level ("Home") and one cluster. */
 export function ContextSwitcher() {
   const clusterId = useClusterContext()
   const navigate = useNavigate()
-  const { data: clusters = [] } = useGetClusterList()
+  const { data: clusters = [] } = useGetClusterList(useWorkspaceId())
   const current = clusters.find((c) => c.id === clusterId)
 
   return (
@@ -29,10 +31,10 @@ export function ContextSwitcher() {
       >
         {current ? (
           <>
-            <StatusDot status={current.status} />
+            <StatusDot status={clusterHealth(current.status)} />
             <span className="truncate">{current.name}</span>
             <ToneBadge tone="warning" className="uppercase">
-              {current.distribution}
+              k3s
             </ToneBadge>
           </>
         ) : (
@@ -59,7 +61,7 @@ export function ContextSwitcher() {
                 navigate({ to: "/clusters/$clusterId", params: { clusterId: cluster.id } })
               }
             >
-              <StatusDot status={cluster.status} />
+              <StatusDot status={clusterHealth(cluster.status)} />
               <span className="truncate">{cluster.name}</span>
               {cluster.id === clusterId && <Check className="ml-auto" />}
             </DropdownMenuItem>

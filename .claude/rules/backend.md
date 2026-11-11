@@ -82,8 +82,10 @@ Rules:
   monitoring worker's `IServerRepository.ListMonitoringTargetsAsync` / `DeleteSamplesBeforeAsync` (all workspaces,
   returning only ids or deleting by age; each server is then loaded with its workspace id), and the run worker's
   `IRunRepository.ListQueuedIdsAsync` / `InterruptExpiredAsync` / `TryClaimAsync` / `RenewLeaseAsync` /
-  `FindForExecutionAsync` (by run id, after a claim). `IRunRepository.TryAddAsync` saves itself to turn the
-  one-active-run index violation into a result.
+  `FindForExecutionAsync` (by run id, after a claim), and the same worker methods of `IAppRepository`
+  (`ListQueuedRunIdsAsync`, `InterruptExpiredRunsAsync`, `TryClaimRunAsync`, `RenewRunLeaseAsync`,
+  `FindRunForExecutionAsync`). `IRunRepository.TryAddAsync` saves itself to turn the one-active-run index violation
+  into a result.
 - **Services use named methods only.** They never call `Query()` / `QueryNoTracking()` or compose LINQ on an
   `IQueryable`, and never inject the generic `IRepository<T>`: a missing query becomes a new, named repository
   method. (Inherited members services may use: `AddAsync`, `Delete`, `SaveChangesAsync`.)

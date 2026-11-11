@@ -19,11 +19,12 @@ import {
   TriangleAlert,
   Wrench,
   type LucideIcon,
+  LayoutGrid,
 } from "lucide-react"
 
 // Global level (docs/ui.md "Navigation"). Sections for later phases (Delivery, Networking, Integrations)
 // are added here when their pages exist: unbuilt features are hidden, not shown as "coming soon".
-export type GlobalRoute = "/" | "/servers" | "/clusters" | "/runs" | "/settings"
+export type GlobalRoute = "/" | "/servers" | "/clusters" | "/applications" | "/runs" | "/settings"
 
 export type GlobalNavItem = { title: string; to: GlobalRoute; icon: LucideIcon }
 
@@ -34,6 +35,7 @@ export const globalNav: { label?: string; items: GlobalNavItem[] }[] = [
     items: [
       { title: "Servers", to: "/servers", icon: Server },
       { title: "Clusters", to: "/clusters", icon: Boxes },
+      { title: "Applications", to: "/applications", icon: LayoutGrid },
     ],
   },
   { label: "Activity", items: [{ title: "Runs", to: "/runs", icon: ListChecks }] },

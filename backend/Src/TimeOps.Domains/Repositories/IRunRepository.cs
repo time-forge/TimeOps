@@ -20,6 +20,9 @@ public interface IRunRepository : IRepository<ProvisionRun>
 
     Task<bool> HasActiveRunAsync(Guid workspaceId, Guid serverId, CancellationToken ct);
 
+    /// <summary>A provisioning run is queued or running on one of the servers (e.g. the nodes of a cluster).</summary>
+    Task<bool> HasActiveRunOnServersAsync(Guid workspaceId, IReadOnlyCollection<Guid> serverIds, CancellationToken ct);
+
     /// <summary>Adds and saves; false when another active run of the server won the race (unique index).</summary>
     Task<bool> TryAddAsync(ProvisionRun run, CancellationToken ct);
 

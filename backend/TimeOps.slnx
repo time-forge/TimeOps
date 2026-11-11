@@ -4,6 +4,7 @@
   </Folder>
   <Folder Name="/Src/">
     <Project Path="Src/TimeOps.Provisioning/TimeOps.Provisioning.csproj" />
+    <Project Path="Src/TimeOps.Kubernetes/TimeOps.Kubernetes.csproj" />
     <Project Path="Src/TimeOps.Domains/TimeOps.Domains.csproj" />
     <Project Path="Src/TimeOps.Contracts/TimeOps.Contracts.csproj" />
     <Project Path="Src/TimeOps.Application/TimeOps.Application.csproj" />
@@ -16,5 +17,6 @@
   <Folder Name="/Tests/">
     <Project Path="Tests/TimeOps.IntegrationTests/TimeOps.IntegrationTests.csproj" />
     <Project Path="Tests/TimeOps.Provisioning.Tests/TimeOps.Provisioning.Tests.csproj" />
+    <Project Path="Tests/TimeOps.Kubernetes.Tests/TimeOps.Kubernetes.Tests.csproj" />
   </Folder>
 </Solution>

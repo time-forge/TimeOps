@@ -9,6 +9,7 @@
         <ProjectReference Include="..\TimeOps.Domains\TimeOps.Domains.csproj" />
         <ProjectReference Include="..\TimeOps.Contracts\TimeOps.Contracts.csproj" />
         <ProjectReference Include="..\TimeOps.Provisioning\TimeOps.Provisioning.csproj" />
+        <ProjectReference Include="..\TimeOps.Kubernetes\TimeOps.Kubernetes.csproj" />
     </ItemGroup>
 
 </Project>

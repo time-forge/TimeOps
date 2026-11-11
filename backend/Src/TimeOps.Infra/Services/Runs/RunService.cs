@@ -19,6 +19,7 @@ namespace TimeOps.Infra.Services.Runs;
 public sealed class RunService(
     IRunRepository runs,
     IServerRepository servers,
+    IAppRepository apps,
     IWorkspaceRepository workspaces,
     IProfileRepository profiles,
     IProfileTemplateSource templates,
@@ -64,6 +65,7 @@ public sealed class RunService(
         if (server.Facts is { } facts && !profile.Supports.Allows(facts.OsId, facts.Arch))
             return RunErrors.UnsupportedServer(profile.Name, ServerMappings.OsLabel(facts) ?? facts.OsId, facts.Arch);
         if (await runs.HasActiveRunAsync(workspaceId, serverId, ct)) return RunErrors.ServerBusy(server.Name);
+        if (await apps.HasActiveRunForServerAsync(workspaceId, serverId, ct)) return RunErrors.ClusterBusy(server.Name);
 
         var stored = inputs.ToDictionary(kv => kv.Key,
             kv => profile.Inputs.First(i => i.Name == kv.Key).Sensitive ? Masked : kv.Value, StringComparer.Ordinal);

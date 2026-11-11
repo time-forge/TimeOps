@@ -1,0 +1,103 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using TimeOps.Domains.Entities;
+
+namespace TimeOps.Infra.Configurations;
+
+public sealed class AppConfiguration : IEntityTypeConfiguration<App>
+{
+    public const string TableName = "applications";
+
+    public void Configure(EntityTypeBuilder<App> builder)
+    {
+        builder.ToTable(TableName);
+        builder.HasKey(a => a.Id);
+        builder.Property(a => a.Id).ValueGeneratedNever();
+        builder.HasAlternateKey(a => new { a.WorkspaceId, a.Id });
+
+        builder.Property(a => a.Name).HasMaxLength(App.NameMaxLength);
+        builder.Property(a => a.Namespace).HasMaxLength(App.NamespaceMaxLength);
+        builder.Property(a => a.SourceType).HasSnakeCaseConversion();
+        builder.Property(a => a.RepoUrl).HasMaxLength(App.RepoUrlMaxLength);
+        builder.Property(a => a.Chart).HasMaxLength(App.ChartMaxLength);
+        builder.Property(a => a.Version).HasMaxLength(App.VersionMaxLength);
+        builder.Property(a => a.YamlCiphertext).HasMaxLength(App.SourceCiphertextMaxLength);
+        builder.Property(a => a.ValuesCiphertext).HasMaxLength(App.SourceCiphertextMaxLength);
+        builder.Property(a => a.InventoryJson).HasMaxLength(App.InventoryMaxLength);
+
+        builder.HasOne<Workspace>().WithMany().HasForeignKey(a => a.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
+        // A cluster with applications cannot be deleted (the service answers 409 first).
+        builder.HasOne<Cluster>().WithMany()
+            .HasForeignKey(a => new { a.WorkspaceId, a.ClusterId })
+            .HasPrincipalKey(c => new { c.WorkspaceId, c.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // One application per name in a cluster namespace; also the cluster filter and the FK index.
+        builder.HasIndex(a => new { a.WorkspaceId, a.ClusterId, a.Namespace, a.Name }).IsUnique();
+        // Applications page sorted by name (default order).
+        builder.HasIndex(a => new { a.WorkspaceId, a.Name });
+    }
+}
+
+public sealed class AppRunConfiguration : IEntityTypeConfiguration<AppRun>
+{
+    public const string TableName = "application_runs";
+    public const string ActiveClusterIndex = "ux_application_runs_active_cluster";
+    private const string ActiveFilter = "status IN ('queued', 'running')";
+
+    public void Configure(EntityTypeBuilder<AppRun> builder)
+    {
+        builder.ToTable(TableName);
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.HasAlternateKey(r => new { r.WorkspaceId, r.Id });
+
+        builder.Property(r => r.AppName).HasMaxLength(AppRun.AppNameMaxLength);
+        builder.Property(r => r.Namespace).HasMaxLength(AppRun.NamespaceMaxLength);
+        builder.Property(r => r.Mode).HasSnakeCaseConversion();
+        builder.Property(r => r.SourceType).HasSnakeCaseConversion();
+        builder.Property(r => r.RepoUrl).HasMaxLength(AppRun.RepoUrlMaxLength);
+        builder.Property(r => r.Chart).HasMaxLength(AppRun.ChartMaxLength);
+        builder.Property(r => r.Version).HasMaxLength(AppRun.VersionMaxLength);
+        builder.Property(r => r.ValuesCiphertext).HasMaxLength(AppRun.SourceCiphertextMaxLength);
+        builder.Property(r => r.YamlCiphertext).HasMaxLength(AppRun.SourceCiphertextMaxLength);
+        builder.Property(r => r.Status).HasSnakeCaseConversion();
+        builder.Property(r => r.TriggeredBy).HasMaxLength(AppRun.TriggeredByMaxLength);
+        builder.Property(r => r.OwnerId).HasMaxLength(AppRun.OwnerIdMaxLength);
+        builder.Property(r => r.ErrorMessage).HasMaxLength(AppRun.ErrorMessageMaxLength);
+        builder.Property(r => r.StepsJson).HasMaxLength(AppRun.StepsJsonMaxLength);
+        builder.Property(r => r.ObjectsJson).HasMaxLength(AppRun.ObjectsJsonMaxLength);
+
+        // No FK to applications: run history survives an application's deletion (name/namespace are snapshots).
+        builder.HasOne<Workspace>().WithMany().HasForeignKey(r => r.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
+
+        // Application runs page, newest first.
+        builder.HasIndex(r => new { r.WorkspaceId, r.QueuedAt });
+        // Run history of one application.
+        builder.HasIndex(r => new { r.WorkspaceId, r.AppId, r.QueuedAt });
+        // One active run per cluster (partial unique index; same SQL on SQLite and Postgres).
+        builder.HasIndex(r => r.ClusterId).IsUnique().HasFilter(ActiveFilter).HasDatabaseName(ActiveClusterIndex);
+        // Worker: expired leases, queued backlog.
+        builder.HasIndex(r => new { r.Status, r.LeaseExpiresAt });
+    }
+}
+
+public sealed class AppRunLogConfiguration : IEntityTypeConfiguration<AppRunLog>
+{
+    public const string TableName = "application_run_logs";
+
+    public void Configure(EntityTypeBuilder<AppRunLog> builder)
+    {
+        builder.ToTable(TableName);
+        builder.HasKey(l => l.Id);
+        builder.Property(l => l.Id).ValueGeneratedNever();
+        builder.Property(l => l.Content).HasMaxLength(AppRunLog.ContentMaxLength);
+
+        builder.HasOne<AppRun>().WithMany()
+            .HasForeignKey(l => new { l.WorkspaceId, l.RunId })
+            .HasPrincipalKey(r => new { r.WorkspaceId, r.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        // Ordered replay and afterSeq paging (and the FK index).
+        builder.HasIndex(l => new { l.WorkspaceId, l.RunId, l.SeqFrom }).IsUnique();
+    }
+}

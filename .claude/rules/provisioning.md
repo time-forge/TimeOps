@@ -74,6 +74,10 @@ update it when the profile format or step semantics change.
   `xterm-256color`). The session **owns the connection** (disposing it closes the client; the shell is not used or
   disposed after). Keystrokes go to the PTY as-is: the one place user input reaches a server without being an
   environment variable, because the user drives the shell; no command is built from it. Never log its input/output.
+- Local port forward: `IRemoteShell.ForwardLocalAsync(remoteHost, remotePort)` → `ILocalForward` (SSH.NET
+  `ForwardedPortLocal` on 127.0.0.1, random port). **Loopback only on both ends** (`LocalForward.Validate`: remote
+  `127.0.0.1`/`localhost`), used to reach the k3s API (127.0.0.1:6443) without opening it. The forward belongs to the
+  shell; dispose it (or the shell) to close it.
 - The CLI reads keys from the path in `cluster.yaml` / `CredentialRef`; it never copies key material into the DB.
 
 ## Tests

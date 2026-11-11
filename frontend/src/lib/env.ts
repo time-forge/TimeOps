@@ -2,4 +2,4 @@
 // Auth, workspaces, servers and runs are always real. Remove a resource from the list (and its mock) when its endpoint ships.
 export const useMocks = import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === "true"
 
-export const MOCKED_RESOURCES = ["clusters", "kube"] as const
+export const MOCKED_RESOURCES: readonly string[] = []

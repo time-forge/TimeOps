@@ -19,6 +19,12 @@
         <ProjectReference Include="..\..\Src\TimeOps.Api\TimeOps.Api.csproj" />
     </ItemGroup>
 
+    <!-- The engine tests' stub Kubernetes API and kubeconfig, shared (one copy). -->
+    <ItemGroup>
+        <Compile Include="..\TimeOps.Kubernetes.Tests\StubKubernetesApi.cs" Link="Infrastructure\Fakes\StubKubernetesApi.cs" />
+        <None Include="..\TimeOps.Kubernetes.Tests\Fixtures\kubeconfig.yaml" Link="Fixtures\kubeconfig.yaml" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
     <!-- Test settings: committed defaults + optional, gitignored personal overrides (appsettings.test.local.json). -->
     <ItemGroup>
         <None Update="appsettings.test.json" CopyToOutputDirectory="PreserveNewest" />

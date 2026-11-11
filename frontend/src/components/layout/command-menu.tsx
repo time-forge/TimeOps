@@ -14,6 +14,8 @@ import {
 import { clusterPages, globalFooterNav, globalNav } from "@/config/navigation"
 import { useGetClusterById, useGetClusterList } from "@/hooks/api/use-cluster"
 import { useClusterContext } from "@/hooks/use-cluster-context"
+import { useWorkspaceId } from "@/hooks/use-workspace-id"
+import { clusterHealth } from "@/lib/cluster"
 import { useThemeStore } from "@/store/theme"
 import { useUiStore } from "@/store/ui"
 
@@ -24,8 +26,9 @@ export function CommandMenu() {
   const navigate = useNavigate()
   const toggleTheme = useThemeStore((s) => s.toggle)
   const clusterId = useClusterContext()
-  const { data: clusters = [] } = useGetClusterList()
-  const { data: cluster } = useGetClusterById(clusterId ?? "")
+  const workspaceId = useWorkspaceId()
+  const { data: clusters = [] } = useGetClusterList(workspaceId)
+  const { data: cluster } = useGetClusterById(workspaceId, clusterId)
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -44,7 +47,8 @@ export function CommandMenu() {
   }
 
   const globalItems = [...globalNav.flatMap((s) => s.items), ...globalFooterNav]
-  const pages = clusterPages.filter((p) => !p.provisionedOnly || cluster?.source === "provisioned")
+  // Provisioned-cluster pages come with cluster.yaml (roadmap 5.7).
+  const pages = clusterPages.filter((p) => !p.provisionedOnly)
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen}>
@@ -101,9 +105,11 @@ export function CommandMenu() {
                 go(() => navigate({ to: "/clusters/$clusterId", params: { clusterId: c.id } }))
               }
             >
-              <StatusDot status={c.status} />
+              <StatusDot status={clusterHealth(c.status)} />
               {c.name}
-              <span className="ml-auto font-mono text-xs text-muted-foreground">{c.version}</span>
+              <span className="ml-auto font-mono text-xs text-muted-foreground">
+                {c.kubeVersion}
+              </span>
             </CommandItem>
           ))}
         </CommandGroup>

@@ -26,6 +26,7 @@ Status: scaffold only. Conventions are modelled on the sibling project `/Users/d
 backend/                          .NET solution (TimeOps.slnx, global.json, Directory.*.props)
   Core/TimeOps.EfCore.Extensions  IRepository<T>/Repository<T>, Entity, AuditedEntity, EF helpers
   Src/TimeOps.Provisioning        configuration-management engine (YAML profiles, step engine, SSH); no DB
+  Src/TimeOps.Kubernetes          deploy engine (helm template, manifests, server-side apply, health); no DB
   Src/TimeOps.Domains             entities (AggregateRoot) + repository interfaces (Repositories/)
   Src/TimeOps.Contracts           request/response records + command/query messages; no dependencies
   Src/TimeOps.Application         contracts of the logic: service interfaces, validators, errors, mappings, ports
@@ -45,7 +46,7 @@ docs/                             roadmap.md, ui.md, database.md (ERD; update wi
 ## Dependency rules
 
 ```
-Provisioning ◀── Application
+Provisioning, Kubernetes ◀── Application
 Core/EfCore.Extensions ◀── Domains
 Domains, Contracts ◀── Application ◀── Infra ◀── Migrations.* ◀── Cli, Api
 Contracts ◀── Cli, Api
@@ -58,6 +59,8 @@ Contracts ◀── Cli, Api
 - **`TimeOps.Provisioning` references no other TimeOps project and no EF, ASP.NET or Wolverine.** Allowed:
   SSH.NET, YamlDotNet, `Microsoft.Extensions.*.Abstractions` (BouncyCastle only via SSH.NET). See
   `.claude/rules/provisioning.md`.
+- **`TimeOps.Kubernetes` references no other TimeOps project (not even Provisioning) and no EF or ASP.NET.** Allowed:
+  KubernetesClient, CliWrap, YamlDotNet, `Microsoft.Extensions.*.Abstractions`. See `.claude/rules/kubernetes.md`.
 - **`Application` and `Infra` must not reference ASP.NET** (`Microsoft.AspNetCore.App`), because the CLI is a host
   too. HTTP concerns (envelope, exception handler, ProblemDetails) live only in `TimeOps.Api`.
 - The CLI references `Migrations.Sqlite` only; the Api references both migration projects.
@@ -109,12 +112,14 @@ Contracts ◀── Cli, Api
 | .NET | **.NET 10 LTS**, SDK 10.0.403 pinned in `backend/global.json` | LTS until Nov 2028; .NET 11 (STS) adds no support time |
 | Hosts | Api (+ React, + desktop shell) and CLI over the same Application/Infra | One codebase, several products |
 | Engine | Separate project `TimeOps.Provisioning`, no DB | Compiler-enforced boundary; reusable by any host |
+| Deploy | Separate project `TimeOps.Kubernetes` (no DB): `helm template` (CLI) + server-side apply; managed installs are **Applications** (C# `App`), "Release" is reserved for versions | Same boundary as provisioning; CLI reuses it without the Api |
 | Database | **SQLite first** for every host. CLI and desktop: SQLite only; Api: `Database:Provider = sqlite \| postgres` (default sqlite) | Local tools need zero setup; a shared platform may need Postgres |
 | Date/time | **UTC `DateTime` everywhere**, no `DateTimeOffset` | Both providers compare and sort it natively |
 | Use cases | **Services**: interface in Application, implementation in Infra, injected into minimal API endpoints; no mediator library (Wolverine was tried and dropped) | No codegen step or runtime compiler; Api, CLI and workers call the same services |
 | Profiles | **YAML**, strict parsing, steps `check` → `run`/`upload` → re-check | Familiar to Ansible users; data, not C# |
 | Desired state | `cluster.yaml` + `timeops cluster apply`; DB = observed state + history | Terraform-like model |
 | SSH keys | CLI stores only the key **path**; platform encrypts keys (`ISecretProtector`) | No secret next to its own key ring |
+| Kubeconfigs | Server clusters: never stored (read over SSH per session); imported clusters: encrypted (`ISecretProtector`, purpose `kubeconfig`), never returned or logged | Credentials only where there is no other way to reach the API |
 | Runs/jobs | DB is the source of truth; runs have an owner + lease | Two CLI processes or a restart never corrupt state |
 | Scope | k3s single node first; multi-node, HA, k8s later (`docs/roadmap.md` 5.7) | Model has N nodes from the start |
 | Frontend | React in `frontend/`, shadcn on **Base UI** (no Radix), types from OpenAPI (openapi-typescript), English only, served by the Api | One container / desktop app for the platform |

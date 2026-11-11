@@ -1,6 +1,5 @@
 import { useState } from "react"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useQueryClient } from "@tanstack/react-query"
 import { ArrowLeft, FileCode2, Play, ScrollText, Square } from "lucide-react"
 import { toast } from "sonner"
 
@@ -13,7 +12,6 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { RunStatusBadge, ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
-import { templateQuery } from "@/hooks/api/use-profile"
 import { isActive, useCancelRun, useGetRunById, useStartRun } from "@/hooks/api/use-run"
 import { useGetServerById } from "@/hooks/api/use-server"
 import { useRunLog } from "@/hooks/use-run-log"
@@ -39,7 +37,6 @@ function RunPage() {
   const navigate = useNavigate()
   const start = useStartRun(workspaceId)
   const { data: server } = useGetServerById(workspaceId, data?.run.serverId)
-  const queryClient = useQueryClient()
   const [applyInitial, setApplyInitial] = useState<RunProfileInitial | null>(null)
   const [viewYaml, setViewYaml] = useState(false)
 
@@ -63,31 +60,21 @@ function RunPage() {
   const needsSecrets = Object.values(run.inputs).includes(MASKED)
 
   /**
-   * Same YAML (the plan's snapshot; a template by name for plans made before snapshots) and inputs, for real.
+   * Same YAML (the plan's snapshot) and inputs, for real.
    * Sensitive inputs were never stored: the Sheet opens to ask for them again.
    */
-  const applyPlan = async (plan: Run, snapshot: string | null) => {
-    let yaml = snapshot
-    if (yaml === null) {
-      try {
-        yaml = (await queryClient.fetchQuery(templateQuery(plan.profile))).yaml
-      } catch (err) {
-        toast.error(getErrorMessage(err))
-        return
-      }
-    }
-    const template = snapshot === null ? plan.profile : null
+  const applyPlan = (plan: Run, yaml: string) => {
     if (needsSecrets) {
       const inputs = Object.fromEntries(
         Object.entries(plan.inputs).filter(([, value]) => value !== MASKED)
       )
-      setApplyInitial({ yaml, inputs, template })
+      setApplyInitial({ yaml, inputs, template: null })
       return
     }
     start.mutate(
       {
         serverId: plan.serverId,
-        request: { yaml, inputs: plan.inputs, checkMode: false, profileId: null, template },
+        request: { yaml, inputs: plan.inputs, checkMode: false, profileId: null, template: null },
       },
       {
         onSuccess: (next) => void navigate({ to: "/runs/$runId", params: { runId: next.id } }),
@@ -131,16 +118,14 @@ function RunPage() {
             failed · {run.countSkipped} {stepCountLabel("skipped", run.checkMode)}
           </p>
         </div>
-        {data.profileYaml && (
-          <Button variant="outline" onClick={() => setViewYaml(true)}>
-            <FileCode2 data-icon="inline-start" />
-            View YAML
-          </Button>
-        )}
+        <Button variant="outline" onClick={() => setViewYaml(true)}>
+          <FileCode2 data-icon="inline-start" />
+          View YAML
+        </Button>
         {canApplyPlan && (
           <Button
             disabled={start.isPending || (needsSecrets && !server)}
-            onClick={() => void applyPlan(run, data.profileYaml ?? null)}
+            onClick={() => applyPlan(run, data.profileYaml)}
           >
             <Play data-icon="inline-start" />
             Apply this plan
@@ -232,21 +217,19 @@ function RunPage() {
           initial={applyInitial ?? undefined}
         />
       )}
-      {data.profileYaml && (
-        <Sheet open={viewYaml} onOpenChange={setViewYaml}>
-          <SheetContent side="right" className="w-full gap-3 p-4 data-[side=right]:sm:max-w-3xl">
-            <div>
-              <SheetTitle className="font-mono text-sm">{run.profile}</SheetTitle>
-              <SheetDescription className="text-[11px]">
-                The exact YAML this run executed.
-              </SheetDescription>
-            </div>
-            <div className="min-h-0 flex-1">
-              <YamlEditor value={data.profileYaml} readOnly />
-            </div>
-          </SheetContent>
-        </Sheet>
-      )}
+      <Sheet open={viewYaml} onOpenChange={setViewYaml}>
+        <SheetContent side="right" className="w-full gap-3 p-4 data-[side=right]:sm:max-w-3xl">
+          <div>
+            <SheetTitle className="font-mono text-sm">{run.profile}</SheetTitle>
+            <SheetDescription className="text-[11px]">
+              The exact YAML this run executed.
+            </SheetDescription>
+          </div>
+          <div className="min-h-0 flex-1">
+            <YamlEditor value={data.profileYaml} readOnly />
+          </div>
+        </SheetContent>
+      </Sheet>
       <ConfirmDialog
         open={confirmCancel}
         onOpenChange={setConfirmCancel}

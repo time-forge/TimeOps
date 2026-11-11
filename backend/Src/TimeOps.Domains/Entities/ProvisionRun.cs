@@ -31,10 +31,11 @@ public sealed class ProvisionRun : AggregateRoot
     public const int SourceTemplateMaxLength = ProvisionProfile.SourceTemplateMaxLength;
 
     public ProvisionRun(Guid workspaceId, Server server, string profile, string profileHash, bool checkMode, string inputsJson,
-        int stepCount, string triggeredBy, DateTime now, string? profileYaml = null, Guid? profileId = null, string? sourceTemplate = null)
+        int stepCount, string triggeredBy, DateTime now, string profileYaml, Guid? profileId = null, string? sourceTemplate = null)
         : base(createdBy: triggeredBy, createdAt: now)
     {
-        if (profileYaml is not null) ArgumentOutOfRangeException.ThrowIfGreaterThan(profileYaml.Length, ProfileYamlMaxLength, nameof(profileYaml));
+        ArgumentException.ThrowIfNullOrWhiteSpace(profileYaml);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(profileYaml.Length, ProfileYamlMaxLength, nameof(profileYaml));
         if (sourceTemplate is not null) ArgumentOutOfRangeException.ThrowIfGreaterThan(sourceTemplate.Length, SourceTemplateMaxLength, nameof(sourceTemplate));
         ProfileYaml = profileYaml;
         ProfileId = profileId;
@@ -59,8 +60,8 @@ public sealed class ProvisionRun : AggregateRoot
 
     public Guid WorkspaceId { get; private set; }
 
-    /// <summary>The exact YAML this run executes (null for runs created before snapshots: built-in by name).</summary>
-    public string? ProfileYaml { get; private set; }
+    /// <summary>The exact YAML this run executes (snapshot taken when it is queued).</summary>
+    public string ProfileYaml { get; private set; } = null!;
 
     /// <summary>Workspace profile it was started from; no foreign key (history survives deletion).</summary>
     public Guid? ProfileId { get; private set; }

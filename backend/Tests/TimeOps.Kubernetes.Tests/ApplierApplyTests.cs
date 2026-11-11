@@ -1,0 +1,287 @@
+using System.Net;
+using System.Text.Json.Nodes;
+using TimeOps.Kubernetes.Apply;
+using TimeOps.Kubernetes.Manifests;
+using Xunit;
+using static TimeOps.Kubernetes.Tests.ApplierPlanTests;
+
+namespace TimeOps.Kubernetes.Tests;
+
+public sealed class ApplierApplyTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private static readonly ServerSideApplier Applier = new(new SteppingTime(), TimeSpan.FromMilliseconds(1));
+
+    private const string JobPath = "/apis/batch/v1/namespaces/apps/jobs/migrate";
+    private const string CrdPath = "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/widgets.example.com";
+
+    private static string ConfigMap(string name, string? hook = null, string? labels = null) =>
+        $"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {name}\n" +
+        (hook is null ? "" : $"  annotations: {{ helm.sh/hook: {hook} }}\n") + (labels is null ? "" : $"  {labels}\n");
+
+    private static string CmPath(string name) => $"/api/v1/namespaces/apps/configmaps/{name}";
+
+    private const string HookJob = """
+        apiVersion: batch/v1
+        kind: Job
+        metadata:
+          name: migrate
+          annotations: { helm.sh/hook: "pre-install,pre-upgrade" }
+        spec: { template: { spec: { restartPolicy: Never, containers: [ { name: m, image: busybox } ] } } }
+        """;
+
+    private static StubKubernetesApi Api()
+    {
+        var api = new StubKubernetesApi().WithDiscovery().WithNamespace("apps");
+        api.StatusAfterApply[JobPath] = new JsonObject { ["succeeded"] = 1 };
+        return api;
+    }
+
+    private static async Task<(ApplyOutcome, RecordingReporter)> ApplyAsync(StubKubernetesApi api, IReadOnlyList<Manifest> render,
+        IReadOnlyList<InventoryItem>? previous = null, ApplyOptions? options = null)
+    {
+        await using var session = api.Session();
+        var reporter = new RecordingReporter();
+        return (await Applier.ApplyAsync(session, render, previous ?? [], options ?? Options(), reporter, Ct), reporter);
+    }
+
+    private static List<string> WritePaths(StubKubernetesApi api) =>
+        [.. api.Writes.Select(w => $"{w.Method} {w.PathAndQuery.Split('?')[0]}")];
+
+    [Fact]
+    public async Task Apply_Order_PreHooksThenMainThenPostHooks()
+    {
+        var api = Api();
+
+        var (outcome, reporter) = await ApplyAsync(api, Render(ConfigMap("notify", "post-install"), ConfigMap("main"), HookJob));
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal([$"PATCH {JobPath}", $"PATCH {CmPath("main")}", $"PATCH {CmPath("notify")}"], WritePaths(api));
+        Assert.Equal([ApplySteps.Apply, ApplySteps.WaitForHealth, ApplySteps.Prune], reporter.Steps);
+    }
+
+    [Fact]
+    public async Task Apply_TestHooks_Skipped()
+    {
+        var api = Api();
+
+        await ApplyAsync(api, Render(ConfigMap("main"), ConfigMap("check", "test")));
+
+        Assert.Equal([$"PATCH {CmPath("main")}"], WritePaths(api));
+    }
+
+    [Fact]
+    public async Task Apply_ExistingHookJob_DeletedFirst()
+    {
+        var api = Api().Put(JobPath, HookJob.Replace("metadata:\n  name: migrate", $"metadata:\n  name: migrate\n  {Owned.Replace("annotations: { timeops.io/revision: \"1\" }", "")}", StringComparison.Ordinal));
+
+        var (outcome, _) = await ApplyAsync(api, Render(HookJob));
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal([$"DELETE {JobPath}", $"PATCH {JobPath}"], WritePaths(api));
+    }
+
+    [Fact]
+    public async Task Apply_HooksNotInInventory()
+    {
+        var (outcome, _) = await ApplyAsync(Api(), Render(ConfigMap("main"), HookJob, ConfigMap("notify", "post-upgrade")));
+
+        Assert.Equal([new InventoryItem("v1", "ConfigMap", "apps", "main")], outcome.Inventory);
+    }
+
+    [Fact]
+    public async Task Apply_CrdThenWaitEstablishedThenCustomResource()
+    {
+        const string crd = """
+            apiVersion: apiextensions.k8s.io/v1
+            kind: CustomResourceDefinition
+            metadata: { name: widgets.example.com }
+            spec: { group: example.com, names: { kind: Gizmo, plural: gizmos }, scope: Namespaced }
+            """;
+        var api = Api();
+        var crdReads = 0;
+        var establishedAt = -1;
+        api.On("GET", CrdPath, _ => ++crdReads switch
+        {
+            1 => (HttpStatusCode.NotFound, "{}"),
+            2 => (HttpStatusCode.OK, """{"apiVersion":"apiextensions.k8s.io/v1","kind":"CustomResourceDefinition","metadata":{"name":"widgets.example.com"}}"""),
+            _ => Established(),
+        });
+        (HttpStatusCode, string) Established()
+        {
+            if (establishedAt < 0) establishedAt = api.Requests.Count - 1;
+            return (HttpStatusCode.OK, """{"apiVersion":"apiextensions.k8s.io/v1","kind":"CustomResourceDefinition","status":{"conditions":[{"type":"Established","status":"True"}]}}""");
+        }
+
+        var (outcome, _) = await ApplyAsync(api, Render("apiVersion: example.com/v1\nkind: Gizmo\nmetadata: { name: g }", crd));
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal([$"PATCH {CrdPath}", "PATCH /apis/example.com/v1/namespaces/apps/gizmos/g"], WritePaths(api));
+        Assert.True(establishedAt >= 0);
+        Assert.True(establishedAt < api.Requests.FindIndex(r => r.Method == "PATCH" && r.PathAndQuery.Contains("gizmos", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Apply_CreatesMissingNamespace_NeverInInventoryForPrune()
+    {
+        var api = new StubKubernetesApi().WithDiscovery();
+
+        var (outcome, _) = await ApplyAsync(api, Render(ConfigMap("main")));
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal(["PATCH /api/v1/namespaces/apps", $"PATCH {CmPath("main")}"], WritePaths(api));
+        Assert.Equal([new InventoryItem("v1", "ConfigMap", "apps", "main")], outcome.Inventory);
+    }
+
+    [Fact]
+    public async Task Apply_Prunes_ReverseOrder_AfterHealthy()
+    {
+        var owned = $"labels: {{ timeops.io/app: \"{AppId}\" }}";
+        var api = Api()
+            .Put(CmPath("old-config"), ConfigMap("old-config", labels: owned))
+            .Put("/api/v1/namespaces/apps/services/old-svc", $"apiVersion: v1\nkind: Service\nmetadata:\n  name: old-svc\n  {owned}")
+            .Put("/apis/apps/v1/namespaces/apps/deployments/old-web", $"apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: old-web\n  {owned}");
+        IReadOnlyList<InventoryItem> previous =
+        [
+            new("v1", "ConfigMap", "apps", "old-config"),
+            new("v1", "Service", "apps", "old-svc"),
+            new("apps/v1", "Deployment", "apps", "old-web"),
+            new("v1", "Namespace", null, "apps"),
+        ];
+
+        var (outcome, _) = await ApplyAsync(api, Render(ConfigMap("main")), previous);
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal(
+        [
+            $"PATCH {CmPath("main")}",
+            "DELETE /apis/apps/v1/namespaces/apps/deployments/old-web",
+            "DELETE /api/v1/namespaces/apps/services/old-svc",
+            $"DELETE {CmPath("old-config")}",
+        ], WritePaths(api));
+        Assert.Equal(ObjectAction.Kept, outcome.Results.Single(r => r.Key == "/Namespace//apps").Action);
+        Assert.Equal([new InventoryItem("v1", "ConfigMap", "apps", "main")], outcome.Inventory);
+    }
+
+    [Fact]
+    public async Task Prune_ObjectNowManagedElsewhere_IsKept()
+    {
+        var api = Api().Put(CmPath("old"), ConfigMap("old", labels: "labels: { timeops.io/app: other }"));
+
+        var (outcome, _) = await ApplyAsync(api, Render(ConfigMap("main")), [new("v1", "ConfigMap", "apps", "old")]);
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.DoesNotContain(api.Writes, w => w.Method == "DELETE");
+        Assert.Equal(ObjectAction.Kept, outcome.Results.Single(r => r.Key == "/ConfigMap/apps/old").Action);
+    }
+
+    [Fact]
+    public async Task Apply_HealthTimeout_FailsWithDetail()
+    {
+        var api = Api();
+        api.StatusAfterApply[DeploymentPath] = new JsonObject { ["updatedReplicas"] = 1, ["availableReplicas"] = 1 };
+
+        var (outcome, reporter) = await ApplyAsync(api, Render(Deployment().Replace("replicas: 1", "replicas: 3", StringComparison.Ordinal)));
+
+        Assert.False(outcome.Succeeded);
+        Assert.Equal("Deployment apps/web: 1/3 ready after 30s", outcome.Error);
+        Assert.Single(reporter.Lines, l => l == "Deployment apps/web: 1/3 ready");
+        Assert.DoesNotContain(ApplySteps.Prune, reporter.Steps);
+    }
+
+    [Fact]
+    public async Task Apply_ImmutableFieldError_FailsWithApiMessage()
+    {
+        var api = Api().On("PATCH", DeploymentPath, HttpStatusCode.UnprocessableEntity,
+            """{"kind":"Status","status":"Failure","reason":"Invalid","code":422,"message":"Deployment.apps \"web\" is invalid: spec.selector: field is immutable"}""");
+
+        var (outcome, _) = await ApplyAsync(api, Render(Deployment()));
+
+        Assert.False(outcome.Succeeded);
+        Assert.Contains("field is immutable", outcome.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Apply_FailsMidway_InventoryIsPreviousUnionApplied()
+    {
+        var api = Api().On("PATCH", DeploymentPath, HttpStatusCode.UnprocessableEntity, """{"kind":"Status","reason":"Invalid","message":"bad"}""");
+
+        var (outcome, _) = await ApplyAsync(api, Render(ConfigMap("a"), Deployment()), [new("v1", "ConfigMap", "apps", "old")]);
+
+        Assert.False(outcome.Succeeded);
+        Assert.Equal([new("v1", "ConfigMap", "apps", "old"), new InventoryItem("v1", "ConfigMap", "apps", "a")], outcome.Inventory);
+    }
+
+    [Fact]
+    public async Task Uninstall_DeletesReverseOrder_KeepsNamespaceAndCrd()
+    {
+        var owned = $"labels: {{ timeops.io/app: \"{AppId}\" }}";
+        var api = Api()
+            .Put(CmPath("a"), ConfigMap("a", labels: owned))
+            .Put(DeploymentPath, Deployment(labels: owned))
+            .Put(CrdPath, "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata: { name: widgets.example.com }");
+        IReadOnlyList<InventoryItem> inventory =
+        [
+            new("v1", "Namespace", null, "apps"),
+            new("apiextensions.k8s.io/v1", "CustomResourceDefinition", null, "widgets.example.com"),
+            new("v1", "ConfigMap", "apps", "a"),
+            new("apps/v1", "Deployment", "apps", "web"),
+        ];
+        await using var session = api.Session();
+        var reporter = new RecordingReporter();
+
+        var outcome = await Applier.UninstallAsync(session, inventory, Options(), reporter, Ct);
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal([$"DELETE {DeploymentPath}", $"DELETE {CmPath("a")}"], WritePaths(api));
+        Assert.Equal(ObjectAction.Kept, outcome.Results.Single(r => r.Key == "/Namespace//apps").Action);
+        Assert.Equal(ObjectAction.Kept, outcome.Results.Single(r => r.Key.EndsWith("widgets.example.com", StringComparison.Ordinal)).Action);
+        Assert.Equal(ObjectAction.Delete, outcome.Results.Single(r => r.Key == "apps/Deployment/apps/web").Action);
+        Assert.Empty(outcome.Inventory);
+        Assert.Equal([ApplySteps.Delete, ApplySteps.WaitForDeletion], reporter.Steps);
+    }
+
+    [Fact]
+    public async Task Uninstall_AlreadyGone_IsOk()
+    {
+        await using var session = Api().Session();
+
+        var outcome = await Applier.UninstallAsync(session, [new("v1", "ConfigMap", "apps", "gone")], Options(), new RecordingReporter(), Ct);
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Empty(outcome.Inventory);
+    }
+
+    [Fact]
+    public async Task Apply_CancelledMidway_AbortsWithPreviousUnionApplied()
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var api = Api().On("PATCH", DeploymentPath, request =>
+        {
+            if (!request.PathAndQuery.Contains("dryRun=All", StringComparison.Ordinal)) cts.Cancel();
+            return (HttpStatusCode.OK, request.Body!);
+        });
+        await using var session = api.Session();
+
+        var aborted = await Assert.ThrowsAsync<ApplyAbortedException>(() => Applier.ApplyAsync(session,
+            Render(ConfigMap("a"), Deployment()), [new("v1", "ConfigMap", "apps", "old")], Options(), new RecordingReporter(), cts.Token));
+
+        Assert.IsAssignableFrom<OperationCanceledException>(aborted.InnerException);
+        Assert.Contains(new InventoryItem("v1", "ConfigMap", "apps", "old"), aborted.Partial.Inventory);
+        Assert.Contains(new InventoryItem("v1", "ConfigMap", "apps", "a"), aborted.Partial.Inventory);
+        Assert.False(aborted.Partial.Succeeded);
+    }
+
+    [Fact]
+    public async Task Apply_ConnectionLostMidway_AbortsWithPreviousUnionApplied()
+    {
+        var api = Api().On("PATCH", DeploymentPath, _ => throw new HttpRequestException("connection reset"));
+        await using var session = api.Session();
+
+        var aborted = await Assert.ThrowsAsync<ApplyAbortedException>(() => Applier.ApplyAsync(session,
+            Render(ConfigMap("a"), Deployment()), [], Options(), new RecordingReporter(), Ct));
+
+        Assert.IsType<HttpRequestException>(aborted.InnerException);
+        Assert.Equal([new InventoryItem("v1", "ConfigMap", "apps", "a")], aborted.Partial.Inventory);
+    }
+}

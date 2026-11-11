@@ -5,6 +5,7 @@ import { QueryState } from "@/components/shared/query-state"
 import { RunStatusBadge, StatusDot } from "@/components/shared/status"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useGetClusterList } from "@/hooks/api/use-cluster"
+import { clusterHealth } from "@/lib/cluster"
 import { useGetRunList } from "@/hooks/api/use-run"
 import { useGetServerList } from "@/hooks/api/use-server"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
@@ -21,7 +22,7 @@ function OverviewPage() {
   // Counts only: one row is enough to get each total.
   const servers = useGetServerList(workspaceId, { pageSize: 1 })
   const readyServers = useGetServerList(workspaceId, { status: "ready", pageSize: 1 })
-  const clusters = useGetClusterList()
+  const clusters = useGetClusterList(workspaceId)
   const runs = useGetRunList(workspaceId, { pageSize: RECENT_RUNS })
   // Only the count is needed: one row is enough to get the total.
   const running = useGetRunList(workspaceId, { status: "running", pageSize: 1 })
@@ -44,7 +45,7 @@ function OverviewPage() {
         <Stat
           label="Clusters"
           value={clusters.data?.length}
-          hint={`${clusters.data?.filter((c) => c.source === "provisioned").length ?? 0} provisioned by TimeOps`}
+          hint={`${clusters.data?.filter((c) => c.status === "ready").length ?? 0} ready`}
         />
         <Stat
           label="Nodes"
@@ -75,9 +76,11 @@ function OverviewPage() {
                 params={{ clusterId: cluster.id }}
                 className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted/50"
               >
-                <StatusDot status={cluster.status} />
+                <StatusDot status={clusterHealth(cluster.status)} />
                 <span className="flex-1 truncate text-sm font-medium">{cluster.name}</span>
-                <span className="font-mono text-xs text-muted-foreground">{cluster.version}</span>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {cluster.kubeVersion}
+                </span>
                 <span className="w-16 text-right text-xs text-muted-foreground">
                   {cluster.nodeCount} nodes
                 </span>

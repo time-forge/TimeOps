@@ -1,0 +1,67 @@
+# Applications API
+
+An **application** (Argo CD's term; C# `App`) is a Helm chart or plain YAML installed into one namespace of one
+cluster. All routes are workspace-scoped and need a session (`docs/api/auth.md`). Design:
+`docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`; engine: `docs/kubernetes.md`. Types: `pnpm gen:api`.
+Enums are snake_case strings. Runs (plan / apply / uninstall): see "Runs" below.
+
+## Endpoints
+
+| Method | Route | Body → success | Errors |
+|---|---|---|---|
+| GET | `/api/v1/workspaces/{ws}/applications?page=&pageSize=&clusterId=&search=&sortBy=&sortDesc=` | `PagedResponse<AppSummaryResponse>`. `page`/`pageSize` as servers, `clusterId` filter, `search` (≤ 200) matches name or namespace (case-insensitive), `sortBy` a field of `AppSummaryResponse` (`name` default, `namespace`, `createdAt`, `lastAppliedAt`, `revision`, …; no allowlist: an unknown field is a 500), `sortDesc` | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` |
+| GET | `/api/v1/workspaces/{ws}/applications/{id}` | `AppResponse` | 404 `APP_NOT_FOUND` |
+| POST | `/api/v1/workspaces/{ws}/applications` | `CreateAppRequest` → `AppResponse` | 400 `VALIDATION_FAILED`, 404 `CLUSTER_NOT_FOUND`, 409 `APP_NAME_TAKEN` (same name in the cluster namespace) |
+| PUT | `/api/v1/workspaces/{ws}/applications/{id}` | `UpdateAppRequest` → `AppResponse`. Changes apply on the next run (a queued run uses its own snapshot) | 400 `VALIDATION_FAILED`, 404 `APP_NOT_FOUND` |
+| DELETE | `/api/v1/workspaces/{ws}/applications/{id}?forget=` | 204. Allowed when nothing is deployed (never applied, or uninstalled). With objects in the cluster only with `forget=true`: removes it from TimeOps **without touching the cluster** (the UI confirms). Run history stays | 404 `APP_NOT_FOUND`, 409 `APP_NOT_UNINSTALLED` / `APP_RUN_ACTIVE` (a run is queued or running: wait or cancel it) |
+
+## Bodies
+
+- `CreateAppRequest { clusterId, name, namespace, sourceType, repoUrl, chart, version, valuesYaml, yaml, adoptExisting, overwriteSecrets, timeoutSeconds }`
+  - `name` (≤ 53) and `namespace` (≤ 63): DNS labels (lowercase letters, digits, `-`). They never change.
+  - `sourceType`:
+    - `helm_repo`: `repoUrl` (`https://…`, ≤ 500), `chart` (≤ 200), `version` (≤ 100) required.
+    - `oci`: `repoUrl` (`oci://…`) and `version` required; `chart` optional.
+    - `yaml`: `yaml` (≤ 64000 **UTF-8 bytes**) required; must parse into at least one object (`apiVersion`, `kind`, `metadata.name`).
+    - Chart versions are pinned: `latest` is rejected.
+  - `valuesYaml` (≤ 64000 UTF-8 bytes): empty or one YAML mapping. Shown, **never logged**.
+  - `yaml` and `valuesYaml` are **stored encrypted** (`ISecretProtector`, purposes `app-yaml` / `app-values`), also in
+    each run's snapshot, and returned byte for byte (no trimming or newline changes). They may hold Secret data;
+    prefer a Secret created in the cluster or an external secret store (Key Vault guide: next step). Text with an
+    unpaired UTF-16 surrogate is a 400. Empty or whitespace-only `valuesYaml` is stored as none (null).
+  - The key ring sits in the same database for now (`docs/database.md`): encryption keeps the values out of column
+    dumps, logs and partial exports, not out of a full copy of the database.
+  - `adoptExisting`: take over existing objects no application manages (otherwise they are conflicts).
+  - `overwriteSecrets`: apply rendered Secret data as is (otherwise existing keys keep the cluster's value).
+  - `timeoutSeconds`: health wait, 30–3600 (default 300).
+- `UpdateAppRequest`: the same without `clusterId`, `name`, `namespace`.
+- `AppResponse { id, clusterId, clusterName, name, namespace, sourceType, repoUrl, chart, version, valuesYaml, yaml, adoptExisting, overwriteSecrets, timeoutSeconds, revision, inventoryCount, lastRunId, lastAppliedAt, createdAt, updatedAt, sourceUnreadable }`.
+  `sourceUnreadable`: the stored YAML / values do not decrypt (the encryption keys of the installation changed); both are
+  then null. The application stays usable: paste the source again (PUT), or uninstall / delete it. A run of such a
+  source fails with a message saying so.
+  `revision` increments on each successful apply; `inventoryCount` = objects TimeOps owns in the cluster.
+- `AppSummaryResponse`: the list row (no values or YAML).
+
+## Runs
+
+| Method | Route | Body → success | Errors |
+|---|---|---|---|
+| POST | `/api/v1/workspaces/{ws}/applications/{id}/runs` | `StartAppRunRequest { mode: plan \| apply \| uninstall, fromRunId? }` → `AppRunResponse` (queued). The run stores a **snapshot** of the source (or of `fromRunId`'s: "run again" / rollback) and executes it | 400 `VALIDATION_FAILED` / `APP_NOTHING_TO_UNINSTALL` / `APP_RUN_OTHER_APPLICATION`, 404 `APP_NOT_FOUND` / `APP_RUN_NOT_FOUND`, 409 `APP_CLUSTER_BUSY` (one active application run per cluster; names it) / `APP_SERVER_BUSY` (a provisioning run is active on a node) |
+| GET | `/api/v1/workspaces/{ws}/application-runs?page=&pageSize=&appId=&status=&mode=&search=&sortBy=&sortDesc=` | `PagedResponse<AppRunResponse>`, newest first | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` |
+| GET | `/api/v1/workspaces/{ws}/application-runs/{runId}` | `AppRunDetailResponse { run, steps, objects, objectsTruncated, snapshot }` (snapshot decrypted; `snapshot.sourceUnreadable` as for the application) | 404 `APP_RUN_NOT_FOUND` |
+| GET | `/api/v1/workspaces/{ws}/application-runs/{runId}/logs?afterSeq=` | `RunLogLine[]` (stored lines) | 404 `APP_RUN_NOT_FOUND` |
+| POST | `/api/v1/workspaces/{ws}/application-runs/{runId}/cancel` | `AppRunResponse` | 404 `APP_RUN_NOT_FOUND`, 409 `APP_RUN_NOT_CANCELLABLE` |
+
+- An apply whose plan step finds a **conflict** fails before writing anything (the run's objects show the conflicts).
+  A render with more objects than the inventory can track fails before writing anything too.
+- Steps (`RunStepResponse`, as provisioning): plan = Connect, Render, Plan; apply = Connect, Render, Plan, Apply, Wait for
+  health, Prune; uninstall = Connect, Delete, Wait for deletion.
+- `objects[]`: `{ key, group, kind, namespace, name, action, changedPaths, message }`, `action` `create` | `update` |
+  `unchanged` | `conflict` | `prune` | `kept` | `delete`. `changedPaths` are field paths (`spec.template.spec.containers[0].image`);
+  for Secrets only key names (`data.password`). **Never values.** `kept` = never deleted (namespaces, CRDs) or managed
+  by another application; for Secrets `message` lists keys kept from the cluster.
+- Counts on `AppRunResponse`: `countCreated/Updated/Unchanged/Conflict/Pruned/Failed`; `revision` = the revision a
+  successful apply wrote.
+- Live logs: SignalR `/hubs/runs`. Load the run and `logs` over REST, then `SubscribeApp(workspaceId, runId, lastSeq)`
+  (returns buffered lines after it); events `RunLog (runId, RunLogLine)`, `RunStep (runId, RunStepResponse)` and
+  `AppRunStatus (runId, AppRunResponse)`.

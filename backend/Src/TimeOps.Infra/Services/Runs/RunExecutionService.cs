@@ -19,7 +19,6 @@ public sealed class RunExecutionService(
     IServerRepository servers,
     ICredentialRepository credentials,
     ServerSsh ssh,
-    ProfileCatalog catalog,
     RunInputVault vault,
     IRunEvents events,
     IRunLogBuffer buffer,
@@ -31,7 +30,6 @@ public sealed class RunExecutionService(
     private const string RootUser = "root";
     private const string Masked = "****";
     private const string ServerGone = "The server was deleted before the run started.";
-    private const string ProfileGone = "The profile no longer exists in this version of TimeOps.";
     private const string SecretsLost = "Sensitive inputs are not stored and were lost when TimeOps restarted. Start the run again.";
     private const string CancelledStep = "Cancelled by a user.";
     private const string CredentialGone = "The server's credential no longer exists. Edit the server and enter it again.";
@@ -78,9 +76,8 @@ public sealed class RunExecutionService(
     {
         var server = await servers.FindAsync(run.WorkspaceId, run.ServerId, ct);
         if (server is null) return (RunStatus.Failed, ServerGone);
-        // The run's own snapshot; runs created before snapshots fall back to the built-in profile by name.
-        var profile = run.ProfileYaml is { } yaml ? ProfileParser.Parse(yaml, ProfileYaml.Source) : catalog.Find(run.Profile);
-        if (profile is null) return (RunStatus.Failed, ProfileGone);
+        // The run's own snapshot, never the current profile.
+        var profile = ProfileParser.Parse(run.ProfileYaml, ProfileYaml.Source);
         var inputs = vaulted ?? JsonSerializer.Deserialize<Dictionary<string, string>>(run.InputsJson) ?? [];
         if (profile.Inputs.Any(i => i.Sensitive && inputs.TryGetValue(i.Name, out var v) && v == Masked)) return (RunStatus.Failed, SecretsLost);
 

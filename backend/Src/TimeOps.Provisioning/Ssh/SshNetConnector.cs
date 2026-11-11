@@ -140,12 +140,44 @@ public sealed class SshNetConnector : ISshConnector
             return Task.FromResult(SshNetTerminalSession.Open(client, HostKey, size));
         }
 
+        public Task<ILocalForward> ForwardLocalAsync(string remoteHost, int remotePort, CancellationToken ct)
+        {
+            LocalForward.Validate(remoteHost, remotePort);
+            ct.ThrowIfCancellationRequested();
+            var port = new ForwardedPortLocal(LocalForward.LocalHost, 0, remoteHost, (uint)remotePort);
+            client.AddForwardedPort(port);
+            try
+            {
+                port.Start();
+            }
+            catch
+            {
+                client.RemoveForwardedPort(port);
+                port.Dispose();
+                throw;
+            }
+            return Task.FromResult<ILocalForward>(new SshNetLocalForward(client, port));
+        }
+
         private bool _handedOver;
 
         public ValueTask DisposeAsync()
         {
             // After OpenTerminalAsync the terminal session owns the client.
             if (!_handedOver) client.Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class SshNetLocalForward(SshClient client, ForwardedPortLocal port) : ILocalForward
+    {
+        public int LocalPort { get; } = (int)port.BoundPort;
+
+        public ValueTask DisposeAsync()
+        {
+            if (port.IsStarted) port.Stop();
+            if (client.IsConnected) client.RemoveForwardedPort(port);
+            port.Dispose();
             return ValueTask.CompletedTask;
         }
     }

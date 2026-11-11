@@ -1,0 +1,36 @@
+using TimeOps.Kubernetes.Manifests;
+
+namespace TimeOps.Kubernetes.Rendering;
+
+public enum ChartSourceType
+{
+    HelmRepo,
+    Oci,
+    Yaml,
+}
+
+/// <summary>
+/// What to render. <see cref="HelmRepo"/>: <see cref="RepoUrl"/> + <see cref="Chart"/> + <see cref="Version"/>;
+/// <see cref="Oci"/>: <see cref="Chart"/> is the <c>oci://</c> reference; <see cref="Yaml"/>: plain manifests.
+/// <see cref="KubeVersion"/> (the cluster's, e.g. <c>v1.37.1</c>) makes <c>.Capabilities</c> match the cluster.
+/// </summary>
+public sealed record RenderRequest(
+    ChartSourceType Source,
+    string ReleaseName,
+    string Namespace,
+    string? RepoUrl,
+    string? Chart,
+    string? Version,
+    string? ValuesYaml,
+    string? Yaml,
+    string? KubeVersion);
+
+public sealed record RenderResult(IReadOnlyList<Manifest> Manifests, string? HelmVersion = null);
+
+/// <summary>Rendering failed (helm error, timeout, unusable output). The message never contains values.</summary>
+public sealed class RenderException(string message, Exception? inner = null) : Exception(message, inner);
+
+public interface IManifestRenderer
+{
+    Task<RenderResult> RenderAsync(RenderRequest request, CancellationToken ct);
+}

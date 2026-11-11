@@ -9,6 +9,15 @@ public static class SecretPurposes
 {
     /// <summary>Server credentials (password or private key).</summary>
     public const string Credential = "credential";
+
+    /// <summary>Kubeconfig of an imported cluster (cluster-admin client certificate or token).</summary>
+    public const string Kubeconfig = "kubeconfig";
+
+    /// <summary>YAML source of an application and of its runs (may hold Secret manifests).</summary>
+    public const string AppYaml = "app-yaml";
+
+    /// <summary>Helm values of an application and of its runs (charts take passwords as values).</summary>
+    public const string AppValues = "app-values";
 }
 
 /// <summary>

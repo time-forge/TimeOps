@@ -59,8 +59,8 @@ public sealed record RunStepResponse(
     DateTime? FinishedAt,
     int? DurationMs);
 
-/// <summary><see cref="ProfileYaml"/>: the exact YAML this run executed (null for runs created before snapshots).</summary>
-public sealed record RunDetailResponse(RunResponse Run, IReadOnlyList<RunStepResponse> Steps, string? ProfileYaml);
+/// <summary><see cref="ProfileYaml"/>: the exact YAML this run executed.</summary>
+public sealed record RunDetailResponse(RunResponse Run, IReadOnlyList<RunStepResponse> Steps, string ProfileYaml);
 
 /// <summary>One masked log line. <see cref="Seq"/> is unique and increasing within a run.</summary>
 public sealed record RunLogLine(long Seq, Guid? StepId, string Text);

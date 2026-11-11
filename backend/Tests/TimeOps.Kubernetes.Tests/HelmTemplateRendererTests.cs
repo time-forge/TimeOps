@@ -1,0 +1,113 @@
+using TimeOps.Kubernetes.Rendering;
+using Xunit;
+
+namespace TimeOps.Kubernetes.Tests;
+
+/// <summary>The renderer against a fake helm script (Fixtures/fake-helm.sh), one wrapper per test (no shared env).</summary>
+public sealed class HelmTemplateRendererTests : IDisposable
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private readonly string _dir = Directory.CreateTempSubdirectory("timeops-helm-test").FullName;
+    private string LogPath => Path.Combine(_dir, "helm.log");
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private HelmTemplateRenderer Renderer(int exit = 0, int sleepSeconds = 0, int timeoutSeconds = 30)
+    {
+        var fake = Path.Combine(AppContext.BaseDirectory, "Fixtures", "fake-helm.sh");
+        var wrapper = Path.Combine(_dir, "helm");
+        File.WriteAllText(wrapper,
+            $"#!/bin/sh\nFAKE_HELM_LOG='{LogPath}' FAKE_HELM_EXIT={exit} FAKE_HELM_SLEEP={(sleepSeconds > 0 ? sleepSeconds : "")} exec sh '{fake}' \"$@\"\n");
+        File.SetUnixFileMode(wrapper, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return new HelmTemplateRenderer(new HelmOptions { HelmPath = wrapper, TimeoutSeconds = timeoutSeconds });
+    }
+
+    private static RenderRequest Repo(string? values = "replicaCount: 2") =>
+        new(ChartSourceType.HelmRepo, "web", "apps", "https://charts.example", "nginx", "15.0.0", values, null, "v1.37.1");
+
+    private string[] Log() => File.ReadAllLines(LogPath);
+
+    [Fact]
+    public async Task Render_HelmRepo_PassesExpectedArgs_AndParses()
+    {
+        var result = await Renderer().RenderAsync(Repo(), Ct);
+
+        var args = Log().TakeWhile(l => !l.StartsWith("FILE ", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(["template", "web", "nginx", "--repo", "https://charts.example", "--version", "15.0.0", "-n", "apps", "-f"],
+            args[..10]);
+        Assert.Equal(["--include-crds", "--kube-version", "v1.37.1"], args[11..]);
+        Assert.Equal(["ConfigMap", "Deployment"], result.Manifests.Select(m => m.Kind));
+    }
+
+    [Fact]
+    public async Task Render_Oci_UsesReferenceWithoutRepo()
+    {
+        var request = new RenderRequest(ChartSourceType.Oci, "web", "apps", null, "oci://reg.example/charts/nginx", "1.0.0", null, null, null);
+
+        await Renderer().RenderAsync(request, Ct);
+
+        var args = Log();
+        Assert.Equal(["template", "web", "oci://reg.example/charts/nginx", "--version", "1.0.0"], args[..5]);
+        Assert.DoesNotContain("--repo", args);
+        Assert.DoesNotContain("--kube-version", args);
+    }
+
+    [Fact]
+    public async Task Render_ValuesFile_IsPrivateAndDeleted()
+    {
+        await Renderer().RenderAsync(Repo(), Ct);
+
+        var log = Log();
+        Assert.Contains("MODE 600", log);
+        Assert.Contains("VALUES replicaCount: 2", log);
+        var file = log.Single(l => l.StartsWith("FILE ", StringComparison.Ordinal))[5..];
+        Assert.False(File.Exists(file));
+    }
+
+    [Fact]
+    public async Task Render_HelmFails_ThrowsWithStderr_WithoutValues()
+    {
+        var error = await Assert.ThrowsAsync<RenderException>(() => Renderer(exit: 1).RenderAsync(Repo("password: s3cr3t"), Ct));
+
+        Assert.Contains("chart \"x\" not found", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("s3cr3t", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Render_HelmMissing_ThrowsClearMessage()
+    {
+        var renderer = new HelmTemplateRenderer(new HelmOptions { HelmPath = "/nonexistent/helm" });
+
+        var error = await Assert.ThrowsAsync<RenderException>(() => renderer.RenderAsync(Repo(), Ct));
+
+        Assert.Equal("helm not found: /nonexistent/helm (Kubernetes:HelmPath)", error.Message);
+    }
+
+    [Fact]
+    public async Task Render_Yaml_ParsesWithoutHelm()
+    {
+        var renderer = new HelmTemplateRenderer(new HelmOptions { HelmPath = "/nonexistent/helm" });
+        var request = new RenderRequest(ChartSourceType.Yaml, "web", "apps", null, null, null, null,
+            "apiVersion: v1\nkind: ConfigMap\nmetadata: { name: a }", null);
+
+        var result = await renderer.RenderAsync(request, Ct);
+
+        Assert.Equal("ConfigMap", Assert.Single(result.Manifests).Kind);
+    }
+
+    [Fact]
+    public async Task Render_Timeout_Throws()
+    {
+        var error = await Assert.ThrowsAsync<RenderException>(() => Renderer(sleepSeconds: 5, timeoutSeconds: 1).RenderAsync(Repo(), Ct));
+
+        Assert.Contains("timed out", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Render_InvalidOutput_Throws()
+    {
+        var request = new RenderRequest(ChartSourceType.Yaml, "web", "apps", null, null, null, null, "kind: [", null);
+
+        await Assert.ThrowsAsync<RenderException>(() => new HelmTemplateRenderer(new HelmOptions()).RenderAsync(request, Ct));
+    }
+}

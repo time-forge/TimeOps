@@ -15,6 +15,16 @@ public sealed class InMemoryRunQueue : IRunQueue
     public IAsyncEnumerable<Guid> ReadAllAsync(CancellationToken ct) => _channel.Reader.ReadAllAsync(ct);
 }
 
+/// <summary>Application runs' wake-up queue (same behaviour as <see cref="InMemoryRunQueue"/>).</summary>
+public sealed class InMemoryAppRunQueue : IAppRunQueue
+{
+    private readonly Channel<Guid> _channel = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true });
+
+    public void Enqueue(Guid runId) => _channel.Writer.TryWrite(runId);
+
+    public IAsyncEnumerable<Guid> ReadAllAsync(CancellationToken ct) => _channel.Reader.ReadAllAsync(ct);
+}
+
 public sealed class InMemoryRunLogBuffer : IRunLogBuffer
 {
     private readonly ConcurrentDictionary<Guid, List<RunLogLine>> _lines = new();

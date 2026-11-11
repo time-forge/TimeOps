@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.SignalR;
 using TimeOps.Application.Abstractions;
+using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.Runs;
+using TimeOps.Contracts.Apps;
 using TimeOps.Contracts.Runs;
 
 namespace TimeOps.Api.Hubs;
@@ -9,7 +11,7 @@ namespace TimeOps.Api.Hubs;
 /// Live run logs (/hubs/runs). A viewer first loads the run and its stored lines over REST, then subscribes with the
 /// last sequence it has; it receives buffered lines above it, then live events. Same session cookie as the Api.
 /// </summary>
-public sealed class RunsHub(IRunService runs) : Hub
+public sealed class RunsHub(IRunService runs, IAppRunService appRuns) : Hub
 {
     public const string Route = "/hubs/runs";
     private const string GroupPrefix = "run:";
@@ -19,6 +21,8 @@ public sealed class RunsHub(IRunService runs) : Hub
         public const string Log = "RunLog";
         public const string Step = "RunStep";
         public const string Status = "RunStatus";
+        /// <summary>Application run status (<c>AppRunResponse</c>); application runs reuse <see cref="Log"/> and <see cref="Step"/>.</summary>
+        public const string AppStatus = "AppRunStatus";
     }
 
     public static string Group(Guid runId) => GroupPrefix + runId.ToString("N");
@@ -35,6 +39,16 @@ public sealed class RunsHub(IRunService runs) : Hub
         return lines.IsSuccess ? lines.Value : check.Value;
     }
 
+    /// <summary>As <see cref="Subscribe"/> for an application run.</summary>
+    public async Task<IReadOnlyList<RunLogLine>> SubscribeApp(Guid workspaceId, Guid runId, long afterSeq)
+    {
+        var check = await appRuns.GetLiveLinesAsync(workspaceId, runId, afterSeq, Context.ConnectionAborted);
+        if (check.IsFailed) throw new HubException(check.Errors[0].Message);
+        await Groups.AddToGroupAsync(Context.ConnectionId, Group(runId), Context.ConnectionAborted);
+        var lines = await appRuns.GetLiveLinesAsync(workspaceId, runId, afterSeq, Context.ConnectionAborted);
+        return lines.IsSuccess ? lines.Value : check.Value;
+    }
+
     public Task Unsubscribe(Guid runId) => Groups.RemoveFromGroupAsync(Context.ConnectionId, Group(runId));
 }
 
@@ -46,4 +60,7 @@ public sealed class SignalRRunEvents(IHubContext<RunsHub> hub) : IRunEvents
     public Task StepAsync(Guid runId, RunStepResponse step) => hub.Clients.Group(RunsHub.Group(runId)).SendAsync(RunsHub.Events.Step, runId, step);
 
     public Task StatusAsync(Guid runId, RunResponse run) => hub.Clients.Group(RunsHub.Group(runId)).SendAsync(RunsHub.Events.Status, runId, run);
+
+    public Task AppStatusAsync(Guid runId, AppRunResponse run) =>
+        hub.Clients.Group(RunsHub.Group(runId)).SendAsync(RunsHub.Events.AppStatus, runId, run);
 }

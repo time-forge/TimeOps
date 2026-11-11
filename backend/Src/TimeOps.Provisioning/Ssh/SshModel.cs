@@ -60,6 +60,34 @@ public interface IRemoteShell : IAsyncDisposable
     /// takes over this connection: disposing the session closes it, and the shell must not be used or disposed after.
     /// </summary>
     Task<ITerminalSession> OpenTerminalAsync(TerminalSize size, CancellationToken ct);
+
+    /// <summary>
+    /// Forwards a random port on this machine's loopback (127.0.0.1) to <paramref name="remoteHost"/>:<paramref name="remotePort"/>
+    /// on the server, through this connection. Loopback only on both ends (<see cref="LocalForward.Validate"/>). The forward
+    /// belongs to this shell: dispose it (or the shell) to close it.
+    /// </summary>
+    Task<ILocalForward> ForwardLocalAsync(string remoteHost, int remotePort, CancellationToken ct);
+}
+
+/// <summary>An open local port forward; disposing closes the listening port.</summary>
+public interface ILocalForward : IAsyncDisposable
+{
+    int LocalPort { get; }
+}
+
+public static class LocalForward
+{
+    public const string LocalHost = "127.0.0.1";
+    private const string LoopbackName = "localhost";
+
+    /// <summary>Only the server's own loopback can be reached (e.g. the k3s API on 127.0.0.1:6443), never another host.</summary>
+    public static void Validate(string remoteHost, int remotePort)
+    {
+        if (remoteHost != LocalHost && remoteHost != LoopbackName)
+            throw new ArgumentException($"Only {LocalHost} or {LoopbackName} can be forwarded to.", nameof(remoteHost));
+        ArgumentOutOfRangeException.ThrowIfLessThan(remotePort, 1, nameof(remotePort));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(remotePort, 65535, nameof(remotePort));
+    }
 }
 
 /// <summary>Size of a terminal window in character cells.</summary>

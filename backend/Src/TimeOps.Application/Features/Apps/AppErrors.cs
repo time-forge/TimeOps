@@ -1,0 +1,41 @@
+using TimeOps.Application.Common;
+
+namespace TimeOps.Application.Features.Apps;
+
+public static class AppErrors
+{
+    public static class Codes
+    {
+        public const string NotFound = "APP_NOT_FOUND";
+        public const string NameTaken = "APP_NAME_TAKEN";
+        public const string NotUninstalled = "APP_NOT_UNINSTALLED";
+        public const string RunActive = "APP_RUN_ACTIVE";
+        public const string ClusterBusy = "APP_CLUSTER_BUSY";
+        public const string ServerBusy = "APP_SERVER_BUSY";
+        public const string NothingToUninstall = "APP_NOTHING_TO_UNINSTALL";
+    }
+
+    public static AppError NotFound(Guid appId) =>
+        AppError.NotFound(Codes.NotFound, $"Application '{appId}' was not found.");
+
+    public static AppError NameTaken(string name, string @namespace) =>
+        AppError.Conflict(Codes.NameTaken, $"An application named '{name}' already exists in namespace '{@namespace}' of this cluster.");
+
+    public static AppError NotUninstalled(string name) =>
+        AppError.Conflict(Codes.NotUninstalled,
+            $"Application '{name}' still has objects in the cluster. Uninstall it first, or forget it (removes it from TimeOps only).");
+
+    public static AppError ClusterBusy(string app, string mode) =>
+        AppError.Conflict(Codes.ClusterBusy,
+            $"The cluster already has a queued or running application run ({mode} of '{app}'). Wait for it or cancel it.");
+
+    public static AppError ServerBusy =>
+        AppError.Conflict(Codes.ServerBusy, "A provisioning run is queued or running on one of the cluster's servers. Wait for it or cancel it.");
+
+    public static AppError NothingToUninstall(string app) =>
+        AppError.BadRequest(Codes.NothingToUninstall, $"Application '{app}' has nothing deployed to uninstall.");
+
+
+    public static AppError RunActive(string name) =>
+        AppError.Conflict(Codes.RunActive, $"Application '{name}' has a queued or running run. Wait for it or cancel it first.");
+}

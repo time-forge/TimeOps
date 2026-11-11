@@ -1,3 +1,4 @@
+using TimeOps.Contracts.Apps;
 using TimeOps.Contracts.Runs;
 
 namespace TimeOps.Application.Abstractions;
@@ -18,6 +19,17 @@ public interface IRunEvents
     Task StepAsync(Guid runId, RunStepResponse step);
 
     Task StatusAsync(Guid runId, RunResponse run);
+
+    /// <summary>Status of an application run (lines and steps use <see cref="LineAsync"/> / <see cref="StepAsync"/>).</summary>
+    Task AppStatusAsync(Guid runId, AppRunResponse run);
+}
+
+/// <summary>Wakes the application run worker (same rules as <see cref="IRunQueue"/>).</summary>
+public interface IAppRunQueue
+{
+    void Enqueue(Guid runId);
+
+    IAsyncEnumerable<Guid> ReadAllAsync(CancellationToken ct);
 }
 
 /// <summary>Log lines not yet flushed to the database, so a viewer joining mid-run misses none.</summary>

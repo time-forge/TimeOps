@@ -1,0 +1,138 @@
+using FluentResults;
+using FluentValidation;
+using TimeOps.Application.Abstractions;
+using TimeOps.Application.Common;
+using TimeOps.Application.Features.Apps;
+using TimeOps.Application.Features.Clusters;
+using TimeOps.Application.Features.Runs;
+using TimeOps.Application.Features.Workspaces;
+using TimeOps.Contracts.Apps;
+using TimeOps.Contracts.Common;
+using TimeOps.Contracts.Runs;
+using TimeOps.Domains.Entities;
+using TimeOps.Domains.Repositories;
+using AppRunMode = TimeOps.Domains.Entities.AppRunMode;
+using DomainStatus = TimeOps.Domains.Entities.RunStatus;
+
+namespace TimeOps.Infra.Services.Apps;
+
+public sealed class AppRunService(
+    IAppRepository apps,
+    IClusterRepository clusters,
+    IRunRepository provisioningRuns,
+    IWorkspaceRepository workspaces,
+    IAppRunQueue queue,
+    IRunCancellation cancellation,
+    IRunLogBuffer buffer,
+    IRunEvents events,
+    ISecretProtector secrets,
+    IValidator<StartAppRunRequest> startValidator,
+    IValidator<AppRunListRequest> listValidator,
+    TimeProvider time) : IAppRunService
+{
+    private DateTime Now => time.GetUtcNow().UtcDateTime;
+
+    public async Task<Result<AppRunResponse>> StartAsync(Guid workspaceId, Guid appId, StartAppRunRequest request, string triggeredBy,
+        CancellationToken ct)
+    {
+        var validation = await startValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid) return AppError.Validation(validation);
+        var app = await apps.FindAsync(workspaceId, appId, ct);
+        if (app is null) return AppErrors.NotFound(appId);
+        var cluster = await clusters.FindAsync(workspaceId, app.ClusterId, ct);
+        if (cluster is null) return ClusterErrors.NotFound(app.ClusterId);
+        var mode = request.Mode.ToDomain();
+        if (mode == AppRunMode.Uninstall && app.InventoryCount == 0) return AppErrors.NothingToUninstall(app.Name);
+
+        var snapshot = app.Snapshot();
+        if (request.FromRunId is { } fromRunId)
+        {
+            var from = await apps.FindRunAsync(workspaceId, fromRunId, ct);
+            if (from is null) return AppRunErrors.NotFound(fromRunId);
+            if (from.AppId != app.Id) return AppRunErrors.OtherApplication(fromRunId);
+            snapshot = from.Snapshot();
+        }
+
+        if (await apps.FindActiveRunOnClusterAsync(workspaceId, cluster.Id, ct) is { } active)
+            return AppErrors.ClusterBusy(active.AppName, active.Mode.ToContract().ToString().ToLowerInvariant());
+        var nodes = cluster.Nodes.Select(n => n.ServerId).ToList();
+        if (await provisioningRuns.HasActiveRunOnServersAsync(workspaceId, nodes, ct)) return AppErrors.ServerBusy;
+
+        var run = new AppRun(app, mode, snapshot, triggeredBy, Now);
+        if (!await apps.TryAddRunAsync(run, ct))
+        {
+            var winner = await apps.FindActiveRunOnClusterAsync(workspaceId, cluster.Id, ct);
+            return AppErrors.ClusterBusy(winner?.AppName ?? app.Name, (winner?.Mode ?? mode).ToContract().ToString().ToLowerInvariant());
+        }
+        // TryAddRunAsync cleared the tracker only on failure: the application is still tracked here.
+        app.StartedRun(run.Id);
+        await apps.SaveChangesAsync(ct);
+        queue.Enqueue(run.Id);
+        return run.ToResponse();
+    }
+
+    public async Task<Result<PagedResponse<AppRunResponse>>> ListAsync(Guid workspaceId, AppRunListRequest request, CancellationToken ct)
+    {
+        var validation = await listValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid) return AppError.Validation(validation);
+        if (await workspaces.FindAsync(workspaceId, ct) is null) return WorkspaceErrors.NotFound(workspaceId);
+
+        var page = request.Page ?? 1;
+        var pageSize = request.PageSize ?? Paging.DefaultPageSize;
+        var search = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim().ToLowerInvariant();
+        var sortBy = string.IsNullOrWhiteSpace(request.SortBy) ? null : request.SortBy;
+        var filter = new AppRunFilter(request.AppId, request.ParsedStatus?.ToDomain(), request.ParsedMode?.ToDomain(), search, sortBy,
+            request.SortDesc ?? sortBy is null);
+        var (items, total) = await apps.ListRunsAsync(workspaceId, filter, (page - 1) * pageSize, pageSize, ct);
+        return new PagedResponse<AppRunResponse>(items.Select(r => r.ToResponse()).ToList(), total, page, pageSize);
+    }
+
+    public async Task<Result<AppRunDetailResponse>> GetAsync(Guid workspaceId, Guid runId, CancellationToken ct)
+    {
+        var run = await apps.FindRunAsync(workspaceId, runId, ct);
+        if (run is null) return AppRunErrors.NotFound(runId);
+        var source = secrets.Reveal(run.WorkspaceId, run.YamlCiphertext, run.ValuesCiphertext);
+        var (objects, truncated) = AppRunRecords.ReadObjects(run.ObjectsJson);
+        return new AppRunDetailResponse(run.ToResponse(), AppRunRecords.ReadSteps(run.StepsJson), objects, truncated,
+            run.ToSnapshotResponse(source));
+    }
+
+    public async Task<Result<IReadOnlyList<RunLogLine>>> GetLogsAsync(Guid workspaceId, Guid runId, long afterSeq, CancellationToken ct)
+    {
+        if (await apps.FindRunAsync(workspaceId, runId, ct) is null) return AppRunErrors.NotFound(runId);
+        var chunks = await apps.ListRunLogsAsync(workspaceId, runId, afterSeq, ct);
+        var lines = new List<RunLogLine>();
+        foreach (var chunk in chunks)
+        {
+            var seq = chunk.SeqFrom;
+            foreach (var text in chunk.Content.Split('\n'))
+            {
+                if (seq > afterSeq) lines.Add(new RunLogLine(seq, chunk.StepId, text));
+                seq++;
+            }
+        }
+        return lines;
+    }
+
+    public async Task<Result<AppRunResponse>> CancelAsync(Guid workspaceId, Guid runId, CancellationToken ct)
+    {
+        if (await apps.TryCancelQueuedRunAsync(workspaceId, runId, Now, ct))
+        {
+            var cancelled = (await apps.FindRunAsync(workspaceId, runId, ct))!.ToResponse();
+            await events.AppStatusAsync(runId, cancelled);
+            return cancelled;
+        }
+
+        var run = await apps.FindRunAsync(workspaceId, runId, ct);
+        if (run is null) return AppRunErrors.NotFound(runId);
+        // Running here: the worker stops the current request and records "cancelled".
+        if (run.Status == DomainStatus.Running && cancellation.Cancel(runId)) return run.ToResponse();
+        return AppRunErrors.NotCancellable(run.Status.ToContract().ToString().ToLowerInvariant());
+    }
+
+    public async Task<Result<IReadOnlyList<RunLogLine>>> GetLiveLinesAsync(Guid workspaceId, Guid runId, long afterSeq, CancellationToken ct)
+    {
+        if (await apps.FindRunAsync(workspaceId, runId, ct) is null) return AppRunErrors.NotFound(runId);
+        return Result.Ok(buffer.After(runId, afterSeq));
+    }
+}

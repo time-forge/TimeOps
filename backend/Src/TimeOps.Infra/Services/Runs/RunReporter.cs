@@ -1,4 +1,3 @@
-using System.Text;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using TimeOps.Application.Abstractions;
@@ -20,35 +19,29 @@ namespace TimeOps.Infra.Services.Runs;
 /// </summary>
 internal sealed class RunReporter : IProvisionReporter, IAsyncDisposable
 {
-    private const string TruncatedLine = "[log truncated: the per-run log limit was reached]";
-
     private readonly ProvisionRun _run;
     private readonly IRunRepository _runs;
     private readonly IRunEvents _events;
-    private readonly IRunLogBuffer _buffer;
     private readonly ProvisioningOptions _options;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
     private readonly SemaphoreSlim _db = new(1, 1);
     private readonly object _lines = new();
-    private readonly List<RunLogLine> _pending = [];
+    private readonly RunLogChunker _log;
     private readonly Dictionary<int, ProvisionRunStep> _steps = [];
     private readonly Channel<Func<Task>> _live = Channel.CreateUnbounded<Func<Task>>(new UnboundedChannelOptions { SingleReader = true });
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _sender;
     private Task? _flusher;
-    private long _seq;
-    private long _bytes;
-    private bool _truncated;
     private Guid? _currentStep;
     private ProvisionRunStep? _openStep;
 
     public RunReporter(ProvisionRun run, IRunRepository runs, IRunEvents events, IRunLogBuffer buffer, ProvisioningOptions options,
         TimeProvider time, ILogger logger)
     {
-        (_run, _runs, _events, _buffer, _options, _time, _logger) = (run, runs, events, buffer, options, time, logger);
-        (_seq, _bytes, _truncated) = (run.LastSeq, run.LogBytes, run.LogTruncated);
+        (_run, _runs, _events, _options, _time, _logger) = (run, runs, events, options, time, logger);
+        _log = new RunLogChunker(run.Id, run.LastSeq, run.LogBytes, run.LogTruncated, buffer, options);
         _sender = SendLiveAsync();
     }
 
@@ -78,16 +71,7 @@ internal sealed class RunReporter : IProvisionReporter, IAsyncDisposable
     {
         lock (_lines)
         {
-            if (_truncated) return;
-            _bytes += Encoding.UTF8.GetByteCount(text) + 1;
-            if (_bytes > _options.MaxLogBytes)
-            {
-                _truncated = true;
-                text = TruncatedLine;
-            }
-            var line = new RunLogLine(++_seq, _currentStep, text.Length > _options.LogChunkCharacters ? text[.._options.LogChunkCharacters] : text);
-            _pending.Add(line);
-            _buffer.Append(_run.Id, line);
+            if (_log.Append(_currentStep, text) is not { } line) return;
             Publish(() => _events.LineAsync(_run.Id, line)); // queued in sequence order (we hold the lock)
         }
     }
@@ -145,44 +129,18 @@ internal sealed class RunReporter : IProvisionReporter, IAsyncDisposable
     /// <summary>Caller holds the DB lock: the snapshot and its write happen in order, so chunks and LastSeq never go back.</summary>
     private async Task FlushLockedAsync(CancellationToken ct)
     {
-        List<RunLogLine> lines;
-        bool truncated;
-        long bytes;
-        lock (_lines)
-        {
-            if (_pending.Count == 0) return;
-            lines = [.. _pending];
-            _pending.Clear();
-            (truncated, bytes) = (_truncated, _bytes);
-        }
+        (List<List<RunLogLine>> Chunks, long LastSeq, long Bytes, bool Truncated)? pending;
+        lock (_lines) pending = _log.TakePending();
+        if (pending is not { } taken) return;
 
-        foreach (var chunk in Chunks(lines))
+        foreach (var chunk in taken.Chunks)
         {
             await _runs.AddLogAsync(new ProvisionRunLog(_run.WorkspaceId, _run.Id, chunk[0].StepId, chunk[0].Seq, chunk[^1].Seq,
                 string.Join('\n', chunk.Select(l => l.Text)), Now), ct);
         }
-        _run.RecordLog(lines[^1].Seq, bytes, truncated);
+        _run.RecordLog(taken.LastSeq, taken.Bytes, taken.Truncated);
         await _runs.SaveChangesAsync(ct);
-        _buffer.Flushed(_run.Id, lines[^1].Seq);
-    }
-
-    /// <summary>Splits by size and by step, so each chunk belongs to one step.</summary>
-    private IEnumerable<List<RunLogLine>> Chunks(List<RunLogLine> lines)
-    {
-        var chunk = new List<RunLogLine>();
-        var size = 0;
-        foreach (var line in lines)
-        {
-            if (chunk.Count > 0 && (size + line.Text.Length + 1 > _options.LogChunkCharacters || chunk[0].StepId != line.StepId))
-            {
-                yield return chunk;
-                chunk = [];
-                size = 0;
-            }
-            chunk.Add(line);
-            size += line.Text.Length + 1;
-        }
-        if (chunk.Count > 0) yield return chunk;
+        _log.Flushed(taken.LastSeq);
     }
 
     private async Task FlushLoopAsync()

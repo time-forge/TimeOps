@@ -14,7 +14,7 @@ roles** (ASP.NET Core Identity).
 | Default workspace | Created on startup (after migrations) when the table is empty: `Default`, slug `default`. Idempotent; the unique slug protects concurrent starts. |
 | Users | **ASP.NET Core Identity** tables (`users`, `roles`, `user_roles`, plus Identity's unused `user_claims`, `user_logins`, `user_tokens`, `role_claims`). Installation-level (no `workspace_id`). Every host requires login; the first user is created on the setup page. Roles are a fixed global list (`dev`, `admin`, `system admin`, `user`), seeded on startup. Per-workspace membership (`workspace_members`) is planned. |
 | Identity timestamps | `users.lockout_end` stays Identity's `DateTimeOffset?` (written as UTC, never queried or sorted): the one exception to "UTC `DateTime` everywhere". |
-| Secrets | Always through `ISecretProtector` (Encrypt/Decrypt with a scope = workspace id + purpose); today implemented with ASP.NET Data Protection. Ciphertext is versioned (`dp1:…`) so the algorithm can change without breaking stored rows. Only ciphertext is stored; secrets are never returned by the Api. |
+| Secrets | Always through `ISecretProtector` (Encrypt/Decrypt with a scope = workspace id + purpose); today implemented with ASP.NET Data Protection. Ciphertext is versioned (`dp1:…`) so the algorithm can change without breaking stored rows. Only ciphertext is stored; secrets are never returned by the Api, except application YAML / values, which are user content shown in their editor (encrypted at rest only). Rows written before encryption (development databases only; never released) are not converted: they show as `sourceUnreadable` until pasted again. |
 | Key ring | Stored in the database (`data_protection_keys`). **Known limitation:** keys sit next to the ciphertext, so a leaked database backup leaks the secrets. Revisit before production use of server mode (file store or `ProtectKeysWithCertificate`). Backups must include this table. |
 | Terminology | **Server** = the managed machine (`host` = its address). **Step** (one idempotent action) → **Profile** (steps for one machine, e.g. `k3s-server`) → **Playbook** (profiles across machines in order, e.g. `k3s-cluster`). **Plan** = dry-run only. |
 | Profiles, playbooks | YAML embedded in the code, not in the database. Every run stores a **snapshot** of what it executed. |
@@ -42,6 +42,11 @@ erDiagram
     credentials ||--o{ servers : authenticates
     servers ||--o{ server_metric_samples : "metrics history"
     clusters ||--o{ cluster_nodes : has
+    workspaces ||--o{ applications : owns
+    clusters ||--o{ applications : "runs (restrict delete)"
+    workspaces ||--o{ application_runs : owns
+    applications |o--o{ application_runs : "run history (no FK)"
+    application_runs ||--o{ application_run_logs : "log chunks"
     servers ||--o| cluster_nodes : "member of (max one cluster)"
     clusters |o--o{ provision_runs : "run history"
     provision_runs ||--o{ provision_run_servers : "recap per server (planned)"
@@ -111,21 +116,71 @@ erDiagram
         bigint uptime_seconds
     }
 
+    applications {
+        uuid id PK
+        uuid workspace_id FK
+        uuid cluster_id FK
+        string name "DNS-1123, <= 53; UK per cluster + namespace"
+        string namespace "DNS label"
+        string source_type "helm_repo | oci | yaml"
+        string repo_url "nullable"
+        string chart "nullable"
+        string version "nullable; required for charts"
+        string yaml_ciphertext "nullable; encrypted yaml source"
+        string values_ciphertext "nullable; encrypted helm values"
+        bool adopt_existing
+        bool overwrite_secrets
+        int timeout_seconds
+        int revision
+        string inventory_json
+        int inventory_count
+        uuid last_run_id "nullable, no FK"
+        datetime last_applied_at "nullable"
+    }
+
+    application_runs {
+        uuid id PK
+        uuid workspace_id FK
+        uuid app_id "no FK"
+        uuid cluster_id "lock scope"
+        string app_name "snapshot"
+        string namespace "snapshot"
+        string mode "plan | apply | uninstall"
+        string source_type "snapshot"
+        string values_ciphertext "snapshot, encrypted"
+        string yaml_ciphertext "snapshot, encrypted"
+        string status
+        string owner_id "nullable"
+        datetime lease_expires_at "nullable"
+        int revision "nullable"
+        string steps_json "nullable"
+        string objects_json "nullable"
+    }
+
+    application_run_logs {
+        uuid id PK
+        uuid workspace_id FK
+        uuid run_id FK
+        uuid step_id "nullable; id in steps_json"
+        bigint seq_from
+        bigint seq_to
+        string content
+    }
+
     clusters {
         uuid id PK
         uuid workspace_id FK
         string name "UK per workspace"
-        string distribution "k3s | k8s"
-        string version
-        string source "provisioned | imported"
-        string datastore "nullable; sqlite | embedded_etcd | external"
-        string spec_json "nullable; desired options"
-        string api_endpoint "nullable"
-        string kubeconfig_ciphertext "nullable"
-        string status "pending | provisioning | ready | degraded | error | unreachable"
+        string source "server | kubeconfig"
+        string kubeconfig_ciphertext "nullable; imported, encrypted"
+        string api_server "nullable; imported"
+        string context_name "nullable; imported"
+        bool insecure_tls
+        string kube_version "nullable; last check"
+        int node_count
+        string status "unknown | ready | unreachable"
         string status_reason "nullable"
-        uuid last_run_id "nullable, no FK"
-        datetime last_applied_at "nullable"
+        datetime last_checked_at "nullable"
     }
 
     cluster_nodes {
@@ -134,8 +189,6 @@ erDiagram
         uuid cluster_id FK
         uuid server_id FK "UK per workspace"
         string role "server | agent"
-        string status "pending | joined | failed | removing"
-        datetime joined_at "nullable"
     }
 
     provision_runs {
@@ -170,7 +223,7 @@ erDiagram
         bigint log_bytes
         bool log_truncated
         bigint last_seq
-        string profile_yaml "nullable; YAML snapshot"
+        string profile_yaml "YAML snapshot"
         uuid profile_id "nullable, no FK"
         string source_template "nullable"
     }
@@ -349,36 +402,95 @@ Metrics history of a server, written by the monitoring worker every `Monitoring:
 
 ### `clusters`
 
+**Implemented (2026-11-10, Kubernetes deploy + kubeconfig import):** a cluster is created **from a k3s server**
+(`source = server`, one `server` node; the kubeconfig is **not stored**: each run reads it from the node over SSH and
+reaches the API through an SSH tunnel) or **imported from a pasted kubeconfig** (`source = kubeconfig`, no nodes; the
+kubeconfig is stored encrypted and the API is reached directly).
+
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
 | `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
-| `name` | string(200) | no | Unique per workspace |
-| `distribution` | string(10) | no | `k3s` \| `k8s` |
-| `version` | string(50) | no | Pinned, e.g. `v1.31.4+k3s1` |
-| `source` | string(20) | no | `provisioned` (TimeOps manages nodes) \| `imported` (kubeconfig only) |
-| `datastore` | string(20) | yes | Provisioned only: `sqlite` (exactly one server node) \| `embedded_etcd` \| `external` |
-| `spec_json` | string(32000) | yes | Provisioned only: desired options (TLS SANs, disabled components, base profile options) |
-| `api_endpoint` | string(500) | yes | |
-| `kubeconfig_ciphertext` | string(32000) | yes | Fetched after provisioning (server address rewritten) or imported |
-| `status` | string(20) | no | `pending` \| `provisioning` \| `ready` \| `degraded` \| `error` \| `unreachable` |
+| `name` | string(100) | no | Unique per workspace |
+| `kube_version` | string(100) | yes | API server `gitVersion` from the last check (e.g. `v1.33.1+k3s1`) |
+| `node_count` | int | no | Server clusters: TimeOps nodes; imported: nodes the API listed at the last check |
+| `source` | string(20) | no | `server` (created from a TimeOps server; SSH tunnel, kubeconfig never stored) \| `kubeconfig` (imported) |
+| `kubeconfig_ciphertext` | string(64000) | yes | Imported only: the pasted kubeconfig (≤ 32000 UTF-8 bytes) through `ISecretProtector` (purpose `kubeconfig`); never returned |
+| `api_server` | string(500) | yes | Imported only: API URL replacing the kubeconfig's server (required when that is a loopback address) |
+| `context_name` | string(253) | yes | Imported only: the kubeconfig context used |
+| `insecure_tls` | bool | no | The kubeconfig disables TLS verification (shown as a warning) |
+| `status` | string(20) | no | `unknown` \| `ready` \| `unreachable` |
 | `status_reason` | string(1000) | yes | |
-| `last_run_id` | uuid | yes | Last apply run; plain column (no FK, avoids a cycle with `provision_runs`) |
-| `last_applied_at` | datetime | yes | |
+| `last_checked_at` | datetime | yes | |
+| audit columns | | | `created_by/at`, `updated_by/at` |
+
+Cannot be deleted while applications exist (409 `CLUSTER_HAS_APPLICATIONS`; FK from `applications` is restrict).
+
+**Planned** (provisioned clusters, roadmap 5.7): `distribution` (`k3s | k8s`), pinned `version`, a third `source`
+value for clusters TimeOps provisions, `datastore`, `spec_json` (32000), richer statuses
+(`pending | provisioning | degraded | error`), `last_run_id`, `last_applied_at`.
 
 ### `cluster_nodes`
 
-Which server is in which cluster, with which role (the "group").
+Which server is in which cluster, with which role.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | `id` | uuid | no | PK |
 | `workspace_id` | uuid | no | |
 | `cluster_id` | uuid | no | Composite FK → `clusters`, cascade delete |
-| `server_id` | uuid | no | Composite FK → `servers`, `ON DELETE RESTRICT` (remove the node first); unique per workspace |
-| `role` | string(10) | no | `server` \| `agent` |
-| `status` | string(20) | no | `pending` \| `joined` \| `failed` \| `removing` |
-| `joined_at` | datetime | yes | |
+| `server_id` | uuid | no | Composite FK → `servers`, `ON DELETE RESTRICT` (the server delete answers 409 first); unique per workspace |
+| `role` | string(20) | no | `server` \| `agent` (v1: one `server` node) |
+
+Planned: `status` (`pending | joined | failed | removing`), `joined_at`.
+
+### `applications`
+
+An application (Argo CD's term; C# `App`): a Helm chart or plain YAML installed into one namespace of one cluster.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
+| `cluster_id` | uuid | no | Composite FK → `clusters`, restrict |
+| `name` | string(53) | no | DNS-1123 label (Helm release name); unique per `(cluster, namespace)`; never changes |
+| `namespace` | string(63) | no | DNS label; never changes |
+| `source_type` | string(20) | no | `helm_repo` \| `oci` \| `yaml` |
+| `repo_url` | string(500) | yes | Chart sources: `https://…` repo or `oci://…` reference |
+| `chart` | string(200) | yes | `helm_repo` (required), `oci` (optional) |
+| `version` | string(100) | yes | Required for chart sources (no "latest") |
+| `yaml_ciphertext` | string(90000) | yes | `yaml` source (≤ 64000 UTF-8 bytes) through `ISecretProtector` (purpose `app-yaml`); decrypted for the UI and the renderer only |
+| `values_ciphertext` | string(90000) | yes | Helm values (≤ 64000 UTF-8 bytes) through `ISecretProtector` (purpose `app-values`); never logged |
+| `adopt_existing` | bool | no | Take over unmanaged objects instead of reporting a conflict |
+| `overwrite_secrets` | bool | no | Apply rendered Secret data as is (default: existing keys keep the cluster's value) |
+| `timeout_seconds` | int | no | Health wait, 30–3600 (default 300) |
+| `revision` | int | no | Increments on each successful apply |
+| `inventory_json` | string(256000) | no | Objects TimeOps owns (`apiVersion`, `kind`, `namespace`, `name`): prune / uninstall set |
+| `inventory_count` | int | no | Delete is allowed only at 0 (before any apply or after uninstall), else `?forget=true` |
+| `last_run_id` | uuid | yes | Plain column (no FK) |
+| `last_applied_at` | datetime | yes | |
+| audit columns | | | |
+
+### `application_runs`
+
+One plan / apply / uninstall. Same lease/owner/interrupted rules as `provision_runs` (`.claude/rules/jobs.md`). No FK
+to `applications`: history survives an application's deletion (`app_name`, `namespace` are snapshots). The run
+executes its **snapshot** of the source (`source_type`, `repo_url`, `chart`, `version`, `values_ciphertext`,
+`yaml_ciphertext`: the application's ciphertext copied as is, same bounds as `applications`), so editing the application while a run is queued is safe; "run again from run X" reuses it.
+
+Other columns: `workspace_id` (FK, cascade), `app_id`, `cluster_id` (lock scope), `mode` (`plan | apply | uninstall`),
+`status` (`queued | running | succeeded | failed | cancelled | interrupted`), `triggered_by` (500), `owner_id` (200),
+`lease_expires_at`, `queued_at`, `started_at`, `finished_at`, `revision` (written by a successful apply),
+`count_created/updated/unchanged/conflict/pruned/failed`, `error_message` (4000), `steps_json` (32000: the fixed steps
+Connect, Render, Plan, Apply, Wait for health, Prune — uninstall: Connect, Delete, Wait for deletion — with status and
+message), `objects_json` (256000: per-object action and changed field paths, never values), `log_bytes`,
+`log_truncated`, `last_seq`, audit columns.
+
+### `application_run_logs`
+
+Log chunks of an application run, as `provision_run_logs`: `workspace_id`, `run_id` (composite FK → `application_runs`,
+cascade), `step_id` (id of the step in `steps_json`, nullable), `seq_from`, `seq_to`, `content` (131072), `created_at`. Lines
+never contain values or Secret data.
 
 ### Implemented now: single-server runs (2026-11-09)
 
@@ -432,7 +544,7 @@ One execution of a playbook (Ansible: one `ansible-playbook` run).
 | `log_bytes` | bigint | no | Stored log size |
 | `log_truncated` | bool | no | Set when the per-run log cap (`Provisioning:MaxLogBytes`, default 20 MiB) is reached |
 | `last_seq` | bigint | no | Last log line sequence stored in `provision_run_logs` (0 = none); live viewers continue after it |
-| `profile_yaml` | string(64000) | yes | The exact YAML the run executes (snapshot taken at start); null for runs created before snapshots (run from the built-in catalog by `profile`) |
+| `profile_yaml` | string(64000) | no | The exact YAML the run executes (snapshot taken when queued); the worker never falls back to a profile by name. Migration `RequireRunProfileSnapshot` deleted the development runs queued before snapshots |
 | `profile_id` | uuid | yes | Workspace profile it was started from; no FK (history survives deletion) |
 | `source_template` | string(100) | yes | Template it was started from |
 | `created_by`, `created_at`, `updated_by`, `updated_at` | | | Audit columns (`AuditedEntity`) |
@@ -565,13 +677,22 @@ needed; global roles stay as they are.
 | `credentials` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `servers` |
 | `servers` | unique `(workspace_id, name)` | Name uniqueness; servers list in name order (default). Other sorts, status filter and search scan the workspace's rows (few per workspace) |
 | `servers` | `(workspace_id, credential_id)` | "Used by N servers"; in-use check on credential delete |
-| `servers` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `server_metric_samples` (and `cluster_nodes` later) |
+| `servers` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `server_metric_samples` and `cluster_nodes` |
 | `server_metric_samples` | `(workspace_id, server_id, sampled_at)` | History of a server (detail charts); FK index |
 | `server_metric_samples` | `(sampled_at)` | Retention delete |
-| `clusters` | unique `(workspace_id, name)` | Name uniqueness; fleet list |
-| `clusters` | unique `(workspace_id, id)` (alternate key) | Composite FK target |
-| `cluster_nodes` | unique `(workspace_id, server_id)` | A server is in at most one cluster |
-| `cluster_nodes` | `(workspace_id, cluster_id)` | Nodes of a cluster |
+| `clusters` | unique `(workspace_id, name)` (now) | Name uniqueness; clusters list by name |
+| `clusters` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `cluster_nodes`, `applications` |
+| `cluster_nodes` | unique `(workspace_id, server_id)` (now) | A server is in at most one cluster; "is this server a node?" (server delete 409, run locks); FK index |
+| `cluster_nodes` | `(workspace_id, cluster_id)` (now) | Nodes of a cluster; FK index |
+| `applications` | unique `(workspace_id, cluster_id, namespace, name)` (now) | Name uniqueness per cluster namespace; cluster filter of the list; "cluster has applications"; FK index |
+| `applications` | `(workspace_id, name)` (now) | Applications page in name order (default), paged; search and other sorts scan the workspace's rows |
+| `applications` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target (future children) |
+| `application_runs` | `(workspace_id, queued_at)` (now) | Application runs page, newest first, paged; its filters scan the workspace's rows |
+| `application_runs` | `(workspace_id, app_id, queued_at)` (now) | Run history of one application; "has an active run" (`HasActiveRunAsync`, delete / forget check) |
+| `application_runs` | unique `(cluster_id)` **where** `status IN ('queued','running')` (now, `ux_application_runs_active_cluster`) | One active application run per cluster; `TryAddRunAsync` maps its violation to 409 `APP_CLUSTER_BUSY` |
+| `application_runs` | `(status, lease_expires_at)` (now) | Worker: queued backlog, expired leases |
+| `application_runs` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `application_run_logs` |
+| `application_run_logs` | unique `(workspace_id, run_id, seq_from)` (now) | Ordered replay and `afterSeq` paging; FK index |
 | `provision_runs` | `(workspace_id, queued_at)` (now) | Runs page, newest first (default), paged; its filters (status, plan/apply, search on profile/server name) and other sorts scan the workspace's rows |
 | `provision_profiles` | unique `(workspace_id, name)` | Name uniqueness; profile list ordered by name; FK index |
 | `provision_profiles` | unique `(workspace_id, id)` (alternate key) | Composite FK target (future children) |

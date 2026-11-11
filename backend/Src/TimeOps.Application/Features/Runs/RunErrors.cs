@@ -12,6 +12,7 @@ public static class RunErrors
         public const string UnsupportedServer = "RUN_UNSUPPORTED_SERVER";
         public const string NotCancellable = "RUN_NOT_CANCELLABLE";
         public const string Active = "RUN_ACTIVE";
+        public const string ClusterBusy = "RUN_CLUSTER_BUSY";
     }
 
     private const int BadRequest = 400;
@@ -22,6 +23,11 @@ public static class RunErrors
 
     public static AppError ServerBusy(string server) =>
         AppError.Conflict(Codes.ServerBusy, $"Server '{server}' already has a queued or running run. Wait for it or cancel it.");
+
+    /// <summary>Best-effort check across tables: an application run is deploying to a cluster this server is a node of.</summary>
+    public static AppError ClusterBusy(string server) =>
+        AppError.Conflict(Codes.ClusterBusy,
+            $"Server '{server}' is a node of a cluster with a queued or running application run. Wait for it or cancel it.");
 
     public static AppError InputInvalid(IReadOnlyDictionary<string, string> errors)
     {

@@ -1,3 +1,7 @@
+using TimeOps.Kubernetes.Rendering;
+using TimeOps.Kubernetes.Apply;
+using Microsoft.Extensions.Options;
+using TimeOps.Infra.Kubernetes;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -74,6 +78,14 @@ public static class InfraSetup
         services.AddSingleton<ITerminalSessions, InMemoryTerminalSessions>();
         // Profile templates: the built-ins today; a cloud catalog later replaces this registration only.
         services.AddSingleton<IProfileTemplateSource, BuiltInProfileTemplateSource>();
+        // Kubernetes: API sessions through an SSH tunnel to the cluster's server node (kubeconfig never stored).
+        services.AddSingleton<IClusterSessionFactory, KubeconfigSessionFactory>();
+        services.AddScoped<SshTunnelClusterConnector>();
+        services.AddScoped<IClusterConnector, ClusterConnector>();
+        // Deploy engine: helm CLI renderer (HelmOptions bound by the host), server-side applier, app-run queue.
+        services.AddSingleton<IManifestRenderer>(sp => new HelmTemplateRenderer(sp.GetRequiredService<IOptions<HelmOptions>>().Value));
+        services.AddSingleton<IManifestApplier>(sp => new ServerSideApplier(sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IAppRunQueue, InMemoryAppRunQueue>();
 
         services.Scan(scan => scan
             .FromAssemblies(typeof(InfraSetup).Assembly, typeof(ApplicationSetup).Assembly)

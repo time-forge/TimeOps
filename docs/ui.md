@@ -61,7 +61,8 @@ Global (Home)                              Cluster
 Overview                                   ← All clusters
 INFRASTRUCTURE                             CLUSTER
   Servers                                    Overview · Nodes · Namespaces · Events
-  Clusters            fleet view           WORKLOADS
+  Clusters            real (from server)   WORKLOADS
+  Applications        charts / YAML
 DELIVERY                                     Deployments · Pods · StatefulSets · DaemonSets · Jobs
   Apps · Builds · Deployments              NETWORK
 NETWORKING                                   Services · Ingresses
@@ -82,14 +83,22 @@ Settings
 | `/servers` | Servers |
 | `/servers/$serverId` | Server detail |
 | `/servers/$serverId/terminal` | Interactive SSH terminal of one server (file `$serverId_.terminal.tsx`) |
-| `/clusters` | Cluster fleet |
-| `/clusters/$clusterId` | Cluster overview |
-| `/clusters/$clusterId/nodes` · `/events` · `/pods` · … | Cluster resources (`?ns=` filter) |
-| `/clusters/$clusterId/$resource` | Placeholder for resource pages not built yet |
+| `/clusters` | Clusters (real): list, "Add cluster" ▾ (From server / Import kubeconfig), test, replace kubeconfig, delete |
+| `/clusters/$clusterId` | Cluster overview: status, version, nodes (TimeOps servers, or the API's node count for imported clusters), its applications; "Replace kubeconfig" for imported clusters |
+| `/clusters/$clusterId/nodes` · `/events` · `/pods` · `/$resource` | "Coming with cluster resources" until TimeOps reads cluster resources |
+| `/applications` | Applications (standard list: search, cluster filter, sort, paging) |
+| `/applications/new` | New application (`?clusterId=` preselects the cluster) |
+| `/applications/$appId` | Application: source form (values in CodeMirror, "no secrets" note), Plan / Apply / Uninstall / Forget, run history |
+| `/application-runs/$runId` | Application run: steps, objects table (create / update / unchanged / conflict / prune / kept / delete), live log |
 | `/runs` | All runs (provision, build, deploy) |
 | `/settings` | Settings |
 
-## Data: mocks first, real Api later
+## Data
+
+Every page uses the real Api (2026-11-10: the cluster and kube mocks were removed with the Kubernetes deploy feature).
+The mock mechanism (`VITE_USE_MOCKS`, `MOCKED_RESOURCES`) stays for future resources; the list is empty.
+
+### History: mocks first, real Api later
 
 - Pages call hooks in `src/hooks/api/` → services in `src/services/api/`. Pages never import mocks.
 - Each service has a mock implementation in `src/mocks/` selected by `VITE_USE_MOCKS=true` (`.env.development`).
@@ -104,7 +113,8 @@ Settings
 |---|---|---|
 | **1 (now, mock data)** — built | Overview, Servers, Clusters, Runs, Settings; header, ⌘K menu | Overview, Nodes, Pods, Events; other resources as placeholders |
 | 1 (next, mock data) | Create ▾ (Add server, Create/Import cluster forms), header "N running" indicator over SignalR (later) | Provisioning page |
-| 1 (real Api) | same, wired to the Api | Overview, Nodes, Events from the Kubernetes API; Provisioning |
+| 1 (real Api) — built 2026-11-10 | Clusters (from a k3s server), Applications, application runs | Overview (status, nodes, applications); resource pages "coming with cluster resources" |
+| 1 (next) | | Nodes, Pods, Events from the Kubernetes API; Provisioning |
 | Later | Apps, Builds, Deployments, Domains, Certificates, Integrations | Workloads, Network, Config & Storage, YAML edit, Scale, Logs, Shell, Port forwards |
 
 Shell and port forwarding need the Api to proxy Kubernetes exec/port-forward: safe in desktop (local) mode; server

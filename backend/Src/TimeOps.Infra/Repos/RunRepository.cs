@@ -36,6 +36,10 @@ public sealed class RunRepository(AppDbContext db) : Repository<ProvisionRun>(db
         Set.AnyAsync(r => r.WorkspaceId == workspaceId && r.ServerId == serverId
                           && (r.Status == RunStatus.Queued || r.Status == RunStatus.Running), ct);
 
+    public Task<bool> HasActiveRunOnServersAsync(Guid workspaceId, IReadOnlyCollection<Guid> serverIds, CancellationToken ct) =>
+        Set.AnyAsync(r => r.WorkspaceId == workspaceId && serverIds.Contains(r.ServerId)
+                          && (r.Status == RunStatus.Queued || r.Status == RunStatus.Running), ct);
+
     public async Task<bool> TryAddAsync(ProvisionRun run, CancellationToken ct)
     {
         await Set.AddAsync(run, ct);

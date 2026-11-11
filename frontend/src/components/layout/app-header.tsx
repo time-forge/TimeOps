@@ -2,18 +2,15 @@ import { Link } from "@tanstack/react-router"
 import { Search } from "lucide-react"
 
 import { ContextSwitcher } from "@/components/layout/context-switcher"
-import { NamespaceSelect } from "@/components/layout/namespace-select"
 import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { UserMenu } from "@/components/layout/user-menu"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { useClusterContext } from "@/hooks/use-cluster-context"
 import { MOCKED_RESOURCES, useMocks } from "@/lib/env"
 import { useUiStore } from "@/store/ui"
 
 export function AppHeader() {
-  const clusterId = useClusterContext()
   const setCommandOpen = useUiStore((s) => s.setCommandOpen)
 
   return (
@@ -30,7 +27,6 @@ export function AppHeader() {
       </Link>
 
       <ContextSwitcher />
-      {clusterId && <NamespaceSelect clusterId={clusterId} />}
 
       <Button
         variant="outline"
@@ -54,7 +50,7 @@ export function AppHeader() {
 
 /** Tells the user whether they are looking at mock data or the Api. */
 function DataSourceBadge() {
-  return useMocks ? (
+  return useMocks && MOCKED_RESOURCES.length > 0 ? (
     <span className="flex items-center gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-2 py-1 font-mono text-[11px] text-warning">
       <span className="size-1.5 rounded-full bg-warning" /> Mock: {MOCKED_RESOURCES.join(", ")}
     </span>

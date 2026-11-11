@@ -13,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddHostedService<DatabaseInitializer>();
 builder.Services.AddHostedService<ServerMonitorWorker>();
 builder.Services.AddHostedService<RunWorker>();
+builder.Services.AddHostedService<AppRunWorker>();
 builder.Services.AddHostedService<TerminalIdleWorker>();
 builder.Services.AddTimeOpsDatabase(builder.Configuration);
 builder.Services.AddTimeOpsServices();

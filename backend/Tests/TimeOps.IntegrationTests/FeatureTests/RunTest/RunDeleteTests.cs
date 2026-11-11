@@ -20,6 +20,9 @@ namespace TimeOps.IntegrationTests.FeatureTests.RunTest;
 /// <summary>Deleting runs (one or several): finished runs only; steps and logs go with them.</summary>
 public sealed class RunDeleteTests(ServerApiFactory api) : IClassFixture<ServerApiFactory>
 {
+    /// <summary>Snapshot of a seeded run (never executed: the run is already finished).</summary>
+    private const string SeededYaml = "# seeded run";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static string ById(TestWorkspace ws, Guid runId) => ws.Url($"{RunEndpoints.Group}/{runId}");
@@ -40,7 +43,7 @@ public sealed class RunDeleteTests(ServerApiFactory api) : IClassFixture<ServerA
         var ids = new List<Guid>();
         foreach (var status in statuses)
         {
-            var run = new RunEntity(ws.Id, entity, "base", "h", false, "{}", 1, "test", DateTime.UtcNow);
+            var run = new RunEntity(ws.Id, entity, "base", "h", false, "{}", 1, "test", DateTime.UtcNow, SeededYaml);
             if (status is not (RunEntityStatus.Queued or RunEntityStatus.Running)) run.Finish(status, null, DateTime.UtcNow);
             await repo.AddAsync(run, Ct);
             if (status is not RunEntityStatus.Queued) await repo.AddStepAsync(new StepEntity(ws.Id, run.Id, 1, "s", "Step", DateTime.UtcNow), Ct);

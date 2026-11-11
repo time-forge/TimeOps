@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- Engine boundary (.claude/rules/kubernetes.md): no TimeOps project, no EF Core, no ASP.NET. -->
+    <ItemGroup>
+        <PackageReference Include="KubernetesClient" />
+        <PackageReference Include="CliWrap" />
+        <PackageReference Include="YamlDotNet" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="TimeOps.Kubernetes.Tests" />
+    </ItemGroup>
+
+</Project>

@@ -1,0 +1,179 @@
+using TimeOps.Domains.Share;
+
+namespace TimeOps.Domains.Entities;
+
+public enum AppRunMode
+{
+    /// <summary>Dry run: render and server-side apply with <c>dryRun=All</c>; nothing changes.</summary>
+    Plan,
+    Apply,
+    Uninstall,
+}
+
+/// <summary>Object counts of a run, by action.</summary>
+public readonly record struct AppRunCounts(int Created, int Updated, int Unchanged, int Conflict, int Pruned, int Failed);
+
+/// <summary>
+/// One plan / apply / uninstall of an application. Same rules as <see cref="ProvisionRun"/> (.claude/rules/jobs.md):
+/// the table is the source of truth, a running run has an owner and a lease. It executes its own <b>snapshot</b> of the
+/// application's source, so editing the application while the run is queued is safe. No foreign key to the
+/// application: history survives its deletion (name and namespace are snapshots).
+/// </summary>
+public sealed class AppRun : AggregateRoot
+{
+    public const int AppNameMaxLength = App.NameMaxLength;
+    public const int NamespaceMaxLength = App.NamespaceMaxLength;
+    public const int RepoUrlMaxLength = App.RepoUrlMaxLength;
+    public const int ChartMaxLength = App.ChartMaxLength;
+    public const int VersionMaxLength = App.VersionMaxLength;
+    public const int SourceCiphertextMaxLength = App.SourceCiphertextMaxLength;
+    public const int TriggeredByMaxLength = 500;
+    public const int OwnerIdMaxLength = 200;
+    public const int ErrorMessageMaxLength = 4000;
+    /// <summary>The fixed steps of a run (at most six) with status and message.</summary>
+    public const int StepsJsonMaxLength = 32000;
+    /// <summary>Per-object results (key, action, changed paths); trimmed by the service to fit.</summary>
+    public const int ObjectsJsonMaxLength = 256000;
+
+    public AppRun(App app, AppRunMode mode, AppSnapshot snapshot, string triggeredBy, DateTime now)
+        : base(createdBy: triggeredBy, createdAt: now)
+    {
+        WorkspaceId = app.WorkspaceId;
+        AppId = app.Id;
+        ClusterId = app.ClusterId;
+        AppName = app.Name;
+        Namespace = app.Namespace;
+        Mode = mode;
+        SourceType = snapshot.SourceType;
+        RepoUrl = Bounded(snapshot.RepoUrl, RepoUrlMaxLength, nameof(snapshot.RepoUrl));
+        Chart = Bounded(snapshot.Chart, ChartMaxLength, nameof(snapshot.Chart));
+        Version = Bounded(snapshot.Version, VersionMaxLength, nameof(snapshot.Version));
+        ValuesCiphertext = Bounded(snapshot.ValuesCiphertext, SourceCiphertextMaxLength, nameof(snapshot.ValuesCiphertext));
+        YamlCiphertext = Bounded(snapshot.YamlCiphertext, SourceCiphertextMaxLength, nameof(snapshot.YamlCiphertext));
+        ArgumentException.ThrowIfNullOrWhiteSpace(triggeredBy);
+        TriggeredBy = Bounded(triggeredBy, TriggeredByMaxLength, nameof(triggeredBy))!;
+        Status = RunStatus.Queued;
+        QueuedAt = now;
+    }
+
+    private AppRun()
+    {
+    }
+
+    public Guid WorkspaceId { get; private set; }
+
+    public Guid AppId { get; private set; }
+
+    /// <summary>Lock scope: one active application run per cluster.</summary>
+    public Guid ClusterId { get; private set; }
+
+    public string AppName { get; private set; } = null!;
+
+    public string Namespace { get; private set; } = null!;
+
+    public AppRunMode Mode { get; private set; }
+
+    public AppSourceType SourceType { get; private set; }
+
+    public string? RepoUrl { get; private set; }
+
+    public string? Chart { get; private set; }
+
+    public string? Version { get; private set; }
+
+    /// <summary>The application's values ciphertext when the run was queued (same workspace and purpose).</summary>
+    public string? ValuesCiphertext { get; private set; }
+
+    /// <summary>The application's YAML ciphertext when the run was queued.</summary>
+    public string? YamlCiphertext { get; private set; }
+
+    public RunStatus Status { get; private set; }
+
+    public string TriggeredBy { get; private set; } = null!;
+
+    public string? OwnerId { get; private set; }
+
+    public DateTime? LeaseExpiresAt { get; private set; }
+
+    public DateTime QueuedAt { get; private set; }
+
+    public DateTime? StartedAt { get; private set; }
+
+    public DateTime? FinishedAt { get; private set; }
+
+    /// <summary>The revision a successful apply wrote.</summary>
+    public int? Revision { get; private set; }
+
+    public int CountCreated { get; private set; }
+
+    public int CountUpdated { get; private set; }
+
+    public int CountUnchanged { get; private set; }
+
+    public int CountConflict { get; private set; }
+
+    public int CountPruned { get; private set; }
+
+    public int CountFailed { get; private set; }
+
+    public string? ErrorMessage { get; private set; }
+
+    /// <summary>JSON: the run's steps (name, status, message, timestamps), written as they finish.</summary>
+    public string? StepsJson { get; private set; }
+
+    /// <summary>JSON: per-object results of the plan / apply / uninstall (never values).</summary>
+    public string? ObjectsJson { get; private set; }
+
+    public long LogBytes { get; private set; }
+
+    public bool LogTruncated { get; private set; }
+
+    public long LastSeq { get; private set; }
+
+    public bool IsActive => Status is RunStatus.Queued or RunStatus.Running;
+
+    public AppSnapshot Snapshot() => new(SourceType, RepoUrl, Chart, Version, ValuesCiphertext, YamlCiphertext);
+
+    public void RecordSteps(string stepsJson)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(stepsJson.Length, StepsJsonMaxLength, nameof(stepsJson));
+        StepsJson = stepsJson;
+    }
+
+    public void RecordObjects(string objectsJson, AppRunCounts counts)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(objectsJson.Length, ObjectsJsonMaxLength, nameof(objectsJson));
+        ObjectsJson = objectsJson;
+        CountCreated = counts.Created;
+        CountUpdated = counts.Updated;
+        CountUnchanged = counts.Unchanged;
+        CountConflict = counts.Conflict;
+        CountPruned = counts.Pruned;
+        CountFailed = counts.Failed;
+    }
+
+    public void RecordRevision(int revision) => Revision = revision;
+
+    public void RecordLog(long lastSeq, long bytes, bool truncated)
+    {
+        LastSeq = lastSeq;
+        LogBytes = bytes;
+        LogTruncated = truncated;
+    }
+
+    public void Finish(RunStatus status, string? error, DateTime now)
+    {
+        if (status is RunStatus.Queued or RunStatus.Running) throw new ArgumentOutOfRangeException(nameof(status));
+        Status = status;
+        ErrorMessage = error is null ? null : error.Length > ErrorMessageMaxLength ? error[..ErrorMessageMaxLength] : error;
+        FinishedAt = now;
+        OwnerId = null;
+        LeaseExpiresAt = null;
+    }
+
+    private static string? Bounded(string? value, int max, string name)
+    {
+        if (value is not null) ArgumentOutOfRangeException.ThrowIfGreaterThan(value.Length, max, name);
+        return value;
+    }
+}

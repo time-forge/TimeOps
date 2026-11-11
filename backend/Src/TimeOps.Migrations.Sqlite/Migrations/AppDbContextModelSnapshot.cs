@@ -176,6 +176,509 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                     b.ToTable("user_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.App", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("AdoptExisting")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("adopt_existing");
+
+                    b.Property<string>("Chart")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("chart");
+
+                    b.Property<Guid>("ClusterId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cluster_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("InventoryCount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("inventory_count");
+
+                    b.Property<string>("InventoryJson")
+                        .IsRequired()
+                        .HasMaxLength(256000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("inventory_json");
+
+                    b.Property<DateTime?>("LastAppliedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_applied_at");
+
+                    b.Property<Guid?>("LastRunId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_run_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(53)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Namespace")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("namespace");
+
+                    b.Property<bool>("OverwriteSecrets")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("overwrite_secrets");
+
+                    b.Property<string>("RepoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("repo_url");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source_type");
+
+                    b.Property<int>("TimeoutSeconds")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("timeout_seconds");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("ValuesCiphertext")
+                        .HasMaxLength(90000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("values_ciphertext");
+
+                    b.Property<string>("Version")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("version");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workspace_id");
+
+                    b.Property<string>("YamlCiphertext")
+                        .HasMaxLength(90000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("yaml_ciphertext");
+
+                    b.HasKey("Id")
+                        .HasName("pk_applications");
+
+                    b.HasAlternateKey("WorkspaceId", "Id")
+                        .HasName("ak_applications_workspace_id_id");
+
+                    b.HasIndex("WorkspaceId", "Name")
+                        .HasDatabaseName("ix_applications_workspace_id_name");
+
+                    b.HasIndex("WorkspaceId", "ClusterId", "Namespace", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_applications_workspace_id_cluster_id_namespace_name");
+
+                    b.ToTable("applications", (string)null);
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.AppRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("app_id");
+
+                    b.Property<string>("AppName")
+                        .IsRequired()
+                        .HasMaxLength(53)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("app_name");
+
+                    b.Property<string>("Chart")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("chart");
+
+                    b.Property<Guid>("ClusterId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cluster_id");
+
+                    b.Property<int>("CountConflict")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("count_conflict");
+
+                    b.Property<int>("CountCreated")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("count_created");
+
+                    b.Property<int>("CountFailed")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("count_failed");
+
+                    b.Property<int>("CountPruned")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("count_pruned");
+
+                    b.Property<int>("CountUnchanged")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("count_unchanged");
+
+                    b.Property<int>("CountUpdated")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("count_updated");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("error_message");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("finished_at");
+
+                    b.Property<long>("LastSeq")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("last_seq");
+
+                    b.Property<DateTime?>("LeaseExpiresAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lease_expires_at");
+
+                    b.Property<long>("LogBytes")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("log_bytes");
+
+                    b.Property<bool>("LogTruncated")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("log_truncated");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("Namespace")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("namespace");
+
+                    b.Property<string>("ObjectsJson")
+                        .HasMaxLength(256000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("objects_json");
+
+                    b.Property<string>("OwnerId")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("owner_id");
+
+                    b.Property<DateTime>("QueuedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("queued_at");
+
+                    b.Property<string>("RepoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("repo_url");
+
+                    b.Property<int?>("Revision")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source_type");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StepsJson")
+                        .HasMaxLength(32000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("steps_json");
+
+                    b.Property<string>("TriggeredBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("triggered_by");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("ValuesCiphertext")
+                        .HasMaxLength(90000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("values_ciphertext");
+
+                    b.Property<string>("Version")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("version");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workspace_id");
+
+                    b.Property<string>("YamlCiphertext")
+                        .HasMaxLength(90000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("yaml_ciphertext");
+
+                    b.HasKey("Id")
+                        .HasName("pk_application_runs");
+
+                    b.HasAlternateKey("WorkspaceId", "Id")
+                        .HasName("ak_application_runs_workspace_id_id");
+
+                    b.HasIndex("ClusterId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_application_runs_active_cluster")
+                        .HasFilter("status IN ('queued', 'running')");
+
+                    b.HasIndex("Status", "LeaseExpiresAt")
+                        .HasDatabaseName("ix_application_runs_status_lease_expires_at");
+
+                    b.HasIndex("WorkspaceId", "QueuedAt")
+                        .HasDatabaseName("ix_application_runs_workspace_id_queued_at");
+
+                    b.HasIndex("WorkspaceId", "AppId", "QueuedAt")
+                        .HasDatabaseName("ix_application_runs_workspace_id_app_id_queued_at");
+
+                    b.ToTable("application_runs", (string)null);
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.AppRunLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(131072)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("content");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("run_id");
+
+                    b.Property<long>("SeqFrom")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("seq_from");
+
+                    b.Property<long>("SeqTo")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("seq_to");
+
+                    b.Property<Guid?>("StepId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("step_id");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_application_run_logs");
+
+                    b.HasIndex("WorkspaceId", "RunId", "SeqFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ix_application_run_logs_workspace_id_run_id_seq_from");
+
+                    b.ToTable("application_run_logs", (string)null);
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.Cluster", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ApiServer")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("api_server");
+
+                    b.Property<string>("ContextName")
+                        .HasMaxLength(253)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("context_name");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("InsecureTls")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("insecure_tls");
+
+                    b.Property<string>("KubeVersion")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kube_version");
+
+                    b.Property<string>("KubeconfigCiphertext")
+                        .HasMaxLength(64000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kubeconfig_ciphertext");
+
+                    b.Property<DateTime?>("LastCheckedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_checked_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<int>("NodeCount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("node_count");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StatusReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status_reason");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_clusters");
+
+                    b.HasAlternateKey("WorkspaceId", "Id")
+                        .HasName("ak_cluster_workspace_id_id");
+
+                    b.HasIndex("WorkspaceId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_clusters_workspace_id_name");
+
+                    b.ToTable("clusters", (string)null);
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.ClusterNode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ClusterId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cluster_id");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("role");
+
+                    b.Property<Guid>("ServerId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("server_id");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cluster_nodes");
+
+                    b.HasIndex("WorkspaceId", "ClusterId")
+                        .HasDatabaseName("ix_cluster_nodes_workspace_id_cluster_id");
+
+                    b.HasIndex("WorkspaceId", "ServerId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cluster_nodes_workspace_id_server_id");
+
+                    b.ToTable("cluster_nodes", (string)null);
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.Credential", b =>
                 {
                     b.Property<Guid>("Id")
@@ -425,6 +928,7 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnName("profile_id");
 
                     b.Property<string>("ProfileYaml")
+                        .IsRequired()
                         .HasMaxLength(64000)
                         .HasColumnType("TEXT")
                         .HasColumnName("profile_yaml");
@@ -1035,6 +1539,74 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasConstraintName("fk_user_tokens_users_user_id");
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.App", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_applications_workspaces_workspace_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.Cluster", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "ClusterId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_applications_cluster_workspace_id_cluster_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.AppRun", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_application_runs_workspaces_workspace_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.AppRunLog", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.AppRun", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "RunId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_application_run_logs_application_runs_workspace_id_run_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.Cluster", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_clusters_workspaces_workspace_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.ClusterNode", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Cluster", null)
+                        .WithMany("Nodes")
+                        .HasForeignKey("WorkspaceId", "ClusterId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cluster_nodes_clusters_workspace_id_cluster_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.Server", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "ServerId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cluster_nodes_servers_workspace_id_server_id");
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.Credential", b =>
                 {
                     b.HasOne("TimeOps.Domains.Entities.Workspace", null)
@@ -1114,6 +1686,11 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_server_metric_samples_servers_workspace_id_server_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.Cluster", b =>
+                {
+                    b.Navigation("Nodes");
                 });
 #pragma warning restore 612, 618
         }

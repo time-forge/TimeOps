@@ -1,21 +1,93 @@
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
+import type {
+  CreateClusterFromServerRequest,
+  ImportClusterRequest,
+  ReplaceKubeconfigRequest,
+} from "@/@types/models"
 import { clusterService } from "@/services/api/cluster-service"
 
 export const CLUSTER_QUERY_KEYS = {
-  UseGetClusterList: () => ["UseGetClusterList"],
-  UseGetClusterById: (clusterId: string) => ["UseGetClusterById", clusterId],
+  UseGetClusterList: (workspaceId?: string) => ["UseGetClusterList", workspaceId],
+  UseGetClusterById: (workspaceId?: string, clusterId?: string) => [
+    "UseGetClusterById",
+    workspaceId,
+    clusterId,
+  ],
 }
 
-export const useGetClusterList = () =>
+export const useGetClusterList = (workspaceId?: string) =>
   useQuery({
-    queryKey: CLUSTER_QUERY_KEYS.UseGetClusterList(),
-    queryFn: clusterService.getList,
+    queryKey: CLUSTER_QUERY_KEYS.UseGetClusterList(workspaceId),
+    queryFn: () => clusterService.getList(workspaceId!),
+    enabled: Boolean(workspaceId),
   })
 
-export const useGetClusterById = (clusterId: string) =>
+export const useGetClusterById = (workspaceId?: string, clusterId?: string) =>
   useQuery({
-    queryKey: CLUSTER_QUERY_KEYS.UseGetClusterById(clusterId),
-    queryFn: () => clusterService.getById(clusterId),
-    enabled: Boolean(clusterId),
+    queryKey: CLUSTER_QUERY_KEYS.UseGetClusterById(workspaceId, clusterId),
+    queryFn: () => clusterService.getById(workspaceId!, clusterId!),
+    enabled: Boolean(workspaceId && clusterId),
+    retry: false,
   })
+
+const useInvalidateClusters = () => {
+  const queryClient = useQueryClient()
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["UseGetClusterList"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetClusterById"] }),
+    ])
+}
+
+export const useCreateClusterFromServer = (workspaceId?: string) => {
+  const invalidate = useInvalidateClusters()
+  return useMutation({
+    mutationFn: (request: CreateClusterFromServerRequest) =>
+      clusterService.createFromServer(workspaceId!, request),
+    onSuccess: invalidate,
+    meta: { skipErrorToast: true },
+  })
+}
+
+export const useImportCluster = (workspaceId?: string) => {
+  const invalidate = useInvalidateClusters()
+  return useMutation({
+    mutationFn: (request: ImportClusterRequest) =>
+      clusterService.importKubeconfig(workspaceId!, request),
+    onSuccess: invalidate,
+    meta: { skipErrorToast: true },
+  })
+}
+
+export const useReplaceKubeconfig = (workspaceId?: string) => {
+  const invalidate = useInvalidateClusters()
+  return useMutation({
+    mutationFn: ({
+      clusterId,
+      request,
+    }: {
+      clusterId: string
+      request: ReplaceKubeconfigRequest
+    }) => clusterService.replaceKubeconfig(workspaceId!, clusterId, request),
+    onSuccess: invalidate,
+    meta: { skipErrorToast: true },
+  })
+}
+
+export const useTestCluster = (workspaceId?: string) => {
+  const invalidate = useInvalidateClusters()
+  return useMutation({
+    mutationFn: (clusterId: string) => clusterService.test(workspaceId!, clusterId),
+    // A failed test is recorded on the cluster too: refresh either way.
+    onSettled: invalidate,
+  })
+}
+
+export const useDeleteCluster = (workspaceId?: string) => {
+  const invalidate = useInvalidateClusters()
+  return useMutation({
+    mutationFn: (clusterId: string) => clusterService.remove(workspaceId!, clusterId),
+    onSuccess: invalidate,
+  })
+}

@@ -18,6 +18,9 @@ namespace TimeOps.IntegrationTests.FeatureTests.RunTest;
 /// <summary>The runs list: newest first, paged and filtered on the server (finished runs seeded directly).</summary>
 public sealed class RunListTests(ServerApiFactory api) : IClassFixture<ServerApiFactory>
 {
+    /// <summary>Snapshot of a seeded run (never executed: the run is already finished).</summary>
+    private const string SeededYaml = "# seeded run";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly DateTime Start = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
@@ -36,7 +39,7 @@ public sealed class RunListTests(ServerApiFactory api) : IClassFixture<ServerApi
         for (var i = 0; i < runs.Length; i++)
         {
             var at = Start.AddMinutes(i);
-            var run = new RunEntity(ws.Id, server, runs[i].Profile, "h", runs[i].CheckMode, "{}", 1, "test", at);
+            var run = new RunEntity(ws.Id, server, runs[i].Profile, "h", runs[i].CheckMode, "{}", 1, "test", at, SeededYaml);
             run.Finish(runs[i].Status, null, at);
             await repo.AddAsync(run, Ct);
         }

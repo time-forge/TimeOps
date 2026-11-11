@@ -15,6 +15,7 @@ public static class ServerErrors
         public const string UnsupportedOs = "SERVER_UNSUPPORTED_OS";
         public const string InvalidKey = "SERVER_INVALID_KEY";
         public const string CredentialNeeded = "SERVER_CREDENTIAL_NEEDED";
+        public const string InCluster = "SERVER_IN_CLUSTER";
     }
 
     /// <summary>Field the invalid-key error is attached to (UI shows it under the key textarea).</summary>
@@ -27,6 +28,9 @@ public static class ServerErrors
     public static AppError CredentialNeeded =>
         AppError.BadRequest(Codes.CredentialNeeded,
             "Enter the password or key again: a saved credential is only used for the host and port it was saved for.");
+
+    public static AppError InCluster(string name) =>
+        AppError.Conflict(Codes.InCluster, $"Server '{name}' is a node of a cluster. Delete the cluster first.");
 
     public static AppError NotFound(Guid serverId) =>
         AppError.NotFound(Codes.NotFound, $"Server '{serverId}' was not found.");

@@ -241,6 +241,21 @@ public sealed class RunTests(ServerApiFactory api) : IClassFixture<ServerApiFact
     }
 
     [Fact]
+    public async Task ProvisionRun_WithoutProfileYaml_IsRefused()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var created = await CreateAsync(ws, Create(NewHost()));
+        await using var scope = api.Services.CreateAsyncScope();
+        var server = (await scope.ServiceProvider.GetRequiredService<IServerRepository>().FindAsync(ws.Id, created.Id, Ct))!;
+
+        // Every run executes its own YAML snapshot; there is no "built-in profile by name" fallback any more.
+        Assert.ThrowsAny<ArgumentException>(() => new TimeOps.Domains.Entities.ProvisionRun(ws.Id, server, "hello", "h", false, "{}", 4, "test",
+            DateTime.UtcNow, profileYaml: null!));
+        Assert.ThrowsAny<ArgumentException>(() => new TimeOps.Domains.Entities.ProvisionRun(ws.Id, server, "hello", "h", false, "{}", 4, "test",
+            DateTime.UtcNow, profileYaml: " "));
+    }
+
+    [Fact]
     public async Task ExpiredLease_IsInterrupted_NeverRerun()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -252,7 +267,7 @@ public sealed class RunTests(ServerApiFactory api) : IClassFixture<ServerApiFact
         // Simulate a dead owner: a running row whose lease is in the past.
         var orphan = new TimeOps.Domains.Entities.ProvisionRun(ws.Id,
             (await scope.ServiceProvider.GetRequiredService<IServerRepository>().FindAsync(ws.Id, server.Id, Ct))!,
-            "hello", "h", false, "{}", 4, "test", DateTime.UtcNow);
+            "hello", "h", false, "{}", 4, "test", DateTime.UtcNow, Templates.FindYaml("hello")!);
         await runs.TryAddAsync(orphan, Ct);
         // The dead owner had started a step, then its lease ran out (step first: a live owner only adds steps while it holds the lease).
         await runs.AddStepAsync(new TimeOps.Domains.Entities.ProvisionRunStep(ws.Id, orphan.Id, 1, "s", "Step", DateTime.UtcNow), Ct);
@@ -328,28 +343,6 @@ public sealed class RunTests(ServerApiFactory api) : IClassFixture<ServerApiFact
 
         await ApiAssert.Error(await StartYamlAsync(other, server.Id, profile.Yaml, new() { ["token"] = "x" }, profileId: profile.Profile.Id),
             HttpStatusCode.NotFound, ProfileErrors.Codes.NotFound);
-    }
-
-    [Fact]
-    public async Task OldRunWithoutSnapshot_RunsFromTheBuiltInCatalog()
-    {
-        var ws = await TestWorkspace.CreateAsync(api);
-        var created = await CreateAsync(ws, Create(NewHost()));
-        Guid runId;
-        await using (var scope = api.Services.CreateAsyncScope())
-        {
-            var server = (await scope.ServiceProvider.GetRequiredService<IServerRepository>().FindAsync(ws.Id, created.Id, Ct))!;
-            var hello = Templates.Find("hello")!;
-            var run = new TimeOps.Domains.Entities.ProvisionRun(ws.Id, server, hello.Name, hello.ContentHash, false, "{}", hello.Steps.Count, "test", DateTime.UtcNow);
-            Assert.True(await scope.ServiceProvider.GetRequiredService<IRunRepository>().TryAddAsync(run, Ct));
-            runId = run.Id;
-        }
-        api.Services.GetRequiredService<IRunQueue>().Enqueue(runId);
-
-        var done = await WaitForEndAsync(ws, runId);
-
-        Assert.Equal(RunStatus.Succeeded, done.Run.Status);
-        Assert.Null(done.ProfileYaml);
     }
 
     [Fact]

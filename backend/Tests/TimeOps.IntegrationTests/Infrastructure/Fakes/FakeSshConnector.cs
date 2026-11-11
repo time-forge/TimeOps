@@ -13,6 +13,16 @@ namespace TimeOps.IntegrationTests.Infrastructure.Fakes;
 public sealed class FakeSshConnector : ISshConnector
 {
     public const string WrongPassword = "wrong";
+
+    /// <summary>Hosts <c>k3s.*</c> report k3s in their facts and serve the test kubeconfig; <c>nosudo.*</c> too, but reading it fails.</summary>
+    public const string K3sPrefix = "k3s";
+    public const string NoSudoPrefix = "nosudo";
+
+    /// <summary>Hosts <c>badkube.*</c> report k3s but serve a kubeconfig that does not parse.</summary>
+    public const string BadKubeconfigPrefix = "badkube";
+    public const string K3sVersionLine = "k3s version v1.33.1+k3s1 (a1b2c3d4)";
+
+    private static string HostPrefix(string host) => host.Split('.')[0].ToLowerInvariant();
     public const string HostKeyAlgorithm = "ssh-ed25519";
     public const long MemoryTotalKib = 8_000_000;
 
@@ -31,6 +41,12 @@ public sealed class FakeSshConnector : ISshConnector
     /// </summary>
     public Func<string, string, (int Exit, string Output)> ProfileRunner { get; set; } =
         (_, script) => (0, "ran: " + script.Split('\n', StringSplitOptions.RemoveEmptyEntries).Last());
+
+    /// <summary>Local port the fake forward reports (a test points a stub API at it).</summary>
+    public int ForwardedLocalPort { get; set; } = 16443;
+
+    /// <summary>Forwards opened: (host, remote host, remote port, disposed?).</summary>
+    public ConcurrentQueue<FakeLocalForward> Forwards { get; } = new();
 
     /// <summary>Terminal sessions opened, oldest first (echo shell, see <see cref="FakeTerminal"/>).</summary>
     public ConcurrentQueue<FakeTerminal> Terminals { get; } = new();
@@ -126,6 +142,13 @@ public sealed class FakeSshConnector : ISshConnector
             if (owner._onRun.TryRemove(host, out var action)) await action();
             if (owner._runFailures.TryRemove(host, out var failure)) throw failure;
             var script = Encoding.UTF8.GetString(Convert.FromBase64String(command.Split(' ')[1]));
+            if (script.Contains(K3sKubeconfig.Path, StringComparison.Ordinal))
+                return HostPrefix(host) switch
+                {
+                    NoSudoPrefix => new CommandResult(1, "", "sudo: a password is required"),
+                    BadKubeconfigPrefix => new CommandResult(0, "this: is: not: a kubeconfig", ""),
+                    _ => new CommandResult(0, TimeOps.Kubernetes.Tests.StubKubernetesApi.Kubeconfig, ""),
+                };
             var output = script.Contains("uname_s", StringComparison.Ordinal) ? Facts(host) : Metrics();
             return new CommandResult(0, output, "");
         }
@@ -142,6 +165,14 @@ public sealed class FakeSshConnector : ISshConnector
                 : owner.ProfileRunner(host, script);
             foreach (var line in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)) onLine(line, false);
             return result.Exit;
+        }
+
+        public Task<ILocalForward> ForwardLocalAsync(string remoteHost, int remotePort, CancellationToken ct)
+        {
+            LocalForward.Validate(remoteHost, remotePort);
+            var forward = new FakeLocalForward(host, remoteHost, remotePort, owner.ForwardedLocalPort);
+            owner.Forwards.Enqueue(forward);
+            return Task.FromResult<ILocalForward>(forward);
         }
 
         public async Task<ITerminalSession> OpenTerminalAsync(TerminalSize size, CancellationToken ct)
@@ -181,6 +212,7 @@ public sealed class FakeSshConnector : ISshConnector
 
         private static string Facts(string host)
         {
+            var k3s = HostPrefix(host) is K3sPrefix or NoSudoPrefix or BadKubeconfigPrefix ? K3sVersionLine : "";
             var (kernel, osId, osName) = host.Split('.')[0].ToLowerInvariant() switch
             {
                 "bsd" => ("FreeBSD", "", ""),
@@ -199,7 +231,7 @@ public sealed class FakeSshConnector : ISshConnector
                     cpu_cores=4
                     mem_total_kb={MemoryTotalKib}
                     disk_total_kb=100000000
-                    k3s=
+                    k3s={k3s}
                     docker=Docker version 27.3.1, build ce12230
                     disk=sda|102400000000|0|QEMU HARDDISK
                     part=sda|sda1|102398951424
@@ -266,6 +298,26 @@ public sealed class FakeTerminal : ITerminalSession
         Disposed = true;
         _output.Writer.TryComplete();
         DisposedSignal.TrySetResult();
+        return ValueTask.CompletedTask;
+    }
+}
+
+/// <summary>A forward that listens nowhere; records what was asked and whether it was closed.</summary>
+public sealed class FakeLocalForward(string host, string remoteHost, int remotePort, int localPort) : ILocalForward
+{
+    public string Host { get; } = host;
+
+    public string RemoteHost { get; } = remoteHost;
+
+    public int RemotePort { get; } = remotePort;
+
+    public int LocalPort { get; } = localPort;
+
+    public bool Disposed { get; private set; }
+
+    public ValueTask DisposeAsync()
+    {
+        Disposed = true;
         return ValueTask.CompletedTask;
     }
 }

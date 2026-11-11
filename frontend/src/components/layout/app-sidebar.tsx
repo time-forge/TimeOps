@@ -15,8 +15,8 @@ import {
 } from "@/components/ui/sidebar"
 import { clusterNav, globalFooterNav, globalNav, type GlobalNavItem } from "@/config/navigation"
 import { useGetClusterById } from "@/hooks/api/use-cluster"
-import { useGetEvents, useGetNodes, useGetPods } from "@/hooks/api/use-kube"
 import { useClusterContext } from "@/hooks/use-cluster-context"
+import { useWorkspaceId } from "@/hooks/use-workspace-id"
 
 export function AppSidebar() {
   const clusterId = useClusterContext()
@@ -61,8 +61,12 @@ function GlobalSidebarContent() {
 
 function ClusterSidebarContent({ clusterId }: { clusterId: string }) {
   const { pathname } = useLocation()
-  const { data: cluster } = useGetClusterById(clusterId)
-  const counts = useClusterCounts(clusterId)
+  const workspaceId = useWorkspaceId()
+  const { data: cluster } = useGetClusterById(workspaceId, clusterId)
+  // Badges until cluster resources are read: nodes and applications TimeOps knows.
+  const counts: Record<string, { value: number; alert?: boolean }> = cluster
+    ? { nodes: { value: cluster.nodeCount } }
+    : {}
   const base = `/clusters/${clusterId}`
 
   return (
@@ -78,9 +82,8 @@ function ClusterSidebarContent({ clusterId }: { clusterId: string }) {
         </SidebarMenu>
       </SidebarGroup>
       {clusterNav.map((section) => {
-        const items = section.items.filter(
-          (item) => !item.provisionedOnly || cluster?.source === "provisioned"
-        )
+        // Provisioned-cluster pages come with cluster.yaml (roadmap 5.7).
+        const items = section.items.filter((item) => !item.provisionedOnly)
         if (items.length === 0) return null
         return (
           <SidebarGroup key={section.label}>
@@ -131,20 +134,4 @@ function ClusterSidebarContent({ clusterId }: { clusterId: string }) {
       })}
     </SidebarContent>
   )
-}
-
-/** Sidebar badges: node count, pod count (red when some pods are unhealthy), warning events. */
-function useClusterCounts(clusterId: string): Record<string, { value: number; alert?: boolean }> {
-  const { data: nodes } = useGetNodes(clusterId)
-  const { data: pods } = useGetPods(clusterId)
-  const { data: events } = useGetEvents(clusterId)
-  const unhealthyPods =
-    pods?.filter((p) => p.phase !== "Running" && p.phase !== "Succeeded").length ?? 0
-  const warnings = events?.filter((e) => e.type === "Warning").length ?? 0
-
-  return {
-    ...(nodes && { nodes: { value: nodes.length } }),
-    ...(pods && { pods: { value: pods.length, alert: unhealthyPods > 0 } }),
-    ...(warnings > 0 && { events: { value: warnings, alert: true } }),
-  }
 }

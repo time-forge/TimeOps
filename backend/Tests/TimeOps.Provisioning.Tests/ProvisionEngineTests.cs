@@ -384,6 +384,8 @@ internal sealed class ScriptedShell : IRemoteShell
 
     public Task<ITerminalSession> OpenTerminalAsync(TerminalSize size, CancellationToken ct) => throw new NotSupportedException();
 
+    public Task<ILocalForward> ForwardLocalAsync(string remoteHost, int remotePort, CancellationToken ct) => throw new NotSupportedException();
+
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }
 

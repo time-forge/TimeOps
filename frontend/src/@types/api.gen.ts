@@ -4,6 +4,118 @@
  */
 
 export interface paths {
+    "/api/v1/workspaces/{workspaceId}/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetApplications"];
+        put?: never;
+        post: operations["CreateApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/applications/{appId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetApplicationById"];
+        put: operations["UpdateApplication"];
+        post?: never;
+        delete: operations["DeleteApplication"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/applications/{appId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StartApplicationRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/application-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetApplicationRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/application-runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetApplicationRunById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/application-runs/{runId}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetApplicationRunLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/application-runs/{runId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelApplicationRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/setup": {
         parameters: {
             query?: never;
@@ -62,6 +174,102 @@ export interface paths {
         get: operations["GetCurrentUser"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterById"];
+        put?: never;
+        post?: never;
+        delete: operations["DeleteCluster"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/from-server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateClusterFromServer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ImportCluster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/kubeconfig": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ReplaceClusterKubeconfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TestCluster"];
         delete?: never;
         options?: never;
         head?: never;
@@ -388,10 +596,35 @@ export interface components {
             traceId: string;
             error: components["schemas"]["ApiError"];
         };
+        ApiResponseOfAppResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["AppResponse"];
+        };
+        ApiResponseOfAppRunDetailResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["AppRunDetailResponse"];
+        };
+        ApiResponseOfAppRunResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["AppRunResponse"];
+        };
+        ApiResponseOfClusterResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ClusterResponse"];
+        };
         ApiResponseOfCurrentUserResponse: {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["CurrentUserResponse"];
+        };
+        ApiResponseOfIReadOnlyListOfClusterResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ClusterResponse"][];
         };
         ApiResponseOfIReadOnlyListOfProfileSummaryResponse: {
             success: boolean;
@@ -412,6 +645,16 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["WorkspaceResponse"][];
+        };
+        ApiResponseOfPagedResponseOfAppRunResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["PagedResponseOfAppRunResponse"];
+        };
+        ApiResponseOfPagedResponseOfAppSummaryResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["PagedResponseOfAppSummaryResponse"];
         };
         ApiResponseOfPagedResponseOfRunResponse: {
             success: boolean;
@@ -479,9 +722,192 @@ export interface components {
             data: null | components["schemas"]["WorkspaceSshKeyResponse"];
         };
         /** @enum {unknown} */
+        AppObjectAction: "create" | "update" | "unchanged" | "conflict" | "prune" | "kept" | "delete";
+        AppResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clusterId: string;
+            clusterName: null | string;
+            name: string;
+            namespace: string;
+            sourceType: components["schemas"]["AppSourceType"];
+            repoUrl: null | string;
+            chart: null | string;
+            version: null | string;
+            valuesYaml: null | string;
+            yaml: null | string;
+            adoptExisting: boolean;
+            overwriteSecrets: boolean;
+            /** Format: int32 */
+            timeoutSeconds: number;
+            /** Format: int32 */
+            revision: number;
+            /** Format: int32 */
+            inventoryCount: number;
+            /** Format: uuid */
+            lastRunId: null | string;
+            /** Format: date-time */
+            lastAppliedAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: null | string;
+            sourceUnreadable: boolean;
+        };
+        AppRunDetailResponse: {
+            run: components["schemas"]["AppRunResponse"];
+            steps: components["schemas"]["RunStepResponse"][];
+            objects: components["schemas"]["AppRunObjectResponse"][];
+            objectsTruncated: boolean;
+            snapshot: components["schemas"]["AppRunSnapshotResponse"];
+        };
+        /** @enum {unknown} */
+        AppRunMode: "plan" | "apply" | "uninstall";
+        AppRunObjectResponse: {
+            key: string;
+            group: null | string;
+            kind: string;
+            namespace: null | string;
+            name: string;
+            action: components["schemas"]["AppObjectAction"];
+            changedPaths: string[];
+            message: null | string;
+        };
+        AppRunResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            appId: string;
+            /** Format: uuid */
+            clusterId: string;
+            appName: string;
+            namespace: string;
+            mode: components["schemas"]["AppRunMode"];
+            status: components["schemas"]["RunStatus"];
+            sourceType: components["schemas"]["AppSourceType"];
+            chart: null | string;
+            version: null | string;
+            /** Format: int32 */
+            revision: null | number;
+            /** Format: int32 */
+            countCreated: number;
+            /** Format: int32 */
+            countUpdated: number;
+            /** Format: int32 */
+            countUnchanged: number;
+            /** Format: int32 */
+            countConflict: number;
+            /** Format: int32 */
+            countPruned: number;
+            /** Format: int32 */
+            countFailed: number;
+            triggeredBy: string;
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            errorMessage: null | string;
+            /** Format: int64 */
+            lastSeq: number;
+            logTruncated: boolean;
+        };
+        AppRunSnapshotResponse: {
+            sourceType: components["schemas"]["AppSourceType"];
+            repoUrl: null | string;
+            chart: null | string;
+            version: null | string;
+            valuesYaml: null | string;
+            yaml: null | string;
+            sourceUnreadable: boolean;
+        };
+        /** @enum {unknown} */
+        AppSourceType: "helm_repo" | "oci" | "yaml";
+        AppSummaryResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clusterId: string;
+            clusterName: null | string;
+            name: string;
+            namespace: string;
+            sourceType: components["schemas"]["AppSourceType"];
+            chart: null | string;
+            version: null | string;
+            /** Format: int32 */
+            revision: number;
+            /** Format: int32 */
+            inventoryCount: number;
+            /** Format: uuid */
+            lastRunId: null | string;
+            /** Format: date-time */
+            lastAppliedAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
+        /** @enum {unknown} */
         AuthMethod: "password" | "ssh_key" | "workspace_key";
+        ClusterNodeResponse: {
+            /** Format: uuid */
+            serverId: string;
+            serverName: null | string;
+            serverHost: null | string;
+            role: components["schemas"]["ClusterNodeRole"];
+        };
+        /** @enum {unknown} */
+        ClusterNodeRole: "server" | "agent";
+        ClusterResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kubeVersion: null | string;
+            /** Format: int32 */
+            nodeCount: number;
+            status: components["schemas"]["ClusterStatus"];
+            statusReason: null | string;
+            /** Format: date-time */
+            lastCheckedAt: null | string;
+            nodes: components["schemas"]["ClusterNodeResponse"][];
+            /** Format: int32 */
+            applicationCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            source: components["schemas"]["ClusterSource"];
+            apiServer: null | string;
+            context: null | string;
+            insecureTls: boolean;
+        };
+        /** @enum {unknown} */
+        ClusterSource: "server" | "kubeconfig";
+        /** @enum {unknown} */
+        ClusterStatus: "unknown" | "ready" | "unreachable";
         /** @enum {unknown} */
         ConnectionFailure: "unreachable" | "timeout" | "auth_failed" | "host_key_changed" | "unsupported_os" | null;
+        CreateAppRequest: {
+            /** Format: uuid */
+            clusterId: string;
+            name: string;
+            namespace: string;
+            sourceType: components["schemas"]["AppSourceType"];
+            repoUrl: null | string;
+            chart: null | string;
+            version: null | string;
+            valuesYaml: null | string;
+            yaml: null | string;
+            adoptExisting: boolean;
+            overwriteSecrets: boolean;
+            /** Format: int32 */
+            timeoutSeconds: null | number;
+        };
+        CreateClusterFromServerRequest: {
+            /** Format: uuid */
+            serverId: string;
+            name: string;
+        };
         CreateProfileRequest: {
             yaml: string;
             sourceTemplate: null | string;
@@ -546,10 +972,34 @@ export interface components {
             algorithm: string;
             fingerprint: string;
         };
+        ImportClusterRequest: {
+            name: string;
+            kubeconfig: string;
+            context: null | string;
+            apiServer: null | string;
+        };
         LoginRequest: {
             email: string;
             password: string;
             rememberMe: boolean;
+        };
+        PagedResponseOfAppRunResponse: {
+            items: components["schemas"]["AppRunResponse"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        PagedResponseOfAppSummaryResponse: {
+            items: components["schemas"]["AppSummaryResponse"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
         };
         PagedResponseOfRunResponse: {
             items: components["schemas"]["RunResponse"][];
@@ -610,10 +1060,15 @@ export interface components {
             inputs: components["schemas"]["ProfileInputResponse"][];
             steps: string[];
         };
+        ReplaceKubeconfigRequest: {
+            kubeconfig: string;
+            context: null | string;
+            apiServer: null | string;
+        };
         RunDetailResponse: {
             run: components["schemas"]["RunResponse"];
             steps: components["schemas"]["RunStepResponse"][];
-            profileYaml: null | string;
+            profileYaml: string;
         };
         RunLogLine: {
             /** Format: int64 */
@@ -784,6 +1239,11 @@ export interface components {
         SetupStatusResponse: {
             needsSetup: boolean;
         };
+        StartAppRunRequest: {
+            mode: components["schemas"]["AppRunMode"];
+            /** Format: uuid */
+            fromRunId?: null | string;
+        };
         StartRunRequest: {
             yaml: string;
             inputs: null | {
@@ -822,6 +1282,18 @@ export interface components {
         UiSettingsResponse: {
             /** Format: int32 */
             serverMetricsRefreshSeconds: number;
+        };
+        UpdateAppRequest: {
+            sourceType: components["schemas"]["AppSourceType"];
+            repoUrl: null | string;
+            chart: null | string;
+            version: null | string;
+            valuesYaml: null | string;
+            yaml: null | string;
+            adoptExisting: boolean;
+            overwriteSecrets: boolean;
+            /** Format: int32 */
+            timeoutSeconds: null | number;
         };
         UpdateProfileRequest: {
             yaml: string;
@@ -891,6 +1363,434 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    GetApplications: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                clusterId?: string;
+                search?: string;
+                sortBy?: string;
+                sortDesc?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfPagedResponseOfAppSummaryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CreateApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAppRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfAppResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetApplicationById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfAppResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAppRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfAppResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteApplication: {
+        parameters: {
+            query?: {
+                forget?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    StartApplicationRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartAppRunRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfAppRunResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetApplicationRuns: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                appId?: string;
+                status?: string;
+                mode?: string;
+                search?: string;
+                sortBy?: string;
+                sortDesc?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfPagedResponseOfAppRunResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetApplicationRunById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfAppRunDetailResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetApplicationRunLogs: {
+        parameters: {
+            query?: {
+                afterSeq?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfRunLogLine"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CancelApplicationRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfAppRunResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     GetSetupStatus: {
         parameters: {
             query?: never;
@@ -1051,6 +1951,300 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfClusterResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfClusterResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CreateClusterFromServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateClusterFromServerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfClusterResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    ImportCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportClusterRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfClusterResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    ReplaceClusterKubeconfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceKubeconfigRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfClusterResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    TestCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfClusterResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

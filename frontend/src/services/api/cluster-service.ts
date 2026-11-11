@@ -1,21 +1,42 @@
 import type { ApiResponse } from "@/@types/common"
-import type { Cluster } from "@/@types/models"
+import type {
+  Cluster,
+  CreateClusterFromServerRequest,
+  ImportClusterRequest,
+  ReplaceKubeconfigRequest,
+} from "@/@types/models"
 import { api } from "@/lib/api"
 import { unwrapApiResponse } from "@/lib/api-response"
-import { useMocks } from "@/lib/env"
-import { mockClusterService } from "@/mocks/services/cluster-service"
 
-const baseUrl = "/v1/clusters"
+const clustersUrl = (workspaceId: string) => `/v1/workspaces/${workspaceId}/clusters`
 
-const httpClusterService = {
-  getList: () =>
-    api.get<ApiResponse<Cluster[]>>(baseUrl).then((res) => unwrapApiResponse(res.data)),
-  getById: (clusterId: string) =>
+export const clusterService = {
+  getList: (workspaceId: string) =>
     api
-      .get<ApiResponse<Cluster>>(`${baseUrl}/${clusterId}`)
+      .get<ApiResponse<Cluster[]>>(clustersUrl(workspaceId))
       .then((res) => unwrapApiResponse(res.data)),
+  getById: (workspaceId: string, clusterId: string) =>
+    api
+      .get<ApiResponse<Cluster>>(`${clustersUrl(workspaceId)}/${clusterId}`)
+      .then((res) => unwrapApiResponse(res.data)),
+  createFromServer: (workspaceId: string, request: CreateClusterFromServerRequest) =>
+    api
+      .post<ApiResponse<Cluster>>(`${clustersUrl(workspaceId)}/from-server`, request)
+      .then((res) => unwrapApiResponse(res.data)),
+  /** The kubeconfig is stored encrypted by the Api and never comes back. */
+  importKubeconfig: (workspaceId: string, request: ImportClusterRequest) =>
+    api
+      .post<ApiResponse<Cluster>>(`${clustersUrl(workspaceId)}/import`, request)
+      .then((res) => unwrapApiResponse(res.data)),
+  replaceKubeconfig: (workspaceId: string, clusterId: string, request: ReplaceKubeconfigRequest) =>
+    api
+      .put<ApiResponse<Cluster>>(`${clustersUrl(workspaceId)}/${clusterId}/kubeconfig`, request)
+      .then((res) => unwrapApiResponse(res.data)),
+  test: (workspaceId: string, clusterId: string) =>
+    api
+      .post<ApiResponse<Cluster>>(`${clustersUrl(workspaceId)}/${clusterId}/test`)
+      .then((res) => unwrapApiResponse(res.data)),
+  remove: async (workspaceId: string, clusterId: string): Promise<void> => {
+    await api.delete(`${clustersUrl(workspaceId)}/${clusterId}`)
+  },
 }
-
-export type ClusterService = typeof httpClusterService
-
-export const clusterService: ClusterService = useMocks ? mockClusterService : httpClusterService

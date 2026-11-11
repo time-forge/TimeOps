@@ -21,7 +21,9 @@
         <!-- Application -->
         <!-- SSH (TimeOps.Provisioning) -->
         <PackageVersion Include="SSH.NET" Version="2026.0.0" />
-        <PackageVersion Include="YamlDotNet" Version="16.3.0" />
+        <PackageVersion Include="YamlDotNet" Version="18.0.0" />
+        <PackageVersion Include="KubernetesClient" Version="21.0.8" />
+        <PackageVersion Include="CliWrap" Version="3.10.5" />
         <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.14" />
         <PackageVersion Include="FluentResults" Version="4.0.0" />
         <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />

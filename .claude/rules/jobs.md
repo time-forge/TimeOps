@@ -44,6 +44,15 @@ renewed every `Provisioning:LeaseRenewSeconds`, expired leases → `interrupted`
 `RunReporter` numbers lines per run, pushes them live (`IRunEvents` → SignalR `/hubs/runs`), stores chunks (flush
 interval / chunk size / step end). Sensitive inputs of queued runs live in memory only (`RunInputVault`).
 
+## Application runs (implemented)
+
+`AppRunWorker` (Api) + `IAppRunExecutionService` (Infra), same lease/claim/sweep code as provisioning
+(`LeasedRunWorker` base; `Provisioning` options for lease, concurrency and log limits). Tables `application_runs`
+(steps and per-object results as bounded JSON) and `application_run_logs`; `AppRunReporter` shares numbering and
+chunking with `RunReporter` (`RunLogChunker`). One active run per cluster (filtered unique index); the run executes its
+snapshot. Each worker has its own `MaxConcurrentRuns` limit. Worker-side repository methods (claim, renew, sweep,
+queued ids, find for execution) take no workspace id, as for provisioning runs. Live events reuse `RunLog`/`RunStep` on `/hubs/runs` (`SubscribeApp`) plus `AppRunStatus`.
+
 ## Scaling
 
 The Api design assumes a single instance. With several replicas (Postgres only), replace `IBuildQueue` with a

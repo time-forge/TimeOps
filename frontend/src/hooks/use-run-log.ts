@@ -2,14 +2,41 @@ import { useEffect, useRef, useState } from "react"
 import { HubConnectionState } from "@microsoft/signalr"
 import { useQueryClient } from "@tanstack/react-query"
 
-import type { Run, RunDetail, RunLogLine, RunStep } from "@/@types/models"
+import type { RunLogLine, RunStep } from "@/@types/models"
+import { APP_QUERY_KEYS } from "@/hooks/api/use-app"
 import { RUN_QUERY_KEYS } from "@/hooks/api/use-run"
 import { createHubConnection } from "@/lib/signalr"
+import { appRunService } from "@/services/api/app-service"
 import { runService } from "@/services/api/run-service"
 
 const HUB = "/hubs/runs"
-const EVENTS = { log: "RunLog", step: "RunStep", status: "RunStatus" } as const
-const SUBSCRIBE = "Subscribe"
+const EVENTS = { log: "RunLog", step: "RunStep" } as const
+
+/** Provisioning runs and application runs share the hub, line and step events; status and REST differ. */
+export type RunKind = "provisioning" | "application"
+
+const KINDS = {
+  provisioning: {
+    subscribe: "Subscribe",
+    status: "RunStatus",
+    getLogs: runService.getLogs,
+    detailKey: RUN_QUERY_KEYS.UseGetRunById,
+    listKey: RUN_QUERY_KEYS.UseGetRunList,
+    alsoInvalidate: [],
+  },
+  application: {
+    subscribe: "SubscribeApp",
+    status: "AppRunStatus",
+    getLogs: appRunService.getLogs,
+    detailKey: APP_QUERY_KEYS.UseGetAppRunById,
+    listKey: APP_QUERY_KEYS.UseGetAppRunList,
+    // The application's revision and inventory change when a run ends.
+    alsoInvalidate: [["UseGetAppById"], ["UseGetAppList"]],
+  },
+} as const
+
+/** The part of a run detail this hook updates (both detail shapes have it). */
+type LiveDetail = { run: unknown; steps: RunStep[] }
 
 /**
  * A run's log, every line exactly once and in order:
@@ -20,7 +47,12 @@ const SUBSCRIBE = "Subscribe"
  *    subscription are not missed; when the run ends, the lines stay (only a REST top-up runs).
  * Step and status events update the run's query cache.
  */
-export function useRunLog(workspaceId: string | undefined, runId: string, live: boolean) {
+export function useRunLog(
+  workspaceId: string | undefined,
+  runId: string,
+  live: boolean,
+  kind: RunKind = "provisioning"
+) {
   const queryClient = useQueryClient()
   const store = useRef<{ runId: string; bySeq: Map<number, RunLogLine> }>({
     runId,
@@ -49,7 +81,8 @@ export function useRunLog(workspaceId: string | undefined, runId: string, live: 
       const lines = [...bySeq.values()].sort((a, b) => a.seq - b.seq)
       setState({ runId, lines })
     }
-    const loadStored = async () => merge(await runService.getLogs(workspaceId, runId, 0))
+    const config = KINDS[kind]
+    const loadStored = async () => merge(await config.getLogs(workspaceId, runId, 0))
 
     if (!live) {
       loadStored().catch(() => undefined)
@@ -58,12 +91,12 @@ export function useRunLog(workspaceId: string | undefined, runId: string, live: 
       }
     }
 
-    const detailKey = RUN_QUERY_KEYS.UseGetRunById(workspaceId, runId)
+    const detailKey = config.detailKey(workspaceId, runId)
     const hub = createHubConnection(HUB)
     hub.on(EVENTS.log, (id: string, line: RunLogLine) => id === runId && merge([line]))
     hub.on(EVENTS.step, (id: string, step: RunStep) => {
       if (id !== runId) return
-      queryClient.setQueryData<RunDetail>(detailKey, (detail) =>
+      queryClient.setQueryData<LiveDetail>(detailKey, (detail) =>
         detail
           ? {
               ...detail,
@@ -74,19 +107,25 @@ export function useRunLog(workspaceId: string | undefined, runId: string, live: 
           : detail
       )
     })
-    hub.on(EVENTS.status, (id: string, run: Run) => {
+    hub.on(config.status, (id: string, run: { status: string }) => {
       if (id !== runId) return
-      queryClient.setQueryData<RunDetail>(detailKey, (detail) =>
+      queryClient.setQueryData<LiveDetail>(detailKey, (detail) =>
         detail ? { ...detail, run } : detail
       )
-      void queryClient.invalidateQueries({ queryKey: RUN_QUERY_KEYS.UseGetRunList(workspaceId) })
+      void queryClient.invalidateQueries({ queryKey: config.listKey(workspaceId) })
+      // Results written when the run ends (application objects, revision, inventory) come with a refetch.
+      if (run.status !== "queued" && run.status !== "running") {
+        void queryClient.invalidateQueries({ queryKey: detailKey })
+        for (const key of config.alsoInvalidate)
+          void queryClient.invalidateQueries({ queryKey: key })
+      }
     })
 
     let subscribing: Promise<void> | null = null
     const subscribe = () => {
       subscribing ??= (async () => {
         try {
-          merge(await hub.invoke<RunLogLine[]>(SUBSCRIBE, workspaceId, runId, 0))
+          merge(await hub.invoke<RunLogLine[]>(config.subscribe, workspaceId, runId, 0))
           await loadStored()
           // Persisted state too: steps/status that changed before we subscribed (a fast run may already be done).
           await queryClient.invalidateQueries({ queryKey: detailKey })
@@ -109,7 +148,7 @@ export function useRunLog(workspaceId: string | undefined, runId: string, live: 
       disposed = true
       if (hub.state !== HubConnectionState.Disconnected) void hub.stop().catch(() => undefined)
     }
-  }, [workspaceId, runId, live, queryClient])
+  }, [workspaceId, runId, live, kind, queryClient])
 
   return state.runId === runId ? state.lines : []
 }

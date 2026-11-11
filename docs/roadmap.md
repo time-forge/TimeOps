@@ -331,6 +331,15 @@ Push each log line to the UI via SignalR to watch the build in realtime.
 
 ## 4. Deploy (later)
 
+### Terminology (decided 2026-11-10)
+
+| Term | Meaning | When |
+|---|---|---|
+| **Application** (Argo CD's term) | What runs on a cluster: cluster + namespace + chart (or plain YAML) + values. C# `App` (an `Application` class would clash with the `TimeOps.Application` namespace); API/UI/tables `applications` | now (`docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`) |
+| **Application run** | One plan / apply / uninstall of an application, with its log and a snapshot of what it ran. C# `AppRun` | now |
+| **Release** (GitHub / Azure DevOps / Octopus) | A **version**: pick a project → Docker build → tag → deploy it to one or more applications | later |
+
+
 ### 4.1 Docker target
 
 - Generate `docker-compose.yml` from `AppSpec`, then run `docker compose up -d` (CLI via CliWrap).
@@ -346,6 +355,14 @@ Push each log line to the UI via SignalR to watch the build in realtime.
 - Changing the image: patch `spec.template.spec.containers[].image`, then watch the rollout (`status.updatedReplicas`, `availableReplicas`).
 - Restart: patch the `kubectl.kubernetes.io/restartedAt` annotation on the pod template.
 - RBAC: grant permissions only in the namespaces the app manages.
+
+**Status (2026-11-10):** steps 1–3 of the Kubernetes target are built (`docs/kubernetes.md`): clusters from a k3s
+server (SSH tunnel, kubeconfig never stored), applications (Helm repo, OCI, plain YAML) with plan / apply / uninstall
+runs through `TimeOps.Kubernetes` (`helm template` + server-side apply, ownership labels, prune, hooks, health,
+generated-secret preservation). Clusters can also be **imported from a kubeconfig** (Lens-style, direct connection;
+`docs/superpowers/specs/2026-11-10-kubeconfig-import-design.md`). Next: cluster resources in the UI, an SSH tunnel
+for imported clusters, charts from Git, the secret store (vault), releases. The bullets above are the original sketch; where they differ (no `helm upgrade --install`,
+no `InClusterConfig`), `docs/kubernetes.md` is the decision.
 
 ### 4.3 Step 4 checklist
 

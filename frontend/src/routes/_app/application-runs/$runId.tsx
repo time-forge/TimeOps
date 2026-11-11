@@ -1,0 +1,269 @@
+import { useState } from "react"
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
+import { ArrowLeft, FileCode2, RotateCcw, ScrollText, Square } from "lucide-react"
+
+import { ObjectActionBadge, RunModeBadge } from "@/components/apps/app-run-badges"
+import { RunLog } from "@/components/runs/run-log"
+import { StepStatusIcon } from "@/components/runs/run-status"
+import { YamlEditor } from "@/components/runs/yaml-editor"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
+import { RunStatusBadge } from "@/components/shared/status"
+import { Button } from "@/components/ui/button"
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { useCancelAppRun, useGetAppRunById, useStartAppRun } from "@/hooks/api/use-app"
+import { isActive } from "@/hooks/api/use-run"
+import { useRunLog } from "@/hooks/use-run-log"
+import { useWorkspaceId } from "@/hooks/use-workspace-id"
+import { formatAgo, formatDuration } from "@/lib/format"
+
+export const Route = createFileRoute("/_app/application-runs/$runId")({
+  component: AppRunPage,
+})
+
+function AppRunPage() {
+  const { runId } = Route.useParams()
+  const workspaceId = useWorkspaceId()
+  const navigate = useNavigate()
+  const { data, isLoading } = useGetAppRunById(workspaceId, runId)
+  const cancel = useCancelAppRun(workspaceId)
+  const start = useStartAppRun(workspaceId)
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const [viewSource, setViewSource] = useState(false)
+  const live = data ? isActive(data.run) : false
+  const lines = useRunLog(workspaceId, runId, live, "application")
+
+  if (isLoading || !workspaceId)
+    return <div className="p-6 text-xs text-muted-foreground">Loading run…</div>
+  if (!data) {
+    return (
+      <div className="space-y-3 p-6">
+        <p className="text-sm font-semibold">Run not found</p>
+        <Button variant="outline" render={<Link to="/applications" />}>
+          <ArrowLeft data-icon="inline-start" />
+          Back to applications
+        </Button>
+      </div>
+    )
+  }
+
+  const { run, steps, objects, snapshot } = data
+  const plan = run.mode === "plan"
+  const source = snapshot.sourceType === "yaml" ? snapshot.yaml : snapshot.valuesYaml
+
+  return (
+    <div className="flex h-full flex-col gap-4 p-6">
+      <div className="flex flex-col justify-between gap-3 border-b pb-4 sm:flex-row sm:items-center">
+        <div className="space-y-1.5">
+          <Link
+            to="/applications/$appId"
+            params={{ appId: run.appId }}
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" />
+            {run.appName}
+          </Link>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl font-bold tracking-tight">
+              {run.appName}{" "}
+              <span className="font-mono text-base text-muted-foreground">{run.namespace}</span>
+            </h1>
+            <RunModeBadge mode={run.mode} />
+            <RunStatusBadge status={run.status} />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            by {run.triggeredBy} · queued {formatAgo(run.queuedAt)}
+            {run.startedAt && ` · ${formatDuration(run.startedAt, run.finishedAt)}`} ·{" "}
+            {run.countCreated} create · {run.countUpdated} update · {run.countUnchanged} unchanged ·{" "}
+            {run.countConflict} conflict · {run.countPruned} {plan ? "prune" : "removed"}
+            {run.revision !== null && ` · revision ${run.revision}`}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            disabled={snapshot.sourceUnreadable}
+            onClick={() => setViewSource(true)}
+          >
+            <FileCode2 data-icon="inline-start" />
+            {snapshot.sourceType === "yaml" ? "View YAML" : "View values"}
+          </Button>
+          {/* A plan with conflicts would fail on apply: fix the conflicts (or allow adoption) first. */}
+          {!live &&
+            run.mode !== "uninstall" &&
+            !snapshot.sourceUnreadable &&
+            !(plan && run.countConflict > 0) && (
+              <Button
+                variant="outline"
+                disabled={start.isPending}
+                onClick={() =>
+                  start.mutate(
+                    { appId: run.appId, request: { mode: "apply", fromRunId: run.id } },
+                    {
+                      onSuccess: (next) =>
+                        void navigate({
+                          to: "/application-runs/$runId",
+                          params: { runId: next.id },
+                        }),
+                    }
+                  )
+                }
+              >
+                <RotateCcw data-icon="inline-start" />
+                {plan ? "Apply this plan" : "Apply again"}
+              </Button>
+            )}
+          {live && (
+            <Button variant="destructive" onClick={() => setConfirmCancel(true)}>
+              <Square data-icon="inline-start" />
+              Cancel run
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {run.errorMessage && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive"
+        >
+          {run.errorMessage}
+        </div>
+      )}
+
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[18rem_1fr]">
+        <div className="space-y-1 rounded-xl border bg-card p-3 text-xs">
+          <h3 className="px-1 pb-1 font-semibold">Steps</h3>
+          {steps.map((step) => (
+            <div key={step.id} className="flex items-start gap-2 rounded-md px-1 py-1.5">
+              <StepStatusIcon status={step.status} plan={plan} className="mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">
+                  {step.sequence}. {step.name}
+                </p>
+                {step.message && (
+                  <p className="text-[11px] text-muted-foreground">{step.message}</p>
+                )}
+              </div>
+              {step.durationMs !== null && step.durationMs !== undefined && (
+                <span className="font-mono text-[10px] text-muted-foreground">
+                  {(step.durationMs / 1000).toFixed(1)}s
+                </span>
+              )}
+            </div>
+          ))}
+          {plan && (
+            <p className="px-1 pt-2 text-[11px] text-muted-foreground">
+              A plan is a server-side dry run: the cluster can change before you apply.
+            </p>
+          )}
+        </div>
+
+        <div className="flex min-h-0 flex-col gap-4">
+          <div className="overflow-hidden rounded-xl border bg-card">
+            <div className="flex h-9 items-center gap-2 border-b px-3 text-xs">
+              <span className="font-semibold">Objects</span>
+              <span className="font-mono text-[10px] text-muted-foreground">{objects.length}</span>
+              {data.objectsTruncated && <span className="text-warning">truncated</span>}
+            </div>
+            <div className="max-h-80 overflow-auto">
+              <Table className="text-xs">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="px-3">Action</TableHead>
+                    <TableHead className="px-3">Kind</TableHead>
+                    <TableHead className="px-3">Name</TableHead>
+                    <TableHead className="px-3">Changes</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {objects.length === 0 && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell
+                        colSpan={4}
+                        className="px-3 py-4 text-center text-muted-foreground"
+                      >
+                        {live ? "Objects appear when the plan finishes." : "No objects."}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {objects.map((o) => (
+                    <TableRow key={o.key}>
+                      <TableCell className="px-3">
+                        <ObjectActionBadge action={o.action} />
+                      </TableCell>
+                      <TableCell className="px-3 font-mono">{o.kind}</TableCell>
+                      <TableCell className="px-3 font-mono">
+                        {o.namespace ? `${o.namespace}/` : ""}
+                        {o.name}
+                      </TableCell>
+                      <TableCell className="px-3 whitespace-normal text-muted-foreground">
+                        {o.changedPaths.length > 0 && (
+                          <span className="font-mono">{o.changedPaths.join(", ")}</span>
+                        )}
+                        {o.message && <span className="block">{o.message}</span>}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+
+          <div className="flex min-h-80 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
+            <div className="flex h-9 items-center gap-2 border-b px-3 text-xs">
+              <ScrollText className="size-3.5 text-muted-foreground" />
+              <span className="font-semibold">Log</span>
+              {live && <span className="size-1.5 animate-pulse rounded-full bg-success" />}
+              {run.logTruncated && <span className="text-warning">truncated</span>}
+              <span className="ml-auto font-mono text-[10px] text-muted-foreground">
+                {lines.length} lines
+              </span>
+            </div>
+            <div className="min-h-0 flex-1 p-2">
+              <RunLog lines={lines} steps={steps} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <Sheet open={viewSource} onOpenChange={setViewSource}>
+        <SheetContent side="right" className="w-full gap-3 p-4 data-[side=right]:sm:max-w-3xl">
+          <div>
+            <SheetTitle className="font-mono text-sm">
+              {snapshot.sourceType === "yaml"
+                ? "Manifests"
+                : `${snapshot.chart ?? snapshot.repoUrl} ${snapshot.version ?? ""}`}
+            </SheetTitle>
+            <SheetDescription className="text-[11px]">
+              {snapshot.sourceType === "yaml"
+                ? "The YAML this run deployed."
+                : `Values this run used (${snapshot.repoUrl}).`}
+            </SheetDescription>
+          </div>
+          <div className="min-h-0 flex-1">
+            <YamlEditor value={source ?? ""} readOnly />
+          </div>
+        </SheetContent>
+      </Sheet>
+      <ConfirmDialog
+        open={confirmCancel}
+        onOpenChange={setConfirmCancel}
+        destructive
+        title="Cancel run"
+        description="The run stops after the current request. Objects already applied stay applied in the cluster."
+        confirmLabel="Cancel run"
+        pendingLabel="Cancelling…"
+        isPending={cancel.isPending}
+        onConfirm={() => cancel.mutate(runId, { onSuccess: () => setConfirmCancel(false) })}
+      />
+    </div>
+  )
+}
