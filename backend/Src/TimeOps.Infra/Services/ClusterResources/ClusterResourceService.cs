@@ -154,7 +154,8 @@ public sealed class ClusterResourceService(
         }, ct);
     }
 
-    public async Task<Result> DeleteAsync(Guid workspaceId, Guid clusterId, string kind, string? ns, string name, CancellationToken ct)
+    public async Task<Result> DeleteAsync(Guid workspaceId, Guid clusterId, string kind, string? ns, string name, string? uid,
+        CancellationToken ct)
     {
         var target = Target(kind, ns);
         if (target.IsFailed) return target.ToResult();
@@ -163,9 +164,18 @@ public sealed class ClusterResourceService(
 
         return await ClusterApiCalls.RunAsync(clusters, connector, workspaceId, clusterId, async (session, _) =>
         {
-            if (!await session.Rest.DeleteAsync(ResourceKinds.ObjectPath(resource, scope, name), ct))
-                return ClusterResourceErrors.NotFound(resource.Kind, scope, name);
-            await audit.RecordAsync(ResourceAudit.Entry(workspaceId, clusterId, resource, scope, name, AuditActions.ResourceDelete), ct);
+            try
+            {
+                if (!await session.Rest.DeleteAsync(ResourceKinds.ObjectPath(resource, scope, name), uid, ct))
+                    return ClusterResourceErrors.NotFound(resource.Kind, scope, name);
+            }
+            catch (KubeApiException error) when (error.Status == HttpStatusCode.Conflict && !string.IsNullOrEmpty(uid))
+            {
+                // The uid precondition failed: the name now belongs to a newer object, which stays.
+                return ClusterResourceErrors.Recreated(resource.Kind, name);
+            }
+            await audit.RecordAsync(ResourceAudit.Entry(workspaceId, clusterId, resource, scope, name, AuditActions.ResourceDelete,
+                string.IsNullOrEmpty(uid) ? null : new Dictionary<string, object?> { [ResourceAudit.UidDetail] = uid }), ct);
             return Result.Ok();
         }, ct);
     }

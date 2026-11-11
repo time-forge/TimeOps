@@ -9,6 +9,7 @@ import type {
 } from "@/@types/models"
 import { isActive } from "@/hooks/api/use-run"
 import { appRunService, appService } from "@/services/api/app-service"
+import type { ActionOptions } from "@/lib/action"
 
 export const APP_QUERY_KEYS = {
   UseGetAppList: (workspaceId?: string, query?: AppListQuery) =>
@@ -52,28 +53,29 @@ const useInvalidateApps = () => {
     ])
 }
 
-export const useCreateApp = (workspaceId?: string) => {
+export const useCreateApp = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateApps()
   return useMutation({
     mutationFn: (request: CreateAppRequest) => appService.create(workspaceId!, request),
     onSuccess: invalidate,
-    meta: { skipErrorToast: true },
+    meta: options?.meta,
   })
 }
 
-export const useUpdateApp = (workspaceId?: string) => {
+export const useUpdateApp = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateApps()
   return useMutation({
     mutationFn: ({ appId, request }: { appId: string; request: UpdateAppRequest }) =>
       appService.update(workspaceId!, appId, request),
     onSuccess: invalidate,
-    meta: { skipErrorToast: true },
+    meta: options?.meta,
   })
 }
 
-export const useDeleteApp = (workspaceId?: string) => {
+export const useDeleteApp = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateApps()
   return useMutation({
+    meta: options?.meta,
     mutationFn: ({ appId, forget }: { appId: string; forget: boolean }) =>
       appService.remove(workspaceId!, appId, forget),
     onSuccess: invalidate,
@@ -98,9 +100,10 @@ export const useGetAppRunById = (workspaceId?: string, runId?: string) =>
     retry: false,
   })
 
-export const useStartAppRun = (workspaceId?: string) => {
+export const useStartAppRun = (workspaceId?: string, options?: ActionOptions) => {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: options?.meta,
     mutationFn: ({ appId, request }: { appId: string; request: StartAppRunRequest }) =>
       appRunService.start(workspaceId!, appId, request),
     onSuccess: () =>
@@ -111,9 +114,10 @@ export const useStartAppRun = (workspaceId?: string) => {
   })
 }
 
-export const useCancelAppRun = (workspaceId?: string) => {
+export const useCancelAppRun = (workspaceId?: string, options?: ActionOptions) => {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: options?.meta,
     mutationFn: (runId: string) => appRunService.cancel(workspaceId!, runId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["UseGetAppRunList"] }),
   })

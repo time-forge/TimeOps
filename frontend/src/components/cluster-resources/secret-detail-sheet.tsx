@@ -270,7 +270,7 @@ function DataSection({
   const workspaceId = useWorkspaceId()
   const [wantValues, setWantValues] = useState(false)
   const reveal = useRevealSecret(workspaceId, clusterId, target.name, target.namespace, wantValues)
-  const update = useUpdateSecretData(workspaceId, clusterId)
+  const update = useUpdateSecretData(workspaceId, clusterId, { meta: { skipErrorToast: true } })
   const [shown, setShown] = useState<Set<string>>(new Set())
   const [edits, setEdits] = useState<Draft>({})
   const [removed, setRemoved] = useState<Set<string>>(new Set())

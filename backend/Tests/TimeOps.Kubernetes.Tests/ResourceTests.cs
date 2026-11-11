@@ -276,6 +276,28 @@ public sealed class ResourceTests
     }
 
     [Fact]
+    public async Task Delete_WithUid_DeletesOnlyThatObject()
+    {
+        const string path = "/api/v1/namespaces/apps/pods/db-0";
+        var api = new StubKubernetesApi().Put(path, "apiVersion: v1\nkind: Pod\nmetadata: { name: db-0, uid: new-uid }");
+        await using var session = api.Session();
+
+        var stale = await Assert.ThrowsAsync<KubeApiException>(() => session.Rest.DeleteAsync(path, "old-uid", Ct));
+
+        Assert.Equal(HttpStatusCode.Conflict, stale.Status);
+        Assert.True(api.Objects.ContainsKey(path));
+        var request = Assert.Single(api.Requests);
+        Assert.Equal("""{"apiVersion":"v1","kind":"DeleteOptions","preconditions":{"uid":"old-uid"}}""", request.Body);
+        Assert.True(await session.Rest.DeleteAsync(path, "new-uid", Ct));
+        Assert.False(api.Objects.ContainsKey(path));
+        Assert.False(await session.Rest.DeleteAsync(path, "new-uid", Ct));
+
+        // Without a uid (deploy prune, uninstall): no body, as before.
+        await session.Rest.DeleteAsync("/api/v1/namespaces/apps/pods/other", Ct);
+        Assert.Null(api.Requests[^1].Body);
+    }
+
+    [Fact]
     public async Task GetText_MissingPod_IsNull_BadContainer_Throws()
     {
         var api = new StubKubernetesApi()

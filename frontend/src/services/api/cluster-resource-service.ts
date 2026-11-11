@@ -95,14 +95,18 @@ export const clusterResourceService = {
         params: nsParams(namespace),
       })
       .then((res) => unwrapApiResponse(res.data)),
+  /** With `uid`, only that exact object: one recreated under the same name answers 409 and stays. */
   remove: async (
     workspaceId: string,
     clusterId: string,
     kind: ResourceKind,
     name: string,
-    namespace?: string | null
+    namespace?: string | null,
+    uid?: string
   ): Promise<void> => {
-    await api.delete(objectUrl(workspaceId, clusterId, kind, name), { params: nsParams(namespace) })
+    await api.delete(objectUrl(workspaceId, clusterId, kind, name), {
+      params: { ...nsParams(namespace), ...(uid ? { uid } : {}) },
+    })
   },
   restart: async (
     workspaceId: string,

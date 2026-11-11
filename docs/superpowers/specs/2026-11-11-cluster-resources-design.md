@@ -83,7 +83,11 @@ so the Api only accepts known kinds (`CLUSTER_RESOURCE_KIND_UNKNOWN`).
 - **Restart** (Deployment, StatefulSet, DaemonSet): strategic-merge patch of the pod template annotation
   `kubectl.kubernetes.io/restartedAt` (what `kubectl rollout restart` does). **Scale**: merge patch of the `/scale`
   subresource, `0 ≤ replicas ≤ 1000`.
-- **Delete**: background propagation (as `KubeRest.DeleteAsync` today).
+- **Delete**: background propagation (as `KubeRest.DeleteAsync` today), with an optional `uid` precondition
+  (`?uid=`, `preconditions.uid`): an object recreated under the same name answers 409 `CLUSTER_RESOURCE_RECREATED`
+  and stays. **Bulk delete** (added 2026-11-11): rows are selected on the current page; the frontend sends one
+  `DELETE` per object (at most 5 in parallel, always with `uid`) and shows one result toast. No batch endpoint: the
+  existing service, audit and errors are reused per object.
 - **Field manager `timeops-ui`** for every UI write, distinct from `timeops` (deploy). So server-side apply on the next
   deploy only takes back the fields the application's manifests set (`force=true`); fields added by hand survive and
   are not pruned by the deploy.

@@ -69,8 +69,8 @@ export function KubeconfigDialog({
   cluster?: Cluster
 }) {
   const replacing = Boolean(cluster)
-  const importCluster = useImportCluster(workspaceId)
-  const replace = useReplaceKubeconfig(workspaceId)
+  const importCluster = useImportCluster(workspaceId, { meta: { skipErrorToast: true } })
+  const replace = useReplaceKubeconfig(workspaceId, { meta: { skipErrorToast: true } })
   const pending = importCluster.isPending || replace.isPending
   const [apiError, setApiError] = useState<string | null>(null)
   const form = useForm<KubeconfigForm>({

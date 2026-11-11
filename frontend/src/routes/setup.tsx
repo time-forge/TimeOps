@@ -53,7 +53,7 @@ const FIELDS = ["email", "password"] as const
 
 function SetupPage() {
   const navigate = useNavigate()
-  const setup = useCompleteSetup()
+  const setup = useCompleteSetup({ meta: { skipErrorToast: true } })
   const [apiError, setApiError] = useState<string | null>(null)
   const form = useForm<SetupForm>({
     resolver: zodResolver(setupSchema),

@@ -53,7 +53,7 @@ export function CreateSecretDialog({
   onOpenChange: (open: boolean) => void
   workspaceId?: string
 }) {
-  const create = useCreateSecret(workspaceId)
+  const create = useCreateSecret(workspaceId, { meta: { skipErrorToast: true } })
   const [apiError, setApiError] = useState<string | null>(null)
   const form = useForm<CreateSecretForm>({
     resolver: zodResolver(schema),

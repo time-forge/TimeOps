@@ -68,13 +68,23 @@ src/
 - Types come from the Api's OpenAPI document: `pnpm gen:api` (Api running) writes `src/@types/api.gen.ts` with
   **openapi-typescript** (types only). Never hand-write a type that the Api already describes.
 - Services unwrap the `{ success, traceId, data }` envelope with `unwrapApiResponse`; errors are read with
-  `getErrorMessage` (the global mutation error toast already uses it; opt out with `meta: { skipErrorToast: true }`).
+  `getErrorMessage`.
+- **Action errors toast globally, queries never do.** `MutationCache.onError` in `main.tsx` shows one toast per failed
+  mutation (`actionErrorToast`, `lib/action.ts`); 401 is skipped (redirect to login). Queries show their error in the
+  page (`QueryState`). Every mutation hook takes a trailing `options?: ActionOptions` and passes `meta: options?.meta`;
+  the page decides, never the hook: `{ meta: { skipErrorToast: true } }` when it shows the error itself (form field,
+  editor, dialog), `{ meta: { errorMessage: "…" | (e) => "…" } }` to replace the text. `meta` is typed
+  (`ActionMeta` via `Register`, `@types/react-query.d.ts`). The global handler runs before the hook's and the
+  call's `onError`, so per-call suppression must go through `meta`, not `onError`.
 - Mutations invalidate the query keys they affect in `onSuccess`.
 - Risky actions go through `components/shared/confirm-dialog.tsx` (`ConfirmDialog`). Deleting a resource is
   `destructive` with `confirmText` = the resource's name (type-to-confirm, GitHub-style); low-risk confirmations
-  leave `confirmText` unset.
+  leave `confirmText` unset. The text to type is selectable and has a copy button (copy only, never auto-filled).
+- Copy to clipboard through `useCopy()` (`hooks/use-copy.ts`: `copied` state for the icon, a toast when the browser
+  blocks the clipboard on plain HTTP).
 - **List pages** use `ListPage` / `DataListCard` / `TablePagination` (`components/shared/data-list.tsx`): full
-  height, sticky header (`STICKY_HEADER`, `Table containerClassName`), pagination footer; search, filters and page in
+  height, full-width borderless table (`DataListCard` bleeds to the page edges; no card border), sticky header
+  (`STICKY_HEADER`, `Table containerClassName`), pagination footer flush at the bottom; search, filters and page in
   the URL (`validateSearch` with zod, `PAGE_SIZES` from `lib/data-list.ts`). Bulk selection uses `useRowSelection`
   (only visible rows stay selected); a bulk delete is `destructive` with `confirmText` = `delete N <resources>`.
   Lists are searched, filtered, sorted and paged by the Api (`PagedResponse<T>`, `?page&pageSize&search&sortBy&sortDesc`):
@@ -82,7 +92,8 @@ src/
   **Exception: cluster resource pages** (`/clusters/$clusterId/<kind>`). The Kubernetes API cannot search or sort, so
   the Api returns the whole list (capped, `truncated`) and the page searches, sorts and pages it in the browser with
   the same components (`components/cluster-resources/`). They poll (`refetchInterval`, paused by the page's Live
-  toggle) instead of using SignalR.
+  toggle) instead of using SignalR. Bulk delete there has no batch endpoint: `useDeleteResources` sends one `DELETE`
+  per row (`mapSettledLimited`, `lib/async.ts`, 5 at a time) with the row's `uid`, and reports one toast.
 - **Action icons come from the registry** `components/shared/icons.tsx` (`ICONS`, `<Icon name="edit" />`), never
   imported from `lucide-react` in pages: changing an icon, or the icon library, happens there only. Buttons showing
   only an icon are `<IconButton icon="delete" label="Delete db" tone="danger" />` (`components/shared/icon-button.tsx`):

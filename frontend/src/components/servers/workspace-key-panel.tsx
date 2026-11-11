@@ -1,26 +1,15 @@
-import { useState } from "react"
 import { toast } from "sonner"
 
 import { Fingerprint } from "@/components/servers/fingerprint"
 import { IconButton } from "@/components/shared/icon-button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useGetWorkspaceSshKey } from "@/hooks/api/use-server"
-
-const COPIED_MS = 1500
+import { useCopy } from "@/hooks/use-copy"
 
 /** "TimeOps key": install the workspace's public key on the server with one command, then test. */
 export function WorkspaceKeyPanel({ workspaceId }: { workspaceId?: string }) {
   const { data: key, isLoading } = useGetWorkspaceSshKey(workspaceId)
-  const [copied, setCopied] = useState(false)
-
-  const copy = () => {
-    if (!key) return
-    void navigator.clipboard.writeText(key.installCommand).then(() => {
-      setCopied(true)
-      toast.success("Command copied. Run it on the server.")
-      setTimeout(() => setCopied(false), COPIED_MS)
-    })
-  }
+  const { copied, copy } = useCopy()
 
   return (
     <div className="space-y-3 rounded-lg border bg-muted/40 p-3 text-xs">
@@ -51,7 +40,12 @@ export function WorkspaceKeyPanel({ workspaceId }: { workspaceId?: string }) {
               label={copied ? "Copied" : "Copy command"}
               variant="outline"
               iconClassName={copied ? "text-success" : undefined}
-              onClick={copy}
+              onClick={() =>
+                key &&
+                copy(key.installCommand, () =>
+                  toast.success("Command copied. Run it on the server.")
+                )
+              }
             />
           </div>
           <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground">

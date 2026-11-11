@@ -127,14 +127,16 @@ public sealed class ClusterResourceEndpoints : IEndpoint
             .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict)
             .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
 
+        // uid (optional): delete only the object that was listed, never one recreated under the same name.
         resources.MapDelete(ByName, async (Guid workspaceId, Guid clusterId, string kind, string name, [FromQuery(Name = NamespaceQuery)] string? ns,
-                    HttpContext http, IClusterResourceService service, CancellationToken ct) =>
-                ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, clusterId, kind, ns, name, ct)))
+                    string? uid, HttpContext http, IClusterResourceService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, clusterId, kind, ns, name, uid, ct)))
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict)
             .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
 
         resources.MapPost(Restart, async (Guid workspaceId, Guid clusterId, string kind, string name, [FromQuery(Name = NamespaceQuery)] string? ns,

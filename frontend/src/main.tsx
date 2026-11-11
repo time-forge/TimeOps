@@ -8,7 +8,7 @@ import { ThemedToaster } from "@/components/layout/themed-toaster"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 import { isUnauthorized, onUnauthorizedResponse } from "@/lib/api"
-import { getErrorMessage } from "@/lib/api-response"
+import { actionErrorToast } from "@/lib/action"
 import { watchSystemTheme } from "@/lib/theme"
 import { createAppRouter } from "@/router"
 import { AUTH_BASE_URL } from "@/services/api/auth-service"
@@ -17,10 +17,13 @@ import "@/index.css"
 
 const queryClient = new QueryClient({
   mutationCache: new MutationCache({
+    // Every failed action is reported here, before the hook's and the caller's own onError (TanStack's order), so a
+    // page that shows its own error says so up front with `meta.skipErrorToast` (lib/action.ts).
     onError: (error, _variables, _context, mutation) => {
-      const meta = mutation.options.meta as { skipErrorToast?: boolean } | undefined
       // A 401 is handled by the redirect to /login (onUnauthorizedResponse), not by a toast.
-      if (!meta?.skipErrorToast && !isUnauthorized(error)) toast.error(getErrorMessage(error))
+      if (isUnauthorized(error)) return
+      const message = actionErrorToast(error, mutation.options.meta)
+      if (message) toast.error(message)
     },
   }),
   defaultOptions: {

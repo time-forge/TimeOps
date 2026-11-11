@@ -17,7 +17,9 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import {
+  type BulkDeleteOutcome,
   useDeleteResource,
+  useDeleteResources,
   useRestartWorkload,
   useScaleWorkload,
 } from "@/hooks/api/use-cluster-resource"
@@ -72,7 +74,8 @@ export function DeleteResourceDialog({
       onConfirm={() =>
         target &&
         remove.mutate(
-          { kind, name: target.name, namespace: target.namespace },
+          // The uid makes sure the object shown is the one deleted (not a recreated namesake).
+          { kind, name: target.name, namespace: target.namespace, uid: target.uid || undefined },
           {
             onSuccess: () => {
               toast.success(`${info.kind} ${target.name} deleted`)
@@ -85,6 +88,101 @@ export function DeleteResourceDialog({
     />
   )
 }
+
+/** One toast for a bulk delete: what was deleted, what was already gone or recreated, what failed and why. */
+function reportBulkDelete(noun: string, outcome: BulkDeleteOutcome) {
+  const parts = [`${outcome.deleted.length} deleted`]
+  if (outcome.gone.length) parts.push(`${outcome.gone.length} already gone`)
+  if (outcome.recreated.length) parts.push(`${outcome.recreated.length} recreated and kept`)
+  if (outcome.failed.length) parts.push(`${outcome.failed.length} failed`)
+  const summary = `${noun.charAt(0).toUpperCase()}${noun.slice(1)}: ${parts.join(", ")}`
+  const details = [
+    ...outcome.recreated.map((name) => `${name}: recreated since you selected it, not deleted`),
+    ...outcome.failed.map((f) => `${f.name}: ${f.message}`),
+  ]
+  if (outcome.failed.length) toast.error(summary, { description: details.join("\n") })
+  else if (outcome.recreated.length) toast.warning(summary, { description: details.join("\n") })
+  else toast.success(summary)
+}
+
+/**
+ * Deletes the selected objects (type-to-confirm `delete N <kinds>`, the repository's bulk rule). One request per object,
+ * each checked against its uid; the result toast lists what did not go as planned.
+ */
+export function BulkDeleteResourcesDialog({
+  clusterId,
+  kind,
+  noun,
+  targets,
+  onOpenChange,
+  onDone,
+}: {
+  clusterId: string
+  kind: ResourceKind
+  /** Plural, lower case, as the page names them ("pods", "volume claims"). */
+  noun: string
+  /** Empty = closed. */
+  targets: ResourceMeta[]
+  onOpenChange: (open: boolean) => void
+  /** Called after the deletes ran (clears the selection). */
+  onDone: () => void
+}) {
+  const remove = useDeleteResources(useWorkspaceId(), clusterId)
+  const count = targets.length
+  const managed = targets.filter((t) => t.appId).length
+  const shown = targets.slice(0, BULK_NAMES_SHOWN)
+
+  return (
+    <ConfirmDialog
+      open={count > 0}
+      onOpenChange={onOpenChange}
+      destructive
+      title={`Delete ${count} ${noun}`}
+      description={
+        <span className="flex flex-col gap-3">
+          <span className="font-mono text-[11px]">
+            {shown.map((t) => (t.namespace ? `${t.namespace}/${t.name}` : t.name)).join(", ")}
+            {count > shown.length && ` and ${count - shown.length} more`}
+          </span>
+          <span>
+            {kind === "pods"
+              ? "Pods owned by a controller (Deployment, StatefulSet, Job…) are started again by it."
+              : "Objects they own are deleted too."}{" "}
+            An object recreated under the same name since you selected it is left alone.
+          </span>
+          {managed > 0 && (
+            <span className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
+              {managed} of them {managed === 1 ? "is" : "are"} managed by a TimeOps application: the
+              next deploy creates {managed === 1 ? "it" : "them"} again.
+            </span>
+          )}
+        </span>
+      }
+      confirmText={`delete ${count} ${noun}`}
+      confirmLabel="Delete"
+      pendingLabel={`Deleting ${count}…`}
+      isPending={remove.isPending}
+      onConfirm={() =>
+        remove.mutate(
+          {
+            kind,
+            items: targets.map((t) => ({ name: t.name, namespace: t.namespace, uid: t.uid })),
+          },
+          {
+            onSuccess: (outcome) => {
+              reportBulkDelete(noun, outcome)
+              onOpenChange(false)
+              onDone()
+            },
+          }
+        )
+      }
+    />
+  )
+}
+
+/** Names listed in the bulk confirmation before "and N more". */
+const BULK_NAMES_SHOWN = 5
 
 /** Rolling restart (`kubectl rollout restart`): new pods replace the old ones one by one. */
 export function RestartWorkloadDialog({
@@ -178,7 +276,8 @@ function ScaleBody({
   replicas: number
   onClose: () => void
 }) {
-  const scale = useScaleWorkload(useWorkspaceId(), clusterId)
+  // The dialog shows the error under the field.
+  const scale = useScaleWorkload(useWorkspaceId(), clusterId, { meta: { skipErrorToast: true } })
   const [value, setValue] = useState(String(replicas))
   const parsed = Number(value)
   const valid =

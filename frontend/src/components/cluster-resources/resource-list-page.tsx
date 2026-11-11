@@ -3,7 +3,10 @@ import { Link, useParams, useSearch } from "@tanstack/react-router"
 import type { LucideIcon } from "lucide-react"
 
 import type { ResourceKind, ResourceSummaries } from "@/@types/models"
-import { DeleteResourceDialog } from "@/components/cluster-resources/resource-dialogs"
+import {
+  BulkDeleteResourcesDialog,
+  DeleteResourceDialog,
+} from "@/components/cluster-resources/resource-dialogs"
 import { NamespaceFilter } from "@/components/cluster-resources/namespace-filter"
 import { YamlDialog } from "@/components/cluster-resources/yaml-dialog"
 import {
@@ -17,6 +20,7 @@ import { IconButton } from "@/components/shared/icon-button"
 import { Icon } from "@/components/shared/icons"
 import { type Tone, ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import {
   Table,
@@ -27,6 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useGetResourceList } from "@/hooks/api/use-cluster-resource"
+import { useRowSelection } from "@/hooks/use-row-selection"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
 import { KIND_INFO, formatAge } from "@/lib/cluster-resource"
@@ -68,6 +73,10 @@ type Props<K extends ResourceKind> = {
 }
 
 const SKELETON_ROWS = 6
+
+/** Stable row identity (uid; a recreated object is another row). */
+const rowKey = (item: { meta: { uid: string; name: string; namespace: string | null } }) =>
+  item.meta.uid || `${item.meta.namespace}/${item.meta.name}`
 
 const iconTone: Record<Tone, string> = {
   success: "bg-success/10 text-success",
@@ -118,6 +127,7 @@ export function ResourceListPage<K extends ResourceKind>({
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE)
   const [yamlOf, setYamlOf] = useState<ResourceSummaries[K] | null>(null)
   const [deleting, setDeleting] = useState<ResourceSummaries[K] | null>(null)
+  const [bulkDeleting, setBulkDeleting] = useState<ResourceSummaries[K][]>([])
 
   const all = useMemo(() => data?.items ?? [], [data])
   const sortValue = useMemo(() => {
@@ -157,8 +167,13 @@ export function ResourceListPage<K extends ResourceKind>({
   const pages = Math.max(1, Math.ceil(visible.length / pageSize))
   const currentPage = Math.min(page, pages)
   const rows = visible.slice((currentPage - 1) * pageSize, currentPage * pageSize)
-  const columnCount = columns.length + 3 + (info.namespaced ? 1 : 0) - (hideAge ? 1 : 0)
+  const selectable = info.delete
+  const columnCount =
+    columns.length + 3 + (info.namespaced ? 1 : 0) - (hideAge ? 1 : 0) + (selectable ? 1 : 0)
   const noun = title.toLowerCase()
+  // Selection covers the rows on screen only (useRowSelection drops rows that leave the page or the filter).
+  const selection = useRowSelection(rows.map(rowKey))
+  const selectedRows = rows.filter((item) => selection.isSelected(rowKey(item)))
 
   return (
     <ListPage>
@@ -199,7 +214,7 @@ export function ResourceListPage<K extends ResourceKind>({
         </div>
       </div>
 
-      <div className="flex shrink-0 flex-col items-stretch justify-between gap-3 rounded-xl border bg-card p-3 sm:flex-row sm:items-center">
+      <div className="flex shrink-0 flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
         <div className="flex flex-1 items-center gap-2">
           <div className="relative w-full max-w-md">
             <Icon
@@ -219,10 +234,31 @@ export function ResourceListPage<K extends ResourceKind>({
           </div>
           {info.namespaced && <NamespaceFilter clusterId={clusterId} />}
         </div>
-        <div className="font-mono text-xs text-muted-foreground">
-          Showing <span className="font-bold text-primary">{visible.length}</span> of {all.length}{" "}
-          {noun}
-        </div>
+        {selectedRows.length > 0 ? (
+          <div className="flex items-center gap-2.5">
+            <span className="text-xs text-muted-foreground">{selectedRows.length} selected</span>
+            <Button variant="ghost" size="sm" onClick={selection.clear}>
+              Clear
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() =>
+                selectedRows.length === 1
+                  ? setDeleting(selectedRows[0])
+                  : setBulkDeleting(selectedRows)
+              }
+            >
+              <Icon name="delete" data-icon="inline-start" />
+              Delete ({selectedRows.length})
+            </Button>
+          </div>
+        ) : (
+          <div className="font-mono text-xs text-muted-foreground">
+            Showing <span className="font-bold text-primary">{visible.length}</span> of {all.length}{" "}
+            {noun}
+          </div>
+        )}
       </div>
 
       {error && (
@@ -263,6 +299,17 @@ export function ResourceListPage<K extends ResourceKind>({
         <Table className="text-xs" containerClassName="md:h-full md:overflow-auto">
           <TableHeader className={STICKY_HEADER}>
             <TableRow className="bg-muted/50 text-[10px] uppercase hover:bg-muted/50">
+              {selectable && (
+                <TableHead className="w-10 pr-0">
+                  <Checkbox
+                    checked={selection.allSelected}
+                    indeterminate={selection.someSelected}
+                    disabled={rows.length === 0}
+                    onCheckedChange={(checked) => selection.toggleAll(checked)}
+                    aria-label={`Select all ${noun} on this page`}
+                  />
+                </TableHead>
+              )}
               <SortableHead field="name" sort={sort} onSort={setSort} className="px-4">
                 Name
               </SortableHead>
@@ -331,9 +378,19 @@ export function ResourceListPage<K extends ResourceKind>({
             ) : (
               rows.map((item) => (
                 <TableRow
-                  key={item.meta.uid || `${item.meta.namespace}/${item.meta.name}`}
+                  key={rowKey(item)}
                   className="group"
+                  data-state={selection.isSelected(rowKey(item)) ? "selected" : undefined}
                 >
+                  {selectable && (
+                    <TableCell className="w-10 pr-0">
+                      <Checkbox
+                        checked={selection.isSelected(rowKey(item))}
+                        onCheckedChange={(checked) => selection.toggle(rowKey(item), checked)}
+                        aria-label={`Select ${item.meta.name}`}
+                      />
+                    </TableCell>
+                  )}
                   <TableCell className="px-4 py-3">
                     <div className="flex items-center gap-2.5">
                       <div
@@ -417,6 +474,15 @@ export function ResourceListPage<K extends ResourceKind>({
         kind={kind}
         target={deleting?.meta ?? null}
         onOpenChange={(open) => !open && setDeleting(null)}
+        onDeleted={selection.clear}
+      />
+      <BulkDeleteResourcesDialog
+        clusterId={clusterId}
+        kind={kind}
+        noun={noun}
+        targets={bulkDeleting.map((item) => item.meta)}
+        onOpenChange={(open) => !open && setBulkDeleting([])}
+        onDone={selection.clear}
       />
     </ListPage>
   )

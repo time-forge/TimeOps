@@ -55,7 +55,7 @@ export function AddClusterDialog({
   onOpenChange: (open: boolean) => void
   workspaceId?: string
 }) {
-  const create = useCreateClusterFromServer(workspaceId)
+  const create = useCreateClusterFromServer(workspaceId, { meta: { skipErrorToast: true } })
   const { data: servers } = useGetServerList(open ? workspaceId : undefined, {
     status: "ready",
     pageSize: SERVER_PAGE,

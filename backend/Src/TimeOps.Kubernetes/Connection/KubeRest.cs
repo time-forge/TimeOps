@@ -21,6 +21,12 @@ public sealed class KubeRest
     /// <summary>Items per LIST request.</summary>
     public const int ListPageSize = 500;
     private const string ItemsField = "items";
+    private const string ApiVersionField = "apiVersion";
+    private const string KindField = "kind";
+    private const string CoreApiVersion = "v1";
+    private const string DeleteOptionsKind = "DeleteOptions";
+    private const string PreconditionsField = "preconditions";
+    private const string UidField = "uid";
     private const string LimitQuery = "?limit=";
     private const string ContinueQuery = "&continue=";
     private const string FieldManagerQuery = "?fieldManager=";
@@ -65,9 +71,28 @@ public sealed class KubeRest
     }
 
     /// <summary>Deletes with background propagation; false when it was already gone (404).</summary>
-    public async Task<bool> DeleteAsync(string path, CancellationToken ct)
+    public Task<bool> DeleteAsync(string path, CancellationToken ct) => DeleteAsync(path, null, ct);
+
+    /// <summary>
+    /// Deletes with background propagation; false when it was already gone (404). With <paramref name="uid"/> the API
+    /// server deletes only that exact object (<c>preconditions.uid</c>): an object recreated under the same name (a
+    /// StatefulSet pod) answers 409 instead of being deleted.
+    /// </summary>
+    public async Task<bool> DeleteAsync(string path, string? uid, CancellationToken ct)
     {
-        using var response = await SendAsync(HttpMethod.Delete, $"{path}?propagationPolicy={PropagationBackground}", null, ct).ConfigureAwait(false);
+        HttpContent? content = null;
+        if (!string.IsNullOrEmpty(uid))
+        {
+            var options = new JsonObject
+            {
+                [ApiVersionField] = CoreApiVersion,
+                [KindField] = DeleteOptionsKind,
+                [PreconditionsField] = new JsonObject { [UidField] = uid },
+            };
+            content = new StringContent(options.ToJsonString(), Encoding.UTF8);
+            content.Headers.ContentType = new MediaTypeHeaderValue(JsonContentType);
+        }
+        using var response = await SendAsync(HttpMethod.Delete, $"{path}?propagationPolicy={PropagationBackground}", content, ct).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound) return false;
         await ReadAsync(response, ct).ConfigureAwait(false);
         return true;

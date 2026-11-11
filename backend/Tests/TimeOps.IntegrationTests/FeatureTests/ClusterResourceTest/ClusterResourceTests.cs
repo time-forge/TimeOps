@@ -391,6 +391,28 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
             ClusterResourceErrors.Codes.KindUnknown);
     }
 
+    [Fact]
+    public async Task Delete_WithUid_RecreatedObject_IsConflict_AndStays()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        var path = $"/api/v1/namespaces/{ns}/pods/db-0";
+        // The StatefulSet recreated db-0 after the page listed it: same name, new uid.
+        api.Kube.Put(path, "apiVersion: v1\nkind: Pod\nmetadata: { name: db-0, uid: new-uid }");
+
+        await ApiAssert.Error(await ws.Client.DeleteAsync(Url(ws, clusterId, $"pods/db-0?namespace={ns}&uid=old-uid"), Ct),
+            HttpStatusCode.Conflict, ClusterResourceErrors.Codes.Recreated);
+
+        Assert.True(api.Kube.Objects.ContainsKey(path));
+        Assert.Empty(await AuditAsync(ws.Id, $"Pod/{ns}/db-0"));
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await ws.Client.DeleteAsync(Url(ws, clusterId, $"pods/db-0?namespace={ns}&uid=new-uid"), Ct)).StatusCode);
+        Assert.False(api.Kube.Objects.ContainsKey(path));
+        var deleted = Assert.Single(await AuditAsync(ws.Id, $"Pod/{ns}/db-0"));
+        Assert.Contains("new-uid", deleted.Details, StringComparison.Ordinal);
+    }
+
     private async Task<List<AuditEvent>> AuditAsync(Guid workspaceId, string targetKey)
     {
         using var scope = api.Services.CreateScope();

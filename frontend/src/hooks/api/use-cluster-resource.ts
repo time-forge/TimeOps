@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import type { PodLogQuery, ResourceKind, UpdateSecretDataRequest } from "@/@types/models"
+import { getErrorCode, getErrorMessage } from "@/lib/api-response"
+import { mapSettledLimited } from "@/lib/async"
 import { clusterResourceService } from "@/services/api/cluster-resource-service"
 import { useUiStore } from "@/store/ui"
+import type { ActionOptions } from "@/lib/action"
 
 /** Refetch interval of cluster resource pages while Live is on (tab visible only). */
 export const RESOURCE_POLL_MS = 5_000
@@ -124,9 +127,16 @@ const useInvalidateResources = () => {
   return () => queryClient.invalidateQueries({ queryKey: ["UseGetResourceList"] })
 }
 
+const NOT_FOUND = "CLUSTER_RESOURCE_NOT_FOUND"
+const RECREATED = "CLUSTER_RESOURCE_RECREATED"
+
 type ObjectRef = { kind: ResourceKind; name: string; namespace?: string | null }
 
-export const useReplaceResource = (workspaceId: string | undefined, clusterId: string) => {
+export const useReplaceResource = (
+  workspaceId: string | undefined,
+  clusterId: string,
+  options?: ActionOptions
+) => {
   const invalidate = useInvalidateResources()
   return useMutation({
     mutationFn: ({
@@ -141,32 +151,101 @@ export const useReplaceResource = (workspaceId: string | undefined, clusterId: s
         resourceVersion,
       }),
     onSuccess: invalidate,
-    // The editor shows the error next to the YAML (conflict, invalid).
-    meta: { skipErrorToast: true },
+    meta: options?.meta,
   })
 }
 
-export const useDeleteResource = (workspaceId: string | undefined, clusterId: string) => {
+export const useDeleteResource = (
+  workspaceId: string | undefined,
+  clusterId: string,
+  options?: ActionOptions
+) => {
   const invalidate = useInvalidateResources()
   return useMutation({
-    mutationFn: ({ kind, name, namespace }: ObjectRef) =>
-      clusterResourceService.remove(workspaceId!, clusterId, kind, name, namespace),
+    meta: options?.meta,
+    mutationFn: ({ kind, name, namespace, uid }: ObjectRef & { uid?: string }) =>
+      clusterResourceService.remove(workspaceId!, clusterId, kind, name, namespace, uid),
     onSuccess: invalidate,
   })
 }
 
-export const useRestartWorkload = (workspaceId: string | undefined, clusterId: string) => {
+/** Deletes sent at once for a bulk delete (the browser and the cluster API stay responsive). */
+export const BULK_DELETE_CONCURRENCY = 5
+
+export type BulkDeleteOutcome = {
+  deleted: string[]
+  /** Already gone (404). */
+  gone: string[]
+  /** Recreated under the same name since it was selected (409): left alone. */
+  recreated: string[]
+  failed: { name: string; message: string }[]
+}
+
+/**
+ * Deletes several objects of one kind: one `DELETE` per object (each checked against its uid and audited by the Api),
+ * at most `BULK_DELETE_CONCURRENCY` at a time. Never throws: the outcome says what happened to each object.
+ */
+export const useDeleteResources = (
+  workspaceId: string | undefined,
+  clusterId: string,
+  options?: ActionOptions
+) => {
   const invalidate = useInvalidateResources()
   return useMutation({
+    meta: options?.meta,
+    mutationFn: async ({
+      kind,
+      items,
+    }: {
+      kind: ResourceKind
+      items: { name: string; namespace?: string | null; uid: string }[]
+    }): Promise<BulkDeleteOutcome> => {
+      const results = await mapSettledLimited(items, BULK_DELETE_CONCURRENCY, (item) =>
+        clusterResourceService.remove(
+          workspaceId!,
+          clusterId,
+          kind,
+          item.name,
+          item.namespace,
+          item.uid
+        )
+      )
+      const outcome: BulkDeleteOutcome = { deleted: [], gone: [], recreated: [], failed: [] }
+      results.forEach((result, i) => {
+        const label = items[i].namespace ? `${items[i].namespace}/${items[i].name}` : items[i].name
+        if (result.status === "fulfilled") outcome.deleted.push(label)
+        else if (getErrorCode(result.reason) === NOT_FOUND) outcome.gone.push(label)
+        else if (getErrorCode(result.reason) === RECREATED) outcome.recreated.push(label)
+        else outcome.failed.push({ name: label, message: getErrorMessage(result.reason) })
+      })
+      return outcome
+    },
+    onSettled: invalidate,
+  })
+}
+
+export const useRestartWorkload = (
+  workspaceId: string | undefined,
+  clusterId: string,
+  options?: ActionOptions
+) => {
+  const invalidate = useInvalidateResources()
+  return useMutation({
+    meta: options?.meta,
     mutationFn: ({ kind, name, namespace }: ObjectRef & { namespace: string }) =>
       clusterResourceService.restart(workspaceId!, clusterId, kind, name, namespace),
     onSuccess: invalidate,
   })
 }
 
-export const useScaleWorkload = (workspaceId: string | undefined, clusterId: string) => {
+export const useScaleWorkload = (
+  workspaceId: string | undefined,
+  clusterId: string,
+  options?: ActionOptions
+) => {
   const invalidate = useInvalidateResources()
   return useMutation({
+    meta: options?.meta,
     mutationFn: ({
       kind,
       name,
@@ -237,7 +316,11 @@ export const useRevealSecret = (
     refetchOnReconnect: false,
   })
 
-export const useUpdateSecretData = (workspaceId: string | undefined, clusterId: string) => {
+export const useUpdateSecretData = (
+  workspaceId: string | undefined,
+  clusterId: string,
+  options?: ActionOptions
+) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({
@@ -260,6 +343,6 @@ export const useUpdateSecretData = (workspaceId: string | undefined, clusterId: 
         queryClient.invalidateQueries({ queryKey: ["UseGetResourceList"] }),
       ])
     },
-    meta: { skipErrorToast: true },
+    meta: options?.meta,
   })
 }

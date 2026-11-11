@@ -8,6 +8,7 @@ import type {
 } from "@/@types/models"
 import { useMetricsRefreshMs } from "@/hooks/api/use-settings"
 import { serverService } from "@/services/api/server-service"
+import type { ActionOptions } from "@/lib/action"
 
 export const SERVER_QUERY_KEYS = {
   UseGetServerList: (workspaceId?: string, query?: ServerListQuery) =>
@@ -67,44 +68,46 @@ function useInvalidateServers() {
 }
 
 // The dialog shows these errors itself (fields + alert), so the global toast is skipped.
-export const useTestConnection = (workspaceId?: string) =>
+export const useTestConnection = (workspaceId?: string, options?: ActionOptions) =>
   useMutation({
     mutationFn: (request: TestConnectionRequest) =>
       serverService.testConnection(workspaceId!, request),
-    meta: { skipErrorToast: true },
+    meta: options?.meta,
   })
 
-export const useCreateServer = (workspaceId?: string) => {
+export const useCreateServer = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateServers()
   return useMutation({
     mutationFn: (request: CreateServerRequest) => serverService.create(workspaceId!, request),
     onSuccess: invalidate,
-    meta: { skipErrorToast: true },
+    meta: options?.meta,
   })
 }
 
-export const useUpdateServer = (workspaceId?: string) => {
+export const useUpdateServer = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateServers()
   return useMutation({
     mutationFn: ({ serverId, request }: { serverId: string; request: UpdateServerRequest }) =>
       serverService.update(workspaceId!, serverId, request),
     onSuccess: invalidate,
-    meta: { skipErrorToast: true },
+    meta: options?.meta,
   })
 }
 
-export const useDeleteServer = (workspaceId?: string) => {
+export const useDeleteServer = (workspaceId?: string, options?: ActionOptions) => {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: options?.meta,
     mutationFn: (serverId: string) => serverService.remove(workspaceId!, serverId),
     // Only the list: refetching the deleted server's detail would 404 (its cache is garbage-collected).
     onSuccess: () => queryClient.invalidateQueries({ queryKey: SERVER_QUERY_KEYS.All }),
   })
 }
 
-export const useDeleteServers = (workspaceId?: string) => {
+export const useDeleteServers = (workspaceId?: string, options?: ActionOptions) => {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: options?.meta,
     mutationFn: (ids: string[]) => serverService.removeMany(workspaceId!, { ids }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: SERVER_QUERY_KEYS.All }),
   })

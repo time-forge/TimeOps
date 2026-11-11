@@ -156,8 +156,14 @@ public sealed class StubKubernetesApi : DelegatingHandler
                     items.Add(value.DeepClone());
                 }
                 return (HttpStatusCode.OK, new JsonObject { ["kind"] = "List", ["metadata"] = new JsonObject(), ["items"] = items }.ToJsonString());
-            case "DELETE" when Objects.Remove(path):
+            case "DELETE" when Objects.TryGetValue(path, out var existing):
+            {
+                // preconditions.uid: delete only that exact object, like the API server (409 otherwise).
+                var expected = string.IsNullOrEmpty(request.Body) ? null : (string?)JsonNode.Parse(request.Body)?["preconditions"]?["uid"];
+                if (expected is not null && expected != (string?)existing["metadata"]?["uid"]) return (HttpStatusCode.Conflict, conflict);
+                Objects.Remove(path);
                 return (HttpStatusCode.OK, """{"kind":"Status","status":"Success"}""");
+            }
             case "PUT":
             {
                 if (!Objects.TryGetValue(path, out var current)) return (HttpStatusCode.NotFound, notFound);

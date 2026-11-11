@@ -43,7 +43,7 @@ function ApplicationPage() {
   const { data: app, isLoading } = useGetAppById(workspaceId, appId)
   const { data: clusters } = useGetClusterList(workspaceId)
   const runs = useGetAppRunList(workspaceId, { appId, pageSize: RUN_HISTORY })
-  const update = useUpdateApp(workspaceId)
+  const update = useUpdateApp(workspaceId, { meta: { skipErrorToast: true } })
   const start = useStartAppRun(workspaceId)
   const remove = useDeleteApp(workspaceId)
   const [confirm, setConfirm] = useState<"uninstall" | "delete" | "forget" | null>(null)

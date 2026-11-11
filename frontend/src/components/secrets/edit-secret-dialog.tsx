@@ -88,7 +88,7 @@ function EditSecretBody({
   workspaceId?: string
   close: () => void
 }) {
-  const update = useUpdateSecret(workspaceId)
+  const update = useUpdateSecret(workspaceId, { meta: { skipErrorToast: true } })
   const apply = useApplySecret(workspaceId)
   const [apiError, setApiError] = useState<string | null>(null)
   const [selected, setSelected] = useState<Set<string>>(

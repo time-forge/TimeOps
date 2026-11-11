@@ -15,6 +15,7 @@ public static class ClusterResourceErrors
         public const string ActionUnsupported = "CLUSTER_RESOURCE_ACTION_UNSUPPORTED";
         public const string NamespaceRequired = "CLUSTER_RESOURCE_NAMESPACE_REQUIRED";
         public const string Forbidden = "CLUSTER_RESOURCE_FORBIDDEN";
+        public const string Recreated = "CLUSTER_RESOURCE_RECREATED";
     }
 
     public static AppError KindUnknown(string kind) =>
@@ -39,6 +40,10 @@ public static class ClusterResourceErrors
 
     public static AppError NamespaceRequired(string kind) =>
         AppError.BadRequest(Codes.NamespaceRequired, $"{kind} objects live in a namespace: pass ?namespace=.");
+
+    /// <summary>The object under that name is another one now (deleted and recreated, e.g. a StatefulSet pod).</summary>
+    public static AppError Recreated(string kind, string name) =>
+        AppError.Conflict(Codes.Recreated, $"{kind} '{name}' was recreated since you selected it. Nothing was deleted; reload and select it again.");
 
     /// <summary>The cluster's RBAC refused the request (imported clusters with a limited token).</summary>
     public static AppError Forbidden(string reason) => AppError.Forbidden(Codes.Forbidden, reason);

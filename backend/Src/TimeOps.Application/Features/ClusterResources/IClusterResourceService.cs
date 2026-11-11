@@ -32,8 +32,11 @@ public interface IClusterResourceService
     Task<Result<ResourceYamlResponse>> ReplaceAsync(Guid workspaceId, Guid clusterId, string kind, string? ns, string name,
         ReplaceResourceRequest request, CancellationToken ct);
 
-    /// <summary>Deletes the object (background propagation).</summary>
-    Task<Result> DeleteAsync(Guid workspaceId, Guid clusterId, string kind, string? ns, string name, CancellationToken ct);
+    /// <summary>
+    /// Deletes the object (background propagation). With <paramref name="uid"/> only that exact object: one recreated
+    /// under the same name since it was listed is not deleted (409 <c>CLUSTER_RESOURCE_RECREATED</c>).
+    /// </summary>
+    Task<Result> DeleteAsync(Guid workspaceId, Guid clusterId, string kind, string? ns, string name, string? uid, CancellationToken ct);
 }
 
 /// <summary>Workload actions (Deployments, StatefulSets, DaemonSets), as <c>kubectl rollout restart</c> / <c>kubectl scale</c>.</summary>

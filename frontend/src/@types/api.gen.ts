@@ -4016,6 +4016,7 @@ export interface operations {
         parameters: {
             query?: {
                 namespace?: string;
+                uid?: string;
             };
             header?: never;
             path: {
@@ -4055,6 +4056,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

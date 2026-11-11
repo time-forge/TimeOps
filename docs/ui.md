@@ -150,15 +150,23 @@ mode needs authorization first.
   value in one audited call (`secret.reveal`) and the eye then only shows / hides. Values are edited as plain text and
   saved with a conflict check; keys filled from a workspace secret show "the next apply writes it again" with a link.
   Values leave the browser cache when the sheet closes.
+- **Selection and bulk delete** (kinds that can be deleted): a checkbox column for the rows of the current page.
+  Selecting replaces "Showing N of M" with "N selected", **Clear** and **Delete (N)**. One selected row uses the
+  single delete dialog (type its name); several ask to type `delete N <kind>` (e.g. `delete 3 pods`), list five names
+  and "and N more", and warn when some are managed by an application. Deletes run 5 at a time, each tied to the
+  object's uid (a pod recreated meanwhile is left alone); one toast reports deleted / already gone / recreated / failed.
 - **Deviations from the reference:** ConfigMaps and Secrets are a table, not the reference's card grid; no Shell / Port forward row
   buttons yet; logs open in a **Sheet** (container, lines, previous, timestamps, wrap, filter, download, Live polling)
   instead of the streaming bottom dock; Nodes, Namespaces and Events are read-only.
 
-## List pages (Servers, Runs)
+## List pages (Servers, Runs, cluster resources)
 
 - The page takes the full height: title and toolbar stay put, only the table scrolls (sticky header), and the footer
-  (count, rows per page, page buttons) stays at the bottom of the card (`ListPage`, `DataListCard`,
+  (count, rows per page, first / previous / next / last) sits flush at the bottom (`ListPage`, `DataListCard`,
   `TablePagination` in `components/shared/data-list.tsx`). On small screens the page scrolls as usual.
+- **Deviation from the reference (KubeLens card):** the table is full width and borderless (test-func's contacts
+  list): a top border only, rows reach the page edges with the page padding inside the first / last cell, and the
+  footer is a bar with a top border. The toolbar has no box around it.
 - Toolbar: a search box (debounced 300 ms) and a status `Select` (Runs: also plan/apply), plus **Reset** while
   filtering. Column headers with an arrow sort (click: ascending → descending → default order). Search, filters,
   sort and page live in the URL (`?q=&status=&sortBy=&sortDesc=&page=&pageSize=`), so a link opens the same view;
@@ -170,6 +178,8 @@ mode needs authorization first.
   **Clear** and **Delete (N)**; a row that leaves the screen (filter, search, page) leaves the selection, so a bulk
   delete never touches a row the user cannot see. Deleting several asks to type `delete N servers` and lists their
   names; one selected server uses the single delete dialog (type its name).
+- **Type-to-confirm dialogs** (`ConfirmDialog`): the text to type is selectable and has a copy button next to it
+  (copy only: the field is never filled for the user).
 
 ## Running a profile (plan first)
 

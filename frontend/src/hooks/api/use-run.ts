@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import type { Run, RunListQuery, StartRunRequest } from "@/@types/models"
+import type { ActionOptions } from "@/lib/action"
 import { runService } from "@/services/api/run-service"
 
 export const RUN_QUERY_KEYS = {
@@ -35,35 +36,38 @@ export const useGetRunById = (workspaceId?: string, runId?: string) =>
     retry: false,
   })
 
-export const useStartRun = (workspaceId?: string) => {
+export const useStartRun = (workspaceId?: string, options?: ActionOptions) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ serverId, request }: { serverId: string; request: StartRunRequest }) =>
       runService.start(workspaceId!, serverId, request),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["UseGetRunList"] }),
-    meta: { skipErrorToast: true },
+    meta: options?.meta,
   })
 }
 
-export const useCancelRun = (workspaceId?: string) => {
+export const useCancelRun = (workspaceId?: string, options?: ActionOptions) => {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: options?.meta,
     mutationFn: (runId: string) => runService.cancel(workspaceId!, runId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["UseGetRunList"] }),
   })
 }
 
-export const useDeleteRun = (workspaceId?: string) => {
+export const useDeleteRun = (workspaceId?: string, options?: ActionOptions) => {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: options?.meta,
     mutationFn: (runId: string) => runService.remove(workspaceId!, runId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["UseGetRunList"] }),
   })
 }
 
-export const useDeleteRuns = (workspaceId?: string) => {
+export const useDeleteRuns = (workspaceId?: string, options?: ActionOptions) => {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: options?.meta,
     mutationFn: (ids: string[]) => runService.removeMany(workspaceId!, { ids }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["UseGetRunList"] }),
   })

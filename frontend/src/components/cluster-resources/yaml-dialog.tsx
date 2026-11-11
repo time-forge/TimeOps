@@ -77,7 +77,8 @@ function YamlBody({
     target.name,
     target.namespace
   )
-  const replace = useReplaceResource(workspaceId, clusterId)
+  // The editor shows the error next to the YAML (conflict, invalid).
+  const replace = useReplaceResource(workspaceId, clusterId, { meta: { skipErrorToast: true } })
   const [draft, setDraft] = useState<string | null>(null)
   const text = draft ?? data?.yaml ?? ""
   const readOnly = data?.readOnly ?? true

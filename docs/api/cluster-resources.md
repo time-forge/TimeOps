@@ -37,7 +37,7 @@ and is **required** on object routes of namespaced kinds (ignored for `nodes`, `
 | PATCH | `/secrets/{name}/data?namespace=` | `UpdateSecretDataRequest { resourceVersion, set?: { key: text }, remove?: [key] }` → `SecretDataResponse` (new values and version). Merge patch with `metadata.resourceVersion`, field manager `timeops-ui`. **Audited** (`secret.update`, keys set / removed) | 400 `VALIDATION_FAILED` (key names `[-._a-zA-Z0-9]`, ≤ 253; at least one change; a key not both set and removed; ≤ 1 MiB), 404, **409 `CLUSTER_RESOURCE_CONFLICT`**, + list errors |
 | GET | `/{kind}/{name}/yaml?namespace=` | `ResourceYamlResponse { yaml, resourceVersion, readOnly, appId, appName }` | 404 `CLUSTER_RESOURCE_KIND_UNKNOWN` / `CLUSTER_RESOURCE_NOT_FOUND`, 400 `CLUSTER_RESOURCE_NAMESPACE_REQUIRED`, + list errors |
 | PUT | `/{kind}/{name}?namespace=` | `ReplaceResourceRequest { yaml, resourceVersion }` (yaml ≤ 1 MiB UTF-8) → `ResourceYamlResponse` of the saved object | 400 `VALIDATION_FAILED` / `CLUSTER_RESOURCE_INVALID` (not one document, kind / name / namespace changed, or the API server's message) / `CLUSTER_RESOURCE_NAMESPACE_REQUIRED`, 403 `CLUSTER_RESOURCE_READ_ONLY` (nodes, namespaces, events), 404, **409 `CLUSTER_RESOURCE_CONFLICT`** (changed since it was opened: reload), + list errors |
-| DELETE | `/{kind}/{name}?namespace=` | 204 (background propagation: owned objects are deleted too) | 403 `CLUSTER_RESOURCE_READ_ONLY` (nodes, namespaces, events), 404, 400, + list errors |
+| DELETE | `/{kind}/{name}?namespace=&uid=` | 204 (background propagation: owned objects are deleted too). With `uid` (the object's `metadata.uid` from the list) only that exact object is deleted (`preconditions.uid`) | 403 `CLUSTER_RESOURCE_READ_ONLY` (nodes, namespaces, events), 404, 400, **409 `CLUSTER_RESOURCE_RECREATED`** (`uid` given and the name now belongs to a recreated object, e.g. a StatefulSet pod: nothing was deleted), + list errors |
 | POST | `/{kind}/{name}/restart?namespace=` | 204: rolling restart (deployments, statefulsets, daemonsets) | 400 `CLUSTER_RESOURCE_ACTION_UNSUPPORTED` / `CLUSTER_RESOURCE_NAMESPACE_REQUIRED`, 404, + list errors |
 | POST | `/{kind}/{name}/scale?namespace=` | `ScaleWorkloadRequest { replicas }` (0–1000) → 204 (deployments, statefulsets) | 400 `VALIDATION_FAILED` / `CLUSTER_RESOURCE_ACTION_UNSUPPORTED`, 404, + list errors |
 | GET | `/pods/{name}/logs?namespace=&container=&tailLines=&sinceSeconds=&previous=&timestamps=` | `PodLogResponse { text }`: the last `tailLines` (1–5000, default 500) lines, at most 1 MiB. No follow: the page reads again while Live | 400 `VALIDATION_FAILED` / `CLUSTER_RESOURCE_INVALID` (unknown container, no previous container), 404 `CLUSTER_RESOURCE_NOT_FOUND`, + list errors |
@@ -78,6 +78,9 @@ and is **required** on object routes of namespaced kinds (ignored for `nodes`, `
   `resourceVersion` the editor was opened with; the Api keeps the object's last-applied annotation and status.
 - **Audit:** writes (YAML replace, delete, restart, scale, Secret update) and Secret reveals are recorded in
   `audit_events` (`docs/database.md`), with key names only.
+- **Bulk delete** has no endpoint of its own: the UI calls `DELETE` once per selected object, at most 5 at a time,
+  always with `uid`, and reports the outcome in one toast (deleted / already gone (404) / recreated (409) / failed).
+  Each delete is audited like a single one (the entry includes the `uid`).
 - **Field manager `timeops-ui`** for every write (edit, restart, scale), not `timeops` (deploys). The next deploy of the
   owning application restores the fields its manifests set; fields added by hand stay.
 - **Logs** are passed through only: never logged or stored by TimeOps.

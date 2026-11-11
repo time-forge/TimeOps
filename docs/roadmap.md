@@ -362,7 +362,8 @@ runs through `TimeOps.Kubernetes` (`helm template` + server-side apply, ownershi
 generated-secret preservation). Clusters can also be **imported from a kubeconfig** (Lens-style, direct connection;
 `docs/superpowers/specs/2026-11-10-kubeconfig-import-design.md`). **Cluster resources** are built (2026-11-11,
 `docs/superpowers/specs/2026-11-11-cluster-resources-design.md`): Lens-style pages for nodes, namespaces, events,
-workloads, network, config and storage; YAML edit, delete, scale, restart, pod logs; polling. With it, server clusters
+workloads, network, config and storage; YAML edit, delete (single and bulk, uid-checked), scale, restart,
+pod logs; Secret detail with audited reveal and edit; polling. With it, server clusters
 switched to a **direct connection** (k3s kubeconfig read over SSH once, stored encrypted; the SSH tunnel is kept for
 later). Next: watch (realtime), pod shell and port-forward, CRDs, permissions per role, an SSH tunnel for clusters whose
 API port is closed, charts from Git, releases. **Workspace secrets** are built (2026-11-11,

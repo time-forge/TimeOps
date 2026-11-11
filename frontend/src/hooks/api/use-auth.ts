@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { authService, type CurrentUser } from "@/services/api/auth-service"
+import type { ActionOptions } from "@/lib/action"
 
 export const AUTH_QUERY_KEYS = {
   UseGetSetupStatus: () => ["UseGetSetupStatus"],
@@ -33,25 +34,29 @@ function useSignedIn() {
 }
 
 // Login and setup pages show their own error box, so the global error toast is skipped.
-export const useLogin = () => {
+export const useLogin = (options?: ActionOptions) => {
   const onSignedIn = useSignedIn()
   return useMutation({
     mutationFn: authService.login,
     onSuccess: onSignedIn,
-    meta: { skipErrorToast: true },
+    meta: options?.meta,
   })
 }
 
-export const useCompleteSetup = () => {
+export const useCompleteSetup = (options?: ActionOptions) => {
   const onSignedIn = useSignedIn()
   return useMutation({
     mutationFn: authService.completeSetup,
     onSuccess: onSignedIn,
-    meta: { skipErrorToast: true },
+    meta: options?.meta,
   })
 }
 
-export const useLogout = () => {
+export const useLogout = (options?: ActionOptions) => {
   const queryClient = useQueryClient()
-  return useMutation({ mutationFn: authService.logout, onSuccess: () => queryClient.clear() })
+  return useMutation({
+    meta: options?.meta,
+    mutationFn: authService.logout,
+    onSuccess: () => queryClient.clear(),
+  })
 }

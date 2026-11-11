@@ -127,9 +127,9 @@ export function ServerDialog({
   workspaceId?: string
   server?: ServerDetail | null
 }) {
-  const testConnection = useTestConnection(workspaceId)
-  const createServer = useCreateServer(workspaceId)
-  const updateServer = useUpdateServer(workspaceId)
+  const testConnection = useTestConnection(workspaceId, { meta: { skipErrorToast: true } })
+  const createServer = useCreateServer(workspaceId, { meta: { skipErrorToast: true } })
+  const updateServer = useUpdateServer(workspaceId, { meta: { skipErrorToast: true } })
   const isSaving = createServer.isPending || updateServer.isPending
 
   return (

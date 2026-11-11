@@ -35,7 +35,7 @@ function RunPage() {
   const live = data ? isActive(data.run) : false
   const lines = useRunLog(workspaceId, runId, live)
   const navigate = useNavigate()
-  const start = useStartRun(workspaceId)
+  const start = useStartRun(workspaceId, { meta: { skipErrorToast: true } })
   const { data: server } = useGetServerById(workspaceId, data?.run.serverId)
   const [applyInitial, setApplyInitial] = useState<RunProfileInitial | null>(null)
   const [viewYaml, setViewYaml] = useState(false)

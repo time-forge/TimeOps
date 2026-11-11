@@ -47,7 +47,7 @@ const FIELDS = ["email", "password"] as const
 function LoginPage() {
   const { redirect: redirectTo } = Route.useSearch()
   const navigate = useNavigate()
-  const login = useLogin()
+  const login = useLogin({ meta: { skipErrorToast: true } })
   const [apiError, setApiError] = useState<string | null>(null)
   const form = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),

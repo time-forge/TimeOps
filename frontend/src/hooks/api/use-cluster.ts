@@ -5,6 +5,7 @@ import type {
   ImportClusterRequest,
   ReplaceKubeconfigRequest,
 } from "@/@types/models"
+import type { ActionOptions } from "@/lib/action"
 import { clusterService } from "@/services/api/cluster-service"
 
 export const CLUSTER_QUERY_KEYS = {
@@ -40,27 +41,27 @@ const useInvalidateClusters = () => {
     ])
 }
 
-export const useCreateClusterFromServer = (workspaceId?: string) => {
+export const useCreateClusterFromServer = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateClusters()
   return useMutation({
     mutationFn: (request: CreateClusterFromServerRequest) =>
       clusterService.createFromServer(workspaceId!, request),
     onSuccess: invalidate,
-    meta: { skipErrorToast: true },
+    meta: options?.meta,
   })
 }
 
-export const useImportCluster = (workspaceId?: string) => {
+export const useImportCluster = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateClusters()
   return useMutation({
     mutationFn: (request: ImportClusterRequest) =>
       clusterService.importKubeconfig(workspaceId!, request),
     onSuccess: invalidate,
-    meta: { skipErrorToast: true },
+    meta: options?.meta,
   })
 }
 
-export const useReplaceKubeconfig = (workspaceId?: string) => {
+export const useReplaceKubeconfig = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateClusters()
   return useMutation({
     mutationFn: ({
@@ -71,31 +72,34 @@ export const useReplaceKubeconfig = (workspaceId?: string) => {
       request: ReplaceKubeconfigRequest
     }) => clusterService.replaceKubeconfig(workspaceId!, clusterId, request),
     onSuccess: invalidate,
-    meta: { skipErrorToast: true },
+    meta: options?.meta,
   })
 }
 
-export const useTestCluster = (workspaceId?: string) => {
+export const useTestCluster = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateClusters()
   return useMutation({
+    meta: options?.meta,
     mutationFn: (clusterId: string) => clusterService.test(workspaceId!, clusterId),
     // A failed test is recorded on the cluster too: refresh either way.
     onSettled: invalidate,
   })
 }
 
-export const useRefreshClusterCredentials = (workspaceId?: string) => {
+export const useRefreshClusterCredentials = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateClusters()
   return useMutation({
+    meta: options?.meta,
     mutationFn: (clusterId: string) => clusterService.refreshCredentials(workspaceId!, clusterId),
     // A failed refresh is recorded on the cluster too: refresh either way.
     onSettled: invalidate,
   })
 }
 
-export const useDeleteCluster = (workspaceId?: string) => {
+export const useDeleteCluster = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateClusters()
   return useMutation({
+    meta: options?.meta,
     mutationFn: (clusterId: string) => clusterService.remove(workspaceId!, clusterId),
     onSuccess: invalidate,
   })

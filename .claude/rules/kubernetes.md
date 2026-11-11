@@ -76,7 +76,8 @@ Spec: `docs/superpowers/specs/2026-11-11-cluster-resources-design.md`; API: `doc
 - Writes from the UI use field manager **`timeops-ui`** (`KubeRest.UiFieldManager`), never `timeops` (deploy), so the
   next deploy only takes back the fields its manifests set. Edit YAML = `PUT` with the request's `resourceVersion`
   (409 → `CLUSTER_RESOURCE_CONFLICT`); restart = pod-template annotation `kubectl.kubernetes.io/restartedAt`; scale = merge
-  patch of `/scale`.
+  patch of `/scale`; delete with a `uid` sends `preconditions.uid` (`KubeRest.DeleteAsync(path, uid, ct)`), so a
+  recreated object (409 → `CLUSTER_RESOURCE_RECREATED`) is never deleted by mistake. The UI always sends the uid.
 - `ResourceSanitizer` runs on everything that leaves the engine: drops `managedFields` and the
   `kubectl.kubernetes.io/last-applied-configuration` annotation; for Secrets also `data` / `stringData` in lists and
   details (key names and sizes only, Helm release Secrets included). Secret values leave only through

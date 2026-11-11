@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import type { CreateProfileRequest } from "@/@types/models"
+import type { ActionOptions } from "@/lib/action"
 import { profileService } from "@/services/api/profile-service"
 
 export const PROFILE_QUERY_KEYS = {
@@ -60,16 +61,16 @@ export const useValidateProfile = (workspaceId?: string, yaml?: string) =>
 const invalidateProfiles = (queryClient: ReturnType<typeof useQueryClient>) =>
   queryClient.invalidateQueries({ queryKey: ["UseGetProfiles"] })
 
-export const useCreateProfile = (workspaceId?: string) => {
+export const useCreateProfile = (workspaceId?: string, options?: ActionOptions) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (request: CreateProfileRequest) => profileService.create(workspaceId!, request),
     onSuccess: () => invalidateProfiles(queryClient),
-    meta: { skipErrorToast: true },
+    meta: options?.meta,
   })
 }
 
-export const useUpdateProfile = (workspaceId?: string) => {
+export const useUpdateProfile = (workspaceId?: string, options?: ActionOptions) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ profileId, yaml }: { profileId: string; yaml: string }) =>
@@ -78,13 +79,14 @@ export const useUpdateProfile = (workspaceId?: string) => {
       void invalidateProfiles(queryClient)
       void queryClient.invalidateQueries({ queryKey: ["UseGetProfileById"] })
     },
-    meta: { skipErrorToast: true },
+    meta: options?.meta,
   })
 }
 
-export const useDeleteProfile = (workspaceId?: string) => {
+export const useDeleteProfile = (workspaceId?: string, options?: ActionOptions) => {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: options?.meta,
     mutationFn: (profileId: string) => profileService.delete(workspaceId!, profileId),
     onSuccess: () => invalidateProfiles(queryClient),
   })

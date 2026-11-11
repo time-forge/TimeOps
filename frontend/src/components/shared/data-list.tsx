@@ -13,8 +13,8 @@ import { PAGE_SIZES } from "@/lib/data-list"
 import { cn } from "@/lib/utils"
 
 /**
- * A list page: header and toolbar stay put, the table card takes the remaining height (from `md` up; on small
- * screens the page scrolls as usual).
+ * A list page: header and toolbar stay put, the table takes the remaining height and runs edge to edge (from `md`
+ * up; on small screens the page scrolls as usual). Header and toolbar keep the page's side padding.
  */
 export function ListPage({
   children,
@@ -24,13 +24,17 @@ export function ListPage({
   className?: string
 }) {
   return (
-    <div className={cn("flex flex-col gap-4 p-6 md:h-full md:min-h-0", className)}>{children}</div>
+    <div className={cn("flex flex-col gap-4 px-6 pt-5 md:h-full md:min-h-0", className)}>
+      {children}
+    </div>
   )
 }
 
 /**
- * The card around a list's table: only the table scrolls (give the `Table` `containerClassName="h-full
- * overflow-auto"` and a sticky header), the footer (pagination) stays at the bottom.
+ * The table area of a list page (test-func style): full width (it cancels the page's side padding), no box, flush
+ * with the bottom; only the table scrolls (give the `Table` `containerClassName="h-full overflow-auto"` and a sticky
+ * header) and the footer (pagination) stays right below it. The first and last columns get the page padding so their
+ * text lines up with the header.
  */
 export function DataListCard({
   children,
@@ -42,10 +46,10 @@ export function DataListCard({
   return (
     <div
       data-slot="data-list-card"
-      className="flex flex-col overflow-hidden rounded-xl border bg-card shadow-sm md:min-h-0 md:flex-1"
+      className="-mx-6 flex flex-col border-t md:min-h-0 md:flex-1 [&_tr>*:first-child]:pl-6 [&_tr>*:last-child]:pr-6"
     >
       <div className="md:min-h-0 md:flex-1">{children}</div>
-      {footer && <div className="shrink-0 border-t bg-muted/30 px-4 py-2.5">{footer}</div>}
+      {footer && <div className="shrink-0 border-t bg-background/60 px-6 py-2.5">{footer}</div>}
     </div>
   )
 }

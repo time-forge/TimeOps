@@ -3,9 +3,11 @@ import { AlertTriangle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { Field, FieldLabel } from "@/components/ui/field"
+import { IconButton } from "@/components/shared/icon-button"
+import { Field } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
+import { useCopy } from "@/hooks/use-copy"
 import { cn } from "@/lib/utils"
 
 export type ConfirmDialogProps = {
@@ -55,6 +57,7 @@ function ConfirmBody({
   confirmText,
 }: ConfirmDialogProps) {
   const [typed, setTyped] = useState("")
+  const { copied, copy } = useCopy()
   const matches = confirmText === undefined || typed === confirmText
 
   return (
@@ -84,15 +87,27 @@ function ConfirmBody({
 
       {confirmText !== undefined && (
         <Field>
-          <FieldLabel htmlFor="confirm-text" className="text-xs font-normal text-muted-foreground">
-            <span>
-              Type{" "}
-              <strong className="font-mono font-semibold text-foreground">{confirmText}</strong> to
-              confirm
-            </span>
-          </FieldLabel>
+          {/* Plain text, not a <label>: a label is select-none and steals the mouse to focus the input, so the
+              name could not be selected. The copy button only copies; the user still pastes or types it. */}
+          <p id="confirm-text-hint" className="text-xs text-muted-foreground">
+            Type{" "}
+            <strong className="font-mono font-semibold break-all text-foreground select-all">
+              {confirmText}
+            </strong>{" "}
+            <IconButton
+              icon={copied ? "copied" : "copy"}
+              label={copied ? "Copied" : `Copy ${confirmText}`}
+              size="xs"
+              iconClassName={copied ? "text-success" : undefined}
+              className="align-middle"
+              onClick={() => copy(confirmText)}
+            />{" "}
+            to confirm
+          </p>
           <Input
             id="confirm-text"
+            aria-label={`Type ${confirmText} to confirm`}
+            aria-describedby="confirm-text-hint"
             autoFocus
             autoComplete="off"
             spellCheck={false}

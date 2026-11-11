@@ -20,7 +20,7 @@ function NewApplicationPage() {
   const navigate = useNavigate()
   const { clusterId } = Route.useSearch()
   const { data: clusters } = useGetClusterList(workspaceId)
-  const create = useCreateApp(workspaceId)
+  const create = useCreateApp(workspaceId, { meta: { skipErrorToast: true } })
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-6">
