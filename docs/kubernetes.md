@@ -122,7 +122,45 @@ Node count comes from the API. No TimeOps nodes, so the provisioning cross-check
   (`APP_SERVER_BUSY`), and a provisioning run is refused on a node of a cluster with an active application run
   (`RUN_CLUSTER_BUSY`) — a best-effort check across two tables.
 - Logs: chunked like provisioning, live over `/hubs/runs` (`SubscribeApp`). Lines, step messages and object results
-  never contain values or Secret data.
+  never contain values or Secret data (workspace secret values are masked, see below).
+
+## Workspace secrets in runs
+
+API and UI: `docs/api/secrets.md`; design: `docs/superpowers/specs/2026-11-11-workspace-secrets-design.md`.
+
+- **Resolve before connecting**: a run (plan or apply; not uninstall) collects the `${{ secrets.NAME }}` references of
+  its **snapshot** (values, YAML `stringData`, managed Secret keys) and reads the **current** value and version of each
+  from `workspace_secrets`. A deleted secret fails the run "Secret `X` no longer exists. Nothing was applied." before
+  the cluster is touched; a value that no longer decrypts fails it the same way. Values stay in memory; the run
+  records only `secret_versions` (name → version, shown on the run).
+- **Substitute**: Helm / OCI values are substituted before `helm template` (string scalars, written double-quoted);
+  YAML sources after parsing, only in `stringData` of `kind: Secret`. `$${{` reaches the chart or the object as a
+  literal `${{`. Saving is strict (wrong spellings, keys, other places are refused); a run is lenient: what saving would
+  refuse stays as written and is never substituted, so a source saved before secrets existed (e.g. a CI config with
+  `${{ github.sha }}`) keeps deploying.
+- **Managed Secret**: with `managedSecretKeys`, TimeOps adds `kind: Secret` `<managedSecretName>` (`type: Opaque`,
+  `metadata.namespace` = the application's namespace, `stringData` key = name → value) to the render; it is inventoried, pruned and uninstalled like any rendered object.
+  A render that already contains a Secret with that name fails the run.
+- **Store values win**: a Secret key whose rendered value holds a store value is applied with that value even when the
+  cluster has another one (`ApplyOptions.StoreValues`); chart-generated random keys keep "Generated secrets" above.
+  "Holds" = the whole value equals a store value (any length), or contains one of 4 characters or more.
+- **Rollout**: workloads whose pod template reads such a Secret (env `secretKeyRef`, `envFrom`, secret volumes)
+  get `timeops.io/secrets-checksum` on the pod template (`RolloutStamp`, a SHA-256 of names, keys and values of the
+  keys holding store values only — a chart's random keys never change it): a changed value rolls the pods, an
+  unchanged one does not. Objects without `metadata.namespace` count as the application's namespace on both sides.
+  Jobs are not stamped (immutable pod template). The checksum is unsalted, like Helm's: who can read the Deployment
+  can test guesses of a short value offline — use long random values.
+- **Leaks**: a store value found outside Secret data (an env value, a ConfigMap, an annotation…) is a run **warning**
+  ("Secret X appears in ConfigMap/y: anyone who can read that object sees it."), not a failure; warnings are stored
+  on the run (`warnings`) and logged.
+- **Masking**: log lines, step messages, object messages, the run error and the Api log of an unexpected run failure
+  replace store values with `****` (`ValueMask`): the value as written, its escaped forms (JSON / Go `%q`: `\"`, `\\`,
+  `\n`, `\r`, `\t`; the API server's `\u003c` `\u003e` `\u0026`) and each line of a multi-line value (a key printed
+  over several log lines). helm's error output is masked before it is shortened (`RenderRequest.SensitiveValues`).
+  Forms shorter than 4 characters are not masked (too common to match safely). Values containing `"` or `\` work
+  everywhere: they are stored and delivered byte for byte.
+- **Changed values**: an application whose last successful apply used another version of a referenced secret
+  shows `secretsChanged`; the next apply (or "Save and apply" on the Secrets page) delivers the new value.
 
 ## Delete rules
 
@@ -138,10 +176,11 @@ Node count comes from the API. No TimeOps nodes, so the provisioning cross-check
   YAML applications need no helm. (No Docker image exists yet; when it does, it installs a pinned helm.)
 - Chart sources need a pinned version (`latest` is rejected). OCI charts: `repoUrl` is the `oci://` reference
   (plus `chart` when given). Private repositories / registries need credentials: not supported yet.
-- Values are stored and shown; they must not hold secrets (a secret store comes later).
+- Values and YAML are stored encrypted and shown to users of the workspace; put passwords in workspace secrets
+  (`${{ secrets.NAME }}`), not in the source.
 - Bounds: values and YAML 64,000 characters; inventory 256,000; object results per run 256,000 (trimmed, flagged).
 
 ## Next
 
 Cluster resources in the UI (nodes, pods, events, logs), an SSH tunnel for imported clusters, charts
-from Git, a secret store (vault), multi-node clusters, and releases.
+from Git, an external secret store (Key Vault / External Secrets Operator), multi-node clusters, and releases.

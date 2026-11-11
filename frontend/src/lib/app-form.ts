@@ -9,6 +9,9 @@ export const NAMESPACE_MAX = 63
 export const TIMEOUT_MIN = 30
 export const TIMEOUT_MAX = 3600
 export const DEFAULT_TIMEOUT_SECONDS = 300
+export const MANAGED_SECRET_NAME_MAX = 253
+/** Default name of the managed Secret (the Api applies the same default). */
+export const managedSecretDefault = (appName: string) => `${appName || "<app>"}-secrets`
 
 export const SOURCE_LABELS: Record<AppSourceType, string> = {
   helm_repo: "Helm repository",
@@ -37,6 +40,8 @@ export const appSchema = z
     adoptExisting: z.boolean(),
     overwriteSecrets: z.boolean(),
     timeoutSeconds: z.coerce.number().int().min(TIMEOUT_MIN).max(TIMEOUT_MAX),
+    managedSecretName: z.string().trim().max(MANAGED_SECRET_NAME_MAX),
+    managedSecretKeys: z.array(z.string()),
   })
   .superRefine((v, ctx) => {
     if (v.sourceType === "yaml") {
@@ -65,6 +70,8 @@ export const APP_FORM_FIELDS = [
   "yaml",
   "valuesYaml",
   "timeoutSeconds",
+  "managedSecretName",
+  "managedSecretKeys",
 ] as const
 
 export const appFormDefaults = (app?: App, clusterId?: string): AppFormValues => ({
@@ -80,6 +87,8 @@ export const appFormDefaults = (app?: App, clusterId?: string): AppFormValues =>
   adoptExisting: app?.adoptExisting ?? false,
   overwriteSecrets: app?.overwriteSecrets ?? false,
   timeoutSeconds: app?.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS,
+  managedSecretName: app?.managedSecretName ?? "",
+  managedSecretKeys: [...(app?.managedSecretKeys ?? [])],
 })
 
 /** The request body fields shared by create and update (empty strings become null). */
@@ -89,8 +98,12 @@ export const toSourceRequest = (v: AppFormOutput) => ({
   chart: v.sourceType === "yaml" ? null : v.chart || null,
   version: v.sourceType === "yaml" ? null : v.version || null,
   yaml: v.sourceType === "yaml" ? v.yaml : null,
-  valuesYaml: v.valuesYaml.trim() ? v.valuesYaml : null,
+  // Values belong to charts: a YAML source never sends them (the hidden editor may still hold text typed before switching).
+  valuesYaml: v.sourceType !== "yaml" && v.valuesYaml.trim() ? v.valuesYaml : null,
   adoptExisting: v.adoptExisting,
   overwriteSecrets: v.overwriteSecrets,
   timeoutSeconds: v.timeoutSeconds,
+  // No keys = no managed Secret; an empty name takes the default (<app>-secrets).
+  managedSecretName: v.managedSecretKeys.length > 0 ? v.managedSecretName || null : null,
+  managedSecretKeys: v.managedSecretKeys,
 })

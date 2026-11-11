@@ -13,6 +13,7 @@ public static class AppErrors
         public const string ClusterBusy = "APP_CLUSTER_BUSY";
         public const string ServerBusy = "APP_SERVER_BUSY";
         public const string NothingToUninstall = "APP_NOTHING_TO_UNINSTALL";
+        public const string SecretUnknown = "APP_SECRET_UNKNOWN";
     }
 
     public static AppError NotFound(Guid appId) =>
@@ -38,4 +39,10 @@ public static class AppErrors
 
     public static AppError RunActive(string name) =>
         AppError.Conflict(Codes.RunActive, $"Application '{name}' has a queued or running run. Wait for it or cancel it first.");
+
+    /// <summary>References to secrets that do not exist in the workspace; each with the closest existing name when one is near.</summary>
+    public static AppError SecretUnknown(IEnumerable<(string Name, string? Suggestion)> missing) =>
+        AppError.BadRequest(Codes.SecretUnknown, string.Join(" ", missing.Select(m => m.Suggestion is null
+            ? $"Secret {m.Name} does not exist in this workspace."
+            : $"Secret {m.Name} does not exist in this workspace. Did you mean {m.Suggestion}?")));
 }

@@ -22,6 +22,7 @@ import { Route as AppClustersIndexRouteImport } from './routes/_app/clusters/ind
 import { Route as AppClustersClusterIdRouteRouteImport } from './routes/_app/clusters/$clusterId/route'
 import { Route as AppRunsIndexRouteImport } from './routes/_app/runs/index'
 import { Route as AppRunsRunIdRouteImport } from './routes/_app/runs/$runId'
+import { Route as AppSecretsIndexRouteImport } from './routes/_app/secrets/index'
 import { Route as AppServersIndexRouteImport } from './routes/_app/servers/index'
 import { Route as AppServersServerIdRouteImport } from './routes/_app/servers/$serverId'
 import { Route as AppClustersClusterIdIndexRouteImport } from './routes/_app/clusters/$clusterId/index'
@@ -96,6 +97,11 @@ const AppRunsRunIdRoute = AppRunsRunIdRouteImport.update({
   path: '/runs/$runId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSecretsIndexRoute = AppSecretsIndexRouteImport.update({
+  id: '/secrets/',
+  path: '/secrets/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppServersIndexRoute = AppServersIndexRouteImport.update({
   id: '/servers/',
   path: '/servers/',
@@ -157,6 +163,7 @@ export interface FileRoutesByFullPath {
   '/applications/': typeof AppApplicationsIndexRoute
   '/clusters/': typeof AppClustersIndexRoute
   '/runs/': typeof AppRunsIndexRoute
+  '/secrets/': typeof AppSecretsIndexRoute
   '/servers/': typeof AppServersIndexRoute
   '/clusters/$clusterId/$resource': typeof AppClustersClusterIdResourceRoute
   '/clusters/$clusterId/events': typeof AppClustersClusterIdEventsRoute
@@ -178,6 +185,7 @@ export interface FileRoutesByTo {
   '/applications': typeof AppApplicationsIndexRoute
   '/clusters': typeof AppClustersIndexRoute
   '/runs': typeof AppRunsIndexRoute
+  '/secrets': typeof AppSecretsIndexRoute
   '/servers': typeof AppServersIndexRoute
   '/clusters/$clusterId/$resource': typeof AppClustersClusterIdResourceRoute
   '/clusters/$clusterId/events': typeof AppClustersClusterIdEventsRoute
@@ -202,6 +210,7 @@ export interface FileRoutesById {
   '/_app/applications/': typeof AppApplicationsIndexRoute
   '/_app/clusters/': typeof AppClustersIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
+  '/_app/secrets/': typeof AppSecretsIndexRoute
   '/_app/servers/': typeof AppServersIndexRoute
   '/_app/clusters/$clusterId/$resource': typeof AppClustersClusterIdResourceRoute
   '/_app/clusters/$clusterId/events': typeof AppClustersClusterIdEventsRoute
@@ -226,6 +235,7 @@ export interface FileRouteTypes {
     | '/applications/'
     | '/clusters/'
     | '/runs/'
+    | '/secrets/'
     | '/servers/'
     | '/clusters/$clusterId/$resource'
     | '/clusters/$clusterId/events'
@@ -247,6 +257,7 @@ export interface FileRouteTypes {
     | '/applications'
     | '/clusters'
     | '/runs'
+    | '/secrets'
     | '/servers'
     | '/clusters/$clusterId/$resource'
     | '/clusters/$clusterId/events'
@@ -270,6 +281,7 @@ export interface FileRouteTypes {
     | '/_app/applications/'
     | '/_app/clusters/'
     | '/_app/runs/'
+    | '/_app/secrets/'
     | '/_app/servers/'
     | '/_app/clusters/$clusterId/$resource'
     | '/_app/clusters/$clusterId/events'
@@ -378,6 +390,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRunsRunIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/secrets/': {
+      id: '/_app/secrets/'
+      path: '/secrets'
+      fullPath: '/secrets/'
+      preLoaderRoute: typeof AppSecretsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/servers/': {
       id: '/_app/servers/'
       path: '/servers'
@@ -471,6 +490,7 @@ interface AppRouteChildren {
   AppApplicationsIndexRoute: typeof AppApplicationsIndexRoute
   AppClustersIndexRoute: typeof AppClustersIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
+  AppSecretsIndexRoute: typeof AppSecretsIndexRoute
   AppServersIndexRoute: typeof AppServersIndexRoute
   AppServersServerIdTerminalRoute: typeof AppServersServerIdTerminalRoute
 }
@@ -487,6 +507,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppApplicationsIndexRoute: AppApplicationsIndexRoute,
   AppClustersIndexRoute: AppClustersIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,
+  AppSecretsIndexRoute: AppSecretsIndexRoute,
   AppServersIndexRoute: AppServersIndexRoute,
   AppServersServerIdTerminalRoute: AppServersServerIdTerminalRoute,
 }

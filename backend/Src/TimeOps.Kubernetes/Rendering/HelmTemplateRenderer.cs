@@ -42,7 +42,7 @@ public sealed class HelmTemplateRenderer(HelmOptions options) : IManifestRendere
             args.AddRange([NamespaceFlag, request.Namespace, ValuesFlag, valuesFile, IncludeCrds]);
             if (!string.IsNullOrEmpty(request.KubeVersion)) args.AddRange([KubeVersionFlag, request.KubeVersion]);
 
-            return RawYamlRenderer.Render(await _helm.RunAsync(args, ct));
+            return RawYamlRenderer.Render(await _helm.RunAsync(args, new Secrets.ValueMask(request.SensitiveValues ?? []), ct));
         }
         finally
         {

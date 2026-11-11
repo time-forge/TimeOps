@@ -18,6 +18,9 @@ public static class SecretPurposes
 
     /// <summary>Helm values of an application and of its runs (charts take passwords as values).</summary>
     public const string AppValues = "app-values";
+
+    /// <summary>Value of a workspace secret (<c>workspace_secrets</c>).</summary>
+    public const string WorkspaceSecret = "workspace-secret";
 }
 
 /// <summary>

@@ -143,6 +143,27 @@ function ApplicationPage() {
         </div>
       )}
 
+      {app.secretsChanged && (
+        <div
+          role="status"
+          className="flex flex-col gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span>
+            Secrets changed since the last apply: the cluster still runs the previous values of{" "}
+            <span className="font-mono">{app.secretRefs.join(", ")}</span>. Apply to update.
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={start.isPending || app.sourceUnreadable}
+            onClick={() => run("apply")}
+          >
+            <Play data-icon="inline-start" />
+            Apply
+          </Button>
+        </div>
+      )}
+
       <div className="grid gap-4 xl:grid-cols-[1fr_24rem]">
         <Card>
           <CardHeader>

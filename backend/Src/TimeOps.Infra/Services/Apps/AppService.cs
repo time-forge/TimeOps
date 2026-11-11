@@ -16,12 +16,15 @@ public sealed class AppService(
     IAppRepository apps,
     IClusterRepository clusters,
     IWorkspaceRepository workspaces,
+    IWorkspaceSecretRepository workspaceSecrets,
     ISecretProtector secrets,
     TimeProvider time,
     IValidator<CreateAppRequest> createValidator,
     IValidator<UpdateAppRequest> updateValidator,
     IValidator<AppListRequest> listValidator) : IAppService
 {
+    private const string ManagedSecretSuffix = "-secrets";
+
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
     public async Task<Result<PagedResponse<AppSummaryResponse>>> ListAsync(Guid workspaceId, AppListRequest request, CancellationToken ct)
@@ -56,13 +59,17 @@ public sealed class AppService(
         if (await apps.NameExistsAsync(workspaceId, cluster.Id, request.Namespace, request.Name, null, ct))
             return AppErrors.NameTaken(request.Name, request.Namespace);
 
+        var references = await ReferencesAsync(workspaceId, request.SourceType.ToDomain(), request.Yaml, request.ValuesYaml,
+            request.ManagedSecretKeys, ct);
+        if (references.IsFailed) return references.ToResult<AppResponse>();
         var (yaml, values) = secrets.Protect(workspaceId, request.Yaml, request.ValuesYaml);
         var app = new App(workspaceId, cluster.Id, request.Name, request.Namespace, request.SourceType.ToDomain(), request.RepoUrl, request.Chart,
             request.Version, yaml, values, request.AdoptExisting, request.OverwriteSecrets,
             request.TimeoutSeconds ?? App.DefaultTimeoutSeconds, actor, Now);
+        SetSecrets(app, references.Value, request.ManagedSecretName, request.ManagedSecretKeys);
         await apps.AddAsync(app, ct);
         await apps.SaveChangesAsync(ct);
-        return Response(app, cluster.Name);
+        return await ResponseAsync(app, cluster.Name, ct);
     }
 
     public async Task<Result<AppResponse>> UpdateAsync(Guid workspaceId, Guid appId, UpdateAppRequest request, string actor, CancellationToken ct)
@@ -72,9 +79,13 @@ public sealed class AppService(
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return AppErrors.NotFound(appId);
 
+        var references = await ReferencesAsync(workspaceId, request.SourceType.ToDomain(), request.Yaml, request.ValuesYaml,
+            request.ManagedSecretKeys, ct);
+        if (references.IsFailed) return references.ToResult<AppResponse>();
         var (yaml, values) = secrets.Protect(workspaceId, request.Yaml, request.ValuesYaml);
         app.Update(request.SourceType.ToDomain(), request.RepoUrl, request.Chart, request.Version, yaml, values,
             request.AdoptExisting, request.OverwriteSecrets, request.TimeoutSeconds ?? app.TimeoutSeconds, actor, Now);
+        SetSecrets(app, references.Value, request.ManagedSecretName, request.ManagedSecretKeys);
         await apps.SaveChangesAsync(ct);
         return await ResponseAsync(app, ct);
     }
@@ -92,11 +103,35 @@ public sealed class AppService(
     }
 
     private async Task<AppResponse> ResponseAsync(App app, CancellationToken ct) =>
-        Response(app, (await clusters.FindAsync(app.WorkspaceId, app.ClusterId, ct))?.Name);
+        await ResponseAsync(app, (await clusters.FindAsync(app.WorkspaceId, app.ClusterId, ct))?.Name, ct);
 
     /// <summary>The response with the source decrypted from what was stored (the stored bytes are what the user gets back).</summary>
-    private AppResponse Response(App app, string? clusterName) =>
-        app.ToResponse(clusterName, secrets.Reveal(app.WorkspaceId, app.YamlCiphertext, app.ValuesCiphertext));
+    private async Task<AppResponse> ResponseAsync(App app, string? clusterName, CancellationToken ct)
+    {
+        var refs = app.SecretRefs();
+        var current = (await workspaceSecrets.ListByNamesAsync(app.WorkspaceId, refs, ct)).ToDictionary(s => s.Name, s => s.Version, StringComparer.Ordinal);
+        var changed = AppSecretReferences.Changed(refs, await apps.FindLastSuccessfulApplyAsync(app.WorkspaceId, app.Id, ct), current);
+        return app.ToResponse(clusterName, secrets.Reveal(app.WorkspaceId, app.YamlCiphertext, app.ValuesCiphertext), changed);
+    }
+
+    /// <summary>The secret names the request references, or APP_SECRET_UNKNOWN for names the workspace does not have.</summary>
+    private async Task<Result<IReadOnlyList<string>>> ReferencesAsync(Guid workspaceId, TimeOps.Domains.Entities.AppSourceType sourceType, string? yaml,
+        string? values, IReadOnlyList<string>? managedKeys, CancellationToken ct)
+    {
+        var refs = AppSecretReferences.Collect(sourceType, yaml, values, managedKeys ?? []);
+        if (refs.Count == 0) return Result.Ok(refs);
+        var existing = (await workspaceSecrets.ListByNamesAsync(workspaceId, refs, ct)).Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+        var missing = refs.Where(r => !existing.Contains(r)).ToList();
+        if (missing.Count == 0) return Result.Ok(refs);
+        var all = (await workspaceSecrets.ListAsync(workspaceId, ct)).Select(s => s.Name).ToList();
+        return AppErrors.SecretUnknown(missing.Select(m => (m, AppSecretReferences.Suggest(m, all))));
+    }
+
+    private static void SetSecrets(App app, IReadOnlyList<string> refs, string? managedName, IReadOnlyList<string>? managedKeys)
+    {
+        var keys = managedKeys ?? [];
+        app.SetSecrets(refs, keys.Count == 0 ? null : string.IsNullOrWhiteSpace(managedName) ? app.Name + ManagedSecretSuffix : managedName.Trim(), keys);
+    }
 
     private async Task<IReadOnlyDictionary<Guid, string>> ClusterNamesAsync(Guid workspaceId, CancellationToken ct) =>
         (await clusters.ListAsync(workspaceId, ct)).ToDictionary(c => c.Id, c => c.Name);

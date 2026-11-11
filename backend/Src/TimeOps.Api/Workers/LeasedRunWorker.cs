@@ -43,6 +43,12 @@ public abstract class LeasedRunWorker(
 
     protected abstract Task ExecuteRunAsync(IServiceProvider services, Guid runId, CancellationToken ct);
 
+    /// <summary>After a run of this worker ended (any status), in a scope of its own.</summary>
+    protected virtual Task AfterRunAsync(IServiceProvider services, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>On start (after recovery) and on every sweep tick, in a scope of its own.</summary>
+    protected virtual Task SweepExtraAsync(IServiceProvider services, CancellationToken ct) => Task.CompletedTask;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await RecoverAsync(stoppingToken);
@@ -99,6 +105,7 @@ public abstract class LeasedRunWorker(
                 {
                     logger.LogError(error, "Sweeping expired {Kind} leases failed", Kind);
                 }
+                await HookAsync(SweepExtraAsync, ct);
             }
         }
         catch (OperationCanceledException)
@@ -112,6 +119,21 @@ public abstract class LeasedRunWorker(
         var interrupted = await InterruptExpiredAsync(scope.ServiceProvider, Now, ct);
         if (interrupted > 0) logger.LogWarning("{Count} {Kind}(s) had an expired lease and were marked interrupted", interrupted, Kind);
         foreach (var id in await ListQueuedAsync(scope.ServiceProvider, ct)) Enqueue(id);
+        await HookAsync(SweepExtraAsync, ct);
+    }
+
+    /// <summary>Runs a hook in its own scope; a failure is logged, never fatal to the worker.</summary>
+    private async Task HookAsync(Func<IServiceProvider, CancellationToken, Task> hook, CancellationToken ct)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await hook(scope.ServiceProvider, ct);
+        }
+        catch (Exception error) when (!ct.IsCancellationRequested)
+        {
+            logger.LogError(error, "A {Kind} worker hook failed", Kind);
+        }
     }
 
     private async Task RunOneAsync(Guid runId, CancellationToken stopping)
@@ -138,6 +160,7 @@ public abstract class LeasedRunWorker(
                 await lease;
                 cancellation.Unregister(runId);
             }
+            await HookAsync(AfterRunAsync, stopping);
         }
         catch (Exception error) when (!stopping.IsCancellationRequested)
         {

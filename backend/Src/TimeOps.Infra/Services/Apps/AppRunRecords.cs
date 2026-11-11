@@ -37,6 +37,22 @@ internal static class AppRunRecords
             : throw new InvalidOperationException($"The application owns too many objects ({items.Count}) to record its inventory.");
     }
 
+    public static IReadOnlyList<string> ReadWarnings(string? json) =>
+        json is null ? [] : JsonSerializer.Deserialize<List<string>>(json, Json) ?? [];
+
+    /// <summary>Keeps the first warnings that fit the column.</summary>
+    public static string WriteWarnings(IReadOnlyList<string> warnings)
+    {
+        var kept = warnings.ToList();
+        var json = JsonSerializer.Serialize(kept, Json);
+        while (json.Length > AppRun.WarningsJsonMaxLength && kept.Count > 0)
+        {
+            kept.RemoveAt(kept.Count - 1);
+            json = JsonSerializer.Serialize(kept, Json);
+        }
+        return json;
+    }
+
     public static IReadOnlyList<RunStepResponse> ReadSteps(string? json) =>
         json is null ? [] : JsonSerializer.Deserialize<List<RunStepResponse>>(json, Json) ?? [];
 

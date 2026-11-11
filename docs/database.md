@@ -47,6 +47,9 @@ erDiagram
     workspaces ||--o{ application_runs : owns
     applications |o--o{ application_runs : "run history (no FK)"
     application_runs ||--o{ application_run_logs : "log chunks"
+    workspaces ||--o{ workspace_secrets : owns
+    workspace_secrets ||--o{ secret_apply_items : "save and apply queue"
+    applications |o--o{ secret_apply_items : "re-applied (no FK)"
     servers ||--o| cluster_nodes : "member of (max one cluster)"
     clusters |o--o{ provision_runs : "run history"
     provision_runs ||--o{ provision_run_servers : "recap per server (planned)"
@@ -116,6 +119,26 @@ erDiagram
         bigint uptime_seconds
     }
 
+    workspace_secrets {
+        uuid id PK
+        uuid workspace_id FK
+        string name "UPPER_SNAKE_CASE, <= 100; UK per workspace"
+        string description "nullable, <= 500"
+        string value_ciphertext "ISecretProtector, purpose workspace-secret"
+        int version "starts at 1, +1 per value change"
+    }
+    secret_apply_items {
+        uuid id PK
+        uuid workspace_id FK
+        uuid secret_id FK
+        uuid app_id "no FK"
+        uuid cluster_id "no FK"
+        uuid from_run_id "no FK"
+        int order
+        string status "pending | started | skipped"
+        uuid run_id "nullable"
+        string reason "nullable, <= 500"
+    }
     applications {
         uuid id PK
         uuid workspace_id FK
@@ -467,6 +490,9 @@ An application (Argo CD's term; C# `App`): a Helm chart or plain YAML installed 
 | `revision` | int | no | Increments on each successful apply |
 | `inventory_json` | string(256000) | no | Objects TimeOps owns (`apiVersion`, `kind`, `namespace`, `name`): prune / uninstall set |
 | `inventory_count` | int | no | Delete is allowed only at 0 (before any apply or after uninstall), else `?forget=true` |
+| `secret_refs_json` | string(4000) | no | JSON list of the workspace secret names the source and the managed Secret reference (names, not values; at most 100, checked on save); default `[]` |
+| `managed_secret_name` | string(253) | yes | Secret TimeOps renders into the namespace from `managed_secret_keys_json` |
+| `managed_secret_keys_json` | string(4000) | no | JSON list of workspace secret names it holds (keys = names); default `[]` |
 | `last_run_id` | uuid | yes | Plain column (no FK) |
 | `last_applied_at` | datetime | yes | |
 | audit columns | | | |
@@ -484,7 +510,34 @@ Other columns: `workspace_id` (FK, cascade), `app_id`, `cluster_id` (lock scope)
 `count_created/updated/unchanged/conflict/pruned/failed`, `error_message` (4000), `steps_json` (32000: the fixed steps
 Connect, Render, Plan, Apply, Wait for health, Prune — uninstall: Connect, Delete, Wait for deletion — with status and
 message), `objects_json` (256000: per-object action and changed field paths, never values), `log_bytes`,
-`log_truncated`, `last_seq`, audit columns.
+`log_truncated`, `last_seq`, `managed_secret_name` / `managed_secret_keys_json` (snapshot), `secret_versions_json`
+(6000: JSON secret name → version this run applied — the names JSON plus `:version` for up to 100 names; values are
+resolved at execution and never stored), `warnings_json` (8000: JSON list, e.g. a secret value rendered outside a
+Secret; names only), audit columns.
+
+### `workspace_secrets`
+
+Secrets applications reference as `${{ secrets.NAME }}` (`docs/superpowers/specs/2026-11-11-workspace-secrets-design.md`).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade |
+| `name` | string(100) | no | Canonical UPPER_SNAKE_CASE; unique `(workspace_id, name)` (also the list order); never renamed |
+| `description` | string(500) | yes | |
+| `value_ciphertext` | string(45000) | no | Value (≤ 32000 UTF-8 bytes, stored byte for byte) through `ISecretProtector` (purpose `workspace-secret`); never returned |
+| `version` | int | no | 1, +1 on every new value; runs record the version they applied |
+| audit columns | | | |
+
+### `secret_apply_items`
+
+Applications to re-apply after a secret's value changed ("save and apply"): each runs its last successful apply
+snapshot again with the new values. Items of one cluster start one after another (one active run per cluster).
+`id`, `workspace_id` + `secret_id` (composite FK → `workspace_secrets`, cascade), `app_id`, `cluster_id`, `from_run_id`
+(plain ids; the last successful apply when requested — the sequencer applies the application's last successful apply
+at start time, so a newer apply is never rolled back), `order` (request order), `status` (`pending | started |
+skipped`), `run_id`, `reason` (500), audit columns. Index `(status, cluster_id, order)`: the sequencer's clusters with
+pending items and each cluster's next pending item (oldest request first, then `order`).
 
 ### `application_run_logs`
 
@@ -693,6 +746,12 @@ needed; global roles stay as they are.
 | `application_runs` | `(status, lease_expires_at)` (now) | Worker: queued backlog, expired leases |
 | `application_runs` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `application_run_logs` |
 | `application_run_logs` | unique `(workspace_id, run_id, seq_from)` (now) | Ordered replay and `afterSeq` paging; FK index |
+| `application_runs` | (served by `(workspace_id, app_id, queued_at)`) | `FindLastSuccessfulApplyAsync`: an application's runs, filtered to succeeded applies and ordered by `finished_at` in the scan (one application's history) |
+| `applications` | (none: `secret_refs_json LIKE '%"NAME"%'`) | `ListUsingSecretAsync` ("used by", delete check): scans the workspace's applications; tens to hundreds of rows |
+| `workspace_secrets` | unique `(workspace_id, name)` (now, `ix_workspace_secrets_workspace_id_name`) | Name uniqueness (409 `SECRET_NAME_TAKEN`); list ordered by name; `FindByNameAsync`, `ListByNamesAsync` (run resolution); FK index |
+| `workspace_secrets` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `secret_apply_items` |
+| `secret_apply_items` | `(status, cluster_id, order)` (now) | Sequencer: clusters with pending items (`ListPendingApplyClusterIdsAsync`), each cluster's next pending item (`FindNextPendingApplyItemAsync`; its `created_at` tiebreak is sorted in the few pending rows of a cluster) |
+| `secret_apply_items` | `(workspace_id, secret_id)` (now) | FK index (cascade delete with the secret) |
 | `provision_runs` | `(workspace_id, queued_at)` (now) | Runs page, newest first (default), paged; its filters (status, plan/apply, search on profile/server name) and other sorts scan the workspace's rows |
 | `provision_profiles` | unique `(workspace_id, name)` | Name uniqueness; profile list ordered by name; FK index |
 | `provision_profiles` | unique `(workspace_id, id)` (alternate key) | Composite FK target (future children) |

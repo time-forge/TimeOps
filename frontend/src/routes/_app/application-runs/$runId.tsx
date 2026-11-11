@@ -54,7 +54,8 @@ function AppRunPage() {
     )
   }
 
-  const { run, steps, objects, snapshot } = data
+  const { run, steps, objects, snapshot, warnings, secretVersions } = data
+  const usedSecrets = Object.entries(secretVersions)
   const plan = run.mode === "plan"
   const source = snapshot.sourceType === "yaml" ? snapshot.yaml : snapshot.valuesYaml
 
@@ -85,6 +86,14 @@ function AppRunPage() {
             {run.countConflict} conflict · {run.countPruned} {plan ? "prune" : "removed"}
             {run.revision !== null && ` · revision ${run.revision}`}
           </p>
+          {usedSecrets.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Secrets:{" "}
+              <span className="font-mono">
+                {usedSecrets.map(([name, version]) => `${name} v${version}`).join(", ")}
+              </span>
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -135,6 +144,20 @@ function AppRunPage() {
           className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive"
         >
           {run.errorMessage}
+        </div>
+      )}
+
+      {warnings.length > 0 && (
+        <div
+          role="status"
+          className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning"
+        >
+          <p className="font-semibold">Warnings</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -246,6 +269,8 @@ function AppRunPage() {
               {snapshot.sourceType === "yaml"
                 ? "The YAML this run deployed."
                 : `Values this run used (${snapshot.repoUrl}).`}
+              {snapshot.managedSecretName &&
+                ` Managed Secret ${snapshot.managedSecretName}: ${snapshot.managedSecretKeys.join(", ")}.`}
             </SheetDescription>
           </div>
           <div className="min-h-0 flex-1">

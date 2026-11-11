@@ -284,4 +284,23 @@ public sealed class ApplierApplyTests
         Assert.IsType<HttpRequestException>(aborted.InnerException);
         Assert.Equal([new InventoryItem("v1", "ConfigMap", "apps", "a")], aborted.Partial.Inventory);
     }
+
+    [Fact]
+    public async Task Apply_ChangedStoreValue_LandsOnLiveSecret()
+    {
+        var api = Api();
+        var old = Convert.ToBase64String("oldpass"u8.ToArray());
+        api.Put(ApplierPlanTests.SecretPath, $$"""
+            apiVersion: v1
+            kind: Secret
+            metadata: { name: db, namespace: apps, labels: { {{Ownership.AppLabel}}: "{{ApplierPlanTests.AppId}}" } }
+            data: { password: "{{old}}" }
+            """);
+        var render = Render("apiVersion: v1\nkind: Secret\nmetadata: { name: db }\nstringData: { password: newpass }");
+
+        var (outcome, _) = await ApplyAsync(api, render, options: ApplierPlanTests.Options() with { StoreValues = ["newpass"] });
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal(Convert.ToBase64String("newpass"u8.ToArray()), (string?)api.Objects[ApplierPlanTests.SecretPath]["data"]!["password"]);
+    }
 }

@@ -361,7 +361,10 @@ server (SSH tunnel, kubeconfig never stored), applications (Helm repo, OCI, plai
 runs through `TimeOps.Kubernetes` (`helm template` + server-side apply, ownership labels, prune, hooks, health,
 generated-secret preservation). Clusters can also be **imported from a kubeconfig** (Lens-style, direct connection;
 `docs/superpowers/specs/2026-11-10-kubeconfig-import-design.md`). Next: cluster resources in the UI, an SSH tunnel
-for imported clusters, charts from Git, the secret store (vault), releases. The bullets above are the original sketch; where they differ (no `helm upgrade --install`,
+for imported clusters, charts from Git, releases. **Workspace secrets** are built (2026-11-11,
+`docs/superpowers/specs/2026-11-11-workspace-secrets-design.md`): `${{ secrets.NAME }}` in values / Secret
+`stringData`, a managed Secret, store values replace cluster values, checksum rollout, leak warnings, masking, "save
+and apply" per cluster in sequence. Next for secrets: an external store (Key Vault via External Secrets Operator). The bullets above are the original sketch; where they differ (no `helm upgrade --install`,
 no `InClusterConfig`), `docs/kubernetes.md` is the decision.
 
 ### 4.3 Step 4 checklist

@@ -3,11 +3,14 @@ using Microsoft.Extensions.Options;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.Runs;
+using TimeOps.Application.Features.Secrets;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
 using TimeOps.Kubernetes.Apply;
 using TimeOps.Kubernetes.Connection;
+using TimeOps.Kubernetes.Manifests;
 using TimeOps.Kubernetes.Rendering;
+using TimeOps.Kubernetes.Secrets;
 using App = TimeOps.Domains.Entities.App;
 
 namespace TimeOps.Infra.Services.Apps;
@@ -16,10 +19,14 @@ namespace TimeOps.Infra.Services.Apps;
 /// Executes one claimed application run: Connect (SSH tunnel) → Render (helm / YAML) → Plan (dry run) → Apply → Wait for
 /// health → Prune; uninstall: Connect → Delete → Wait for deletion. Runs the run's snapshot, never the application's
 /// current source. Values reach only the renderer; logs, step messages and objects hold names and paths only.
+/// Workspace secrets referenced by the snapshot are resolved before connecting (current values, never stored), substituted
+/// into the values (before helm) or the YAML's Secret <c>stringData</c> (after parsing), delivered in the managed Secret,
+/// stamped on the workloads that read them (<see cref="RolloutStamp"/>) and masked in everything the run records.
 /// </summary>
 public sealed class AppRunExecutionService(
     IAppRepository apps,
     IClusterRepository clusters,
+    IWorkspaceSecretRepository workspaceSecrets,
     IClusterConnector connector,
     IManifestRenderer renderer,
     IManifestApplier applier,
@@ -41,6 +48,11 @@ public sealed class AppRunExecutionService(
     private const string ConflictsFound = "The plan found conflicts: objects exist that this application does not manage. Nothing was applied. Enable \"adopt existing objects\" to take them over, or remove them.";
     private const string SourceUnreadable =
         "The application's YAML or values could not be decrypted (the encryption keys of this installation changed). Paste the source again on the application, then start a new run.";
+    private const string ManagedSecretType = "Opaque";
+    private const string ApiVersionField = "apiVersion";
+    private const string KindField = "kind";
+    private const string SecretTypeField = "type";
+    private const string StringDataField = "stringData";
     private const string RecordFailed = "The run finished but its result could not be recorded. See the Api log for details.";
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
@@ -51,6 +63,14 @@ public sealed class AppRunExecutionService(
         public IReadOnlyList<ObjectResult>? Objects { get; set; }
         public IReadOnlyList<InventoryItem>? Inventory { get; set; }
         public int? Revision { get; set; }
+        public string? SecretVersions { get; set; }
+        public IReadOnlyList<string> Warnings { get; set; } = [];
+    }
+
+    /// <summary>Workspace secrets the run uses: name → value (in memory only) and name → version (recorded).</summary>
+    private sealed record Resolved(IReadOnlyDictionary<string, string> Values, IReadOnlyDictionary<string, int> Versions)
+    {
+        public static readonly Resolved None = new(new Dictionary<string, string>(), new Dictionary<string, int>());
     }
 
     public async Task ExecuteAsync(Guid runId, CancellationToken ct)
@@ -81,20 +101,24 @@ public sealed class AppRunExecutionService(
             }
             catch (Exception unexpected)
             {
-                logger.LogError(unexpected, "Application run {RunId} failed unexpectedly", runId);
+                // The exception text may quote a resolved secret (e.g. a parser echoing input): masked like the run's own text.
+                logger.LogError("Application run {RunId} failed unexpectedly: {Error}", runId, reporter.Mask.Mask(unexpected.ToString()));
                 (status, error) = (RunStatus.Failed, Unexpected);
             }
 
             if (status != RunStatus.Succeeded) await reporter.EndStepAsync(StepStatuses.Failed, error, CancellationToken.None);
             else await reporter.EndStepAsync(StepStatuses.Ok, null, CancellationToken.None);
-            await reporter.FinishAsync(status, status == RunStatus.Cancelled ? null : error, () => Record(run, app, outcome, status), RecordFailed);
+            await reporter.FinishAsync(status, status == RunStatus.Cancelled ? null : error, () => Record(run, app, outcome, status, reporter.Mask),
+                RecordFailed);
         }
         buffer.Clear(run.Id);
     }
 
-    private void Record(AppRun run, App? app, Outcome outcome, RunStatus status)
+    private void Record(AppRun run, App? app, Outcome outcome, RunStatus status, ValueMask mask)
     {
-        if (outcome.Objects is { } objects)
+        if (outcome.SecretVersions is { } versions) run.RecordSecrets(versions);
+        if (outcome.Warnings.Count > 0) run.RecordWarnings(AppRunRecords.WriteWarnings(outcome.Warnings));
+        if (outcome.Objects?.Select(o => o with { Message = mask.Mask(o.Message) }).ToList() is { } objects)
             run.RecordObjects(AppRunRecords.WriteObjects(objects), AppRunRecords.Count(objects, status == RunStatus.Failed));
         if (app is null || outcome.Inventory is not { } inventory) return;
         var json = AppRunRecords.WriteInventory(inventory);
@@ -114,6 +138,23 @@ public sealed class AppRunExecutionService(
         await reporter.StepAsync(AppRunSteps.Connect, ct);
         var cluster = await clusters.FindAsync(run.WorkspaceId, run.ClusterId, ct);
         if (cluster is null) return (RunStatus.Failed, ClusterGone);
+
+        // Before connecting: a deleted or unreadable secret fails the run without touching the cluster.
+        var source = new AppSourceText(null, null);
+        var resolved = Resolved.None;
+        if (run.Mode != AppRunMode.Uninstall)
+        {
+            // Decrypted in memory for the renderer only; the rendered manifests are never stored.
+            source = secrets.Reveal(run.WorkspaceId, run.YamlCiphertext, run.ValuesCiphertext);
+            if (source.Unreadable) return (RunStatus.Failed, SourceUnreadable);
+            var (found, resolveError) = await ResolveAsync(run, source, ct);
+            if (found is null) return (RunStatus.Failed, resolveError);
+            resolved = found;
+            reporter.Mask = new ValueMask(resolved.Values.Values);
+            outcome.SecretVersions = SecretVersions.Write(resolved.Versions);
+            if (resolved.Versions.Count > 0)
+                reporter.Line($"Workspace secrets: {string.Join(", ", resolved.Versions.OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => $"{v.Key} (v{v.Value})"))}");
+        }
         reporter.Line($"Connecting to cluster {cluster.Name}");
         IClusterSession session;
         try
@@ -153,43 +194,119 @@ public sealed class AppRunExecutionService(
             }
 
             await reporter.StepAsync(AppRunSteps.Render, ct);
-            // Decrypted in memory for the renderer only; the rendered manifests are never stored.
-            var source = secrets.Reveal(run.WorkspaceId, run.YamlCiphertext, run.ValuesCiphertext);
-            if (source.Unreadable) return (RunStatus.Failed, SourceUnreadable);
             RenderResult rendered;
+            IReadOnlyList<Manifest> manifests;
             try
             {
+                var values = source.ValuesYaml is null ? null : SecretPlaceholders.SubstituteValues(source.ValuesYaml, resolved.Values);
                 rendered = await renderer.RenderAsync(new RenderRequest(ToSource(run.SourceType), run.AppName, run.Namespace, run.RepoUrl,
-                    ChartReference(run), run.Version, source.ValuesYaml, source.Yaml, kubeVersion.Split(BuildMetadata)[0]), ct);
+                    ChartReference(run), run.Version, values, source.Yaml, kubeVersion.Split(BuildMetadata)[0], [.. resolved.Values.Values]), ct);
+                manifests = run.SourceType == AppSourceType.Yaml
+                    ? SecretPlaceholders.SubstituteManifests(rendered.Manifests, resolved.Values)
+                    : rendered.Manifests;
             }
-            catch (RenderException error)
+            catch (Exception error) when (error is RenderException or SecretPlaceholderException)
             {
                 return (RunStatus.Failed, error.Message);
             }
-            var tracked = previous.Concat(rendered.Manifests.Where(m => m.Hook is null)
+            if (run.ManagedSecretName is { } managedName && run.ManagedSecretKeys() is { Count: > 0 } managedKeys)
+            {
+                if (manifests.Any(m => m.Kind == KnownKinds.Secret && m.Group == KnownKinds.CoreGroup && m.Name == managedName))
+                    return (RunStatus.Failed,
+                        $"The render already contains a Secret named {managedName}. Choose another name for the managed Secret. Nothing was applied.");
+                manifests = [.. manifests, ManagedSecret(managedName, run.Namespace, managedKeys, resolved.Values)];
+            }
+            manifests = RolloutStamp.Apply(manifests, [.. resolved.Values.Values], run.Namespace);
+            outcome.Warnings = LeakScanner.Find(manifests, resolved.Values)
+                .Select(leak => $"Secret {leak.SecretName} appears in {leak.Object}: anyone who can read that object sees it. Reference it from a Secret instead.")
+                .ToList();
+            foreach (var warning in outcome.Warnings) reporter.Line("Warning: " + warning);
+
+            var tracked = previous.Concat(manifests.Where(m => m.Hook is null)
                     .Select(m => new InventoryItem(m.ApiVersion, m.Kind, m.Namespace ?? run.Namespace, m.Name)))
                 .DistinctBy(i => i.Key, StringComparer.Ordinal).ToList();
             if (!AppRunRecords.FitsInventory(tracked))
-                return (RunStatus.Failed, $"The render has too many objects ({rendered.Manifests.Count}) for TimeOps to track. Nothing was applied.");
-                        reporter.Line(rendered.HelmVersion is null
-                ? $"Rendered {rendered.Manifests.Count} objects"
-                : $"Rendered {rendered.Manifests.Count} objects (helm {rendered.HelmVersion})");
+                return (RunStatus.Failed, $"The render has too many objects ({manifests.Count}) for TimeOps to track. Nothing was applied.");
+            reporter.Line(rendered.HelmVersion is null
+                ? $"Rendered {manifests.Count} objects"
+                : $"Rendered {manifests.Count} objects (helm {rendered.HelmVersion})");
+            applyOptions = applyOptions with { StoreValues = [.. resolved.Values.Values] };
 
             await reporter.StepAsync(AppRunSteps.Plan, ct);
-            var plan = await applier.PlanAsync(session, rendered.Manifests, previous, applyOptions, reporter, ct);
+            var plan = await applier.PlanAsync(session, manifests, previous, applyOptions, reporter, ct);
             outcome.Objects = plan.Results;
             if (!plan.Succeeded) return (RunStatus.Failed, plan.Error);
             if (run.Mode == AppRunMode.Plan) return (RunStatus.Succeeded, null);
             // The plan already knows: an apply must not write the objects ordered before a conflict.
             if (plan.Results.Any(r => r.Action == ObjectAction.Conflict)) return (RunStatus.Failed, ConflictsFound);
 
-            var applied = await Guard(() => applier.ApplyAsync(session, rendered.Manifests, previous, applyOptions, reporter, ct), outcome);
+            var applied = await Guard(() => applier.ApplyAsync(session, manifests, previous, applyOptions, reporter, ct), outcome);
             outcome.Objects = applied.Results;
             outcome.Inventory = applied.Inventory;
             if (!applied.Succeeded) return (RunStatus.Failed, applied.Error);
             outcome.Revision = applyOptions.Revision;
             return (RunStatus.Succeeded, null);
         }
+    }
+
+    /// <summary>Current values and versions of the secrets the snapshot references; an error when one is missing or unreadable.</summary>
+    private async Task<(Resolved?, string?)> ResolveAsync(AppRun run, AppSourceText source, CancellationToken ct)
+    {
+        IReadOnlyList<string> names;
+        try
+        {
+            names = AppSecretReferences.Collect(run.SourceType, source.Yaml, source.ValuesYaml, run.ManagedSecretKeys());
+        }
+        catch (Exception error) when (error is ManifestFormatException or YamlDotNet.Core.YamlException)
+        {
+            // Sources are validated on save; the renderer reports the same error in detail.
+            return (Resolved.None, null);
+        }
+        if (names.Count == 0) return (Resolved.None, null);
+
+        var found = await workspaceSecrets.ListByNamesAsync(run.WorkspaceId, names, ct);
+        var missing = names.Except(found.Select(s => s.Name), StringComparer.Ordinal).ToList();
+        if (missing.Count > 0)
+        {
+            var list = string.Join(", ", missing.Select(m => $"`{m}`"));
+            return (null, missing.Count == 1
+                ? $"Secret {list} no longer exists. Nothing was applied."
+                : $"Secrets {list} no longer exist. Nothing was applied.");
+        }
+
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        var versions = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var secret in found)
+        {
+            try
+            {
+                values[secret.Name] = secrets.Decrypt(secret.ValueCiphertext, new SecretScope(run.WorkspaceId, SecretPurposes.WorkspaceSecret));
+            }
+            catch (Exception)
+            {
+                // The exception says nothing useful to a user and could name internals.
+                return (null,
+                    $"Secret `{secret.Name}` could not be decrypted (the encryption keys of this installation changed). Set its value again on the Secrets page, then start a new run.");
+            }
+            versions[secret.Name] = secret.Version;
+        }
+        return (new Resolved(values, versions), null);
+    }
+
+    /// <summary>The managed Secret: one <c>stringData</c> key per workspace secret, in the application's namespace.</summary>
+    private static Manifest ManagedSecret(string name, string @namespace, IReadOnlyList<string> keys, IReadOnlyDictionary<string, string> values)
+    {
+        var data = new System.Text.Json.Nodes.JsonObject();
+        foreach (var key in keys) data[key] = values[key];
+        var body = new System.Text.Json.Nodes.JsonObject
+        {
+            [ApiVersionField] = KnownKinds.CoreVersion,
+            [KindField] = KnownKinds.Secret,
+            [Manifest.MetadataField] = new System.Text.Json.Nodes.JsonObject { [Manifest.NameField] = name, [Manifest.NamespaceField] = @namespace },
+            [SecretTypeField] = ManagedSecretType,
+            [StringDataField] = data,
+        };
+        return new Manifest(KnownKinds.CoreVersion, KnownKinds.Secret, name, @namespace, body, null);
     }
 
     /// <summary>

@@ -14,8 +14,12 @@ public enum AppSourceType
     Yaml,
 }
 
-/// <param name="ValuesYaml">Helm values (a YAML mapping). Encrypted at rest, shown in the UI, never logged.</param>
+/// <param name="ValuesYaml">Helm values (a YAML mapping). Encrypted at rest, shown in the UI, never logged. May reference
+/// workspace secrets as <c>${{ secrets.NAME }}</c> in string values.</param>
+/// <param name="Yaml">Manifests; secret references only in <c>stringData</c> of <c>kind: Secret</c> objects.</param>
 /// <param name="TimeoutSeconds">Health wait, 30–3600; null = 300.</param>
+/// <param name="ManagedSecretName">Name of the Secret TimeOps renders from <paramref name="ManagedSecretKeys"/>; null = <c>&lt;app&gt;-secrets</c>.</param>
+/// <param name="ManagedSecretKeys">Workspace secrets the managed Secret holds (keys = names); null or empty = no managed Secret.</param>
 public sealed record CreateAppRequest(
     Guid ClusterId,
     string Name,
@@ -28,7 +32,9 @@ public sealed record CreateAppRequest(
     string? Yaml,
     bool AdoptExisting,
     bool OverwriteSecrets,
-    int? TimeoutSeconds);
+    int? TimeoutSeconds,
+    string? ManagedSecretName = null,
+    IReadOnlyList<string>? ManagedSecretKeys = null);
 
 /// <summary>Cluster, name and namespace never change (they identify the application's objects).</summary>
 public sealed record UpdateAppRequest(
@@ -40,8 +46,12 @@ public sealed record UpdateAppRequest(
     string? Yaml,
     bool AdoptExisting,
     bool OverwriteSecrets,
-    int? TimeoutSeconds);
+    int? TimeoutSeconds,
+    string? ManagedSecretName = null,
+    IReadOnlyList<string>? ManagedSecretKeys = null);
 
+/// <param name="SecretRefs">Workspace secret names the source and the managed Secret reference.</param>
+/// <param name="SecretsChanged">A referenced secret has a newer value (or the references changed) since the last successful apply.</param>
 public sealed record AppResponse(
     Guid Id,
     Guid ClusterId,
@@ -63,7 +73,11 @@ public sealed record AppResponse(
     DateTime? LastAppliedAt,
     DateTime CreatedAt,
     DateTime? UpdatedAt,
-    bool SourceUnreadable);
+    bool SourceUnreadable,
+    IReadOnlyList<string> SecretRefs,
+    string? ManagedSecretName,
+    IReadOnlyList<string> ManagedSecretKeys,
+    bool SecretsChanged);
 
 /// <summary>A row of the applications list (no values or YAML).</summary>
 public sealed record AppSummaryResponse(

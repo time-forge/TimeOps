@@ -8,6 +8,7 @@ using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
 using TimeOps.Infra.Services.Runs;
 using TimeOps.Kubernetes.Apply;
+using TimeOps.Kubernetes.Secrets;
 using RunStatus = TimeOps.Domains.Entities.RunStatus;
 
 namespace TimeOps.Infra.Services.Apps;
@@ -49,6 +50,9 @@ internal sealed class AppRunReporter : IApplyReporter, IAsyncDisposable
 
     public void Start() => _flusher = FlushLoopAsync();
 
+    /// <summary>Workspace secret values the run resolved: masked in every line, step message and the run's error.</summary>
+    public ValueMask Mask { get; set; } = ValueMask.None;
+
     /// <summary>Closes the open step as ok and starts <paramref name="name"/>.</summary>
     public async Task StepAsync(string name, CancellationToken ct)
     {
@@ -67,6 +71,7 @@ internal sealed class AppRunReporter : IApplyReporter, IAsyncDisposable
     /// <summary>Finishes the open step (if any) with <paramref name="status"/> and a message (no values).</summary>
     public async Task EndStepAsync(string status, string? message, CancellationToken ct)
     {
+        message = Mask.Mask(message);
         RunStepResponse step;
         lock (_lines)
         {
@@ -91,7 +96,7 @@ internal sealed class AppRunReporter : IApplyReporter, IAsyncDisposable
         lock (_lines)
         {
             var stepId = _open is { } index ? _steps[index].Id : (Guid?)null;
-            if (_log.Append(stepId, text) is not { } line) return;
+            if (_log.Append(stepId, Mask.Mask(text)) is not { } line) return;
             Publish(() => _events.LineAsync(_run.Id, line)); // queued in sequence order (we hold the lock)
         }
     }
@@ -118,7 +123,7 @@ internal sealed class AppRunReporter : IApplyReporter, IAsyncDisposable
             string steps;
             lock (_lines) steps = AppRunRecords.WriteSteps(_steps); // a step closed during a cancelled save is stored too
             _run.RecordSteps(steps);
-            _run.Finish(status, error, Now);
+            _run.Finish(status, Mask.Mask(error), Now);
             await _apps.SaveChangesAsync(CancellationToken.None);
         });
         Publish(() => _events.AppStatusAsync(_run.Id, _run.ToResponse()));

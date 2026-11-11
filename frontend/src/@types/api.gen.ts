@@ -452,6 +452,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSecrets"];
+        put?: never;
+        post: operations["CreateSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/secrets/{secretId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateSecret"];
+        post?: never;
+        delete: operations["DeleteSecret"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/secrets/{secretId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApplySecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/servers": {
         parameters: {
             query?: never;
@@ -636,6 +684,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["RunLogLine"][];
         };
+        ApiResponseOfIReadOnlyListOfSecretApplyResultResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["SecretApplyResultResponse"][];
+        };
         ApiResponseOfIReadOnlyListOfWorkspaceProfileResponse: {
             success: boolean;
             traceId: string;
@@ -645,6 +698,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["WorkspaceResponse"][];
+        };
+        ApiResponseOfIReadOnlyListOfWorkspaceSecretResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["WorkspaceSecretResponse"][];
         };
         ApiResponseOfPagedResponseOfAppRunResponse: {
             success: boolean;
@@ -716,10 +774,18 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["WorkspaceResponse"];
         };
+        ApiResponseOfWorkspaceSecretResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["WorkspaceSecretResponse"];
+        };
         ApiResponseOfWorkspaceSshKeyResponse: {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["WorkspaceSshKeyResponse"];
+        };
+        ApplySecretRequest: {
+            appIds: string[];
         };
         /** @enum {unknown} */
         AppObjectAction: "create" | "update" | "unchanged" | "conflict" | "prune" | "kept" | "delete";
@@ -754,6 +820,10 @@ export interface components {
             /** Format: date-time */
             updatedAt: null | string;
             sourceUnreadable: boolean;
+            secretRefs: string[];
+            managedSecretName: null | string;
+            managedSecretKeys: string[];
+            secretsChanged: boolean;
         };
         AppRunDetailResponse: {
             run: components["schemas"]["AppRunResponse"];
@@ -761,6 +831,10 @@ export interface components {
             objects: components["schemas"]["AppRunObjectResponse"][];
             objectsTruncated: boolean;
             snapshot: components["schemas"]["AppRunSnapshotResponse"];
+            warnings: string[];
+            secretVersions: {
+                [key: string]: number;
+            };
         };
         /** @enum {unknown} */
         AppRunMode: "plan" | "apply" | "uninstall";
@@ -822,6 +896,8 @@ export interface components {
             valuesYaml: null | string;
             yaml: null | string;
             sourceUnreadable: boolean;
+            managedSecretName: null | string;
+            managedSecretKeys: string[];
         };
         /** @enum {unknown} */
         AppSourceType: "helm_repo" | "oci" | "yaml";
@@ -902,6 +978,8 @@ export interface components {
             overwriteSecrets: boolean;
             /** Format: int32 */
             timeoutSeconds: null | number;
+            managedSecretName?: null | string;
+            managedSecretKeys?: null | string[];
         };
         CreateClusterFromServerRequest: {
             /** Format: uuid */
@@ -911,6 +989,11 @@ export interface components {
         CreateProfileRequest: {
             yaml: string;
             sourceTemplate: null | string;
+        };
+        CreateSecretRequest: {
+            name: string;
+            value: string;
+            description: null | string;
         };
         CreateServerRequest: {
             name: string;
@@ -1130,6 +1213,25 @@ export interface components {
             /** Format: int32 */
             durationMs: null | number;
         };
+        /** @enum {unknown} */
+        SecretApplyItemStatus: "pending" | "started" | "skipped";
+        SecretApplyResultResponse: {
+            /** Format: uuid */
+            appId: string;
+            appName: null | string;
+            status: components["schemas"]["SecretApplyItemStatus"];
+            /** Format: uuid */
+            runId: null | string;
+            reason: null | string;
+        };
+        SecretUsageResponse: {
+            /** Format: uuid */
+            appId: string;
+            appName: string;
+            clusterName: null | string;
+            /** Format: int32 */
+            appliedVersion: null | number;
+        };
         ServerAuth: components["schemas"]["ServerAuthPasswordServerAuth"] | components["schemas"]["ServerAuthSshKeyServerAuth"] | components["schemas"]["ServerAuthWorkspaceKeyServerAuth"];
         ServerAuthPasswordServerAuth: {
             /** @enum {string} */
@@ -1294,9 +1396,15 @@ export interface components {
             overwriteSecrets: boolean;
             /** Format: int32 */
             timeoutSeconds: null | number;
+            managedSecretName?: null | string;
+            managedSecretKeys?: null | string[];
         };
         UpdateProfileRequest: {
             yaml: string;
+        };
+        UpdateSecretRequest: {
+            value: null | string;
+            description: null | string;
         };
         UpdateServerRequest: {
             name: string;
@@ -1347,6 +1455,21 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: null | string;
+        };
+        WorkspaceSecretResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: null | string;
+            /** Format: int32 */
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** Format: date-time */
+            updatedAt: null | string;
+            updatedBy: null | string;
+            usedBy: components["schemas"]["SecretUsageResponse"][];
         };
         WorkspaceSshKeyResponse: {
             algorithm: string;
@@ -2821,6 +2944,219 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetSecrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfWorkspaceSecretResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CreateSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSecretRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfWorkspaceSecretResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                secretId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSecretRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfWorkspaceSecretResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                secretId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    ApplySecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                secretId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplySecretRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfSecretApplyResultResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

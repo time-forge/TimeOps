@@ -119,6 +119,7 @@ Contracts ◀── Cli, Api
 | Profiles | **YAML**, strict parsing, steps `check` → `run`/`upload` → re-check | Familiar to Ansible users; data, not C# |
 | Desired state | `cluster.yaml` + `timeops cluster apply`; DB = observed state + history | Terraform-like model |
 | SSH keys | CLI stores only the key **path**; platform encrypts keys (`ISecretProtector`) | No secret next to its own key ring |
+| Workspace secrets | `workspace_secrets` (encrypted, versioned); referenced as `${{ secrets.NAME }}` (UPPER_SNAKE_CASE); resolved per run, never stored in sources or runs; store values replace cluster values, checksum rollout, "save and apply" one app per cluster at a time | Charts and YAML stay free of passwords; GitHub Actions-style syntax; ESO / Key Vault later |
 | Kubeconfigs | Server clusters: never stored (read over SSH per session); imported clusters: encrypted (`ISecretProtector`, purpose `kubeconfig`), never returned or logged | Credentials only where there is no other way to reach the API |
 | Runs/jobs | DB is the source of truth; runs have an owner + lease | Two CLI processes or a restart never corrupt state |
 | Scope | k3s single node first; multi-node, HA, k8s later (`docs/roadmap.md` 5.7) | Model has N nodes from the start |

@@ -1,8 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useState } from "react"
+import { useRef, useState } from "react"
+import type { EditorView } from "@uiw/react-codemirror"
 import { Controller, useForm, useWatch } from "react-hook-form"
 
 import type { Cluster } from "@/@types/models"
+import { ManagedSecretSection } from "@/components/apps/managed-secret-section"
+import { SecretPicker } from "@/components/apps/secret-picker"
 import { YamlEditor } from "@/components/runs/yaml-editor"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -34,6 +37,8 @@ import {
   type AppFormOutput,
   type AppFormValues,
 } from "@/lib/app-form"
+import { useGetSecretList } from "@/hooks/api/use-secret"
+import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { applyApiErrors } from "@/lib/form-errors"
 
 /**
@@ -62,6 +67,17 @@ export function AppForm({
   })
   const { errors } = form.formState
   const sourceType = useWatch({ control: form.control, name: "sourceType" })
+  const appName = useWatch({ control: form.control, name: "name" })
+  const managedName = useWatch({ control: form.control, name: "managedSecretName" })
+  const { data: secrets } = useGetSecretList(useWorkspaceId())
+  const editor = useRef<EditorView | null>(null)
+  /** Inserts at the cursor of the source editor (values or manifests), replacing a selection. */
+  const insert = (text: string) => {
+    const view = editor.current
+    if (!view) return
+    view.dispatch(view.state.replaceSelection(text))
+    view.focus()
+  }
   const clusterItems = clusters.map((c) => ({ value: c.id, label: c.name }))
 
   const onSubmit = form.handleSubmit(async (values) => {
@@ -222,37 +238,76 @@ export function AppForm({
 
           {sourceType === "yaml" ? (
             <Field data-invalid={Boolean(errors.yaml)}>
-              <FieldLabel>Manifests</FieldLabel>
+              <div className="flex items-end justify-between gap-2">
+                <FieldLabel>Manifests</FieldLabel>
+                <SecretPicker secrets={secrets ?? []} onInsert={insert} disabled={isPending} />
+              </div>
               <div className="h-80 overflow-hidden rounded-md border">
                 <Controller
                   control={form.control}
                   name="yaml"
                   render={({ field }) => (
-                    <YamlEditor value={field.value} onChange={field.onChange} />
+                    <YamlEditor
+                      value={field.value}
+                      onChange={field.onChange}
+                      onCreateEditor={(view) => (editor.current = view)}
+                    />
                   )}
                 />
               </div>
+              <FieldDescription className="text-xs">
+                Secret references (<code className="font-mono">{"${{ secrets.NAME }}"}</code>) go in
+                the <code className="font-mono">stringData</code> of a <code>kind: Secret</code>;
+                workloads read it with <code className="font-mono">secretKeyRef</code> or{" "}
+                <code className="font-mono">envFrom</code>. Values are resolved on every run, never
+                stored here.
+              </FieldDescription>
               <FieldError errors={[errors.yaml]} />
             </Field>
           ) : (
             <Field data-invalid={Boolean(errors.valuesYaml)}>
-              <FieldLabel>Values</FieldLabel>
+              <div className="flex items-end justify-between gap-2">
+                <FieldLabel>Values</FieldLabel>
+                <SecretPicker secrets={secrets ?? []} onInsert={insert} disabled={isPending} />
+              </div>
               <div className="h-64 overflow-hidden rounded-md border">
                 <Controller
                   control={form.control}
                   name="valuesYaml"
                   render={({ field }) => (
-                    <YamlEditor value={field.value} onChange={field.onChange} />
+                    <YamlEditor
+                      value={field.value}
+                      onChange={field.onChange}
+                      onCreateEditor={(view) => (editor.current = view)}
+                    />
                   )}
                 />
               </div>
               <FieldDescription className="text-xs">
-                Values are stored and shown here: do not put secrets in them (a secret store comes
-                later).
+                Values are stored encrypted and shown to this workspace: reference passwords as{" "}
+                <code className="font-mono">{"${{ secrets.NAME }}"}</code> (Insert secret) instead
+                of pasting them. A run warns when a chart puts a secret outside a Secret.
               </FieldDescription>
               <FieldError errors={[errors.valuesYaml]} />
             </Field>
           )}
+
+          <Controller
+            control={form.control}
+            name="managedSecretKeys"
+            render={({ field }) => (
+              <ManagedSecretSection
+                secrets={secrets ?? []}
+                appName={appName}
+                managedName={managedName}
+                keys={field.value}
+                onKeysChange={field.onChange}
+                nameInput={form.register("managedSecretName")}
+                nameError={errors.managedSecretName}
+                keysError={errors.managedSecretKeys}
+              />
+            )}
+          />
 
           <div className="grid gap-4 md:grid-cols-3">
             <Field orientation="horizontal">

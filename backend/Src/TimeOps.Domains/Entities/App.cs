@@ -19,7 +19,7 @@ public enum AppSourceType
 /// <c>ISecretProtector</c> ciphertext (they may hold secrets); the run copies them as is.
 /// </summary>
 public sealed record AppSnapshot(AppSourceType SourceType, string? RepoUrl, string? Chart, string? Version, string? ValuesCiphertext,
-    string? YamlCiphertext);
+    string? YamlCiphertext, string? ManagedSecretName = null, string ManagedSecretKeysJson = App.EmptyList);
 
 /// <summary>
 /// An application (Argo CD's term; C# <c>App</c> to avoid clashing with the <c>TimeOps.Application</c> namespace): a
@@ -44,6 +44,14 @@ public sealed class App : AggregateRoot
     public const int MinTimeoutSeconds = 30;
     public const int MaxTimeoutSeconds = 3600;
     public const string EmptyInventory = "[]";
+    public const string EmptyList = "[]";
+    /// <summary>JSON list of referenced secret names / managed Secret keys (names ≤ 100 characters).</summary>
+    public const int SecretNamesJsonMaxLength = 4000;
+    /// <summary>Kubernetes object name limit (DNS-1123 subdomain).</summary>
+    public const int ManagedSecretNameMaxLength = 253;
+
+    /// <summary>Most workspace secret names one application may reference (source + managed Secret).</summary>
+    public const int MaxSecretNames = 100;
 
     public App(Guid workspaceId, Guid clusterId, string name, string @namespace, AppSourceType sourceType, string? repoUrl,
         string? chart, string? version, string? yamlCiphertext, string? valuesCiphertext, bool adoptExisting, bool overwriteSecrets,
@@ -58,6 +66,8 @@ public sealed class App : AggregateRoot
         Namespace = Required(@namespace, NamespaceMaxLength, nameof(@namespace));
         ApplySettings(sourceType, repoUrl, chart, version, yamlCiphertext, valuesCiphertext, adoptExisting, overwriteSecrets, timeoutSeconds);
         InventoryJson = EmptyInventory;
+        SecretRefsJson = EmptyList;
+        ManagedSecretKeysJson = EmptyList;
     }
 
     private App()
@@ -104,9 +114,55 @@ public sealed class App : AggregateRoot
 
     public Guid? LastRunId { get; private set; }
 
+    /// <summary>JSON list of the secret names the source references (placeholders and managed Secret keys); names are not secret.</summary>
+    public string SecretRefsJson { get; private set; } = EmptyList;
+
+    /// <summary>Name of the Secret TimeOps renders from <see cref="ManagedSecretKeysJson"/>; null = none.</summary>
+    public string? ManagedSecretName { get; private set; }
+
+    /// <summary>JSON list of the workspace secrets the managed Secret holds (keys = names).</summary>
+    public string ManagedSecretKeysJson { get; private set; } = EmptyList;
+
     public DateTime? LastAppliedAt { get; private set; }
 
-    public AppSnapshot Snapshot() => new(SourceType, RepoUrl, Chart, Version, ValuesCiphertext, YamlCiphertext);
+    public AppSnapshot Snapshot() => new(SourceType, RepoUrl, Chart, Version, ValuesCiphertext, YamlCiphertext, ManagedSecretName, ManagedSecretKeysJson);
+
+    public IReadOnlyList<string> SecretRefs() => ReadNames(SecretRefsJson);
+
+    public IReadOnlyList<string> ManagedSecretKeys() => ReadNames(ManagedSecretKeysJson);
+
+    /// <summary>Records what the source references and the managed Secret (none when <paramref name="managedSecretKeys"/> is empty).</summary>
+    public void SetSecrets(IReadOnlyList<string> refs, string? managedSecretName, IReadOnlyList<string> managedSecretKeys)
+    {
+        SecretRefsJson = WriteNames(refs);
+        ManagedSecretKeysJson = WriteNames(managedSecretKeys);
+        if (managedSecretKeys.Count == 0)
+        {
+            ManagedSecretName = null;
+            return;
+        }
+        ArgumentException.ThrowIfNullOrWhiteSpace(managedSecretName);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(managedSecretName.Length, ManagedSecretNameMaxLength, nameof(managedSecretName));
+        ManagedSecretName = managedSecretName;
+    }
+
+    /// <summary>True when <paramref name="names"/> fit <see cref="MaxSecretNames"/> and the stored JSON (validators check this first).</summary>
+    public static bool FitsSecretNames(IEnumerable<string> names)
+    {
+        var distinct = names.Distinct(StringComparer.Ordinal).ToList();
+        return distinct.Count <= MaxSecretNames
+               && System.Text.Json.JsonSerializer.Serialize(distinct).Length <= SecretNamesJsonMaxLength;
+    }
+
+    internal static IReadOnlyList<string> ReadNames(string json) =>
+        System.Text.Json.JsonSerializer.Deserialize<List<string>>(json) ?? [];
+
+    private static string WriteNames(IReadOnlyList<string> names)
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(names.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(json.Length, SecretNamesJsonMaxLength, nameof(names));
+        return json;
+    }
 
     public void Update(AppSourceType sourceType, string? repoUrl, string? chart, string? version, string? yamlCiphertext, string? valuesCiphertext,
         bool adoptExisting, bool overwriteSecrets, int timeoutSeconds, string actor, DateTime now)

@@ -63,6 +63,7 @@ INFRASTRUCTURE                             CLUSTER
   Servers                                    Overview · Nodes · Namespaces · Events
   Clusters            real (from server)   WORKLOADS
   Applications        charts / YAML
+  Secrets             workspace secrets
 DELIVERY                                     Deployments · Pods · StatefulSets · DaemonSets · Jobs
   Apps · Builds · Deployments              NETWORK
 NETWORKING                                   Services · Ingresses
@@ -88,8 +89,9 @@ Settings
 | `/clusters/$clusterId/nodes` · `/events` · `/pods` · `/$resource` | "Coming with cluster resources" until TimeOps reads cluster resources |
 | `/applications` | Applications (standard list: search, cluster filter, sort, paging) |
 | `/applications/new` | New application (`?clusterId=` preselects the cluster) |
-| `/applications/$appId` | Application: source form (values in CodeMirror, "no secrets" note), Plan / Apply / Uninstall / Forget, run history |
-| `/application-runs/$runId` | Application run: steps, objects table (create / update / unchanged / conflict / prune / kept / delete), live log |
+| `/applications/$appId` | Application: source form (values / YAML in CodeMirror with "Insert secret", managed Secret section), "secrets changed — apply" banner, Plan / Apply / Uninstall / Forget, run history |
+| `/application-runs/$runId` | Application run: steps, objects table (create / update / unchanged / conflict / prune / kept / delete), secret versions used, leak warnings, live log |
+| `/secrets` | Workspace secrets: list (name, description, version, updated, used by, "N need apply"), New secret (name preview "will be saved as `DB_PASSWORD`", masked value), Edit (new value + description; the applications using it with checkboxes, default **Save and apply**, "Only save", then each application's run or skip reason; database-password note), delete with type-to-confirm (disabled while in use). Not paged: the whole list |
 | `/runs` | All runs (provision, build, deploy) |
 | `/settings` | Settings |
 

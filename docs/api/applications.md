@@ -11,13 +11,22 @@ Enums are snake_case strings. Runs (plan / apply / uninstall): see "Runs" below.
 |---|---|---|---|
 | GET | `/api/v1/workspaces/{ws}/applications?page=&pageSize=&clusterId=&search=&sortBy=&sortDesc=` | `PagedResponse<AppSummaryResponse>`. `page`/`pageSize` as servers, `clusterId` filter, `search` (≤ 200) matches name or namespace (case-insensitive), `sortBy` a field of `AppSummaryResponse` (`name` default, `namespace`, `createdAt`, `lastAppliedAt`, `revision`, …; no allowlist: an unknown field is a 500), `sortDesc` | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/applications/{id}` | `AppResponse` | 404 `APP_NOT_FOUND` |
-| POST | `/api/v1/workspaces/{ws}/applications` | `CreateAppRequest` → `AppResponse` | 400 `VALIDATION_FAILED`, 404 `CLUSTER_NOT_FOUND`, 409 `APP_NAME_TAKEN` (same name in the cluster namespace) |
-| PUT | `/api/v1/workspaces/{ws}/applications/{id}` | `UpdateAppRequest` → `AppResponse`. Changes apply on the next run (a queued run uses its own snapshot) | 400 `VALIDATION_FAILED`, 404 `APP_NOT_FOUND` |
+| POST | `/api/v1/workspaces/{ws}/applications` | `CreateAppRequest` → `AppResponse` | 400 `VALIDATION_FAILED` / `APP_SECRET_UNKNOWN` (a referenced secret does not exist; the message suggests the closest name), 404 `CLUSTER_NOT_FOUND`, 409 `APP_NAME_TAKEN` (same name in the cluster namespace) |
+| PUT | `/api/v1/workspaces/{ws}/applications/{id}` | `UpdateAppRequest` → `AppResponse`. Changes apply on the next run (a queued run uses its own snapshot) | 400 `VALIDATION_FAILED` / `APP_SECRET_UNKNOWN`, 404 `APP_NOT_FOUND` |
 | DELETE | `/api/v1/workspaces/{ws}/applications/{id}?forget=` | 204. Allowed when nothing is deployed (never applied, or uninstalled). With objects in the cluster only with `forget=true`: removes it from TimeOps **without touching the cluster** (the UI confirms). Run history stays | 404 `APP_NOT_FOUND`, 409 `APP_NOT_UNINSTALLED` / `APP_RUN_ACTIVE` (a run is queued or running: wait or cancel it) |
 
 ## Bodies
 
-- `CreateAppRequest { clusterId, name, namespace, sourceType, repoUrl, chart, version, valuesYaml, yaml, adoptExisting, overwriteSecrets, timeoutSeconds }`
+- **Secret references** (`docs/api/secrets.md`): `${{ secrets.NAME }}` (inner spaces ignored, `$${{` = literal `${{`).
+  Helm/OCI: in any string value of `valuesYaml` (not keys). YAML: only in `stringData` values of `kind: Secret` objects;
+  anywhere else (Deployment `env.value`, ConfigMap, annotations, Secret `data`) is a 400 `VALIDATION_FAILED` on `yaml`.
+  Wrong spellings (`${{ NAME }}`, `${{ secret.NAME }}`, non-canonical names) are a 400 with the canonical form.
+  Values are resolved at execution, never stored in the application or its runs.
+- **Managed Secret**: `managedSecretKeys` (canonical names) makes TimeOps render a `kind: Secret` named
+  `managedSecretName` (default `<app>-secrets`) in the application's namespace, keys = names; charts read it with their
+  `existingSecret`-style values, YAML workloads with `secretKeyRef` / `envFrom`.
+
+- `CreateAppRequest { clusterId, name, namespace, sourceType, repoUrl, chart, version, valuesYaml, yaml, adoptExisting, overwriteSecrets, timeoutSeconds, managedSecretName?, managedSecretKeys? }`
   - `name` (≤ 53) and `namespace` (≤ 63): DNS labels (lowercase letters, digits, `-`). They never change.
   - `sourceType`:
     - `helm_repo`: `repoUrl` (`https://…`, ≤ 500), `chart` (≤ 200), `version` (≤ 100) required.
@@ -36,6 +45,9 @@ Enums are snake_case strings. Runs (plan / apply / uninstall): see "Runs" below.
   - `timeoutSeconds`: health wait, 30–3600 (default 300).
 - `UpdateAppRequest`: the same without `clusterId`, `name`, `namespace`.
 - `AppResponse { id, clusterId, clusterName, name, namespace, sourceType, repoUrl, chart, version, valuesYaml, yaml, adoptExisting, overwriteSecrets, timeoutSeconds, revision, inventoryCount, lastRunId, lastAppliedAt, createdAt, updatedAt, sourceUnreadable }`.
+  `secretRefs`: workspace secret names the source and the managed Secret reference; `managedSecretName` /
+  `managedSecretKeys`: the managed Secret; `secretsChanged`: a referenced secret has a newer value (or the references
+  changed) since the last successful apply.
   `sourceUnreadable`: the stored YAML / values do not decrypt (the encryption keys of the installation changed); both are
   then null. The application stays usable: paste the source again (PUT), or uninstall / delete it. A run of such a
   source fails with a message saying so.
@@ -48,7 +60,7 @@ Enums are snake_case strings. Runs (plan / apply / uninstall): see "Runs" below.
 |---|---|---|---|
 | POST | `/api/v1/workspaces/{ws}/applications/{id}/runs` | `StartAppRunRequest { mode: plan \| apply \| uninstall, fromRunId? }` → `AppRunResponse` (queued). The run stores a **snapshot** of the source (or of `fromRunId`'s: "run again" / rollback) and executes it | 400 `VALIDATION_FAILED` / `APP_NOTHING_TO_UNINSTALL` / `APP_RUN_OTHER_APPLICATION`, 404 `APP_NOT_FOUND` / `APP_RUN_NOT_FOUND`, 409 `APP_CLUSTER_BUSY` (one active application run per cluster; names it) / `APP_SERVER_BUSY` (a provisioning run is active on a node) |
 | GET | `/api/v1/workspaces/{ws}/application-runs?page=&pageSize=&appId=&status=&mode=&search=&sortBy=&sortDesc=` | `PagedResponse<AppRunResponse>`, newest first | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` |
-| GET | `/api/v1/workspaces/{ws}/application-runs/{runId}` | `AppRunDetailResponse { run, steps, objects, objectsTruncated, snapshot }` (snapshot decrypted; `snapshot.sourceUnreadable` as for the application) | 404 `APP_RUN_NOT_FOUND` |
+| GET | `/api/v1/workspaces/{ws}/application-runs/{runId}` | `AppRunDetailResponse { run, steps, objects, objectsTruncated, snapshot, warnings, secretVersions }` (snapshot decrypted, with `managedSecretName` / `managedSecretKeys`; `snapshot.sourceUnreadable` as for the application; `warnings`: e.g. "Secret X appears in ConfigMap/y", names only; `secretVersions`: workspace secret name → version the run used) | 404 `APP_RUN_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/application-runs/{runId}/logs?afterSeq=` | `RunLogLine[]` (stored lines) | 404 `APP_RUN_NOT_FOUND` |
 | POST | `/api/v1/workspaces/{ws}/application-runs/{runId}/cancel` | `AppRunResponse` | 404 `APP_RUN_NOT_FOUND`, 409 `APP_RUN_NOT_CANCELLABLE` |
 

@@ -1,7 +1,7 @@
 import { useMemo } from "react"
 import { yaml } from "@codemirror/lang-yaml"
 import { linter, lintGutter, type Diagnostic } from "@codemirror/lint"
-import CodeMirror from "@uiw/react-codemirror"
+import CodeMirror, { type EditorView } from "@uiw/react-codemirror"
 
 import { useThemeStore } from "@/store/theme"
 
@@ -16,11 +16,14 @@ export function YamlEditor({
   onChange,
   readOnly = false,
   error,
+  onCreateEditor,
 }: {
   value: string
   onChange?: (value: string) => void
   readOnly?: boolean
   error?: YamlError | null
+  /** The CodeMirror view, e.g. to insert text at the cursor. */
+  onCreateEditor?: (view: EditorView) => void
 }) {
   const theme = useThemeStore((s) => s.theme)
   const extensions = useMemo(
@@ -43,6 +46,7 @@ export function YamlEditor({
     <CodeMirror
       value={value}
       onChange={onChange}
+      onCreateEditor={onCreateEditor}
       readOnly={readOnly}
       editable={!readOnly}
       extensions={extensions}

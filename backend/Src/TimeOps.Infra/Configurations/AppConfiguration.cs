@@ -24,6 +24,9 @@ public sealed class AppConfiguration : IEntityTypeConfiguration<App>
         builder.Property(a => a.YamlCiphertext).HasMaxLength(App.SourceCiphertextMaxLength);
         builder.Property(a => a.ValuesCiphertext).HasMaxLength(App.SourceCiphertextMaxLength);
         builder.Property(a => a.InventoryJson).HasMaxLength(App.InventoryMaxLength);
+        builder.Property(a => a.SecretRefsJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
+        builder.Property(a => a.ManagedSecretName).HasMaxLength(App.ManagedSecretNameMaxLength);
+        builder.Property(a => a.ManagedSecretKeysJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(a => a.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
         // A cluster with applications cannot be deleted (the service answers 409 first).
@@ -66,6 +69,10 @@ public sealed class AppRunConfiguration : IEntityTypeConfiguration<AppRun>
         builder.Property(r => r.OwnerId).HasMaxLength(AppRun.OwnerIdMaxLength);
         builder.Property(r => r.ErrorMessage).HasMaxLength(AppRun.ErrorMessageMaxLength);
         builder.Property(r => r.StepsJson).HasMaxLength(AppRun.StepsJsonMaxLength);
+        builder.Property(r => r.ManagedSecretName).HasMaxLength(App.ManagedSecretNameMaxLength);
+        builder.Property(r => r.ManagedSecretKeysJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
+        builder.Property(r => r.SecretVersionsJson).HasMaxLength(AppRun.SecretVersionsJsonMaxLength);
+        builder.Property(r => r.WarningsJson).HasMaxLength(AppRun.WarningsJsonMaxLength);
         builder.Property(r => r.ObjectsJson).HasMaxLength(AppRun.ObjectsJsonMaxLength);
 
         // No FK to applications: run history survives an application's deletion (name/namespace are snapshots).

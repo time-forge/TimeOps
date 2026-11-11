@@ -27,7 +27,7 @@ public sealed class AppTests(ClusterApiFactory api) : IClassFixture<ClusterApiFa
     internal static CreateAppRequest Yaml(Guid clusterId, string name = "cfg", string yaml = Manifest) =>
         new(clusterId, name, "apps", AppSourceType.Yaml, null, null, null, null, yaml, false, false, null);
 
-    private static Task<HttpResponseMessage> PostAsync(TestWorkspace ws, CreateAppRequest request) =>
+    internal static Task<HttpResponseMessage> PostAsync(TestWorkspace ws, CreateAppRequest request) =>
         ws.Client.PostAsJsonAsync(ws.Url(AppEndpoints.Group), request, TestJson.Options, Ct);
 
     internal static async Task<AppResponse> CreateAsync(TestWorkspace ws, CreateAppRequest request) =>

@@ -14,7 +14,8 @@ internal sealed class HelmCli(HelmOptions options)
     private const string FailedFormat = "helm exited with {0}: {1}";
     private const int MaxErrorLength = 2000;
 
-    public async Task<string> RunAsync(IReadOnlyList<string> arguments, CancellationToken ct)
+    /// <param name="mask">Values to hide in helm's error output; applied before the output is shortened.</param>
+    public async Task<string> RunAsync(IReadOnlyList<string> arguments, Secrets.ValueMask mask, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
@@ -37,7 +38,7 @@ internal sealed class HelmCli(HelmOptions options)
 
         if (result.ExitCode != 0)
         {
-            var stderr = result.StandardError.Trim();
+            var stderr = mask.Mask(result.StandardError.Trim());
             if (stderr.Length > MaxErrorLength) stderr = stderr[..MaxErrorLength];
             throw new RenderException(string.Format(CultureInfo.InvariantCulture, FailedFormat, result.ExitCode, stderr));
         }

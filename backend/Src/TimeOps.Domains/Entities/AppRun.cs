@@ -27,6 +27,11 @@ public sealed class AppRun : AggregateRoot
     public const int ChartMaxLength = App.ChartMaxLength;
     public const int VersionMaxLength = App.VersionMaxLength;
     public const int SourceCiphertextMaxLength = App.SourceCiphertextMaxLength;
+    /// <summary>JSON object secret name → version applied.</summary>
+    /// <summary>Names JSON (<see cref="App.SecretNamesJsonMaxLength"/>) plus <c>:version</c> for each of <see cref="App.MaxSecretNames"/>.</summary>
+    public const int SecretVersionsJsonMaxLength = 6000;
+    /// <summary>JSON list of warnings (secret and object names, never values).</summary>
+    public const int WarningsJsonMaxLength = 8000;
     public const int TriggeredByMaxLength = 500;
     public const int OwnerIdMaxLength = 200;
     public const int ErrorMessageMaxLength = 4000;
@@ -50,6 +55,8 @@ public sealed class AppRun : AggregateRoot
         Version = Bounded(snapshot.Version, VersionMaxLength, nameof(snapshot.Version));
         ValuesCiphertext = Bounded(snapshot.ValuesCiphertext, SourceCiphertextMaxLength, nameof(snapshot.ValuesCiphertext));
         YamlCiphertext = Bounded(snapshot.YamlCiphertext, SourceCiphertextMaxLength, nameof(snapshot.YamlCiphertext));
+        ManagedSecretName = Bounded(snapshot.ManagedSecretName, App.ManagedSecretNameMaxLength, nameof(snapshot.ManagedSecretName));
+        ManagedSecretKeysJson = Bounded(snapshot.ManagedSecretKeysJson, App.SecretNamesJsonMaxLength, nameof(snapshot.ManagedSecretKeysJson))!;
         ArgumentException.ThrowIfNullOrWhiteSpace(triggeredBy);
         TriggeredBy = Bounded(triggeredBy, TriggeredByMaxLength, nameof(triggeredBy))!;
         Status = RunStatus.Queued;
@@ -86,6 +93,17 @@ public sealed class AppRun : AggregateRoot
 
     /// <summary>The application's YAML ciphertext when the run was queued.</summary>
     public string? YamlCiphertext { get; private set; }
+
+    /// <summary>The application's managed Secret when the run was queued (keys = secret names; values resolved at execution).</summary>
+    public string? ManagedSecretName { get; private set; }
+
+    public string ManagedSecretKeysJson { get; private set; } = App.EmptyList;
+
+    /// <summary>JSON object: secret name → version this run applied; null until the run resolved its secrets.</summary>
+    public string? SecretVersionsJson { get; private set; }
+
+    /// <summary>JSON list of warnings (e.g. a secret value rendered outside a Secret); names only.</summary>
+    public string? WarningsJson { get; private set; }
 
     public RunStatus Status { get; private set; }
 
@@ -132,7 +150,15 @@ public sealed class AppRun : AggregateRoot
 
     public bool IsActive => Status is RunStatus.Queued or RunStatus.Running;
 
-    public AppSnapshot Snapshot() => new(SourceType, RepoUrl, Chart, Version, ValuesCiphertext, YamlCiphertext);
+    public AppSnapshot Snapshot() => new(SourceType, RepoUrl, Chart, Version, ValuesCiphertext, YamlCiphertext, ManagedSecretName, ManagedSecretKeysJson);
+
+    public IReadOnlyList<string> ManagedSecretKeys() => App.ReadNames(ManagedSecretKeysJson);
+
+    public void RecordSecrets(string versionsJson) =>
+        SecretVersionsJson = Bounded(versionsJson, SecretVersionsJsonMaxLength, nameof(versionsJson));
+
+    public void RecordWarnings(string warningsJson) =>
+        WarningsJson = Bounded(warningsJson, WarningsJsonMaxLength, nameof(warningsJson));
 
     public void RecordSteps(string stepsJson)
     {

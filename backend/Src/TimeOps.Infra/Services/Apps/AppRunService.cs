@@ -5,6 +5,7 @@ using TimeOps.Application.Common;
 using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.Clusters;
 using TimeOps.Application.Features.Runs;
+using TimeOps.Application.Features.Secrets;
 using TimeOps.Application.Features.Workspaces;
 using TimeOps.Contracts.Apps;
 using TimeOps.Contracts.Common;
@@ -94,7 +95,7 @@ public sealed class AppRunService(
         var source = secrets.Reveal(run.WorkspaceId, run.YamlCiphertext, run.ValuesCiphertext);
         var (objects, truncated) = AppRunRecords.ReadObjects(run.ObjectsJson);
         return new AppRunDetailResponse(run.ToResponse(), AppRunRecords.ReadSteps(run.StepsJson), objects, truncated,
-            run.ToSnapshotResponse(source));
+            run.ToSnapshotResponse(source), AppRunRecords.ReadWarnings(run.WarningsJson), SecretVersions.Read(run.SecretVersionsJson));
     }
 
     public async Task<Result<IReadOnlyList<RunLogLine>>> GetLogsAsync(Guid workspaceId, Guid runId, long afterSeq, CancellationToken ct)

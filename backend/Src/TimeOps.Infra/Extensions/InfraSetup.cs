@@ -1,3 +1,5 @@
+using TimeOps.Application.Features.Secrets;
+using TimeOps.Infra.Services.Secrets;
 using TimeOps.Kubernetes.Rendering;
 using TimeOps.Kubernetes.Apply;
 using Microsoft.Extensions.Options;
@@ -74,6 +76,8 @@ public static class InfraSetup
         services.AddSingleton<IRunLogBuffer, InMemoryRunLogBuffer>();
         services.AddSingleton<IRunCancellation, InMemoryRunCancellation>();
         services.AddSingleton<RunInputVault>();
+        services.AddSingleton<SecretApplyGate>();
+        services.AddScoped<ISecretApplySequencer, SecretApplySequencer>();
         // Terminal: live PTY sessions outlive any scope (single Api instance).
         services.AddSingleton<ITerminalSessions, InMemoryTerminalSessions>();
         // Profile templates: the built-ins today; a cloud catalog later replaces this registration only.

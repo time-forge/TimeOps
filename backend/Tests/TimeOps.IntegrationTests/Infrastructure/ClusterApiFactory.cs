@@ -22,6 +22,12 @@ public sealed class ClusterApiFactory : TimeOpsApiFactory
 
     public FakeManifestRenderer Renderer { get; } = new();
 
+    /// <summary>Everything logged by the Api (assert that no secret value reaches it).</summary>
+    public CapturingLoggerProvider Logs { get; } = new();
+
+    /// <summary>Applications whose run start throws (<see cref="FaultyAppRunService"/>).</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<Guid, bool> ThrowOnStart { get; } = new();
+
     /// <summary>Host prefixes of an API address that fail: no answer, or a certificate that does not match.</summary>
     public const string UnreachableApiPrefix = "unreachable";
     public const string BadTlsApiPrefix = "badtls";
@@ -43,6 +49,10 @@ public sealed class ClusterApiFactory : TimeOpsApiFactory
         services.Replace(ServiceDescriptor.Singleton<ISshConnector>(Ssh));
         services.Replace(ServiceDescriptor.Singleton<IClusterSessionFactory>(new StubSessionFactory(Kube, Sessions)));
         services.Replace(ServiceDescriptor.Singleton<IManifestRenderer>(Renderer));
+        services.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(Logs);
+        services.AddScoped<TimeOps.Infra.Services.Apps.AppRunService>();
+        services.Replace(ServiceDescriptor.Scoped<TimeOps.Application.Features.Apps.IAppRunService>(sp =>
+            new FaultyAppRunService(sp.GetRequiredService<TimeOps.Infra.Services.Apps.AppRunService>(), ThrowOnStart)));
     }
 
     /// <summary>

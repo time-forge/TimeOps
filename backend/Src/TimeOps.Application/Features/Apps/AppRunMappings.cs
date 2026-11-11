@@ -30,7 +30,8 @@ public static class AppRunMappings
 
     /// <param name="source">The run's decrypted YAML and values.</param>
     public static AppRunSnapshotResponse ToSnapshotResponse(this AppRun run, AppSourceText source) =>
-        new(run.SourceType.ToContract(), run.RepoUrl, run.Chart, run.Version, source.ValuesYaml, source.Yaml, source.Unreadable);
+        new(run.SourceType.ToContract(), run.RepoUrl, run.Chart, run.Version, source.ValuesYaml, source.Yaml, source.Unreadable,
+            run.ManagedSecretName, run.ManagedSecretKeys());
 }
 
 /// <summary>Steps the execution opens itself; the engine adds <c>ApplySteps</c> (Apply, Wait for health, Prune, Delete, Wait for deletion).</summary>

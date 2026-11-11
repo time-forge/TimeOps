@@ -58,12 +58,15 @@ public sealed record AppRunObjectResponse(string Key, string? Group, string Kind
 
 /// <summary>What the run deployed (its own copy of the application's source).</summary>
 /// <param name="SourceUnreadable">The stored YAML / values do not decrypt (encryption keys changed): both are null.</param>
+/// <param name="ManagedSecretName">The Secret TimeOps rendered from <paramref name="ManagedSecretKeys"/> (workspace secret names); null = none.</param>
 public sealed record AppRunSnapshotResponse(AppSourceType SourceType, string? RepoUrl, string? Chart, string? Version, string? ValuesYaml, string? Yaml,
-    bool SourceUnreadable);
+    bool SourceUnreadable, string? ManagedSecretName, IReadOnlyList<string> ManagedSecretKeys);
 
 /// <summary>Steps use the provisioning step shape (status "running" | "ok" | "changed" | "failed" | "skipped").</summary>
+/// <param name="Warnings">E.g. a workspace secret landed outside a Secret (names only, never values).</param>
+/// <param name="SecretVersions">Workspace secret name → version the run resolved; empty when it used none.</param>
 public sealed record AppRunDetailResponse(AppRunResponse Run, IReadOnlyList<RunStepResponse> Steps, IReadOnlyList<AppRunObjectResponse> Objects,
-    bool ObjectsTruncated, AppRunSnapshotResponse Snapshot);
+    bool ObjectsTruncated, AppRunSnapshotResponse Snapshot, IReadOnlyList<string> Warnings, IReadOnlyDictionary<string, int> SecretVersions);
 
 /// <summary>
 /// Application runs list (newest first). <see cref="Status"/> / <see cref="Mode"/> are names as the API writes them

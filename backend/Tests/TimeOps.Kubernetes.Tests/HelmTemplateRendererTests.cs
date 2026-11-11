@@ -12,12 +12,14 @@ public sealed class HelmTemplateRendererTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
-    private HelmTemplateRenderer Renderer(int exit = 0, int sleepSeconds = 0, int timeoutSeconds = 30)
+    private HelmTemplateRenderer Renderer(int exit = 0, int sleepSeconds = 0, int timeoutSeconds = 30, string? stderr = null)
     {
+        var stderrFile = Path.Combine(_dir, "stderr.txt");
+        if (stderr is not null) File.WriteAllText(stderrFile, stderr);
         var fake = Path.Combine(AppContext.BaseDirectory, "Fixtures", "fake-helm.sh");
         var wrapper = Path.Combine(_dir, "helm");
         File.WriteAllText(wrapper,
-            $"#!/bin/sh\nFAKE_HELM_LOG='{LogPath}' FAKE_HELM_EXIT={exit} FAKE_HELM_SLEEP={(sleepSeconds > 0 ? sleepSeconds : "")} exec sh '{fake}' \"$@\"\n");
+            $"#!/bin/sh\nFAKE_HELM_LOG='{LogPath}' FAKE_HELM_EXIT={exit} FAKE_HELM_SLEEP={(sleepSeconds > 0 ? sleepSeconds : "")} FAKE_HELM_STDERR_FILE='{(stderr is null ? "" : stderrFile)}' exec sh '{fake}' \"$@\"\n");
         File.SetUnixFileMode(wrapper, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return new HelmTemplateRenderer(new HelmOptions { HelmPath = wrapper, TimeoutSeconds = timeoutSeconds });
     }
@@ -71,6 +73,19 @@ public sealed class HelmTemplateRendererTests : IDisposable
 
         Assert.Contains("chart \"x\" not found", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("s3cr3t", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Render_HelmFails_ValueAtTheCut_MaskedBeforeTruncation()
+    {
+        const string value = "hunter2-very-secret";
+        // The value starts 5 characters before the 2000-character cut: truncating first would leave "hunte" unmasked.
+        var stderr = "Error: " + new string('x', 2000 - "Error: ".Length - 5) + value;
+        var request = Repo($"password: {value}") with { SensitiveValues = [value] };
+
+        var error = await Assert.ThrowsAsync<RenderException>(() => Renderer(exit: 1, stderr: stderr).RenderAsync(request, Ct));
+
+        Assert.DoesNotContain("hunte", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

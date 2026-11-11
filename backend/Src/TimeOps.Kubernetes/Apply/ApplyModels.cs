@@ -28,7 +28,12 @@ public sealed record InventoryItem(string ApiVersion, string Kind, string? Names
 }
 
 /// <param name="Revision">The revision this apply writes (the application's current revision + 1).</param>
-public sealed record ApplyOptions(Guid AppId, int Revision, string Namespace, bool AdoptExisting, bool OverwriteSecrets, TimeSpan HealthTimeout);
+/// <param name="StoreValues">
+/// Values that must be applied as rendered (the run's resolved secret-store values): a Secret key holding one of them
+/// is never replaced by the cluster's value, whatever <paramref name="OverwriteSecrets"/> says. Null = none.
+/// </param>
+public sealed record ApplyOptions(Guid AppId, int Revision, string Namespace, bool AdoptExisting, bool OverwriteSecrets, TimeSpan HealthTimeout,
+    IReadOnlyCollection<string>? StoreValues = null);
 
 /// <param name="Inventory">After success: what the application now owns. After a failure: previous ∪ applied.</param>
 public sealed record ApplyOutcome(IReadOnlyList<ObjectResult> Results, IReadOnlyList<InventoryItem> Inventory, bool Succeeded, string? Error);

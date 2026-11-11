@@ -13,6 +13,7 @@ public enum ChartSourceType
 /// What to render. <see cref="HelmRepo"/>: <see cref="RepoUrl"/> + <see cref="Chart"/> + <see cref="Version"/>;
 /// <see cref="Oci"/>: <see cref="Chart"/> is the <c>oci://</c> reference; <see cref="Yaml"/>: plain manifests.
 /// <see cref="KubeVersion"/> (the cluster's, e.g. <c>v1.37.1</c>) makes <c>.Capabilities</c> match the cluster.
+/// <see cref="SensitiveValues"/> (resolved workspace secrets) are masked in helm's error output before it is shortened.
 /// </summary>
 public sealed record RenderRequest(
     ChartSourceType Source,
@@ -23,7 +24,8 @@ public sealed record RenderRequest(
     string? Version,
     string? ValuesYaml,
     string? Yaml,
-    string? KubeVersion);
+    string? KubeVersion,
+    IReadOnlyCollection<string>? SensitiveValues = null);
 
 public sealed record RenderResult(IReadOnlyList<Manifest> Manifests, string? HelmVersion = null);
 

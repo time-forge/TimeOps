@@ -32,6 +32,19 @@ public sealed class AppRepository(AppDbContext db) : Repository<App>(db), IAppRe
         Set.AnyAsync(a => a.WorkspaceId == workspaceId && a.ClusterId == clusterId && a.Namespace == @namespace && a.Name == name
                           && a.Id != exceptAppId, ct);
 
+    public async Task<IReadOnlyList<App>> ListUsingSecretAsync(Guid workspaceId, string name, CancellationToken ct)
+    {
+        // Names are UPPER_SNAKE_CASE and stored quoted in a JSON list: the quoted name matches exactly one entry.
+        var quoted = $"\"{name}\"";
+        return await Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId && a.SecretRefsJson.Contains(quoted))
+            .OrderBy(a => a.Name).ThenBy(a => a.Id).ToListAsync(ct);
+    }
+
+    public Task<AppRun?> FindLastSuccessfulApplyAsync(Guid workspaceId, Guid appId, CancellationToken ct) =>
+        Runs.AsNoTracking()
+            .Where(r => r.WorkspaceId == workspaceId && r.AppId == appId && r.Mode == AppRunMode.Apply && r.Status == RunStatus.Succeeded)
+            .OrderByDescending(r => r.FinishedAt).ThenByDescending(r => r.Id).FirstOrDefaultAsync(ct);
+
     public async Task<bool> TryAddRunAsync(AppRun run, CancellationToken ct)
     {
         await Runs.AddAsync(run, ct);

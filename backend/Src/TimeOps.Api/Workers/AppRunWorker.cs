@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.Runs;
+using TimeOps.Application.Features.Secrets;
 using TimeOps.Domains.Repositories;
 
 namespace TimeOps.Api.Workers;
@@ -38,4 +39,12 @@ public sealed class AppRunWorker(
 
     protected override Task ExecuteRunAsync(IServiceProvider services, Guid runId, CancellationToken ct) =>
         services.GetRequiredService<IAppRunExecutionService>().ExecuteAsync(runId, ct);
+
+    /// <summary>A cluster just became free: start the next "save and apply" item waiting for it.</summary>
+    protected override Task AfterRunAsync(IServiceProvider services, CancellationToken ct) =>
+        services.GetRequiredService<ISecretApplySequencer>().AdvanceAsync(ct);
+
+    /// <summary>Resumes sequences after a restart, and items that waited for a provisioning run to end.</summary>
+    protected override Task SweepExtraAsync(IServiceProvider services, CancellationToken ct) =>
+        services.GetRequiredService<ISecretApplySequencer>().AdvanceAsync(ct);
 }

@@ -34,6 +34,12 @@ public interface IAppRepository : IRepository<App>
     /// <summary>The queued or running application run on the cluster, if any (no tracking).</summary>
     Task<AppRun?> FindActiveRunOnClusterAsync(Guid workspaceId, Guid clusterId, CancellationToken ct);
 
+    /// <summary>Applications whose source or managed Secret references the secret <paramref name="name"/>; no tracking.</summary>
+    Task<IReadOnlyList<App>> ListUsingSecretAsync(Guid workspaceId, string name, CancellationToken ct);
+
+    /// <summary>The application's last apply run that succeeded (newest first), if any; no tracking.</summary>
+    Task<AppRun?> FindLastSuccessfulApplyAsync(Guid workspaceId, Guid appId, CancellationToken ct);
+
     /// <summary>The application has a queued or running run.</summary>
     Task<bool> HasActiveRunAsync(Guid workspaceId, Guid appId, CancellationToken ct);
 

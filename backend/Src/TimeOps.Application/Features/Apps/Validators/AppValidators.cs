@@ -6,6 +6,7 @@ using TimeOps.Contracts.Common;
 using TimeOps.Domains.Entities;
 using TimeOps.Kubernetes.Manifests;
 using TimeOps.Kubernetes.Rendering;
+using TimeOps.Kubernetes.Secrets;
 using AppSourceType = TimeOps.Contracts.Apps.AppSourceType;
 
 namespace TimeOps.Application.Features.Apps.Validators;
@@ -22,8 +23,51 @@ internal static partial class AppValidation
     private const string VersionMessage = "Pin a chart version (\"latest\" is not allowed).";
     private const string NoManifestsMessage = "The YAML holds no Kubernetes objects.";
 
+    private const string DnsSubdomainMessage = "Use a Kubernetes object name: lowercase letters, digits, '-' and '.'.";
+    private const string CanonicalKeyMessage = "Use the canonical secret name (UPPER_SNAKE_CASE, e.g. DB_PASSWORD).";
+    private static readonly string TooManyNamesMessage =
+        $"Too many secret references: at most {App.MaxSecretNames} names and {App.SecretNamesJsonMaxLength} characters of names in all.";
+
     [GeneratedRegex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")]
     private static partial Regex DnsLabel();
+
+    [GeneratedRegex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$")]
+    private static partial Regex DnsSubdomain();
+
+    /// <summary>"auth.password: '${{ DB }}' is not a secret reference…" (path, then why).</summary>
+    private static string Describe(PlaceholderIssue issue) => $"{issue.Path}: {issue.Message}";
+
+    /// <summary>The managed Secret: an optional object name and canonical secret names.</summary>
+    public static void ManagedSecret<T>(AbstractValidator<T> v, Func<T, string?> name, Func<T, IReadOnlyList<string>?> keys)
+    {
+        v.RuleFor(x => name(x)).MaximumLength(App.ManagedSecretNameMaxLength)
+            .Must(n => n is null || DnsSubdomain().IsMatch(n)).WithMessage(DnsSubdomainMessage).OverridePropertyName("ManagedSecretName");
+        v.RuleFor(x => keys(x)).Must(k => k is null || App.FitsSecretNames(k)).WithMessage(TooManyNamesMessage)
+            .OverridePropertyName("ManagedSecretKeys");
+        v.RuleForEach(x => keys(x) ?? Array.Empty<string>()).Must(k => k is not null && SecretNames.Pattern().IsMatch(k))
+            .WithMessage(CanonicalKeyMessage).OverridePropertyName("ManagedSecretKeys");
+    }
+
+    /// <summary>All names the source and the managed Secret reference must fit the application's columns.</summary>
+    public static void SecretReferences<T>(AbstractValidator<T> v, Func<T, AppSourceType> type, Func<T, string?> yaml, Func<T, string?> values,
+        Func<T, IReadOnlyList<string>?> keys)
+    {
+        v.RuleFor(x => x).Custom((request, context) =>
+        {
+            IReadOnlyList<string> names;
+            try
+            {
+                names = AppSecretReferences.Collect(type(request).ToDomain(), yaml(request), values(request), keys(request) ?? []);
+            }
+            catch (Exception error) when (error is ManifestFormatException or YamlDotNet.Core.YamlException)
+            {
+                return; // the source rules report it
+            }
+            if (App.FitsSecretNames(names)) return;
+            context.AddFailure(new FluentValidation.Results.ValidationFailure(type(request) == AppSourceType.Yaml ? "Yaml" : "ValuesYaml",
+                TooManyNamesMessage));
+        });
+    }
 
     public static IRuleBuilderOptions<T, string> DnsLabelRule<T>(this IRuleBuilder<T, string> rule, int max) =>
         rule.NotEmpty().MaximumLength(max).Must(v => v is null || DnsLabel().IsMatch(v)).WithMessage(DnsLabelMessage);
@@ -58,7 +102,9 @@ internal static partial class AppValidation
                     if (string.IsNullOrWhiteSpace(text) || !Utf8Limit.Fits(text, App.YamlMaxBytes)) return;
                     try
                     {
-                        if (ManifestParser.Parse(text).Count == 0) context.AddFailure(NoManifestsMessage);
+                        var manifests = ManifestParser.Parse(text);
+                        if (manifests.Count == 0) context.AddFailure(NoManifestsMessage);
+                        foreach (var issue in SecretPlaceholders.ScanManifests(manifests).Issues) context.AddFailure(Describe(issue));
                     }
                     catch (ManifestFormatException error)
                     {
@@ -68,7 +114,13 @@ internal static partial class AppValidation
         v.RuleFor(x => values(x)).MaxUtf8Bytes(App.ValuesMaxBytes).OverridePropertyName("ValuesYaml")
             .Custom((text, context) =>
             {
-                if (text is not null && Utf8Limit.Fits(text, App.ValuesMaxBytes) && HelmValues.Validate(text) is { } error) context.AddFailure(error);
+                if (text is null || !Utf8Limit.Fits(text, App.ValuesMaxBytes)) return;
+                if (HelmValues.Validate(text) is { } error)
+                {
+                    context.AddFailure(error);
+                    return;
+                }
+                foreach (var issue in SecretPlaceholders.ScanValues(text).Issues) context.AddFailure(Describe(issue));
             });
         v.RuleFor(x => timeout(x)).InclusiveBetween(App.MinTimeoutSeconds, App.MaxTimeoutSeconds).OverridePropertyName("TimeoutSeconds");
     }
@@ -82,13 +134,19 @@ public sealed class CreateAppRequestValidator : AbstractValidator<CreateAppReque
         RuleFor(x => x.Name).DnsLabelRule(App.NameMaxLength);
         RuleFor(x => x.Namespace).DnsLabelRule(App.NamespaceMaxLength);
         AppValidation.Source(this, x => x.SourceType, x => x.RepoUrl, x => x.Chart, x => x.Version, x => x.Yaml, x => x.ValuesYaml, x => x.TimeoutSeconds);
+        AppValidation.ManagedSecret(this, x => x.ManagedSecretName, x => x.ManagedSecretKeys);
+        AppValidation.SecretReferences(this, x => x.SourceType, x => x.Yaml, x => x.ValuesYaml, x => x.ManagedSecretKeys);
     }
 }
 
 public sealed class UpdateAppRequestValidator : AbstractValidator<UpdateAppRequest>
 {
-    public UpdateAppRequestValidator() =>
+    public UpdateAppRequestValidator()
+    {
         AppValidation.Source(this, x => x.SourceType, x => x.RepoUrl, x => x.Chart, x => x.Version, x => x.Yaml, x => x.ValuesYaml, x => x.TimeoutSeconds);
+        AppValidation.ManagedSecret(this, x => x.ManagedSecretName, x => x.ManagedSecretKeys);
+        AppValidation.SecretReferences(this, x => x.SourceType, x => x.Yaml, x => x.ValuesYaml, x => x.ManagedSecretKeys);
+    }
 }
 
 public sealed class AppListRequestValidator : AbstractValidator<AppListRequest>

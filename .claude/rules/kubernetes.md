@@ -40,6 +40,13 @@ Design: `docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`; referen
   `app-values`, `AppSourceProtection`), on the application and on each run's snapshot (copied as ciphertext). They are
   decrypted in memory for the response and for the renderer; rendered manifests are never stored. Round trips are byte
   exact (no trim, no newline changes); limits are UTF-8 bytes (`Utf8Limit`).
+- **Workspace secrets** (`Secrets/` in the engine, no persistence): `SecretPlaceholders` resolves
+  `${{ secrets.NAME }}` on parsed YAML scalars only (values: any string; YAML: only `stringData` of `kind: Secret`;
+  `$${{` escapes), `SecretNames` is the one UPPER_SNAKE_CASE normalization (mirrored by `frontend/src/lib/secret-name.ts`).
+  `ApplyOptions.StoreValues` makes a Secret holding a store value replace the cluster's value; chart-generated values
+  keep the preservation rule. `RolloutStamp` writes `timeops.io/secrets-checksum` (hash only) on pod templates that read
+  such a Secret; `LeakScanner` reports names, `ValueMask` masks values in every line, message and error. Values are
+  resolved by `AppRunExecutionService` before connecting and never stored (runs record `secret_versions` only).
 - Kinds without a typed client go through `IClusterSession.Rest` (`KubeRest`: GET / apply / DELETE with the client's
   credentials) and `Discovery` (kind → resource; `Invalidate()` after CRDs are established).
 - Application runs: execution in `Infra/Services/Apps/AppRunExecutionService` (Connect → Render → Plan → Apply →
