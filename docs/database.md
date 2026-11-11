@@ -705,7 +705,7 @@ history outlives deleted workspaces, clusters and users. Not an aggregate root (
 | `workspace_id` | uuid | yes | Null for installation-level events (login, users) |
 | `occurred_at` | datetime | no | UTC |
 | `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` |
-| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale` |
+| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec` |
 | `outcome` | string(20) | no | `succeeded` \| `failed` \| `denied` (today only `succeeded` is written; `denied` comes with permissions) |
 | `actor_user_id` | uuid | yes | Null when no user (workers) |
 | `actor_name` | string(256) | no | The user's name at that time (`System` without a user) |

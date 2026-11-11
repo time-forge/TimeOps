@@ -1,15 +1,37 @@
+using System.Diagnostics;
 using System.Security.Claims;
+using Microsoft.AspNetCore.SignalR;
 using TimeOps.Application.Abstractions;
 
 namespace TimeOps.Api.Configs;
 
-/// <summary>The signed-in user of the current request (null outside a request: workers).</summary>
+/// <summary>
+/// The signed-in user of the current request, or of the hub connection during a hub method call (SignalR invocations
+/// have no <c>HttpContext</c>; <see cref="HubActorFilter"/> sets it). Null outside both: workers.
+/// </summary>
 public sealed class HttpCurrentActor(IHttpContextAccessor accessor) : ICurrentActor
 {
-    public Guid? UserId =>
-        Guid.TryParse(accessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+    private ClaimsPrincipal? _hubUser;
 
-    public string? Name => accessor.HttpContext?.User.Identity?.Name;
+    private ClaimsPrincipal? User => _hubUser ?? accessor.HttpContext?.User;
 
-    public string? TraceId => accessor.HttpContext is { } http ? ApiResults.TraceId(http) : null;
+    public Guid? UserId => Guid.TryParse(User?.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+    public string? Name => User?.Identity?.Name;
+
+    public string? TraceId => accessor.HttpContext is { } http ? ApiResults.TraceId(http) : Activity.Current?.TraceId.ToString();
+
+    /// <summary>Called by <see cref="HubActorFilter"/> for the invocation's scope.</summary>
+    internal void UseHubUser(ClaimsPrincipal? user) => _hubUser = user;
+}
+
+/// <summary>Makes <see cref="ICurrentActor"/> report the hub connection's user inside hub methods (audit actor).</summary>
+public sealed class HubActorFilter : IHubFilter
+{
+    public ValueTask<object?> InvokeMethodAsync(HubInvocationContext invocationContext, Func<HubInvocationContext, ValueTask<object?>> next)
+    {
+        if (invocationContext.ServiceProvider.GetService<ICurrentActor>() is HttpCurrentActor actor)
+            actor.UseHubUser(invocationContext.Context.User);
+        return next(invocationContext);
+    }
 }

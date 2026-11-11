@@ -22,6 +22,9 @@ public sealed class ClusterApiFactory : TimeOpsApiFactory
 
     public FakeManifestRenderer Renderer { get; } = new();
 
+    /// <summary>Pod shells (exec) without a WebSocket.</summary>
+    public FakePodShellOpener PodShells { get; } = new();
+
     /// <summary>Everything logged by the Api (assert that no secret value reaches it).</summary>
     public CapturingLoggerProvider Logs { get; } = new();
 
@@ -49,6 +52,7 @@ public sealed class ClusterApiFactory : TimeOpsApiFactory
         services.Replace(ServiceDescriptor.Singleton<ISshConnector>(Ssh));
         services.Replace(ServiceDescriptor.Singleton<IClusterSessionFactory>(new StubSessionFactory(Kube, Sessions)));
         services.Replace(ServiceDescriptor.Singleton<IManifestRenderer>(Renderer));
+        services.Replace(ServiceDescriptor.Singleton<TimeOps.Kubernetes.Exec.IPodShellOpener>(PodShells));
         services.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(Logs);
         services.AddScoped<TimeOps.Infra.Services.Apps.AppRunService>();
         services.Replace(ServiceDescriptor.Scoped<TimeOps.Application.Features.Apps.IAppRunService>(sp =>

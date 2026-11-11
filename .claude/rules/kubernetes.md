@@ -86,6 +86,10 @@ Spec: `docs/superpowers/specs/2026-11-11-cluster-resources-design.md`; API: `doc
   (`secret.update`, key names only), responses `Cache-Control: no-store`. Node, Namespace and Event are read-only
   (`CLUSTER_RESOURCE_READ_ONLY`). A replace puts back the live object's last-applied annotation.
 - Pod logs are passed through only: never logged or stored, capped (`tailLines` ≤ 5000, `limitBytes` 1 MiB).
+- Pod shell (`Exec/`): the command is the constant `PodShell.Command`, never built from input; pod, container and
+  namespace only travel in the URL. Input/output pass through (never logged or stored); opening is audited
+  (`pod.exec`). Tests fake `IPodShellOpener` (integration) and use a loopback WebSocket pair (engine), since the exec
+  WebSocket bypasses the stub `HttpClient` handlers.
 - Objects labelled `timeops.io/app` carry their application id; the UI warns before edit, scale, restart and delete.
 
 ## Tests

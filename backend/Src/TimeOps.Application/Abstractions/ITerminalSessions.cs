@@ -12,7 +12,7 @@ public interface ITerminalEvents
 }
 
 /// <summary>One open terminal: its owner, the PTY session and the cancellation of its output pump.</summary>
-public sealed class TerminalEntry(Guid id, TerminalOwner owner, Guid serverId, ITerminalSession session, DateTime openedAt)
+public sealed class TerminalEntry(Guid id, TerminalOwner owner, string target, ITerminalSession session, DateTime openedAt)
 {
     private long _lastInputTicks = openedAt.Ticks;
 
@@ -20,7 +20,8 @@ public sealed class TerminalEntry(Guid id, TerminalOwner owner, Guid serverId, I
 
     public TerminalOwner Owner { get; } = owner;
 
-    public Guid ServerId { get; } = serverId;
+    /// <summary>What the shell runs on, for logs (<c>server {id}</c>, <c>pod {ns}/{name} ({container}) in cluster {id}</c>).</summary>
+    public string Target { get; } = target;
 
     public ITerminalSession Session { get; } = session;
 

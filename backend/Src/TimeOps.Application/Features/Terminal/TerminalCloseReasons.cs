@@ -16,6 +16,6 @@ public static class TerminalCloseReasons
 
     public const string SignedOut = "signed_out";
 
-    /// <summary>The SSH connection failed after the session was open.</summary>
+    /// <summary>The SSH connection (or the pod's exec stream) failed after the session was open.</summary>
     public const string Lost = "connection_lost";
 }

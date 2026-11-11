@@ -3,16 +3,22 @@ using FluentResults;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TimeOps.Application.Abstractions;
+using TimeOps.Application.Features.ClusterResources;
 using TimeOps.Application.Features.Servers;
 using TimeOps.Application.Features.Terminal;
+using TimeOps.Application.Services;
+using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
+using TimeOps.Infra.Services.ClusterResources;
 using TimeOps.Infra.Services.Servers;
+using TimeOps.Kubernetes.Exec;
+using TimeOps.Kubernetes.Resources;
 using TimeOps.Provisioning.Ssh;
 
 namespace TimeOps.Infra.Services.Terminal;
 
 /// <summary>
-/// Opens and drives terminal sessions. Scoped like every service; the live sessions and their output pumps only
+/// Opens and drives terminal sessions: SSH shells on servers and exec shells in pods (<see cref="PodTerminalSession"/>). Scoped like every service; the live sessions and their output pumps only
 /// use singletons (<see cref="ITerminalSessions"/>, <see cref="ITerminalEvents"/>, logger), so they outlive the scope.
 /// Terminal input and output are never logged.
 /// </summary>
@@ -20,6 +26,10 @@ public sealed class TerminalService(
     IServerRepository servers,
     ICredentialRepository credentials,
     ServerSsh ssh,
+    IClusterRepository clusters,
+    IClusterConnector connector,
+    IPodShellOpener podShells,
+    IAuditService audit,
     ITerminalSessions sessions,
     ITerminalEvents events,
     IOptions<TerminalOptions> options,
@@ -59,7 +69,49 @@ public sealed class TerminalService(
                 : ServerErrors.ConnectionFailed(error.Message);
         }
 
-        var entry = new TerminalEntry(Guid.CreateVersion7(), owner, serverId, session, Now);
+        return await StartAsync(session, $"server {serverId}", owner, ct);
+    }
+
+    public async Task<Result<Guid>> OpenPodAsync(Guid workspaceId, Guid clusterId, string ns, string pod, string? container,
+        TerminalSize size, TerminalOwner owner, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(ns)) return ClusterResourceErrors.NamespaceRequired(ResourceKinds.Pod.Kind);
+        ns = ns.Trim();
+        // Refuse early (before connecting) when the process is full; StartAsync checks again atomically.
+        if (sessions.ForConnection(owner.ConnectionId).Count >= Options.MaxSessionsPerConnection) return TerminalErrors.SessionLimit;
+
+        var opened = await ClusterApiCalls.RunKeepingSessionAsync<(ITerminalSession Session, string Container)>(clusters, connector,
+            workspaceId, clusterId, async (kube, _) =>
+            {
+                var live = await kube.Rest.GetAsync(ResourceKinds.ObjectPath(ResourceKinds.Pod, ns, pod), ct);
+                if (live is null) return ClusterResourceErrors.NotFound(ResourceKinds.Pod.Kind, ns, pod);
+                var (refusal, name) = PodShell.SelectContainer(live, container);
+                switch (refusal)
+                {
+                    case PodShellRefusal.PodNotRunning: return TerminalErrors.PodNotRunning(ns, pod);
+                    case PodShellRefusal.ContainerNotFound: return TerminalErrors.ContainerNotFound(pod, name);
+                    case PodShellRefusal.ContainerNotRunning: return TerminalErrors.ContainerNotRunning(pod, name!);
+                }
+                var shell = await podShells.OpenAsync(kube, new PodShellTarget(ns, pod, name!), size.Columns, size.Rows, ct);
+                return ((ITerminalSession)new PodTerminalSession(shell, kube, logger), name!);
+            }, ct);
+        if (opened.IsFailed) return opened.ToResult();
+
+        var (session, selected) = opened.Value;
+        // Audited once the session is registered and before its output reaches the browser (like a reveal).
+        return await StartAsync(session, $"pod {ns}/{pod} ({selected}) in cluster {clusterId}", owner, ct,
+            () => audit.RecordAsync(ResourceAudit.Entry(workspaceId, clusterId, ResourceKinds.Pod, ns, pod, AuditActions.PodExec,
+                new Dictionary<string, object?> { [ResourceAudit.ContainerDetail] = selected }), ct));
+    }
+
+    /// <summary>
+    /// Registers an open session (or disposes it when a limit is reached), runs <paramref name="beforeOutput"/> (audit)
+    /// and starts its output pump.
+    /// </summary>
+    private async Task<Result<Guid>> StartAsync(ITerminalSession session, string target, TerminalOwner owner, CancellationToken ct,
+        Func<Task>? beforeOutput = null)
+    {
+        var entry = new TerminalEntry(Guid.CreateVersion7(), owner, target, session, Now);
         if (!sessions.TryAdd(entry, Options.MaxSessionsPerConnection, Options.MaxSessions))
         {
             await session.DisposeAsync();
@@ -73,7 +125,8 @@ public sealed class TerminalService(
             return TerminalErrors.SessionNotFound(entry.Id);
         }
 
-        logger.LogInformation("Terminal {SessionId} opened on server {ServerId} by user {UserId}", entry.Id, serverId, owner.UserId);
+        logger.LogInformation("Terminal {SessionId} opened on {Target} by user {UserId}", entry.Id, target, owner.UserId);
+        if (beforeOutput is not null) await beforeOutput();
         _ = Task.Run(() => PumpAsync(entry, sessions, events, logger), CancellationToken.None);
         return entry.Id;
     }
@@ -86,7 +139,7 @@ public sealed class TerminalService(
         {
             await entry.Session.WriteAsync(Encoding.UTF8.GetBytes(input), ct);
         }
-        catch (SshConnectException)
+        catch (Exception error) when (IsConnectionLoss(error))
         {
             await CloseAsync(entry, TerminalCloseReasons.Lost, notify: true, sessions, events, logger);
         }
@@ -100,7 +153,7 @@ public sealed class TerminalService(
         {
             entry.Session.Resize(size);
         }
-        catch (SshConnectException)
+        catch (Exception error) when (IsConnectionLoss(error))
         {
             await CloseAsync(entry, TerminalCloseReasons.Lost, notify: true, sessions, events, logger);
         }
@@ -135,6 +188,10 @@ public sealed class TerminalService(
         }
         return closed;
     }
+
+    /// <summary>The remote side is gone: SSH failed, or a pod shell's WebSocket closed under a write.</summary>
+    private static bool IsConnectionLoss(Exception error) =>
+        error is SshConnectException or IOException or System.Net.WebSockets.WebSocketException or ObjectDisposedException;
 
     private TerminalEntry? Owned(Guid sessionId, string connectionId) =>
         sessions.Find(sessionId) is { } entry && entry.Owner.ConnectionId == connectionId ? entry : null;

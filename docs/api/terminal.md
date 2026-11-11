@@ -1,6 +1,7 @@
 # Terminal API (SignalR `/hubs/terminal`)
 
-An interactive SSH shell (PTY, `xterm-256color`) on a server, in the browser. Design:
+An interactive shell (PTY, `xterm-256color`) in the browser: SSH on a server (`Open`), or exec in a pod's container
+(`OpenPod`, see "Pod shells"). Design:
 `docs/superpowers/specs/2026-11-10-server-terminal-design.md`. There is no REST endpoint: everything goes through the
 hub, authenticated by the same session cookie as the Api. Every signed-in user may open a terminal (permissions come
 later).
@@ -13,6 +14,7 @@ that user (type `sudo` yourself when needed). Terminal input and output are neve
 | Method | Parameters | Returns | Errors |
 |---|---|---|---|
 | `Open` | `workspaceId: Guid, serverId: Guid, columns: int, rows: int` | `TerminalOpenResponse { sessionId, errorCode, errorMessage }` | returned (not thrown): `SERVER_NOT_FOUND`, `SERVER_HOST_KEY_MISMATCH`, `SERVER_CONNECTION_FAILED`, `TERMINAL_SESSION_LIMIT`, `TERMINAL_INVALID_SIZE` |
+| `OpenPod` | `workspaceId: Guid, clusterId: Guid, ns: string, pod: string, container: string \| null, columns: int, rows: int` | `TerminalOpenResponse` | returned: `CLUSTER_NOT_FOUND`, `CLUSTER_UNREACHABLE` / `CLUSTER_KUBECONFIG_UNREADABLE`, `CLUSTER_RESOURCE_NOT_FOUND` (pod), `CLUSTER_RESOURCE_NAMESPACE_REQUIRED`, `CLUSTER_RESOURCE_FORBIDDEN` (no `pods/exec` permission), `TERMINAL_POD_NOT_RUNNING`, `TERMINAL_CONTAINER_NOT_RUNNING`, `TERMINAL_CONTAINER_NOT_FOUND`, `TERMINAL_SESSION_LIMIT`, `TERMINAL_INVALID_SIZE` |
 | `Input` | `sessionId: Guid, data: string` | – | `HubException` `"TERMINAL_SESSION_NOT_FOUND: …"` |
 | `Resize` | `sessionId: Guid, columns: int, rows: int` | – | `HubException` `"TERMINAL_SESSION_NOT_FOUND: …"`, `"TERMINAL_INVALID_SIZE: …"` |
 | `Close` | `sessionId: Guid` | – | `HubException` `"TERMINAL_SESSION_NOT_FOUND: …"` |
@@ -37,6 +39,22 @@ Close reasons: `exited` (the shell exited, `exit`/Ctrl+D), `closed` (`Close` was
 `connection_lost` (the SSH connection failed). `disconnected` is never sent: when the browser connection drops, its
 sessions are closed and nobody is listening.
 
+## Pod shells
+
+- `OpenPod` reads the pod first: it must be in phase `Running` and the container must be running
+  (`TERMINAL_POD_NOT_RUNNING` / `TERMINAL_CONTAINER_NOT_RUNNING` otherwise). `container: null` = the `kubectl.kubernetes.io/default-container`
+  annotation, else the first container; init containers are not offered (`TERMINAL_CONTAINER_NOT_FOUND`).
+- The command is fixed: `/bin/sh -c "export TERM=xterm-256color; command -v bash … && exec bash || exec sh"` (exec with
+  a TTY; stderr is merged into stdout). Nothing the user sends becomes part of a command.
+- When the exec itself fails (e.g. the image has no `/bin/sh`), the API server's message (control characters removed)
+  is written as the last output line (red) and the session closes with `exited`. A shell exiting with a non-zero code also closes with
+  `exited`.
+- Opening is audited (`pod.exec`, target `Pod/<ns>/<name>`, details: the container, actor: the hub connection's user)
+  once the session is registered and **before** any output is sent; a refused open (limit, errors) is not recorded.
+  Input and output are never recorded.
+- Same methods, events, limits, idle timeout and close reasons as SSH sessions; `connection_lost` = the exec
+  WebSocket closed under a write.
+
 ## Lifetime
 
 - Closing the page, a network drop, or a hub reconnect **ends the session** (no reattach). Open a new one.
@@ -54,6 +72,9 @@ sessions are closed and nobody is listening.
 | `TERMINAL_SESSION_LIMIT` | 409 | `Terminal:MaxSessionsPerConnection` or `Terminal:MaxSessions` reached |
 | `TERMINAL_INVALID_SIZE` | 400 | `columns`/`rows` outside 1–1000 |
 | `TERMINAL_SESSION_NOT_FOUND` | 404 | Missing, already closed, or owned by another connection |
+| `TERMINAL_POD_NOT_RUNNING` | 409 | The pod is not `Running` |
+| `TERMINAL_CONTAINER_NOT_RUNNING` | 409 | The pod runs, but the chosen container does not (waiting, crashed, terminated) |
+| `TERMINAL_CONTAINER_NOT_FOUND` | 404 | The pod has no such (regular) container |
 
 ## Configuration (`Terminal` section, validated on start)
 
@@ -61,5 +82,5 @@ sessions are closed and nobody is listening.
 |---|---|---|
 | `IdleTimeoutMinutes` | 30 | 1–1440 |
 | `MaxSessionsPerConnection` | 4 | 1–16 |
-| `MaxSessions` | 50 | 1–500 (whole process; one SSH connection each) |
+| `MaxSessions` | 50 | 1–500 (whole process; SSH and pod shells together, one connection each) |
 | `IdleCheckSeconds` | 60 | 5–3600 |

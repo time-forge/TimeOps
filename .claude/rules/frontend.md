@@ -114,8 +114,8 @@ src/
 - Events carry a sequence number. On connect and on `onreconnected`: subscribe, **then** reload persisted state over
   REST (lines and the object itself), and keep items by sequence (dedupe + sort), so nothing is lost or doubled
   (`hooks/use-run-log.ts`). Remote text written to a read-only xterm (run logs) is sanitized (colours only).
-- Exception: the interactive terminal (`components/terminal/terminal-view.tsx`, `hooks/use-terminal.ts`,
-  `/hubs/terminal`) writes output as-is, because `vim`/`top` need cursor control. It has no sequence numbers and no
+- Exception: the interactive terminal (`components/terminal/terminal-view.tsx`, `hooks/use-terminal.ts` with a
+  server or pod `TerminalTarget`, `/hubs/terminal`; server page and pod shell panel) writes output as-is, because `vim`/`top` need cursor control. It has no sequence numbers and no
   reattach: a dropped connection ends the session (`docs/api/terminal.md`).
 - Hooks (e.g. `useRunStream(runId)`) write into the TanStack Query cache and close the connection on unmount.
 

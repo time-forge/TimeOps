@@ -363,9 +363,9 @@ generated-secret preservation). Clusters can also be **imported from a kubeconfi
 `docs/superpowers/specs/2026-11-10-kubeconfig-import-design.md`). **Cluster resources** are built (2026-11-11,
 `docs/superpowers/specs/2026-11-11-cluster-resources-design.md`): Lens-style pages for nodes, namespaces, events,
 workloads, network, config and storage; YAML edit, delete (single and bulk, uid-checked), scale, restart,
-pod logs; Secret detail with audited reveal and edit; polling. With it, server clusters
+pod logs; Secret detail with audited reveal and edit; pod shell (exec, fixed bottom panel, audited); polling. With it, server clusters
 switched to a **direct connection** (k3s kubeconfig read over SSH once, stored encrypted; the SSH tunnel is kept for
-later). Next: watch (realtime), pod shell and port-forward, CRDs, permissions per role, an SSH tunnel for clusters whose
+later). Next: watch (realtime), port-forward, CRDs, permissions per role, an SSH tunnel for clusters whose
 API port is closed, charts from Git, releases. **Workspace secrets** are built (2026-11-11,
 `docs/superpowers/specs/2026-11-11-workspace-secrets-design.md`): `${{ secrets.NAME }}` in values / Secret
 `stringData`, a managed Secret, store values replace cluster values, checksum rollout, leak warnings, masking, "save

@@ -2,13 +2,13 @@ import { useState } from "react"
 import { Link, createFileRoute } from "@tanstack/react-router"
 import { ArrowLeft, RotateCw, SquareTerminal } from "lucide-react"
 
-import type { TerminalCloseReason } from "@/@types/models"
 import { TerminalView, type TerminalHandle } from "@/components/terminal/terminal-view"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { useGetServerById } from "@/hooks/api/use-server"
 import { useTerminal, type TerminalState } from "@/hooks/use-terminal"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
+import { TERMINAL_STATE_LABEL, terminalClosedMessage } from "@/lib/terminal"
 import { cn } from "@/lib/utils"
 
 // Trailing "_": a page of its own, not rendered inside the server detail page.
@@ -18,28 +18,13 @@ export const Route = createFileRoute("/_app/servers/$serverId_/terminal")({
 
 const HOST_KEY_MISMATCH = "SERVER_HOST_KEY_MISMATCH"
 
-const REASON_TEXT: Record<TerminalCloseReason, string> = {
-  exited: "The shell exited.",
-  closed: "Session closed.",
-  disconnected: "The connection to TimeOps was interrupted.",
-  idle: "Closed after a period without input.",
-  signed_out: "You signed out.",
-  connection_lost: "The connection to the server was lost.",
-}
-
-const STATE_LABEL: Record<TerminalState["status"], { label: string; dot: string }> = {
-  connecting: { label: "Connecting", dot: "bg-muted-foreground animate-pulse" },
-  connected: { label: "Connected", dot: "bg-success" },
-  closed: { label: "Closed", dot: "bg-destructive" },
-}
-
 function ServerTerminalPage() {
   const { serverId } = Route.useParams()
   const workspaceId = useWorkspaceId()
   const { data: server } = useGetServerById(workspaceId, serverId)
   const [view, setView] = useState<TerminalHandle | null>(null)
-  const { state, reconnect } = useTerminal(workspaceId, serverId, view)
-  const badge = STATE_LABEL[state.status]
+  const { state, reconnect } = useTerminal(workspaceId, { kind: "server", serverId }, view)
+  const badge = TERMINAL_STATE_LABEL[state.status]
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 p-6">
@@ -100,8 +85,7 @@ function ClosedOverlay({
   serverId: string
   onReconnect: () => void
 }) {
-  const message =
-    state.errorMessage ?? (state.reason ? REASON_TEXT[state.reason] : "Session closed.")
+  const message = terminalClosedMessage(state)
   return (
     <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 border-t border-zinc-800 bg-zinc-950/95 p-4 text-sm text-zinc-200 sm:flex-row sm:items-center sm:justify-between">
       <span>{message}</span>

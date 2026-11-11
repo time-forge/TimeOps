@@ -8,6 +8,7 @@ namespace TimeOps.Application.Features.ClusterResources;
 public static class ResourceAudit
 {
     public const string UidDetail = "uid";
+    public const string ContainerDetail = "container";
     public const string KeysDetail = "keys";
     public const string SetDetail = "set";
     public const string RemovedDetail = "removed";

@@ -29,6 +29,7 @@ public static class AuditActions
     public const string ResourceDelete = "resource.delete";
     public const string WorkloadRestart = "workload.restart";
     public const string WorkloadScale = "workload.scale";
+    public const string PodExec = "pod.exec";
 }
 
 /// <summary>

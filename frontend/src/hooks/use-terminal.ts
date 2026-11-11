@@ -1,11 +1,17 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import type { TerminalCloseReason, TerminalOpenResponse } from "@/@types/models"
 import type { TerminalHandle } from "@/components/terminal/terminal-view"
 import { createHubConnection } from "@/lib/signalr"
 
 const HUB = "/hubs/terminal"
-const METHODS = { open: "Open", input: "Input", resize: "Resize", close: "Close" } as const
+const METHODS = {
+  open: "Open",
+  openPod: "OpenPod",
+  input: "Input",
+  resize: "Resize",
+  close: "Close",
+} as const
 const EVENTS = { output: "TerminalOutput", closed: "TerminalClosed" } as const
 const RESIZE_DEBOUNCE_MS = 150
 /** Pastes are sent in pieces well below the hub's message limit (1 MiB; SignalR's default is 32 KB). */
@@ -25,26 +31,45 @@ function chunks(text: string, size: number): string[] {
   return parts
 }
 
+/** What the shell runs on: a server over SSH, or a pod's container (exec). `container` null = the pod's default. */
+export type TerminalTarget =
+  | { kind: "server"; serverId: string }
+  | { kind: "pod"; clusterId: string; namespace: string; pod: string; container: string | null }
+
+function targetKey(target: TerminalTarget): string {
+  return target.kind === "server"
+    ? `server:${target.serverId}`
+    : `pod:${target.clusterId}:${target.namespace}:${target.pod}:${target.container ?? ""}`
+}
+
 export type TerminalState =
   | { status: "connecting" }
   | { status: "connected" }
   | { status: "closed"; reason?: TerminalCloseReason; errorCode?: string; errorMessage?: string }
 
 /**
- * One interactive shell on a server over /hubs/terminal. The session lives as long as this hook's effect: unmount
+ * One interactive shell (server or pod) over /hubs/terminal. The session lives as long as this hook's effect: unmount
  * closes it, and a dropped connection ends it (the server closes sessions of a lost connection, so there is no
  * reattach). `reconnect()` opens a new session.
  */
 export function useTerminal(
   workspaceId: string | undefined,
-  serverId: string,
+  target: TerminalTarget,
   view: TerminalHandle | null
 ) {
   const [state, setState] = useState<TerminalState>({ status: "connecting" })
   const [attempt, setAttempt] = useState(0)
+  // The effect depends on the key, not on the object, so a new object for the same target keeps the session.
+  const key = targetKey(target)
+  const targetRef = useRef(target)
+  // Declared before the session effect, so it runs first and the session opens with the latest target.
+  useEffect(() => {
+    targetRef.current = target
+  })
 
   useEffect(() => {
     if (!workspaceId || !view) return
+    const current = targetRef.current
     const { term, fit } = view
     const hub = createHubConnection(HUB)
     let sessionId: string | null = null
@@ -85,13 +110,25 @@ export function useTerminal(
     const open = async () => {
       await hub.start()
       fit.fit()
-      const opened = await hub.invoke<TerminalOpenResponse>(
-        METHODS.open,
-        workspaceId,
-        serverId,
-        term.cols,
-        term.rows
-      )
+      const opened =
+        current.kind === "server"
+          ? await hub.invoke<TerminalOpenResponse>(
+              METHODS.open,
+              workspaceId,
+              current.serverId,
+              term.cols,
+              term.rows
+            )
+          : await hub.invoke<TerminalOpenResponse>(
+              METHODS.openPod,
+              workspaceId,
+              current.clusterId,
+              current.namespace,
+              current.pod,
+              current.container,
+              term.cols,
+              term.rows
+            )
       if (disposed) {
         if (opened.sessionId)
           await hub.invoke(METHODS.close, opened.sessionId).catch(() => undefined)
@@ -121,7 +158,7 @@ export function useTerminal(
       const closing = id ? hub.invoke(METHODS.close, id).catch(() => undefined) : Promise.resolve()
       void closing.finally(() => hub.stop())
     }
-  }, [workspaceId, serverId, view, attempt])
+  }, [workspaceId, key, view, attempt])
 
   const reconnect = () => {
     setState({ status: "connecting" })

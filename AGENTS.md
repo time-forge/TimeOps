@@ -157,8 +157,8 @@ Migrations must be added for **both** providers (see `.claude/rules/database.md`
 - Never log secrets: SSH keys, sudo passwords, step outputs marked `sensitive`, GitHub keys/tokens, registry passwords.
 - Pin SSH host keys; refuse to connect when a fingerprint changes.
 - User input reaches remote commands only as environment variables, never by string concatenation. Exception: the
-  interactive terminal (`/hubs/terminal`) forwards the user's keystrokes to a PTY they drive; TimeOps builds no
-  command from them. Terminal input and output are never logged or stored.
+  interactive terminal (`/hubs/terminal`: SSH on a server, exec in a pod) forwards the user's keystrokes to a PTY they
+  drive; TimeOps builds no command from them (the pod shell's command is a fixed constant). Terminal input and output are never logged or stored.
 - Verify GitHub webhook signatures with `CryptographicOperations.FixedTimeEquals`; verify the Manifest-flow `state`.
 - Pass registry passwords via stdin; use BuildKit `--secret`, never build args, for secrets.
 - Mounting `docker.sock` equals root on the host; buildkitd TCP has no auth (cluster-only + NetworkPolicy/mTLS).

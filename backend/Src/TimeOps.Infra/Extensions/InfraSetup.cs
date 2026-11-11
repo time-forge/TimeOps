@@ -82,6 +82,7 @@ public static class InfraSetup
         services.AddScoped<ISecretApplySequencer, SecretApplySequencer>();
         // Terminal: live PTY sessions outlive any scope (single Api instance).
         services.AddSingleton<ITerminalSessions, InMemoryTerminalSessions>();
+        services.AddSingleton<TimeOps.Kubernetes.Exec.IPodShellOpener, TimeOps.Kubernetes.Exec.WebSocketPodShellOpener>();
         // Profile templates: the built-ins today; a cloud catalog later replaces this registration only.
         services.AddSingleton<IProfileTemplateSource, BuiltInProfileTemplateSource>();
         // Kubernetes: API sessions through an SSH tunnel to the cluster's server node (kubeconfig never stored).

@@ -15,6 +15,7 @@ import { PodLogsSheet } from "@/components/cluster-resources/pod-logs-sheet"
 import { ResourceListPage } from "@/components/cluster-resources/resource-list-page"
 import { IconButton } from "@/components/shared/icon-button"
 import { podTone } from "@/lib/cluster-resource"
+import { usePodShellStore } from "@/store/pod-shell"
 import { cn } from "@/lib/utils"
 
 export const Route = createFileRoute("/_app/clusters/$clusterId/pods")({
@@ -29,6 +30,7 @@ function PodsPage() {
   const { clusterId } = Route.useParams()
   const [tab, setTab] = useState<StatusTab>("All")
   const [logsOf, setLogsOf] = useState<PodSummary | null>(null)
+  const openShell = usePodShellStore((s) => s.open)
 
   return (
     <>
@@ -126,7 +128,24 @@ function PodsPage() {
           },
         ]}
         rowActions={(p) => (
-          <IconButton icon="logs" label={`Logs of ${p.meta.name}`} onClick={() => setLogsOf(p)} />
+          <>
+            <IconButton
+              icon="shell"
+              label={
+                p.status === "Running" ? `Shell in ${p.meta.name}` : `${p.meta.name} is not running`
+              }
+              disabled={p.status !== "Running"}
+              onClick={() =>
+                openShell({
+                  clusterId,
+                  namespace: p.meta.namespace ?? "",
+                  pod: p.meta.name,
+                  containers: p.containers,
+                })
+              }
+            />
+            <IconButton icon="logs" label={`Logs of ${p.meta.name}`} onClick={() => setLogsOf(p)} />
+          </>
         )}
       />
       <PodLogsSheet

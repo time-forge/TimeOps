@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.SignalR;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Features.Terminal;
 using TimeOps.Api.Hubs;
@@ -17,7 +18,8 @@ internal static class TerminalConfig
             .Validate(options => options.IsValid(), InvalidMessage)
             .ValidateOnStart();
         services.AddSingleton<ITerminalEvents, SignalRTerminalEvents>();
-        services.AddSignalR().AddHubOptions<TerminalHub>(hub => hub.MaximumReceiveMessageSize = TerminalHub.MaxReceiveMessageBytes);
+        services.AddSignalR(hubs => hubs.AddFilter<HubActorFilter>()) // audit actor inside hub methods
+            .AddHubOptions<TerminalHub>(hub => hub.MaximumReceiveMessageSize = TerminalHub.MaxReceiveMessageBytes);
         return services;
     }
 }

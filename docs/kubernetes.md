@@ -189,7 +189,14 @@ The Lens-style cluster pages (API: `docs/api/cluster-resources.md`, spec:
 
 Summaries (`Application/Features/ClusterResources/ResourceSummaries`) map sanitized objects to one contract per kind;
 services in `Infra/Services/ClusterResources/` open one session per request (`ClusterApiCalls`). The UI polls every
-5 s while Live is on; watch, exec and port-forward come later.
+5 s while Live is on; watch and port-forward come later.
+
+**Pod shell (exec):** `Exec/` in the engine. `PodShell.SelectContainer` (running pod, regular container, default-container
+annotation), `PodShell.Command` (fixed: bash, else sh), `IPodShellOpener` → `WebSocketPodShellOpener` /
+`WebSocketPodShell` (KubernetesClient `WebSocketNamespacedPodExecAsync` + `StreamDemuxer`: stdin, stdout, status,
+resize; tty, no stderr). The WebSocket gets the session's CA, client certificate and token from the library, not from
+the `HttpClient` handlers. Infra's `TerminalService.OpenPodAsync` keeps the cluster session open with the shell
+(`ClusterApiCalls.RunKeepingSessionAsync`, `PodTerminalSession`) and drives it like an SSH terminal.
 
 ## Delete rules
 
@@ -211,5 +218,5 @@ services in `Infra/Services/ClusterResources/` open one session per request (`Cl
 
 ## Next
 
-Cluster resources: watch (realtime), pod shell (exec) and port-forward, generic kinds and CRDs, permissions per role.
+Cluster resources: watch (realtime), port-forward, generic kinds and CRDs, permissions per role.
 An SSH tunnel for clusters whose API port is closed (the connector is kept), charts from Git, an external secret store (Key Vault / External Secrets Operator), multi-node clusters, and releases.

@@ -9,8 +9,8 @@ using TimeOps.Provisioning.Ssh;
 namespace TimeOps.Api.Hubs;
 
 /// <summary>
-/// Interactive SSH shells (/hubs/terminal), same session cookie as the Api (fallback policy). A session belongs to the
-/// connection that opened it; it ends with the connection, on <c>Close</c>, when the shell exits, when idle, on
+/// Interactive shells (/hubs/terminal): SSH on a server (<c>Open</c>) or exec in a pod (<c>OpenPod</c>), same session
+/// cookie as the Api (fallback policy). A session belongs to the connection that opened it; it ends with the connection, on <c>Close</c>, when the shell exits, when idle, on
 /// logout, and when the sign-in cookie expires (<c>CloseOnAuthenticationExpiration</c>).
 /// </summary>
 public sealed class TerminalHub(ITerminalService terminals) : Hub
@@ -32,6 +32,17 @@ public sealed class TerminalHub(ITerminalService terminals) : Hub
         if (!TerminalSize.IsValid(columns, rows)) return Failed(TerminalErrors.InvalidSize);
         var owner = new TerminalOwner(Context.ConnectionId, UserId());
         var opened = await terminals.OpenAsync(workspaceId, serverId, new TerminalSize(columns, rows), owner, Context.ConnectionAborted);
+        return opened.IsSuccess ? new TerminalOpenResponse(opened.Value, null, null) : Failed(opened.Errors[0]);
+    }
+
+    /// <summary>A shell in a pod's container (exec, TTY); <paramref name="container"/> null = the pod's default container.</summary>
+    public async Task<TerminalOpenResponse> OpenPod(Guid workspaceId, Guid clusterId, string ns, string pod, string? container,
+        int columns, int rows)
+    {
+        if (!TerminalSize.IsValid(columns, rows)) return Failed(TerminalErrors.InvalidSize);
+        var owner = new TerminalOwner(Context.ConnectionId, UserId());
+        var opened = await terminals.OpenPodAsync(workspaceId, clusterId, ns, pod, container, new TerminalSize(columns, rows), owner,
+            Context.ConnectionAborted);
         return opened.IsSuccess ? new TerminalOpenResponse(opened.Value, null, null) : Failed(opened.Errors[0]);
     }
 

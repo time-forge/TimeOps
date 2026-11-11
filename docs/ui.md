@@ -53,8 +53,8 @@ bottom dock (Terminal/Logs/Port forwards tabs) was removed: see "No bottom dock"
 - **Create ▾** depends on context: global → Server, Cluster, App; cluster → Resource from YAML.
 - **No bottom dock**: the reference's dock took space on every page and stayed empty (the run page and the server
   terminal page already show logs and shells full size). Later, if needed: a header "N running" indicator fed by a
-  workspace-level SignalR event (no polling), opening a Sheet with a run's live log; pod logs/shell get a Sheet or page
-  of their own.
+  workspace-level SignalR event (no polling), opening a Sheet with a run's live log; pod logs get a Sheet. The pod
+  shell is a fixed panel at the bottom for now (below), to be reworked later.
 
 ## Navigation
 
@@ -126,10 +126,11 @@ The mock mechanism (`VITE_USE_MOCKS`, `MOCKED_RESOURCES`) stays for future resou
 | 1 (real Api) — built 2026-11-10 | Clusters (from a k3s server), Applications, application runs | Overview (status, nodes, applications); resource pages "coming with cluster resources" |
 | 1 (real Api) — built 2026-11-11 | | Nodes, Namespaces, Events, Workloads, Network, Config & Storage; YAML edit, delete, Scale, Restart, pod logs (polling) |
 | 1 (next) | | Provisioning |
-| Later | Apps, Builds, Deployments, Domains, Certificates, Integrations | Watch (realtime), Shell, Port forwards, CRDs, permissions |
+| Later | Apps, Builds, Deployments, Domains, Certificates, Integrations | Watch (realtime), Port forwards, CRDs, permissions |
 
-Shell and port forwarding need the Api to proxy Kubernetes exec/port-forward: safe in desktop (local) mode; server
-mode needs authorization first.
+Port forwarding needs the Api to proxy Kubernetes port-forward: safe in desktop (local) mode; server mode needs
+authorization first. The pod shell (exec) is built (2026-11-11) and open to every signed-in user, like the server
+terminal; permissions come later.
 
 ## Cluster resource pages
 
@@ -155,8 +156,14 @@ mode needs authorization first.
   single delete dialog (type its name); several ask to type `delete N <kind>` (e.g. `delete 3 pods`), list five names
   and "and N more", and warn when some are managed by an application. Deletes run 5 at a time, each tied to the
   object's uid (a pod recreated meanwhile is left alone); one toast reports deleted / already gone / recreated / failed.
-- **Deviations from the reference:** ConfigMaps and Secrets are a table, not the reference's card grid; no Shell / Port forward row
-  buttons yet; logs open in a **Sheet** (container, lines, previous, timestamps, wrap, filter, download, Live polling)
+- **Pod shell** (`components/cluster-resources/pod-shell-panel.tsx`): the **Shell** row button on Pods (disabled when the
+  pod is not Running) opens a panel fixed to the bottom of the window (45% height, always dark like the server
+  terminal): pod name, status, a container picker ("default container" + the pod's containers; changing it opens a new
+  session), Reconnect when closed, and **×** to end the session. One shell at a time (another pod replaces it); it
+  stays open across the cluster's pages and ends when leaving the cluster. A first version: dock, tabs and resizing
+  come later.
+- **Deviations from the reference:** ConfigMaps and Secrets are a table, not the reference's card grid; no Port forward row
+  buttons yet; the shell is a fixed panel, not the reference's dock tab; logs open in a **Sheet** (container, lines, previous, timestamps, wrap, filter, download, Live polling)
   instead of the streaming bottom dock; Nodes, Namespaces and Events are read-only.
 
 ## List pages (Servers, Runs, cluster resources)

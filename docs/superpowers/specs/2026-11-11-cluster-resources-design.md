@@ -32,7 +32,7 @@ Checked against the package's own XML docs (`~/.nuget/packages/kubernetesclient/
 | Topic | Decision |
 |---|---|
 | Scope v1 | Read a fixed set of kinds + delete, restart, scale, edit YAML, pod logs (no follow) |
-| Later | Exec / shell, port-forward, watch (realtime), generic kinds and CRDs, permissions per role |
+| Later | Port-forward, watch (realtime), generic kinds and CRDs, permissions per role (exec / shell: built, see "Pod shell") |
 | Refresh | **Polling** (TanStack Query `refetchInterval`), no watch |
 | Connection | Every Kubernetes call goes through the one shared `IClusterConnector` → `IClusterSession`. **Server clusters connect directly** to `https://<node>:6443` with a stored kubeconfig, like imported clusters. `SshTunnelClusterConnector` stays in the code for later reuse, no longer the default path |
 | Managed objects | Editing an object deployed by TimeOps (label `timeops.io/app`) is allowed, with a warning |
@@ -264,3 +264,19 @@ Ported from the KubeLens reference (`~/Downloads/k8s`), element for element, wit
   - `secret.reveal` and `secret.update`
   - `resource.update` (YAML) and `resource.delete`
   - `workload.restart` and `workload.scale`
+
+## Pod shell (exec), added 2026-11-11
+
+Decided after v1: a shell in a pod's container, reusing the server terminal.
+
+| Topic | Decision |
+|---|---|
+| Transport | The existing hub `/hubs/terminal` gets `OpenPod`; `Input`, `Resize`, `Close`, events, limits, idle timeout and logout are shared with SSH sessions (one session store, one limit). A separate hub would duplicate all of it; per-method policies cover different permissions later |
+| Engine | `TimeOps.Kubernetes/Exec`: `IPodShellOpener` (port, faked in integration tests) → `WebSocketPodShell` over KubernetesClient's exec WebSocket and `StreamDemuxer` (tty, stdin, stdout, status channel, resize channel) |
+| Command | Fixed constant `PodShell.Command`: bash when present, else sh. No user-chosen command |
+| Container | Asked one, else the default-container annotation, else the first; pod must be Running and the container running |
+| Exec failure | The status channel's message (e.g. no `/bin/sh`) is shown as the last output line; reason `exited` |
+| Session ownership | The cluster session stays open with the shell (`ClusterApiCalls.RunKeepingSessionAsync`, `PodTerminalSession` adapts it to the terminal service) |
+| Audit | `pod.exec` on open (container only). The hub has no `HttpContext`, so `HubActorFilter` gives `ICurrentActor` the connection's user |
+| UI | A panel fixed to the bottom (one shell, container picker, close button), mounted in the cluster layout; reworked later |
+| Permissions | Every signed-in user for now, like the server terminal |
