@@ -12,9 +12,10 @@ using TimeOps.Provisioning.Ssh;
 namespace TimeOps.Infra.Kubernetes;
 
 /// <summary>
-/// Reaches a k3s API through SSH: connects to the cluster's first server node (pinned host key), reads
-/// <c>/etc/rancher/k3s/k3s.yaml</c> with <c>sudo -n</c> (kept in memory only), forwards a random local port to the
-/// node's 127.0.0.1:6443 and points the kubeconfig at it (the k3s certificate covers 127.0.0.1).
+/// SSH access to a server cluster's first server node (pinned host key). <see cref="ReadKubeconfigAsync"/> reads
+/// <c>/etc/rancher/k3s/k3s.yaml</c> with <c>sudo -n</c> for <see cref="ClusterConnector"/>, which stores it and calls
+/// the API directly. <see cref="OpenAsync"/> (a tunnel: a random local port forwarded to the node's 127.0.0.1:6443,
+/// which the k3s certificate covers) is kept for later reuse and not called by default.
 /// </summary>
 public sealed class SshTunnelClusterConnector(
     IServerRepository servers,
@@ -31,24 +32,69 @@ public sealed class SshTunnelClusterConnector(
     private const string KubeconfigInvalidPrefix = "The k3s kubeconfig on the node could not be used: ";
     private const string TunnelFailedPrefix = "Could not open the tunnel to the Kubernetes API: ";
 
+    /// <summary>
+    /// Reads the node's k3s kubeconfig over SSH (pinned host key) and closes the connection. Returns the kubeconfig (a
+    /// secret: the caller encrypts it and never logs it) and the API address of the node (<c>https://&lt;host&gt;:6443</c>).
+    /// </summary>
+    /// <exception cref="ClusterConnectException"/>
+    public async Task<(string Kubeconfig, string ApiServer)> ReadKubeconfigAsync(Cluster cluster, CancellationToken ct)
+    {
+        var (server, shell) = await ConnectAsync(cluster, ct);
+        await using (shell)
+        {
+            try
+            {
+                var kubeconfig = await K3sKubeconfig.ReadAsync(shell, options.Value.CommandTimeout, ct, useSudo: server.Username != RootUser);
+                return (kubeconfig, ServerApiAddress(server.Host));
+            }
+            catch (KubeconfigUnreadableException error)
+            {
+                throw new ClusterConnectException(ClusterFailure.KubeconfigUnreadable, error.Message, error);
+            }
+            catch (SshConnectException error)
+            {
+                throw new ClusterConnectException(ClusterFailure.ServerUnreachable, $"{server.Name}: {error.Message}", error);
+            }
+            catch (Exception error) when (error is not OperationCanceledException and not ClusterConnectException)
+            {
+                // Command timeout, socket errors: never a 500.
+                throw new ClusterConnectException(ClusterFailure.ServerUnreachable, $"{server.Name}: {error.Message}", error);
+            }
+        }
+    }
+
+    /// <summary>The k3s API of a node, reached directly: <c>https://&lt;host&gt;:6443</c> (IPv6 literals in brackets).</summary>
+    public static string ServerApiAddress(string host) => new UriBuilder(Uri.UriSchemeHttps, host.Trim(), ApiPort).Uri.GetLeftPart(UriPartial.Authority);
+
+    /// <summary>
+    /// Tunnel session (not used by default since the API is called directly; kept for clusters whose API port is not
+    /// reachable, later): reads the kubeconfig and forwards a local port to the node's 127.0.0.1:6443.
+    /// </summary>
     public async Task<IClusterSession> OpenAsync(Cluster cluster, CancellationToken ct)
+    {
+        var (server, shell) = await ConnectAsync(cluster, ct);
+        return await OpenTunnelAsync(server, shell, ct);
+    }
+
+    private async Task<(Server Server, IRemoteShell Shell)> ConnectAsync(Cluster cluster, CancellationToken ct)
     {
         var serverId = cluster.PrimaryServerId ?? throw new ClusterConnectException(ClusterFailure.ServerUnreachable, NoNodeMessage);
         var server = await servers.FindAsync(cluster.WorkspaceId, serverId, ct)
             ?? throw new ClusterConnectException(ClusterFailure.ServerUnreachable, NodeMissingMessage);
         var credential = await credentials.FindAsync(cluster.WorkspaceId, server.CredentialId, ct)
             ?? throw new ClusterConnectException(ClusterFailure.ServerUnreachable, NodeMissingMessage);
-
-        IRemoteShell shell;
         try
         {
-            shell = await ssh.ConnectPinnedAsync(server, credential, ct);
+            return (server, await ssh.ConnectPinnedAsync(server, credential, ct));
         }
         catch (SshConnectException error)
         {
             throw new ClusterConnectException(ClusterFailure.ServerUnreachable, $"{server.Name}: {error.Message}", error);
         }
+    }
 
+    private async Task<IClusterSession> OpenTunnelAsync(Server server, IRemoteShell shell, CancellationToken ct)
+    {
         try
         {
             // Root reads the file directly (provisioning does not use sudo for root either).

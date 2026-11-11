@@ -35,6 +35,9 @@ public sealed class FakeSshConnector : ISshConnector
     /// <summary>Profile scripts run (host, decoded script), for assertions.</summary>
     public ConcurrentQueue<(string Host, string Script)> Scripts { get; } = new();
 
+    /// <summary>Hosts whose k3s kubeconfig was read (one entry per read).</summary>
+    public ConcurrentQueue<string> KubeconfigReads { get; } = new();
+
     /// <summary>
     /// How profile commands answer: by default every command succeeds and echoes its last line, so `check`-less steps
     /// change and `check` steps are ok. Tests replace it to script failures or slow steps.
@@ -143,12 +146,15 @@ public sealed class FakeSshConnector : ISshConnector
             if (owner._runFailures.TryRemove(host, out var failure)) throw failure;
             var script = Encoding.UTF8.GetString(Convert.FromBase64String(command.Split(' ')[1]));
             if (script.Contains(K3sKubeconfig.Path, StringComparison.Ordinal))
+            {
+                owner.KubeconfigReads.Enqueue(host);
                 return HostPrefix(host) switch
                 {
                     NoSudoPrefix => new CommandResult(1, "", "sudo: a password is required"),
                     BadKubeconfigPrefix => new CommandResult(0, "this: is: not: a kubeconfig", ""),
                     _ => new CommandResult(0, TimeOps.Kubernetes.Tests.StubKubernetesApi.Kubeconfig, ""),
                 };
+            }
             var output = script.Contains("uname_s", StringComparison.Ordinal) ? Facts(host) : Metrics();
             return new CommandResult(0, output, "");
         }

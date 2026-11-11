@@ -13,7 +13,18 @@ namespace TimeOps.Kubernetes.Connection;
 public sealed class KubeRest
 {
     public const string FieldManager = "timeops";
+    /// <summary>Field manager of writes made from the UI (edit, restart, scale): never <see cref="FieldManager"/>.</summary>
+    public const string UiFieldManager = "timeops-ui";
     public const string ApplyPatchContentType = "application/apply-patch+yaml";
+    public const string MergePatchContentType = "application/merge-patch+json";
+    public const string StrategicMergePatchContentType = "application/strategic-merge-patch+json";
+    /// <summary>Items per LIST request.</summary>
+    public const int ListPageSize = 500;
+    private const string ItemsField = "items";
+    private const string LimitQuery = "?limit=";
+    private const string ContinueQuery = "&continue=";
+    private const string FieldManagerQuery = "?fieldManager=";
+    private const string ContinueField = "continue";
     private const string JsonContentType = "application/json";
     private const string DryRunAll = "All";
     private const string PropagationBackground = "Background";
@@ -59,6 +70,65 @@ public sealed class KubeRest
         if (response.StatusCode == HttpStatusCode.NotFound) return false;
         await ReadAsync(response, ct).ConfigureAwait(false);
         return true;
+    }
+
+    /// <summary>
+    /// Lists a collection page by page (<c>limit</c> / <c>continue</c>) until it ends or <paramref name="cap"/> items
+    /// were read; <c>Truncated</c> is true when more items exist.
+    /// </summary>
+    public async Task<(IReadOnlyList<JsonObject> Items, bool Truncated)> ListAsync(string collectionPath, int cap, CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cap);
+        var items = new List<JsonObject>();
+        string? next = null;
+        do
+        {
+            var limit = Math.Min(ListPageSize, cap - items.Count);
+            var query = LimitQuery + limit.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + (next is null ? string.Empty : ContinueQuery + Uri.EscapeDataString(next));
+            using var response = await SendAsync(HttpMethod.Get, collectionPath + query, null, ct).ConfigureAwait(false);
+            var page = await ReadAsync(response, ct).ConfigureAwait(false);
+            foreach (var item in page[ItemsField]?.AsArray() ?? [])
+                if (item is JsonObject obj) items.Add((JsonObject)obj.DeepClone());
+            next = (string?)page[Manifests.Manifest.MetadataField]?[ContinueField];
+            if (string.IsNullOrEmpty(next)) return (items, false);
+        }
+        while (items.Count < cap);
+        return (items, true);
+    }
+
+    /// <summary>
+    /// Replaces the object (<c>PUT</c>) as field manager <see cref="UiFieldManager"/>. The body's
+    /// <c>metadata.resourceVersion</c> makes it conditional: a concurrent change answers 409.
+    /// </summary>
+    public async Task<JsonObject> ReplaceAsync(string path, JsonObject body, CancellationToken ct)
+    {
+        var content = new StringContent(body.ToJsonString(), Encoding.UTF8);
+        content.Headers.ContentType = new MediaTypeHeaderValue(JsonContentType);
+        using var response = await SendAsync(HttpMethod.Put, path + FieldManagerQuery + UiFieldManager, content, ct).ConfigureAwait(false);
+        return await ReadAsync(response, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Merge or strategic-merge patch as field manager <see cref="UiFieldManager"/>.</summary>
+    public async Task<JsonObject> PatchAsync(string path, JsonObject body, string patchContentType, CancellationToken ct)
+    {
+        var content = new StringContent(body.ToJsonString(), Encoding.UTF8);
+        content.Headers.ContentType = new MediaTypeHeaderValue(patchContentType);
+        using var response = await SendAsync(HttpMethod.Patch, path + FieldManagerQuery + UiFieldManager, content, ct).ConfigureAwait(false);
+        return await ReadAsync(response, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A plain-text sub-resource (pod logs); null when the object does not exist (404). Other failures (e.g. 400 for an
+    /// unknown container) throw <see cref="KubeApiException"/> with the server's message. The text is never logged.
+    /// </summary>
+    public async Task<string?> GetTextAsync(string pathAndQuery, CancellationToken ct)
+    {
+        using var response = await SendAsync(HttpMethod.Get, pathAndQuery, null, ct).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        if (response.IsSuccessStatusCode) return await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        await ReadAsync(response, ct).ConfigureAwait(false);   // throws
+        return null;
     }
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string pathAndQuery, HttpContent? content, CancellationToken ct)

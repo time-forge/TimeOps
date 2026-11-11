@@ -11,3 +11,8 @@ export function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message
   return "Something went wrong."
 }
+
+/** The Api's error code (`error.code` of the envelope), e.g. to branch on a conflict. */
+export function getErrorCode(error: unknown): string | undefined {
+  return isAxiosError<ApiErrorResponse>(error) ? error.response?.data?.error?.code : undefined
+}

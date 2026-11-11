@@ -17,6 +17,7 @@ public sealed class ClusterEndpoints : IEndpoint
     public const string Import = "/import";
     public const string KubeconfigSuffix = "/kubeconfig";
     public const string Kubeconfig = ById + KubeconfigSuffix;
+    public const string RefreshCredentials = ById + "/refresh-credentials";
     private const string WorkspaceGroup = WorkspaceEndpoints.Group + WorkspaceEndpoints.ById;
     private const string UnknownUser = "unknown";
 
@@ -29,6 +30,7 @@ public sealed class ClusterEndpoints : IEndpoint
         public const string Delete = "DeleteCluster";
         public const string Import = "ImportCluster";
         public const string ReplaceKubeconfig = "ReplaceClusterKubeconfig";
+        public const string RefreshCredentials = "RefreshClusterCredentials";
     }
 
     public void Map(RouteGroupBuilder group)
@@ -72,6 +74,15 @@ public sealed class ClusterEndpoints : IEndpoint
             .Produces<ApiResponse<ClusterResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
+
+        clusters.MapPost(RefreshCredentials, async (Guid workspaceId, Guid clusterId, ClaimsPrincipal user, HttpContext http,
+                    IClusterService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.RefreshCredentialsAsync(workspaceId, clusterId, user.Identity?.Name ?? UnknownUser, ct)))
+            .WithName(Operations.RefreshCredentials)
+            .Produces<ApiResponse<ClusterResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
 
         clusters.MapPost(Test, async (Guid workspaceId, Guid clusterId, HttpContext http, IClusterService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.TestAsync(workspaceId, clusterId, ct)))

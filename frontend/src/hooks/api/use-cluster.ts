@@ -84,6 +84,15 @@ export const useTestCluster = (workspaceId?: string) => {
   })
 }
 
+export const useRefreshClusterCredentials = (workspaceId?: string) => {
+  const invalidate = useInvalidateClusters()
+  return useMutation({
+    mutationFn: (clusterId: string) => clusterService.refreshCredentials(workspaceId!, clusterId),
+    // A failed refresh is recorded on the cluster too: refresh either way.
+    onSettled: invalidate,
+  })
+}
+
 export const useDeleteCluster = (workspaceId?: string) => {
   const invalidate = useInvalidateClusters()
   return useMutation({

@@ -32,6 +32,11 @@ export const clusterService = {
     api
       .put<ApiResponse<Cluster>>(`${clustersUrl(workspaceId)}/${clusterId}/kubeconfig`, request)
       .then((res) => unwrapApiResponse(res.data)),
+  /** Server clusters: read the k3s kubeconfig over SSH again and check the cluster. */
+  refreshCredentials: (workspaceId: string, clusterId: string) =>
+    api
+      .post<ApiResponse<Cluster>>(`${clustersUrl(workspaceId)}/${clusterId}/refresh-credentials`)
+      .then((res) => unwrapApiResponse(res.data)),
   test: (workspaceId: string, clusterId: string) =>
     api
       .post<ApiResponse<Cluster>>(`${clustersUrl(workspaceId)}/${clusterId}/test`)

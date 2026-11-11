@@ -17,6 +17,7 @@ public static class ClusterErrors
         public const string KubeconfigInvalid = "CLUSTER_KUBECONFIG_INVALID";
         public const string ApiServerRequired = "CLUSTER_API_SERVER_REQUIRED";
         public const string NotImported = "CLUSTER_NOT_IMPORTED";
+        public const string NotFromServer = "CLUSTER_NOT_FROM_SERVER";
     }
 
     private const int BadGateway = 502;
@@ -55,5 +56,8 @@ public static class ClusterErrors
             $"The kubeconfig's server is {server}, which is this machine for TimeOps. Enter the API address TimeOps can reach, e.g. https://<server-ip>:6443.");
 
     public static AppError NotImported(string name) =>
-        AppError.BadRequest(Codes.NotImported, $"Cluster '{name}' was created from a server: TimeOps reads its kubeconfig over SSH, there is none to replace.");
+        AppError.BadRequest(Codes.NotImported, $"Cluster '{name}' was created from a server: TimeOps reads its kubeconfig over SSH. Use Refresh credentials instead.");
+
+    public static AppError NotFromServer(string name) =>
+        AppError.BadRequest(Codes.NotFromServer, $"Cluster '{name}' was imported from a kubeconfig: replace its kubeconfig instead.");
 }

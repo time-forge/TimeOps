@@ -51,17 +51,25 @@ logged. Reached directly; TLS verified against the kubeconfig's CA chain (Kubern
 failed verification gets a hint: wrong CA, or `--tls-san` when no CA is given).
 Node count comes from the API. No TimeOps nodes, so the provisioning cross-check does not apply.
 
-**From a server (`server`)**: the platform never stores the kubeconfig. Per check or run
-(`Infra/Kubernetes/SshTunnelClusterConnector`):
+**From a server (`server`)**: reached **directly** like an imported cluster, at `https://<node host>:6443` (IPv6 in
+brackets), with the node's k3s kubeconfig stored encrypted (`ISecretProtector`, purpose `kubeconfig`). The kubeconfig
+is read over SSH only on create, on **Refresh credentials** (`POST /clusters/{id}/refresh-credentials`) and as a
+**backfill** when a cluster created before 2026-11-11 is first opened (`ClusterConnector`,
+`SshTunnelClusterConnector.ReadKubeconfigAsync`):
 
 1. SSH to the cluster's first `server` node with its **pinned host key** and stored credential.
 2. `sudo -n cat /etc/rancher/k3s/k3s.yaml` (fixed script; needs passwordless sudo for the SSH user; `root` reads it
-   without sudo) — kept in memory. Any failure to connect, read or parse it is a 502 (`CLUSTER_UNREACHABLE` /
+   without sudo). Any failure to connect, read or parse it is a 502 (`CLUSTER_UNREACHABLE` /
    `CLUSTER_KUBECONFIG_UNREADABLE`), never a 500.
-3. SSH.NET local forward `127.0.0.1:<random>` → node `127.0.0.1:6443` (loopback only; the k3s certificate covers
-   127.0.0.1).
-4. The kubeconfig's server URL is replaced with the local port. Disposing the session closes the API client, the
-   forward and the SSH connection.
+3. `KubeconfigInspector` checks it, it is encrypted on the cluster (`Cluster.StoreServerKubeconfig`) and the SSH
+   connection closes. Every later session is a direct HTTPS connection: no SSH per check, run or page refresh. When
+   the node's host is edited, the next session follows it (`Cluster.MoveServerApi`; the kubeconfig stays).
+
+TLS: the k3s certificate does not list the node's public address, but the kubeconfig carries the cluster CA and the
+chain is checked against it, so no `--tls-san` is needed. Port 6443 must be reachable from TimeOps (the k3s profile
+opens it in ufw); a failure says so and suggests Refresh credentials (k3s reinstalled, certificates rotated). The SSH
+tunnel (`SshTunnelClusterConnector.OpenAsync`: local forward to the node's `127.0.0.1:6443`) stays in the code for
+clusters whose API port is closed, later; it is not called.
 
 ## Plan and apply
 
@@ -94,7 +102,7 @@ Node count comes from the API. No TimeOps nodes, so the provisioning cross-check
   only, the message can quote data). For other kinds the server's message is kept because it is needed to fix the
   manifest; it can quote a field value (e.g. an env value from the chart's values), one more reason values must not
   hold secrets. No automatic delete/recreate.
-- **Aborts**: a cancel, a lost tunnel or a client timeout after the first write still records inventory = previous ∪
+- **Aborts**: a cancel, a lost connection or a client timeout after the first write still records inventory = previous ∪
   applied (the run ends cancelled, interrupted or failed "connection to the cluster was lost").
 
 ## Prune and uninstall
@@ -162,6 +170,27 @@ API and UI: `docs/api/secrets.md`; design: `docs/superpowers/specs/2026-11-11-wo
 - **Changed values**: an application whose last successful apply used another version of a referenced secret
   shows `secretsChanged`; the next apply (or "Save and apply" on the Secrets page) delivers the new value.
 
+## Cluster resources
+
+The Lens-style cluster pages (API: `docs/api/cluster-resources.md`, spec:
+`docs/superpowers/specs/2026-11-11-cluster-resources-design.md`). Engine part in `TimeOps.Kubernetes/Resources/`:
+
+- `ResourceKinds`: the fixed catalog (page slug → apiVersion, kind, plural, scope, allowed actions). Built-in kinds
+  only, so no discovery round trip; generic kinds and CRDs come later.
+- `KubeRest.ListAsync` (pages of 500 with `continue`, capped at 2000), `ReplaceAsync` (`PUT`, conditional on
+  `resourceVersion`), `PatchAsync` (merge / strategic merge), `GetTextAsync` (logs). Writes use field manager
+  **`timeops-ui`**, never `timeops`, so a deploy only takes back the fields its manifests set.
+- `ResourceSanitizer`: everything that leaves the engine loses `managedFields` and the last-applied annotation; Secrets
+  lose every value (`"(hidden, N bytes)"`, key names and sizes kept), Helm release Secrets included.
+- `ResourceEdit` (edited YAML → replace body: one document, same kind / name / namespace, the live last-applied
+  annotation and status kept), `WorkloadPatches` (restart annotation `kubectl.kubernetes.io/restartedAt`, `/scale`),
+  `PodLogs` (tail ≤ 5000 lines, 1 MiB; passed through, never logged or stored), `ResourceMetrics` + `Quantities`
+  (metrics-server usage; optional), `YamlWriter` (JSON → YAML that reads back with the same types).
+
+Summaries (`Application/Features/ClusterResources/ResourceSummaries`) map sanitized objects to one contract per kind;
+services in `Infra/Services/ClusterResources/` open one session per request (`ClusterApiCalls`). The UI polls every
+5 s while Live is on; watch, exec and port-forward come later.
+
 ## Delete rules
 
 - Application: delete when nothing is deployed (never applied, or uninstalled); otherwise only **forget**
@@ -182,5 +211,5 @@ API and UI: `docs/api/secrets.md`; design: `docs/superpowers/specs/2026-11-11-wo
 
 ## Next
 
-Cluster resources in the UI (nodes, pods, events, logs), an SSH tunnel for imported clusters, charts
-from Git, an external secret store (Key Vault / External Secrets Operator), multi-node clusters, and releases.
+Cluster resources: watch (realtime), pod shell (exec) and port-forward, generic kinds and CRDs, permissions per role.
+An SSH tunnel for clusters whose API port is closed (the connector is kept), charts from Git, an external secret store (Key Vault / External Secrets Operator), multi-node clusters, and releases.

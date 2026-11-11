@@ -13,7 +13,10 @@ public enum ClusterStatus
 /// <summary>How TimeOps reaches the cluster.</summary>
 public enum ClusterSource
 {
-    /// <summary>Created from a TimeOps server: SSH tunnel to its k3s API, kubeconfig read per session (never stored).</summary>
+    /// <summary>
+    /// Created from a TimeOps server: its k3s kubeconfig is read over SSH once (create, backfill, refresh credentials),
+    /// stored encrypted, and the API is reached directly at <see cref="Cluster.ApiServer"/> (<c>https://&lt;host&gt;:6443</c>).
+    /// </summary>
     Server,
 
     /// <summary>Imported from a pasted kubeconfig (stored encrypted), reached directly at <see cref="Cluster.ApiServer"/>.</summary>
@@ -27,8 +30,9 @@ public enum ClusterNodeRole
 }
 
 /// <summary>
-/// A Kubernetes cluster built from TimeOps servers (roadmap 4). v1: a single-node k3s cluster created from one server;
-/// the model holds N nodes. The kubeconfig is never stored: it is read from the server node per run.
+/// A Kubernetes cluster built from TimeOps servers (roadmap 4) or imported from a kubeconfig. v1: a single-node k3s
+/// cluster created from one server; the model holds N nodes. Every cluster is reached directly with its stored,
+/// encrypted kubeconfig.
 /// </summary>
 public sealed class Cluster : AggregateRoot
 {
@@ -94,10 +98,13 @@ public sealed class Cluster : AggregateRoot
 
     public ClusterSource Source { get; private set; }
 
-    /// <summary>Imported clusters only: the kubeconfig, encrypted (<c>ISecretProtector</c>, purpose kubeconfig).</summary>
+    /// <summary>
+    /// The kubeconfig, encrypted (<c>ISecretProtector</c>, purpose kubeconfig). Server clusters: null until it was read
+    /// over SSH (clusters created before kubeconfigs were stored get it on first use).
+    /// </summary>
     public string? KubeconfigCiphertext { get; private set; }
 
-    /// <summary>Imported clusters only: replaces the kubeconfig's server (required when it is a loopback address).</summary>
+    /// <summary>Replaces the kubeconfig's server (imported: required for a loopback address; server clusters: the node's 6443).</summary>
     public string? ApiServer { get; private set; }
 
     public string? ContextName { get; private set; }
@@ -130,6 +137,27 @@ public sealed class Cluster : AggregateRoot
         Status = ClusterStatus.Unknown;
         StatusReason = null;
         SetUpdatedBy(actor, now);
+    }
+
+    /// <summary>
+    /// Stores the k3s kubeconfig of a server cluster (read over SSH, inspected and encrypted by the caller). The status
+    /// is left to the next check.
+    /// </summary>
+    public void StoreServerKubeconfig(string kubeconfigCiphertext, string apiServer, string contextName, bool insecureTls, string actor, DateTime now)
+    {
+        if (Source != ClusterSource.Server) throw new InvalidOperationException("Only server clusters read their kubeconfig over SSH.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(apiServer);
+        SetKubeconfig(kubeconfigCiphertext, apiServer, contextName, insecureTls);
+        SetUpdatedBy(actor, now);
+    }
+
+    /// <summary>Server clusters: the node's host changed, so its API address follows (the kubeconfig stays).</summary>
+    public void MoveServerApi(string apiServer)
+    {
+        if (Source != ClusterSource.Server) throw new InvalidOperationException("Only server clusters follow their node's address.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(apiServer);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(apiServer.Length, ApiServerMaxLength, nameof(apiServer));
+        ApiServer = apiServer;
     }
 
     /// <param name="nodeCount">Imported clusters: the API's node count (server clusters count their TimeOps nodes).</param>

@@ -51,6 +51,10 @@ public static partial class ManifestParser
         return result;
     }
 
+    /// <summary>A plain (unquoted) scalar with this text would not read back as a string (null, boolean or number).</summary>
+    internal static bool ReadsAsNonString(string text) =>
+        Nulls.Contains(text) || Trues.Contains(text) || Falses.Contains(text) || IntegerRegex().IsMatch(text) || FloatRegex().IsMatch(text);
+
     private static Manifest ToManifest(JsonObject body, int index)
     {
         var apiVersion = (string?)body["apiVersion"];

@@ -122,17 +122,57 @@ public sealed class StubKubernetesApi : DelegatingHandler
     /// <summary>Apply requests that wrote (not dry-run), in order, as "kind name".</summary>
     public IEnumerable<Request> Writes => Requests.Where(r => r.Method is "PATCH" or "DELETE" && !r.PathAndQuery.Contains("dryRun=All", StringComparison.Ordinal));
 
-    /// <summary>Default object behaviour: GET returns the stored object or 404; DELETE removes it; PATCH (apply)
-    /// answers the sent body with server fields added and stores it unless dry-run.</summary>
+    /// <summary>Plural names whose path is a collection (GET lists the stored objects under it).</summary>
+    private static readonly HashSet<string> Collections = new(StringComparer.Ordinal)
+    {
+        "nodes", "namespaces", "events", "deployments", "pods", "statefulsets", "daemonsets", "jobs", "services", "ingresses",
+        "configmaps", "secrets", "persistentvolumeclaims",
+    };
+
+    private const string NamespacesSegment = "/namespaces/";
+
+    /// <summary>
+    /// Default object behaviour: GET returns the stored object, or the list of stored objects for a collection path
+    /// (all namespaces when the path has no namespace), or 404; DELETE removes it; PUT replaces it when the body's
+    /// resourceVersion matches (409 otherwise); PATCH applies (apply-patch: answers the sent body with server fields
+    /// added and stores it unless dry-run) or merges (merge / strategic-merge patch into the stored object).
+    /// </summary>
     private (HttpStatusCode, string) Store(Request request, string path)
     {
         const string notFound = """{"kind":"Status","status":"Failure","reason":"NotFound","code":404}""";
+        const string conflict = """{"kind":"Status","status":"Failure","reason":"Conflict","code":409,"message":"the object has been modified; please apply your changes to the latest version and try again"}""";
         switch (request.Method)
         {
             case "GET" when Objects.TryGetValue(path, out var obj):
                 return (HttpStatusCode.OK, obj.ToJsonString());
+            case "GET" when Collections.Contains(path[(path.LastIndexOf('/') + 1)..]):
+                var items = new JsonArray();
+                foreach (var (key, value) in Objects.OrderBy(o => o.Key, StringComparer.Ordinal))
+                {
+                    var parent = key[..key.LastIndexOf('/')];
+                    if (parent == path || WithoutNamespace(parent) == path) items.Add(value.DeepClone());
+                }
+                return (HttpStatusCode.OK, new JsonObject { ["kind"] = "List", ["metadata"] = new JsonObject(), ["items"] = items }.ToJsonString());
             case "DELETE" when Objects.Remove(path):
                 return (HttpStatusCode.OK, """{"kind":"Status","status":"Success"}""");
+            case "PUT":
+            {
+                if (!Objects.TryGetValue(path, out var current)) return (HttpStatusCode.NotFound, notFound);
+                var replaced = (JsonObject)JsonNode.Parse(request.Body!)!;
+                var sent = (string?)replaced["metadata"]?["resourceVersion"];
+                var version = (string?)current["metadata"]?["resourceVersion"] ?? "1";
+                if (sent is not null && sent != version) return (HttpStatusCode.Conflict, conflict);
+                replaced["metadata"]!["resourceVersion"] = (int.Parse(version, System.Globalization.CultureInfo.InvariantCulture) + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                Objects[path] = replaced;
+                return (HttpStatusCode.OK, replaced.ToJsonString());
+            }
+            case "PATCH" when request.ContentType is "application/merge-patch+json" or "application/strategic-merge-patch+json":
+            {
+                var target = path.EndsWith("/scale", StringComparison.Ordinal) ? path[..^"/scale".Length] : path;
+                if (!Objects.TryGetValue(target, out var current)) return (HttpStatusCode.NotFound, notFound);
+                Merge(current, (JsonObject)JsonNode.Parse(request.Body!)!);
+                return (HttpStatusCode.OK, current.ToJsonString());
+            }
             case "PATCH":
                 Objects.TryGetValue(path, out var live);
                 var result = (JsonObject)JsonNode.Parse(request.Body!)!;
@@ -146,6 +186,27 @@ public sealed class StubKubernetesApi : DelegatingHandler
                 return (live is null ? HttpStatusCode.Created : HttpStatusCode.OK, result.ToJsonString());
             default:
                 return (HttpStatusCode.NotFound, notFound);
+        }
+    }
+
+    /// <summary><c>/api/v1/namespaces/ns/pods</c> → <c>/api/v1/pods</c>.</summary>
+    private static string WithoutNamespace(string collection)
+    {
+        var at = collection.IndexOf(NamespacesSegment, StringComparison.Ordinal);
+        if (at < 0) return collection;
+        var rest = collection[(at + NamespacesSegment.Length)..];
+        var slash = rest.IndexOf('/');
+        return slash < 0 ? collection : collection[..at] + rest[slash..];
+    }
+
+    /// <summary>JSON merge patch (RFC 7386); good enough for strategic-merge patches of maps.</summary>
+    private static void Merge(JsonObject target, JsonObject patch)
+    {
+        foreach (var (key, value) in patch.ToList())
+        {
+            if (value is null) target.Remove(key);
+            else if (value is JsonObject child && target[key] is JsonObject existing) Merge(existing, child);
+            else target[key] = value.DeepClone();
         }
     }
 }

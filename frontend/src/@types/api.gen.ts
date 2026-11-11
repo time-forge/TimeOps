@@ -260,6 +260,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/refresh-credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RefreshClusterCredentials"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/test": {
         parameters: {
             query?: never;
@@ -270,6 +286,294 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["TestCluster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterNodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/namespaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterNamespaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterDeployments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/pods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterPods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/statefulsets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterStatefulSets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/daemonsets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterDaemonSets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterServices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/ingresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterIngresses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/configmaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterConfigMaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterSecrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/pvcs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterPvcs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/{kind}/{name}/yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterResourceYaml"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/{kind}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ReplaceClusterResource"];
+        post?: never;
+        delete: operations["DeleteClusterResource"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/{kind}/{name}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RestartClusterWorkload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/{kind}/{name}/scale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ScaleClusterWorkload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/pods/{name}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetClusterPodLogs"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -724,6 +1028,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["PagedResponseOfServerSummaryResponse"];
         };
+        ApiResponseOfPodLogResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["PodLogResponse"];
+        };
         ApiResponseOfProfileTemplateResponse: {
             success: boolean;
             traceId: string;
@@ -733,6 +1042,76 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["ProfileValidationResponse"];
+        };
+        ApiResponseOfResourceListResponseOfConfigMapSummary: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ResourceListResponseOfConfigMapSummary"];
+        };
+        ApiResponseOfResourceListResponseOfDaemonSetSummary: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ResourceListResponseOfDaemonSetSummary"];
+        };
+        ApiResponseOfResourceListResponseOfDeploymentSummary: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ResourceListResponseOfDeploymentSummary"];
+        };
+        ApiResponseOfResourceListResponseOfEventSummary: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ResourceListResponseOfEventSummary"];
+        };
+        ApiResponseOfResourceListResponseOfIngressSummary: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ResourceListResponseOfIngressSummary"];
+        };
+        ApiResponseOfResourceListResponseOfJobSummary: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ResourceListResponseOfJobSummary"];
+        };
+        ApiResponseOfResourceListResponseOfNamespaceSummary: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ResourceListResponseOfNamespaceSummary"];
+        };
+        ApiResponseOfResourceListResponseOfNodeSummary: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ResourceListResponseOfNodeSummary"];
+        };
+        ApiResponseOfResourceListResponseOfPodSummary: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ResourceListResponseOfPodSummary"];
+        };
+        ApiResponseOfResourceListResponseOfPvcSummary: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ResourceListResponseOfPvcSummary"];
+        };
+        ApiResponseOfResourceListResponseOfSecretSummary: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ResourceListResponseOfSecretSummary"];
+        };
+        ApiResponseOfResourceListResponseOfServiceSummary: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ResourceListResponseOfServiceSummary"];
+        };
+        ApiResponseOfResourceListResponseOfStatefulSetSummary: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ResourceListResponseOfStatefulSetSummary"];
+        };
+        ApiResponseOfResourceYamlResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ResourceYamlResponse"];
         };
         ApiResponseOfRunDetailResponse: {
             success: boolean;
@@ -961,8 +1340,17 @@ export interface components {
         ClusterSource: "server" | "kubeconfig";
         /** @enum {unknown} */
         ClusterStatus: "unknown" | "ready" | "unreachable";
+        ConfigMapSummary: {
+            meta: components["schemas"]["ResourceMeta"];
+            data: {
+                [key: string]: string;
+            };
+            binaryKeys: string[];
+        };
         /** @enum {unknown} */
         ConnectionFailure: "unreachable" | "timeout" | "auth_failed" | "host_key_changed" | "unsupported_os" | null;
+        /** @enum {unknown} */
+        ContainerState: "running" | "waiting" | "terminated" | "unknown";
         CreateAppRequest: {
             /** Format: uuid */
             clusterId: string;
@@ -1026,11 +1414,36 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        DaemonSetSummary: {
+            meta: components["schemas"]["ResourceMeta"];
+            /** Format: int32 */
+            desired: number;
+            /** Format: int32 */
+            current: number;
+            /** Format: int32 */
+            ready: number;
+            /** Format: int32 */
+            available: number;
+            images: string[];
+        };
         DeleteRunsRequest: {
             ids: string[];
         };
         DeleteServersRequest: {
             ids: string[];
+        };
+        DeploymentSummary: {
+            meta: components["schemas"]["ResourceMeta"];
+            /** Format: int32 */
+            replicas: number;
+            /** Format: int32 */
+            readyReplicas: number;
+            /** Format: int32 */
+            updatedReplicas: number;
+            /** Format: int32 */
+            availableReplicas: number;
+            images: string[];
+            strategy: null | string;
         };
         DiskResponse: {
             name: string;
@@ -1041,6 +1454,18 @@ export interface components {
             mountPoint: null | string;
             fsType: null | string;
             partitions: components["schemas"]["PartitionResponse"][];
+        };
+        EventSummary: {
+            meta: components["schemas"]["ResourceMeta"];
+            type: null | string;
+            reason: null | string;
+            message: null | string;
+            objectKind: null | string;
+            objectName: null | string;
+            /** Format: int32 */
+            count: number;
+            /** Format: date-time */
+            lastSeenAt: null | string;
         };
         FilesystemResponse: {
             mountPoint: string;
@@ -1061,10 +1486,58 @@ export interface components {
             context: null | string;
             apiServer: null | string;
         };
+        IngressSummary: {
+            meta: components["schemas"]["ResourceMeta"];
+            className: null | string;
+            hosts: string[];
+            addresses: string[];
+            tls: boolean;
+        };
+        JobSummary: {
+            meta: components["schemas"]["ResourceMeta"];
+            /** Format: int32 */
+            completions: null | number;
+            /** Format: int32 */
+            succeeded: number;
+            /** Format: int32 */
+            failed: number;
+            /** Format: int32 */
+            active: number;
+            status: string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date-time */
+            completedAt: null | string;
+        };
         LoginRequest: {
             email: string;
             password: string;
             rememberMe: boolean;
+        };
+        NamespaceSummary: {
+            meta: components["schemas"]["ResourceMeta"];
+            phase: null | string;
+        };
+        NodeSummary: {
+            meta: components["schemas"]["ResourceMeta"];
+            ready: boolean;
+            unschedulable: boolean;
+            roles: string[];
+            kubeletVersion: null | string;
+            internalIp: null | string;
+            osImage: null | string;
+            /** Format: int64 */
+            cpuCapacityMillicores: null | number;
+            /** Format: int64 */
+            memoryCapacityBytes: null | number;
+            /** Format: int32 */
+            podCapacity: null | number;
+            /** Format: int32 */
+            podCount: number;
+            /** Format: int64 */
+            cpuUsageMillicores: null | number;
+            /** Format: int64 */
+            memoryUsageBytes: null | number;
         };
         PagedResponseOfAppRunResponse: {
             items: components["schemas"]["AppRunResponse"][];
@@ -1109,6 +1582,40 @@ export interface components {
             mountPoint: null | string;
             fsType: null | string;
         };
+        PodContainerSummary: {
+            name: string;
+            state: components["schemas"]["ContainerState"];
+            ready: boolean;
+            reason: null | string;
+            /** Format: int32 */
+            exitCode: null | number;
+            /** Format: int32 */
+            restartCount: number;
+        };
+        PodLogResponse: {
+            text: string;
+        };
+        PodSummary: {
+            meta: components["schemas"]["ResourceMeta"];
+            status: string;
+            /** Format: int32 */
+            readyContainers: number;
+            /** Format: int32 */
+            totalContainers: number;
+            /** Format: int32 */
+            restarts: number;
+            podIp: null | string;
+            nodeName: null | string;
+            containers: string[];
+            containerStates: components["schemas"]["PodContainerSummary"][];
+            ownerKind: null | string;
+            ownerName: null | string;
+            qosClass: null | string;
+            /** Format: int64 */
+            cpuUsageMillicores: null | number;
+            /** Format: int64 */
+            memoryUsageBytes: null | number;
+        };
         ProfileInputResponse: {
             name: string;
             type: string;
@@ -1143,10 +1650,104 @@ export interface components {
             inputs: components["schemas"]["ProfileInputResponse"][];
             steps: string[];
         };
+        PvcSummary: {
+            meta: components["schemas"]["ResourceMeta"];
+            phase: null | string;
+            capacity: null | string;
+            accessModes: string[];
+            storageClass: null | string;
+            volumeName: null | string;
+        };
         ReplaceKubeconfigRequest: {
             kubeconfig: string;
             context: null | string;
             apiServer: null | string;
+        };
+        ReplaceResourceRequest: {
+            yaml: string;
+            resourceVersion: string;
+        };
+        ResourceListResponseOfConfigMapSummary: {
+            items: components["schemas"]["ConfigMapSummary"][];
+            truncated: boolean;
+            metricsAvailable: boolean;
+        };
+        ResourceListResponseOfDaemonSetSummary: {
+            items: components["schemas"]["DaemonSetSummary"][];
+            truncated: boolean;
+            metricsAvailable: boolean;
+        };
+        ResourceListResponseOfDeploymentSummary: {
+            items: components["schemas"]["DeploymentSummary"][];
+            truncated: boolean;
+            metricsAvailable: boolean;
+        };
+        ResourceListResponseOfEventSummary: {
+            items: components["schemas"]["EventSummary"][];
+            truncated: boolean;
+            metricsAvailable: boolean;
+        };
+        ResourceListResponseOfIngressSummary: {
+            items: components["schemas"]["IngressSummary"][];
+            truncated: boolean;
+            metricsAvailable: boolean;
+        };
+        ResourceListResponseOfJobSummary: {
+            items: components["schemas"]["JobSummary"][];
+            truncated: boolean;
+            metricsAvailable: boolean;
+        };
+        ResourceListResponseOfNamespaceSummary: {
+            items: components["schemas"]["NamespaceSummary"][];
+            truncated: boolean;
+            metricsAvailable: boolean;
+        };
+        ResourceListResponseOfNodeSummary: {
+            items: components["schemas"]["NodeSummary"][];
+            truncated: boolean;
+            metricsAvailable: boolean;
+        };
+        ResourceListResponseOfPodSummary: {
+            items: components["schemas"]["PodSummary"][];
+            truncated: boolean;
+            metricsAvailable: boolean;
+        };
+        ResourceListResponseOfPvcSummary: {
+            items: components["schemas"]["PvcSummary"][];
+            truncated: boolean;
+            metricsAvailable: boolean;
+        };
+        ResourceListResponseOfSecretSummary: {
+            items: components["schemas"]["SecretSummary"][];
+            truncated: boolean;
+            metricsAvailable: boolean;
+        };
+        ResourceListResponseOfServiceSummary: {
+            items: components["schemas"]["ServiceSummary"][];
+            truncated: boolean;
+            metricsAvailable: boolean;
+        };
+        ResourceListResponseOfStatefulSetSummary: {
+            items: components["schemas"]["StatefulSetSummary"][];
+            truncated: boolean;
+            metricsAvailable: boolean;
+        };
+        ResourceMeta: {
+            name: string;
+            namespace: null | string;
+            uid: string;
+            /** Format: date-time */
+            createdAt: null | string;
+            /** Format: uuid */
+            appId: null | string;
+        };
+        ResourceYamlResponse: {
+            yaml: string;
+            resourceVersion: string;
+            readOnly: boolean;
+            /** Format: uuid */
+            appId: null | string;
+            appName: null | string;
         };
         RunDetailResponse: {
             run: components["schemas"]["RunResponse"];
@@ -1213,6 +1814,10 @@ export interface components {
             /** Format: int32 */
             durationMs: null | number;
         };
+        ScaleWorkloadRequest: {
+            /** Format: int32 */
+            replicas: number;
+        };
         /** @enum {unknown} */
         SecretApplyItemStatus: "pending" | "started" | "skipped";
         SecretApplyResultResponse: {
@@ -1223,6 +1828,16 @@ export interface components {
             /** Format: uuid */
             runId: null | string;
             reason: null | string;
+        };
+        SecretKeySummary: {
+            name: string;
+            /** Format: int32 */
+            bytes: number;
+        };
+        SecretSummary: {
+            meta: components["schemas"]["ResourceMeta"];
+            type: null | string;
+            keys: components["schemas"]["SecretKeySummary"][];
         };
         SecretUsageResponse: {
             /** Format: uuid */
@@ -1334,6 +1949,22 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        ServicePortSummary: {
+            name: null | string;
+            /** Format: int32 */
+            port: number;
+            targetPort: null | string;
+            protocol: string;
+            /** Format: int32 */
+            nodePort: null | number;
+        };
+        ServiceSummary: {
+            meta: components["schemas"]["ResourceMeta"];
+            type: null | string;
+            clusterIp: null | string;
+            externalIps: string[];
+            ports: components["schemas"]["ServicePortSummary"][];
+        };
         SetupRequest: {
             email: string;
             password: string;
@@ -1355,6 +1986,14 @@ export interface components {
             /** Format: uuid */
             profileId?: null | string;
             template?: null | string;
+        };
+        StatefulSetSummary: {
+            meta: components["schemas"]["ResourceMeta"];
+            /** Format: int32 */
+            replicas: number;
+            /** Format: int32 */
+            readyReplicas: number;
+            images: string[];
         };
         TestConnectionRequest: {
             /** Format: uuid */
@@ -2336,6 +2975,56 @@ export interface operations {
             };
         };
     };
+    RefreshClusterCredentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfClusterResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     TestCluster: {
         parameters: {
             query?: never;
@@ -2355,6 +3044,922 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseOfClusterResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterNodes: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceListResponseOfNodeSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterNamespaces: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceListResponseOfNamespaceSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterEvents: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceListResponseOfEventSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterDeployments: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceListResponseOfDeploymentSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterPods: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceListResponseOfPodSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterStatefulSets: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceListResponseOfStatefulSetSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterDaemonSets: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceListResponseOfDaemonSetSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterJobs: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceListResponseOfJobSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterServices: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceListResponseOfServiceSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterIngresses: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceListResponseOfIngressSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterConfigMaps: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceListResponseOfConfigMapSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterSecrets: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceListResponseOfSecretSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterPvcs: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceListResponseOfPvcSummary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterResourceYaml: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+                kind: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceYamlResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    ReplaceClusterResource: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+                kind: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceResourceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfResourceYamlResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteClusterResource: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+                kind: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    RestartClusterWorkload: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+                kind: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    ScaleClusterWorkload: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+                kind: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScaleWorkloadRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetClusterPodLogs: {
+        parameters: {
+            query?: {
+                namespace?: string;
+                container?: string;
+                tailLines?: number;
+                sinceSeconds?: number;
+                previous?: boolean;
+                timestamps?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfPodLogResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
             /** @description Not Found */

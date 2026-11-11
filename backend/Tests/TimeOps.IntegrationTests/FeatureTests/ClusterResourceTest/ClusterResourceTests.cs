@@ -1,0 +1,338 @@
+using System.Net;
+using System.Net.Http.Json;
+using TimeOps.Api.Endpoints;
+using TimeOps.Application.Common;
+using TimeOps.Application.Features.ClusterResources;
+using TimeOps.Application.Features.Clusters;
+using TimeOps.Contracts.ClusterResources;
+using TimeOps.IntegrationTests.FeatureTests.ClusterTest;
+using TimeOps.IntegrationTests.Infrastructure;
+using TimeOps.Kubernetes.Resources;
+using Xunit;
+
+namespace TimeOps.IntegrationTests.FeatureTests.ClusterResourceTest;
+
+public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<ClusterApiFactory>
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static string Ns() => "ns-" + Guid.NewGuid().ToString("N")[..10];
+
+    private static string Url(TestWorkspace ws, Guid clusterId, string relative) =>
+        ws.Url($"{ClusterEndpoints.Group}/{clusterId}/resources/{relative.TrimStart('/')}");
+
+    private async Task<(TestWorkspace Ws, Guid ClusterId)> ClusterAsync()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        return (ws, (await ClusterRequests.ImportAsync(ws)).Id);
+    }
+
+    [Fact]
+    public async Task ListPods_MapsStatusReadyRestartsUsageAndApp()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        var appId = Guid.NewGuid();
+        api.Kube.Put($"/api/v1/namespaces/{ns}/pods/web-1", $$"""
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: web-1
+              uid: u1
+              creationTimestamp: "2026-11-01T10:00:00Z"
+              labels: { timeops.io/app: "{{appId}}" }
+              ownerReferences: [{ kind: ReplicaSet, name: web-abc }]
+            spec: { nodeName: node-1, containers: [{ name: app, image: web:1 }, { name: sidecar, image: s:1 }] }
+            status:
+              phase: Running
+              podIP: 10.42.0.5
+              qosClass: Burstable
+              containerStatuses:
+                - { name: app, ready: true, restartCount: 2, state: { running: {} } }
+                - { name: sidecar, ready: false, restartCount: 5, state: { waiting: { reason: CrashLoopBackOff } } }
+            """);
+        api.Kube.On("GET", $"/apis/metrics.k8s.io/v1beta1/namespaces/{ns}/pods", HttpStatusCode.OK, $$$"""
+            {"items":[{"metadata":{"name":"web-1","namespace":"{{{ns}}}"},"containers":[{"usage":{"cpu":"250m","memory":"64Mi"}},{"usage":{"cpu":"1500000n","memory":"1Mi"}}]}]}
+            """);
+
+        var list = await ApiAssert.Success<ResourceListResponse<PodSummary>>(await ws.Client.GetAsync(Url(ws, clusterId, $"pods?namespace={ns}"), Ct));
+
+        var pod = Assert.Single(list.Items);
+        Assert.Equal(("web-1", ns, appId), (pod.Meta.Name, pod.Meta.Namespace, pod.Meta.AppId));
+        Assert.Equal(new DateTime(2026, 11, 1, 10, 0, 0, DateTimeKind.Utc), pod.Meta.CreatedAt);
+        Assert.Equal(("CrashLoopBackOff", 1, 2, 7), (pod.Status, pod.ReadyContainers, pod.TotalContainers, pod.Restarts));
+        Assert.Equal(("10.42.0.5", "node-1", "ReplicaSet"), (pod.PodIp, pod.NodeName, pod.OwnerKind));
+        Assert.Equal(["app", "sidecar"], pod.Containers);
+        Assert.Equal("Burstable", pod.QosClass);
+        Assert.Equal([
+            new PodContainerSummary("app", ContainerState.Running, true, null, null, 2),
+            new PodContainerSummary("sidecar", ContainerState.Waiting, false, "CrashLoopBackOff", null, 5),
+        ], pod.ContainerStates);
+        Assert.Equal((252L, 65L * 1024 * 1024), (pod.CpuUsageMillicores!.Value, pod.MemoryUsageBytes!.Value));
+        Assert.True(list.MetricsAvailable);
+        Assert.False(list.Truncated);
+    }
+
+    [Fact]
+    public async Task ListPods_CompletedJobPod_ContainerTerminatedWithExitCode()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        api.Kube.Put($"/api/v1/namespaces/{ns}/pods/job-1", """
+            apiVersion: v1
+            kind: Pod
+            metadata: { name: job-1, ownerReferences: [{ kind: Job, name: migrate }] }
+            spec: { containers: [{ name: run }, { name: later }] }
+            status:
+              phase: Succeeded
+              qosClass: BestEffort
+              containerStatuses: [{ name: run, ready: false, restartCount: 0, state: { terminated: { reason: Completed, exitCode: 0 } } }]
+            """);
+
+        var list = await ApiAssert.Success<ResourceListResponse<PodSummary>>(await ws.Client.GetAsync(Url(ws, clusterId, $"pods?namespace={ns}"), Ct));
+
+        var pod = Assert.Single(list.Items);
+        Assert.Equal(("Completed", "Job", "migrate", "BestEffort"), (pod.Status, pod.OwnerKind, pod.OwnerName, pod.QosClass));
+        Assert.Equal([
+            new PodContainerSummary("run", ContainerState.Terminated, false, "Completed", 0, 0),
+            new PodContainerSummary("later", ContainerState.Unknown, false, null, null, 0),
+        ], pod.ContainerStates);
+    }
+
+    [Fact]
+    public async Task ListPods_MetricsServerMissing_ListsWithoutUsage()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        api.Kube.Put($"/api/v1/namespaces/{ns}/pods/a", "apiVersion: v1\nkind: Pod\nmetadata: { name: a }\nstatus: { phase: Pending }");
+        api.Kube.On("GET", $"/apis/metrics.k8s.io/v1beta1/namespaces/{ns}/pods", HttpStatusCode.ServiceUnavailable,
+            """{"kind":"Status","status":"Failure","reason":"ServiceUnavailable","code":503}""");
+
+        var list = await ApiAssert.Success<ResourceListResponse<PodSummary>>(await ws.Client.GetAsync(Url(ws, clusterId, $"pods?namespace={ns}"), Ct));
+
+        Assert.Equal("Pending", Assert.Single(list.Items).Status);
+        Assert.False(list.MetricsAvailable);
+        Assert.Null(list.Items[0].CpuUsageMillicores);
+    }
+
+    [Fact]
+    public async Task ListSecrets_ReturnsKeyNamesAndSizes_NeverValues()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        api.Kube.Put($"/api/v1/namespaces/{ns}/secrets/db", """
+            apiVersion: v1
+            kind: Secret
+            metadata:
+              name: db
+              annotations: { kubectl.kubernetes.io/last-applied-configuration: '{"data":{"password":"aHVudGVyMg=="}}' }
+            type: Opaque
+            data: { password: aHVudGVyMg== }
+            """);
+
+        var response = await ws.Client.GetAsync(Url(ws, clusterId, $"secrets?namespace={ns}"), Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        var list = await ApiAssert.Success<ResourceListResponse<SecretSummary>>(response);
+
+        Assert.DoesNotContain("aHVudGVyMg", body, StringComparison.Ordinal);
+        var secret = Assert.Single(list.Items);
+        Assert.Equal("Opaque", secret.Type);
+        Assert.Equal([new SecretKeySummary("password", 7)], secret.Keys);
+    }
+
+    [Fact]
+    public async Task ListSecrets_ItemsWithoutKind_LikeARealList_StillHideValues()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        // A real SecretList: only the list has a kind, its items do not.
+        api.Kube.On("GET", $"/api/v1/namespaces/{ns}/secrets", HttpStatusCode.OK, $$$$"""
+            {"kind":"SecretList","apiVersion":"v1","metadata":{},"items":[
+              {"metadata":{"name":"db","namespace":"{{{{ns}}}}","uid":"u-db"},"type":"Opaque","data":{"password":"aHVudGVyMg=="},"stringData":{"x":"plain"}}]}
+            """);
+
+        var response = await ws.Client.GetAsync(Url(ws, clusterId, $"secrets?namespace={ns}"), Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        var list = await ApiAssert.Success<ResourceListResponse<SecretSummary>>(response);
+
+        Assert.DoesNotContain("aHVudGVyMg", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("plain", body, StringComparison.Ordinal);
+        Assert.Equal([new SecretKeySummary("password", 7), new SecretKeySummary("x", 5)], Assert.Single(list.Items).Keys);
+    }
+
+    [Fact]
+    public async Task ListNodes_CountsPodsAndReadsRoles()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        var node = "node-" + Guid.NewGuid().ToString("N")[..8];
+        // The stub answers /api/v1/nodes from a fixed route: replace it with this test's node.
+        api.Kube.On("GET", "/api/v1/nodes", HttpStatusCode.OK, $$$$"""
+            {"kind":"NodeList","metadata":{},"items":[{"metadata":{"name":"{{{{node}}}}","labels":{"node-role.kubernetes.io/control-plane":"true","node-role.kubernetes.io/master":"true"}},
+              "status":{"conditions":[{"type":"Ready","status":"True"}],"addresses":[{"type":"InternalIP","address":"10.0.0.4"}],
+                "capacity":{"cpu":"4","memory":"8Gi","pods":"110"},"nodeInfo":{"kubeletVersion":"v1.33.1+k3s1","osImage":"Ubuntu 24.04"}}}]}
+            """);
+        api.Kube.Put($"/api/v1/namespaces/{ns}/pods/p1", $"apiVersion: v1\nkind: Pod\nmetadata: {{ name: p1 }}\nspec: {{ nodeName: {node} }}");
+
+        var list = await ApiAssert.Success<ResourceListResponse<NodeSummary>>(await ws.Client.GetAsync(Url(ws, clusterId, "nodes"), Ct));
+
+        var summary = Assert.Single(list.Items, n => n.Meta.Name == node);
+        Assert.True(summary.Ready);
+        Assert.Equal(["control-plane", "master"], summary.Roles);
+        Assert.Equal(("10.0.0.4", 4000L, 8L * 1024 * 1024 * 1024, 110, 1), (summary.InternalIp, summary.CpuCapacityMillicores!.Value,
+            summary.MemoryCapacityBytes!.Value, summary.PodCapacity!.Value, summary.PodCount));
+    }
+
+    [Fact]
+    public async Task GetYaml_Secret_IsReadOnly_WithHiddenValues()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        api.Kube.Put($"/api/v1/namespaces/{ns}/secrets/db", "apiVersion: v1\nkind: Secret\nmetadata: { name: db, resourceVersion: \"3\" }\ndata: { password: aHVudGVyMg== }");
+
+        var yaml = await ApiAssert.Success<ResourceYamlResponse>(await ws.Client.GetAsync(Url(ws, clusterId, $"secrets/db/yaml?namespace={ns}"), Ct));
+
+        Assert.True(yaml.ReadOnly);
+        Assert.Equal("3", yaml.ResourceVersion);
+        Assert.DoesNotContain("aHVudGVyMg", yaml.Yaml, StringComparison.Ordinal);
+        Assert.Contains(ResourceSanitizer.HiddenValue(7), yaml.Yaml, StringComparison.Ordinal);
+        await ApiAssert.Error(await ws.Client.PutAsJsonAsync(Url(ws, clusterId, $"secrets/db?namespace={ns}"),
+            new ReplaceResourceRequest(yaml.Yaml, "3"), TestJson.Options, Ct), HttpStatusCode.Forbidden, ClusterResourceErrors.Codes.ReadOnly);
+    }
+
+    [Fact]
+    public async Task Replace_ConfigMap_SavesAsUiManager_ThenStaleVersionIsConflict()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        api.Kube.Put($"/api/v1/namespaces/{ns}/configmaps/cfg", "apiVersion: v1\nkind: ConfigMap\nmetadata: { name: cfg, resourceVersion: \"5\" }\ndata: { mode: slow }");
+        var yaml = await ApiAssert.Success<ResourceYamlResponse>(await ws.Client.GetAsync(Url(ws, clusterId, $"configmaps/cfg/yaml?namespace={ns}"), Ct));
+        Assert.False(yaml.ReadOnly);
+
+        var saved = await ApiAssert.Success<ResourceYamlResponse>(await ws.Client.PutAsJsonAsync(Url(ws, clusterId, $"configmaps/cfg?namespace={ns}"),
+            new ReplaceResourceRequest(yaml.Yaml.Replace("slow", "fast", StringComparison.Ordinal), yaml.ResourceVersion), TestJson.Options, Ct));
+
+        Assert.Equal("6", saved.ResourceVersion);
+        Assert.Equal("fast", (string?)api.Kube.Objects[$"/api/v1/namespaces/{ns}/configmaps/cfg"]["data"]!["mode"]);
+        Assert.Contains(api.Kube.Requests, r => r.Method == "PUT" && r.PathAndQuery == $"/api/v1/namespaces/{ns}/configmaps/cfg?fieldManager=timeops-ui");
+        await ApiAssert.Error(await ws.Client.PutAsJsonAsync(Url(ws, clusterId, $"configmaps/cfg?namespace={ns}"),
+            new ReplaceResourceRequest(yaml.Yaml, yaml.ResourceVersion), TestJson.Options, Ct), HttpStatusCode.Conflict, ClusterResourceErrors.Codes.Conflict);
+    }
+
+    [Fact]
+    public async Task Replace_RenamedOrInvalid_IsBadRequest()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        api.Kube.Put($"/api/v1/namespaces/{ns}/configmaps/cfg", "apiVersion: v1\nkind: ConfigMap\nmetadata: { name: cfg, resourceVersion: \"1\" }");
+        var url = Url(ws, clusterId, $"configmaps/cfg?namespace={ns}");
+
+        var renamed = await ApiAssert.Error(await ws.Client.PutAsJsonAsync(url,
+            new ReplaceResourceRequest("apiVersion: v1\nkind: ConfigMap\nmetadata: { name: other }\n", "1"), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, ClusterResourceErrors.Codes.Invalid);
+        Assert.Contains("metadata.name", renamed.Message, StringComparison.Ordinal);
+        await ApiAssert.Error(await ws.Client.PutAsJsonAsync(url, new ReplaceResourceRequest("", ""), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+        await ApiAssert.Error(await ws.Client.PutAsJsonAsync(Url(ws, clusterId, $"configmaps/missing?namespace={ns}"),
+            new ReplaceResourceRequest("apiVersion: v1\nkind: ConfigMap\nmetadata: { name: missing }\n", "1"), TestJson.Options, Ct),
+            HttpStatusCode.NotFound, ClusterResourceErrors.Codes.NotFound);
+    }
+
+    [Fact]
+    public async Task Delete_Pod_ThenMissing_AndReadOnlyKinds()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        api.Kube.Put($"/api/v1/namespaces/{ns}/pods/p", "apiVersion: v1\nkind: Pod\nmetadata: { name: p }");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await ws.Client.DeleteAsync(Url(ws, clusterId, $"pods/p?namespace={ns}"), Ct)).StatusCode);
+
+        Assert.False(api.Kube.Objects.ContainsKey($"/api/v1/namespaces/{ns}/pods/p"));
+        await ApiAssert.Error(await ws.Client.DeleteAsync(Url(ws, clusterId, $"pods/p?namespace={ns}"), Ct), HttpStatusCode.NotFound,
+            ClusterResourceErrors.Codes.NotFound);
+        await ApiAssert.Error(await ws.Client.DeleteAsync(Url(ws, clusterId, $"namespaces/{ns}"), Ct), HttpStatusCode.Forbidden,
+            ClusterResourceErrors.Codes.ReadOnly);
+        await ApiAssert.Error(await ws.Client.DeleteAsync(Url(ws, clusterId, "pods/p"), Ct), HttpStatusCode.BadRequest,
+            ClusterResourceErrors.Codes.NamespaceRequired);
+        await ApiAssert.Error(await ws.Client.DeleteAsync(Url(ws, clusterId, $"widgets/p?namespace={ns}"), Ct), HttpStatusCode.NotFound,
+            ClusterResourceErrors.Codes.KindUnknown);
+    }
+
+    [Fact]
+    public async Task ScaleAndRestart_Deployment()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        var path = $"/apis/apps/v1/namespaces/{ns}/deployments/web";
+        api.Kube.Put(path, "apiVersion: apps/v1\nkind: Deployment\nmetadata: { name: web }\nspec: { replicas: 1, template: { metadata: {} } }");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await ws.Client.PostAsJsonAsync(Url(ws, clusterId, $"deployments/web/scale?namespace={ns}"),
+            new ScaleWorkloadRequest(3), TestJson.Options, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await ws.Client.PostAsync(Url(ws, clusterId, $"deployments/web/restart?namespace={ns}"), null, Ct)).StatusCode);
+
+        var deployment = api.Kube.Objects[path];
+        Assert.Equal(3, (int?)deployment["spec"]!["replicas"]);
+        Assert.NotNull(deployment["spec"]!["template"]!["metadata"]!["annotations"]![WorkloadPatches.RestartedAtAnnotation]);
+        Assert.Contains(api.Kube.Requests, r => r.Method == "PATCH" && r.PathAndQuery == $"{path}/scale?fieldManager=timeops-ui");
+    }
+
+    [Fact]
+    public async Task WorkloadActions_Errors()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+
+        await ApiAssert.Error(await ws.Client.PostAsync(Url(ws, clusterId, $"configmaps/c/restart?namespace={ns}"), null, Ct),
+            HttpStatusCode.BadRequest, ClusterResourceErrors.Codes.ActionUnsupported);
+        await ApiAssert.Error(await ws.Client.PostAsJsonAsync(Url(ws, clusterId, $"daemonsets/d/scale?namespace={ns}"), new ScaleWorkloadRequest(1),
+            TestJson.Options, Ct), HttpStatusCode.BadRequest, ClusterResourceErrors.Codes.ActionUnsupported);
+        await ApiAssert.Error(await ws.Client.PostAsJsonAsync(Url(ws, clusterId, $"deployments/web/scale?namespace={ns}"),
+            new ScaleWorkloadRequest(WorkloadPatches.MaxReplicas + 1), TestJson.Options, Ct), HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+        await ApiAssert.Error(await ws.Client.PostAsync(Url(ws, clusterId, $"deployments/gone/restart?namespace={ns}"), null, Ct),
+            HttpStatusCode.NotFound, ClusterResourceErrors.Codes.NotFound);
+    }
+
+    [Fact]
+    public async Task Logs_ReturnsTail_NeverLogged()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        const string line = "secret-looking log line 7f3a";
+        api.Kube.On("GET", $"/api/v1/namespaces/{ns}/pods/web/log", _ => (HttpStatusCode.OK, line + "\n"));
+
+        var logs = await ApiAssert.Success<PodLogResponse>(await ws.Client.GetAsync(
+            Url(ws, clusterId, $"pods/web/logs?namespace={ns}&container=app&tailLines=50&timestamps=true"), Ct));
+
+        Assert.Equal(line + "\n", logs.Text);
+        Assert.Contains(api.Kube.Requests, r => r.PathAndQuery == $"/api/v1/namespaces/{ns}/pods/web/log?tailLines=50&limitBytes=1048576&container=app&timestamps=true");
+        Assert.DoesNotContain(api.Logs.Entries, e => e.Contains(line, StringComparison.Ordinal));
+        await ApiAssert.Error(await ws.Client.GetAsync(Url(ws, clusterId, $"pods/gone/logs?namespace={ns}"), Ct), HttpStatusCode.NotFound,
+            ClusterResourceErrors.Codes.NotFound);
+        await ApiAssert.Error(await ws.Client.GetAsync(Url(ws, clusterId, $"pods/web/logs?namespace={ns}&tailLines=0"), Ct), HttpStatusCode.BadRequest,
+            CommonErrors.Codes.ValidationFailed);
+    }
+
+    [Fact]
+    public async Task UnknownCluster_IsNotFound_UnreachableApi_IsBadGateway()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var unreachable = await ClusterRequests.ImportAsync(ws, "down", $"https://{ClusterApiFactory.UnreachableApiPrefix}.example:6443");
+
+        await ApiAssert.Error(await ws.Client.GetAsync(Url(ws, Guid.NewGuid(), "pods"), Ct), HttpStatusCode.NotFound, ClusterErrors.Codes.NotFound);
+        await ApiAssert.Error(await ws.Client.GetAsync(Url(ws, unreachable.Id, "pods"), Ct), HttpStatusCode.BadGateway, ClusterErrors.Codes.Unreachable);
+    }
+
+    [Fact]
+    public async Task ServerCluster_ListsDirectly_WithoutTunnel()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var cluster = await ClusterRequests.CreateAsync(ws);
+        var host = cluster.Nodes[0].ServerHost!;
+
+        await ApiAssert.Success<ResourceListResponse<NamespaceSummary>>(await ws.Client.GetAsync(Url(ws, cluster.Id, "namespaces"), Ct));
+        await ApiAssert.Success<ResourceListResponse<NamespaceSummary>>(await ws.Client.GetAsync(Url(ws, cluster.Id, "namespaces"), Ct));
+
+        Assert.Single(api.Ssh.KubeconfigReads, h => h == host);
+        Assert.DoesNotContain(api.Ssh.Forwards, f => f.Host == host);
+    }
+}

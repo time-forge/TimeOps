@@ -195,9 +195,9 @@ erDiagram
         uuid workspace_id FK
         string name "UK per workspace"
         string source "server | kubeconfig"
-        string kubeconfig_ciphertext "nullable; imported, encrypted"
-        string api_server "nullable; imported"
-        string context_name "nullable; imported"
+        string kubeconfig_ciphertext "nullable; encrypted"
+        string api_server "nullable"
+        string context_name "nullable"
         bool insecure_tls
         string kube_version "nullable; last check"
         int node_count
@@ -438,9 +438,9 @@ kubeconfig is stored encrypted and the API is reached directly).
 | `kube_version` | string(100) | yes | API server `gitVersion` from the last check (e.g. `v1.33.1+k3s1`) |
 | `node_count` | int | no | Server clusters: TimeOps nodes; imported: nodes the API listed at the last check |
 | `source` | string(20) | no | `server` (created from a TimeOps server; SSH tunnel, kubeconfig never stored) \| `kubeconfig` (imported) |
-| `kubeconfig_ciphertext` | string(64000) | yes | Imported only: the pasted kubeconfig (≤ 32000 UTF-8 bytes) through `ISecretProtector` (purpose `kubeconfig`); never returned |
-| `api_server` | string(500) | yes | Imported only: API URL replacing the kubeconfig's server (required when that is a loopback address) |
-| `context_name` | string(253) | yes | Imported only: the kubeconfig context used |
+| `kubeconfig_ciphertext` | string(64000) | yes | The kubeconfig (≤ 32000 UTF-8 bytes) through `ISecretProtector` (purpose `kubeconfig`); never returned. Imported: the pasted one. Server clusters: the node's k3s kubeconfig read over SSH (create, refresh credentials); null for clusters created before 2026-11-11 until first use (backfill) |
+| `api_server` | string(500) | yes | API URL replacing the kubeconfig's server. Imported: given by the user (required for a loopback address). Server clusters: `https://<node host>:6443` |
+| `context_name` | string(253) | yes | The kubeconfig context used |
 | `insecure_tls` | bool | no | The kubeconfig disables TLS verification (shown as a warning) |
 | `status` | string(20) | no | `unknown` \| `ready` \| `unreachable` |
 | `status_reason` | string(1000) | yes | |

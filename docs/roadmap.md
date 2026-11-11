@@ -357,11 +357,15 @@ Push each log line to the UI via SignalR to watch the build in realtime.
 - RBAC: grant permissions only in the namespaces the app manages.
 
 **Status (2026-11-10):** steps 1–3 of the Kubernetes target are built (`docs/kubernetes.md`): clusters from a k3s
-server (SSH tunnel, kubeconfig never stored), applications (Helm repo, OCI, plain YAML) with plan / apply / uninstall
+server, applications (Helm repo, OCI, plain YAML) with plan / apply / uninstall
 runs through `TimeOps.Kubernetes` (`helm template` + server-side apply, ownership labels, prune, hooks, health,
 generated-secret preservation). Clusters can also be **imported from a kubeconfig** (Lens-style, direct connection;
-`docs/superpowers/specs/2026-11-10-kubeconfig-import-design.md`). Next: cluster resources in the UI, an SSH tunnel
-for imported clusters, charts from Git, releases. **Workspace secrets** are built (2026-11-11,
+`docs/superpowers/specs/2026-11-10-kubeconfig-import-design.md`). **Cluster resources** are built (2026-11-11,
+`docs/superpowers/specs/2026-11-11-cluster-resources-design.md`): Lens-style pages for nodes, namespaces, events,
+workloads, network, config and storage; YAML edit, delete, scale, restart, pod logs; polling. With it, server clusters
+switched to a **direct connection** (k3s kubeconfig read over SSH once, stored encrypted; the SSH tunnel is kept for
+later). Next: watch (realtime), pod shell and port-forward, CRDs, permissions per role, an SSH tunnel for clusters whose
+API port is closed, charts from Git, releases. **Workspace secrets** are built (2026-11-11,
 `docs/superpowers/specs/2026-11-11-workspace-secrets-design.md`): `${{ secrets.NAME }}` in values / Secret
 `stringData`, a managed Secret, store values replace cluster values, checksum rollout, leak warnings, masking, "save
 and apply" per cluster in sequence. Next for secrets: an external store (Key Vault via External Secrets Operator). The bullets above are the original sketch; where they differ (no `helm upgrade --install`,

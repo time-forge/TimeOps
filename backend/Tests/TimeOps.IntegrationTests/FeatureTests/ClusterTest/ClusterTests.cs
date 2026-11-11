@@ -34,10 +34,114 @@ public sealed class ClusterTests(ClusterApiFactory api) : IClassFixture<ClusterA
         Assert.Equal(ClusterNodeRole.Server, node.Role);
         Assert.Equal(ClusterStatus.Ready, cluster.Status);
         Assert.Equal("v1.37.1+k3s1", cluster.KubeVersion);
-        var forward = api.Ssh.Forwards.Last();
-        Assert.Equal(("127.0.0.1", 6443, true), (forward.RemoteHost, forward.RemotePort, forward.Disposed));
+        // Direct connection: no SSH tunnel; the API is the node's port 6443.
+        var host = cluster.Nodes[0].ServerHost!;
+        Assert.Equal($"https://{host}:6443", cluster.ApiServer);
+        Assert.DoesNotContain(api.Ssh.Forwards, f => f.Host == host);
+        Assert.Contains(api.Sessions, s => s.Server == new Uri($"https://{host}:6443"));
         var list = await ApiAssert.Success<List<ClusterResponse>>(await ws.Client.GetAsync(ws.Url(TimeOps.Api.Endpoints.ClusterEndpoints.Group), Ct));
         Assert.Equal([cluster.Id], list.Select(c => c.Id));
+    }
+
+    [Fact]
+    public async Task Test_ReadsKubeconfigOverSshOnlyOnce()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var cluster = await ClusterRequests.CreateAsync(ws);
+        var host = cluster.Nodes[0].ServerHost!;
+
+        await ApiAssert.Success<ClusterResponse>(await ws.Client.PostAsync(ClusterRequests.ById(ws, cluster.Id) + "/test", null, Ct));
+        await ApiAssert.Success<ClusterResponse>(await ws.Client.PostAsync(ClusterRequests.ById(ws, cluster.Id) + "/test", null, Ct));
+
+        Assert.Single(api.Ssh.KubeconfigReads, h => h == host);
+        using var scope = api.Services.CreateScope();
+        var stored = await scope.ServiceProvider.GetRequiredService<IClusterRepository>().FindAsync(ws.Id, cluster.Id, Ct);
+        Assert.NotNull(stored!.KubeconfigCiphertext);
+        Assert.DoesNotContain("test-token", stored.KubeconfigCiphertext, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Test_ServerClusterWithoutStoredKubeconfig_BackfillsOverSsh()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var serverId = await ClusterRequests.K3sServerAsync(ws);
+        var clusterId = Guid.Empty;
+        using (var scope = api.Services.CreateScope())
+        {
+            // A cluster created before kubeconfigs were stored.
+            var repository = scope.ServiceProvider.GetRequiredService<IClusterRepository>();
+            var legacy = new Cluster(ws.Id, "legacy", serverId, "t", DateTime.UtcNow);
+            await repository.AddAsync(legacy, Ct);
+            await repository.SaveChangesAsync(Ct);
+            clusterId = legacy.Id;
+        }
+
+        var tested = await ApiAssert.Success<ClusterResponse>(await ws.Client.PostAsync(ClusterRequests.ById(ws, clusterId) + "/test", null, Ct));
+
+        Assert.Equal(ClusterStatus.Ready, tested.Status);
+        Assert.StartsWith("https://", tested.ApiServer, StringComparison.Ordinal);
+        using var check = api.Services.CreateScope();
+        Assert.NotNull((await check.ServiceProvider.GetRequiredService<IClusterRepository>().FindAsync(ws.Id, clusterId, Ct))!.KubeconfigCiphertext);
+    }
+
+    [Fact]
+    public async Task Test_NodeHostChanged_FollowsTheNewHost_WithoutReadingAgain()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var cluster = await ClusterRequests.CreateAsync(ws);
+        var serverId = cluster.Nodes[0].ServerId;
+        var newHost = ServerRequests.NewHost(FakeSshConnector.K3sPrefix);
+        using (var scope = api.Services.CreateScope())
+        {
+            var servers = scope.ServiceProvider.GetRequiredService<IServerRepository>();
+            var server = (await servers.FindAsync(ws.Id, serverId, Ct))!;
+            server.UpdateConnection(newHost, server.Port, server.Username, server.CredentialId, DateTime.UtcNow);
+            await servers.SaveChangesAsync(Ct);
+        }
+        var reads = api.Ssh.KubeconfigReads.Count;
+
+        var tested = await ApiAssert.Success<ClusterResponse>(await ws.Client.PostAsync(ClusterRequests.ById(ws, cluster.Id) + "/test", null, Ct));
+
+        Assert.Equal($"https://{newHost}:6443", tested.ApiServer);
+        Assert.Contains(api.Sessions, s => s.Server == new Uri($"https://{newHost}:6443"));
+        Assert.Equal(reads, api.Ssh.KubeconfigReads.Count);
+    }
+
+    [Fact]
+    public async Task RefreshCredentials_ServerCluster_ReadsAgainAndChecks()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var cluster = await ClusterRequests.CreateAsync(ws);
+        var host = cluster.Nodes[0].ServerHost!;
+
+        var refreshed = await ApiAssert.Success<ClusterResponse>(
+            await ws.Client.PostAsync(ClusterRequests.ById(ws, cluster.Id) + "/refresh-credentials", null, Ct));
+
+        Assert.Equal(ClusterStatus.Ready, refreshed.Status);
+        Assert.Equal(2, api.Ssh.KubeconfigReads.Count(h => h == host));
+    }
+
+    [Fact]
+    public async Task RefreshCredentials_SudoFails_IsKubeconfigUnreadable()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var created = await ApiAssert.Success<ClusterResponse>(
+            await ClusterRequests.PostFromServerAsync(ws, await ClusterRequests.K3sServerAsync(ws, FakeSshConnector.NoSudoPrefix)));
+
+        await ApiAssert.Error(await ws.Client.PostAsync(ClusterRequests.ById(ws, created.Id) + "/refresh-credentials", null, Ct),
+            HttpStatusCode.BadGateway, ClusterErrors.Codes.KubeconfigUnreadable);
+    }
+
+    [Fact]
+    public async Task RefreshCredentials_ImportedCluster_IsBadRequest_UnknownCluster_IsNotFound()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var imported = await ClusterRequests.ImportAsync(ws);
+
+        await ApiAssert.Error(await ws.Client.PostAsync(ClusterRequests.ById(ws, imported.Id) + "/refresh-credentials", null, Ct),
+            HttpStatusCode.BadRequest, ClusterErrors.Codes.NotFromServer);
+        await ApiAssert.Error(await ws.Client.PostAsync(ClusterRequests.ById(ws, Guid.NewGuid()) + "/refresh-credentials", null, Ct),
+            HttpStatusCode.NotFound, ClusterErrors.Codes.NotFound);
     }
 
     [Fact]

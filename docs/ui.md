@@ -6,10 +6,13 @@ badges, toggles, counts, typography); only the code is rewritten for our stack (
 tokens instead of hard-coded colors, real data hooks). Any visual deviation is listed here with its reason.
 Conventions: `.claude/rules/frontend.md`.
 
-Port status: Cluster Overview and metric cards are ported faithfully. Still simplified and to be re-ported from the
-reference: header (Clusters count, Create, Live/refresh), sidebar (collapsible sections, colored count badges),
-cluster fleet, Nodes, Pods, Events. The reference's bottom dock (Terminal/Logs/Port forwards tabs) was removed: see
-"No bottom dock" below.
+Port status: Cluster Overview and metric cards are ported faithfully. Cluster resource pages (2026-11-11) follow the
+reference views (`PodsView`, `DeploymentsView`, `ServicesView`, `ConfigMapsView`, `NodesView`, `EventsView`): title
+with count, status quick filters (pods), search bar with "Showing N of M", icon tile per row, status pills, ready
+counts, restart badges, CPU / memory cells, Scale / Restart / YAML / delete actions, YAML editor dialog. Deviations
+listed under "Cluster resource pages" below. Still simplified and to be re-ported from the reference: header (Clusters
+count, Create, Live/refresh), sidebar (collapsible sections, colored count badges), cluster fleet. The reference's
+bottom dock (Terminal/Logs/Port forwards tabs) was removed: see "No bottom dock" below.
 
 ## Principles
 
@@ -85,8 +88,12 @@ Settings
 | `/servers/$serverId` | Server detail |
 | `/servers/$serverId/terminal` | Interactive SSH terminal of one server (file `$serverId_.terminal.tsx`) |
 | `/clusters` | Clusters (real): list, "Add cluster" ▾ (From server / Import kubeconfig), test, replace kubeconfig, delete |
-| `/clusters/$clusterId` | Cluster overview: status, version, nodes (TimeOps servers, or the API's node count for imported clusters), its applications; "Replace kubeconfig" for imported clusters |
-| `/clusters/$clusterId/nodes` · `/events` · `/pods` · `/$resource` | "Coming with cluster resources" until TimeOps reads cluster resources |
+| `/clusters/$clusterId` | Cluster overview: status, version, nodes (TimeOps servers, or the API's node count for imported clusters), its applications; "Replace kubeconfig" for imported clusters, "Refresh credentials" for server clusters |
+| `/clusters/$clusterId/nodes` · `/namespaces` · `/events` | Read-only lists (nodes with capacity, usage and pod count; namespaces; events newest first) |
+| `/clusters/$clusterId/deployments` · `/statefulsets` · `/daemonsets` · `/jobs` | Workloads: YAML view / edit, delete; Scale (deployments, statefulsets) and Restart (+ daemonsets) |
+| `/clusters/$clusterId/pods` | Pods: status tabs (All / Running / CrashLoopBackOff / Pending); Lens columns Containers (one **circle** per container: green running + ready, amber not ready / waiting, red failing, grey terminated with exit 0; hover for state and reason), Controlled by (linked when TimeOps has the owner's page), QoS; logs Sheet, YAML, delete |
+| `/clusters/$clusterId/services` · `/ingresses` · `/configmaps` · `/secrets` · `/pvcs` | Network, config and storage: YAML view / edit, delete (Secrets: key names and sizes only, YAML read-only) |
+| `/clusters/$clusterId/$resource` | Pages in the navigation not built yet (port forwards, provisioning): "Coming later" |
 | `/applications` | Applications (standard list: search, cluster filter, sort, paging) |
 | `/applications/new` | New application (`?clusterId=` preselects the cluster) |
 | `/applications/$appId` | Application: source form (values / YAML in CodeMirror with "Insert secret", managed Secret section), "secrets changed — apply" banner, Plan / Apply / Uninstall / Forget, run history |
@@ -116,11 +123,30 @@ The mock mechanism (`VITE_USE_MOCKS`, `MOCKED_RESOURCES`) stays for future resou
 | **1 (now, mock data)** — built | Overview, Servers, Clusters, Runs, Settings; header, ⌘K menu | Overview, Nodes, Pods, Events; other resources as placeholders |
 | 1 (next, mock data) | Create ▾ (Add server, Create/Import cluster forms), header "N running" indicator over SignalR (later) | Provisioning page |
 | 1 (real Api) — built 2026-11-10 | Clusters (from a k3s server), Applications, application runs | Overview (status, nodes, applications); resource pages "coming with cluster resources" |
-| 1 (next) | | Nodes, Pods, Events from the Kubernetes API; Provisioning |
-| Later | Apps, Builds, Deployments, Domains, Certificates, Integrations | Workloads, Network, Config & Storage, YAML edit, Scale, Logs, Shell, Port forwards |
+| 1 (real Api) — built 2026-11-11 | | Nodes, Namespaces, Events, Workloads, Network, Config & Storage; YAML edit, delete, Scale, Restart, pod logs (polling) |
+| 1 (next) | | Provisioning |
+| Later | Apps, Builds, Deployments, Domains, Certificates, Integrations | Watch (realtime), Shell, Port forwards, CRDs, permissions |
 
 Shell and port forwarding need the Api to proxy Kubernetes exec/port-forward: safe in desktop (local) mode; server
 mode needs authorization first.
+
+## Cluster resource pages
+
+`components/cluster-resources/ResourceListPage` renders every kind; API: `docs/api/cluster-resources.md`.
+
+- **Data:** the Api returns the whole list of a kind (capped at 2000, a banner when truncated); search, sort and
+  paging happen in the browser (exception to the server-side list rule, `.claude/rules/frontend.md`). Search, sort and
+  page are page state (not in the URL); the namespace filter is `?ns=` (shared by every cluster page).
+- **Refresh:** polling every 5 s while the tab is visible; the page's **Live** button pauses it (store `livePolling`,
+  shared by the pages), the refresh button reloads now. Watch over SignalR comes later.
+- **Managed objects** (`meta.appId`): an `app` badge links to the application; edit, scale, restart and delete show
+  a warning that the application's next deploy restores its fields (or recreates a deleted object).
+- **YAML editor** (port of `YamlEditorModal`): CodeMirror; the button reads **Save** (a replace, conditional on the
+  version opened) instead of the reference's "Apply Manifest (kubectl apply)"; a conflict offers "Reload".
+- **Deviations from the reference:** Secrets show key names and sizes only (no Reveal / Copy value) until
+  permissions exist; ConfigMaps and Secrets are a table, not the reference's card grid; no Shell / Port forward row
+  buttons yet; logs open in a **Sheet** (container, lines, previous, timestamps, wrap, filter, download, Live polling)
+  instead of the streaming bottom dock; Nodes, Namespaces and Events are read-only.
 
 ## List pages (Servers, Runs)
 

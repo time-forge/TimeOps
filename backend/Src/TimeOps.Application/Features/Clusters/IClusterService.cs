@@ -19,7 +19,13 @@ public interface IClusterService
     Task<Result<ClusterResponse>> ReplaceKubeconfigAsync(Guid workspaceId, Guid clusterId, ReplaceKubeconfigRequest request, string actor,
         CancellationToken ct);
 
-    /// <summary>Connects (SSH tunnel + kubeconfig) and reads the API version; records ready / unreachable.</summary>
+    /// <summary>
+    /// Server clusters: reads the k3s kubeconfig over SSH again (k3s reinstalled, certificates rotated), stores it and
+    /// checks the cluster.
+    /// </summary>
+    Task<Result<ClusterResponse>> RefreshCredentialsAsync(Guid workspaceId, Guid clusterId, string actor, CancellationToken ct);
+
+    /// <summary>Connects with the stored kubeconfig and reads the API version; records ready / unreachable.</summary>
     Task<Result<ClusterResponse>> TestAsync(Guid workspaceId, Guid clusterId, CancellationToken ct);
 
     Task<Result> DeleteAsync(Guid workspaceId, Guid clusterId, CancellationToken ct);

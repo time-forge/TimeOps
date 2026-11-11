@@ -27,9 +27,19 @@ import { Route as AppServersIndexRouteImport } from './routes/_app/servers/index
 import { Route as AppServersServerIdRouteImport } from './routes/_app/servers/$serverId'
 import { Route as AppClustersClusterIdIndexRouteImport } from './routes/_app/clusters/$clusterId/index'
 import { Route as AppClustersClusterIdResourceRouteImport } from './routes/_app/clusters/$clusterId/$resource'
+import { Route as AppClustersClusterIdConfigmapsRouteImport } from './routes/_app/clusters/$clusterId/configmaps'
+import { Route as AppClustersClusterIdDaemonsetsRouteImport } from './routes/_app/clusters/$clusterId/daemonsets'
+import { Route as AppClustersClusterIdDeploymentsRouteImport } from './routes/_app/clusters/$clusterId/deployments'
 import { Route as AppClustersClusterIdEventsRouteImport } from './routes/_app/clusters/$clusterId/events'
+import { Route as AppClustersClusterIdIngressesRouteImport } from './routes/_app/clusters/$clusterId/ingresses'
+import { Route as AppClustersClusterIdJobsRouteImport } from './routes/_app/clusters/$clusterId/jobs'
+import { Route as AppClustersClusterIdNamespacesRouteImport } from './routes/_app/clusters/$clusterId/namespaces'
 import { Route as AppClustersClusterIdNodesRouteImport } from './routes/_app/clusters/$clusterId/nodes'
 import { Route as AppClustersClusterIdPodsRouteImport } from './routes/_app/clusters/$clusterId/pods'
+import { Route as AppClustersClusterIdPvcsRouteImport } from './routes/_app/clusters/$clusterId/pvcs'
+import { Route as AppClustersClusterIdSecretsRouteImport } from './routes/_app/clusters/$clusterId/secrets'
+import { Route as AppClustersClusterIdServicesRouteImport } from './routes/_app/clusters/$clusterId/services'
+import { Route as AppClustersClusterIdStatefulsetsRouteImport } from './routes/_app/clusters/$clusterId/statefulsets'
 import { Route as AppServersServerIdTerminalRouteImport } from './routes/_app/servers/$serverId_.terminal'
 
 const AppRoute = AppRouteImport.update({
@@ -124,10 +134,46 @@ const AppClustersClusterIdResourceRoute =
     path: '/$resource',
     getParentRoute: () => AppClustersClusterIdRouteRoute,
   } as any)
+const AppClustersClusterIdConfigmapsRoute =
+  AppClustersClusterIdConfigmapsRouteImport.update({
+    id: '/configmaps',
+    path: '/configmaps',
+    getParentRoute: () => AppClustersClusterIdRouteRoute,
+  } as any)
+const AppClustersClusterIdDaemonsetsRoute =
+  AppClustersClusterIdDaemonsetsRouteImport.update({
+    id: '/daemonsets',
+    path: '/daemonsets',
+    getParentRoute: () => AppClustersClusterIdRouteRoute,
+  } as any)
+const AppClustersClusterIdDeploymentsRoute =
+  AppClustersClusterIdDeploymentsRouteImport.update({
+    id: '/deployments',
+    path: '/deployments',
+    getParentRoute: () => AppClustersClusterIdRouteRoute,
+  } as any)
 const AppClustersClusterIdEventsRoute =
   AppClustersClusterIdEventsRouteImport.update({
     id: '/events',
     path: '/events',
+    getParentRoute: () => AppClustersClusterIdRouteRoute,
+  } as any)
+const AppClustersClusterIdIngressesRoute =
+  AppClustersClusterIdIngressesRouteImport.update({
+    id: '/ingresses',
+    path: '/ingresses',
+    getParentRoute: () => AppClustersClusterIdRouteRoute,
+  } as any)
+const AppClustersClusterIdJobsRoute =
+  AppClustersClusterIdJobsRouteImport.update({
+    id: '/jobs',
+    path: '/jobs',
+    getParentRoute: () => AppClustersClusterIdRouteRoute,
+  } as any)
+const AppClustersClusterIdNamespacesRoute =
+  AppClustersClusterIdNamespacesRouteImport.update({
+    id: '/namespaces',
+    path: '/namespaces',
     getParentRoute: () => AppClustersClusterIdRouteRoute,
   } as any)
 const AppClustersClusterIdNodesRoute =
@@ -140,6 +186,30 @@ const AppClustersClusterIdPodsRoute =
   AppClustersClusterIdPodsRouteImport.update({
     id: '/pods',
     path: '/pods',
+    getParentRoute: () => AppClustersClusterIdRouteRoute,
+  } as any)
+const AppClustersClusterIdPvcsRoute =
+  AppClustersClusterIdPvcsRouteImport.update({
+    id: '/pvcs',
+    path: '/pvcs',
+    getParentRoute: () => AppClustersClusterIdRouteRoute,
+  } as any)
+const AppClustersClusterIdSecretsRoute =
+  AppClustersClusterIdSecretsRouteImport.update({
+    id: '/secrets',
+    path: '/secrets',
+    getParentRoute: () => AppClustersClusterIdRouteRoute,
+  } as any)
+const AppClustersClusterIdServicesRoute =
+  AppClustersClusterIdServicesRouteImport.update({
+    id: '/services',
+    path: '/services',
+    getParentRoute: () => AppClustersClusterIdRouteRoute,
+  } as any)
+const AppClustersClusterIdStatefulsetsRoute =
+  AppClustersClusterIdStatefulsetsRouteImport.update({
+    id: '/statefulsets',
+    path: '/statefulsets',
     getParentRoute: () => AppClustersClusterIdRouteRoute,
   } as any)
 const AppServersServerIdTerminalRoute =
@@ -166,9 +236,19 @@ export interface FileRoutesByFullPath {
   '/secrets/': typeof AppSecretsIndexRoute
   '/servers/': typeof AppServersIndexRoute
   '/clusters/$clusterId/$resource': typeof AppClustersClusterIdResourceRoute
+  '/clusters/$clusterId/configmaps': typeof AppClustersClusterIdConfigmapsRoute
+  '/clusters/$clusterId/daemonsets': typeof AppClustersClusterIdDaemonsetsRoute
+  '/clusters/$clusterId/deployments': typeof AppClustersClusterIdDeploymentsRoute
   '/clusters/$clusterId/events': typeof AppClustersClusterIdEventsRoute
+  '/clusters/$clusterId/ingresses': typeof AppClustersClusterIdIngressesRoute
+  '/clusters/$clusterId/jobs': typeof AppClustersClusterIdJobsRoute
+  '/clusters/$clusterId/namespaces': typeof AppClustersClusterIdNamespacesRoute
   '/clusters/$clusterId/nodes': typeof AppClustersClusterIdNodesRoute
   '/clusters/$clusterId/pods': typeof AppClustersClusterIdPodsRoute
+  '/clusters/$clusterId/pvcs': typeof AppClustersClusterIdPvcsRoute
+  '/clusters/$clusterId/secrets': typeof AppClustersClusterIdSecretsRoute
+  '/clusters/$clusterId/services': typeof AppClustersClusterIdServicesRoute
+  '/clusters/$clusterId/statefulsets': typeof AppClustersClusterIdStatefulsetsRoute
   '/servers/$serverId/terminal': typeof AppServersServerIdTerminalRoute
   '/clusters/$clusterId/': typeof AppClustersClusterIdIndexRoute
 }
@@ -188,9 +268,19 @@ export interface FileRoutesByTo {
   '/secrets': typeof AppSecretsIndexRoute
   '/servers': typeof AppServersIndexRoute
   '/clusters/$clusterId/$resource': typeof AppClustersClusterIdResourceRoute
+  '/clusters/$clusterId/configmaps': typeof AppClustersClusterIdConfigmapsRoute
+  '/clusters/$clusterId/daemonsets': typeof AppClustersClusterIdDaemonsetsRoute
+  '/clusters/$clusterId/deployments': typeof AppClustersClusterIdDeploymentsRoute
   '/clusters/$clusterId/events': typeof AppClustersClusterIdEventsRoute
+  '/clusters/$clusterId/ingresses': typeof AppClustersClusterIdIngressesRoute
+  '/clusters/$clusterId/jobs': typeof AppClustersClusterIdJobsRoute
+  '/clusters/$clusterId/namespaces': typeof AppClustersClusterIdNamespacesRoute
   '/clusters/$clusterId/nodes': typeof AppClustersClusterIdNodesRoute
   '/clusters/$clusterId/pods': typeof AppClustersClusterIdPodsRoute
+  '/clusters/$clusterId/pvcs': typeof AppClustersClusterIdPvcsRoute
+  '/clusters/$clusterId/secrets': typeof AppClustersClusterIdSecretsRoute
+  '/clusters/$clusterId/services': typeof AppClustersClusterIdServicesRoute
+  '/clusters/$clusterId/statefulsets': typeof AppClustersClusterIdStatefulsetsRoute
   '/servers/$serverId/terminal': typeof AppServersServerIdTerminalRoute
   '/clusters/$clusterId': typeof AppClustersClusterIdIndexRoute
 }
@@ -213,9 +303,19 @@ export interface FileRoutesById {
   '/_app/secrets/': typeof AppSecretsIndexRoute
   '/_app/servers/': typeof AppServersIndexRoute
   '/_app/clusters/$clusterId/$resource': typeof AppClustersClusterIdResourceRoute
+  '/_app/clusters/$clusterId/configmaps': typeof AppClustersClusterIdConfigmapsRoute
+  '/_app/clusters/$clusterId/daemonsets': typeof AppClustersClusterIdDaemonsetsRoute
+  '/_app/clusters/$clusterId/deployments': typeof AppClustersClusterIdDeploymentsRoute
   '/_app/clusters/$clusterId/events': typeof AppClustersClusterIdEventsRoute
+  '/_app/clusters/$clusterId/ingresses': typeof AppClustersClusterIdIngressesRoute
+  '/_app/clusters/$clusterId/jobs': typeof AppClustersClusterIdJobsRoute
+  '/_app/clusters/$clusterId/namespaces': typeof AppClustersClusterIdNamespacesRoute
   '/_app/clusters/$clusterId/nodes': typeof AppClustersClusterIdNodesRoute
   '/_app/clusters/$clusterId/pods': typeof AppClustersClusterIdPodsRoute
+  '/_app/clusters/$clusterId/pvcs': typeof AppClustersClusterIdPvcsRoute
+  '/_app/clusters/$clusterId/secrets': typeof AppClustersClusterIdSecretsRoute
+  '/_app/clusters/$clusterId/services': typeof AppClustersClusterIdServicesRoute
+  '/_app/clusters/$clusterId/statefulsets': typeof AppClustersClusterIdStatefulsetsRoute
   '/_app/servers/$serverId_/terminal': typeof AppServersServerIdTerminalRoute
   '/_app/clusters/$clusterId/': typeof AppClustersClusterIdIndexRoute
 }
@@ -238,9 +338,19 @@ export interface FileRouteTypes {
     | '/secrets/'
     | '/servers/'
     | '/clusters/$clusterId/$resource'
+    | '/clusters/$clusterId/configmaps'
+    | '/clusters/$clusterId/daemonsets'
+    | '/clusters/$clusterId/deployments'
     | '/clusters/$clusterId/events'
+    | '/clusters/$clusterId/ingresses'
+    | '/clusters/$clusterId/jobs'
+    | '/clusters/$clusterId/namespaces'
     | '/clusters/$clusterId/nodes'
     | '/clusters/$clusterId/pods'
+    | '/clusters/$clusterId/pvcs'
+    | '/clusters/$clusterId/secrets'
+    | '/clusters/$clusterId/services'
+    | '/clusters/$clusterId/statefulsets'
     | '/servers/$serverId/terminal'
     | '/clusters/$clusterId/'
   fileRoutesByTo: FileRoutesByTo
@@ -260,9 +370,19 @@ export interface FileRouteTypes {
     | '/secrets'
     | '/servers'
     | '/clusters/$clusterId/$resource'
+    | '/clusters/$clusterId/configmaps'
+    | '/clusters/$clusterId/daemonsets'
+    | '/clusters/$clusterId/deployments'
     | '/clusters/$clusterId/events'
+    | '/clusters/$clusterId/ingresses'
+    | '/clusters/$clusterId/jobs'
+    | '/clusters/$clusterId/namespaces'
     | '/clusters/$clusterId/nodes'
     | '/clusters/$clusterId/pods'
+    | '/clusters/$clusterId/pvcs'
+    | '/clusters/$clusterId/secrets'
+    | '/clusters/$clusterId/services'
+    | '/clusters/$clusterId/statefulsets'
     | '/servers/$serverId/terminal'
     | '/clusters/$clusterId'
   id:
@@ -284,9 +404,19 @@ export interface FileRouteTypes {
     | '/_app/secrets/'
     | '/_app/servers/'
     | '/_app/clusters/$clusterId/$resource'
+    | '/_app/clusters/$clusterId/configmaps'
+    | '/_app/clusters/$clusterId/daemonsets'
+    | '/_app/clusters/$clusterId/deployments'
     | '/_app/clusters/$clusterId/events'
+    | '/_app/clusters/$clusterId/ingresses'
+    | '/_app/clusters/$clusterId/jobs'
+    | '/_app/clusters/$clusterId/namespaces'
     | '/_app/clusters/$clusterId/nodes'
     | '/_app/clusters/$clusterId/pods'
+    | '/_app/clusters/$clusterId/pvcs'
+    | '/_app/clusters/$clusterId/secrets'
+    | '/_app/clusters/$clusterId/services'
+    | '/_app/clusters/$clusterId/statefulsets'
     | '/_app/servers/$serverId_/terminal'
     | '/_app/clusters/$clusterId/'
   fileRoutesById: FileRoutesById
@@ -425,11 +555,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppClustersClusterIdResourceRouteImport
       parentRoute: typeof AppClustersClusterIdRouteRoute
     }
+    '/_app/clusters/$clusterId/configmaps': {
+      id: '/_app/clusters/$clusterId/configmaps'
+      path: '/configmaps'
+      fullPath: '/clusters/$clusterId/configmaps'
+      preLoaderRoute: typeof AppClustersClusterIdConfigmapsRouteImport
+      parentRoute: typeof AppClustersClusterIdRouteRoute
+    }
+    '/_app/clusters/$clusterId/daemonsets': {
+      id: '/_app/clusters/$clusterId/daemonsets'
+      path: '/daemonsets'
+      fullPath: '/clusters/$clusterId/daemonsets'
+      preLoaderRoute: typeof AppClustersClusterIdDaemonsetsRouteImport
+      parentRoute: typeof AppClustersClusterIdRouteRoute
+    }
+    '/_app/clusters/$clusterId/deployments': {
+      id: '/_app/clusters/$clusterId/deployments'
+      path: '/deployments'
+      fullPath: '/clusters/$clusterId/deployments'
+      preLoaderRoute: typeof AppClustersClusterIdDeploymentsRouteImport
+      parentRoute: typeof AppClustersClusterIdRouteRoute
+    }
     '/_app/clusters/$clusterId/events': {
       id: '/_app/clusters/$clusterId/events'
       path: '/events'
       fullPath: '/clusters/$clusterId/events'
       preLoaderRoute: typeof AppClustersClusterIdEventsRouteImport
+      parentRoute: typeof AppClustersClusterIdRouteRoute
+    }
+    '/_app/clusters/$clusterId/ingresses': {
+      id: '/_app/clusters/$clusterId/ingresses'
+      path: '/ingresses'
+      fullPath: '/clusters/$clusterId/ingresses'
+      preLoaderRoute: typeof AppClustersClusterIdIngressesRouteImport
+      parentRoute: typeof AppClustersClusterIdRouteRoute
+    }
+    '/_app/clusters/$clusterId/jobs': {
+      id: '/_app/clusters/$clusterId/jobs'
+      path: '/jobs'
+      fullPath: '/clusters/$clusterId/jobs'
+      preLoaderRoute: typeof AppClustersClusterIdJobsRouteImport
+      parentRoute: typeof AppClustersClusterIdRouteRoute
+    }
+    '/_app/clusters/$clusterId/namespaces': {
+      id: '/_app/clusters/$clusterId/namespaces'
+      path: '/namespaces'
+      fullPath: '/clusters/$clusterId/namespaces'
+      preLoaderRoute: typeof AppClustersClusterIdNamespacesRouteImport
       parentRoute: typeof AppClustersClusterIdRouteRoute
     }
     '/_app/clusters/$clusterId/nodes': {
@@ -446,6 +618,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppClustersClusterIdPodsRouteImport
       parentRoute: typeof AppClustersClusterIdRouteRoute
     }
+    '/_app/clusters/$clusterId/pvcs': {
+      id: '/_app/clusters/$clusterId/pvcs'
+      path: '/pvcs'
+      fullPath: '/clusters/$clusterId/pvcs'
+      preLoaderRoute: typeof AppClustersClusterIdPvcsRouteImport
+      parentRoute: typeof AppClustersClusterIdRouteRoute
+    }
+    '/_app/clusters/$clusterId/secrets': {
+      id: '/_app/clusters/$clusterId/secrets'
+      path: '/secrets'
+      fullPath: '/clusters/$clusterId/secrets'
+      preLoaderRoute: typeof AppClustersClusterIdSecretsRouteImport
+      parentRoute: typeof AppClustersClusterIdRouteRoute
+    }
+    '/_app/clusters/$clusterId/services': {
+      id: '/_app/clusters/$clusterId/services'
+      path: '/services'
+      fullPath: '/clusters/$clusterId/services'
+      preLoaderRoute: typeof AppClustersClusterIdServicesRouteImport
+      parentRoute: typeof AppClustersClusterIdRouteRoute
+    }
+    '/_app/clusters/$clusterId/statefulsets': {
+      id: '/_app/clusters/$clusterId/statefulsets'
+      path: '/statefulsets'
+      fullPath: '/clusters/$clusterId/statefulsets'
+      preLoaderRoute: typeof AppClustersClusterIdStatefulsetsRouteImport
+      parentRoute: typeof AppClustersClusterIdRouteRoute
+    }
     '/_app/servers/$serverId_/terminal': {
       id: '/_app/servers/$serverId_/terminal'
       path: '/servers/$serverId/terminal'
@@ -458,18 +658,39 @@ declare module '@tanstack/react-router' {
 
 interface AppClustersClusterIdRouteRouteChildren {
   AppClustersClusterIdResourceRoute: typeof AppClustersClusterIdResourceRoute
+  AppClustersClusterIdConfigmapsRoute: typeof AppClustersClusterIdConfigmapsRoute
+  AppClustersClusterIdDaemonsetsRoute: typeof AppClustersClusterIdDaemonsetsRoute
+  AppClustersClusterIdDeploymentsRoute: typeof AppClustersClusterIdDeploymentsRoute
   AppClustersClusterIdEventsRoute: typeof AppClustersClusterIdEventsRoute
+  AppClustersClusterIdIngressesRoute: typeof AppClustersClusterIdIngressesRoute
+  AppClustersClusterIdJobsRoute: typeof AppClustersClusterIdJobsRoute
+  AppClustersClusterIdNamespacesRoute: typeof AppClustersClusterIdNamespacesRoute
   AppClustersClusterIdNodesRoute: typeof AppClustersClusterIdNodesRoute
   AppClustersClusterIdPodsRoute: typeof AppClustersClusterIdPodsRoute
+  AppClustersClusterIdPvcsRoute: typeof AppClustersClusterIdPvcsRoute
+  AppClustersClusterIdSecretsRoute: typeof AppClustersClusterIdSecretsRoute
+  AppClustersClusterIdServicesRoute: typeof AppClustersClusterIdServicesRoute
+  AppClustersClusterIdStatefulsetsRoute: typeof AppClustersClusterIdStatefulsetsRoute
   AppClustersClusterIdIndexRoute: typeof AppClustersClusterIdIndexRoute
 }
 
 const AppClustersClusterIdRouteRouteChildren: AppClustersClusterIdRouteRouteChildren =
   {
     AppClustersClusterIdResourceRoute: AppClustersClusterIdResourceRoute,
+    AppClustersClusterIdConfigmapsRoute: AppClustersClusterIdConfigmapsRoute,
+    AppClustersClusterIdDaemonsetsRoute: AppClustersClusterIdDaemonsetsRoute,
+    AppClustersClusterIdDeploymentsRoute: AppClustersClusterIdDeploymentsRoute,
     AppClustersClusterIdEventsRoute: AppClustersClusterIdEventsRoute,
+    AppClustersClusterIdIngressesRoute: AppClustersClusterIdIngressesRoute,
+    AppClustersClusterIdJobsRoute: AppClustersClusterIdJobsRoute,
+    AppClustersClusterIdNamespacesRoute: AppClustersClusterIdNamespacesRoute,
     AppClustersClusterIdNodesRoute: AppClustersClusterIdNodesRoute,
     AppClustersClusterIdPodsRoute: AppClustersClusterIdPodsRoute,
+    AppClustersClusterIdPvcsRoute: AppClustersClusterIdPvcsRoute,
+    AppClustersClusterIdSecretsRoute: AppClustersClusterIdSecretsRoute,
+    AppClustersClusterIdServicesRoute: AppClustersClusterIdServicesRoute,
+    AppClustersClusterIdStatefulsetsRoute:
+      AppClustersClusterIdStatefulsetsRoute,
     AppClustersClusterIdIndexRoute: AppClustersClusterIdIndexRoute,
   }
 

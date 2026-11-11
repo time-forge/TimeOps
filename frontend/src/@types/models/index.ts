@@ -3,6 +3,7 @@
 export type HealthStatus = "healthy" | "warning" | "error" | "unknown"
 
 export * from "./cluster"
+export * from "./cluster-resource"
 export * from "./secret"
 export * from "./server"
 export * from "./terminal"

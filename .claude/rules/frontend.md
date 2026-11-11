@@ -79,6 +79,10 @@ src/
   (only visible rows stay selected); a bulk delete is `destructive` with `confirmText` = `delete N <resources>`.
   Lists are searched, filtered, sorted and paged by the Api (`PagedResponse<T>`, `?page&pageSize&search&sortBy&sortDesc`):
   the search box uses `useDebouncedSearch`, sortable columns `SortableHead`.
+  **Exception: cluster resource pages** (`/clusters/$clusterId/<kind>`). The Kubernetes API cannot search or sort, so
+  the Api returns the whole list (capped, `truncated`) and the page searches, sorts and pages it in the browser with
+  the same components (`components/cluster-resources/`). They poll (`refetchInterval`, paused by the page's Live
+  toggle) instead of using SignalR.
 - **Colours come from the theme tokens** in `src/index.css` (`bg-card`, `text-success`, `border-info/30`, …), never
   Tailwind palette classes or hex values in components: both themes must work. Libraries that need concrete colours
   (xterm, CodeMirror, sonner) read `useThemeStore((s) => s.theme)`. The only exception is the interactive terminal

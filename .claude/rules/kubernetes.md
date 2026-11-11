@@ -52,9 +52,12 @@ Design: `docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`; referen
 - Application runs: execution in `Infra/Services/Apps/AppRunExecutionService` (Connect → Render → Plan → Apply →
   Wait for health → Prune; uninstall: Connect → Delete → Wait for deletion), run from the run's snapshot; locks: one
   active run per cluster plus the provisioning cross-check (`APP_SERVER_BUSY` / `RUN_CLUSTER_BUSY`).
-- `ClusterConnector` routes by `Cluster.Source`. **Server** clusters: the kubeconfig is never stored;
-  `SshTunnelClusterConnector` reads it per session (`K3sKubeconfig`, `sudo -n`, plain `sh` for root) and reaches
-  127.0.0.1:6443 through `IRemoteShell.ForwardLocalAsync`. **Imported** clusters: the pasted kubeconfig is checked by
+- `ClusterConnector` opens **every** cluster directly from its stored kubeconfig (one path for all callers).
+  **Server** clusters: `SshTunnelClusterConnector.ReadKubeconfigAsync` reads `k3s.yaml` over SSH (`K3sKubeconfig`,
+  `sudo -n`, plain `sh` for root) only on create, on "Refresh credentials" and as a backfill when none is stored; it is
+  inspected, encrypted (`Cluster.StoreServerKubeconfig`) and the API is reached at `https://<server host>:6443`
+  (`ServerApiAddress`). The tunnel (`SshTunnelClusterConnector.OpenAsync`, `IRemoteShell.ForwardLocalAsync`) stays
+  for later reuse and is not called by default. **Imported** clusters: the pasted kubeconfig is checked by
   `KubeconfigInspector` (embedded certificate or token only; no `exec`/`auth-provider`/file paths; loopback server needs
   an API address), stored only through `ISecretProtector` (purpose `kubeconfig`), decrypted per session, never returned,
   logged or quoted in an error (parse errors report the exception type only).
@@ -62,9 +65,30 @@ Design: `docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`; referen
   `BuildConfigFromConfigObject`), never from the raw file: KubernetesClient matches names case-insensitively and would
   otherwise pick an unchecked entry (e.g. an `exec` user). TLS with a kubeconfig CA checks the chain only, not the host name.
 
+## Cluster resources (Lens-style pages)
+
+Spec: `docs/superpowers/specs/2026-11-11-cluster-resources-design.md`; API: `docs/api/cluster-resources.md`.
+
+- Fixed kind catalog `Resources/ResourceKinds` (page slug → group/version/plural/namespaced + allowed actions); the Api
+  accepts no other kind. Generic kinds / CRDs, watch, exec and port-forward come later.
+- Reads: `KubeRest.ListAsync` pages with `limit`/`continue` up to `ResourceKinds.ListCap` items (`truncated` beyond);
+  lists are filtered, sorted and paged in the browser (the Kubernetes API has no search or sort).
+- Writes from the UI use field manager **`timeops-ui`** (`KubeRest.UiFieldManager`), never `timeops` (deploy), so the
+  next deploy only takes back the fields its manifests set. Edit YAML = `PUT` with the request's `resourceVersion`
+  (409 → `CLUSTER_RESOURCE_CONFLICT`); restart = pod-template annotation `kubectl.kubernetes.io/restartedAt`; scale = merge
+  patch of `/scale`.
+- `ResourceSanitizer` runs on everything that leaves the engine: drops `managedFields` and the
+  `kubectl.kubernetes.io/last-applied-configuration` annotation; for Secrets also `data` / `stringData` (key names and
+  sizes only, Helm release Secrets included). Secret, Node, Namespace and Event YAML is read-only (`CLUSTER_RESOURCE_READ_ONLY`).
+  A replace puts back the live object's last-applied annotation.
+- Pod logs are passed through only: never logged or stored, capped (`tailLines` ≤ 5000, `limitBytes` 1 MiB).
+- Objects labelled `timeops.io/app` carry their application id; the UI warns before edit, scale, restart and delete.
+
 ## Tests
 
 - Engine tests use a stub Kubernetes API (`DelegatingHandler`) and a fake helm script; no cluster, no network.
-- Integration tests (`ClusterApiFactory`) run the real `SshTunnelClusterConnector` over `FakeSshConnector` and replace
-  `IClusterSessionFactory` with sessions over the engine's `StubKubernetesApi` (linked source file) and
+- Integration tests (`ClusterApiFactory`) run the real `ClusterConnector` / `SshTunnelClusterConnector` over
+  `FakeSshConnector` (serves `k3s.yaml`; `KubeconfigReads` counts reads: once per create / backfill / refresh) and replace
+  `IClusterSessionFactory` with direct sessions over the engine's `StubKubernetesApi` (linked source file; it also
+  lists collections, replaces with resourceVersion checks and merges patches) and
   `IManifestRenderer` with `FakeManifestRenderer` (YAML renders for real; charts render a ConfigMap; hold / fail).

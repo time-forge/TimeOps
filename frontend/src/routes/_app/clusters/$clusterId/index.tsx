@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router"
-import { KeyRound, Plug, Plus } from "lucide-react"
+import { KeyRound, Plug, Plus, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 
 import { useState } from "react"
@@ -12,7 +12,11 @@ import { ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useGetAppList } from "@/hooks/api/use-app"
-import { useGetClusterById, useTestCluster } from "@/hooks/api/use-cluster"
+import {
+  useGetClusterById,
+  useRefreshClusterCredentials,
+  useTestCluster,
+} from "@/hooks/api/use-cluster"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { formatAgo } from "@/lib/format"
 
@@ -29,6 +33,7 @@ function ClusterOverview() {
   const { data: cluster } = useGetClusterById(workspaceId, clusterId)
   const apps = useGetAppList(workspaceId, { clusterId, pageSize: APP_PAGE })
   const test = useTestCluster(workspaceId)
+  const refresh = useRefreshClusterCredentials(workspaceId)
   const [replaceOpen, setReplaceOpen] = useState(false)
 
   if (!cluster) return null
@@ -56,10 +61,25 @@ function ClusterOverview() {
         }
         actions={
           <>
-            {imported && (
+            {imported ? (
               <Button variant="outline" onClick={() => setReplaceOpen(true)}>
                 <KeyRound data-icon="inline-start" />
                 Replace kubeconfig
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                disabled={refresh.isPending}
+                title="Read the k3s kubeconfig over SSH again (after a reinstall or a certificate rotation)"
+                onClick={() =>
+                  refresh.mutate(cluster.id, {
+                    onSuccess: (refreshed) =>
+                      toast.success(`Credentials of ${refreshed.name} refreshed`),
+                  })
+                }
+              >
+                <RefreshCw data-icon="inline-start" />
+                Refresh credentials
               </Button>
             )}
             <Button
@@ -122,7 +142,7 @@ function ClusterOverview() {
             <p className="px-2 pt-2 text-[11px] text-muted-foreground">
               {imported
                 ? "Imported from a kubeconfig: TimeOps connects to the API directly. Node details come with cluster resources."
-                : "TimeOps reaches the API through an SSH tunnel to the first server node."}
+                : `TimeOps read the k3s kubeconfig over SSH once and calls the API directly at ${cluster.apiServer ?? "the node's port 6443"}.`}
             </p>
           </CardContent>
         </Card>

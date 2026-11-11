@@ -109,6 +109,27 @@ public sealed class ClusterService(
         return await ResponseAsync(cluster, ct);
     }
 
+    public async Task<Result<ClusterResponse>> RefreshCredentialsAsync(Guid workspaceId, Guid clusterId, string actor, CancellationToken ct)
+    {
+        var cluster = await clusters.FindAsync(workspaceId, clusterId, ct);
+        if (cluster is null) return ClusterErrors.NotFound(clusterId);
+        if (cluster.Source != ClusterSource.Server) return ClusterErrors.NotFromServer(cluster.Name);
+        try
+        {
+            await connector.StoreServerKubeconfigAsync(cluster, actor, ct);
+        }
+        catch (ClusterConnectException error)
+        {
+            cluster.RecordUnreachable(error.Message, Now);
+            await clusters.SaveChangesAsync(ct);
+            return ConnectError(error);
+        }
+        var checkError = await CheckAsync(cluster, ct);
+        await clusters.SaveChangesAsync(ct);
+        if (checkError is not null) return checkError;
+        return await ResponseAsync(cluster, ct);
+    }
+
     /// <summary>The kubeconfig is usable and its server reachable from here (a loopback server needs an API address).</summary>
     private static Result<(KubeconfigInfo Info, string? ApiServer)> Inspect(string kubeconfig, string? context, string? apiServer)
     {
@@ -165,14 +186,13 @@ public sealed class ClusterService(
         catch (ClusterConnectException error)
         {
             cluster.RecordUnreachable(error.Message, Now);
-            return error.Failure == ClusterFailure.KubeconfigUnreadable
-                ? ClusterErrors.KubeconfigUnreadable(error.Message)
-                : ClusterErrors.Unreachable(error.Message);
+            return ConnectError(error);
         }
         catch (Exception error) when (error is HttpRequestException or KubeApiException or k8s.Autorest.HttpOperationException
                                           or TaskCanceledException && !ct.IsCancellationRequested)
         {
-            var reason = ApiUnreachablePrefix + KubeConnectionErrors.Describe(error);
+            var reason = ApiUnreachablePrefix + KubeConnectionErrors.Describe(error)
+                + (cluster.Source == ClusterSource.Server ? KubeConnectionErrors.ServerClusterHint : "");
             cluster.RecordUnreachable(reason, Now);
             return ClusterErrors.Unreachable(reason);
         }
@@ -184,6 +204,11 @@ public sealed class ClusterService(
             return ClusterErrors.Unreachable(reason);
         }
     }
+
+    private static AppError ConnectError(ClusterConnectException error) =>
+        error.Failure == ClusterFailure.KubeconfigUnreadable
+            ? ClusterErrors.KubeconfigUnreadable(error.Message)
+            : ClusterErrors.Unreachable(error.Message);
 
     /// <summary>
     /// Node count from the API; null when the credentials are valid but may not list nodes (403, e.g. a namespaced
