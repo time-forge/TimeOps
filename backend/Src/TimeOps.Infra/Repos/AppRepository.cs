@@ -36,9 +36,15 @@ public sealed class AppRepository(AppDbContext db) : Repository<App>(db), IAppRe
     {
         // Names are UPPER_SNAKE_CASE and stored quoted in a JSON list: the quoted name matches exactly one entry.
         var quoted = $"\"{name}\"";
-        return await Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId && a.SecretRefsJson.Contains(quoted))
+        return await Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId
+                && (a.SecretRefsJson.Contains(quoted) || a.RenderedSecretRefsJson.Contains(quoted)))
             .OrderBy(a => a.Name).ThenBy(a => a.Id).ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<App>> ListAttachingGroupAsync(Guid workspaceId, Guid groupId, CancellationToken ct) =>
+        await Set.AsNoTracking()
+            .Where(a => a.WorkspaceId == workspaceId && a.SecretGroups.Any(l => l.GroupId == groupId))
+            .OrderBy(a => a.Name).ThenBy(a => a.Id).ToListAsync(ct);
 
     public Task<AppRun?> FindLastSuccessfulApplyAsync(Guid workspaceId, Guid appId, CancellationToken ct) =>
         Runs.AsNoTracking()

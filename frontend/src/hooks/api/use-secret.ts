@@ -21,6 +21,8 @@ const useInvalidateSecrets = () => {
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["UseGetSecretList"] }),
+      // Secret counts and "attached to" of the groups.
+      queryClient.invalidateQueries({ queryKey: ["UseGetSecretGroupList"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetAppById"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetAppRunList"] }),
     ])

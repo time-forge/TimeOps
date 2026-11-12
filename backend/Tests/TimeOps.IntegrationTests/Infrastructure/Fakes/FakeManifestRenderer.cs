@@ -1,12 +1,14 @@
 using System.Collections.Concurrent;
 using TimeOps.Kubernetes.Manifests;
 using TimeOps.Kubernetes.Rendering;
+using TimeOps.Kubernetes.Secrets;
 
 namespace TimeOps.IntegrationTests.Infrastructure.Fakes;
 
 /// <summary>
 /// No helm: YAML sources render for real (<see cref="RawYamlRenderer"/>); chart sources render a ConfigMap named after
-/// the release (data: chart version). Tests can hold the next render, or make it fail.
+/// the release (data: chart version), plus the objects some values ask for (like a chart's templates). Tests can hold the
+/// next render, or make it fail.
 /// </summary>
 public sealed class FakeManifestRenderer : IManifestRenderer
 {
@@ -40,6 +42,13 @@ public sealed class FakeManifestRenderer : IManifestRenderer
     public const string RenderConfigMapKey = "renderConfigMap";
     public const string ChartSecretName = "chart-secret";
     public const string ChartConfigMapName = "chart-config";
+    /// <summary>Value = a secret name the chart itself references (as if its own values.yaml held the placeholder).</summary>
+    public const string ChartSecretRefKey = "chartSecretRef";
+    public const string ChartConfigRefKey = "chartConfigRef";
+    public const string ChartRefSecretName = "chart-ref-secret";
+    public const string ChartRefConfigMapName = "chart-ref-config";
+    /// <summary>Prefix of the chart's base64 <c>data</c> value (<c>b64enc</c> of <c>tok-${{ secrets.NAME }}</c>).</summary>
+    public const string ChartTokenPrefix = "tok-";
 
     private static string? ValueOf(string? valuesYaml, string key)
     {
@@ -89,6 +98,21 @@ public sealed class FakeManifestRenderer : IManifestRenderer
         // Like a chart template: values renderSecret / renderConfigMap are rendered into a Secret / a ConfigMap.
         if (ValueOf(request.ValuesYaml, RenderSecretKey) is { } secret)
             manifests.Add(Object("v1", "Secret", ChartSecretName, new System.Text.Json.Nodes.JsonObject { ["stringData"] = new System.Text.Json.Nodes.JsonObject { ["password"] = secret } }));
+        // A chart whose own values / templates hold the reference: in stringData, and in data through b64enc.
+        if (ValueOf(request.ValuesYaml, ChartSecretRefKey) is { } refName)
+            manifests.Add(Object("v1", "Secret", ChartRefSecretName, new System.Text.Json.Nodes.JsonObject
+            {
+                ["stringData"] = new System.Text.Json.Nodes.JsonObject { ["password"] = SecretPlaceholders.Reference(refName) },
+                ["data"] = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["token"] = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(ChartTokenPrefix + SecretPlaceholders.Reference(refName))),
+                },
+            }));
+        if (ValueOf(request.ValuesYaml, ChartConfigRefKey) is { } configRef)
+            manifests.Add(Object("v1", "ConfigMap", ChartRefConfigMapName, new System.Text.Json.Nodes.JsonObject
+            {
+                ["data"] = new System.Text.Json.Nodes.JsonObject { ["v"] = SecretPlaceholders.Reference(configRef) },
+            }));
         if (ValueOf(request.ValuesYaml, RenderConfigMapKey) is { } config)
             manifests.Add(Object("v1", "ConfigMap", ChartConfigMapName, new System.Text.Json.Nodes.JsonObject { ["data"] = new System.Text.Json.Nodes.JsonObject { ["v"] = config } }));
         return new RenderResult(manifests, "v4.3.1");

@@ -4,7 +4,9 @@ using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.Clusters;
+using TimeOps.Application.Features.Secrets;
 using TimeOps.Application.Features.Workspaces;
+using TimeOps.Application.Services;
 using TimeOps.Contracts.Apps;
 using TimeOps.Contracts.Common;
 using TimeOps.Domains.Repositories;
@@ -17,6 +19,8 @@ public sealed class AppService(
     IClusterRepository clusters,
     IWorkspaceRepository workspaces,
     IWorkspaceSecretRepository workspaceSecrets,
+    ISecretGroupRepository secretGroups,
+    ISecretResolutionService resolution,
     ISecretProtector secrets,
     TimeProvider time,
     IValidator<CreateAppRequest> createValidator,
@@ -59,7 +63,11 @@ public sealed class AppService(
         if (await apps.NameExistsAsync(workspaceId, cluster.Id, request.Namespace, request.Name, null, ct))
             return AppErrors.NameTaken(request.Name, request.Namespace);
 
-        var references = await ReferencesAsync(workspaceId, request.SourceType.ToDomain(), request.Yaml, request.ValuesYaml,
+        // No groups = the default group, whose id is the workspace id.
+        var groupIds = request.SecretGroupIds ?? [workspaceId];
+        var allowed = await CheckGroupsAsync(workspaceId, groupIds, cluster.Id, cluster.Name, request.Namespace, ct);
+        if (allowed.IsFailed) return allowed.ToResult<AppResponse>();
+        var references = await ReferencesAsync(workspaceId, groupIds, request.SourceType.ToDomain(), request.Yaml, request.ValuesYaml,
             request.ManagedSecretKeys, ct);
         if (references.IsFailed) return references.ToResult<AppResponse>();
         var (yaml, values) = secrets.Protect(workspaceId, request.Yaml, request.ValuesYaml);
@@ -67,6 +75,7 @@ public sealed class AppService(
             request.Version, yaml, values, request.AdoptExisting, request.OverwriteSecrets,
             request.TimeoutSeconds ?? App.DefaultTimeoutSeconds, actor, Now);
         SetSecrets(app, references.Value, request.ManagedSecretName, request.ManagedSecretKeys);
+        app.SetSecretGroups(groupIds);
         await apps.AddAsync(app, ct);
         await apps.SaveChangesAsync(ct);
         return await ResponseAsync(app, cluster.Name, ct);
@@ -79,15 +88,20 @@ public sealed class AppService(
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return AppErrors.NotFound(appId);
 
-        var references = await ReferencesAsync(workspaceId, request.SourceType.ToDomain(), request.Yaml, request.ValuesYaml,
+        var groupIds = request.SecretGroupIds ?? app.SecretGroupIds();
+        var cluster = await clusters.FindAsync(workspaceId, app.ClusterId, ct);
+        var allowed = await CheckGroupsAsync(workspaceId, groupIds, app.ClusterId, cluster?.Name ?? app.ClusterId.ToString(), app.Namespace, ct);
+        if (allowed.IsFailed) return allowed.ToResult<AppResponse>();
+        var references = await ReferencesAsync(workspaceId, groupIds, request.SourceType.ToDomain(), request.Yaml, request.ValuesYaml,
             request.ManagedSecretKeys, ct);
         if (references.IsFailed) return references.ToResult<AppResponse>();
         var (yaml, values) = secrets.Protect(workspaceId, request.Yaml, request.ValuesYaml);
         app.Update(request.SourceType.ToDomain(), request.RepoUrl, request.Chart, request.Version, yaml, values,
             request.AdoptExisting, request.OverwriteSecrets, request.TimeoutSeconds ?? app.TimeoutSeconds, actor, Now);
         SetSecrets(app, references.Value, request.ManagedSecretName, request.ManagedSecretKeys);
+        app.SetSecretGroups(groupIds);
         await apps.SaveChangesAsync(ct);
-        return await ResponseAsync(app, ct);
+        return await ResponseAsync(app, cluster?.Name, ct);
     }
 
     public async Task<Result> DeleteAsync(Guid workspaceId, Guid appId, bool forget, CancellationToken ct)
@@ -109,22 +123,34 @@ public sealed class AppService(
     private async Task<AppResponse> ResponseAsync(App app, string? clusterName, CancellationToken ct)
     {
         var refs = app.SecretRefs();
-        var current = (await workspaceSecrets.ListByNamesAsync(app.WorkspaceId, refs, ct)).ToDictionary(s => s.Name, s => s.Version, StringComparer.Ordinal);
+        var groupIds = app.SecretGroupIds();
+        var current = (await resolution.ResolveAsync(app.WorkspaceId, groupIds, refs, ct)).AppliedAll();
         var changed = AppSecretReferences.Changed(refs, await apps.FindLastSuccessfulApplyAsync(app.WorkspaceId, app.Id, ct), current);
-        return app.ToResponse(clusterName, secrets.Reveal(app.WorkspaceId, app.YamlCiphertext, app.ValuesCiphertext), changed);
+        var groupNames = (await secretGroups.ListByIdsAsync(app.WorkspaceId, groupIds, ct)).ToDictionary(g => g.Id, g => g.Name);
+        return app.ToResponse(clusterName, secrets.Reveal(app.WorkspaceId, app.YamlCiphertext, app.ValuesCiphertext), changed, groupNames);
     }
 
-    /// <summary>The secret names the request references, or APP_SECRET_UNKNOWN for names the workspace does not have.</summary>
-    private async Task<Result<IReadOnlyList<string>>> ReferencesAsync(Guid workspaceId, TimeOps.Domains.Entities.AppSourceType sourceType, string? yaml,
-        string? values, IReadOnlyList<string>? managedKeys, CancellationToken ct)
+    /// <summary>The groups exist in the workspace and their scopes allow the target (cluster + namespace).</summary>
+    private async Task<Result> CheckGroupsAsync(Guid workspaceId, IReadOnlyList<Guid> groupIds, Guid clusterId, string clusterName, string @namespace,
+        CancellationToken ct)
+    {
+        var groups = await secretGroups.ListByIdsAsync(workspaceId, groupIds, ct);
+        var unknown = groupIds.Where(id => groups.All(g => g.Id != id)).ToList();
+        if (unknown.Count > 0) return AppErrors.SecretGroupUnknown(unknown);
+        var denied = SecretResolution.Denied(groups, clusterId, @namespace);
+        return denied.Count > 0 ? AppErrors.SecretGroupNotAllowed(denied.Select(g => g.Name), clusterName, @namespace) : Result.Ok();
+    }
+
+    /// <summary>The secret names the request references, or APP_SECRET_UNKNOWN for names none of the attached groups holds.</summary>
+    private async Task<Result<IReadOnlyList<string>>> ReferencesAsync(Guid workspaceId, IReadOnlyList<Guid> groupIds,
+        TimeOps.Domains.Entities.AppSourceType sourceType, string? yaml, string? values, IReadOnlyList<string>? managedKeys, CancellationToken ct)
     {
         var refs = AppSecretReferences.Collect(sourceType, yaml, values, managedKeys ?? []);
         if (refs.Count == 0) return Result.Ok(refs);
-        var existing = (await workspaceSecrets.ListByNamesAsync(workspaceId, refs, ct)).Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
-        var missing = refs.Where(r => !existing.Contains(r)).ToList();
-        if (missing.Count == 0) return Result.Ok(refs);
-        var all = (await workspaceSecrets.ListAsync(workspaceId, ct)).Select(s => s.Name).ToList();
-        return AppErrors.SecretUnknown(missing.Select(m => (m, AppSecretReferences.Suggest(m, all))));
+        var resolved = await resolution.ResolveAsync(workspaceId, groupIds, refs, ct);
+        if (resolved.Missing.Count == 0) return Result.Ok(refs);
+        var available = (await workspaceSecrets.ListByGroupsAsync(workspaceId, groupIds, ct)).Select(s => s.Name).Distinct().ToList();
+        return AppErrors.SecretUnknown(resolved.Missing.Select(m => (m, AppSecretReferences.Suggest(m, available))));
     }
 
     private static void SetSecrets(App app, IReadOnlyList<string> refs, string? managedName, IReadOnlyList<string>? managedKeys)

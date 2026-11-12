@@ -14,6 +14,8 @@ public static class AppErrors
         public const string ServerBusy = "APP_SERVER_BUSY";
         public const string NothingToUninstall = "APP_NOTHING_TO_UNINSTALL";
         public const string SecretUnknown = "APP_SECRET_UNKNOWN";
+        public const string SecretGroupUnknown = "APP_SECRET_GROUP_UNKNOWN";
+        public const string SecretGroupNotAllowed = "APP_SECRET_GROUP_NOT_ALLOWED";
     }
 
     public static AppError NotFound(Guid appId) =>
@@ -40,9 +42,17 @@ public static class AppErrors
     public static AppError RunActive(string name) =>
         AppError.Conflict(Codes.RunActive, $"Application '{name}' has a queued or running run. Wait for it or cancel it first.");
 
-    /// <summary>References to secrets that do not exist in the workspace; each with the closest existing name when one is near.</summary>
+    /// <summary>References to secrets no attached group holds; each with the closest name of those groups when one is near.</summary>
     public static AppError SecretUnknown(IEnumerable<(string Name, string? Suggestion)> missing) =>
         AppError.BadRequest(Codes.SecretUnknown, string.Join(" ", missing.Select(m => m.Suggestion is null
-            ? $"Secret {m.Name} does not exist in this workspace."
-            : $"Secret {m.Name} does not exist in this workspace. Did you mean {m.Suggestion}?")));
+            ? $"Secret {m.Name} is not in the application's secret groups."
+            : $"Secret {m.Name} is not in the application's secret groups. Did you mean {m.Suggestion}?")));
+
+    public static AppError SecretGroupUnknown(IEnumerable<Guid> ids) =>
+        AppError.BadRequest(Codes.SecretGroupUnknown, $"Secret group(s) {string.Join(", ", ids)} do not exist in this workspace.");
+
+    /// <summary>Attached groups whose scopes do not allow the application's cluster and namespace.</summary>
+    public static AppError SecretGroupNotAllowed(IEnumerable<string> groups, string clusterName, string @namespace) =>
+        AppError.BadRequest(Codes.SecretGroupNotAllowed,
+            $"Secret group(s) {string.Join(", ", groups)} cannot be used in namespace '{@namespace}' of cluster '{clusterName}' (see the group's scopes).");
 }

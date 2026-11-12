@@ -40,7 +40,7 @@ function NewApplicationPage() {
       </div>
       {clusters && (
         <AppForm
-          initial={appFormDefaults(undefined, clusterId)}
+          initial={appFormDefaults(undefined, clusterId, workspaceId)}
           clusters={clusters}
           editing={false}
           isPending={create.isPending}

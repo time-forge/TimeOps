@@ -5,7 +5,8 @@ namespace TimeOps.Domains.Entities;
 /// <summary>
 /// A workspace secret that applications reference as <c>${{ secrets.NAME }}</c>. The value is write-only: stored only as
 /// <c>ISecretProtector</c> ciphertext, never returned. <see cref="Version"/> grows with every new value, so runs record
-/// which value they applied. Names are canonical UPPER_SNAKE_CASE (normalized before they reach the entity) and never change.
+/// which value they applied. Names are canonical UPPER_SNAKE_CASE (normalized before they reach the entity), unique in
+/// their <see cref="SecretGroup"/>, and never change.
 /// </summary>
 public sealed class WorkspaceSecret : AggregateRoot
 {
@@ -16,10 +17,18 @@ public sealed class WorkspaceSecret : AggregateRoot
     /// <summary>Ciphertext of the largest value (base64 of the bytes plus the Data Protection header).</summary>
     public const int ValueCiphertextMaxLength = 45000;
 
+    /// <summary>A secret of the workspace's default group.</summary>
     public WorkspaceSecret(Guid workspaceId, string name, string? description, string valueCiphertext, string createdBy, DateTime now)
+        : this(workspaceId, workspaceId, name, description, valueCiphertext, createdBy, now)
+    {
+    }
+
+    public WorkspaceSecret(Guid workspaceId, Guid groupId, string name, string? description, string valueCiphertext, string createdBy, DateTime now)
         : base(createdBy, now)
     {
         if (workspaceId == Guid.Empty) throw new ArgumentException("Workspace id is required.", nameof(workspaceId));
+        if (groupId == Guid.Empty) throw new ArgumentException("Group id is required.", nameof(groupId));
+        GroupId = groupId;
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(name.Length, NameMaxLength, nameof(name));
         WorkspaceId = workspaceId;
@@ -34,6 +43,9 @@ public sealed class WorkspaceSecret : AggregateRoot
     }
 
     public Guid WorkspaceId { get; private set; }
+
+    /// <summary>The <see cref="SecretGroup"/> it belongs to (the default group's id is the workspace id).</summary>
+    public Guid GroupId { get; private set; }
 
     public string Name { get; private set; } = null!;
 

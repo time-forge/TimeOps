@@ -5,6 +5,7 @@ import { Controller, useForm, useWatch } from "react-hook-form"
 
 import type { Cluster } from "@/@types/models"
 import { ManagedSecretSection } from "@/components/apps/managed-secret-section"
+import { SecretGroupsField } from "@/components/apps/secret-groups-field"
 import { SecretPicker } from "@/components/apps/secret-picker"
 import { YamlEditor } from "@/components/runs/yaml-editor"
 import { Button } from "@/components/ui/button"
@@ -38,8 +39,10 @@ import {
   type AppFormValues,
 } from "@/lib/app-form"
 import { useGetSecretList } from "@/hooks/api/use-secret"
+import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { applyApiErrors } from "@/lib/form-errors"
+import { resolvedSecrets } from "@/lib/secret-group"
 
 /**
  * Create (cluster, name, namespace editable) or edit an application. `onSave` returns the mutation promise; Api field
@@ -69,7 +72,12 @@ export function AppForm({
   const sourceType = useWatch({ control: form.control, name: "sourceType" })
   const appName = useWatch({ control: form.control, name: "name" })
   const managedName = useWatch({ control: form.control, name: "managedSecretName" })
-  const { data: secrets } = useGetSecretList(useWorkspaceId())
+  const workspaceId = useWorkspaceId()
+  const { data: allSecrets } = useGetSecretList(workspaceId)
+  const { data: groups } = useGetSecretGroupList(workspaceId)
+  const groupIds = useWatch({ control: form.control, name: "secretGroupIds" })
+  /** What the source can reference: one secret per name, from the last attached group holding it. */
+  const secrets = resolvedSecrets(allSecrets ?? [], groupIds)
   const editor = useRef<EditorView | null>(null)
   /** Inserts at the cursor of the source editor (values or manifests), replacing a selection. */
   const insert = (text: string) => {
@@ -88,7 +96,12 @@ export function AppForm({
     } catch (error) {
       setApiError(
         applyApiErrors(error, APP_FORM_FIELDS, form.setError, {
-          codeFields: { APP_NAME_TAKEN: "name", CLUSTER_NOT_FOUND: "clusterId" },
+          codeFields: {
+            APP_NAME_TAKEN: "name",
+            CLUSTER_NOT_FOUND: "clusterId",
+            APP_SECRET_GROUP_UNKNOWN: "secretGroupIds",
+            APP_SECRET_GROUP_NOT_ALLOWED: "secretGroupIds",
+          },
         })
       )
     }
@@ -236,11 +249,33 @@ export function AppForm({
             </div>
           )}
 
+          <Field data-invalid={Boolean(errors.secretGroupIds)}>
+            <FieldLabel>Secret groups</FieldLabel>
+            <FieldDescription className="-mt-1 text-xs">
+              <code className="font-mono">{"${{ secrets.NAME }}"}</code> resolves from these groups
+              in order; when several hold a name, the last one wins. Attach the group of this
+              application's environment (e.g. production); the values stay the same everywhere.
+            </FieldDescription>
+            <Controller
+              control={form.control}
+              name="secretGroupIds"
+              render={({ field }) => (
+                <SecretGroupsField
+                  groups={groups ?? []}
+                  value={field.value}
+                  onChange={field.onChange}
+                  disabled={isPending}
+                />
+              )}
+            />
+            <FieldError errors={[errors.secretGroupIds]} />
+          </Field>
+
           {sourceType === "yaml" ? (
             <Field data-invalid={Boolean(errors.yaml)}>
               <div className="flex items-end justify-between gap-2">
                 <FieldLabel>Manifests</FieldLabel>
-                <SecretPicker secrets={secrets ?? []} onInsert={insert} disabled={isPending} />
+                <SecretPicker secrets={secrets} onInsert={insert} disabled={isPending} />
               </div>
               <div className="h-80 overflow-hidden rounded-md border">
                 <Controller
@@ -268,7 +303,7 @@ export function AppForm({
             <Field data-invalid={Boolean(errors.valuesYaml)}>
               <div className="flex items-end justify-between gap-2">
                 <FieldLabel>Values</FieldLabel>
-                <SecretPicker secrets={secrets ?? []} onInsert={insert} disabled={isPending} />
+                <SecretPicker secrets={secrets} onInsert={insert} disabled={isPending} />
               </div>
               <div className="h-64 overflow-hidden rounded-md border">
                 <Controller
@@ -297,7 +332,7 @@ export function AppForm({
             name="managedSecretKeys"
             render={({ field }) => (
               <ManagedSecretSection
-                secrets={secrets ?? []}
+                secrets={secrets}
                 appName={appName}
                 managedName={managedName}
                 keys={field.value}

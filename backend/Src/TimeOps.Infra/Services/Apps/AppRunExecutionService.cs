@@ -4,6 +4,7 @@ using TimeOps.Application.Abstractions;
 using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.Runs;
 using TimeOps.Application.Features.Secrets;
+using TimeOps.Application.Services;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
 using TimeOps.Kubernetes.Apply;
@@ -21,12 +22,14 @@ namespace TimeOps.Infra.Services.Apps;
 /// current source. Values reach only the renderer; logs, step messages and objects hold names and paths only.
 /// Workspace secrets referenced by the snapshot are resolved before connecting (current values, never stored), substituted
 /// into the values (before helm) or the YAML's Secret <c>stringData</c> (after parsing), delivered in the managed Secret,
-/// stamped on the workloads that read them (<see cref="RolloutStamp"/>) and masked in everything the run records.
+/// stamped on the workloads that read them (<see cref="RolloutStamp"/>) and masked in everything the run records. References
+/// only the render shows (a chart's own values or templates, in a Secret) are resolved after rendering, the same way.
 /// </summary>
 public sealed class AppRunExecutionService(
     IAppRepository apps,
     IClusterRepository clusters,
-    IWorkspaceSecretRepository workspaceSecrets,
+    ISecretGroupRepository secretGroups,
+    ISecretResolutionService resolution,
     IClusterConnector connector,
     IManifestRenderer renderer,
     IManifestApplier applier,
@@ -53,6 +56,9 @@ public sealed class AppRunExecutionService(
     private const string KindField = "kind";
     private const string SecretTypeField = "type";
     private const string StringDataField = "stringData";
+    private const int MaxListedPaths = 5;
+    private const string TooManySecrets =
+        "The rendered manifests reference more workspace secrets than one application may use. Nothing was applied.";
     private const string RecordFailed = "The run finished but its result could not be recorded. See the Api log for details.";
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
@@ -64,13 +70,24 @@ public sealed class AppRunExecutionService(
         public IReadOnlyList<InventoryItem>? Inventory { get; set; }
         public int? Revision { get; set; }
         public string? SecretVersions { get; set; }
+        /// <summary>Names only the render referenced (recorded on the application by a successful apply).</summary>
+        public IReadOnlyList<string> RenderedSecretRefs { get; set; } = [];
         public IReadOnlyList<string> Warnings { get; set; } = [];
     }
 
-    /// <summary>Workspace secrets the run uses: name → value (in memory only) and name → version (recorded).</summary>
-    private sealed record Resolved(IReadOnlyDictionary<string, string> Values, IReadOnlyDictionary<string, int> Versions)
+    /// <summary>
+    /// Workspace secrets the run uses: name → value (in memory only), name → group and version (recorded) and the group
+    /// names (log line).
+    /// </summary>
+    private sealed record Resolved(IReadOnlyDictionary<string, string> Values, IReadOnlyDictionary<string, AppliedSecret> Versions,
+        IReadOnlyDictionary<Guid, string> GroupNames)
     {
-        public static readonly Resolved None = new(new Dictionary<string, string>(), new Dictionary<string, int>());
+        public static readonly Resolved None = new(new Dictionary<string, string>(), new Dictionary<string, AppliedSecret>(), new Dictionary<Guid, string>());
+
+        public Resolved With(Resolved more) => new(
+            Values.Concat(more.Values).ToDictionary(StringComparer.Ordinal),
+            Versions.Concat(more.Versions).ToDictionary(StringComparer.Ordinal),
+            GroupNames.Concat(more.GroupNames).DistinctBy(g => g.Key).ToDictionary());
     }
 
     public async Task ExecuteAsync(Guid runId, CancellationToken ct)
@@ -125,6 +142,7 @@ public sealed class AppRunExecutionService(
         if (outcome.Revision is { } revision)
         {
             app.RecordApply(revision, json, inventory.Count, Now);
+            app.RecordRenderedSecretRefs(outcome.RenderedSecretRefs);
             run.RecordRevision(revision);
         }
         else
@@ -152,8 +170,7 @@ public sealed class AppRunExecutionService(
             resolved = found;
             reporter.Mask = new ValueMask(resolved.Values.Values);
             outcome.SecretVersions = SecretVersions.Write(resolved.Versions);
-            if (resolved.Versions.Count > 0)
-                reporter.Line($"Workspace secrets: {string.Join(", ", resolved.Versions.OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => $"{v.Key} (v{v.Value})"))}");
+            if (resolved.Versions.Count > 0) reporter.Line($"Workspace secrets: {Describe(resolved)}");
         }
         reporter.Line($"Connecting to cluster {cluster.Name}");
         IClusterSession session;
@@ -195,17 +212,41 @@ public sealed class AppRunExecutionService(
 
             await reporter.StepAsync(AppRunSteps.Render, ct);
             RenderResult rendered;
+            try
+            {
+                // Escapes kept: the pass over the render resolves only what the chart itself references.
+                var values = source.ValuesYaml is null ? null : SecretPlaceholders.SubstituteValues(source.ValuesYaml, resolved.Values, keepEscaped: true);
+                rendered = await renderer.RenderAsync(new RenderRequest(ToSource(run.SourceType), run.AppName, run.Namespace, run.RepoUrl,
+                    ChartReference(run), run.Version, values, source.Yaml, kubeVersion.Split(BuildMetadata)[0], [.. resolved.Values.Values]), ct);
+            }
+            catch (Exception error) when (error is RenderException or SecretPlaceholderException)
+            {
+                return (RunStatus.Failed, error.Message);
+            }
+
+            // References the source did not show (a chart's own values or templates): only inside a Secret, resolved like the
+            // source's (groups and scopes checked again), before anything is planned or applied.
+            var (renderedNames, misplaced) = SecretPlaceholders.ScanRendered(rendered.Manifests);
+            if (misplaced.Count > 0) return (RunStatus.Failed, Misplaced(misplaced));
+            var discovered = renderedNames.Where(n => !resolved.Values.ContainsKey(n)).ToList();
+            if (discovered.Count > 0)
+            {
+                if (!App.FitsSecretNames([.. resolved.Values.Keys, .. discovered])) return (RunStatus.Failed, TooManySecrets);
+                var (more, moreError) = await ResolveNamesAsync(run, discovered, fromRender: true, ct);
+                if (more is null) return (RunStatus.Failed, moreError);
+                reporter.Line($"Workspace secrets referenced by the rendered manifests: {Describe(more)}");
+                resolved = resolved.With(more);
+                reporter.Mask = new ValueMask(resolved.Values.Values);
+                outcome.SecretVersions = SecretVersions.Write(resolved.Versions);
+            }
+            // Every name the render holds, also those the source holds too: removing them from the source keeps them in use.
+            outcome.RenderedSecretRefs = [.. renderedNames];
             IReadOnlyList<Manifest> manifests;
             try
             {
-                var values = source.ValuesYaml is null ? null : SecretPlaceholders.SubstituteValues(source.ValuesYaml, resolved.Values);
-                rendered = await renderer.RenderAsync(new RenderRequest(ToSource(run.SourceType), run.AppName, run.Namespace, run.RepoUrl,
-                    ChartReference(run), run.Version, values, source.Yaml, kubeVersion.Split(BuildMetadata)[0], [.. resolved.Values.Values]), ct);
-                manifests = run.SourceType == AppSourceType.Yaml
-                    ? SecretPlaceholders.SubstituteManifests(rendered.Manifests, resolved.Values)
-                    : rendered.Manifests;
+                manifests = SecretPlaceholders.SubstituteManifests(rendered.Manifests, resolved.Values);
             }
-            catch (Exception error) when (error is RenderException or SecretPlaceholderException)
+            catch (SecretPlaceholderException error)
             {
                 return (RunStatus.Failed, error.Message);
             }
@@ -262,21 +303,38 @@ public sealed class AppRunExecutionService(
             // Sources are validated on save; the renderer reports the same error in detail.
             return (Resolved.None, null);
         }
-        if (names.Count == 0) return (Resolved.None, null);
+        return names.Count == 0 ? (Resolved.None, null) : await ResolveNamesAsync(run, names, fromRender: false, ct);
+    }
 
-        var found = await workspaceSecrets.ListByNamesAsync(run.WorkspaceId, names, ct);
-        var missing = names.Except(found.Select(s => s.Name), StringComparer.Ordinal).ToList();
-        if (missing.Count > 0)
+    /// <summary>
+    /// Values and versions of <paramref name="names"/> from the snapshot's groups (checked again: a group may have been
+    /// deleted, or its scopes changed, since the save); an error when a group or a name is missing or a value unreadable.
+    /// </summary>
+    private async Task<(Resolved?, string?)> ResolveNamesAsync(AppRun run, IReadOnlyList<string> names, bool fromRender, CancellationToken ct)
+    {
+        var groupIds = run.SecretGroupIds();
+        var groups = await secretGroups.ListByIdsAsync(run.WorkspaceId, groupIds, ct);
+        if (groupIds.Count != groups.Count)
+            return (null, "A secret group of this application no longer exists. Attach existing groups and save the application, then start a new run. Nothing was applied.");
+        var denied = SecretResolution.Denied(groups, run.ClusterId, run.Namespace);
+        if (denied.Count > 0)
+            return (null, $"Secret group(s) {string.Join(", ", denied.Select(g => $"`{g.Name}`"))} may not be used in namespace `{run.Namespace}` of this cluster (see the group's scopes). Nothing was applied.");
+
+        var lookup = await resolution.ResolveAsync(run.WorkspaceId, groupIds, names, ct);
+        if (lookup.Missing.Count > 0)
         {
-            var list = string.Join(", ", missing.Select(m => $"`{m}`"));
-            return (null, missing.Count == 1
-                ? $"Secret {list} no longer exists. Nothing was applied."
-                : $"Secrets {list} no longer exist. Nothing was applied.");
+            var list = string.Join(", ", lookup.Missing.Select(m => $"`{m}`"));
+            if (fromRender)
+                return (null, lookup.Missing.Count == 1
+                    ? $"The rendered manifests reference secret {list}, which is not in the application's secret groups. Add it to a group, or attach the group that holds it. Nothing was applied."
+                    : $"The rendered manifests reference secrets {list}, which are not in the application's secret groups. Add them to a group, or attach the group that holds them. Nothing was applied.");
+            return (null, lookup.Missing.Count == 1
+                ? $"Secret {list} no longer exists in the application's secret groups. Nothing was applied."
+                : $"Secrets {list} no longer exist in the application's secret groups. Nothing was applied.");
         }
 
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        var versions = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var secret in found)
+        foreach (var secret in lookup.Found.Values)
         {
             try
             {
@@ -288,9 +346,24 @@ public sealed class AppRunExecutionService(
                 return (null,
                     $"Secret `{secret.Name}` could not be decrypted (the encryption keys of this installation changed). Set its value again on the Secrets page, then start a new run.");
             }
-            versions[secret.Name] = secret.Version;
         }
-        return (new Resolved(values, versions), null);
+        return (new Resolved(values, lookup.AppliedAll(), groups.ToDictionary(g => g.Id, g => g.Name)), null);
+    }
+
+    /// <summary>Log text: <c>NAME (vN) from group</c>, by name (names and versions only).</summary>
+    private static string Describe(Resolved resolved) =>
+        string.Join(", ", resolved.Versions.OrderBy(v => v.Key, StringComparer.Ordinal)
+            .Select(v => $"{v.Key} (v{v.Value.Version}) from {resolved.GroupNames.GetValueOrDefault(v.Value.GroupId)}"));
+
+    /// <summary>Why references outside a Secret stop the run (paths only, at most <see cref="MaxListedPaths"/>).</summary>
+    private static string Misplaced(IReadOnlyList<PlaceholderIssue> misplaced)
+    {
+        var paths = string.Join(", ", misplaced.Take(MaxListedPaths).Select(m => $"`{m.Path}`"));
+        var more = misplaced.Count > MaxListedPaths ? $" and {misplaced.Count - MaxListedPaths} more" : "";
+        return $"The rendered manifests reference workspace secrets outside a Secret ({paths}{more}). TimeOps resolves "
+               + $"{SecretPlaceholders.Reference("NAME")} only in the stringData or data values of a kind: Secret: put the value in a Secret "
+               + $"and read it with secretKeyRef, set it in the application's values instead, or write {SecretPlaceholders.Escape} to keep "
+               + "the text. Nothing was applied.";
     }
 
     /// <summary>The managed Secret: one <c>stringData</c> key per workspace secret, in the application's namespace.</summary>

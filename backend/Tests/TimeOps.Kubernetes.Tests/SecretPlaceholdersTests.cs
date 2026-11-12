@@ -241,6 +241,105 @@ public sealed class SecretPlaceholdersTests
         Assert.Equal("${{ secrets.TRICKY }}", (string?)manifests[0].Body["stringData"]!["P"]); // input not mutated
     }
 
+    private static string B64(string text) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text));
+
+    private static string Unb64(string? base64) => System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(base64!));
+
+    /// <summary>What a chart's templates render: stringData, b64enc data, binary data, and a ConfigMap.</summary>
+    private static IReadOnlyList<Manifest> Rendered(string configValue) => Parse($$$"""
+        apiVersion: v1
+        kind: Secret
+        metadata: { name: db }
+        stringData: { P: "${{ secrets.DB_PASSWORD }}" }
+        data: { URL: "{{{B64("x:${{ secrets.TRICKY }}")}}}", BIN: "{{{Convert.ToBase64String([0xff, 0xfe, 0x00])}}}", PLAIN: "{{{B64("plain")}}}" }
+        ---
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: { name: cfg }
+        data: { v: "{{{configValue}}}" }
+        """);
+
+    [Fact]
+    public void ScanRendered_SecretStringDataAndBase64Data_AreNames()
+    {
+        var (names, misplaced) = SecretPlaceholders.ScanRendered(Rendered("ci ${{ github.sha }} $${{ secrets.X }}"));
+
+        Assert.Equal(["DB_PASSWORD", "TRICKY"], names);
+        Assert.Empty(misplaced); // malformed and escaped references are not references
+    }
+
+    [Fact]
+    public void ScanRendered_ReferenceOutsideSecret_IsMisplaced()
+    {
+        var (_, misplaced) = SecretPlaceholders.ScanRendered(Rendered("${{ secrets.LEADING }}"));
+
+        Assert.StartsWith("ConfigMap/cfg", Assert.Single(misplaced).Path, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("apiVersion: v1\nkind: Secret\nmetadata: { name: s, annotations: { a: \"${{ secrets.X }}\" } }", "Secret/s metadata.annotations.a")]
+    [InlineData("apiVersion: v1\nkind: Secret\nmetadata: { name: s }\nstringData: { \"${{ secrets.X }}\": v }", "Secret/s stringData.${{ secrets.X }}")]
+    [InlineData("apiVersion: v1\nkind: ConfigMap\nmetadata: { name: c }\ndata: { \"k-${{ secrets.X }}\": v }", "ConfigMap/c data.k-${{ secrets.X }}")]
+    public void ScanRendered_ReferenceInSecretMetadataOrAnyKey_IsMisplaced(string yaml, string path)
+    {
+        var (names, misplaced) = SecretPlaceholders.ScanRendered(Parse(yaml));
+
+        Assert.Empty(names);
+        Assert.Equal(path, Assert.Single(misplaced).Path);
+    }
+
+    [Fact]
+    public void ScanRendered_MalformedKey_IsIgnored() =>
+        Assert.Empty(SecretPlaceholders.ScanRendered(Parse("apiVersion: v1\nkind: ConfigMap\nmetadata: { name: c }\ndata: { \"${{ github.sha }}\": v }")).Misplaced);
+
+    [Fact]
+    public void SubstituteManifests_Base64Data_ReplacedAndReEncoded_BinaryUntouched()
+    {
+        var manifests = Rendered("$${{ secrets.X }}");
+
+        var result = SecretPlaceholders.SubstituteManifests(manifests, Values);
+
+        var data = result[0].Body["data"]!;
+        Assert.Equal("x:" + Values["TRICKY"], Unb64((string?)data["URL"]));
+        Assert.Equal((string?)manifests[0].Body["data"]!["BIN"], (string?)data["BIN"]);
+        Assert.Equal((string?)manifests[0].Body["data"]!["PLAIN"], (string?)data["PLAIN"]);
+        Assert.Equal("s3cr3t", (string?)result[0].Body["stringData"]!["P"]);
+        Assert.Equal("${{ secrets.X }}", (string?)result[1].Body["data"]!["v"]);
+    }
+
+    [Fact]
+    public void SubstituteValues_KeepEscaped_EscapesEveryOpening()
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal) { ["A"] = "v-${{ secrets.B }}" };
+
+        var result = SecretPlaceholders.SubstituteValues("a: ${{ secrets.A }}\nb: $${{ secrets.B }}\nc: ${{ github.sha }}", values, keepEscaped: true);
+
+        var root = Load(result);
+        Assert.Equal("v-$${{ secrets.B }}", ((YamlScalarNode)root["a"]).Value);
+        Assert.Equal("$${{ secrets.B }}", ((YamlScalarNode)root["b"]).Value);
+        Assert.Equal("$${{ github.sha }}", ((YamlScalarNode)root["c"]).Value);
+    }
+
+    [Fact]
+    public void ValuesThenRender_RoundTrip_ResolvesOnlyTheChartsReferences()
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal) { ["A"] = "v-${{ secrets.B }}", ["B"] = "never" };
+        var handed = Load(SecretPlaceholders.SubstituteValues("a: ${{ secrets.A }}\nb: $${{ secrets.B }}", values, keepEscaped: true));
+        // helm puts both values into a Secret, next to the chart's own reference to B.
+        var rendered = Parse($$$"""
+            apiVersion: v1
+            kind: Secret
+            metadata: { name: s }
+            stringData: { A: "{{{((YamlScalarNode)handed["a"]).Value}}}", B: "{{{((YamlScalarNode)handed["b"]).Value}}}", C: "${{ secrets.B }}" }
+            """);
+
+        Assert.Equal(["B"], SecretPlaceholders.ScanRendered(rendered).Names);
+        var data = SecretPlaceholders.SubstituteManifests(rendered, values)[0].Body["stringData"]!;
+        Assert.Equal("v-${{ secrets.B }}", (string?)data["A"]);
+        Assert.Equal("${{ secrets.B }}", (string?)data["B"]);
+        Assert.Equal("never", (string?)data["C"]);
+    }
+
     private static YamlMappingNode Load(string yaml)
     {
         var stream = new YamlStream();

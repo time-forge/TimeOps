@@ -13,16 +13,28 @@ public sealed class WorkspaceSecretRepository(AppDbContext db) : Repository<Work
     public Task<WorkspaceSecret?> FindAsync(Guid workspaceId, Guid secretId, CancellationToken ct) =>
         Set.FirstOrDefaultAsync(s => s.WorkspaceId == workspaceId && s.Id == secretId, ct);
 
-    public Task<WorkspaceSecret?> FindByNameAsync(Guid workspaceId, string name, CancellationToken ct) =>
-        Set.FirstOrDefaultAsync(s => s.WorkspaceId == workspaceId && s.Name == name, ct);
+    public Task<WorkspaceSecret?> FindByNameAsync(Guid workspaceId, Guid groupId, string name, CancellationToken ct) =>
+        Set.FirstOrDefaultAsync(s => s.WorkspaceId == workspaceId && s.GroupId == groupId && s.Name == name, ct);
 
     public async Task<IReadOnlyList<WorkspaceSecret>> ListAsync(Guid workspaceId, CancellationToken ct) =>
-        await Set.AsNoTracking().Where(s => s.WorkspaceId == workspaceId).OrderBy(s => s.Name).ToListAsync(ct);
+        await Set.AsNoTracking().Where(s => s.WorkspaceId == workspaceId).OrderBy(s => s.Name).ThenBy(s => s.GroupId).ThenBy(s => s.Id).ToListAsync(ct);
 
-    public async Task<IReadOnlyList<WorkspaceSecret>> ListByNamesAsync(Guid workspaceId, IReadOnlyCollection<string> names, CancellationToken ct) =>
-        names.Count == 0
+    public async Task<IReadOnlyList<WorkspaceSecret>> ListInGroupsAsync(Guid workspaceId, IReadOnlyCollection<Guid> groupIds,
+        IReadOnlyCollection<string> names, CancellationToken ct) =>
+        names.Count == 0 || groupIds.Count == 0
             ? []
-            : await Set.AsNoTracking().Where(s => s.WorkspaceId == workspaceId && names.Contains(s.Name)).ToListAsync(ct);
+            : await Set.AsNoTracking()
+                .Where(s => s.WorkspaceId == workspaceId && groupIds.Contains(s.GroupId) && names.Contains(s.Name)).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<WorkspaceSecret>> ListByGroupsAsync(Guid workspaceId, IReadOnlyCollection<Guid> groupIds, CancellationToken ct) =>
+        groupIds.Count == 0
+            ? []
+            : await Set.AsNoTracking().Where(s => s.WorkspaceId == workspaceId && groupIds.Contains(s.GroupId))
+                .OrderBy(s => s.Name).ThenBy(s => s.GroupId).ThenBy(s => s.Id).ToListAsync(ct);
+
+    public async Task<IReadOnlyDictionary<Guid, int>> CountByGroupAsync(Guid workspaceId, CancellationToken ct) =>
+        await Set.AsNoTracking().Where(s => s.WorkspaceId == workspaceId).GroupBy(s => s.GroupId)
+            .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
 
     public void AddApplyItem(SecretApplyItem item) => Items.Add(item);
 

@@ -48,6 +48,17 @@ internal static partial class AppValidation
             .WithMessage(CanonicalKeyMessage).OverridePropertyName("ManagedSecretKeys");
     }
 
+    /// <summary>Optional ordered group ids: 1 to <see cref="App.MaxSecretGroups"/>, no empty id, no repeat.</summary>
+    public static void SecretGroups<T>(AbstractValidator<T> v, Func<T, IReadOnlyList<Guid>?> groupIds)
+    {
+        v.RuleFor(x => groupIds(x))
+            .Must(ids => ids is null || ids.Count is > 0 and <= App.MaxSecretGroups)
+            .WithMessage($"Attach between 1 and {App.MaxSecretGroups} secret groups.")
+            .Must(ids => ids is null || (ids.All(id => id != Guid.Empty) && ids.Distinct().Count() == ids.Count))
+            .WithMessage("Attach each secret group once.")
+            .OverridePropertyName(nameof(CreateAppRequest.SecretGroupIds));
+    }
+
     /// <summary>All names the source and the managed Secret reference must fit the application's columns.</summary>
     public static void SecretReferences<T>(AbstractValidator<T> v, Func<T, AppSourceType> type, Func<T, string?> yaml, Func<T, string?> values,
         Func<T, IReadOnlyList<string>?> keys)
@@ -136,6 +147,7 @@ public sealed class CreateAppRequestValidator : AbstractValidator<CreateAppReque
         AppValidation.Source(this, x => x.SourceType, x => x.RepoUrl, x => x.Chart, x => x.Version, x => x.Yaml, x => x.ValuesYaml, x => x.TimeoutSeconds);
         AppValidation.ManagedSecret(this, x => x.ManagedSecretName, x => x.ManagedSecretKeys);
         AppValidation.SecretReferences(this, x => x.SourceType, x => x.Yaml, x => x.ValuesYaml, x => x.ManagedSecretKeys);
+        AppValidation.SecretGroups(this, x => x.SecretGroupIds);
     }
 }
 
@@ -146,6 +158,7 @@ public sealed class UpdateAppRequestValidator : AbstractValidator<UpdateAppReque
         AppValidation.Source(this, x => x.SourceType, x => x.RepoUrl, x => x.Chart, x => x.Version, x => x.Yaml, x => x.ValuesYaml, x => x.TimeoutSeconds);
         AppValidation.ManagedSecret(this, x => x.ManagedSecretName, x => x.ManagedSecretKeys);
         AppValidation.SecretReferences(this, x => x.SourceType, x => x.Yaml, x => x.ValuesYaml, x => x.ManagedSecretKeys);
+        AppValidation.SecretGroups(this, x => x.SecretGroupIds);
     }
 }
 

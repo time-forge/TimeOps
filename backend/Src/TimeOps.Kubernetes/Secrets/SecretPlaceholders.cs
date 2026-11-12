@@ -16,7 +16,9 @@ public sealed class SecretPlaceholderException(string message) : Exception(messa
 /// <c>${{ secrets.NAME }}</c> references in Helm values and YAML manifests. They are found and replaced on parsed YAML
 /// string scalars, never on raw text, so a value with quotes, newlines or <c>: </c> cannot change the document's
 /// structure; a replaced scalar is always a string. <c>$${{</c> is a literal <c>${{</c>. Helm values accept references in
-/// any string value (not keys); manifests only in <c>stringData</c> values of a core <c>kind: Secret</c>.
+/// any string value (not keys); manifests only in <c>stringData</c> values of a core <c>kind: Secret</c>. Rendered
+/// manifests (a chart's own values and templates, after helm) also accept them in the base64 <c>data</c> values of a
+/// Secret (<c>b64enc</c>): <see cref="ScanRendered"/> finds them, <see cref="SubstituteManifests"/> replaces them.
 /// </summary>
 public static class SecretPlaceholders
 {
@@ -26,6 +28,7 @@ public static class SecretPlaceholders
     public const string Prefix = "secrets.";
     private const string SecretKind = "Secret";
     private const string StringDataField = "stringData";
+    private const string DataField = "data";
     private const string LegacyPrefix = "secret.";
     private const string KeyMessage = "A secret reference cannot be a key; put it in a value.";
     private const string PlacementMessage =
@@ -71,8 +74,22 @@ public static class SecretPlaceholders
         var names = new SortedSet<string>(StringComparer.Ordinal);
         var issues = new List<PlaceholderIssue>();
         foreach (var manifest in manifests)
-            WalkJson(manifest, manifest.Body, [], names, issues, values: null);
+            WalkJson(manifest, manifest.Body, [], names, issues, values: null, rendered: false);
         return (names, issues);
+    }
+
+    /// <summary>
+    /// Run time, on rendered manifests (any source): the names referenced in a Secret's <c>stringData</c> or (base64
+    /// decoded) <c>data</c> values, and every valid reference anywhere else (<c>Misplaced</c>: the run refuses it rather
+    /// than deploy the literal text). Malformed references (<c>${{ github.sha }}</c>) are neither: they stay as written.
+    /// </summary>
+    public static (IReadOnlySet<string> Names, IReadOnlyList<PlaceholderIssue> Misplaced) ScanRendered(IReadOnlyList<Manifest> manifests)
+    {
+        var names = new SortedSet<string>(StringComparer.Ordinal);
+        var misplaced = new List<PlaceholderIssue>();
+        foreach (var manifest in manifests.Where(MayHoldReference))
+            WalkJson(manifest, manifest.Body, [], names, misplaced, values: null, rendered: true);
+        return (names, misplaced);
     }
 
     /// <summary>
@@ -80,29 +97,42 @@ public static class SecretPlaceholders
     /// <see cref="ScanValues"/> reports (a malformed <c>${{ … }}</c>, a reference in a key) stays as written, so a source
     /// saved before secrets existed (e.g. a CI config with <c>${{ github.sha }}</c>) still deploys.
     /// </summary>
-    public static string SubstituteValues(string valuesYaml, IReadOnlyDictionary<string, string> values)
+    /// <remarks>
+    /// <paramref name="keepEscaped"/> (values handed to helm): every <c>${{</c> in the result, whether from an escape, a
+    /// malformed reference or a secret's value, is written as <c>$${{</c>, so the pass over the rendered manifests
+    /// (<see cref="SubstituteManifests"/>) only resolves references the chart itself wrote and turns these back into
+    /// <c>${{</c>. A value a template transforms (<c>sha256sum</c>) keeps the escape; <c>b64enc</c> in a Secret does not.
+    /// </remarks>
+    public static string SubstituteValues(string valuesYaml, IReadOnlyDictionary<string, string> values, bool keepEscaped = false)
     {
         if (!valuesYaml.Contains(Open, StringComparison.Ordinal)) return valuesYaml;
         var stream = Load(valuesYaml);
         foreach (var document in stream.Documents)
-            Walk(document.RootNode, "", null, null, values);
+            Walk(document.RootNode, "", null, null, values, keepEscaped);
         using var writer = new StringWriter();
         stream.Save(writer, assignAnchors: false);
         return writer.ToString();
     }
 
     /// <summary>
-    /// Copies of the manifests with references in Secret <c>stringData</c> replaced and escapes unescaped. Lenient like
-    /// <see cref="SubstituteValues"/>: a reference anywhere else stays as written (never substituted, so no value leaks).
+    /// Copies of the rendered manifests with references in a Secret's <c>stringData</c> and (base64, re-encoded) <c>data</c>
+    /// values replaced, and escapes unescaped. Lenient like <see cref="SubstituteValues"/>: a reference anywhere else stays
+    /// as written (never substituted, so no value leaks; the run refuses those first, <see cref="ScanRendered"/>).
     /// </summary>
     public static IReadOnlyList<Manifest> SubstituteManifests(IReadOnlyList<Manifest> manifests, IReadOnlyDictionary<string, string> values) =>
         manifests.Select(m =>
         {
-            if (!m.Body.ToJsonString().Contains(Open, StringComparison.Ordinal)) return m;
+            if (!MayHoldReference(m)) return m;
             var body = (JsonObject)m.Body.DeepClone();
-            WalkJson(m, body, [], null, null, values);
+            WalkJson(m, body, [], null, null, values, rendered: true);
             return m with { Body = body };
         }).ToList();
+
+    /// <summary>Text holding <c>${{</c>, or a core Secret (its <c>data</c> is base64: the text cannot show it).</summary>
+    private static bool MayHoldReference(Manifest manifest) =>
+        IsCoreSecret(manifest) || manifest.Body.ToJsonString().Contains(Open, StringComparison.Ordinal);
+
+    private static bool IsCoreSecret(Manifest manifest) => manifest.Kind == SecretKind && manifest.Group.Length == 0;
 
     private static YamlStream Load(string yaml)
     {
@@ -113,7 +143,7 @@ public static class SecretPlaceholders
 
     /// <summary>Scans (names/issues set) or rewrites (values set) a YAML node tree.</summary>
     private static void Walk(YamlNode node, string path, ISet<string>? names, List<PlaceholderIssue>? issues,
-        IReadOnlyDictionary<string, string>? rewrite)
+        IReadOnlyDictionary<string, string>? rewrite, bool keepEscaped = false)
     {
         switch (node)
         {
@@ -124,12 +154,12 @@ public static class SecretPlaceholders
                     var childPath = path.Length == 0 ? keyText : $"{path}.{keyText}";
                     if (rewrite is null && Tokenize(keyText).Any(t => t.Name is not null || t.Error is not null))
                         issues!.Add(new PlaceholderIssue(childPath, KeyMessage));
-                    Walk(value, childPath, names, issues, rewrite);
+                    Walk(value, childPath, names, issues, rewrite, keepEscaped);
                 }
                 break;
             case YamlSequenceNode sequence:
                 for (var i = 0; i < sequence.Children.Count; i++)
-                    Walk(sequence.Children[i], $"{path}[{i}]", names, issues, rewrite);
+                    Walk(sequence.Children[i], $"{path}[{i}]", names, issues, rewrite, keepEscaped);
                 break;
             case YamlScalarNode scalar when scalar.Value is { } text && text.Contains(Open, StringComparison.Ordinal):
                 if (rewrite is null)
@@ -138,15 +168,19 @@ public static class SecretPlaceholders
                 }
                 else
                 {
-                    scalar.Value = Render(Tokenize(text), rewrite);
+                    scalar.Value = Render(Tokenize(text), rewrite, keepEscaped);
                     scalar.Style = ScalarStyle.DoubleQuoted; // always a string, whatever the value looks like
                 }
                 break;
         }
     }
 
+    /// <summary>
+    /// Validates (save: names + issues), scans (<paramref name="rendered"/>: names + misplaced references) or rewrites
+    /// (<paramref name="values"/> set) a manifest body.
+    /// </summary>
     private static void WalkJson(Manifest manifest, JsonNode? node, List<string> path, ISet<string>? names, List<PlaceholderIssue>? issues,
-        IReadOnlyDictionary<string, string>? values)
+        IReadOnlyDictionary<string, string>? values, bool rendered)
     {
         switch (node)
         {
@@ -154,15 +188,15 @@ public static class SecretPlaceholders
                 foreach (var (key, child) in obj.ToList())
                 {
                     path.Add(key);
-                    if (values is null && Tokenize(key).Any(t => t.Name is not null || t.Error is not null))
-                        issues!.Add(new PlaceholderIssue(JsonPath(manifest, path), KeyMessage));
+                    if (values is null && Tokenize(key).Any(t => t.Name is not null || (!rendered && t.Error is not null)))
+                        issues!.Add(new PlaceholderIssue(JsonPath(manifest, path), rendered ? PlacementMessage : KeyMessage));
                     if (child is JsonValue leaf && leaf.TryGetValue<string>(out var text))
                     {
-                        if (Visit(manifest, path, text, names, issues, values) is { } replaced) obj[key] = replaced;
+                        if (Visit(manifest, path, text, names, issues, values, rendered) is { } replaced) obj[key] = replaced;
                     }
                     else
                     {
-                        WalkJson(manifest, child, path, names, issues, values);
+                        WalkJson(manifest, child, path, names, issues, values, rendered);
                     }
                     path.RemoveAt(path.Count - 1);
                 }
@@ -173,11 +207,11 @@ public static class SecretPlaceholders
                     path.Add($"[{i}]");
                     if (array[i] is JsonValue leaf && leaf.TryGetValue<string>(out var text))
                     {
-                        if (Visit(manifest, path, text, names, issues, values) is { } replaced) array[i] = replaced;
+                        if (Visit(manifest, path, text, names, issues, values, rendered) is { } replaced) array[i] = replaced;
                     }
                     else
                     {
-                        WalkJson(manifest, array[i], path, names, issues, values);
+                        WalkJson(manifest, array[i], path, names, issues, values, rendered);
                     }
                     path.RemoveAt(path.Count - 1);
                 }
@@ -187,21 +221,50 @@ public static class SecretPlaceholders
 
     /// <summary>Scans one string (returns null) or returns its replacement (null when unchanged).</summary>
     private static string? Visit(Manifest manifest, List<string> path, string text, ISet<string>? names, List<PlaceholderIssue>? issues,
-        IReadOnlyDictionary<string, string>? values)
+        IReadOnlyDictionary<string, string>? values, bool rendered)
     {
+        var secretValue = IsCoreSecret(manifest) && path.Count == 2;
+        // Rendered Secret data is base64 (a chart's b64enc): references are looked for in the decoded text.
+        var encoded = rendered && secretValue && path[0] == DataField;
+        if (encoded && !TryDecode(text, out text)) return null;
         if (!text.Contains(Open, StringComparison.Ordinal)) return null;
         var tokens = Tokenize(text);
-        var hasReference = tokens.Any(t => t.Name is not null || t.Error is not null);
-        var allowed = manifest.Kind == SecretKind && manifest.Group.Length == 0 && path.Count == 2 && path[0] == StringDataField;
+        var allowed = secretValue && (path[0] == StringDataField || encoded);
         if (values is null)
         {
-            if (!hasReference) return null;
+            if (rendered)
+            {
+                if (allowed) names!.UnionWith(tokens.Where(t => t.Name is not null).Select(t => t.Name!));
+                else if (tokens.Any(t => t.Name is not null)) issues!.Add(new PlaceholderIssue(JsonPath(manifest, path), PlacementMessage));
+                return null;
+            }
+            if (!tokens.Any(t => t.Name is not null || t.Error is not null)) return null;
             if (allowed) Collect(tokens, JsonPath(manifest, path), names!, issues!);
             else issues!.Add(new PlaceholderIssue(JsonPath(manifest, path), PlacementMessage));
             return null;
         }
-        if (hasReference && !allowed) return null; // stays as written: refused on save, never substituted here
-        return Render(tokens, values);
+        if (tokens.Any(t => t.Name is not null || t.Error is not null) && !allowed) return null; // stays as written: refused before, never substituted
+        var result = Render(tokens, values, keepEscaped: false);
+        return encoded ? Convert.ToBase64String(Utf8.GetBytes(result)) : result;
+    }
+
+    private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    /// <summary>The UTF-8 text of a base64 value; false for anything else (binary data is left alone).</summary>
+    private static bool TryDecode(string base64, out string text)
+    {
+        text = "";
+        var buffer = new byte[base64.Length];
+        if (!Convert.TryFromBase64String(base64, buffer, out var length)) return false;
+        try
+        {
+            text = Utf8.GetString(buffer, 0, length);
+            return true;
+        }
+        catch (DecoderFallbackException)
+        {
+            return false;
+        }
     }
 
     private static void Collect(IReadOnlyList<Token> tokens, string path, ISet<string> names, List<PlaceholderIssue> issues)
@@ -213,24 +276,26 @@ public static class SecretPlaceholders
         }
     }
 
-    private static string Render(IReadOnlyList<Token> tokens, IReadOnlyDictionary<string, string> values)
+    /// <summary>The text with references replaced; <paramref name="keepEscaped"/> writes every <c>${{</c> of the result as <c>$${{</c>.</summary>
+    private static string Render(IReadOnlyList<Token> tokens, IReadOnlyDictionary<string, string> values, bool keepEscaped)
     {
         var result = new StringBuilder();
         foreach (var token in tokens)
         {
+            string piece;
             if (token.Error is not null)
             {
-                result.Append(token.Raw); // malformed: kept as written
-                continue;
+                piece = token.Raw!; // malformed: kept as written
             }
-            if (token.Name is null)
+            else if (token.Name is null)
             {
-                result.Append(token.Text);
-                continue;
+                piece = token.Text!;
             }
-            if (!values.TryGetValue(token.Name, out var value))
+            else if (!values.TryGetValue(token.Name, out piece!))
+            {
                 throw new SecretPlaceholderException($"Secret {token.Name} is not available.");
-            result.Append(value);
+            }
+            result.Append(keepEscaped ? piece.Replace(Open, Escape, StringComparison.Ordinal) : piece);
         }
         return result.ToString();
     }

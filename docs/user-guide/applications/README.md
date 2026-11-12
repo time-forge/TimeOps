@@ -74,6 +74,53 @@ auth:
 The **Insert secret** picker above the values editor writes the reference for you. The value is filled in on every
 run and is never stored with the application, its runs or its logs.
 
+### Charts that reference secrets themselves
+
+If you maintain the chart, its own `values.yaml` or templates may hold the reference too. TimeOps fills it in after
+rendering, **only inside a Secret** (in `stringData`, or in `data` through `b64enc`):
+
+```yaml
+# templates/secret.yaml in your chart
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Release.Name }}-env
+stringData:
+  DB_PASSWORD: {{ .Values.dbPassword | quote }}
+
+# values.yaml in your chart
+dbPassword: ${{ secrets.DB_PASSWORD }}
+```
+
+- TimeOps only sees these references when a run renders the chart. A misspelled name is therefore reported by **Plan**,
+  not when you save. Nothing is applied when that happens.
+- A reference that ends up outside a Secret (a Deployment's `env.value`, a ConfigMap) stops the run. Put the value in
+  a Secret and read it with `secretKeyRef`.
+- To keep the text `${{ … }}` as it is, write `$${{ … }}`.
+
+### One chart, several environments: secret groups
+
+Secrets live in **groups**. Every workspace has a `default` group; create more on **Secrets → Groups**, typically one
+per environment, and give each the **same secret names** with different values:
+
+| Group | `DB_PASSWORD` |
+|---|---|
+| `dev` | the dev password |
+| `production` | the production password |
+
+On the application, **Secret groups** lists the groups it uses. The values stay identical in every environment
+(`${{ secrets.DB_PASSWORD }}`); only the attached group changes: `dev` on the dev application, `production` on the
+production one.
+
+- You can attach several groups, e.g. `shared` (SMTP, registry credentials) then `production`. When two attached groups
+  hold the same name, **the last one in the list wins**; move groups up or down to change it.
+- **Insert secret** lists only the secrets the attached groups provide. Saving fails when the values reference a name
+  none of them holds.
+- A group can be limited to where it may be used (**Edit → Where it can be used**: a cluster and a namespace pattern
+  such as `*-prd`). An application outside those scopes cannot attach it, so a dev application cannot read production
+  values.
+- Changing a value, or the attached groups or their order, shows "secrets changed": **Plan** then **Apply** to deploy.
+
 ## Uninstall
 
 **Uninstall** deletes every object the application created. The namespace stays (TimeOps never deletes namespaces):
@@ -87,5 +134,8 @@ delete it yourself when it is empty and no longer needed.
 | Render fails: chart or version not found     | Wrong repository URL, chart name or version. Check them with the commands in the source's guide.                                                   |
 | Render fails: `unauthorized` / `401` / `403` | The repository or registry is private. Private sources are not supported yet.                                                                      |
 | Render fails: `helm` not found               | The TimeOps server has no `helm` command. Ask your administrator.                                                                                  |
+| Saving fails: secret group not allowed | The group's scopes do not include this cluster / namespace. Attach another group, or widen the group's scopes on **Secrets → Groups**. |
+| Plan fails: the rendered manifests reference a secret that is not in the application's secret groups | The chart itself references that name. Create the secret in an attached group, or attach the group that holds it. |
+| Plan fails: secrets referenced outside a Secret | The chart puts `${{ secrets.… }}` in a Deployment or a ConfigMap. Move it into a Secret, or set the value in the application's values instead. |
 | Plan shows `conflict`                        | An object with the same name exists and no application owns it. Remove it, or turn on **Adopt existing objects**.                                  |
 | Apply fails at Wait for health               | Pods do not start in time. Open the cluster's **Pods** page: status, events and logs show why (wrong image, missing secret, not enough resources). |

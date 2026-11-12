@@ -47,6 +47,12 @@ erDiagram
     workspaces ||--o{ application_runs : owns
     applications |o--o{ application_runs : "run history (no FK)"
     application_runs ||--o{ application_run_logs : "log chunks"
+    workspaces ||--o{ secret_groups : "owns (default group id = workspace id)"
+    secret_groups ||--o{ secret_group_scopes : "where it can be used"
+    clusters |o--o{ secret_group_scopes : "named by (service refuses the delete)"
+    secret_groups ||--o{ workspace_secrets : "holds (service refuses delete while not empty)"
+    applications ||--o{ app_secret_groups : "attaches, ordered"
+    secret_groups ||--o{ app_secret_groups : "attached to (service refuses delete)"
     workspaces ||--o{ workspace_secrets : owns
     workspace_secrets ||--o{ secret_apply_items : "save and apply queue"
     applications |o--o{ secret_apply_items : "re-applied (no FK)"
@@ -119,10 +125,32 @@ erDiagram
         bigint uptime_seconds
     }
 
+    secret_groups {
+        uuid id PK "default group: = workspace id"
+        uuid workspace_id FK
+        string name "lowercase slug, <= 63; UK per workspace; never renamed"
+        string description "nullable, <= 500"
+        string provider "timeops"
+    }
+    secret_group_scopes {
+        uuid id PK
+        uuid workspace_id FK
+        uuid group_id FK
+        uuid cluster_id FK "nullable = any cluster"
+        string namespace_pattern "<= 63; '*' wildcard, anchored"
+    }
+    app_secret_groups {
+        uuid id PK
+        uuid workspace_id FK
+        uuid app_id FK
+        uuid group_id FK
+        int position "0 = first; the last wins"
+    }
     workspace_secrets {
         uuid id PK
         uuid workspace_id FK
-        string name "UPPER_SNAKE_CASE, <= 100; UK per workspace"
+        uuid group_id FK
+        string name "UPPER_SNAKE_CASE, <= 100; UK per group"
         string description "nullable, <= 500"
         string value_ciphertext "ISecretProtector, purpose workspace-secret"
         int version "starts at 1, +1 per value change"
@@ -508,6 +536,7 @@ An application (Argo CD's term; C# `App`): a Helm chart or plain YAML installed 
 | `inventory_json` | string(256000) | no | Objects TimeOps owns (`apiVersion`, `kind`, `namespace`, `name`): prune / uninstall set |
 | `inventory_count` | int | no | Delete is allowed only at 0 (before any apply or after uninstall), else `?forget=true` |
 | `secret_refs_json` | string(4000) | no | JSON list of the workspace secret names the source and the managed Secret reference (names, not values; at most 100, checked on save); default `[]` |
+| `rendered_secret_refs_json` | string(4000) | no | JSON list of the names the rendered manifests referenced (a chart's own values or templates), written by each successful apply, kept by saves (a name the source drops stays in use while the deployed chart reads it); default `[]` |
 | `managed_secret_name` | string(253) | yes | Secret TimeOps renders into the namespace from `managed_secret_keys_json` |
 | `managed_secret_keys_json` | string(4000) | no | JSON list of workspace secret names it holds (keys = names); default `[]` |
 | `last_run_id` | uuid | yes | Plain column (no FK) |
@@ -527,10 +556,41 @@ Other columns: `workspace_id` (FK, cascade), `app_id`, `cluster_id` (lock scope)
 `count_created/updated/unchanged/conflict/pruned/failed`, `error_message` (4000), `steps_json` (32000: the fixed steps
 Connect, Render, Plan, Apply, Wait for health, Prune — uninstall: Connect, Delete, Wait for deletion — with status and
 message), `objects_json` (256000: per-object action and changed field paths, never values), `log_bytes`,
-`log_truncated`, `last_seq`, `managed_secret_name` / `managed_secret_keys_json` (snapshot), `secret_versions_json`
-(6000: JSON secret name → version this run applied — the names JSON plus `:version` for up to 100 names; values are
-resolved at execution and never stored), `warnings_json` (8000: JSON list, e.g. a secret value rendered outside a
+`log_truncated`, `last_seq`, `managed_secret_name` / `managed_secret_keys_json` (snapshot), `secret_group_ids_json`
+(1000: ordered JSON list of the attached secret groups, snapshot; `[]` = the default group, runs from before secret
+groups), `secret_versions_json` (20000: JSON secret name → `{ group, version }` this run applied, up to 100 names; runs
+from before secret groups hold name → version, read as the default group; values are resolved at execution and never
+stored), `warnings_json` (8000: JSON list, e.g. a secret value rendered outside a
 Secret; names only), audit columns.
+
+### `secret_groups`
+
+Named sets of workspace secrets that applications attach in order (`docs/superpowers/specs/2026-11-12-secret-groups-design.md`).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; alternate key `(workspace_id, id)`. The **default** group's id is the workspace id (created with the workspace; migration `AddSecretGroups` backfilled one per workspace) |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade |
+| `name` | string(63) | no | Lowercase letters, digits, `-`; unique `(workspace_id, name)` (also the list order); never renamed |
+| `description` | string(500) | yes | |
+| `provider` | string(20) | no | `timeops` (values in `workspace_secrets`); external stores later |
+| audit columns | | | |
+
+### `secret_group_scopes`
+
+"Where it can be used": no row = anywhere. `id`, `workspace_id` + `group_id` (composite FK → `secret_groups`,
+cascade), `workspace_id` + `cluster_id` (nullable = any cluster; composite FK → `clusters`, cascade in the database only so that
+deleting a workspace works on Postgres; **the service refuses to delete a cluster a scope names**
+(`CLUSTER_USED_BY_SECRET_GROUP`), so a restricted group never becomes unrestricted), `namespace_pattern`
+(63: `*` matches any run, the whole name must match).
+
+### `app_secret_groups`
+
+An application's attached groups in resolution order (the last group holding a name wins). `id` (a new row per change:
+links are replaced as a whole; the migration reused the application id for the backfilled default link),
+`workspace_id` + `app_id` (composite FK → `applications`, cascade), `workspace_id` + `group_id` (composite FK →
+`secret_groups`, cascade for workspace deletion; the service refuses to delete a group attached to an application),
+`position` (0-based).
 
 ### `workspace_secrets`
 
@@ -540,7 +600,8 @@ Secrets applications reference as `${{ secrets.NAME }}` (`docs/superpowers/specs
 |---|---|---|---|
 | `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
 | `workspace_id` | uuid | no | FK → `workspaces`, cascade |
-| `name` | string(100) | no | Canonical UPPER_SNAKE_CASE; unique `(workspace_id, name)` (also the list order); never renamed |
+| `group_id` | uuid | no | `(workspace_id, group_id)` FK → `secret_groups`, cascade for workspace deletion (the service refuses to delete a group holding secrets) |
+| `name` | string(100) | no | Canonical UPPER_SNAKE_CASE; unique `(workspace_id, group_id, name)`; never renamed |
 | `description` | string(500) | yes | |
 | `value_ciphertext` | string(45000) | no | Value (≤ 32000 UTF-8 bytes, stored byte for byte) through `ISecretProtector` (purpose `workspace-secret`); never returned |
 | `version` | int | no | 1, +1 on every new value; runs record the version they applied |
@@ -705,7 +766,7 @@ history outlives deleted workspaces, clusters and users. Not an aggregate root (
 | `workspace_id` | uuid | yes | Null for installation-level events (login, users) |
 | `occurred_at` | datetime | no | UTC |
 | `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` |
-| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec` |
+| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `secret_group.create`, `secret_group.update`, `secret_group.delete` |
 | `outcome` | string(20) | no | `succeeded` \| `failed` \| `denied` (today only `succeeded` is written; `denied` comes with permissions) |
 | `actor_user_id` | uuid | yes | Null when no user (workers) |
 | `actor_name` | string(256) | no | The user's name at that time (`System` without a user) |
@@ -790,8 +851,15 @@ needed; global roles stay as they are.
 | `application_runs` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `application_run_logs` |
 | `application_run_logs` | unique `(workspace_id, run_id, seq_from)` (now) | Ordered replay and `afterSeq` paging; FK index |
 | `application_runs` | (served by `(workspace_id, app_id, queued_at)`) | `FindLastSuccessfulApplyAsync`: an application's runs, filtered to succeeded applies and ordered by `finished_at` in the scan (one application's history) |
-| `applications` | (none: `secret_refs_json LIKE '%"NAME"%'`) | `ListUsingSecretAsync` ("used by", delete check): scans the workspace's applications; tens to hundreds of rows |
-| `workspace_secrets` | unique `(workspace_id, name)` (now, `ix_workspace_secrets_workspace_id_name`) | Name uniqueness (409 `SECRET_NAME_TAKEN`); list ordered by name; `FindByNameAsync`, `ListByNamesAsync` (run resolution); FK index |
+| `applications` | (none: `secret_refs_json` or `rendered_secret_refs_json LIKE '%"NAME"%'`) | `ListUsingSecretAsync` (candidates for "used by" / delete check / save and apply, then resolved per application): scans the workspace's applications; tens to hundreds of rows |
+| `workspace_secrets` | unique `(workspace_id, group_id, name)` (now) | Name uniqueness per group (409 `SECRET_NAME_TAKEN`); `FindByNameAsync`; `ListInGroupsAsync` (resolution: names in the attached groups), `ListByGroupsAsync`, `CountByGroupAsync`; group FK index |
+| `workspace_secrets` | `(workspace_id, name)` (now) | Secrets list ordered by name across groups |
+| `secret_groups` | unique `(workspace_id, name)` (now) | Name uniqueness (409 `SECRET_GROUP_NAME_TAKEN`); list order |
+| `secret_groups` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `workspace_secrets`, `secret_group_scopes`, `app_secret_groups` |
+| `secret_group_scopes` | `(workspace_id, group_id)` (now) | A group's scopes (loaded with it); FK index |
+| `secret_group_scopes` | `(workspace_id, cluster_id)` (now) | Cluster delete check (`ListNamesScopedToClusterAsync`); FK index |
+| `app_secret_groups` | unique `(workspace_id, app_id, group_id)` (now) | A group once per application; the application's links (loaded with it); FK index |
+| `app_secret_groups` | `(workspace_id, group_id)` (now) | Applications attaching a group (`ListAttachingGroupAsync`: delete check, scope narrowing check, "attached to"); FK index |
 | `workspace_secrets` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `secret_apply_items` |
 | `secret_apply_items` | `(status, cluster_id, order)` (now) | Sequencer: clusters with pending items (`ListPendingApplyClusterIdsAsync`), each cluster's next pending item (`FindNextPendingApplyItemAsync`; its `created_at` tiebreak is sorted in the few pending rows of a cluster) |
 | `secret_apply_items` | `(workspace_id, secret_id)` (now) | FK index (cascade delete with the secret) |

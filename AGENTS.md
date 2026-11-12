@@ -38,7 +38,7 @@ backend/                          .NET solution (TimeOps.slnx, global.json, Dire
   Tests/                          integration tests, provisioning E2E
 frontend/                         React UI (Vite, TS, TanStack, shadcn on Base UI); see .claude/rules/frontend.md
 deploy/                           Dockerfile, compose, install.sh, k8s (later)
-docs/                             roadmap.md, ui.md, database.md (ERD; update with every schema change), provisioning.md
+docs/                             roadmap.md, application-delivery.md, ui.md, database.md (ERD; update with every schema change), provisioning.md
   user-guide/                     end-user docs (how to use the UI); update when a user-facing flow changes
 ```
 
@@ -120,7 +120,7 @@ Contracts ◀── Cli, Api
 | Profiles | **YAML**, strict parsing, steps `check` → `run`/`upload` → re-check | Familiar to Ansible users; data, not C# |
 | Desired state | `cluster.yaml` + `timeops cluster apply`; DB = observed state + history | Terraform-like model |
 | SSH keys | CLI stores only the key **path**; platform encrypts keys (`ISecretProtector`) | No secret next to its own key ring |
-| Workspace secrets | `workspace_secrets` (encrypted, versioned); referenced as `${{ secrets.NAME }}` (UPPER_SNAKE_CASE); resolved per run, never stored in sources or runs; store values replace cluster values, checksum rollout, "save and apply" one app per cluster at a time | Charts and YAML stay free of passwords; GitHub Actions-style syntax; ESO / Key Vault later |
+| Workspace secrets | `workspace_secrets` (encrypted, versioned) in **secret groups** (name unique per group; default group id = workspace id; `provider` = `timeops`, external stores later); applications attach groups in order, `${{ secrets.NAME }}` (UPPER_SNAKE_CASE) resolves from the last group holding it (`SecretResolution`, the one resolver); group scopes (cluster + namespace pattern) checked on save and at run; resolved per run, never stored in sources or runs; store values replace cluster values, checksum rollout, "save and apply" one app per cluster at a time | Charts and YAML stay free of passwords; one chart for every environment (Azure DevOps variable groups / Pulumi ESC style); ESO / Key Vault later |
 | Kubeconfigs | Stored encrypted for every cluster (`ISecretProtector`, purpose `kubeconfig`), never returned or logged. Server clusters: `k3s.yaml` read over SSH once (create, backfill, "Refresh credentials"), then the API is called **directly** at `https://<node>:6443` like imported clusters; the SSH tunnel connector stays for later reuse | One connection path for every cluster; polling the API must not open SSH per request |
 | Runs/jobs | DB is the source of truth; runs have an owner + lease | Two CLI processes or a restart never corrupt state |
 | Scope | k3s single node first; multi-node, HA, k8s later (`docs/roadmap.md` 5.7) | Model has N nodes from the start |

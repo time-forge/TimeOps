@@ -27,9 +27,11 @@ public sealed class AppRun : AggregateRoot
     public const int ChartMaxLength = App.ChartMaxLength;
     public const int VersionMaxLength = App.VersionMaxLength;
     public const int SourceCiphertextMaxLength = App.SourceCiphertextMaxLength;
-    /// <summary>JSON object secret name → version applied.</summary>
-    /// <summary>Names JSON (<see cref="App.SecretNamesJsonMaxLength"/>) plus <c>:version</c> for each of <see cref="App.MaxSecretNames"/>.</summary>
-    public const int SecretVersionsJsonMaxLength = 6000;
+    /// <summary>
+    /// JSON object secret name → group and version applied, for each of <see cref="App.MaxSecretNames"/> names (≤ 100
+    /// characters each, plus a group id and a version).
+    /// </summary>
+    public const int SecretVersionsJsonMaxLength = 20000;
     /// <summary>JSON list of warnings (secret and object names, never values).</summary>
     public const int WarningsJsonMaxLength = 8000;
     public const int TriggeredByMaxLength = 500;
@@ -57,6 +59,7 @@ public sealed class AppRun : AggregateRoot
         YamlCiphertext = Bounded(snapshot.YamlCiphertext, SourceCiphertextMaxLength, nameof(snapshot.YamlCiphertext));
         ManagedSecretName = Bounded(snapshot.ManagedSecretName, App.ManagedSecretNameMaxLength, nameof(snapshot.ManagedSecretName));
         ManagedSecretKeysJson = Bounded(snapshot.ManagedSecretKeysJson, App.SecretNamesJsonMaxLength, nameof(snapshot.ManagedSecretKeysJson))!;
+        SecretGroupIdsJson = Bounded(snapshot.SecretGroupIdsJson, App.SecretGroupIdsJsonMaxLength, nameof(snapshot.SecretGroupIdsJson))!;
         ArgumentException.ThrowIfNullOrWhiteSpace(triggeredBy);
         TriggeredBy = Bounded(triggeredBy, TriggeredByMaxLength, nameof(triggeredBy))!;
         Status = RunStatus.Queued;
@@ -98,6 +101,9 @@ public sealed class AppRun : AggregateRoot
     public string? ManagedSecretName { get; private set; }
 
     public string ManagedSecretKeysJson { get; private set; } = App.EmptyList;
+
+    /// <summary>Ordered JSON list of the secret groups when the run was queued; <c>[]</c> = the default group (older runs).</summary>
+    public string SecretGroupIdsJson { get; private set; } = App.EmptyList;
 
     /// <summary>JSON object: secret name → version this run applied; null until the run resolved its secrets.</summary>
     public string? SecretVersionsJson { get; private set; }
@@ -150,7 +156,10 @@ public sealed class AppRun : AggregateRoot
 
     public bool IsActive => Status is RunStatus.Queued or RunStatus.Running;
 
-    public AppSnapshot Snapshot() => new(SourceType, RepoUrl, Chart, Version, ValuesCiphertext, YamlCiphertext, ManagedSecretName, ManagedSecretKeysJson);
+    public AppSnapshot Snapshot() => new(SourceType, RepoUrl, Chart, Version, ValuesCiphertext, YamlCiphertext, ManagedSecretName, ManagedSecretKeysJson,
+        SecretGroupIdsJson);
+
+    public IReadOnlyList<Guid> SecretGroupIds() => App.ReadSecretGroupIds(SecretGroupIdsJson, WorkspaceId);
 
     public IReadOnlyList<string> ManagedSecretKeys() => App.ReadNames(ManagedSecretKeysJson);
 

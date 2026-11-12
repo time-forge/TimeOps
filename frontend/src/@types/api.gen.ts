@@ -836,6 +836,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/secret-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSecretGroups"];
+        put?: never;
+        post: operations["CreateSecretGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/secret-groups/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateSecretGroup"];
+        post?: never;
+        delete: operations["DeleteSecretGroup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/servers": {
         parameters: {
             query?: never;
@@ -1025,6 +1057,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["SecretApplyResultResponse"][];
         };
+        ApiResponseOfIReadOnlyListOfSecretGroupResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["SecretGroupResponse"][];
+        };
         ApiResponseOfIReadOnlyListOfWorkspaceProfileResponse: {
             success: boolean;
             traceId: string;
@@ -1165,6 +1202,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["SecretDataResponse"];
         };
+        ApiResponseOfSecretGroupResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["SecretGroupResponse"];
+        };
         ApiResponseOfServerDetailResponse: {
             success: boolean;
             traceId: string;
@@ -1245,6 +1287,7 @@ export interface components {
             managedSecretName: null | string;
             managedSecretKeys: string[];
             secretsChanged: boolean;
+            secretGroups: components["schemas"]["AppSecretGroupResponse"][];
         };
         AppRunDetailResponse: {
             run: components["schemas"]["AppRunResponse"];
@@ -1255,6 +1298,9 @@ export interface components {
             warnings: string[];
             secretVersions: {
                 [key: string]: number;
+            };
+            secretGroups: {
+                [key: string]: string;
             };
         };
         /** @enum {unknown} */
@@ -1319,6 +1365,11 @@ export interface components {
             sourceUnreadable: boolean;
             managedSecretName: null | string;
             managedSecretKeys: string[];
+        };
+        AppSecretGroupResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         /** @enum {unknown} */
         AppSourceType: "helm_repo" | "oci" | "yaml";
@@ -1410,6 +1461,7 @@ export interface components {
             timeoutSeconds: null | number;
             managedSecretName?: null | string;
             managedSecretKeys?: null | string[];
+            secretGroupIds?: null | string[];
         };
         CreateClusterFromServerRequest: {
             /** Format: uuid */
@@ -1420,10 +1472,17 @@ export interface components {
             yaml: string;
             sourceTemplate: null | string;
         };
+        CreateSecretGroupRequest: {
+            name: string;
+            description: null | string;
+            scopes: null | components["schemas"]["SecretGroupScopeRequest"][];
+        };
         CreateSecretRequest: {
             name: string;
             value: string;
             description: null | string;
+            /** Format: uuid */
+            groupId?: null | string;
         };
         CreateServerRequest: {
             name: string;
@@ -1895,6 +1954,44 @@ export interface components {
             keys: components["schemas"]["SecretKeySummary"][];
             storeKeys: components["schemas"]["SecretStoreKey"][];
         };
+        /** @enum {unknown} */
+        SecretGroupProvider: "timeops";
+        SecretGroupResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: null | string;
+            provider: components["schemas"]["SecretGroupProvider"];
+            isDefault: boolean;
+            scopes: components["schemas"]["SecretGroupScopeResponse"][];
+            /** Format: int32 */
+            secretCount: number;
+            usedBy: components["schemas"]["SecretGroupUsageResponse"][];
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** Format: date-time */
+            updatedAt: null | string;
+            updatedBy: null | string;
+        };
+        SecretGroupScopeRequest: {
+            /** Format: uuid */
+            clusterId: null | string;
+            namespacePattern: string;
+        };
+        SecretGroupScopeResponse: {
+            /** Format: uuid */
+            clusterId: null | string;
+            clusterName: null | string;
+            namespacePattern: string;
+        };
+        SecretGroupUsageResponse: {
+            /** Format: uuid */
+            appId: string;
+            appName: string;
+            namespace: string;
+            clusterName: null | string;
+        };
         SecretKeySummary: {
             name: string;
             /** Format: int32 */
@@ -2114,6 +2211,7 @@ export interface components {
             timeoutSeconds: null | number;
             managedSecretName?: null | string;
             managedSecretKeys?: null | string[];
+            secretGroupIds?: null | string[];
         };
         UpdateProfileRequest: {
             yaml: string;
@@ -2124,6 +2222,10 @@ export interface components {
                 [key: string]: string;
             };
             remove: null | string[];
+        };
+        UpdateSecretGroupRequest: {
+            description: null | string;
+            scopes: null | components["schemas"]["SecretGroupScopeRequest"][];
         };
         UpdateSecretRequest: {
             value: null | string;
@@ -2193,6 +2295,9 @@ export interface components {
             updatedAt: null | string;
             updatedBy: null | string;
             usedBy: components["schemas"]["SecretUsageResponse"][];
+            /** Format: uuid */
+            groupId: string;
+            groupName: string;
         };
         WorkspaceSshKeyResponse: {
             algorithm: string;
@@ -5029,6 +5134,183 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetSecretGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfSecretGroupResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CreateSecretGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSecretGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSecretGroupResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateSecretGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSecretGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSecretGroupResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteSecretGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

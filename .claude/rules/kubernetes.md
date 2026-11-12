@@ -43,10 +43,19 @@ Design: `docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`; referen
 - **Workspace secrets** (`Secrets/` in the engine, no persistence): `SecretPlaceholders` resolves
   `${{ secrets.NAME }}` on parsed YAML scalars only (values: any string; YAML: only `stringData` of `kind: Secret`;
   `$${{` escapes), `SecretNames` is the one UPPER_SNAKE_CASE normalization (mirrored by `frontend/src/lib/secret-name.ts`).
+  Two passes per run: values are substituted **before** helm with `keepEscaped` (every `${{` left in them, from an
+  escape or a secret's value, goes to helm as `$${{`); then the **rendered** manifests of every source are scanned
+  (`ScanRendered`: names in a Secret's `stringData` or base64 `data` values; a valid reference anywhere else, keys
+  included, fails the run) and substituted (`SubstituteManifests`, which also undoes the escapes). Names only the render
+  shows (a chart's own values / templates) are resolved then, with the same group and scope checks; a successful apply
+  records every name the render held (`rendered_secret_refs_json`, part of `App.SecretRefs()`).
   `ApplyOptions.StoreValues` makes a Secret holding a store value replace the cluster's value; chart-generated values
   keep the preservation rule. `RolloutStamp` writes `timeops.io/secrets-checksum` (hash only) on pod templates that read
   such a Secret; `LeakScanner` reports names, `ValueMask` masks values in every line, message and error. Values are
-  resolved by `AppRunExecutionService` before connecting and never stored (runs record `secret_versions` only).
+  resolved by `AppRunExecutionService` before connecting and never stored (runs record `secret_versions`: group +
+  version per name). Which secret a name resolves to is decided only by `SecretResolution` (Application): the run
+  snapshot's ordered secret groups, last group holding the name wins; the groups' scopes are checked again before
+  resolving (docs/api/secrets.md "Secret groups").
 - Kinds without a typed client go through `IClusterSession.Rest` (`KubeRest`: GET / apply / DELETE with the client's
   credentials) and `Discovery` (kind → resource; `Invalidate()` after CRDs are established).
 - Application runs: execution in `Infra/Services/Apps/AppRunExecutionService` (Connect → Render → Plan → Apply →

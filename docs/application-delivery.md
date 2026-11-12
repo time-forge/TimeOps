@@ -1,0 +1,210 @@
+# Application delivery plan (gaps compared with Argo CD)
+
+What TimeOps applications still lack compared with Argo CD, in the order we intend to build it. Argo CD is the
+reference because it is what most users know; TimeOps does not copy it (no Git-first model yet, no CRDs of its own).
+Engine and run details: `docs/kubernetes.md`. Overall plan: `docs/roadmap.md`.
+
+Scope of this plan: **manual sync first**. Automatic sync (deploy on change, self-heal) comes after, and reuses the
+same building blocks (see "Later: automatic sync").
+
+## What exists (2026-11-11)
+
+TimeOps already behaves like Argo CD with manual sync and no Git source:
+
+| Capability | TimeOps | Argo CD equivalent |
+|---|---|---|
+| Sources | Helm repository, OCI registry, plain YAML | Helm repo, OCI, Git (Helm, Kustomize, directory) |
+| Render | `helm template` (no `helm install`, no release Secret) | same (`repo-server` runs `helm template`) |
+| Preview | **Plan**: server-side apply dry run per object (`create` / `update` / `unchanged` / `prune` / `conflict`) | Diff, `OutOfSync` |
+| Apply | Server-side apply, field manager `timeops` | `kubectl apply` (client-side by default; SSA optional) |
+| Health | Waits per kind after apply (Deployment, StatefulSet, DaemonSet, CRD Established) | Continuous, per kind, Lua for custom kinds |
+| Prune | After a healthy apply; never Namespaces or CRDs | Prune option |
+| Hooks | Helm `pre-*` / `post-*` hooks; `test*` skipped | Helm hooks mapped to PreSync / PostSync, plus Argo hooks |
+| History | Runs with a snapshot (source, version, values) | Sync history |
+| Adoption | **Adopt existing objects** option | Takes over by label/annotation |
+| Secrets | Workspace secrets `${{ secrets.NAME }}`, values kept unless "Overwrite secrets", checksum rollout | No secret store; SealedSecrets / External Secrets Operator |
+
+Note on secrets: Argo CD does not restart pods when a Secret changes (env values are read only when a container
+starts). TimeOps writes `timeops.io/secrets-checksum` on the pod template of workloads that read a changed workspace
+secret, so they roll out; Argo CD users need a chart checksum annotation or Reloader for the same effect.
+
+## Gaps
+
+### Group 1: needed for daily use
+
+| Gap | Argo CD | TimeOps today |
+|---|---|---|
+| **Live app status** | The app page always shows Sync (`Synced` / `OutOfSync`) and Health, refreshed continuously | Known only after **Plan**; health is checked only during an apply |
+| **Resource tree** | Deployment → ReplicaSet → Pod, health per node, click for details and logs | The run lists objects; the app page has no live tree and no links to the cluster pages |
+| **Full diff** | Desired vs live, line by line, side by side | Plan lists changed **field paths** (`spec.replicas`), not old → new values |
+| **Rollback in the UI** | History → Rollback to a revision | The Api can run a past run's snapshot (`StartAppRunRequest.FromRunId`); no button; no values diff between revisions |
+| **Private repositories / registries** | Credentials for Helm repos, OCI registries, Git | Not supported: private charts fail at Render |
+
+### Group 2: needed for serious use
+
+| Gap | Notes |
+|---|---|
+| **Git source** | Repository + path + branch/tag: chart in Git, YAML directory, Kustomize. This is what makes Argo CD "GitOps"; webhooks and polling come with it |
+| **Ignore differences** | Argo CD `ignoreDifferences`: skip fields owned by something else, e.g. `spec.replicas` under an HPA. Without it, Plan always reports `update` and Apply overwrites the HPA's replica count |
+| **Selective sync** | Sync only some objects; disable prune for one sync; Replace / Force for immutable fields |
+| **Sync waves and full hooks** | Ordering by annotation (`argocd.argoproj.io/sync-wave` style); `PreSync` / `PostSync` / `SyncFail` hooks and hook delete policies. TimeOps does not tell install from upgrade, so a `pre-install` hook (e.g. a database init Job) runs again on every apply |
+| **Health for more kinds** | Ingress (address assigned), PVC (`Bound`), Job (complete), custom kinds (Argo CD: Lua checks). TimeOps treats other kinds as healthy once applied |
+| **More values sources** | Several values files, values files from a repository, single parameter overrides |
+| **Uninstall that keeps objects** | Cascade vs orphan: remove the application, keep its objects in the cluster |
+
+### Group 3: later
+
+- **Projects and permissions** (Argo CD AppProject): which application may deploy to which cluster / namespace, who may
+  sync. Comes with permissions per role.
+- **Notifications**: Slack / email when a sync fails or health turns `Degraded`.
+- **ApplicationSet / App of Apps**: one template generating applications for many clusters or environments.
+- **Images per application**: show the images running; an image updater (Argo CD Image Updater watches registries and
+  writes new tags back to Git).
+- **Sync retry** with backoff.
+
+## Order (manual sync)
+
+1. **Live status, resource tree, full diff.** One foundation: a background plan (dry run) run periodically and when the
+   app page opens, recording sync status per object, plus a live read of the app's objects and their health.
+   Decision needed first: store the status (table, refreshed by a worker) or compute it on request.
+2. **Rollback in the UI**: "Run again" on a finished run (the Api exists), and a values / version diff between two
+   runs.
+3. **Credentials for private Helm repositories and OCI registries**, encrypted with `ISecretProtector` like other
+   secrets, passed to `helm` without reaching logs or the command line.
+4. **Small fixes with real impact**: ignore `spec.replicas` when an HPA targets the workload (then general ignore
+   rules), and tell install from upgrade for Helm hooks.
+5. **Git source**: repository, path, revision; Helm chart, YAML directory, Kustomize; credentials; webhook to refresh.
+
+## Later: automatic sync
+
+With item 1 in place, automatic sync is a policy on top of the same status:
+
+- **Auto-sync**: when the status turns `OutOfSync` because the source changed (Git commit, new values), run Apply.
+- **Prune**: allow automatic prune or not.
+- **Self-heal**: when the cluster drifts (manual edit), apply again.
+
+Argo CD checks every ~3 minutes plus Git webhooks; TimeOps would use the same worker as item 1, with the run locks it
+already has (one application run per cluster).
+
+## App as code (CRD), decided 2026-11-12
+
+Goal: an application can be defined in the TimeOps UI **or** as a manifest in the cluster (`kubectl apply`, a Git
+repo applied by CI), whether TimeOps runs outside the cluster (remote) or inside it.
+
+### Decisions
+
+| Topic | Decision |
+|---|---|
+| CRD | `applications.timeops.io` (`apiVersion: timeops.io/v1alpha1`, `kind: Application`), installed **optionally** when a cluster is created (needs permission to create CRDs; imported kubeconfigs may lack it), and later from a cluster action. Without it the UI works as today |
+| Controller | **None in the cluster.** TimeOps already reaches every cluster's API: it watches / polls `Application` objects remotely. The same code works when TimeOps runs inside the cluster |
+| Where `Application` objects live | **Any namespace.** The UI and the CLI create them in `timeops` when no namespace is given. With `kubectl`, a manifest without `metadata.namespace` lands in the kubeconfig's current namespace (usually `default`); the user guide tells users to set it explicitly |
+| Destination | `spec.namespace` (deploy target) in the **same cluster** as the `Application` object; no `spec.cluster`, so a manifest in cluster A can never deploy to cluster B |
+| Source of truth | Fixed **origin** per application. UI-created: the DB, nothing is written to the cluster. Manifest-created: the `Application` object; TimeOps imports it into the DB, shows it read-only in the UI ("managed by a manifest in the cluster"), and writes status back to its `.status` (sync, health, last run). No two-way editing |
+| Runs, history, audit | Always in the DB, for both origins |
+| Ownership of deployed objects | Unchanged: label `timeops.io/app=<app id>` on every object, plus the run inventory. Chart and application names only name objects (the release name is the application name); they never identify ownership |
+| Link manifest → application | The DB maps the `Application` object's `metadata.uid` to the app id. A deleted and recreated manifest (new uid) with the same namespace + name is re-attached to the same application when that application's origin is a manifest |
+| Values in manifests | Stored as plain text in etcd (unlike UI values, which are encrypted). No password in plain text: use `${{ secrets.NAME }}` or a secret tool of the team's own (below); TimeOps warns when values look like a secret (`LeakScanner`) |
+| Deleted `Application` object or CRD | TimeOps never deletes deployed objects because a manifest disappeared: the application shows "Manifest missing" with **Keep as a UI application** or **Uninstall**. No finalizer on `Application` objects (with a remote TimeOps that cannot reach the cluster, a finalizer would leave the object and the CRD stuck in Terminating) |
+
+Manifest format (same format for `timeops app apply -f`, the UI's "View as YAML" and export / import):
+
+```yaml
+apiVersion: timeops.io/v1alpha1
+kind: Application
+metadata:
+  name: podinfo
+  namespace: timeops            # any namespace; set it explicitly with kubectl
+spec:
+  namespace: podinfo-test       # deploy target, in this cluster
+  source:                       # exactly one of: helm, oci, yaml, git
+    helm:
+      repoUrl: https://stefanprodan.github.io/podinfo
+      chart: podinfo
+      version: 6.17.0           # pinned
+  values: |
+    replicaCount: 2
+    auth:
+      password: ${{ secrets.DB_PASSWORD }}
+  options:
+    adoptExisting: false
+    overwriteSecrets: false
+    healthTimeoutSeconds: 300
+```
+
+Other sources: `oci: { reference, version }`, `yaml: |` (manifests), `git: { repoUrl, revision, path, valueFiles }`
+(each run records the resolved commit SHA). `syncPolicy.automated` is added with automatic sync.
+
+### Secrets in Git sources and team-managed keys
+
+`${{ secrets.NAME }}` works in every source, Git included: the repository holds only the placeholder. Teams that manage
+their own keys are not forced to use it; TimeOps applies whatever the source contains:
+
+| Approach | In the source | TimeOps |
+|---|---|---|
+| External Secrets Operator | `ExternalSecret` pointing at Vault / AWS Secrets Manager / Azure Key Vault | Applied like any object (ESO installed in the cluster) |
+| Sealed Secrets | `SealedSecret` encrypted for the cluster's key | Applied like any object |
+| Existing Secret | The chart references it (`existingSecret: db-cred`) | Not touched: not in the inventory |
+| SOPS (helm-secrets, ksops) | Encrypted values / manifests | **Not supported**: needs decryption keys (age / KMS) at render; later |
+
+The user guide warns not to render a Secret that ESO (or another tool) also manages: both would overwrite each other.
+
+### Deferred: permissions (known risk, accepted for now)
+
+Reading `Application` objects from every namespace means: **anyone who can create an `Application` in any namespace
+can deploy to any namespace of that cluster**, with the permissions of the kubeconfig TimeOps uses. Accepted until
+permissions are built. Options to choose from then:
+
+- An allow-list of namespaces per cluster from which `Application` objects are read (Argo CD: "apps in any namespace"
+  plus allowed namespaces).
+- Outside `timeops`, an `Application` may deploy only into its own namespace (like a Helm release).
+- Projects (Argo CD AppProject): allowed sources, destination namespaces and kinds per project.
+- A least-privilege kubeconfig / ServiceAccount per team namespace instead of one cluster-wide credential.
+
+### Other points to handle
+
+- Removing the CRD deletes every `Application` object of that cluster. From TimeOps, the disable action warns and asks
+  whether those applications become UI-origin or are uninstalled. Removed directly in the cluster: the user's
+  responsibility; TimeOps only marks the applications "Manifest missing" (see Decisions) and deletes nothing.
+- CRD schema upgrades (`v1alpha1` → `v1`) must be rolled out to every cluster when TimeOps upgrades.
+- Without the CRD, `kubectl` answers `no matches for kind "Application" in version "timeops.io/v1alpha1"`; the user
+  guide shows this error and how to enable the CRD.
+
+## Secret groups, built 2026-11-12
+
+Spec: `docs/superpowers/specs/2026-11-12-secret-groups-design.md`; API: `docs/api/secrets.md` "Secret groups".
+
+- Secrets belong to groups (`dev`, `production`, `shared`); a name is unique per group. Applications attach groups in
+  order and `${{ secrets.NAME }}` resolves from the last group holding it: one chart / manifest for every environment,
+  like Azure DevOps variable groups or Pulumi ESC environments.
+- Every workspace has a `default` group (id = workspace id); existing secrets and applications were moved to it.
+- `provider` per group (`timeops` today): an Azure Key Vault group later fetches values from the vault at run time
+  (secret names map `DB_PASSWORD` ↔ `DB-PASSWORD`, Key Vault allows no `_`), nothing stored in TimeOps.
+- Scopes ("where it can be used": cluster + namespace pattern) are enforced on save and at run. This also settles the
+  manifest question of "App as code" above: a manifest names its groups (`spec.secretGroups: [shared, production]`), and a
+  manifest in a dev cluster cannot use a group scoped to production. Who may edit or attach a group stays with role
+  permissions (later).
+
+### References inside a chart, built 2026-11-12
+
+`${{ secrets.NAME }}` also works in a chart's own `values.yaml` and templates (and, later, charts from Git). This is
+the "inject at render" model of Argo CD's argocd-vault-plugin, without its weak point: Argo caches rendered manifests
+(Redis) and shows them in diffs, while TimeOps never stores a render and masks values in logs and diffs.
+
+- After `helm template`, the rendered manifests are scanned. References in a Secret's `stringData` or base64 `data`
+  (`b64enc`) resolve from the application's groups, with the same scope checks. Anywhere else they fail the run: a
+  literal placeholder must never reach a pod as a password.
+- The application's own values are substituted before helm, with every `${{` kept as `$${{`. The second pass therefore
+  resolves only what the chart wrote: escapes and secret values that contain `${{` stay text.
+- Names only the render shows are unknown on save (a typo surfaces at Plan). A successful apply records every name the
+  render held (`rendered_secret_refs_json`), so "in use", "save and apply" and "secrets changed" cover them. They are
+  current as of that apply: a chart version that stops using a name releases it only after the next apply.
+- Applications saved before secrets existed with a valid `${{ secrets.X }}` outside a Secret (refused on save since)
+  now fail at run instead of deploying the text; `$${{` keeps it.
+
+Vault outside TimeOps, two routes (both later):
+
+- **Provider on the group** (`azure-keyvault`, ...): TimeOps reads the vault at run time and substitutes as today. No
+  install in the cluster; values pass through TimeOps in memory.
+- **External Secrets Operator in the cluster** (Argo CD's recommended route): the chart holds an `ExternalSecret`, ESO
+  creates and refreshes the Secret, and TimeOps never sees a value. It works today if ESO is installed; later TimeOps can
+  install ESO as a managed application and document the `ExternalSecret` pattern.

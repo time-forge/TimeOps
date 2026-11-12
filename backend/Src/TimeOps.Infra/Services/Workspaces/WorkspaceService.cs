@@ -15,6 +15,7 @@ namespace TimeOps.Infra.Services.Workspaces;
 /// </summary>
 public sealed class WorkspaceService(
     IWorkspaceRepository workspaces,
+    ISecretGroupRepository secretGroups,
     IWorkspaceSlugService slugs,
     IValidator<CreateWorkspaceRequest> createValidator,
     IValidator<UpdateWorkspaceRequest> updateValidator) : IWorkspaceService
@@ -52,6 +53,8 @@ public sealed class WorkspaceService(
 
         var workspace = new Workspace(request.Name, slug, request.Description);
         await workspaces.AddAsync(workspace, ct);
+        // Every workspace has its default secret group (id = workspace id), saved with it.
+        await secretGroups.AddAsync(SecretGroup.CreateDefault(workspace.Id, workspace.CreatedBy, workspace.CreatedAt), ct);
         await workspaces.SaveChangesAsync(ct);
 
         return workspace.ToResponse();

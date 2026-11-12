@@ -14,8 +14,8 @@ public static class SecretErrors
     public static AppError NotFound(Guid secretId) =>
         AppError.NotFound(Codes.NotFound, $"Secret '{secretId}' was not found.");
 
-    public static AppError NameTaken(string name) =>
-        AppError.Conflict(Codes.NameTaken, $"A secret named '{name}' already exists in this workspace.");
+    public static AppError NameTaken(string name, string group) =>
+        AppError.Conflict(Codes.NameTaken, $"A secret named '{name}' already exists in group '{group}'.");
 
     public static AppError InUse(string name, IEnumerable<string> apps) =>
         AppError.Conflict(Codes.InUse, $"Secret '{name}' is used by {string.Join(", ", apps)}. Remove the references first.");

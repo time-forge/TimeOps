@@ -2,8 +2,10 @@ using FluentResults;
 using FluentValidation;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
+using TimeOps.Application.Features.SecretGroups;
 using TimeOps.Application.Features.Secrets;
 using TimeOps.Application.Features.Workspaces;
+using TimeOps.Application.Services;
 using TimeOps.Contracts.Secrets;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
@@ -15,6 +17,8 @@ namespace TimeOps.Infra.Services.Secrets;
 
 public sealed class SecretService(
     IWorkspaceSecretRepository secrets,
+    ISecretGroupRepository groups,
+    ISecretResolutionService resolution,
     IAppRepository apps,
     IClusterRepository clusters,
     IWorkspaceRepository workspaces,
@@ -31,9 +35,10 @@ public sealed class SecretService(
     {
         if (await workspaces.FindAsync(workspaceId, ct) is null) return WorkspaceErrors.NotFound(workspaceId);
         var clusterNames = await ClusterNamesAsync(workspaceId, ct);
+        var groupNames = await GroupNamesAsync(workspaceId, ct);
         var result = new List<WorkspaceSecretResponse>();
         foreach (var secret in await secrets.ListAsync(workspaceId, ct))
-            result.Add(secret.ToResponse(await UsagesAsync(secret, clusterNames, ct)));
+            result.Add(secret.ToResponse(await UsagesAsync(secret, clusterNames, ct), groupNames.GetValueOrDefault(secret.GroupId, string.Empty)));
         return result;
     }
 
@@ -42,13 +47,17 @@ public sealed class SecretService(
         var validation = await createValidator.ValidateAsync(request, ct);
         if (!validation.IsValid) return AppError.Validation(validation);
         if (await workspaces.FindAsync(workspaceId, ct) is null) return WorkspaceErrors.NotFound(workspaceId);
+        // No group = the default group, whose id is the workspace id.
+        var groupId = request.GroupId ?? workspaceId;
+        var group = await groups.FindAsync(workspaceId, groupId, ct);
+        if (group is null) return SecretGroupErrors.NotFound(groupId);
         var name = SecretNames.Normalize(request.Name)!;
-        if (await secrets.FindByNameAsync(workspaceId, name, ct) is not null) return SecretErrors.NameTaken(name);
+        if (await secrets.FindByNameAsync(workspaceId, groupId, name, ct) is not null) return SecretErrors.NameTaken(name, group.Name);
 
-        var secret = new WorkspaceSecret(workspaceId, name, request.Description, Encrypt(workspaceId, request.Value), actor, Now);
+        var secret = new WorkspaceSecret(workspaceId, groupId, name, request.Description, Encrypt(workspaceId, request.Value), actor, Now);
         await secrets.AddAsync(secret, ct);
         await secrets.SaveChangesAsync(ct);
-        return secret.ToResponse(await UsagesAsync(secret, await ClusterNamesAsync(workspaceId, ct), ct));
+        return secret.ToResponse(await UsagesAsync(secret, await ClusterNamesAsync(workspaceId, ct), ct), group.Name);
     }
 
     public async Task<Result<WorkspaceSecretResponse>> UpdateAsync(Guid workspaceId, Guid secretId, UpdateSecretRequest request, string actor,
@@ -62,14 +71,15 @@ public sealed class SecretService(
         if (request.Value is not null) secret.SetValue(Encrypt(workspaceId, request.Value), actor, Now);
         if (request.Description != secret.Description) secret.SetDescription(request.Description, actor, Now);
         await secrets.SaveChangesAsync(ct);
-        return secret.ToResponse(await UsagesAsync(secret, await ClusterNamesAsync(workspaceId, ct), ct));
+        return secret.ToResponse(await UsagesAsync(secret, await ClusterNamesAsync(workspaceId, ct), ct),
+            (await GroupNamesAsync(workspaceId, ct)).GetValueOrDefault(secret.GroupId, string.Empty));
     }
 
     public async Task<Result> DeleteAsync(Guid workspaceId, Guid secretId, CancellationToken ct)
     {
         var secret = await secrets.FindAsync(workspaceId, secretId, ct);
         if (secret is null) return SecretErrors.NotFound(secretId);
-        var users = await apps.ListUsingSecretAsync(workspaceId, secret.Name, ct);
+        var users = await ResolvingAppsAsync(secret, ct);
         if (users.Count > 0) return SecretErrors.InUse(secret.Name, users.Select(a => a.Name));
         secrets.Delete(secret);
         await secrets.SaveChangesAsync(ct);
@@ -90,7 +100,7 @@ public sealed class SecretService(
         var seen = new HashSet<Guid>();
         foreach (var appId in request.AppIds)
         {
-            var (app, last, reason) = await ApplyTargetAsync(workspaceId, secret.Name, appId, seen, ct);
+            var (app, last, reason) = await ApplyTargetAsync(workspaceId, secret, appId, seen, ct);
             if (app is null || last is null)
             {
                 rows.Add((appId, app?.Name, null, reason));
@@ -121,33 +131,58 @@ public sealed class SecretService(
     }
 
     /// <summary>The application and its last successful apply, or why it is skipped.</summary>
-    private async Task<(App? App, AppRun? LastApply, string? Reason)> ApplyTargetAsync(Guid workspaceId, string secretName, Guid appId,
+    private async Task<(App? App, AppRun? LastApply, string? Reason)> ApplyTargetAsync(Guid workspaceId, WorkspaceSecret secret, Guid appId,
         HashSet<Guid> seen, CancellationToken ct)
     {
         if (!seen.Add(appId)) return (null, null, SecretApplyReasons.Duplicate);
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return (null, null, SecretApplyReasons.AppNotFound);
-        if (!app.SecretRefs().Contains(secretName, StringComparer.Ordinal)) return (app, null, SecretApplyReasons.NotUsing);
-        if (await apps.FindLastSuccessfulApplyAsync(workspaceId, appId, ct) is not { } last) return (app, null, SecretApplyReasons.NeverApplied);
+        // Using = it resolves this very secret (its name from this group), not merely a secret of the same name. The re-run
+        // is the last successful apply's snapshot, so its groups decide (the application's current groups before any apply).
+        var last = await apps.FindLastSuccessfulApplyAsync(workspaceId, appId, ct);
+        if (!await resolution.ResolvesFromAsync(app, last?.SecretGroupIds() ?? app.SecretGroupIds(), secret.Name, secret.GroupId, ct))
+            return (app, null, SecretApplyReasons.NotUsing);
+        if (last is null) return (app, null, SecretApplyReasons.NeverApplied);
         return app.InventoryCount == 0 ? (app, null, SecretApplyReasons.NotDeployed) : (app, last, null);
     }
 
     private string Encrypt(Guid workspaceId, string value) =>
         protector.Encrypt(value, new SecretScope(workspaceId, SecretPurposes.WorkspaceSecret));
 
-    /// <summary>Applications referencing the secret and the version their last successful apply used.</summary>
+    /// <summary>Applications resolving the secret, and the version of this secret their last successful apply used.</summary>
     private async Task<IReadOnlyList<SecretUsageResponse>> UsagesAsync(WorkspaceSecret secret, IReadOnlyDictionary<Guid, string> clusterNames,
         CancellationToken ct)
     {
         var result = new List<SecretUsageResponse>();
-        foreach (var app in await apps.ListUsingSecretAsync(secret.WorkspaceId, secret.Name, ct))
+        foreach (var app in await ResolvingAppsAsync(secret, ct))
         {
             var last = await apps.FindLastSuccessfulApplyAsync(secret.WorkspaceId, app.Id, ct);
-            int? applied = SecretVersions.Read(last?.SecretVersionsJson).TryGetValue(secret.Name, out var v) ? v : null;
+            int? applied = SecretVersions.Read(last?.SecretVersionsJson, secret.WorkspaceId).TryGetValue(secret.Name, out var used)
+                           && used.GroupId == secret.GroupId ? used.Version : null;
             result.Add(new SecretUsageResponse(app.Id, app.Name, clusterNames.GetValueOrDefault(app.ClusterId), applied));
         }
         return result;
     }
+
+    /// <summary>
+    /// Applications that reference the name and resolve it to this secret, with their current groups or with the groups
+    /// of their last successful apply (what "Save and apply" re-runs): deleting it would break either.
+    /// </summary>
+    private async Task<IReadOnlyList<App>> ResolvingAppsAsync(WorkspaceSecret secret, CancellationToken ct)
+    {
+        var result = new List<App>();
+        foreach (var app in await apps.ListUsingSecretAsync(secret.WorkspaceId, secret.Name, ct))
+        {
+            if (await resolution.ResolvesFromAsync(app, app.SecretGroupIds(), secret.Name, secret.GroupId, ct)
+                || await apps.FindLastSuccessfulApplyAsync(secret.WorkspaceId, app.Id, ct) is { } last
+                && await resolution.ResolvesFromAsync(app, last.SecretGroupIds(), secret.Name, secret.GroupId, ct))
+                result.Add(app);
+        }
+        return result;
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, string>> GroupNamesAsync(Guid workspaceId, CancellationToken ct) =>
+        (await groups.ListAsync(workspaceId, ct)).ToDictionary(g => g.Id, g => g.Name);
 
     private async Task<IReadOnlyDictionary<Guid, string>> ClusterNamesAsync(Guid workspaceId, CancellationToken ct) =>
         (await clusters.ListAsync(workspaceId, ct)).ToDictionary(c => c.Id, c => c.Name);

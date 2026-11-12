@@ -54,7 +54,7 @@ function AppRunPage() {
     )
   }
 
-  const { run, steps, objects, snapshot, warnings, secretVersions } = data
+  const { run, steps, objects, snapshot, warnings, secretVersions, secretGroups } = data
   const usedSecrets = Object.entries(secretVersions)
   const plan = run.mode === "plan"
   const source = snapshot.sourceType === "yaml" ? snapshot.yaml : snapshot.valuesYaml
@@ -90,7 +90,13 @@ function AppRunPage() {
             <p className="text-xs text-muted-foreground">
               Secrets:{" "}
               <span className="font-mono">
-                {usedSecrets.map(([name, version]) => `${name} v${version}`).join(", ")}
+                {usedSecrets
+                  .map(([name, version]) =>
+                    secretGroups[name]
+                      ? `${name} v${version} (${secretGroups[name]})`
+                      : `${name} v${version}`
+                  )
+                  .join(", ")}
               </span>
             </p>
           )}

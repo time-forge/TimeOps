@@ -50,6 +50,9 @@ const useInvalidateApps = () => {
       queryClient.invalidateQueries({ queryKey: ["UseGetAppById"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetClusterById"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetClusterList"] }),
+      // "Attached to" of the groups and "used by" of the secrets follow the application's groups and references.
+      queryClient.invalidateQueries({ queryKey: ["UseGetSecretGroupList"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetSecretList"] }),
     ])
 }
 

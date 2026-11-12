@@ -20,9 +20,18 @@ public sealed class WorkspaceSecretConfiguration : IEntityTypeConfiguration<Work
         builder.Property(s => s.ValueCiphertext).HasMaxLength(WorkspaceSecret.ValueCiphertextMaxLength);
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(s => s.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
+        // A group with secrets cannot be deleted: SecretGroupService answers 409 SECRET_GROUP_NOT_EMPTY. The database
+        // cascades only for workspace deletion (Postgres checks NO ACTION before the secrets' own cascade).
+        builder.HasOne<SecretGroup>().WithMany()
+            .HasForeignKey(s => new { s.WorkspaceId, s.GroupId })
+            .HasPrincipalKey(g => new { g.WorkspaceId, g.Id })
+            .OnDelete(DeleteBehavior.Cascade);
 
-        // Names are stored canonical (UPPER_SNAKE_CASE): one secret per name in a workspace; also the list order.
-        builder.HasIndex(s => new { s.WorkspaceId, s.Name }).IsUnique();
+        // Names are stored canonical (UPPER_SNAKE_CASE): one secret per name in a group; also the group FK and the
+        // lookup of names in attached groups.
+        builder.HasIndex(s => new { s.WorkspaceId, s.GroupId, s.Name }).IsUnique();
+        // The list order (by name across groups) and "which groups hold this name".
+        builder.HasIndex(s => new { s.WorkspaceId, s.Name });
     }
 }
 

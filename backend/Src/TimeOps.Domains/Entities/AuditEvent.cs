@@ -30,6 +30,9 @@ public static class AuditActions
     public const string WorkloadRestart = "workload.restart";
     public const string WorkloadScale = "workload.scale";
     public const string PodExec = "pod.exec";
+    public const string SecretGroupCreate = "secret_group.create";
+    public const string SecretGroupUpdate = "secret_group.update";
+    public const string SecretGroupDelete = "secret_group.delete";
 }
 
 /// <summary>

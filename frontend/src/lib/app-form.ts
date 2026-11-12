@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import type { App, AppSourceType } from "@/@types/models"
+import { APP_MAX_SECRET_GROUPS, defaultGroupId } from "@/lib/secret-group"
 
 const DNS_LABEL = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/
 const DNS_MESSAGE = "Lowercase letters, digits and '-', starting and ending with a letter or digit."
@@ -42,6 +43,11 @@ export const appSchema = z
     timeoutSeconds: z.coerce.number().int().min(TIMEOUT_MIN).max(TIMEOUT_MAX),
     managedSecretName: z.string().trim().max(MANAGED_SECRET_NAME_MAX),
     managedSecretKeys: z.array(z.string()),
+    /** Resolution order: the last group holding a name wins. */
+    secretGroupIds: z
+      .array(z.string())
+      .min(1, "Attach at least one secret group.")
+      .max(APP_MAX_SECRET_GROUPS),
   })
   .superRefine((v, ctx) => {
     if (v.sourceType === "yaml") {
@@ -72,9 +78,15 @@ export const APP_FORM_FIELDS = [
   "timeoutSeconds",
   "managedSecretName",
   "managedSecretKeys",
+  "secretGroupIds",
 ] as const
 
-export const appFormDefaults = (app?: App, clusterId?: string): AppFormValues => ({
+/** A new application attaches the default group (its id is the workspace id) until the user picks others. */
+export const appFormDefaults = (
+  app?: App,
+  clusterId?: string,
+  workspaceId?: string
+): AppFormValues => ({
   clusterId: app?.clusterId ?? clusterId ?? "",
   name: app?.name ?? "",
   namespace: app?.namespace ?? "",
@@ -89,6 +101,11 @@ export const appFormDefaults = (app?: App, clusterId?: string): AppFormValues =>
   timeoutSeconds: app?.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS,
   managedSecretName: app?.managedSecretName ?? "",
   managedSecretKeys: [...(app?.managedSecretKeys ?? [])],
+  secretGroupIds: app
+    ? app.secretGroups.map((g) => g.id)
+    : workspaceId
+      ? [defaultGroupId(workspaceId)]
+      : [],
 })
 
 /** The request body fields shared by create and update (empty strings become null). */
@@ -106,4 +123,5 @@ export const toSourceRequest = (v: AppFormOutput) => ({
   // No keys = no managed Secret; an empty name takes the default (<app>-secrets).
   managedSecretName: v.managedSecretKeys.length > 0 ? v.managedSecretName || null : null,
   managedSecretKeys: v.managedSecretKeys,
+  secretGroupIds: v.secretGroupIds,
 })

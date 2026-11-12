@@ -35,7 +35,7 @@ public sealed class WorkspaceSecretRepositoryTests(TimeOpsApiFactory api) : ICla
             var stored = await secrets.FindAsync(ws.Id, id, Ct);
             Assert.Equal(("DB_PASSWORD", "main db", "dp1:y", 2), (stored!.Name, stored.Description, stored.ValueCiphertext, stored.Version));
             Assert.Null(await secrets.FindAsync(other.Id, id, Ct));
-            Assert.Equal(["DB_PASSWORD"], (await secrets.ListByNamesAsync(ws.Id, ["DB_PASSWORD", "NOPE"], Ct)).Select(s => s.Name));
+            Assert.Equal(["DB_PASSWORD"], (await secrets.ListInGroupsAsync(ws.Id, [ws.Id], ["DB_PASSWORD", "NOPE"], Ct)).Select(s => s.Name));
 
             await secrets.AddAsync(new WorkspaceSecret(ws.Id, "DB_PASSWORD", null, "dp1:dup", "tester", Now), Ct);
             await Assert.ThrowsAsync<DbUpdateException>(() => secrets.SaveChangesAsync(Ct));

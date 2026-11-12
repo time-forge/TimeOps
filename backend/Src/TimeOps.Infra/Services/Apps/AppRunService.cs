@@ -22,6 +22,7 @@ public sealed class AppRunService(
     IClusterRepository clusters,
     IRunRepository provisioningRuns,
     IWorkspaceRepository workspaces,
+    ISecretGroupRepository secretGroups,
     IAppRunQueue queue,
     IRunCancellation cancellation,
     IRunLogBuffer buffer,
@@ -94,8 +95,13 @@ public sealed class AppRunService(
         if (run is null) return AppRunErrors.NotFound(runId);
         var source = secrets.Reveal(run.WorkspaceId, run.YamlCiphertext, run.ValuesCiphertext);
         var (objects, truncated) = AppRunRecords.ReadObjects(run.ObjectsJson);
+        var applied = SecretVersions.Read(run.SecretVersionsJson, run.WorkspaceId);
+        var groupNames = (await secretGroups.ListByIdsAsync(workspaceId, [.. applied.Values.Select(a => a.GroupId).Distinct()], ct))
+            .ToDictionary(g => g.Id, g => g.Name);
         return new AppRunDetailResponse(run.ToResponse(), AppRunRecords.ReadSteps(run.StepsJson), objects, truncated,
-            run.ToSnapshotResponse(source), AppRunRecords.ReadWarnings(run.WarningsJson), SecretVersions.Read(run.SecretVersionsJson));
+            run.ToSnapshotResponse(source), AppRunRecords.ReadWarnings(run.WarningsJson),
+            applied.ToDictionary(p => p.Key, p => p.Value.Version, StringComparer.Ordinal),
+            applied.ToDictionary(p => p.Key, p => groupNames.GetValueOrDefault(p.Value.GroupId, string.Empty), StringComparer.Ordinal));
     }
 
     public async Task<Result<IReadOnlyList<RunLogLine>>> GetLogsAsync(Guid workspaceId, Guid runId, long afterSeq, CancellationToken ct)

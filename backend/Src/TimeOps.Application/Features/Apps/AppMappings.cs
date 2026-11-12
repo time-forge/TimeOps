@@ -22,11 +22,14 @@ public static class AppMappings
     };
 
     /// <param name="source">The decrypted YAML and values (<see cref="AppSourceProtection.Reveal"/>).</param>
-    public static AppResponse ToResponse(this App app, string? clusterName, AppSourceText source, bool secretsChanged) =>
+    /// <param name="groupNames">Names of the attached groups by id (a missing entry shows the id).</param>
+    public static AppResponse ToResponse(this App app, string? clusterName, AppSourceText source, bool secretsChanged,
+        IReadOnlyDictionary<Guid, string> groupNames) =>
         new(app.Id, app.ClusterId, clusterName, app.Name, app.Namespace, app.SourceType.ToContract(), app.RepoUrl, app.Chart, app.Version,
             source.ValuesYaml, source.Yaml, app.AdoptExisting, app.OverwriteSecrets, app.TimeoutSeconds, app.Revision, app.InventoryCount,
             app.LastRunId, app.LastAppliedAt, app.CreatedAt, app.UpdatedAt, source.Unreadable,
-            app.SecretRefs(), app.ManagedSecretName, app.ManagedSecretKeys(), secretsChanged);
+            app.SecretRefs(), app.ManagedSecretName, app.ManagedSecretKeys(), secretsChanged,
+            [.. app.SecretGroupIds().Select(id => new AppSecretGroupResponse(id, groupNames.GetValueOrDefault(id, id.ToString())))]);
 
     public static AppSummaryResponse ToSummary(this App app, string? clusterName) =>
         new(app.Id, app.ClusterId, clusterName, app.Name, app.Namespace, app.SourceType.ToContract(), app.Chart, app.Version, app.Revision,

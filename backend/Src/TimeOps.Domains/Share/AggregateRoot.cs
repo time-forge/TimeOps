@@ -13,6 +13,14 @@ public abstract class AggregateRoot : AuditedEntity<Guid>
         SetCreatedBy(createdBy ?? SystemActor, createdAt);
     }
 
+    /// <summary>For an aggregate whose id is fixed by another one (a workspace's default secret group uses the workspace id).</summary>
+    protected AggregateRoot(Guid id, string? createdBy, DateTime? createdAt = null)
+        : base(id)
+    {
+        if (id == Guid.Empty) throw new ArgumentException("Id is required.", nameof(id));
+        SetCreatedBy(createdBy ?? SystemActor, createdAt);
+    }
+
     protected AggregateRoot()
     {
     }

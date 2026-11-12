@@ -26,14 +26,15 @@ public static class AppSecretReferences
             .Select(c => c.Name).FirstOrDefault();
 
     /// <summary>
-    /// True when the application was applied and its last successful apply used another version of a referenced secret,
-    /// did not use a referenced secret yet, or used one it no longer references.
+    /// True when the application was applied and its last successful apply used another secret for a referenced name
+    /// (another version, or another group after attaching, removing or reordering groups), did not use a referenced
+    /// secret yet, or used one it no longer references.
     /// </summary>
-    public static bool Changed(IReadOnlyList<string> refs, AppRun? lastApply, IReadOnlyDictionary<string, int> currentVersions)
+    public static bool Changed(IReadOnlyList<string> refs, AppRun? lastApply, IReadOnlyDictionary<string, AppliedSecret> current)
     {
         if (lastApply is null) return false;
-        var applied = SecretVersions.Read(lastApply.SecretVersionsJson);
-        return refs.Any(r => !applied.TryGetValue(r, out var v) || !currentVersions.TryGetValue(r, out var current) || v != current)
+        var applied = SecretVersions.Read(lastApply.SecretVersionsJson, lastApply.WorkspaceId);
+        return refs.Any(r => !applied.TryGetValue(r, out var used) || !current.TryGetValue(r, out var now) || used != now)
                || applied.Keys.Any(k => !refs.Contains(k, StringComparer.Ordinal));
     }
 

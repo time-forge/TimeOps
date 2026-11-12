@@ -34,7 +34,8 @@ public sealed record CreateAppRequest(
     bool OverwriteSecrets,
     int? TimeoutSeconds,
     string? ManagedSecretName = null,
-    IReadOnlyList<string>? ManagedSecretKeys = null);
+    IReadOnlyList<string>? ManagedSecretKeys = null,
+    IReadOnlyList<Guid>? SecretGroupIds = null);
 
 /// <summary>Cluster, name and namespace never change (they identify the application's objects).</summary>
 public sealed record UpdateAppRequest(
@@ -48,10 +49,12 @@ public sealed record UpdateAppRequest(
     bool OverwriteSecrets,
     int? TimeoutSeconds,
     string? ManagedSecretName = null,
-    IReadOnlyList<string>? ManagedSecretKeys = null);
+    IReadOnlyList<string>? ManagedSecretKeys = null,
+    IReadOnlyList<Guid>? SecretGroupIds = null);
 
-/// <param name="SecretRefs">Workspace secret names the source and the managed Secret reference.</param>
-/// <param name="SecretsChanged">A referenced secret has a newer value (or the references changed) since the last successful apply.</param>
+/// <param name="SecretRefs">Workspace secret names the source and the managed Secret reference, plus the ones only the last successful apply found in the rendered manifests (a chart's own values or templates).</param>
+/// <param name="SecretsChanged">A referenced name resolves to another secret or version (or the references changed) since the last successful apply.</param>
+/// <param name="SecretGroups">Attached secret groups in resolution order.</param>
 public sealed record AppResponse(
     Guid Id,
     Guid ClusterId,
@@ -77,7 +80,11 @@ public sealed record AppResponse(
     IReadOnlyList<string> SecretRefs,
     string? ManagedSecretName,
     IReadOnlyList<string> ManagedSecretKeys,
-    bool SecretsChanged);
+    bool SecretsChanged,
+    IReadOnlyList<AppSecretGroupResponse> SecretGroups);
+
+/// <summary>An attached secret group, in resolution order (the last one holding a name wins).</summary>
+public sealed record AppSecretGroupResponse(Guid Id, string Name);
 
 /// <summary>A row of the applications list (no values or YAML).</summary>
 public sealed record AppSummaryResponse(

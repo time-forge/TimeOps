@@ -25,6 +25,7 @@ public sealed class AppConfiguration : IEntityTypeConfiguration<App>
         builder.Property(a => a.ValuesCiphertext).HasMaxLength(App.SourceCiphertextMaxLength);
         builder.Property(a => a.InventoryJson).HasMaxLength(App.InventoryMaxLength);
         builder.Property(a => a.SecretRefsJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
+        builder.Property(a => a.RenderedSecretRefsJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
         builder.Property(a => a.ManagedSecretName).HasMaxLength(App.ManagedSecretNameMaxLength);
         builder.Property(a => a.ManagedSecretKeysJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
 
@@ -34,6 +35,13 @@ public sealed class AppConfiguration : IEntityTypeConfiguration<App>
             .HasForeignKey(a => new { a.WorkspaceId, a.ClusterId })
             .HasPrincipalKey(c => new { c.WorkspaceId, c.Id })
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Attached secret groups, always loaded with the application (resolution order); replaced as a whole.
+        builder.HasMany(a => a.SecretGroups).WithOne()
+            .HasForeignKey(l => new { l.WorkspaceId, l.AppId })
+            .HasPrincipalKey(a => new { a.WorkspaceId, a.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(a => a.SecretGroups).UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
 
         // One application per name in a cluster namespace; also the cluster filter and the FK index.
         builder.HasIndex(a => new { a.WorkspaceId, a.ClusterId, a.Namespace, a.Name }).IsUnique();
@@ -72,6 +80,7 @@ public sealed class AppRunConfiguration : IEntityTypeConfiguration<AppRun>
         builder.Property(r => r.ManagedSecretName).HasMaxLength(App.ManagedSecretNameMaxLength);
         builder.Property(r => r.ManagedSecretKeysJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
         builder.Property(r => r.SecretVersionsJson).HasMaxLength(AppRun.SecretVersionsJsonMaxLength);
+        builder.Property(r => r.SecretGroupIdsJson).HasMaxLength(App.SecretGroupIdsJsonMaxLength).HasDefaultValue(App.EmptyList);
         builder.Property(r => r.WarningsJson).HasMaxLength(AppRun.WarningsJsonMaxLength);
         builder.Property(r => r.ObjectsJson).HasMaxLength(AppRun.ObjectsJsonMaxLength);
 
@@ -106,5 +115,29 @@ public sealed class AppRunLogConfiguration : IEntityTypeConfiguration<AppRunLog>
             .OnDelete(DeleteBehavior.Cascade);
         // Ordered replay and afterSeq paging (and the FK index).
         builder.HasIndex(l => new { l.WorkspaceId, l.RunId, l.SeqFrom }).IsUnique();
+    }
+}
+
+public sealed class AppSecretGroupConfiguration : IEntityTypeConfiguration<AppSecretGroup>
+{
+    public const string TableName = "app_secret_groups";
+
+    public void Configure(EntityTypeBuilder<AppSecretGroup> builder)
+    {
+        builder.ToTable(TableName);
+        builder.HasKey(l => l.Id);
+        builder.Property(l => l.Id).ValueGeneratedNever();
+
+        // A group attached to an application cannot be deleted: SecretGroupService answers 409 SECRET_GROUP_IN_USE. The
+        // database cascades only for workspace deletion (Postgres checks NO ACTION before the link's own cascade).
+        builder.HasOne<SecretGroup>().WithMany()
+            .HasForeignKey(l => new { l.WorkspaceId, l.GroupId })
+            .HasPrincipalKey(g => new { g.WorkspaceId, g.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // A group once per application; also the application's links (FK).
+        builder.HasIndex(l => new { l.WorkspaceId, l.AppId, l.GroupId }).IsUnique();
+        // "Applications using this group" and the group FK.
+        builder.HasIndex(l => new { l.WorkspaceId, l.GroupId });
     }
 }

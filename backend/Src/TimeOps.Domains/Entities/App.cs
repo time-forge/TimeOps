@@ -18,8 +18,10 @@ public enum AppSourceType
 /// What a run deploys, copied onto the run when it starts (the worker runs the copy). YAML and values are
 /// <c>ISecretProtector</c> ciphertext (they may hold secrets); the run copies them as is.
 /// </summary>
+/// <param name="SecretGroupIdsJson">Ordered JSON list of the secret groups secrets resolve from; <c>[]</c> = the workspace's default group.</param>
 public sealed record AppSnapshot(AppSourceType SourceType, string? RepoUrl, string? Chart, string? Version, string? ValuesCiphertext,
-    string? YamlCiphertext, string? ManagedSecretName = null, string ManagedSecretKeysJson = App.EmptyList);
+    string? YamlCiphertext, string? ManagedSecretName = null, string ManagedSecretKeysJson = App.EmptyList,
+    string SecretGroupIdsJson = App.EmptyList);
 
 /// <summary>
 /// An application (Argo CD's term; C# <c>App</c> to avoid clashing with the <c>TimeOps.Application</c> namespace): a
@@ -53,6 +55,14 @@ public sealed class App : AggregateRoot
     /// <summary>Most workspace secret names one application may reference (source + managed Secret).</summary>
     public const int MaxSecretNames = 100;
 
+    /// <summary>Most secret groups one application attaches.</summary>
+    public const int MaxSecretGroups = 20;
+
+    /// <summary>JSON list of <see cref="MaxSecretGroups"/> group ids.</summary>
+    public const int SecretGroupIdsJsonMaxLength = 1000;
+
+    private readonly List<AppSecretGroup> _secretGroups = [];
+
     public App(Guid workspaceId, Guid clusterId, string name, string @namespace, AppSourceType sourceType, string? repoUrl,
         string? chart, string? version, string? yamlCiphertext, string? valuesCiphertext, bool adoptExisting, bool overwriteSecrets,
         int timeoutSeconds, string createdBy, DateTime now)
@@ -67,7 +77,9 @@ public sealed class App : AggregateRoot
         ApplySettings(sourceType, repoUrl, chart, version, yamlCiphertext, valuesCiphertext, adoptExisting, overwriteSecrets, timeoutSeconds);
         InventoryJson = EmptyInventory;
         SecretRefsJson = EmptyList;
+        RenderedSecretRefsJson = EmptyList;
         ManagedSecretKeysJson = EmptyList;
+        _secretGroups.Add(new AppSecretGroup(workspaceId, Id, workspaceId, 0));   // the default group's id is the workspace id
     }
 
     private App()
@@ -117,6 +129,12 @@ public sealed class App : AggregateRoot
     /// <summary>JSON list of the secret names the source references (placeholders and managed Secret keys); names are not secret.</summary>
     public string SecretRefsJson { get; private set; } = EmptyList;
 
+    /// <summary>
+    /// JSON list of the secret names only the rendered manifests reference (a chart's own values or templates), as found by
+    /// the last successful apply: unknown when the application is saved, since the chart is rendered only by a run.
+    /// </summary>
+    public string RenderedSecretRefsJson { get; private set; } = EmptyList;
+
     /// <summary>Name of the Secret TimeOps renders from <see cref="ManagedSecretKeysJson"/>; null = none.</summary>
     public string? ManagedSecretName { get; private set; }
 
@@ -125,9 +143,38 @@ public sealed class App : AggregateRoot
 
     public DateTime? LastAppliedAt { get; private set; }
 
-    public AppSnapshot Snapshot() => new(SourceType, RepoUrl, Chart, Version, ValuesCiphertext, YamlCiphertext, ManagedSecretName, ManagedSecretKeysJson);
+    /// <summary>The attached secret groups by position (link rows).</summary>
+    public IReadOnlyList<AppSecretGroup> SecretGroups => _secretGroups;
 
-    public IReadOnlyList<string> SecretRefs() => ReadNames(SecretRefsJson);
+    /// <summary>The attached secret groups in resolution order (the last one wins for a name).</summary>
+    public IReadOnlyList<Guid> SecretGroupIds() => [.. _secretGroups.OrderBy(g => g.Position).Select(g => g.GroupId)];
+
+    /// <summary>Replaces the attached groups: 1 to <see cref="MaxSecretGroups"/>, no duplicates, in resolution order.</summary>
+    public void SetSecretGroups(IReadOnlyList<Guid> groupIds)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(groupIds.Count, nameof(groupIds));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(groupIds.Count, MaxSecretGroups, nameof(groupIds));
+        if (groupIds.Distinct().Count() != groupIds.Count) throw new ArgumentException("Secret groups must not repeat.", nameof(groupIds));
+        if (SecretGroupIds().SequenceEqual(groupIds)) return;
+        _secretGroups.Clear();
+        for (var i = 0; i < groupIds.Count; i++) _secretGroups.Add(new AppSecretGroup(WorkspaceId, Id, groupIds[i], i));
+    }
+
+    public AppSnapshot Snapshot() => new(SourceType, RepoUrl, Chart, Version, ValuesCiphertext, YamlCiphertext, ManagedSecretName, ManagedSecretKeysJson,
+        WriteIds(SecretGroupIds()));
+
+    /// <summary>A snapshot's group ids; <c>[]</c> (runs from before secret groups) = the default group.</summary>
+    public static IReadOnlyList<Guid> ReadSecretGroupIds(string? json, Guid workspaceId)
+    {
+        var ids = string.IsNullOrEmpty(json) ? [] : System.Text.Json.JsonSerializer.Deserialize<List<Guid>>(json) ?? [];
+        return ids.Count == 0 ? [workspaceId] : ids;
+    }
+
+    private static string WriteIds(IReadOnlyList<Guid> ids) => System.Text.Json.JsonSerializer.Serialize(ids);
+
+    /// <summary>Every secret name the application uses: the source's and the ones its last successful apply found in the render.</summary>
+    public IReadOnlyList<string> SecretRefs() =>
+        [.. ReadNames(SecretRefsJson).Union(ReadNames(RenderedSecretRefsJson), StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
     public IReadOnlyList<string> ManagedSecretKeys() => ReadNames(ManagedSecretKeysJson);
 
@@ -172,6 +219,9 @@ public sealed class App : AggregateRoot
     }
 
     public void StartedRun(Guid runId) => LastRunId = runId;
+
+    /// <summary>A successful apply found these names in the rendered manifests (and not in the source).</summary>
+    public void RecordRenderedSecretRefs(IReadOnlyList<string> names) => RenderedSecretRefsJson = WriteNames(names);
 
     /// <summary>A successful apply wrote <paramref name="revision"/>; the inventory is what the application now owns.</summary>
     public void RecordApply(int revision, string inventoryJson, int inventoryCount, DateTime now)
@@ -239,4 +289,32 @@ public sealed class App : AggregateRoot
         ArgumentOutOfRangeException.ThrowIfGreaterThan(result.Length, max, name);
         return result;
     }
+}
+
+/// <summary>An application's attached secret group and its position (0 = first; the last position wins for a name).</summary>
+public sealed class AppSecretGroup
+{
+    internal AppSecretGroup(Guid workspaceId, Guid appId, Guid groupId, int position)
+    {
+        Id = Guid.CreateVersion7();
+        WorkspaceId = workspaceId;
+        AppId = appId;
+        GroupId = groupId;
+        Position = position;
+    }
+
+    private AppSecretGroup()
+    {
+    }
+
+    /// <summary>Row id (a new row per change: links are replaced as a whole).</summary>
+    public Guid Id { get; private set; }
+
+    public Guid WorkspaceId { get; private set; }
+
+    public Guid AppId { get; private set; }
+
+    public Guid GroupId { get; private set; }
+
+    public int Position { get; private set; }
 }

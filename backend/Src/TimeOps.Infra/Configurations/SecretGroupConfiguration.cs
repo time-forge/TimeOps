@@ -1,0 +1,61 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using TimeOps.Domains.Entities;
+
+namespace TimeOps.Infra.Configurations;
+
+public sealed class SecretGroupConfiguration : IEntityTypeConfiguration<SecretGroup>
+{
+    public const string TableName = "secret_groups";
+
+    public void Configure(EntityTypeBuilder<SecretGroup> builder)
+    {
+        builder.ToTable(TableName);
+        builder.HasKey(g => g.Id);
+        builder.Property(g => g.Id).ValueGeneratedNever();
+        builder.HasAlternateKey(g => new { g.WorkspaceId, g.Id });
+        builder.Ignore(g => g.IsDefault);
+
+        builder.Property(g => g.Name).HasMaxLength(SecretGroup.NameMaxLength);
+        builder.Property(g => g.Description).HasMaxLength(SecretGroup.DescriptionMaxLength);
+        builder.Property(g => g.Provider).HasSnakeCaseConversion();
+
+        builder.HasOne<Workspace>().WithMany().HasForeignKey(g => g.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
+
+        // Scopes belong to the group, always loaded with it.
+        builder.HasMany(g => g.Scopes).WithOne()
+            .HasForeignKey(s => new { s.WorkspaceId, s.GroupId })
+            .HasPrincipalKey(g => new { g.WorkspaceId, g.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(g => g.Scopes).UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
+
+        // One group per name in a workspace; also the list order.
+        builder.HasIndex(g => new { g.WorkspaceId, g.Name }).IsUnique();
+    }
+}
+
+public sealed class SecretGroupScopeConfiguration : IEntityTypeConfiguration<SecretGroupScope>
+{
+    public const string TableName = "secret_group_scopes";
+
+    public void Configure(EntityTypeBuilder<SecretGroupScope> builder)
+    {
+        builder.ToTable(TableName);
+        builder.HasKey(s => s.Id);
+        builder.Property(s => s.Id).ValueGeneratedNever();
+        builder.Property(s => s.NamespacePattern).HasMaxLength(SecretGroupScope.NamespacePatternMaxLength);
+
+        // ClusterService refuses to delete a cluster a scope names (CLUSTER_USED_BY_SECRET_GROUP): removing the scope
+        // would turn a restricted group into one usable anywhere. The database cascades only so that deleting a
+        // workspace (which removes its groups too) works on Postgres, where NO ACTION is checked before the scopes'
+        // own cascade from the group has run.
+        builder.HasOne<Cluster>().WithMany()
+            .HasForeignKey(s => new { s.WorkspaceId, s.ClusterId })
+            .HasPrincipalKey(c => new { c.WorkspaceId, c.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // The group's scopes (FK) and "is this cluster named by a scope" (cluster FK).
+        builder.HasIndex(s => new { s.WorkspaceId, s.GroupId });
+        builder.HasIndex(s => new { s.WorkspaceId, s.ClusterId });
+    }
+}

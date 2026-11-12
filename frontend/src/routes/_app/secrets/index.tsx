@@ -6,11 +6,19 @@ import { toast } from "sonner"
 import type { WorkspaceSecret } from "@/@types/models"
 import { CreateSecretDialog } from "@/components/secrets/create-secret-dialog"
 import { EditSecretDialog } from "@/components/secrets/edit-secret-dialog"
+import { SecretGroupsSheet } from "@/components/secrets/secret-groups-sheet"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { IconButton } from "@/components/shared/icon-button"
 import { DataListCard, ListPage } from "@/components/shared/data-list"
 import { ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   Table,
   TableBody,
@@ -20,6 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useDeleteSecret, useGetSecretList } from "@/hooks/api/use-secret"
+import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
 import { STICKY_HEADER } from "@/lib/data-list"
@@ -31,10 +40,13 @@ export const Route = createFileRoute("/_app/secrets/")({
 })
 
 const SKELETON_ROWS = 3
-const COLUMNS = 6
+const COLUMNS = 7
+/** Group filter value: every group. */
+const ALL_GROUPS = "all"
 
 /**
- * Workspace secrets (docs/api/secrets.md). The list is small and not paged: one row per name, values never shown.
+ * Workspace secrets (docs/api/secrets.md). The list is small and not paged: one row per secret (a name may exist in
+ * several groups), values never shown. Filter by group; "Groups" manages them.
  */
 function SecretsPage() {
   const workspaceId = useWorkspaceId()
@@ -43,7 +55,16 @@ function SecretsPage() {
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<WorkspaceSecret | null>(null)
   const [deleting, setDeleting] = useState<WorkspaceSecret | null>(null)
-  const secrets = data ?? []
+  const [managingGroups, setManagingGroups] = useState(false)
+  const [groupFilter, setGroupFilter] = useState(ALL_GROUPS)
+  const { data: groups } = useGetSecretGroupList(workspaceId)
+  const groupItems = [
+    { value: ALL_GROUPS, label: "All groups" },
+    ...(groups ?? []).map((g) => ({ value: g.id, label: g.name })),
+  ]
+  const secrets = (data ?? []).filter(
+    (s) => groupFilter === ALL_GROUPS || s.groupId === groupFilter
+  )
 
   return (
     <ListPage>
@@ -61,10 +82,31 @@ function SecretsPage() {
             are never shown again.
           </p>
         </div>
-        <Button onClick={() => setCreating(true)}>
-          <Plus data-icon="inline-start" />
-          New secret
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            items={groupItems}
+            value={groupFilter}
+            onValueChange={(v) => v && setGroupFilter(v)}
+          >
+            <SelectTrigger className="w-44" aria-label="Group">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {groupItems.map((g) => (
+                <SelectItem key={g.value} value={g.value}>
+                  {g.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button variant="outline" onClick={() => setManagingGroups(true)}>
+            Groups
+          </Button>
+          <Button onClick={() => setCreating(true)}>
+            <Plus data-icon="inline-start" />
+            New secret
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -81,6 +123,7 @@ function SecretsPage() {
           <TableHeader className={STICKY_HEADER}>
             <TableRow className="bg-muted/50 text-[11px] hover:bg-muted/50">
               <TableHead className="px-4">Name</TableHead>
+              <TableHead className="px-4">Group</TableHead>
               <TableHead className="px-4">Description</TableHead>
               <TableHead className="px-4">Version</TableHead>
               <TableHead className="px-4">Updated</TableHead>
@@ -106,7 +149,9 @@ function SecretsPage() {
                     <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-muted">
                       <KeyRound className="size-5" />
                     </div>
-                    <p className="text-sm font-semibold text-foreground">No secrets yet</p>
+                    <p className="text-sm font-semibold text-foreground">
+                      {groupFilter === ALL_GROUPS ? "No secrets yet" : "No secrets in this group"}
+                    </p>
                     <p className="text-xs">
                       Add a password or key, then reference it from an application's values or its
                       Secret manifests.
@@ -123,6 +168,9 @@ function SecretsPage() {
                   <TableRow key={secret.id}>
                     <TableCell className="px-4 py-3 font-mono font-semibold">
                       {secret.name}
+                    </TableCell>
+                    <TableCell className="px-4 font-mono text-muted-foreground">
+                      {secret.groupName}
                     </TableCell>
                     <TableCell className="max-w-64 truncate px-4 text-muted-foreground">
                       {secret.description ?? "—"}
@@ -182,7 +230,17 @@ function SecretsPage() {
         </Table>
       </DataListCard>
 
-      <CreateSecretDialog open={creating} onOpenChange={setCreating} workspaceId={workspaceId} />
+      <CreateSecretDialog
+        open={creating}
+        onOpenChange={setCreating}
+        workspaceId={workspaceId}
+        groupId={groupFilter === ALL_GROUPS ? undefined : groupFilter}
+      />
+      <SecretGroupsSheet
+        open={managingGroups}
+        onOpenChange={setManagingGroups}
+        workspaceId={workspaceId}
+      />
       <EditSecretDialog
         secret={editing}
         onOpenChange={(open) => !open && setEditing(null)}

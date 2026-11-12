@@ -365,8 +365,9 @@ generated-secret preservation). Clusters can also be **imported from a kubeconfi
 workloads, network, config and storage; YAML edit, delete (single and bulk, uid-checked), scale, restart,
 pod logs; Secret detail with audited reveal and edit; pod shell (exec, fixed bottom panel, audited); polling. With it, server clusters
 switched to a **direct connection** (k3s kubeconfig read over SSH once, stored encrypted; the SSH tunnel is kept for
-later). Next: watch (realtime), port-forward, CRDs, permissions per role, an SSH tunnel for clusters whose
-API port is closed, charts from Git, releases. **Workspace secrets** are built (2026-11-11,
+later). Application delivery gaps compared with Argo CD, and their order: `docs/application-delivery.md`.
+Next: watch (realtime), port-forward, CRDs, permissions per role, an SSH tunnel for clusters whose
+API port is closed, charts from Git, releases. **Secret groups** are built (2026-11-12, `docs/superpowers/specs/2026-11-12-secret-groups-design.md`): secrets in groups, applications attach groups in order (last wins), scopes per group. **Workspace secrets** are built (2026-11-11,
 `docs/superpowers/specs/2026-11-11-workspace-secrets-design.md`): `${{ secrets.NAME }}` in values / Secret
 `stringData`, a managed Secret, store values replace cluster values, checksum rollout, leak warnings, masking, "save
 and apply" per cluster in sequence. Next for secrets: an external store (Key Vault via External Secrets Operator). The bullets above are the original sketch; where they differ (no `helm upgrade --install`,
