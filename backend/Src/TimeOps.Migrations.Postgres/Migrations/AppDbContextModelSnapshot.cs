@@ -2001,7 +2001,7 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .WithMany()
                         .HasForeignKey("WorkspaceId", "ClusterId")
                         .HasPrincipalKey("WorkspaceId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_applications_cluster_workspace_id_cluster_id");
                 });
@@ -2070,7 +2070,7 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .WithMany()
                         .HasForeignKey("WorkspaceId", "ServerId")
                         .HasPrincipalKey("WorkspaceId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_cluster_nodes_servers_workspace_id_server_id");
                 });
@@ -2179,7 +2179,7 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .WithMany()
                         .HasForeignKey("WorkspaceId", "CredentialId")
                         .HasPrincipalKey("WorkspaceId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_servers_credentials_workspace_id_credential_id");
                 });

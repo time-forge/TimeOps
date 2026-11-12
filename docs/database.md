@@ -29,6 +29,10 @@ roles** (ASP.NET Core Identity).
   (`/api/v1/workspaces/{workspaceId}/...`). Installation-level tables (`users`, `data_protection_keys`) have none.
 - **Cross-workspace references are impossible in the database**: a child references its parent with a composite
   foreign key `(workspace_id, parent_id)` → parent alternate key `(workspace_id, id)`.
+- **Every foreign key inside a workspace cascades**; "cannot delete while in use" rules (a server in a cluster, a
+  cluster with applications, a credential a server uses) are checked by the services. Deleting a workspace runs its
+  cascades one after the other, and Postgres checks a `RESTRICT` / `NO ACTION` key as soon as a parent row goes, before
+  the child's own cascade from the workspace has run: such a key makes the workspace delete fail.
 
 ## ERD
 
@@ -43,7 +47,7 @@ erDiagram
     servers ||--o{ server_metric_samples : "metrics history"
     clusters ||--o{ cluster_nodes : has
     workspaces ||--o{ applications : owns
-    clusters ||--o{ applications : "runs (restrict delete)"
+    clusters ||--o{ applications : "runs (delete refused by the service)"
     workspaces ||--o{ application_runs : owns
     applications |o--o{ application_runs : "run history (no FK)"
     application_runs ||--o{ application_run_logs : "log chunks"
@@ -432,8 +436,8 @@ UI later). **For now, deleting a server also deletes its credential when no othe
 | `last_used_at` | datetime | yes | Updated on a successful connection |
 | audit columns | | | |
 
-Planned: rotation audit, key rotation for the workspace key. Deleting one still used by a server is refused
-(`ON DELETE RESTRICT`).
+Planned: rotation audit, key rotation for the workspace key. A credential is deleted only by the server service, once no
+server uses it (the FK from `servers` cascades only so that deleting a workspace works on Postgres).
 
 ### `servers`
 
@@ -445,7 +449,7 @@ Planned: rotation audit, key rotation for the workspace key. Deleting one still 
 | `host` | string(255) | no | IP or DNS name |
 | `port` | int | no | Default 22 |
 | `username` | string(100) | no | SSH user |
-| `credential_id` | uuid | no | Composite FK → `credentials`, `ON DELETE RESTRICT` |
+| `credential_id` | uuid | no | Composite FK → `credentials`, cascade in the database only (workspace delete on Postgres); the service deletes a credential only when no server uses it |
 | `host_key_algorithm` | string(50) | no | Pinned host key, e.g. `ssh-ed25519` |
 | `host_key_fingerprint` | string(100) | no | `SHA256:…`; any other key is refused until the user trusts it (edit) |
 | `host_key_trusted_at` | datetime | no | When the user confirmed the current key |
@@ -492,7 +496,7 @@ kubeconfig is stored encrypted and the API is reached directly).
 | `last_checked_at` | datetime | yes | |
 | audit columns | | | `created_by/at`, `updated_by/at` |
 
-Cannot be deleted while applications exist (409 `CLUSTER_HAS_APPLICATIONS`; FK from `applications` is restrict).
+Cannot be deleted while applications exist (409 `CLUSTER_HAS_APPLICATIONS`, checked by the service; the FK from `applications` cascades only so that deleting a workspace works on Postgres).
 
 **Planned** (provisioned clusters, roadmap 5.7): `distribution` (`k3s | k8s`), pinned `version`, a third `source`
 value for clusters TimeOps provisions, `datastore`, `spec_json` (32000), richer statuses
@@ -507,7 +511,7 @@ Which server is in which cluster, with which role.
 | `id` | uuid | no | PK |
 | `workspace_id` | uuid | no | |
 | `cluster_id` | uuid | no | Composite FK → `clusters`, cascade delete |
-| `server_id` | uuid | no | Composite FK → `servers`, `ON DELETE RESTRICT` (the server delete answers 409 first); unique per workspace |
+| `server_id` | uuid | no | Composite FK → `servers`, cascade in the database only (workspace delete on Postgres); a server in a cluster cannot be deleted (409 `SERVER_IN_CLUSTER`, checked by the service); unique per workspace |
 | `role` | string(20) | no | `server` \| `agent` (v1: one `server` node) |
 
 Planned: `status` (`pending | joined | failed | removing`), `joined_at`.
@@ -520,7 +524,7 @@ An application (Argo CD's term; C# `App`): a Helm chart or plain YAML installed 
 |---|---|---|---|
 | `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
 | `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
-| `cluster_id` | uuid | no | Composite FK → `clusters`, restrict |
+| `cluster_id` | uuid | no | Composite FK → `clusters`, cascade in the database only (workspace delete on Postgres); the cluster delete answers 409 `CLUSTER_HAS_APPLICATIONS` first |
 | `name` | string(53) | no | DNS-1123 label (Helm release name); unique per `(cluster, namespace)`; never changes |
 | `namespace` | string(63) | no | DNS label; never changes |
 | `source_type` | string(20) | no | `helm_repo` \| `oci` \| `yaml` |

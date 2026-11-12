@@ -24,6 +24,10 @@ Every model and query must work on **both** providers: the CLI runs SQLite, the 
   `DateTime` rule; never queried or sorted).
 - Child → parent references inside a workspace use a composite FK `(workspace_id, parent_id)` → parent alternate key
   `(workspace_id, id)`, so cross-workspace references are impossible in the database.
+- **Foreign keys inside a workspace are `Cascade`**, never `Restrict` / `NoAction`: Postgres checks those as soon as
+  the parent row is deleted, before the child's own cascade from the workspace, so deleting a workspace fails. "Cannot
+  delete while in use" is a service check returning a 409 (`SERVER_IN_CLUSTER`, `CLUSTER_HAS_APPLICATIONS`).
+  `WorkspaceDeleteTests` deletes a workspace holding every kind of row; extend it when adding a table.
 - On startup, after migrations, create the `Default` workspace (slug `default`) when none exists; idempotent.
 - Secrets: only through `ISecretProtector` (scope = workspace id + purpose); store ciphertext only; never return
   secrets.

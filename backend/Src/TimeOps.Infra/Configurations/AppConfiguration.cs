@@ -30,11 +30,12 @@ public sealed class AppConfiguration : IEntityTypeConfiguration<App>
         builder.Property(a => a.ManagedSecretKeysJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(a => a.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
-        // A cluster with applications cannot be deleted (the service answers 409 first).
+        // A cluster with applications cannot be deleted: the service answers 409 (CLUSTER_HAS_APPLICATIONS). The key cascades
+        // only so that deleting a workspace works on Postgres whatever order it runs the workspace's cascades in.
         builder.HasOne<Cluster>().WithMany()
             .HasForeignKey(a => new { a.WorkspaceId, a.ClusterId })
             .HasPrincipalKey(c => new { c.WorkspaceId, c.Id })
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
 
         // Attached secret groups, always loaded with the application (resolution order); replaced as a whole.
         builder.HasMany(a => a.SecretGroups).WithOne()

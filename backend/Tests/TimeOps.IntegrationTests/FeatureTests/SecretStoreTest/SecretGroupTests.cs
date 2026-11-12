@@ -334,9 +334,8 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
     public async Task DeleteWorkspace_WithGroupsScopesSecretsAndAttachedApp_RemovesEverything()
     {
         var keep = await TestWorkspace.CreateAsync(api); // never the last workspace
-        // An imported cluster: a server-based one hits the servers → cluster_nodes RESTRICT on Postgres, unrelated to groups.
         var ws = await TestWorkspace.CreateAsync(api);
-        var clusterId = (await ClusterRequests.ImportAsync(ws)).Id;
+        var clusterId = (await ClusterRequests.CreateAsync(ws)).Id;
         var prd = await GroupAsync(ws, "prd", new SecretGroupScopeRequest(clusterId, "*"));
         await SecretAsync(ws, prd.Id, "prd-value");
         await AppTests.CreateAsync(ws, Chart(clusterId, Ns(), [prd.Id]));

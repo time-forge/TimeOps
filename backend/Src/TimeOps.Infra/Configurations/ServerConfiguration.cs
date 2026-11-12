@@ -27,11 +27,12 @@ public sealed class ServerConfiguration : IEntityTypeConfiguration<Server>
         builder.Property(s => s.LatestMetrics).HasJsonConversion(ServerMetrics.JsonMaxLength).HasColumnName("latest_metrics_json");
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(s => s.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
-        // Same-workspace credential only; a credential in use cannot be deleted.
+        // Same-workspace credential only. A credential is deleted only by the service, once no server uses it
+        // (IsCredentialInUseAsync); the key cascades only so that deleting a workspace works on Postgres.
         builder.HasOne<Credential>().WithMany()
             .HasForeignKey(s => new { s.WorkspaceId, s.CredentialId })
             .HasPrincipalKey(c => new { c.WorkspaceId, c.Id })
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasIndex(s => new { s.WorkspaceId, s.Name }).IsUnique();
         builder.HasIndex(s => new { s.WorkspaceId, s.CredentialId });

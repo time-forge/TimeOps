@@ -48,11 +48,12 @@ public sealed class ClusterNodeConfiguration : IEntityTypeConfiguration<ClusterN
         builder.Property(n => n.Id).ValueGeneratedNever();
         builder.Property(n => n.Role).HasSnakeCaseConversion();
 
-        // A server cannot be deleted while it is a node (the service answers 409 first).
+        // A server cannot be deleted while it is a node: the service answers 409 (SERVER_IN_CLUSTER). The key cascades only
+        // so that deleting a workspace works on Postgres (a RESTRICT key is checked before the node's own cascade).
         builder.HasOne<Server>().WithMany()
             .HasForeignKey(n => new { n.WorkspaceId, n.ServerId })
             .HasPrincipalKey(s => new { s.WorkspaceId, s.Id })
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
 
         // A server is in at most one cluster; "is this server a node?" (server delete, run locks); server FK.
         builder.HasIndex(n => new { n.WorkspaceId, n.ServerId }).IsUnique();

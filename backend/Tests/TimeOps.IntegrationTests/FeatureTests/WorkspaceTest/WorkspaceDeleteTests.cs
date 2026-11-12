@@ -1,0 +1,53 @@
+using System.Net;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TimeOps.Contracts.Apps;
+using TimeOps.Domains.Entities;
+using TimeOps.IntegrationTests.FeatureTests.AppTest;
+using TimeOps.IntegrationTests.FeatureTests.ClusterTest;
+using TimeOps.IntegrationTests.FeatureTests.ServerTest;
+using TimeOps.IntegrationTests.Infrastructure;
+using TimeOps.IntegrationTests.Infrastructure.Fakes;
+using Xunit;
+using App = TimeOps.Domains.Entities.App;
+using AppSourceType = TimeOps.Contracts.Apps.AppSourceType;
+
+namespace TimeOps.IntegrationTests.FeatureTests.WorkspaceTest;
+
+/// <summary>
+/// Deleting a workspace removes everything in it, on both providers. Postgres runs the workspace's cascades one after the
+/// other and checks a RESTRICT key at once, so a child deleted later (a cluster node, a server, an application) must not
+/// block a parent deleted earlier: inside a workspace every key cascades and the "cannot delete" rules are the services'.
+/// </summary>
+public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<ClusterApiFactory>
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static CreateAppRequest Chart(Guid clusterId, string name) =>
+        new(clusterId, name, "apps", AppSourceType.HelmRepo, "https://charts.example.com", "web", "1.0.0", null, null, false, false, null);
+
+    [Fact]
+    public async Task Delete_WithCredentialServerClusterAndApplications_RemovesEverything()
+    {
+        var keep = await TestWorkspace.CreateAsync(api); // never the last workspace
+        var ws = await TestWorkspace.CreateAsync(api);
+        // A server using a saved credential, a k3s cluster on it, an imported cluster, an application on each.
+        var server = await ServerRequests.CreateAsync(ws,
+            ServerRequests.Create(ServerRequests.NewHost(FakeSshConnector.K3sPrefix), credentialName: "deploy-login"));
+        var fromServer = await ApiAssert.Success<TimeOps.Contracts.Clusters.ClusterResponse>(
+            await ClusterRequests.PostFromServerAsync(ws, server.Id));
+        var imported = await ClusterRequests.ImportAsync(ws);
+        await AppTests.CreateAsync(ws, Chart(fromServer.Id, "on-server"));
+        await AppTests.CreateAsync(ws, Chart(imported.Id, "on-import"));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await keep.Client.DeleteAsync($"/api/v1/workspaces/{ws.Id}", Ct)).StatusCode);
+
+        using var scope = api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TimeOps.Infra.Contexts.AppDbContext>();
+        Assert.False(await db.Set<Credential>().AnyAsync(c => c.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<Server>().AnyAsync(s => s.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<Cluster>().AnyAsync(c => c.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<ClusterNode>().AnyAsync(n => n.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<App>().AnyAsync(a => a.WorkspaceId == ws.Id, Ct));
+    }
+}
