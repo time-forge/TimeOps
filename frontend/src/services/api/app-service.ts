@@ -3,6 +3,7 @@ import type {
   App,
   AppListQuery,
   AppPage,
+  AppResourceTree,
   AppRun,
   AppRunDetail,
   AppRunListQuery,
@@ -34,6 +35,11 @@ export const appService = {
   update: (workspaceId: string, appId: string, request: UpdateAppRequest) =>
     api
       .put<ApiResponse<App>>(`${appsUrl(workspaceId)}/${appId}`, request)
+      .then((res) => unwrapApiResponse(res.data)),
+  /** The application's objects read live, with their children and health (nothing stored). */
+  getResources: (workspaceId: string, appId: string) =>
+    api
+      .get<ApiResponse<AppResourceTree>>(`${appsUrl(workspaceId)}/${appId}/resources`)
       .then((res) => unwrapApiResponse(res.data)),
   /** `forget`: remove it from TimeOps without touching the cluster. */
   remove: async (workspaceId: string, appId: string, forget: boolean): Promise<void> => {

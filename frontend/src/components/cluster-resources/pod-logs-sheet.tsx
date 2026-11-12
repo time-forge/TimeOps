@@ -44,7 +44,10 @@ export function PodLogsSheet({
 }) {
   return (
     <Sheet open={pod !== null} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full gap-0 sm:max-w-4xl">
+      <SheetContent
+        side="right"
+        className="w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-4xl"
+      >
         {pod && <LogsBody clusterId={clusterId} pod={pod} />}
       </SheetContent>
     </Sheet>

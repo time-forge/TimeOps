@@ -42,22 +42,39 @@ The chart's documentation usually says which one it uses (`helm repo add …` = 
 1. **Plan** renders the chart and asks the cluster what would change, without changing anything. The run lists every
    object as `create`, `update`, `unchanged`, `prune` (it will be removed) or `conflict` (it exists and belongs to
    something else).
-2. **Apply** does it: Render → Plan → Apply → Wait for health → Prune. The run page shows each step and a live log.
+2. **Apply** does it, after you confirm (Plan never asks: it changes nothing): Render → Plan → Apply → Wait for
+   health → Prune. The run page shows each step and a live log.
    The run fails if the objects are not healthy within the health timeout.
 
 Only one application run per cluster can be active: starting another one while it runs is refused ("cluster is
 busy"); start it again when the first one has finished. The same holds while the cluster's servers are being
 provisioned.
 
+## The application page
+
+- **Status** (three columns): **App health** (the worst health of the application's objects, read live: Healthy,
+  Progressing, Degraded, Missing…), **Sync status** (Synced to revision N, or OutOfSync when the source, values,
+  groups or secrets changed and are not applied yet) and **Last sync** (the last apply run).
+- **Topology** shows the objects as a graph: the application, its objects (Deployment, Service, ConfigMap…) and what
+  the cluster created from them (ReplicaSets, Pods, EndpointSlices). **Tree view** shows the same as a list. The filter
+  next to the name dims what does not match; **-** / **+** on a card hides or shows its children.
+- In the graph: scroll to move, **Ctrl** (or **Cmd**) + scroll or a trackpad pinch to zoom, drag a card to move it.
+  **ELK Layout** arranges every card again (and undoes your moves); the **%** button fits the whole graph on screen.
+- **Click a card** for its details: health and why, ready / restarts / images, labels, events, and the actions of the
+  cluster pages: **View manifest**, **Logs** and **Shell** (pods), **Restart** and **Scale** (workloads), **Delete**.
+  The ⋮ menu of a card has the same actions.
+- The page refreshes every 5 seconds; **Refresh** reloads now or turns **Live** off.
+
 ## Go back to an earlier version
 
-Set the previous **Version** (and values) again, **Save**, then **Plan** and **Apply**. Each run's page shows the
-version and values it deployed, so you can copy them from an earlier run. (A one-click "run again" is planned.)
+**History and rollback** lists every run. **Rollback** on an earlier successful apply deploys that run's source,
+version, values and secret groups again (secrets take their current values). The application's saved source does not
+change, so the next **Apply** deploys it again: to stay on the earlier version, set it in **Details** and **Save**.
 
 ## Change an application
 
-Edit the source or the values on the application's page and **Save**. Saving deploys nothing: run **Plan** to see the
-difference, then **Apply**.
+Open **Details**, edit the source or the values and **Save**. Saving deploys nothing: the status shows **OutOfSync**;
+run **Plan** to see the difference, then **Apply**.
 
 Changes made by hand in the cluster (scaling, editing YAML on the cluster pages) are kept until the next apply, which
 restores every field the chart sets. TimeOps warns about this on the cluster pages of objects an application owns.

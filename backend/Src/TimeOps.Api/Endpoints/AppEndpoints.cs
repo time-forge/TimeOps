@@ -12,6 +12,7 @@ public sealed class AppEndpoints : IEndpoint
     public const string Tag = "Applications";
     public const string Root = "/";
     public const string ById = "/{appId:guid}";
+    public const string Resources = ById + "/resources";
     private const string WorkspaceGroup = WorkspaceEndpoints.Group + WorkspaceEndpoints.ById;
     private const string UnknownUser = "unknown";
 
@@ -22,6 +23,7 @@ public sealed class AppEndpoints : IEndpoint
         public const string Create = "CreateApplication";
         public const string Update = "UpdateApplication";
         public const string Delete = "DeleteApplication";
+        public const string GetResources = "GetApplicationResources";
     }
 
     public void Map(RouteGroupBuilder group)
@@ -67,5 +69,14 @@ public sealed class AppEndpoints : IEndpoint
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
+
+        // The live tree (inventory + children, health per object); read on every call, polled by the page.
+        apps.MapGet(Resources, async (Guid workspaceId, Guid appId, HttpContext http, IAppResourceService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.GetTreeAsync(workspaceId, appId, ct)))
+            .WithName(Operations.GetResources)
+            .Produces<ApiResponse<AppResourceTreeResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
     }
 }

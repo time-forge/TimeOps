@@ -125,9 +125,14 @@ public sealed class AppService(
         var refs = app.SecretRefs();
         var groupIds = app.SecretGroupIds();
         var current = (await resolution.ResolveAsync(app.WorkspaceId, groupIds, refs, ct)).AppliedAll();
-        var changed = AppSecretReferences.Changed(refs, await apps.FindLastSuccessfulApplyAsync(app.WorkspaceId, app.Id, ct), current);
+        var last = await apps.FindLastSuccessfulApplyAsync(app.WorkspaceId, app.Id, ct);
+        var changed = AppSecretReferences.Changed(refs, last, current);
         var groupNames = (await secretGroups.ListByIdsAsync(app.WorkspaceId, groupIds, ct)).ToDictionary(g => g.Id, g => g.Name);
-        return app.ToResponse(clusterName, secrets.Reveal(app.WorkspaceId, app.YamlCiphertext, app.ValuesCiphertext), changed, groupNames);
+        var source = secrets.Reveal(app.WorkspaceId, app.YamlCiphertext, app.ValuesCiphertext);
+        // Only while something is deployed: after an uninstall the last apply describes objects that are gone.
+        var sourceChanged = last is not null && app.InventoryCount > 0
+                            && AppSourceChanges.Changed(app, last, source, secrets.Reveal(app.WorkspaceId, last.YamlCiphertext, last.ValuesCiphertext));
+        return app.ToResponse(clusterName, source, changed, groupNames, sourceChanged);
     }
 
     /// <summary>The groups exist in the workspace and their scopes allow the target (cluster + namespace).</summary>

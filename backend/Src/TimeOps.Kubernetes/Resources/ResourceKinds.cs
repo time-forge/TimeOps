@@ -48,6 +48,7 @@ public static class ResourceKinds
     public const string ConfigMaps = "configmaps";
     public const string Secrets = "secrets";
     public const string Pvcs = "pvcs";
+    public const string ReplicaSets = "replicasets";
 
     private const string Core = "v1";
     private const string Apps = "apps/v1";
@@ -63,6 +64,8 @@ public static class ResourceKinds
     public static readonly ResourceKind Pod = new(Pods, Core, "Pod", "pods", true, EditDelete | ResourceActions.Logs);
     public static readonly ResourceKind StatefulSet = new(StatefulSets, Apps, "StatefulSet", "statefulsets", true,
         EditDelete | ResourceActions.Restart | ResourceActions.Scale);
+    /// <summary>Read only: shown as a child of a Deployment (application tree); the Deployment is what users change.</summary>
+    public static readonly ResourceKind ReplicaSet = new(ReplicaSets, Apps, "ReplicaSet", "replicasets", true, ResourceActions.None);
     public static readonly ResourceKind DaemonSet = new(DaemonSets, Apps, "DaemonSet", "daemonsets", true, EditDelete | ResourceActions.Restart);
     public static readonly ResourceKind Job = new(Jobs, Batch, "Job", "jobs", true, EditDelete);
     public static readonly ResourceKind Service = new(Services, Core, "Service", "services", true, EditDelete);
@@ -76,11 +79,15 @@ public static class ResourceKinds
     public static readonly ResourceKind Pvc = new(Pvcs, Core, "PersistentVolumeClaim", "persistentvolumeclaims", true, EditDelete);
 
     public static IReadOnlyList<ResourceKind> All { get; } =
-        [Node, Namespace, Event, Deployment, Pod, StatefulSet, DaemonSet, Job, Service, Ingress, ConfigMap, Secret, Pvc];
+        [Node, Namespace, Event, Deployment, Pod, StatefulSet, DaemonSet, Job, Service, Ingress, ConfigMap, Secret, Pvc, ReplicaSet];
 
     private static readonly Dictionary<string, ResourceKind> BySlug = All.ToDictionary(k => k.Slug, StringComparer.Ordinal);
 
     public static ResourceKind? Find(string slug) => BySlug.GetValueOrDefault(slug);
+
+    /// <summary>The catalog kind of an object (its page), or null when the cluster pages do not show that kind.</summary>
+    public static ResourceKind? Find(string apiVersion, string kind) =>
+        All.FirstOrDefault(k => k.ApiVersion == apiVersion && k.Kind == kind);
 
     /// <summary>The collection path, all namespaces when <paramref name="ns"/> is null (or the kind is cluster-scoped).</summary>
     public static string CollectionPath(ResourceKind kind, string? ns) => Connection.KubeRest.ObjectPath(kind.Ref, ns, null);

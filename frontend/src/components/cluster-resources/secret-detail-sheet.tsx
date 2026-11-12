@@ -48,7 +48,11 @@ export function SecretDetailSheet({
 }) {
   return (
     <Sheet open={target !== null} onOpenChange={onOpenChange}>
-      <SheetContent side="right" showCloseButton={false} className="w-full gap-0 sm:max-w-2xl">
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        className="w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-2xl"
+      >
         {/* Mounted only while open: revealed values and edits never outlive the sheet. */}
         {target && (
           <SecretDetailBody

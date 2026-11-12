@@ -20,6 +20,7 @@ English only, no i18n. Patterns follow the sibling project `/Users/dev/project-r
 | Forms | react-hook-form + zod (`@hookform/resolvers`), laid out with shadcn `Field` (`FieldSet disabled` while pending, `FieldError` per input; Api `details` mapped onto fields), submit button with `Spinner` |
 | Client state | zustand (`src/store/`) |
 | Logs | xterm.js (ANSI output from provisioning/build runs) |
+| Graphs | `@xyflow/react` (React Flow) + `elkjs` (layered layout, loaded with `import()` on first use: ~450 KB gzip) for the application graph |
 
 Not Radix: never add `radix-ui` or `@radix-ui/*` as a dependency or import them. (`cmdk`, used by the shadcn
 Command component, pulls `@radix-ui/react-dialog` transitively; that is accepted.) Add shadcn components with
@@ -65,6 +66,8 @@ src/
 
 ## API types and calls
 
+- `ResourceKind` = the cluster pages with a list; `CatalogKind` = every slug of the Api's catalog (adds kinds shown
+  only as an object, e.g. `replicasets` from an application's tree). Detail, YAML and object actions take `CatalogKind`.
 - Types come from the Api's OpenAPI document: `pnpm gen:api` (Api running) writes `src/@types/api.gen.ts` with
   **openapi-typescript** (types only). Never hand-write a type that the Api already describes.
 - Services unwrap the `{ success, traceId, data }` envelope with `unwrapApiResponse`; errors are read with

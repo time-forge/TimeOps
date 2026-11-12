@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/applications/{appId}/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetApplicationResources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/applications/{appId}/runs": {
         parameters: {
             query?: never;
@@ -1012,6 +1028,11 @@ export interface components {
             traceId: string;
             error: components["schemas"]["ApiError"];
         };
+        ApiResponseOfAppResourceTreeResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["AppResourceTreeResponse"];
+        };
         ApiResponseOfAppResponse: {
             success: boolean;
             traceId: string;
@@ -1247,11 +1268,40 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["WorkspaceSshKeyResponse"];
         };
+        /** @enum {unknown} */
+        AppHealth: "healthy" | "suspended" | "progressing" | "unknown" | "missing" | "degraded";
         ApplySecretRequest: {
             appIds: string[];
         };
         /** @enum {unknown} */
         AppObjectAction: "create" | "update" | "unchanged" | "conflict" | "prune" | "kept" | "delete";
+        AppResourceNodeResponse: {
+            uid: null | string;
+            apiVersion: string;
+            kind: string;
+            namespace: null | string;
+            name: string;
+            parentUids: string[];
+            managed: boolean;
+            resourceKind: null | string;
+            health: components["schemas"]["AppHealth"];
+            healthMessage: null | string;
+            /** Format: date-time */
+            createdAt: null | string;
+            ready: null | string;
+            status: null | string;
+            /** Format: int32 */
+            restarts: null | number;
+            revision: null | string;
+            images: string[];
+            serviceType: null | string;
+            ports: string[];
+        };
+        AppResourceTreeResponse: {
+            health: components["schemas"]["AppHealth"];
+            nodes: components["schemas"]["AppResourceNodeResponse"][];
+            truncated: boolean;
+        };
         AppResponse: {
             /** Format: uuid */
             id: string;
@@ -1288,6 +1338,7 @@ export interface components {
             managedSecretKeys: string[];
             secretsChanged: boolean;
             secretGroups: components["schemas"]["AppSecretGroupResponse"][];
+            sourceChanged: boolean;
         };
         AppRunDetailResponse: {
             run: components["schemas"]["AppRunResponse"];
@@ -2523,6 +2574,56 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetApplicationResources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfAppResourceTreeResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

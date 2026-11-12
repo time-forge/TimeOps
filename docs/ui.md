@@ -97,7 +97,7 @@ Settings
 | `/clusters/$clusterId/$resource` | Pages in the navigation not built yet (port forwards, provisioning): "Coming later" |
 | `/applications` | Applications (standard list: search, cluster filter, sort, paging) |
 | `/applications/new` | New application (`?clusterId=` preselects the cluster) |
-| `/applications/$appId` | Application: source form (**Secret groups**: ordered list with position, move up / down, detach, "Attach a group…", "wins on conflicts" on the last; values / YAML in CodeMirror with "Insert secret" listing only the secrets the attached groups resolve, managed Secret section), "secrets changed — apply" banner, Plan / Apply / Uninstall / Forget, run history |
+| `/applications/$appId` | Application (KubeLens `ApplicationDetailView` port, see "Application page"): breadcrumb with a resource filter and the Topology / Tree switch, action pills, status columns, live graph or tree; **Details** sheet = source form (**Secret groups**: ordered list with position, move up / down, detach, "Attach a group…", "wins on conflicts" on the last; values / YAML in CodeMirror with "Insert secret" listing only the secrets the attached groups resolve, managed Secret section), Plan / Apply / Uninstall / Forget, History and rollback |
 | `/application-runs/$runId` | Application run: steps, objects table (create / update / unchanged / conflict / prune / kept / delete), secret versions used (with their group), leak warnings, live log |
 | `/secrets` | Workspace secrets: list (name, **group**, description, version, updated, used by, "N need apply"), a group filter ("All groups" + each), **Groups** (Sheet: each group with default badge, secret count, "Usable in" scopes, attached applications; New group / Edit = name (fixed after creation), description, scopes as cluster ("Any cluster" or one) + namespace pattern rows; delete disabled with the reason while default, non-empty or attached), New secret (group select preset to the filter, else `default`; name preview "will be saved as `DB_PASSWORD`", masked value), Edit (new value + description; the applications using it with checkboxes, default **Save and apply**, "Only save", then each application's run or skip reason; database-password note), delete with type-to-confirm (disabled while in use). Not paged: the whole list |
 | `/runs` | All runs (provision, build, deploy) |
@@ -165,6 +165,29 @@ terminal; permissions come later.
 - **Deviations from the reference:** ConfigMaps and Secrets are a table, not the reference's card grid; no Port forward row
   buttons yet; the shell is a fixed panel, not the reference's dock tab; logs open in a **Sheet** (container, lines, previous, timestamps, wrap, filter, download, Live polling)
   instead of the streaming bottom dock; Nodes, Namespaces and Events are read-only.
+
+## Application page
+
+Port of the KubeLens mock's `ApplicationDetailView` (Argo CD's application view); components in
+`components/apps/detail/`, API `GET .../applications/{id}/resources` (spec
+`docs/superpowers/specs/2026-11-12-application-resource-tree-design.md`).
+
+- **Breadcrumb bar:** Applications / name, a filter that dims non-matching nodes, **Topology | Tree view**, the cluster
+  and namespace (instead of the reference's project).
+- **Action pills:** Details (sheet: source, destination, secret groups, managed Secret, sync options, then the source
+  form), **Plan** (the reference's Diff: a dry-run run; amber with a dot while changes are pending), **Apply** (Sync;
+  filled while pending or never applied), History and rollback (dialog: runs, Rollback on earlier successful applies =
+  apply with `fromRunId`), Uninstall, Forget / Delete, Refresh ▾ (refresh now, Live on / off).
+- **Status columns:** App health (tree health), Sync status ("Synced to revision N" / OutOfSync from `sourceChanged`
+  and `secretsChanged` / Not deployed; no Git, so no commit, author or comment), Last sync (newest apply run, ⋮ opens it).
+- **Graph:** React Flow + ELK (layered, left to right; ELK loads on first use), cards as the reference (kind icon and
+  short label, name, health, age, `rev:N`, pod status, ready), dashed smoothstep edges, toolbar ELK Layout / zoom /
+  zoom % = fit, dot background in theme tokens. The layout runs again only when the graph's shape changes (not on
+  every 5 s poll). Scroll pans; Ctrl/Cmd + scroll and pinch zoom (Ctrl + wheel is handled by the page: React Flow
+  scales it like a pinch, 10x on macOS). Card click = node sheet (Secrets open the Secret sheet); ⋮ = Details + the kind's actions.
+- **Deviations:** sync icon only on the application's card (TimeOps knows sync per application, not per object yet);
+  no "Sync Resource" per node (selective sync comes later); the reference's "Sync status" pill is the status column;
+  the collapse tag works (hides children); ReplicaSet opens read-only.
 
 ## List pages (Servers, Runs, cluster resources)
 

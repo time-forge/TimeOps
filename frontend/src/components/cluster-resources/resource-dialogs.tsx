@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { toast } from "sonner"
 
-import type { ResourceKind, ResourceMeta } from "@/@types/models"
+import type { CatalogKind, ResourceMeta } from "@/@types/models"
 import { ManagedWarning } from "@/components/cluster-resources/managed-warning"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
@@ -42,7 +42,7 @@ export function DeleteResourceDialog({
   onDeleted,
 }: {
   clusterId: string
-  kind: ResourceKind
+  kind: CatalogKind
   target: ResourceMeta | null
   onOpenChange: (open: boolean) => void
   /** Called after a successful delete (e.g. to close a detail sheet). */
@@ -118,7 +118,7 @@ export function BulkDeleteResourcesDialog({
   onDone,
 }: {
   clusterId: string
-  kind: ResourceKind
+  kind: CatalogKind
   /** Plural, lower case, as the page names them ("pods", "volume claims"). */
   noun: string
   /** Empty = closed. */
@@ -192,7 +192,7 @@ export function RestartWorkloadDialog({
   onOpenChange,
 }: {
   clusterId: string
-  kind: ResourceKind
+  kind: CatalogKind
   target: ResourceMeta | null
   onOpenChange: (open: boolean) => void
 }) {
@@ -241,7 +241,7 @@ export function ScaleWorkloadDialog({
   onOpenChange,
 }: {
   clusterId: string
-  kind: ResourceKind
+  kind: CatalogKind
   target: ResourceMeta | null
   replicas: number
   onOpenChange: (open: boolean) => void
@@ -271,7 +271,7 @@ function ScaleBody({
   onClose,
 }: {
   clusterId: string
-  kind: ResourceKind
+  kind: CatalogKind
   target: ResourceMeta
   replicas: number
   onClose: () => void

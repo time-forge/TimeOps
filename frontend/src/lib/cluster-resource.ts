@@ -1,9 +1,9 @@
-import type { ResourceKind } from "@/@types/models"
+import type { CatalogKind } from "@/@types/models"
 import type { Tone } from "@/components/shared/status"
 
 /** What the UI offers per kind; mirrors the Api's catalog (`ResourceKinds`), which enforces it. */
 export const KIND_INFO: Record<
-  ResourceKind,
+  CatalogKind,
   {
     /** Kubernetes kind, e.g. "Deployment". */
     kind: string
@@ -128,6 +128,16 @@ export const KIND_INFO: Record<
     namespaced: true,
     edit: true,
     delete: true,
+    restart: false,
+    scale: false,
+    logs: false,
+  },
+  // Read only, no list page: opened from an application's tree (its Deployment is what users change).
+  replicasets: {
+    kind: "ReplicaSet",
+    namespaced: true,
+    edit: false,
+    delete: false,
     restart: false,
     scale: false,
     logs: false,

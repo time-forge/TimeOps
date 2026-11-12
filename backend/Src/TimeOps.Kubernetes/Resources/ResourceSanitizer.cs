@@ -36,7 +36,17 @@ public static class ResourceSanitizer
     /// Keep a Secret's <c>data</c> as stored (base64), for the YAML editor only (an audited reveal). <c>stringData</c>,
     /// managed fields and last-applied are still removed.
     /// </param>
-    public static SanitizedObject Sanitize(ResourceKind kind, JsonObject obj, bool revealSecretData = false)
+    public static SanitizedObject Sanitize(ResourceKind kind, JsonObject obj, bool revealSecretData = false) =>
+        Sanitize(obj, kind == ResourceKinds.Secret, revealSecretData);
+
+    /// <summary>
+    /// <see cref="Sanitize(ResourceKind, JsonObject, bool)"/> for an object of any kind (an application's tree): a core
+    /// Secret is recognised by the <paramref name="apiVersion"/> and <paramref name="kind"/> it was read as.
+    /// </summary>
+    public static SanitizedObject Sanitize(string apiVersion, string kind, JsonObject obj) =>
+        Sanitize(obj, apiVersion == KnownKinds.CoreVersion && kind == KnownKinds.Secret, revealSecretData: false);
+
+    private static SanitizedObject Sanitize(JsonObject obj, bool secret, bool revealSecretData)
     {
         var body = (JsonObject)obj.DeepClone();
         if (body[Manifest.MetadataField] is JsonObject metadata)
@@ -48,7 +58,7 @@ public static class ResourceSanitizer
                 if (annotations.Count == 0) metadata.Remove(Manifest.AnnotationsField);
             }
         }
-        if (kind != ResourceKinds.Secret) return new SanitizedObject(body, null);
+        if (!secret) return new SanitizedObject(body, null);
         if (revealSecretData)
         {
             body.Remove(StringDataField);

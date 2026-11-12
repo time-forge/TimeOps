@@ -92,14 +92,24 @@ Spec: `docs/superpowers/specs/2026-11-11-cluster-resources-design.md`; API: `doc
   details (key names and sizes only, Helm release Secrets included). Secret values leave only through
   `ClusterSecretService` (`SecretData`: decoded, merge patch with `resourceVersion`) and the Secret's YAML (base64
   `data`, `revealSecretData`); every such read is audited **before** returning (`secret.reveal`), every change after it
-  (`secret.update`, key names only), responses `Cache-Control: no-store`. Node, Namespace and Event are read-only
-  (`CLUSTER_RESOURCE_READ_ONLY`). A replace puts back the live object's last-applied annotation.
+  (`secret.update`, key names only), responses `Cache-Control: no-store`. Node, Namespace, Event and ReplicaSet are
+  read-only (`CLUSTER_RESOURCE_READ_ONLY`; ReplicaSet has no list page, it opens from an application's tree). A replace puts back the live object's last-applied annotation.
 - Pod logs are passed through only: never logged or stored, capped (`tailLines` ≤ 5000, `limitBytes` 1 MiB).
 - Pod shell (`Exec/`): the command is the constant `PodShell.Command`, never built from input; pod, container and
   namespace only travel in the URL. Input/output pass through (never logged or stored); opening is audited
   (`pod.exec`). Tests fake `IPodShellOpener` (integration) and use a loopback WebSocket pair (engine), since the exec
   WebSocket bypasses the stub `HttpClient` handlers.
 - Objects labelled `timeops.io/app` carry their application id; the UI warns before edit, scale, restart and delete.
+
+## Application tree
+
+Spec: `docs/superpowers/specs/2026-11-12-application-resource-tree-design.md`.
+
+- `Tree/ResourceTreeBuilder` reads an application's inventory live (GET per item) and its children, listed per
+  namespace of the managed objects (only the child kinds whose owner kinds are present, capped by `ChildListCap`) and
+  matched by `ownerReferences` uid. Read only, nothing cached or stored; nodes carry `ResourceSanitizer` output.
+- `Tree/TreeHealthChecks` is the tree's health; it reuses `HealthChecks` but never changes it (that is what an apply
+  waits for). Application health = worst **managed** node; children (pods) show their own health only.
 
 ## Tests
 

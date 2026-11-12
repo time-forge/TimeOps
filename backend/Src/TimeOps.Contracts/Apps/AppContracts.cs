@@ -55,6 +55,10 @@ public sealed record UpdateAppRequest(
 /// <param name="SecretRefs">Workspace secret names the source and the managed Secret reference, plus the ones only the last successful apply found in the rendered manifests (a chart's own values or templates).</param>
 /// <param name="SecretsChanged">A referenced name resolves to another secret or version (or the references changed) since the last successful apply.</param>
 /// <param name="SecretGroups">Attached secret groups in resolution order.</param>
+/// <param name="SourceChanged">
+/// The application was applied and its source, version, values, managed Secret or secret groups changed since the last
+/// successful apply (an apply would deploy something else). Changes made in the cluster are not detected.
+/// </param>
 public sealed record AppResponse(
     Guid Id,
     Guid ClusterId,
@@ -81,7 +85,8 @@ public sealed record AppResponse(
     string? ManagedSecretName,
     IReadOnlyList<string> ManagedSecretKeys,
     bool SecretsChanged,
-    IReadOnlyList<AppSecretGroupResponse> SecretGroups);
+    IReadOnlyList<AppSecretGroupResponse> SecretGroups,
+    bool SourceChanged);
 
 /// <summary>An attached secret group, in resolution order (the last one holding a name wins).</summary>
 public sealed record AppSecretGroupResponse(Guid Id, string Name);

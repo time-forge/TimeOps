@@ -15,6 +15,11 @@ export const APP_QUERY_KEYS = {
   UseGetAppList: (workspaceId?: string, query?: AppListQuery) =>
     query ? ["UseGetAppList", workspaceId, query] : ["UseGetAppList", workspaceId],
   UseGetAppById: (workspaceId?: string, appId?: string) => ["UseGetAppById", workspaceId, appId],
+  UseGetAppResources: (workspaceId?: string, appId?: string) => [
+    "UseGetAppResources",
+    workspaceId,
+    appId,
+  ],
   UseGetAppRunList: (workspaceId?: string, query?: AppRunListQuery) =>
     query ? ["UseGetAppRunList", workspaceId, query] : ["UseGetAppRunList", workspaceId],
   UseGetAppRunById: (workspaceId?: string, runId?: string) => [
@@ -42,12 +47,26 @@ export const useGetAppById = (workspaceId?: string, appId?: string) =>
     retry: false,
   })
 
+/** Poll interval of the live tree (like the cluster pages; paused by the Live toggle). */
+const RESOURCES_POLL_MS = 5000
+
+/** The application's live tree; polls while `live` (cluster errors show in the page, never retried in a loop). */
+export const useGetAppResources = (workspaceId?: string, appId?: string, live = true) =>
+  useQuery({
+    queryKey: APP_QUERY_KEYS.UseGetAppResources(workspaceId, appId),
+    queryFn: () => appService.getResources(workspaceId!, appId!),
+    enabled: Boolean(workspaceId && appId),
+    refetchInterval: live ? RESOURCES_POLL_MS : false,
+    retry: false,
+  })
+
 const useInvalidateApps = () => {
   const queryClient = useQueryClient()
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["UseGetAppList"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetAppById"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetAppResources"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetClusterById"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetClusterList"] }),
       // "Attached to" of the groups and "used by" of the secrets follow the application's groups and references.

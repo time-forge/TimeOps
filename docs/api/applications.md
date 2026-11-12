@@ -13,6 +13,7 @@ Enums are snake_case strings. Runs (plan / apply / uninstall): see "Runs" below.
 | GET | `/api/v1/workspaces/{ws}/applications/{id}` | `AppResponse` | 404 `APP_NOT_FOUND` |
 | POST | `/api/v1/workspaces/{ws}/applications` | `CreateAppRequest` → `AppResponse` | 400 `VALIDATION_FAILED` / `APP_SECRET_UNKNOWN` (a referenced secret is in none of the attached groups; the message suggests the closest name of those groups) / `APP_SECRET_GROUP_UNKNOWN` / `APP_SECRET_GROUP_NOT_ALLOWED` (a group's scopes exclude the cluster + namespace), 404 `CLUSTER_NOT_FOUND`, 409 `APP_NAME_TAKEN` (same name in the cluster namespace) |
 | PUT | `/api/v1/workspaces/{ws}/applications/{id}` | `UpdateAppRequest` → `AppResponse`. Changes apply on the next run (a queued run uses its own snapshot) | 400 `VALIDATION_FAILED` / `APP_SECRET_UNKNOWN` / `APP_SECRET_GROUP_UNKNOWN` / `APP_SECRET_GROUP_NOT_ALLOWED`, 404 `APP_NOT_FOUND` |
+| GET | `/api/v1/workspaces/{ws}/applications/{id}/resources` | `AppResourceTreeResponse`: the application's objects read live (its inventory) with their children (Deployment → ReplicaSet → Pod; StatefulSet / DaemonSet / Job → Pod; CronJob → Job → Pod; Service → EndpointSlice) and the health of each; nothing stored, polled by the page. Nothing deployed → `health: missing`, no nodes, no cluster call. Spec: `docs/superpowers/specs/2026-11-12-application-resource-tree-design.md` | 404 `APP_NOT_FOUND` / `CLUSTER_NOT_FOUND`, 403 `CLUSTER_RESOURCE_FORBIDDEN`, 502 `CLUSTER_UNREACHABLE` / `CLUSTER_KUBECONFIG_UNREADABLE` |
 | DELETE | `/api/v1/workspaces/{ws}/applications/{id}?forget=` | 204. Allowed when nothing is deployed (never applied, or uninstalled). With objects in the cluster only with `forget=true`: removes it from TimeOps **without touching the cluster** (the UI confirms). Run history stays | 404 `APP_NOT_FOUND`, 409 `APP_NOT_UNINSTALLED` / `APP_RUN_ACTIVE` (a run is queued or running: wait or cancel it) |
 
 ## Bodies
@@ -61,12 +62,29 @@ Enums are snake_case strings. Runs (plan / apply / uninstall): see "Runs" below.
   `managedSecretName` /
   `managedSecretKeys`: the managed Secret; `secretsChanged`: a referenced name now resolves to another secret or
   version (new value, or groups attached / removed / reordered) or the references changed, since the last successful
-  apply. `secretGroups: [{ id, name }]`: attached groups in resolution order.
+  apply. `secretGroups: [{ id, name }]`: attached groups in resolution order. `sourceChanged`: something is deployed (not after an uninstall), and the source
+  (type, repository, chart, version, YAML, values: compared decrypted), the managed Secret or the secret groups (order
+  included) differ from the last successful apply; changes made in the cluster are not detected (Plan finds them).
   `sourceUnreadable`: the stored YAML / values do not decrypt (the encryption keys of the installation changed); both are
   then null. The application stays usable: paste the source again (PUT), or uninstall / delete it. A run of such a
   source fails with a message saying so.
   `revision` increments on each successful apply; `inventoryCount` = objects TimeOps owns in the cluster.
 - `AppSummaryResponse`: the list row (no values or YAML).
+- `AppResourceTreeResponse { health, nodes, truncated }` (`GET .../resources`):
+  - `health` (`AppHealth`, best to worst): `healthy`, `suspended` (paused Deployment, suspended CronJob), `progressing`,
+    `unknown` (the cluster no longer serves the kind), `missing` (in the inventory, not in the cluster; for the
+    application: nothing deployed), `degraded` (crash loop, image pull failure, failed Job, progress deadline exceeded).
+    The application's health is the worst of its **managed** nodes; children show their own.
+  - `truncated`: a namespace had more than 2000 objects of a child kind; some children may be missing.
+  - `AppResourceNodeResponse { uid, apiVersion, kind, namespace, name, parentUids, managed, resourceKind, health,
+    healthMessage, createdAt, ready, status, restarts, revision, images, serviceType, ports }`:
+    - `uid` null for a missing node or an unknown kind; `parentUids` empty for the application's own objects; `managed`
+      true for those (inventory), false for children (ReplicaSet, Pod, Job, EndpointSlice).
+    - `resourceKind`: the cluster page slug (`deployments`, `pods`, `replicasets`, …) used to open the object's sheet;
+      null when the cluster pages do not show that kind (EndpointSlice, CronJob, custom kinds).
+    - Display fields, null / empty when not relevant: `ready` (Pod containers, workload replicas: `1/1`), `status` (Pod,
+      like `kubectl get pods`), `restarts` (Pod), `revision` (Deployment, ReplicaSet), `images` (Pod and workloads),
+      `serviceType` and `ports` (Service: `80/TCP`, `80:30080/TCP`). No Secret or ConfigMap data, no env values.
 
 ## Runs
 

@@ -49,10 +49,15 @@ public sealed class StubKubernetesApi : DelegatingHandler
             {"kind":"APIResourceList","groupVersion":"apps/v1","resources":[
               {"name":"deployments","kind":"Deployment","namespaced":true},
               {"name":"statefulsets","kind":"StatefulSet","namespaced":true},
-              {"name":"daemonsets","kind":"DaemonSet","namespaced":true}]}
+              {"name":"daemonsets","kind":"DaemonSet","namespaced":true},
+              {"name":"replicasets","kind":"ReplicaSet","namespaced":true}]}
             """);
         On("GET", "/apis/batch/v1", HttpStatusCode.OK, """
-            {"kind":"APIResourceList","groupVersion":"batch/v1","resources":[{"name":"jobs","kind":"Job","namespaced":true}]}
+            {"kind":"APIResourceList","groupVersion":"batch/v1","resources":[{"name":"jobs","kind":"Job","namespaced":true},
+              {"name":"cronjobs","kind":"CronJob","namespaced":true}]}
+            """);
+        On("GET", "/apis/discovery.k8s.io/v1", HttpStatusCode.OK, """
+            {"kind":"APIResourceList","groupVersion":"discovery.k8s.io/v1","resources":[{"name":"endpointslices","kind":"EndpointSlice","namespaced":true}]}
             """);
         On("GET", "/apis/apiextensions.k8s.io/v1", HttpStatusCode.OK, """
             {"kind":"APIResourceList","groupVersion":"apiextensions.k8s.io/v1","resources":[
@@ -126,7 +131,7 @@ public sealed class StubKubernetesApi : DelegatingHandler
     private static readonly HashSet<string> Collections = new(StringComparer.Ordinal)
     {
         "nodes", "namespaces", "events", "deployments", "pods", "statefulsets", "daemonsets", "jobs", "services", "ingresses",
-        "configmaps", "secrets", "persistentvolumeclaims",
+        "configmaps", "secrets", "persistentvolumeclaims", "replicasets", "cronjobs", "endpointslices",
     };
 
     private const string NamespacesSegment = "/namespaces/";

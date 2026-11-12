@@ -4,6 +4,7 @@ import type {
   PodLogQuery,
   ReplaceResourceRequest,
   ResourceDetail,
+  CatalogKind,
   ResourceKind,
   ResourceList,
   ResourceYaml,
@@ -16,7 +17,7 @@ import { unwrapApiResponse } from "@/lib/api-response"
 const resourcesUrl = (workspaceId: string, clusterId: string) =>
   `/v1/workspaces/${workspaceId}/clusters/${clusterId}/resources`
 
-const objectUrl = (workspaceId: string, clusterId: string, kind: ResourceKind, name: string) =>
+const objectUrl = (workspaceId: string, clusterId: string, kind: CatalogKind, name: string) =>
   `${resourcesUrl(workspaceId, clusterId)}/${kind}/${encodeURIComponent(name)}`
 
 /** `namespace` is required for namespaced kinds and ignored for cluster-scoped ones (nodes, namespaces). */
@@ -39,7 +40,7 @@ export const clusterResourceService = {
   getDetail: (
     workspaceId: string,
     clusterId: string,
-    kind: ResourceKind,
+    kind: CatalogKind,
     name: string,
     namespace?: string | null
   ) =>
@@ -73,7 +74,7 @@ export const clusterResourceService = {
   getYaml: (
     workspaceId: string,
     clusterId: string,
-    kind: ResourceKind,
+    kind: CatalogKind,
     name: string,
     namespace?: string | null
   ) =>
@@ -85,7 +86,7 @@ export const clusterResourceService = {
   replace: (
     workspaceId: string,
     clusterId: string,
-    kind: ResourceKind,
+    kind: CatalogKind,
     name: string,
     namespace: string | null | undefined,
     request: ReplaceResourceRequest
@@ -99,7 +100,7 @@ export const clusterResourceService = {
   remove: async (
     workspaceId: string,
     clusterId: string,
-    kind: ResourceKind,
+    kind: CatalogKind,
     name: string,
     namespace?: string | null,
     uid?: string
@@ -111,7 +112,7 @@ export const clusterResourceService = {
   restart: async (
     workspaceId: string,
     clusterId: string,
-    kind: ResourceKind,
+    kind: CatalogKind,
     name: string,
     namespace: string
   ): Promise<void> => {
@@ -122,7 +123,7 @@ export const clusterResourceService = {
   scale: async (
     workspaceId: string,
     clusterId: string,
-    kind: ResourceKind,
+    kind: CatalogKind,
     name: string,
     namespace: string,
     replicas: number

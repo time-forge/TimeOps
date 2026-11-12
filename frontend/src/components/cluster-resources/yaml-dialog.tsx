@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Lock } from "lucide-react"
 import { toast } from "sonner"
 
-import type { ResourceKind } from "@/@types/models"
+import type { CatalogKind } from "@/@types/models"
 import { ManagedWarning } from "@/components/cluster-resources/managed-warning"
 import { YamlEditor } from "@/components/runs/yaml-editor"
 import { QueryState } from "@/components/shared/query-state"
@@ -36,7 +36,7 @@ export function YamlDialog({
   onOpenChange,
 }: {
   clusterId: string
-  kind: ResourceKind
+  kind: CatalogKind
   target: Target | null
   onOpenChange: (open: boolean) => void
 }) {
@@ -64,7 +64,7 @@ function YamlBody({
   onClose,
 }: {
   clusterId: string
-  kind: ResourceKind
+  kind: CatalogKind
   target: Target
   onClose: () => void
 }) {

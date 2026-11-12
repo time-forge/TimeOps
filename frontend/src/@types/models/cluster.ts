@@ -16,6 +16,9 @@ export type AppSummary = Schemas["AppSummaryResponse"]
 export type AppPage = Schemas["PagedResponseOfAppSummaryResponse"]
 export type AppListQuery = NonNullable<operations["GetApplications"]["parameters"]["query"]>
 export type AppSourceType = Schemas["AppSourceType"]
+export type AppHealth = Schemas["AppHealth"]
+export type AppResourceTree = Schemas["AppResourceTreeResponse"]
+export type AppResourceNode = Schemas["AppResourceNodeResponse"]
 export type CreateAppRequest = Schemas["CreateAppRequest"]
 export type UpdateAppRequest = Schemas["UpdateAppRequest"]
 

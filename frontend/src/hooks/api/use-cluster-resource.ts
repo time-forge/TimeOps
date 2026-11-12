@@ -1,6 +1,13 @@
+import { useCallback } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import type { PodLogQuery, ResourceKind, UpdateSecretDataRequest } from "@/@types/models"
+import type {
+  PodLogQuery,
+  PodSummary,
+  CatalogKind,
+  ResourceKind,
+  UpdateSecretDataRequest,
+} from "@/@types/models"
 import { getErrorCode, getErrorMessage } from "@/lib/api-response"
 import { mapSettledLimited } from "@/lib/async"
 import { clusterResourceService } from "@/services/api/cluster-resource-service"
@@ -14,20 +21,20 @@ export const CLUSTER_RESOURCE_QUERY_KEYS = {
   UseGetResourceList: (
     workspaceId?: string,
     clusterId?: string,
-    kind?: ResourceKind,
+    kind?: CatalogKind,
     namespace?: string
   ) => ["UseGetResourceList", workspaceId, clusterId, kind, namespace ?? null],
   UseGetResourceYaml: (
     workspaceId?: string,
     clusterId?: string,
-    kind?: ResourceKind,
+    kind?: CatalogKind,
     name?: string,
     namespace?: string | null
   ) => ["UseGetResourceYaml", workspaceId, clusterId, kind, name, namespace ?? null],
   UseGetResourceDetail: (
     workspaceId?: string,
     clusterId?: string,
-    kind?: ResourceKind,
+    kind?: CatalogKind,
     name?: string,
     namespace?: string | null
   ) => ["UseGetResourceDetail", workspaceId, clusterId, kind, name, namespace ?? null],
@@ -77,7 +84,7 @@ export const useGetResourceList = <K extends ResourceKind>(
 export const useGetResourceYaml = (
   workspaceId: string | undefined,
   clusterId: string,
-  kind: ResourceKind,
+  kind: CatalogKind,
   name: string | undefined,
   namespace?: string | null
 ) =>
@@ -122,15 +129,54 @@ export const useGetPodLogs = (
     gcTime: 0,
   })
 
+/** Thrown by {@link useFetchPod} when the pod is not in its namespace's list. */
+export class PodNotFoundError extends Error {}
+
+/**
+ * Reads one pod's summary (its containers, for logs and the shell) from its namespace's list, on demand (an
+ * application's graph knows the pod's name, not its containers).
+ */
+export const useFetchPod = (workspaceId: string | undefined, clusterId: string) => {
+  const queryClient = useQueryClient()
+  return useCallback(
+    async (namespace: string | null, name: string, uid: string | null): Promise<PodSummary> => {
+      const ns = namespace ?? undefined
+      const list = await queryClient.fetchQuery({
+        queryKey: CLUSTER_RESOURCE_QUERY_KEYS.UseGetResourceList(
+          workspaceId,
+          clusterId,
+          "pods",
+          ns
+        ),
+        queryFn: () => clusterResourceService.list(workspaceId!, clusterId, "pods", ns),
+        staleTime: 2_000,
+      })
+      const pod = list.items.find((p) => (uid ? p.meta.uid === uid : p.meta.name === name))
+      if (pod) return pod
+      throw new PodNotFoundError(
+        list.truncated
+          ? `Pod ${name} is not in the first ${list.items.length} pods of its namespace. Open it from the Pods page.`
+          : `Pod ${name} no longer exists.`
+      )
+    },
+    [queryClient, workspaceId, clusterId]
+  )
+}
+
 const useInvalidateResources = () => {
   const queryClient = useQueryClient()
-  return () => queryClient.invalidateQueries({ queryKey: ["UseGetResourceList"] })
+  // An application's tree shows the same objects (restart, scale, delete from its graph).
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["UseGetResourceList"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetAppResources"] }),
+    ])
 }
 
 const NOT_FOUND = "CLUSTER_RESOURCE_NOT_FOUND"
 const RECREATED = "CLUSTER_RESOURCE_RECREATED"
 
-type ObjectRef = { kind: ResourceKind; name: string; namespace?: string | null }
+type ObjectRef = { kind: CatalogKind; name: string; namespace?: string | null }
 
 export const useReplaceResource = (
   workspaceId: string | undefined,
@@ -197,7 +243,7 @@ export const useDeleteResources = (
       kind,
       items,
     }: {
-      kind: ResourceKind
+      kind: CatalogKind
       items: { name: string; namespace?: string | null; uid: string }[]
     }): Promise<BulkDeleteOutcome> => {
       const results = await mapSettledLimited(items, BULK_DELETE_CONCURRENCY, (item) =>
@@ -274,7 +320,7 @@ export const useGetNamespaceNames = (workspaceId: string | undefined, clusterId:
 export const useGetResourceDetail = (
   workspaceId: string | undefined,
   clusterId: string,
-  kind: ResourceKind,
+  kind: CatalogKind,
   name: string | undefined,
   namespace?: string | null
 ) =>

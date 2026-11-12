@@ -392,6 +392,21 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
     }
 
     [Fact]
+    public async Task ReplicaSet_YamlReadOnly_DeleteRefused()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        api.Kube.Put($"/apis/apps/v1/namespaces/{ns}/replicasets/web-586f", "apiVersion: apps/v1\nkind: ReplicaSet\nmetadata: { name: web-586f }");
+
+        var yaml = await ApiAssert.Success<ResourceYamlResponse>(await ws.Client.GetAsync(Url(ws, clusterId, $"replicasets/web-586f/yaml?namespace={ns}"), Ct));
+
+        Assert.True(yaml.ReadOnly);
+        Assert.Contains("web-586f", yaml.Yaml, StringComparison.Ordinal);
+        await ApiAssert.Error(await ws.Client.DeleteAsync(Url(ws, clusterId, $"replicasets/web-586f?namespace={ns}"), Ct), HttpStatusCode.Forbidden,
+            ClusterResourceErrors.Codes.ReadOnly);
+    }
+
+    [Fact]
     public async Task Delete_WithUid_RecreatedObject_IsConflict_AndStays()
     {
         var (ws, clusterId) = await ClusterAsync();

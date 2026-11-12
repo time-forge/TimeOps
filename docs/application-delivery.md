@@ -64,9 +64,11 @@ secret, so they roll out; Argo CD users need a chart checksum annotation or Relo
 
 ## Order (manual sync)
 
-1. **Live status, resource tree, full diff.** One foundation: a background plan (dry run) run periodically and when the
-   app page opens, recording sync status per object, plus a live read of the app's objects and their health.
-   Decision needed first: store the status (table, refreshed by a worker) or compute it on request.
+1. **Live status, resource tree, full diff.** Phase 1 (built 2026-11-12, spec
+   `docs/superpowers/specs/2026-11-12-application-resource-tree-design.md`): live tree of the application's objects and
+   their children with health per object (`GET .../resources`, computed on request), and `sourceChanged` (source or
+   groups differ from the last apply, no render). Phase 2: Refresh (render + dry run, the same render path as a run) to
+   detect drift, a masked full diff, and a status summary stored on `applications` for the list's badges and filters.
 2. **Rollback in the UI**: "Run again" on a finished run (the Api exists), and a values / version diff between two
    runs.
 3. **Credentials for private Helm repositories and OCI registries**, encrypted with `ISecretProtector` like other

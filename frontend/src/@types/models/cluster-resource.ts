@@ -46,6 +46,12 @@ export type ResourceSummaries = {
 
 export type ResourceKind = keyof ResourceSummaries
 
+/**
+ * Every slug of the Api's catalog: the list kinds plus kinds shown only as an object (detail, YAML), e.g. a ReplicaSet
+ * opened from an application's tree.
+ */
+export type CatalogKind = ResourceKind | "replicasets"
+
 /** Every summary has `meta`. */
 export type ResourceSummary = ResourceSummaries[ResourceKind]
 
