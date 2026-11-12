@@ -690,7 +690,7 @@ function TestResultPanel({
       </div>
       <p className="text-[11px] leading-relaxed opacity-90">{result.message}</p>
       {result.failure === "host_key_changed" && (
-        <div className="mt-2 space-y-1 rounded bg-background p-2 font-mono text-[10px]">
+        <div className="mt-2 space-y-1 rounded-md bg-background p-2 font-mono text-[10px]">
           <p>Pinned: {pinnedFingerprint}</p>
           <p>Presented: {result.hostKey?.fingerprint}</p>
           <p className="pt-1 font-sans">

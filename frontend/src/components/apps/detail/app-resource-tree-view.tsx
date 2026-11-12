@@ -10,6 +10,7 @@ import {
   nodeActions,
 } from "@/components/apps/detail/use-node-actions"
 import { Icon } from "@/components/shared/icons"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { APP_NODE_ID, childrenByParent, compareNodes, matchesSearch, nodeId } from "@/lib/app-tree"
 import { cn } from "@/lib/utils"
@@ -54,7 +55,7 @@ export function AppResourceTreeView({ app, nodes, search, onOpen, onAction }: Pr
   }
 
   return (
-    <div className="h-full min-h-[620px] space-y-4 overflow-y-auto rounded-2xl border bg-card p-6 text-card-foreground">
+    <div className="h-full min-h-[620px] space-y-4 overflow-y-auto rounded-xl border bg-card p-6 text-card-foreground">
       <div className="flex items-center justify-between border-b pb-3">
         <div>
           <h4 className="flex items-center gap-2 text-sm font-bold">
@@ -65,16 +66,16 @@ export function AppResourceTreeView({ app, nodes, search, onOpen, onAction }: Pr
             The application's objects in the cluster and what they own
           </p>
         </div>
-        <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 font-mono text-xs font-bold text-primary">
+        <Badge variant="outline" className="border-primary/20 bg-primary/10 font-mono text-primary">
           {nodes.length} resources
-        </span>
+        </Badge>
       </div>
 
       <div className="space-y-3 font-mono text-xs">
         <button
           type="button"
           onClick={() => onOpen(null)}
-          className="flex w-full items-center justify-between rounded-xl border border-primary/30 bg-primary/5 p-3 text-left"
+          className="flex w-full items-center justify-between rounded-lg border border-primary/30 bg-primary/5 p-3 text-left"
         >
           <div className="flex items-center gap-3">
             <AppIcon />
@@ -126,7 +127,7 @@ function Row({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-3 rounded-xl border p-2.5 transition-opacity",
+        "flex items-center justify-between gap-3 rounded-lg border p-2.5 transition-opacity",
         depth === 0 ? "bg-muted/40" : "bg-background/40",
         dimmed && "opacity-40"
       )}

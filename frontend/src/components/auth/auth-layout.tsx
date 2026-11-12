@@ -31,7 +31,7 @@ export function AuthLayout({
       </header>
 
       <main className="flex flex-1 items-center justify-center p-4">
-        <div className="relative w-full max-w-md overflow-hidden rounded-2xl border bg-card p-7 text-card-foreground shadow-2xl backdrop-blur-xl">
+        <div className="relative w-full max-w-md overflow-hidden rounded-xl border bg-card p-7 text-card-foreground shadow-2xl backdrop-blur-xl">
           <div className="pointer-events-none absolute -top-24 -left-24 size-48 rounded-full bg-primary/10 blur-3xl" />
           <div className="pointer-events-none absolute -right-24 -bottom-24 size-48 rounded-full bg-primary/10 blur-3xl" />
 

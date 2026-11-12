@@ -5,6 +5,7 @@ import { HealthIcon, SyncIcon } from "@/components/apps/detail/health-icon"
 import { AppIcon, KindIcon } from "@/components/apps/detail/kind-icon"
 import { NODE_ACTION, type NodeAction } from "@/components/apps/detail/use-node-actions"
 import { Icon } from "@/components/shared/icons"
+import { ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -17,6 +18,8 @@ import { formatAge } from "@/lib/cluster-resource"
 import { cn } from "@/lib/utils"
 
 const POD_OK = "Running"
+/** The card's chips: shadcn badges, sized down to fit the card. */
+const CHIP = "h-4 px-1.5 text-[9.5px]"
 
 /** Width and height of a card (the layout reserves this much per node). */
 export const NODE_WIDTH = 260
@@ -75,42 +78,46 @@ export function ResourceNodeCard({ data, selected }: NodeProps<ResourceCardNode>
           {resource ? <KindIcon kind={resource.kind} /> : <AppIcon />}
         </div>
 
-        <div className="min-w-0 flex-1 pr-6">
-          <div className="truncate text-xs leading-tight font-bold" title={name}>
+        {/* Name on its own line (room on the right for the ⋮ menu, which sits outside the card button), then health
+            and the chips on one line; a long message or status truncates instead of hiding the name. */}
+        <div className="min-w-0 flex-1">
+          <div className="truncate pr-6 text-xs leading-tight font-bold" title={name}>
             {name}
           </div>
           <div className="mt-1.5 flex items-center gap-1.5">
             <HealthIcon health={health} />
             {app?.synced !== undefined && app.synced !== null && <SyncIcon synced={app.synced} />}
-            {resource?.healthMessage && resource.health !== "healthy" && (
-              <span
-                className="truncate text-[9.5px] text-muted-foreground"
-                title={resource.healthMessage}
-              >
-                {resource.healthMessage}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="flex h-full shrink-0 flex-col items-end justify-end py-0.5">
-          {/* Room for the ⋮ menu, which sits outside the card button (no nested controls). */}
-          <div className="flex items-center gap-1 font-mono text-[9.5px] text-muted-foreground">
-            <span className="rounded bg-muted px-1">{formatAge(createdAt)}</span>
-            {resource?.revision && (
-              <span className="rounded bg-muted px-1 font-semibold">rev:{resource.revision}</span>
-            )}
-            {resource?.status && (
-              <span
-                className={cn(
-                  "rounded px-1 font-semibold",
-                  resource.status === POD_OK ? "bg-muted" : "bg-destructive/15 text-destructive"
-                )}
-              >
-                {resource.status.toLowerCase()}
-              </span>
-            )}
-            {resource?.ready && <span className="rounded bg-muted px-1">{resource.ready}</span>}
+            <span
+              className="min-w-0 flex-1 truncate text-[9.5px] text-muted-foreground"
+              title={resource?.healthMessage ?? undefined}
+            >
+              {resource?.health !== "healthy" && resource?.healthMessage}
+            </span>
+            <div className="flex min-w-0 shrink items-center gap-1 font-mono">
+              <ToneBadge tone="muted" className={CHIP}>
+                {formatAge(createdAt)}
+              </ToneBadge>
+              {resource?.revision && (
+                <ToneBadge tone="muted" className={cn(CHIP, "font-semibold")}>
+                  rev:{resource.revision}
+                </ToneBadge>
+              )}
+              {resource?.status && (
+                <ToneBadge
+                  tone={resource.status === POD_OK ? "muted" : "danger"}
+                  className={cn(CHIP, "min-w-0 shrink font-semibold")}
+                >
+                  <span className="truncate" title={resource.status}>
+                    {resource.status.toLowerCase()}
+                  </span>
+                </ToneBadge>
+              )}
+              {resource?.ready && (
+                <ToneBadge tone="muted" className={CHIP}>
+                  {resource.ready}
+                </ToneBadge>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -166,7 +173,7 @@ export function ResourceNodeCard({ data, selected }: NodeProps<ResourceCardNode>
             e.stopPropagation()
             data.onToggle()
           }}
-          className="nodrag nopan absolute top-1/2 -right-2.5 z-10 flex size-4 -translate-y-1/2 items-center justify-center rounded border border-muted-foreground/60 bg-muted text-[10px] leading-none font-bold text-foreground shadow-sm"
+          className="nodrag nopan absolute top-1/2 -right-2.5 z-10 flex size-4 -translate-y-1/2 items-center justify-center rounded-full border border-muted-foreground/60 bg-muted text-[10px] leading-none font-bold text-foreground shadow-sm"
         >
           {data.collapsed ? "+" : "-"}
         </button>

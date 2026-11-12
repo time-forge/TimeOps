@@ -349,7 +349,7 @@ export function ResourceListPage<K extends ResourceKind>({
                 <TableRow key={i} className="animate-pulse">
                   {Array.from({ length: columnCount }).map((__, j) => (
                     <TableCell key={j} className="px-4 py-3.5">
-                      <div className="h-4 w-20 rounded bg-muted" />
+                      <div className="h-4 w-20 rounded-md bg-muted" />
                     </TableCell>
                   ))}
                 </TableRow>

@@ -44,7 +44,7 @@ export function SecretGroupsField({
     <div className="space-y-2">
       <ol className="space-y-1.5">
         {value.map((id, index) => (
-          <li key={id} className="flex items-center gap-2 rounded-md border px-2 py-1 text-xs">
+          <li key={id} className="flex items-center gap-2 rounded-lg border px-2 py-1 text-xs">
             <span className="w-4 text-right text-muted-foreground">{index + 1}</span>
             <span className="font-mono font-semibold">{byId.get(id)?.name ?? id}</span>
             {index === value.length - 1 && value.length > 1 && (

@@ -1,5 +1,6 @@
 import { useId } from "react"
 
+import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
 // Ported from the KubeLens reference (MetricCard): value + sparkline + percentage badge + capacity bar.
@@ -53,17 +54,12 @@ export function MetricCard({
   const scheme = accents[accent]
 
   return (
-    <div className="flex flex-col justify-between rounded-lg border bg-card p-3.5 shadow-sm">
+    <div className="flex flex-col justify-between rounded-xl border bg-card p-3.5 shadow-sm">
       <div className="mb-2 flex items-center justify-between">
         <span className="text-xs font-semibold text-foreground/80">{title}</span>
-        <span
-          className={cn(
-            "rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium",
-            scheme.badge
-          )}
-        >
+        <Badge variant="outline" className={cn("font-mono text-[11px]", scheme.badge)}>
           {percentage.toFixed(0)}%
-        </span>
+        </Badge>
       </div>
 
       <div className="mb-3 flex items-baseline justify-between">

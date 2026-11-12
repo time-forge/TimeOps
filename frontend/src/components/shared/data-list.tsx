@@ -186,7 +186,7 @@ export function SortableHead<F extends string>({
       <button
         type="button"
         className={cn(
-          "-mx-1 inline-flex items-center gap-1 rounded px-1 hover:text-foreground",
+          "-mx-1 inline-flex items-center gap-1 rounded-md px-1 hover:text-foreground",
           active && "text-foreground"
         )}
         onClick={() => onSort(next)}

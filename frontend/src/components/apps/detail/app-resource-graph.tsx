@@ -20,6 +20,7 @@ import {
 } from "@/components/apps/detail/resource-node-card"
 import { type NodeAction, nodeActions } from "@/components/apps/detail/use-node-actions"
 import { Icon } from "@/components/shared/icons"
+import { Button } from "@/components/ui/button"
 import {
   APP_NODE_ID,
   childrenByParent,
@@ -269,7 +270,7 @@ function Canvas({ app, nodes, search, selectedId, onOpen, onAction }: Props) {
   return (
     // React Flow needs a definite height: a percentage of a min-height parent resolves to auto (0 px), so the flow
     // fills an absolute layer of the card, which grows with the page column.
-    <div className="relative min-h-155 w-full flex-1 overflow-hidden rounded-2xl border">
+    <div className="relative min-h-155 w-full flex-1 overflow-hidden rounded-xl border">
       {/* Floating canvas toolbar (reference: ELK Layout, zoom in / out, zoom % = fit). */}
       <div className="absolute top-4 left-6 z-20 flex items-center rounded-xl border bg-popover/95 p-1 text-popover-foreground shadow-lg backdrop-blur-md select-none">
         <ToolbarButton
@@ -340,14 +341,15 @@ function ToolbarButton({
   children: React.ReactNode
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="sm"
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={cn("flex items-center rounded-lg p-1.5 text-xs hover:bg-accent", className)}
+      className={cn("px-1.5", className)}
     >
       {children}
-    </button>
+    </Button>
   )
 }

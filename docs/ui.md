@@ -33,6 +33,22 @@ bottom dock (Terminal/Logs/Port forwards tabs) was removed: see "No bottom dock"
     `localStorage` (`timeops.theme`, default dark); an inline script in `index.html` sets the `dark` class before the
     first paint (no flash). Toasts, the YAML editor and the run log follow the theme (the log has its own ANSI palette
     per theme, `run-log.tsx`).
+- **Controls are shadcn components** (Button, Input / InputGroup, Select, Tabs, DropdownMenu, Badge, Skeleton) with
+  their own size and radius, on every page including ports of the KubeLens mock: no hand-written pills, segmented
+  switches or chips. Variants carry the meaning (`default` = the main action, `outline` = the others, `destructive` =
+  delete / uninstall); a state colour is added with token classes (e.g. Plan in `warning` while changes are pending).
+- **Radius** comes from one scale (`--radius` = 12px in `src/index.css`); pick by role, never by look:
+
+  | Role | Class | Examples |
+  |---|---|---|
+  | Controls | the shadcn component's own (`lg`, `md` for `sm`/`xs`), never overridden | buttons, inputs, tabs, menus |
+  | Surfaces | `rounded-xl` (16.8px) | cards, `border bg-card` panels, metric cards, graph / tree canvas, graph cards, floating toolbars, terminal frame |
+  | Blocks inside a surface | `rounded-lg` (12px) | alerts and callouts, bordered lists and list items, event entries, icon tiles, empty / error states |
+  | Rows and code | `rounded-md` (9.6px) | hover rows, step rows, code / editor frames, `pre`, inline `code`, skeleton bars |
+  | Chips | `Badge` / `ToneBadge` (pill) | statuses, labels `key=value`, images, ports, `rev:N`, ages, percentages |
+  | Round things | `rounded-full` | status dots, avatars, icon discs, the graph's collapse tag |
+
+  Not used outside `components/ui/`: `rounded` (4px), `rounded-sm`, `rounded-2xl` and larger, `rounded-[…]`.
 - **Unbuilt features are hidden**, not shown as "coming soon". The navigation config marks what each phase enables.
 
 ## Layout
@@ -97,7 +113,7 @@ Settings
 | `/clusters/$clusterId/$resource` | Pages in the navigation not built yet (port forwards, provisioning): "Coming later" |
 | `/applications` | Applications (standard list: search, cluster filter, sort, paging) |
 | `/applications/new` | New application (`?clusterId=` preselects the cluster) |
-| `/applications/$appId` | Application (KubeLens `ApplicationDetailView` port, see "Application page"): breadcrumb with a resource filter and the Topology / Tree switch, action pills, status columns, live graph or tree; **Details** sheet = source form (**Secret groups**: ordered list with position, move up / down, detach, "Attach a group…", "wins on conflicts" on the last; values / YAML in CodeMirror with "Insert secret" listing only the secrets the attached groups resolve, managed Secret section), Plan / Apply / Uninstall / Forget, History and rollback |
+| `/applications/$appId` | Application (KubeLens `ApplicationDetailView` port, see "Application page"): breadcrumb with a resource filter and the Topology / Tree switch, action buttons, status columns, live graph or tree; **Details** sheet = source form (**Secret groups**: ordered list with position, move up / down, detach, "Attach a group…", "wins on conflicts" on the last; values / YAML in CodeMirror with "Insert secret" listing only the secrets the attached groups resolve, managed Secret section), Plan / Apply / Uninstall / Forget, History and rollback |
 | `/application-runs/$runId` | Application run: steps, objects table (create / update / unchanged / conflict / prune / kept / delete), secret versions used (with their group), leak warnings, live log |
 | `/secrets` | Workspace secrets: list (name, **group**, description, version, updated, used by, "N need apply"), a group filter ("All groups" + each), **Groups** (Sheet: each group with default badge, secret count, "Usable in" scopes, attached applications; New group / Edit = name (fixed after creation), description, scopes as cluster ("Any cluster" or one) + namespace pattern rows; delete disabled with the reason while default, non-empty or attached), New secret (group select preset to the filter, else `default`; name preview "will be saved as `DB_PASSWORD`", masked value), Edit (new value + description; the applications using it with checkboxes, default **Save and apply**, "Only save", then each application's run or skip reason; database-password note), delete with type-to-confirm (disabled while in use). Not paged: the whole list |
 | `/runs` | All runs (provision, build, deploy) |
@@ -174,7 +190,7 @@ Port of the KubeLens mock's `ApplicationDetailView` (Argo CD's application view)
 
 - **Breadcrumb bar:** Applications / name, a filter that dims non-matching nodes, **Topology | Tree view**, the cluster
   and namespace (instead of the reference's project).
-- **Action pills:** Details (sheet: source, destination, secret groups, managed Secret, sync options, then the source
+- **Actions** (shadcn `Button size="sm"`): Details (sheet: source, destination, secret groups, managed Secret, sync options, then the source
   form), **Plan** (the reference's Diff: a dry-run run; amber with a dot while changes are pending), **Apply** (Sync;
   filled while pending or never applied), History and rollback (dialog: runs, Rollback on earlier successful applies =
   apply with `fromRunId`), Uninstall, Forget / Delete, Refresh ▾ (refresh now, Live on / off).
@@ -187,7 +203,10 @@ Port of the KubeLens mock's `ApplicationDetailView` (Argo CD's application view)
   scales it like a pinch, 10x on macOS). Card click = node sheet (Secrets open the Secret sheet); ⋮ = Details + the kind's actions.
 - **Deviations:** sync icon only on the application's card (TimeOps knows sync per application, not per object yet);
   no "Sync Resource" per node (selective sync comes later); the reference's "Sync status" pill is the status column;
-  the collapse tag works (hides children); ReplicaSet opens read-only.
+  the collapse tag works (hides children); ReplicaSet opens read-only. Controls follow the app's shadcn style instead
+  of the mock's: uppercase pills → `Button`s, view switch → `Tabs`, filter → `InputGroup`, card chips → `ToneBadge`,
+  canvas `rounded-xl` (the "Radius" table above). Cards keep the name on its own line and put health and chips on the
+  second line, so badge-sized chips never hide the name.
 
 ## List pages (Servers, Runs, cluster resources)
 

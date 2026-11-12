@@ -174,13 +174,11 @@ function Chips({ values }: { values: Record<string, string> }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {entries.map(([key, value]) => (
-        <span
-          key={key}
-          className="max-w-full truncate rounded bg-muted px-2 py-0.5 font-mono text-xs"
-          title={`${key}=${value}`}
-        >
-          {key}={value}
-        </span>
+        <ToneBadge key={key} tone="muted" className="max-w-full text-foreground">
+          <span className="truncate" title={`${key}=${value}`}>
+            {key}={value}
+          </span>
+        </ToneBadge>
       ))}
     </div>
   )
@@ -240,7 +238,7 @@ function Events({ detail }: { detail: ResourceDetail }) {
       ) : (
         <ul className="space-y-2">
           {detail.events.map((e) => (
-            <li key={e.meta.uid || e.meta.name} className="rounded-md border p-2 text-xs">
+            <li key={e.meta.uid || e.meta.name} className="rounded-lg border p-2 text-xs">
               <div className="flex items-center gap-2">
                 <ToneBadge tone={e.type === "Warning" ? "warning" : "muted"}>
                   {e.type ?? "—"}
@@ -444,7 +442,7 @@ function DataSection({
         })}
 
         {added.map((a, i) => (
-          <div key={i} className="space-y-1.5 rounded-md border border-dashed p-2">
+          <div key={i} className="space-y-1.5 rounded-lg border border-dashed p-2">
             <div className="flex items-center gap-2">
               <Input
                 value={a.key}

@@ -108,6 +108,13 @@ src/
   Tailwind palette classes or hex values in components: both themes must work. Libraries that need concrete colours
   (xterm, CodeMirror, sonner) read `useThemeStore((s) => s.theme)`. The only exception is the interactive terminal
   (always dark, `docs/ui.md`).
+- **Controls are shadcn components, radius comes from the scale** (`docs/ui.md` "Principles"): never hand-write a
+  button, pill, segmented switch, chip or skeleton; use `Button` (variants for meaning, token classes for a state
+  colour), `Tabs`, `InputGroup`, `Badge` / `ToneBadge`, `Skeleton`, and do not override their radius. Hand-drawn
+  shapes pick the radius by role: surfaces (cards, panels, canvases) `rounded-xl`, blocks inside a surface (alerts,
+  bordered lists, events) `rounded-lg`, rows and code `rounded-md`, dots / avatars `rounded-full`. Outside
+  `components/ui/` never use `rounded` (4px), `rounded-sm`, `rounded-2xl`+ or `rounded-[…]`. Ports of a mockup follow
+  this too; name the difference in `docs/ui.md`.
 - URLs are always relative (`/api/...`, `/hubs/...`). The same build runs behind the Vite proxy, the Api and the
   desktop shell.
 

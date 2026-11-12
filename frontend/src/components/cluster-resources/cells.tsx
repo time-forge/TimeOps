@@ -27,7 +27,7 @@ export function ReadyCell({ ready, total }: { ready: number; total: number }) {
 /** Status badge with a dot (reference: pod status pill). */
 export function StatusPill({ tone, children }: { tone: Tone; children: React.ReactNode }) {
   return (
-    <ToneBadge tone={tone} className="gap-1.5 rounded-full px-2.5">
+    <ToneBadge tone={tone} className="gap-1.5 px-2.5">
       <span
         className={cn("size-1.5 rounded-full bg-current", tone === "danger" && "animate-pulse")}
       />
@@ -115,12 +115,9 @@ export function ChipList({ items, max = 3 }: { items: string[]; max?: number }) 
   return (
     <div className="flex max-w-72 flex-wrap gap-1">
       {items.slice(0, max).map((item) => (
-        <span
-          key={item}
-          className="truncate rounded border bg-muted/40 px-1.5 py-0.5 font-mono text-[10px]"
-        >
-          {item}
-        </span>
+        <ToneBadge key={item} tone="muted" className="max-w-full text-[10px] text-foreground">
+          <span className="truncate">{item}</span>
+        </ToneBadge>
       ))}
       {items.length > max && (
         <span

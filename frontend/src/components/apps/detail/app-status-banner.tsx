@@ -192,7 +192,7 @@ function Column({
                 <button
                   type="button"
                   aria-label={hint}
-                  className="inline-flex rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="inline-flex rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 />
               }
             >

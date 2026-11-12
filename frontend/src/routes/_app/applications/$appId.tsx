@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
-import { ArrowLeft, ChevronDown, GitFork, LayoutGrid, Search, type LucideIcon } from "lucide-react"
+import { ArrowLeft, ChevronDown, GitFork, LayoutGrid, Search } from "lucide-react"
 import { toast } from "sonner"
 
 import type { AppResourceNode, AppRunMode } from "@/@types/models"
@@ -17,7 +17,7 @@ import {
   type SecretTarget,
 } from "@/components/cluster-resources/secret-detail-sheet"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
-import { Icon, type IconName } from "@/components/shared/icons"
+import { Icon } from "@/components/shared/icons"
 import { QueryState } from "@/components/shared/query-state"
 import { Button } from "@/components/ui/button"
 import {
@@ -28,6 +28,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   useDeleteApp,
   useGetAppById,
@@ -159,33 +161,33 @@ function ApplicationView({ appId }: { appId: string }) {
           </Link>
           <span className="text-muted-foreground">/</span>
           <span className="font-semibold">{app.name}</span>
-          <div className="relative ml-2 flex items-center">
-            <Search className="absolute left-2 size-3.5 text-muted-foreground" />
-            <input
+          <InputGroup className="ml-2 h-8 w-56">
+            <InputGroupAddon>
+              <Search />
+            </InputGroupAddon>
+            <InputGroupInput
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter resources"
               aria-label="Filter resources by name or kind"
-              className="w-48 rounded-lg border bg-muted/40 py-1 pr-3 pl-7 text-xs font-semibold outline-none focus:border-primary"
+              className="text-xs"
             />
-          </div>
+          </InputGroup>
         </div>
         <div className="flex items-center gap-3">
-          <div className="flex items-center rounded-lg border bg-muted/40 p-0.5 text-xs">
-            <ViewButton
-              active={view === "graph"}
-              icon={LayoutGrid}
-              label="Topology"
-              onClick={() => setView("graph")}
-            />
-            <ViewButton
-              active={view === "tree"}
-              icon={GitFork}
-              label="Tree view"
-              onClick={() => setView("tree")}
-            />
-          </div>
+          <Tabs value={view} onValueChange={(next) => setView(next as View)}>
+            <TabsList>
+              <TabsTrigger value="graph" className="text-xs">
+                <LayoutGrid />
+                Topology
+              </TabsTrigger>
+              <TabsTrigger value="tree" className="text-xs">
+                <GitFork />
+                Tree view
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
           <div className="hidden font-mono text-xs text-muted-foreground md:block">
             cluster:{" "}
             <Link
@@ -200,47 +202,69 @@ function ApplicationView({ appId }: { appId: string }) {
         </div>
       </div>
 
-      {/* 2. Action pills (reference: Details, Diff, Sync, Sync status, History and rollback, Delete, Refresh). */}
+      {/* 2. Actions (reference: Details, Diff, Sync, Sync status, History and rollback, Delete, Refresh), as shadcn
+          buttons like every other page. Plan is highlighted while changes are not applied, Apply when it has work. */}
       <div className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-6 py-2.5">
-        <Pill icon="detail" label="Details" onClick={() => setDetailsOpen(true)} />
-        <Pill
-          icon="plan"
-          label="Plan"
+        <Button variant="outline" size="sm" onClick={() => setDetailsOpen(true)}>
+          <Icon name="detail" data-icon="inline-start" />
+          Details
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
           title="Compare the source with the cluster (dry run): what an apply would change"
-          tone={pending ? "warning" : "default"}
-          dot={pending}
           disabled={start.isPending || app.sourceUnreadable}
           onClick={() => run("plan")}
-        />
-        <Pill
-          icon="apply"
-          label="Apply"
+          className={cn(
+            pending && "border-warning/50 text-warning hover:bg-warning/10 hover:text-warning"
+          )}
+        >
+          <Icon name="plan" data-icon="inline-start" />
+          Plan
+          {pending && <span className="size-2 animate-ping rounded-full bg-current" />}
+        </Button>
+        <Button
+          variant={pending || !deployed ? "default" : "outline"}
+          size="sm"
           title="Deploy the source (sync)"
-          tone={pending || !deployed ? "primary" : "default"}
           disabled={start.isPending || app.sourceUnreadable}
           onClick={() => setConfirm("apply")}
-        />
-        <Pill icon="history" label="History and rollback" onClick={() => setHistoryOpen(true)} />
+        >
+          <Icon name="apply" data-icon="inline-start" />
+          Apply
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)}>
+          <Icon name="history" data-icon="inline-start" />
+          History and rollback
+        </Button>
         {deployed && (
-          <Pill
-            icon="undo"
-            label="Uninstall"
-            tone="danger"
+          <Button
+            variant="destructive"
+            size="sm"
             disabled={start.isPending}
             onClick={() => setConfirm("uninstall")}
-          />
+          >
+            <Icon name="undo" data-icon="inline-start" />
+            Uninstall
+          </Button>
         )}
-        <Pill
-          icon="delete"
-          label={deployed ? "Forget" : "Delete"}
-          tone="danger"
+        <Button
+          variant="destructive"
+          size="sm"
           onClick={() => setConfirm(deployed ? "forget" : "delete")}
-        />
+        >
+          <Icon name="delete" data-icon="inline-start" />
+          {deployed ? "Forget" : "Delete"}
+        </Button>
         <DropdownMenu>
-          <DropdownMenuTrigger render={<PillButton />}>
-            <Icon name="refresh" className={cn("size-3.5", tree.isFetching && "animate-spin")} />
-            <span>Refresh</span>
-            <ChevronDown className="size-3" />
+          <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+            <Icon
+              name="refresh"
+              data-icon="inline-start"
+              className={cn(tree.isFetching && "animate-spin")}
+            />
+            Refresh
+            <ChevronDown data-icon="inline-end" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56">
             <DropdownMenuItem onClick={() => void refresh()}>
@@ -393,80 +417,5 @@ function ApplicationView({ appId }: { appId: string }) {
         {sourceLabel(app)}
       </span>
     </div>
-  )
-}
-
-const PILL =
-  "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold tracking-wider uppercase transition-all disabled:pointer-events-none disabled:opacity-50"
-const PILL_TONE = {
-  default: "bg-card text-muted-foreground hover:bg-accent hover:text-foreground",
-  primary: "border-primary bg-primary text-primary-foreground shadow-md hover:bg-primary/90",
-  warning: "border-warning/40 bg-warning/15 text-warning hover:bg-warning/25",
-  danger: "bg-card text-destructive hover:bg-destructive/10",
-} as const
-
-/** A button styled as a toolbar pill (also the Refresh menu's trigger). */
-function PillButton({ className, ...props }: React.ComponentProps<"button">) {
-  return <button type="button" className={cn(PILL, PILL_TONE.default, className)} {...props} />
-}
-
-function Pill({
-  icon,
-  label,
-  title,
-  tone = "default",
-  dot = false,
-  disabled = false,
-  onClick,
-}: {
-  icon: IconName
-  label: string
-  title?: string
-  tone?: keyof typeof PILL_TONE
-  dot?: boolean
-  disabled?: boolean
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      title={title}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(PILL, PILL_TONE[tone])}
-    >
-      <Icon name={icon} className="size-3.5" />
-      <span>{label}</span>
-      {dot && <span className="size-2 animate-ping rounded-full bg-current" />}
-    </button>
-  )
-}
-
-function ViewButton({
-  active,
-  icon: ViewIcon,
-  label,
-  onClick,
-}: {
-  active: boolean
-  icon: LucideIcon
-  label: string
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        "flex items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold transition-all",
-        active
-          ? "bg-primary text-primary-foreground shadow-sm"
-          : "text-muted-foreground hover:text-foreground"
-      )}
-    >
-      <ViewIcon className="size-3.5" />
-      {label}
-    </button>
   )
 }

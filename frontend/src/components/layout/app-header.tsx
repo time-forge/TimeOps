@@ -4,6 +4,7 @@ import { Search } from "lucide-react"
 import { ContextSwitcher } from "@/components/layout/context-switcher"
 import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { UserMenu } from "@/components/layout/user-menu"
+import { ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { SidebarTrigger } from "@/components/ui/sidebar"
@@ -20,7 +21,7 @@ export function AppHeader() {
     >
       <SidebarTrigger className="md:hidden" />
       <Link to="/" className="mr-2 flex items-center gap-2 font-semibold tracking-tight">
-        <span className="flex size-7 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
+        <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
           T
         </span>
         <span className="hidden sm:inline">TimeOps</span>
@@ -51,12 +52,12 @@ export function AppHeader() {
 /** Tells the user whether they are looking at mock data or the Api. */
 function DataSourceBadge() {
   return useMocks && MOCKED_RESOURCES.length > 0 ? (
-    <span className="flex items-center gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-2 py-1 font-mono text-[11px] text-warning">
+    <ToneBadge tone="warning">
       <span className="size-1.5 rounded-full bg-warning" /> Mock: {MOCKED_RESOURCES.join(", ")}
-    </span>
+    </ToneBadge>
   ) : (
-    <span className="flex items-center gap-1.5 rounded-md border border-success/30 bg-success/10 px-2 py-1 font-mono text-[11px] text-success">
+    <ToneBadge tone="success">
       <span className="size-1.5 animate-pulse rounded-full bg-success" /> Live
-    </span>
+    </ToneBadge>
   )
 }

@@ -194,13 +194,11 @@ function Mono({ values }: { values: string[] }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {values.map((v) => (
-        <span
-          key={v}
-          className="max-w-full truncate rounded bg-muted px-2 py-0.5 font-mono text-xs"
-          title={v}
-        >
-          {v}
-        </span>
+        <ToneBadge key={v} tone="muted" className="max-w-full text-foreground">
+          <span className="truncate" title={v}>
+            {v}
+          </span>
+        </ToneBadge>
       ))}
     </div>
   )
@@ -218,7 +216,7 @@ function Events({ detail }: { detail: ResourceDetail }) {
   return (
     <ul className="space-y-2">
       {detail.events.map((e) => (
-        <li key={e.meta.uid || e.meta.name} className="rounded-md border p-2 text-xs">
+        <li key={e.meta.uid || e.meta.name} className="rounded-lg border p-2 text-xs">
           <div className="flex items-center gap-2">
             <ToneBadge tone={e.type === "Warning" ? "warning" : "muted"}>{e.type ?? "—"}</ToneBadge>
             <span className="font-mono font-semibold">{e.reason}</span>

@@ -20,7 +20,7 @@ export function WorkspaceKeyPanel({ workspaceId }: { workspaceId?: string }) {
         <li>
           <span className="font-medium text-foreground">2.</span> Run it on the server as the SSH
           user above (provider web console, or{" "}
-          <code className="rounded bg-muted px-1">ssh user@host</code> with its password).
+          <code className="rounded-md bg-muted px-1">ssh user@host</code> with its password).
         </li>
         <li>
           <span className="font-medium text-foreground">3.</span> Click{" "}

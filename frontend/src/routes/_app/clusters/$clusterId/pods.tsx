@@ -14,9 +14,9 @@ import {
 import { PodLogsSheet } from "@/components/cluster-resources/pod-logs-sheet"
 import { ResourceListPage } from "@/components/cluster-resources/resource-list-page"
 import { IconButton } from "@/components/shared/icon-button"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { podTone } from "@/lib/cluster-resource"
 import { usePodShellStore } from "@/store/pod-shell"
-import { cn } from "@/lib/utils"
 
 export const Route = createFileRoute("/_app/clusters/$clusterId/pods")({
   component: PodsPage,
@@ -54,24 +54,19 @@ function PodsPage() {
         searchText={(p) => `${p.status} ${p.nodeName ?? ""} ${p.podIp ?? ""} ${p.ownerName ?? ""}`}
         filter={tab === "All" ? undefined : (p) => p.status === tab}
         filters={(items) => (
-          <div className="flex items-center rounded-xl border bg-muted/40 p-1">
-            {STATUS_TABS.map((status) => (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setTab(status)}
-                className={cn(
-                  "rounded-lg px-3 py-1 text-xs font-semibold transition-colors",
-                  tab === status
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {status} (
-                {status === "All" ? items.length : items.filter((p) => p.status === status).length})
-              </button>
-            ))}
-          </div>
+          <Tabs value={tab} onValueChange={(next) => setTab(next as StatusTab)}>
+            <TabsList>
+              {STATUS_TABS.map((status) => (
+                <TabsTrigger key={status} value={status} className="text-xs">
+                  {status} (
+                  {status === "All"
+                    ? items.length
+                    : items.filter((p) => p.status === status).length}
+                  )
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
         )}
         metricsNote
         columns={[

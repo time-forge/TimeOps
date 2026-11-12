@@ -60,7 +60,7 @@ function ServerTerminalPage() {
         )}
       </div>
 
-      <div className="relative min-h-80 flex-1 overflow-hidden rounded-lg border bg-[#09090b] p-2">
+      <div className="relative min-h-80 flex-1 overflow-hidden rounded-xl border bg-[#09090b] p-2">
         <TerminalView onReady={setView} />
         {state.status === "connecting" && (
           <div className="absolute inset-0 flex items-center justify-center gap-2 text-xs text-zinc-400">
