@@ -7,6 +7,8 @@ namespace TimeOps.Infra.Configurations;
 public sealed class SourceRepositoryConfiguration : IEntityTypeConfiguration<SourceRepository>
 {
     public const string TableName = "source_repositories";
+    /// <summary>Fixed name: the convention renames it once applications reference the key.</summary>
+    public const string AlternateKeyName = "ak_source_repositories_workspace_id_id";
 
     public void Configure(EntityTypeBuilder<SourceRepository> builder)
     {
@@ -14,7 +16,7 @@ public sealed class SourceRepositoryConfiguration : IEntityTypeConfiguration<Sou
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Id).ValueGeneratedNever();
         // Composite FK target for later references (applications → repository).
-        builder.HasAlternateKey(r => new { r.WorkspaceId, r.Id });
+        builder.HasAlternateKey(r => new { r.WorkspaceId, r.Id }).HasName(AlternateKeyName);
         builder.Ignore(r => r.HasToken);
 
         builder.Property(r => r.Name).HasMaxLength(SourceRepository.NameMaxLength);

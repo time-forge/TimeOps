@@ -21,6 +21,11 @@ public static class AppSourceChanges
                || app.RepoUrl != lastApply.RepoUrl
                || app.Chart != lastApply.Chart
                || app.Version != lastApply.Version
+               // Git: the configured source, not the branch's tip (a new commit shows up only when a run fetches it).
+               || app.SourceRepositoryId != lastApply.SourceRepositoryId
+               || app.SourcePath != lastApply.SourcePath
+               || app.SourceRevision != lastApply.SourceRevision
+               || !app.ValueFiles().SequenceEqual(lastApply.ValueFiles(), StringComparer.Ordinal)
                || app.ManagedSecretName != lastApply.ManagedSecretName
                || !app.ManagedSecretKeys().SequenceEqual(lastApply.ManagedSecretKeys(), StringComparer.Ordinal)
                || !app.SecretGroupIds().SequenceEqual(lastApply.SecretGroupIds());

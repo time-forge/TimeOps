@@ -11,8 +11,8 @@ Enums are snake_case strings. Runs (plan / apply / uninstall): see "Runs" below.
 |---|---|---|---|
 | GET | `/api/v1/workspaces/{ws}/applications?page=&pageSize=&clusterId=&search=&sortBy=&sortDesc=` | `PagedResponse<AppSummaryResponse>`. `page`/`pageSize` as servers, `clusterId` filter, `search` (≤ 200) matches name or namespace (case-insensitive), `sortBy` a field of `AppSummaryResponse` (`name` default, `namespace`, `createdAt`, `lastAppliedAt`, `revision`, …; no allowlist: an unknown field is a 500), `sortDesc` | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/applications/{id}` | `AppResponse` | 404 `APP_NOT_FOUND` |
-| POST | `/api/v1/workspaces/{ws}/applications` | `CreateAppRequest` → `AppResponse` | 400 `VALIDATION_FAILED` / `APP_SECRET_UNKNOWN` (a referenced secret is in none of the attached groups; the message suggests the closest name of those groups) / `APP_SECRET_GROUP_UNKNOWN` / `APP_SECRET_GROUP_NOT_ALLOWED` (a group's scopes exclude the cluster + namespace), 404 `CLUSTER_NOT_FOUND`, 409 `APP_NAME_TAKEN` (same name in the cluster namespace) |
-| PUT | `/api/v1/workspaces/{ws}/applications/{id}` | `UpdateAppRequest` → `AppResponse`. Changes apply on the next run (a queued run uses its own snapshot) | 400 `VALIDATION_FAILED` / `APP_SECRET_UNKNOWN` / `APP_SECRET_GROUP_UNKNOWN` / `APP_SECRET_GROUP_NOT_ALLOWED`, 404 `APP_NOT_FOUND` |
+| POST | `/api/v1/workspaces/{ws}/applications` | `CreateAppRequest` → `AppResponse` | 400 `VALIDATION_FAILED` / `APP_SECRET_UNKNOWN` (a referenced secret is in none of the attached groups; the message suggests the closest name of those groups) / `APP_SECRET_GROUP_UNKNOWN` / `APP_SECRET_GROUP_NOT_ALLOWED` (a group's scopes exclude the cluster + namespace) / `APP_SOURCE_REPOSITORY_UNKNOWN`, 404 `CLUSTER_NOT_FOUND`, 409 `APP_NAME_TAKEN` (same name in the cluster namespace) |
+| PUT | `/api/v1/workspaces/{ws}/applications/{id}` | `UpdateAppRequest` → `AppResponse`. Changes apply on the next run (a queued run uses its own snapshot) | 400 `VALIDATION_FAILED` / `APP_SECRET_UNKNOWN` / `APP_SECRET_GROUP_UNKNOWN` / `APP_SECRET_GROUP_NOT_ALLOWED` / `APP_SOURCE_REPOSITORY_UNKNOWN`, 404 `APP_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/applications/{id}/resources` | `AppResourceTreeResponse`: the application's objects read live (its inventory) with their children (Deployment → ReplicaSet → Pod; StatefulSet / DaemonSet / Job → Pod; CronJob → Job → Pod; Service → EndpointSlice) and the health of each; nothing stored, polled by the page. Nothing deployed → `health: missing`, no nodes, no cluster call. Spec: `docs/superpowers/specs/2026-11-12-application-resource-tree-design.md` | 404 `APP_NOT_FOUND` / `CLUSTER_NOT_FOUND`, 403 `CLUSTER_RESOURCE_FORBIDDEN`, 502 `CLUSTER_UNREACHABLE` / `CLUSTER_KUBECONFIG_UNREADABLE` |
 | DELETE | `/api/v1/workspaces/{ws}/applications/{id}?forget=` | 204. Allowed when nothing is deployed (never applied, or uninstalled). With objects in the cluster only with `forget=true`: removes it from TimeOps **without touching the cluster** (the UI confirms). Run history stays | 404 `APP_NOT_FOUND`, 409 `APP_NOT_UNINSTALLED` / `APP_RUN_ACTIVE` (a run is queued or running: wait or cancel it) |
 
@@ -41,6 +41,13 @@ Enums are snake_case strings. Runs (plan / apply / uninstall): see "Runs" below.
     - `helm_repo`: `repoUrl` (`https://…`, ≤ 500), `chart` (≤ 200), `version` (≤ 100) required.
     - `oci`: `repoUrl` (`oci://…`) and `version` required; `chart` optional.
     - `yaml`: `yaml` (≤ 64000 **UTF-8 bytes**) required; must parse into at least one object (`apiVersion`, `kind`, `metadata.name`).
+    - `git`: `git { repositoryId, path?, revision?, valueFiles? }` required (and refused for the other types):
+      a connected repository (`docs/api/source-repositories.md`), the directory holding `Chart.yaml` or YAML manifests
+      (empty = root; relative, no `.` / `..`), a branch, tag, `refs/…` or full SHA (empty = `HEAD`), and value files
+      relative to the path (≤ 20, Helm only, applied in order before `valuesYaml`). Every run fetches the revision
+      ("Fetch source" step) and records `commitSha` / `commitRef` / `commitSubject`; `fromRunId` redeploys that commit.
+      A path with `kustomization.yaml` fails the run (not supported yet); chart dependencies must be vendored in
+      `charts/`. 400 `APP_SOURCE_REPOSITORY_UNKNOWN` when the repository is not connected in the workspace.
     - Chart versions are pinned: `latest` is rejected.
   - `valuesYaml` (≤ 64000 UTF-8 bytes): empty or one YAML mapping. Shown, **never logged**.
   - `yaml` and `valuesYaml` are **stored encrypted** (`ISecretProtector`, purposes `app-yaml` / `app-values`), also in
@@ -56,7 +63,7 @@ Enums are snake_case strings. Runs (plan / apply / uninstall): see "Runs" below.
   repeat; the **last** group holding a name wins). Create without it = `[default group]` (its id is the workspace id);
   update without it keeps the current groups.
 - `UpdateAppRequest`: the same without `clusterId`, `name`, `namespace`.
-- `AppResponse { id, clusterId, clusterName, name, namespace, sourceType, repoUrl, chart, version, valuesYaml, yaml, adoptExisting, overwriteSecrets, timeoutSeconds, revision, inventoryCount, lastRunId, lastAppliedAt, createdAt, updatedAt, sourceUnreadable }`.
+- `AppResponse { id, clusterId, clusterName, name, namespace, sourceType, repoUrl, chart, version, valuesYaml, yaml, adoptExisting, overwriteSecrets, timeoutSeconds, revision, inventoryCount, lastRunId, lastAppliedAt, createdAt, updatedAt, sourceUnreadable, git? }`; `git { repositoryId, repositoryName, repositoryUrl, path, revision, valueFiles }` (name / URL null when the repository was deleted). `AppRunResponse` adds `commitSha`, `commitRef`, `commitSubject`, `sourcePath`, `sourceRevision` for Git runs.
   `secretRefs`: workspace secret names the source and the managed Secret reference, plus those only the last
   successful apply found in the rendered chart (they count for "in use", "save and apply" and `secretsChanged`);
   `managedSecretName` /

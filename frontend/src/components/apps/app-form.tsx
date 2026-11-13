@@ -4,6 +4,7 @@ import type { EditorView } from "@uiw/react-codemirror"
 import { Controller, useForm, useWatch } from "react-hook-form"
 
 import type { Cluster } from "@/@types/models"
+import { GitSourceFields } from "@/components/apps/git-source-fields"
 import { ManagedSecretSection } from "@/components/apps/managed-secret-section"
 import { NamespaceField } from "@/components/apps/namespace-field"
 import { SecretGroupsField } from "@/components/apps/secret-groups-field"
@@ -100,7 +101,11 @@ export function AppForm({
   /** Fills an empty name from the chart (the user can still change it). */
   const suggestNameFromChart = () => {
     if (editing || form.getValues("name")) return
-    const name = suggestName(form.getValues("chart"), form.getValues("repoUrl"))
+    const name = suggestName(
+      form.getValues("chart"),
+      form.getValues("repoUrl"),
+      sourceType === "git" ? form.getValues("gitPath") : ""
+    )
     if (name) form.setValue("name", name, { shouldValidate: true })
   }
 
@@ -239,7 +244,7 @@ export function AppForm({
                 )}
               />
             </Field>
-            {sourceType !== "yaml" && (
+            {sourceType !== "yaml" && sourceType !== "git" && (
               <Field data-invalid={Boolean(errors.repoUrl)}>
                 <FieldLabel htmlFor="app-repo">
                   {sourceType === "oci" ? "OCI reference" : "Repository URL"}
@@ -270,7 +275,17 @@ export function AppForm({
             )}
           </div>
 
-          {sourceType !== "yaml" && (
+          {sourceType === "git" && (
+            <GitSourceFields
+              workspaceId={workspaceId}
+              control={form.control}
+              register={form.register}
+              errors={errors}
+              onPathBlur={suggestNameFromChart}
+            />
+          )}
+
+          {sourceType !== "yaml" && sourceType !== "git" && (
             <div className="grid gap-4 md:grid-cols-2">
               <Field data-invalid={Boolean(errors.chart)}>
                 <FieldLabel htmlFor="app-chart">

@@ -15,6 +15,7 @@ const SOURCE_TYPE: Record<App["sourceType"], string> = {
   helm_repo: "Helm repository",
   oci: "OCI registry",
   yaml: "YAML",
+  git: "Git repository",
 }
 
 /**
@@ -58,6 +59,12 @@ export function AppDetailsSheet({
             <Field label="Chart / version" mono>
               {sourceLabel(app)}
             </Field>
+            {app.git && (
+              <Field label="Repository" mono>
+                {app.git.repositoryUrl ?? "deleted repository"}
+                {app.git.valueFiles.length > 0 && ` (values: ${app.git.valueFiles.join(", ")})`}
+              </Field>
+            )}
             {app.repoUrl && (
               <Field label="Repository" mono>
                 {app.repoUrl}

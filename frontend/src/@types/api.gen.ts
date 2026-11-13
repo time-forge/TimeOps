@@ -1347,6 +1347,22 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["WorkspaceSshKeyResponse"];
         };
+        AppGitSourceRequest: {
+            /** Format: uuid */
+            repositoryId: string;
+            path: null | string;
+            revision: null | string;
+            valueFiles: null | string[];
+        };
+        AppGitSourceResponse: {
+            /** Format: uuid */
+            repositoryId: string;
+            repositoryName: null | string;
+            repositoryUrl: null | string;
+            path: null | string;
+            revision: string;
+            valueFiles: string[];
+        };
         /** @enum {unknown} */
         AppHealth: "healthy" | "suspended" | "progressing" | "unknown" | "missing" | "degraded";
         ApplySecretRequest: {
@@ -1418,6 +1434,7 @@ export interface components {
             secretsChanged: boolean;
             secretGroups: components["schemas"]["AppSecretGroupResponse"][];
             sourceChanged: boolean;
+            git?: null | components["schemas"]["AppGitSourceResponse"];
         };
         AppRunDetailResponse: {
             run: components["schemas"]["AppRunResponse"];
@@ -1484,6 +1501,11 @@ export interface components {
             /** Format: int64 */
             lastSeq: number;
             logTruncated: boolean;
+            commitSha?: null | string;
+            commitRef?: null | string;
+            commitSubject?: null | string;
+            sourcePath?: null | string;
+            sourceRevision?: null | string;
         };
         AppRunSnapshotResponse: {
             sourceType: components["schemas"]["AppSourceType"];
@@ -1502,7 +1524,7 @@ export interface components {
             name: string;
         };
         /** @enum {unknown} */
-        AppSourceType: "helm_repo" | "oci" | "yaml";
+        AppSourceType: "helm_repo" | "oci" | "yaml" | "git";
         AppSummaryResponse: {
             /** Format: uuid */
             id: string;
@@ -1592,6 +1614,7 @@ export interface components {
             managedSecretName?: null | string;
             managedSecretKeys?: null | string[];
             secretGroupIds?: null | string[];
+            git?: null | components["schemas"]["AppGitSourceRequest"];
         };
         CreateClusterFromServerRequest: {
             /** Format: uuid */
@@ -2397,6 +2420,7 @@ export interface components {
             managedSecretName?: null | string;
             managedSecretKeys?: null | string[];
             secretGroupIds?: null | string[];
+            git?: null | components["schemas"]["AppGitSourceRequest"];
         };
         UpdateProfileRequest: {
             yaml: string;

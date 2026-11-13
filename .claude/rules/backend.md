@@ -84,7 +84,7 @@ Rules:
   `IRunRepository.ListQueuedIdsAsync` / `InterruptExpiredAsync` / `TryClaimAsync` / `RenewLeaseAsync` /
   `FindForExecutionAsync` (by run id, after a claim), and the same worker methods of `IAppRepository`
   (`ListQueuedRunIdsAsync`, `InterruptExpiredRunsAsync`, `TryClaimRunAsync`, `RenewRunLeaseAsync`,
-  `FindRunForExecutionAsync`), and the secret-apply sequencer's `IWorkspaceSecretRepository.ListPendingApplyClusterIdsAsync` /
+  `FindRunForExecutionAsync`, `IsRunActiveAsync`: the source cache's owner check), and the secret-apply sequencer's `IWorkspaceSecretRepository.ListPendingApplyClusterIdsAsync` /
   `FindNextPendingApplyItemAsync` (all workspaces; each item carries its workspace id, used for every later call).
   `IRunRepository.TryAddAsync` saves itself to turn the one-active-run index violation
   into a result.

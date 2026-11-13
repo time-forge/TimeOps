@@ -50,7 +50,12 @@ public sealed record AppRunResponse(
     DateTime? FinishedAt,
     string? ErrorMessage,
     long LastSeq,
-    bool LogTruncated);
+    bool LogTruncated,
+    string? CommitSha = null,
+    string? CommitRef = null,
+    string? CommitSubject = null,
+    string? SourcePath = null,
+    string? SourceRevision = null);
 
 /// <summary><see cref="Key"/> is group/kind/namespace/name; <see cref="ChangedPaths"/> are field paths, never values.</summary>
 public sealed record AppRunObjectResponse(string Key, string? Group, string Kind, string? Namespace, string Name, AppObjectAction Action,

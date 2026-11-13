@@ -28,6 +28,9 @@ public sealed class AppConfiguration : IEntityTypeConfiguration<App>
         builder.Property(a => a.RenderedSecretRefsJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
         builder.Property(a => a.ManagedSecretName).HasMaxLength(App.ManagedSecretNameMaxLength);
         builder.Property(a => a.ManagedSecretKeysJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
+        builder.Property(a => a.SourcePath).HasMaxLength(App.SourcePathMaxLength);
+        builder.Property(a => a.SourceRevision).HasMaxLength(App.SourceRevisionMaxLength);
+        builder.Property(a => a.ValueFilesJson).HasMaxLength(App.ValueFilesJsonMaxLength).HasDefaultValue(App.EmptyList);
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(a => a.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
         // A cluster with applications cannot be deleted: the service answers 409 (CLUSTER_HAS_APPLICATIONS). The key cascades
@@ -35,6 +38,14 @@ public sealed class AppConfiguration : IEntityTypeConfiguration<App>
         builder.HasOne<Cluster>().WithMany()
             .HasForeignKey(a => new { a.WorkspaceId, a.ClusterId })
             .HasPrincipalKey(c => new { c.WorkspaceId, c.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Git source. A repository used by applications cannot be deleted: the service answers 409
+        // (SOURCE_REPOSITORY_IN_USE). The key cascades (as every key inside a workspace, .claude/rules/database.md) so that
+        // deleting a workspace works on Postgres; the service check is what protects applications.
+        builder.HasOne<SourceRepository>().WithMany()
+            .HasForeignKey(a => new { a.WorkspaceId, a.SourceRepositoryId })
+            .HasPrincipalKey(r => new { r.WorkspaceId, r.Id })
             .OnDelete(DeleteBehavior.Cascade);
 
         // Attached secret groups, always loaded with the application (resolution order); replaced as a whole.
@@ -48,6 +59,8 @@ public sealed class AppConfiguration : IEntityTypeConfiguration<App>
         builder.HasIndex(a => new { a.WorkspaceId, a.ClusterId, a.Namespace, a.Name }).IsUnique();
         // Applications page sorted by name (default order).
         builder.HasIndex(a => new { a.WorkspaceId, a.Name });
+        // Applications using a repository (delete check); FK index.
+        builder.HasIndex(a => new { a.WorkspaceId, a.SourceRepositoryId });
     }
 }
 
@@ -84,6 +97,12 @@ public sealed class AppRunConfiguration : IEntityTypeConfiguration<AppRun>
         builder.Property(r => r.SecretGroupIdsJson).HasMaxLength(App.SecretGroupIdsJsonMaxLength).HasDefaultValue(App.EmptyList);
         builder.Property(r => r.WarningsJson).HasMaxLength(AppRun.WarningsJsonMaxLength);
         builder.Property(r => r.ObjectsJson).HasMaxLength(AppRun.ObjectsJsonMaxLength);
+        builder.Property(r => r.SourcePath).HasMaxLength(App.SourcePathMaxLength);
+        builder.Property(r => r.SourceRevision).HasMaxLength(App.SourceRevisionMaxLength);
+        builder.Property(r => r.ValueFilesJson).HasMaxLength(App.ValueFilesJsonMaxLength).HasDefaultValue(App.EmptyList);
+        builder.Property(r => r.CommitSha).HasMaxLength(AppRun.CommitShaMaxLength);
+        builder.Property(r => r.CommitRef).HasMaxLength(AppRun.CommitRefMaxLength);
+        builder.Property(r => r.CommitSubject).HasMaxLength(AppRun.CommitSubjectMaxLength);
 
         // No FK to applications: run history survives an application's deletion (name/namespace are snapshots).
         builder.HasOne<Workspace>().WithMany().HasForeignKey(r => r.WorkspaceId).OnDelete(DeleteBehavior.Cascade);

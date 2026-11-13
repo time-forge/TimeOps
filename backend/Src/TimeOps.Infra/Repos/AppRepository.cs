@@ -87,6 +87,14 @@ public sealed class AppRepository(AppDbContext db) : Repository<App>(db), IAppRe
         Runs.AsNoTracking().FirstOrDefaultAsync(r => r.WorkspaceId == workspaceId && r.ClusterId == clusterId
                                                      && (r.Status == RunStatus.Queued || r.Status == RunStatus.Running), ct);
 
+    public async Task<IReadOnlyList<string>> ListNamesUsingSourceRepositoryAsync(Guid workspaceId, Guid repositoryId, CancellationToken ct) =>
+        await Set.AsNoTracking()
+            .Where(a => a.WorkspaceId == workspaceId && a.SourceRepositoryId == repositoryId)
+            .OrderBy(a => a.Name).Select(a => a.Name).ToListAsync(ct);
+
+    public Task<bool> IsRunActiveAsync(Guid runId, CancellationToken ct) =>
+        Runs.AnyAsync(r => r.Id == runId && (r.Status == RunStatus.Queued || r.Status == RunStatus.Running), ct);
+
     public Task<bool> HasActiveRunAsync(Guid workspaceId, Guid appId, CancellationToken ct) =>
         Runs.AnyAsync(r => r.WorkspaceId == workspaceId && r.AppId == appId
                            && (r.Status == RunStatus.Queued || r.Status == RunStatus.Running), ct);

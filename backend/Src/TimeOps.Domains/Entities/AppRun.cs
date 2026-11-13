@@ -37,7 +37,10 @@ public sealed class AppRun : AggregateRoot
     public const int TriggeredByMaxLength = 500;
     public const int OwnerIdMaxLength = 200;
     public const int ErrorMessageMaxLength = 4000;
-    /// <summary>The fixed steps of a run (at most six) with status and message.</summary>
+    public const int CommitShaMaxLength = 64;
+    public const int CommitRefMaxLength = 255;
+    public const int CommitSubjectMaxLength = 200;
+    /// <summary>The fixed steps of a run (at most seven: a Git apply adds Fetch source) with status and message.</summary>
     public const int StepsJsonMaxLength = 32000;
     /// <summary>Per-object results (key, action, changed paths); trimmed by the service to fit.</summary>
     public const int ObjectsJsonMaxLength = 256000;
@@ -60,6 +63,10 @@ public sealed class AppRun : AggregateRoot
         ManagedSecretName = Bounded(snapshot.ManagedSecretName, App.ManagedSecretNameMaxLength, nameof(snapshot.ManagedSecretName));
         ManagedSecretKeysJson = Bounded(snapshot.ManagedSecretKeysJson, App.SecretNamesJsonMaxLength, nameof(snapshot.ManagedSecretKeysJson))!;
         SecretGroupIdsJson = Bounded(snapshot.SecretGroupIdsJson, App.SecretGroupIdsJsonMaxLength, nameof(snapshot.SecretGroupIdsJson))!;
+        SourceRepositoryId = snapshot.SourceRepositoryId;
+        SourcePath = Bounded(snapshot.SourcePath, App.SourcePathMaxLength, nameof(snapshot.SourcePath));
+        SourceRevision = Bounded(snapshot.SourceRevision, App.SourceRevisionMaxLength, nameof(snapshot.SourceRevision));
+        ValueFilesJson = Bounded(snapshot.ValueFilesJson, App.ValueFilesJsonMaxLength, nameof(snapshot.ValueFilesJson))!;
         ArgumentException.ThrowIfNullOrWhiteSpace(triggeredBy);
         TriggeredBy = Bounded(triggeredBy, TriggeredByMaxLength, nameof(triggeredBy))!;
         Status = RunStatus.Queued;
@@ -156,8 +163,36 @@ public sealed class AppRun : AggregateRoot
 
     public bool IsActive => Status is RunStatus.Queued or RunStatus.Running;
 
+    /// <summary>Git source (snapshot of the application's): repository, path, revision fetched, value files.</summary>
+    public Guid? SourceRepositoryId { get; private set; }
+
+    public string? SourcePath { get; private set; }
+    public string? SourceRevision { get; private set; }
+    public string ValueFilesJson { get; private set; } = App.EmptyList;
+
+    /// <summary>Git source: the commit this run fetched (null until Fetch source ran).</summary>
+    public string? CommitSha { get; private set; }
+
+    public string? CommitRef { get; private set; }
+    public string? CommitSubject { get; private set; }
+
+    public IReadOnlyList<string> ValueFiles() => App.ReadNames(ValueFilesJson);
+
+    /// <summary>What Fetch source resolved and checked out.</summary>
+    public void RecordCommit(string sha, string? @ref, string? subject)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sha);
+        CommitSha = Bounded(sha, CommitShaMaxLength, nameof(sha));
+        CommitRef = @ref is { Length: > CommitRefMaxLength } ? @ref[..CommitRefMaxLength] : @ref;
+        CommitSubject = subject is { Length: > CommitSubjectMaxLength } ? subject[..CommitSubjectMaxLength] : subject;
+    }
+
+    /// <summary>
+    /// What a run started from this one runs: the same source, with a Git revision pinned to the commit this run deployed,
+    /// so "Run again" redeploys exactly that commit even after the branch moved.
+    /// </summary>
     public AppSnapshot Snapshot() => new(SourceType, RepoUrl, Chart, Version, ValuesCiphertext, YamlCiphertext, ManagedSecretName, ManagedSecretKeysJson,
-        SecretGroupIdsJson);
+        SecretGroupIdsJson, SourceRepositoryId, SourcePath, CommitSha ?? SourceRevision, ValueFilesJson);
 
     public IReadOnlyList<Guid> SecretGroupIds() => App.ReadSecretGroupIds(SecretGroupIdsJson, WorkspaceId);
 

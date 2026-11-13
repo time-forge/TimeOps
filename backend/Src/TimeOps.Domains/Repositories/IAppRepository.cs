@@ -40,6 +40,15 @@ public interface IAppRepository : IRepository<App>
     /// <summary>Applications attaching the secret group, ordered by name; no tracking.</summary>
     Task<IReadOnlyList<App>> ListAttachingGroupAsync(Guid workspaceId, Guid groupId, CancellationToken ct);
 
+    /// <summary>Names of the applications whose Git source is the repository (delete check), by name.</summary>
+    Task<IReadOnlyList<string>> ListNamesUsingSourceRepositoryAsync(Guid workspaceId, Guid repositoryId, CancellationToken ct);
+
+    /// <summary>
+    /// Worker-side (no workspace id): the run is queued or running. The source cache asks it before deleting a run's
+    /// work directory.
+    /// </summary>
+    Task<bool> IsRunActiveAsync(Guid runId, CancellationToken ct);
+
     /// <summary>The application's last apply run that succeeded (newest first), if any; no tracking.</summary>
     Task<AppRun?> FindLastSuccessfulApplyAsync(Guid workspaceId, Guid appId, CancellationToken ct);
 

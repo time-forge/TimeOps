@@ -12,16 +12,27 @@ public enum AppSourceType
 
     /// <summary>Plain multi-document YAML stored on the application.</summary>
     Yaml,
+
+    /// <summary>A Helm chart or a YAML directory in a connected Git repository (path + revision), fetched by every run.</summary>
+    Git,
 }
+
+/// <summary>
+/// The Git source of an application: a connected repository, a path in it (null = root), a revision (branch, tag, ref or
+/// full SHA) and value files relative to the path (Helm charts only), in order.
+/// </summary>
+public sealed record AppGitSource(Guid RepositoryId, string? Path, string Revision, IReadOnlyList<string> ValueFiles);
 
 /// <summary>
 /// What a run deploys, copied onto the run when it starts (the worker runs the copy). YAML and values are
 /// <c>ISecretProtector</c> ciphertext (they may hold secrets); the run copies them as is.
 /// </summary>
 /// <param name="SecretGroupIdsJson">Ordered JSON list of the secret groups secrets resolve from; <c>[]</c> = the workspace's default group.</param>
+/// <param name="SourceRevision">Git only: what the run fetches (a run started from another run pins that run's commit).</param>
 public sealed record AppSnapshot(AppSourceType SourceType, string? RepoUrl, string? Chart, string? Version, string? ValuesCiphertext,
     string? YamlCiphertext, string? ManagedSecretName = null, string ManagedSecretKeysJson = App.EmptyList,
-    string SecretGroupIdsJson = App.EmptyList);
+    string SecretGroupIdsJson = App.EmptyList, Guid? SourceRepositoryId = null, string? SourcePath = null, string? SourceRevision = null,
+    string ValueFilesJson = App.EmptyList);
 
 /// <summary>
 /// An application (Argo CD's term; C# <c>App</c> to avoid clashing with the <c>TimeOps.Application</c> namespace): a
@@ -61,11 +72,24 @@ public sealed class App : AggregateRoot
     /// <summary>JSON list of <see cref="MaxSecretGroups"/> group ids.</summary>
     public const int SecretGroupIdsJsonMaxLength = 1000;
 
+    /// <summary>Git source: path in the repository (same rule as the source engine's sub-path).</summary>
+    public const int SourcePathMaxLength = 500;
+
+    /// <summary>Git source: branch, tag, ref or full SHA as entered.</summary>
+    public const int SourceRevisionMaxLength = 255;
+
+    public const string DefaultSourceRevision = "HEAD";
+
+    /// <summary>Most value files one Git source applies; each path ≤ <see cref="SourcePathMaxLength"/>.</summary>
+    public const int MaxValueFiles = 20;
+
+    public const int ValueFilesJsonMaxLength = 4000;
+
     private readonly List<AppSecretGroup> _secretGroups = [];
 
     public App(Guid workspaceId, Guid clusterId, string name, string @namespace, AppSourceType sourceType, string? repoUrl,
         string? chart, string? version, string? yamlCiphertext, string? valuesCiphertext, bool adoptExisting, bool overwriteSecrets,
-        int timeoutSeconds, string createdBy, DateTime now)
+        int timeoutSeconds, string createdBy, DateTime now, AppGitSource? git = null)
         : base(createdBy, now)
     {
         if (workspaceId == Guid.Empty) throw new ArgumentException("Workspace id is required.", nameof(workspaceId));
@@ -74,7 +98,7 @@ public sealed class App : AggregateRoot
         ClusterId = clusterId;
         Name = Required(name, NameMaxLength, nameof(name));
         Namespace = Required(@namespace, NamespaceMaxLength, nameof(@namespace));
-        ApplySettings(sourceType, repoUrl, chart, version, yamlCiphertext, valuesCiphertext, adoptExisting, overwriteSecrets, timeoutSeconds);
+        ApplySettings(sourceType, repoUrl, chart, version, yamlCiphertext, valuesCiphertext, adoptExisting, overwriteSecrets, timeoutSeconds, git);
         InventoryJson = EmptyInventory;
         SecretRefsJson = EmptyList;
         RenderedSecretRefsJson = EmptyList;
@@ -143,6 +167,20 @@ public sealed class App : AggregateRoot
 
     public DateTime? LastAppliedAt { get; private set; }
 
+    /// <summary>Git source: the connected repository (<c>source_repositories</c>).</summary>
+    public Guid? SourceRepositoryId { get; private set; }
+
+    /// <summary>Git source: path in the repository; null = its root.</summary>
+    public string? SourcePath { get; private set; }
+
+    /// <summary>Git source: the revision every run fetches.</summary>
+    public string? SourceRevision { get; private set; }
+
+    /// <summary>Git source: JSON list of value files relative to <see cref="SourcePath"/>, applied in order before the values.</summary>
+    public string ValueFilesJson { get; private set; } = EmptyList;
+
+    public IReadOnlyList<string> ValueFiles() => ReadNames(ValueFilesJson);
+
     /// <summary>The attached secret groups by position (link rows).</summary>
     public IReadOnlyList<AppSecretGroup> SecretGroups => _secretGroups;
 
@@ -161,7 +199,7 @@ public sealed class App : AggregateRoot
     }
 
     public AppSnapshot Snapshot() => new(SourceType, RepoUrl, Chart, Version, ValuesCiphertext, YamlCiphertext, ManagedSecretName, ManagedSecretKeysJson,
-        WriteIds(SecretGroupIds()));
+        WriteIds(SecretGroupIds()), SourceRepositoryId, SourcePath, SourceRevision, ValueFilesJson);
 
     /// <summary>A snapshot's group ids; <c>[]</c> (runs from before secret groups) = the default group.</summary>
     public static IReadOnlyList<Guid> ReadSecretGroupIds(string? json, Guid workspaceId)
@@ -212,9 +250,9 @@ public sealed class App : AggregateRoot
     }
 
     public void Update(AppSourceType sourceType, string? repoUrl, string? chart, string? version, string? yamlCiphertext, string? valuesCiphertext,
-        bool adoptExisting, bool overwriteSecrets, int timeoutSeconds, string actor, DateTime now)
+        bool adoptExisting, bool overwriteSecrets, int timeoutSeconds, string actor, DateTime now, AppGitSource? git = null)
     {
-        ApplySettings(sourceType, repoUrl, chart, version, yamlCiphertext, valuesCiphertext, adoptExisting, overwriteSecrets, timeoutSeconds);
+        ApplySettings(sourceType, repoUrl, chart, version, yamlCiphertext, valuesCiphertext, adoptExisting, overwriteSecrets, timeoutSeconds, git);
         SetUpdatedBy(actor, now);
     }
 
@@ -243,12 +281,18 @@ public sealed class App : AggregateRoot
     }
 
     private void ApplySettings(AppSourceType sourceType, string? repoUrl, string? chart, string? version, string? yamlCiphertext, string? valuesCiphertext,
-        bool adoptExisting, bool overwriteSecrets, int timeoutSeconds)
+        bool adoptExisting, bool overwriteSecrets, int timeoutSeconds, AppGitSource? git)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(timeoutSeconds, MinTimeoutSeconds, nameof(timeoutSeconds));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(timeoutSeconds, MaxTimeoutSeconds, nameof(timeoutSeconds));
         SourceType = sourceType;
-        if (sourceType == AppSourceType.Yaml)
+        ApplyGit(sourceType == AppSourceType.Git ? git ?? throw new ArgumentNullException(nameof(git)) : null);
+        if (sourceType == AppSourceType.Git)
+        {
+            RepoUrl = Chart = Version = null;
+            YamlCiphertext = null;
+        }
+        else if (sourceType == AppSourceType.Yaml)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(yamlCiphertext, nameof(yamlCiphertext));
             YamlCiphertext = Ciphertext(yamlCiphertext, nameof(yamlCiphertext));
@@ -265,6 +309,28 @@ public sealed class App : AggregateRoot
         AdoptExisting = adoptExisting;
         OverwriteSecrets = overwriteSecrets;
         TimeoutSeconds = timeoutSeconds;
+    }
+
+    /// <summary>Stores a Git source, or clears it (null) for the other source types.</summary>
+    private void ApplyGit(AppGitSource? git)
+    {
+        if (git is null)
+        {
+            SourceRepositoryId = null;
+            SourcePath = SourceRevision = null;
+            ValueFilesJson = EmptyList;
+            return;
+        }
+        if (git.RepositoryId == Guid.Empty) throw new ArgumentException("A repository is required.", nameof(git));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(git.ValueFiles.Count, MaxValueFiles, nameof(git));
+        if (git.ValueFiles.Any(f => string.IsNullOrWhiteSpace(f) || f.Trim().Length > SourcePathMaxLength))
+            throw new ArgumentException("Invalid value file.", nameof(git));
+        var files = System.Text.Json.JsonSerializer.Serialize(git.ValueFiles.Select(f => f.Trim()));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(files.Length, ValueFilesJsonMaxLength, nameof(git));
+        SourceRepositoryId = git.RepositoryId;
+        SourcePath = Optional(git.Path, SourcePathMaxLength, nameof(git));
+        SourceRevision = Optional(git.Revision, SourceRevisionMaxLength, nameof(git)) ?? DefaultSourceRevision;
+        ValueFilesJson = files;
     }
 
     private static string? Ciphertext(string? value, string name)

@@ -40,10 +40,12 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         var imported = await ClusterRequests.ImportAsync(ws);
         await AppTests.CreateAsync(ws, Chart(fromServer.Id, "on-server"));
         await AppTests.CreateAsync(ws, Chart(imported.Id, "on-import"));
-        await ApiAssert.Success<TimeOps.Contracts.SourceRepositories.SourceRepositoryResponse>(await ws.Client.PostAsJsonAsync(
+        var repository = await ApiAssert.Success<TimeOps.Contracts.SourceRepositories.SourceRepositoryResponse>(await ws.Client.PostAsJsonAsync(
             ws.Url(TimeOps.Api.Endpoints.SourceRepositoryEndpoints.Group),
             new TimeOps.Contracts.SourceRepositories.CreateSourceRepositoryRequest("charts", "https://github.com/org/charts", null,
                 TimeOps.Contracts.SourceRepositories.SourceAuthType.Token, null, "token-value"), TestJson.Options, Ct));
+        await AppTests.CreateAsync(ws, new CreateAppRequest(fromServer.Id, "from-git", "apps", AppSourceType.Git, null, null, null, null, null,
+            false, false, null, Git: new AppGitSourceRequest(repository.Id, "apps/web", "main", null)));
 
         Assert.Equal(HttpStatusCode.NoContent, (await keep.Client.DeleteAsync($"/api/v1/workspaces/{ws.Id}", Ct)).StatusCode);
 

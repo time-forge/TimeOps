@@ -83,8 +83,10 @@ secret, so they roll out; Argo CD users need a chart checksum annotation or Relo
    2. Connection (**built 2026-11-12**, `docs/superpowers/specs/2026-11-12-source-repositories-design.md`):
       `source_repositories` (URL + encrypted token), API, Repositories page, "Test connection" (resolves `HEAD`),
       hourly cache worker. Still to do: credential templates by URL prefix (one token for `https://github.com/my-org/`).
-   3. Deploy from Git: "Fetch source" run step, local chart path in the renderer, value files from the repository,
-      Helm / YAML directory detection, application form; runs record the SHA ("Run again" uses it).
+   3. Deploy from Git (**built 2026-11-13**, `docs/superpowers/specs/2026-11-13-deploy-from-git-design.md`): "Fetch
+      source" run step, local chart path in the renderer, value files from the repository, Helm / YAML directory
+      detection, application form; runs record the commit ("Run again" uses it); a repository in use cannot be deleted.
+      Chart dependencies must be vendored in `charts/` (`helm dependency build` would need `helm repo add`).
    4. Then: SSH deploy keys (pinned host keys), GitHub App (installation tokens), private Helm / OCI credentials.
    5. Then: Kustomize, private Helm dependencies (`helm dependency build` with registered credentials), values from
       another repository (Argo CD `$ref`); whole-repository extraction if symlinks to sibling folders are needed.

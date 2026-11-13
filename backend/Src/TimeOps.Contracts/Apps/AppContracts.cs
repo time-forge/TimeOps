@@ -12,7 +12,21 @@ public enum AppSourceType
 
     /// <summary>Plain multi-document YAML in <c>yaml</c>.</summary>
     Yaml,
+
+    /// <summary>A Helm chart or a YAML directory in a connected Git repository: <c>git</c>.</summary>
+    Git,
 }
+
+/// <summary>Git source of an application.</summary>
+/// <param name="RepositoryId">A connected repository of the workspace (source repositories API).</param>
+/// <param name="Path">Directory in the repository holding Chart.yaml or YAML manifests; empty = the root.</param>
+/// <param name="Revision">Branch, tag, refs/... or full commit SHA; empty = HEAD (the default branch).</param>
+/// <param name="ValueFiles">Helm only: value files relative to the path, applied in order before the application's values.</param>
+public sealed record AppGitSourceRequest(Guid RepositoryId, string? Path, string? Revision, IReadOnlyList<string>? ValueFiles);
+
+/// <param name="RepositoryName">Null when the repository was deleted meanwhile.</param>
+public sealed record AppGitSourceResponse(Guid RepositoryId, string? RepositoryName, string? RepositoryUrl, string? Path, string Revision,
+    IReadOnlyList<string> ValueFiles);
 
 /// <param name="ValuesYaml">Helm values (a YAML mapping). Encrypted at rest, shown in the UI, never logged. May reference
 /// workspace secrets as <c>${{ secrets.NAME }}</c> in string values.</param>
@@ -35,7 +49,8 @@ public sealed record CreateAppRequest(
     int? TimeoutSeconds,
     string? ManagedSecretName = null,
     IReadOnlyList<string>? ManagedSecretKeys = null,
-    IReadOnlyList<Guid>? SecretGroupIds = null);
+    IReadOnlyList<Guid>? SecretGroupIds = null,
+    AppGitSourceRequest? Git = null);
 
 /// <summary>Cluster, name and namespace never change (they identify the application's objects).</summary>
 public sealed record UpdateAppRequest(
@@ -50,7 +65,8 @@ public sealed record UpdateAppRequest(
     int? TimeoutSeconds,
     string? ManagedSecretName = null,
     IReadOnlyList<string>? ManagedSecretKeys = null,
-    IReadOnlyList<Guid>? SecretGroupIds = null);
+    IReadOnlyList<Guid>? SecretGroupIds = null,
+    AppGitSourceRequest? Git = null);
 
 /// <param name="SecretRefs">Workspace secret names the source and the managed Secret reference, plus the ones only the last successful apply found in the rendered manifests (a chart's own values or templates).</param>
 /// <param name="SecretsChanged">A referenced name resolves to another secret or version (or the references changed) since the last successful apply.</param>
@@ -86,7 +102,8 @@ public sealed record AppResponse(
     IReadOnlyList<string> ManagedSecretKeys,
     bool SecretsChanged,
     IReadOnlyList<AppSecretGroupResponse> SecretGroups,
-    bool SourceChanged);
+    bool SourceChanged,
+    AppGitSourceResponse? Git = null);
 
 /// <summary>An attached secret group, in resolution order (the last one holding a name wins).</summary>
 public sealed record AppSecretGroupResponse(Guid Id, string Name);

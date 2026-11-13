@@ -17,6 +17,7 @@ namespace TimeOps.Infra.Services.SourceRepositories;
 
 public sealed class SourceRepositoryService(
     ISourceRepositoryRepository repositories,
+    IAppRepository apps,
     IWorkspaceRepository workspaces,
     ISecretProtector secrets,
     ISourceFetcher fetcher,
@@ -105,6 +106,8 @@ public sealed class SourceRepositoryService(
     {
         var repository = await repositories.FindAsync(workspaceId, repositoryId, ct);
         if (repository is null) return SourceRepositoryErrors.NotFound(repositoryId);
+        if (await apps.ListNamesUsingSourceRepositoryAsync(workspaceId, repositoryId, ct) is { Count: > 0 } users)
+            return SourceRepositoryErrors.InUse(repository.Name, users);
         repositories.Delete(repository);
         await repositories.SaveChangesAsync(ct);
         await RemoveCacheAsync(Parse(repository.Url, workspaceId).ValueOrDefault, ct);

@@ -13,6 +13,33 @@ export const TIMEOUT_MIN = 30
 export const TIMEOUT_MAX = 3600
 export const DEFAULT_TIMEOUT_SECONDS = 300
 export const MANAGED_SECRET_NAME_MAX = 253
+// Git source rules, mirrored from the Api (TimeOps.Domains App, TimeOps.Sources SourceRules).
+export const GIT_PATH_MAX = 500
+export const GIT_REVISION_MAX = 255
+export const GIT_MAX_VALUE_FILES = 20
+/**
+ * Relative, '/'-separated, no empty / '.' / '..' segment, no leading '/' or '-', no '\\' or control character (the
+ * Api's SourceRules.IsValidPath; spaces are allowed).
+ */
+// eslint-disable-next-line no-control-regex -- control characters are what this rejects
+const CONTROL = /[\u0000-\u001f\u007f]/
+export const isGitPath = (path: string) =>
+  path.length > 0 &&
+  !path.startsWith("-") &&
+  !path.startsWith("/") &&
+  !path.includes("\\") &&
+  !CONTROL.test(path) &&
+  path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..")
+const GIT_PATH_MESSAGE = "A relative path in the repository (e.g. apps/n8n), without '.' or '..'."
+/** Branch, tag, refs/… or full SHA: no leading '-', whitespace, '..' or ~ ^ : \ ? * [. */
+const GIT_REVISION = /^(?!-)(?!.*\.\.)[^\s~^:\\?*[]+$/
+const GIT_REVISION_MESSAGE = "A branch, a tag, refs/… or a full commit SHA."
+/** The value files typed one per line. */
+export const valueFileList = (text: string) =>
+  text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
 /** Default name of the managed Secret (the Api applies the same default). */
 export const managedSecretDefault = (appName: string) => `${appName || "<app>"}-secrets`
 
@@ -20,6 +47,7 @@ export const SOURCE_LABELS: Record<AppSourceType, string> = {
   helm_repo: "Helm repository",
   oci: "OCI registry",
   yaml: "Plain YAML",
+  git: "Git repository",
 }
 const SOURCES = Object.keys(SOURCE_LABELS) as AppSourceType[]
 export const sourceItems = SOURCES.map((value) => ({ value, label: SOURCE_LABELS[value] }))
@@ -34,7 +62,12 @@ export const appSchema = z
       .min(1, "Enter a namespace.")
       .max(NAMESPACE_MAX)
       .regex(DNS_LABEL, DNS_MESSAGE),
-    sourceType: z.enum(["helm_repo", "oci", "yaml"]),
+    sourceType: z.enum(["helm_repo", "oci", "yaml", "git"]),
+    /** Git source: a connected repository, a path in it, a revision, value files (one per line). */
+    gitRepositoryId: z.string(),
+    gitPath: z.string().trim().max(GIT_PATH_MAX),
+    gitRevision: z.string().trim().max(GIT_REVISION_MAX),
+    gitValueFiles: z.string(),
     repoUrl: z.string().trim(),
     chart: z.string().trim(),
     version: z.string().trim(),
@@ -52,6 +85,24 @@ export const appSchema = z
       .max(APP_MAX_SECRET_GROUPS),
   })
   .superRefine((v, ctx) => {
+    if (v.sourceType === "git") {
+      if (!v.gitRepositoryId)
+        ctx.addIssue({ code: "custom", path: ["gitRepositoryId"], message: "Choose a repository." })
+      if (v.gitPath && !isGitPath(v.gitPath.replace(/\/+$/, "")))
+        ctx.addIssue({ code: "custom", path: ["gitPath"], message: GIT_PATH_MESSAGE })
+      if (v.gitRevision && !GIT_REVISION.test(v.gitRevision))
+        ctx.addIssue({ code: "custom", path: ["gitRevision"], message: GIT_REVISION_MESSAGE })
+      const files = valueFileList(v.gitValueFiles)
+      if (files.length > GIT_MAX_VALUE_FILES)
+        ctx.addIssue({
+          code: "custom",
+          path: ["gitValueFiles"],
+          message: `At most ${GIT_MAX_VALUE_FILES} value files.`,
+        })
+      if (files.some((f) => !isGitPath(f)))
+        ctx.addIssue({ code: "custom", path: ["gitValueFiles"], message: GIT_PATH_MESSAGE })
+      return
+    }
     if (v.sourceType === "yaml") {
       if (!v.yaml.trim())
         ctx.addIssue({ code: "custom", path: ["yaml"], message: "Enter the manifests." })
@@ -81,11 +132,22 @@ export const APP_FORM_FIELDS = [
   "managedSecretName",
   "managedSecretKeys",
   "secretGroupIds",
+  "gitRepositoryId",
+  "gitPath",
+  "gitRevision",
+  "gitValueFiles",
 ] as const
 
 /** A chart name as an application name, when it is a valid one (oci://…/charts/redis → redis). */
-export function suggestName(chart: string, repoUrl: string): string | null {
-  const base = (chart || repoUrl.split("/").pop() || "").trim().toLowerCase()
+export function suggestName(chart: string, repoUrl: string, gitPath = ""): string | null {
+  const base = (
+    chart ||
+    gitPath.replace(/\/+$/, "").split("/").pop() ||
+    repoUrl.split("/").pop() ||
+    ""
+  )
+    .trim()
+    .toLowerCase()
   return base && base.length <= NAME_MAX && DNS_LABEL.test(base) ? base : null
 }
 
@@ -99,6 +161,10 @@ export const appFormDefaults = (
   name: app?.name ?? "",
   namespace: app?.namespace ?? "",
   sourceType: app?.sourceType ?? "helm_repo",
+  gitRepositoryId: app?.git?.repositoryId ?? "",
+  gitPath: app?.git?.path ?? "",
+  gitRevision: app?.git && app.git.revision !== "HEAD" ? app.git.revision : "",
+  gitValueFiles: (app?.git?.valueFiles ?? []).join("\n"),
   repoUrl: app?.repoUrl ?? "",
   chart: app?.chart ?? "",
   version: app?.version ?? "",
@@ -119,9 +185,18 @@ export const appFormDefaults = (
 /** The request body fields shared by create and update (empty strings become null). */
 export const toSourceRequest = (v: AppFormOutput) => ({
   sourceType: v.sourceType,
-  repoUrl: v.sourceType === "yaml" ? null : v.repoUrl || null,
-  chart: v.sourceType === "yaml" ? null : v.chart || null,
-  version: v.sourceType === "yaml" ? null : v.version || null,
+  repoUrl: v.sourceType === "yaml" || v.sourceType === "git" ? null : v.repoUrl || null,
+  chart: v.sourceType === "yaml" || v.sourceType === "git" ? null : v.chart || null,
+  version: v.sourceType === "yaml" || v.sourceType === "git" ? null : v.version || null,
+  git:
+    v.sourceType === "git"
+      ? {
+          repositoryId: v.gitRepositoryId,
+          path: v.gitPath.replace(/\/+$/, "") || null,
+          revision: v.gitRevision || null,
+          valueFiles: valueFileList(v.gitValueFiles),
+        }
+      : null,
   yaml: v.sourceType === "yaml" ? v.yaml : null,
   // Values belong to charts: a YAML source never sends them (the hidden editor may still hold text typed before switching).
   valuesYaml: v.sourceType !== "yaml" && v.valuesYaml.trim() ? v.valuesYaml : null,

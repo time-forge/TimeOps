@@ -288,6 +288,20 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasDefaultValue("[]")
                         .HasColumnName("secret_refs_json");
 
+                    b.Property<string>("SourcePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("source_path");
+
+                    b.Property<Guid?>("SourceRepositoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_repository_id");
+
+                    b.Property<string>("SourceRevision")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("source_revision");
+
                     b.Property<string>("SourceType")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -306,6 +320,14 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("updated_by");
+
+                    b.Property<string>("ValueFilesJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("value_files_json");
 
                     b.Property<string>("ValuesCiphertext")
                         .HasMaxLength(90000)
@@ -334,6 +356,9 @@ namespace TimeOps.Migrations.Postgres.Migrations
 
                     b.HasIndex("WorkspaceId", "Name")
                         .HasDatabaseName("ix_applications_workspace_id_name");
+
+                    b.HasIndex("WorkspaceId", "SourceRepositoryId")
+                        .HasDatabaseName("ix_applications_workspace_id_source_repository_id");
 
                     b.HasIndex("WorkspaceId", "ClusterId", "Namespace", "Name")
                         .IsUnique()
@@ -366,6 +391,21 @@ namespace TimeOps.Migrations.Postgres.Migrations
                     b.Property<Guid>("ClusterId")
                         .HasColumnType("uuid")
                         .HasColumnName("cluster_id");
+
+                    b.Property<string>("CommitRef")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("commit_ref");
+
+                    b.Property<string>("CommitSha")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("commit_sha");
+
+                    b.Property<string>("CommitSubject")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("commit_subject");
 
                     b.Property<int>("CountConflict")
                         .HasColumnType("integer")
@@ -487,6 +527,20 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("character varying(20000)")
                         .HasColumnName("secret_versions_json");
 
+                    b.Property<string>("SourcePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("source_path");
+
+                    b.Property<Guid?>("SourceRepositoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_repository_id");
+
+                    b.Property<string>("SourceRevision")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("source_revision");
+
                     b.Property<string>("SourceType")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -522,6 +576,14 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("updated_by");
+
+                    b.Property<string>("ValueFilesJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("value_files_json");
 
                     b.Property<string>("ValuesCiphertext")
                         .HasMaxLength(90000)
@@ -2107,6 +2169,13 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_applications_cluster_workspace_id_cluster_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.SourceRepository", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "SourceRepositoryId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_applications_source_repository_workspace_id_source_reposito");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.AppRun", b =>

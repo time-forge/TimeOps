@@ -16,7 +16,11 @@ public static class AppErrors
         public const string SecretUnknown = "APP_SECRET_UNKNOWN";
         public const string SecretGroupUnknown = "APP_SECRET_GROUP_UNKNOWN";
         public const string SecretGroupNotAllowed = "APP_SECRET_GROUP_NOT_ALLOWED";
+        public const string SourceRepositoryUnknown = "APP_SOURCE_REPOSITORY_UNKNOWN";
     }
+
+    public static AppError SourceRepositoryUnknown(Guid repositoryId) =>
+        AppError.BadRequest(Codes.SourceRepositoryUnknown, $"Repository '{repositoryId}' is not connected in this workspace.");
 
     public static AppError NotFound(Guid appId) =>
         AppError.NotFound(Codes.NotFound, $"Application '{appId}' was not found.");

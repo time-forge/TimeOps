@@ -49,3 +49,12 @@ logs or exception messages. stderr is masked (`SecretMask`) before classificatio
 
 Real git over `file://` (`Support/GitRepoBuilder`), a logging / failing / sleeping wrapper (`Support/FakeGit`), and a
 smart-HTTP server requiring a token (`Support/HttpGitServer`: `git http-backend` as CGI). No network, no database.
+
+## Callers
+
+- Application runs (`AppRunExecutionService`, step "Fetch source"): owner `app-run` + run id; the snapshot is disposed
+  when the run ends. `SourceCacheWorker` (Api, hourly) prunes with `isOwnerActive` = the run is queued or running
+  (`IAppRepository.IsRunActiveAsync`); other owner kinds count as inactive.
+- What a fetched path holds is read in Infra (`Services/Apps/GitSourceLayout`), never in `TimeOps.Kubernetes`, which
+  only receives a local chart path.
+

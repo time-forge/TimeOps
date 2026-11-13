@@ -20,6 +20,7 @@ public sealed class AppService(
     IWorkspaceRepository workspaces,
     IWorkspaceSecretRepository workspaceSecrets,
     ISecretGroupRepository secretGroups,
+    ISourceRepositoryRepository sourceRepositories,
     ISecretResolutionService resolution,
     ISecretProtector secrets,
     TimeProvider time,
@@ -67,13 +68,16 @@ public sealed class AppService(
         var groupIds = request.SecretGroupIds ?? [workspaceId];
         var allowed = await CheckGroupsAsync(workspaceId, groupIds, cluster.Id, cluster.Name, request.Namespace, ct);
         if (allowed.IsFailed) return allowed.ToResult<AppResponse>();
+        var git = request.Git.ToDomain(request.SourceType);
+        if (git is not null && await sourceRepositories.FindAsync(workspaceId, git.RepositoryId, ct) is null)
+            return AppErrors.SourceRepositoryUnknown(git.RepositoryId);
         var references = await ReferencesAsync(workspaceId, groupIds, request.SourceType.ToDomain(), request.Yaml, request.ValuesYaml,
             request.ManagedSecretKeys, ct);
         if (references.IsFailed) return references.ToResult<AppResponse>();
         var (yaml, values) = secrets.Protect(workspaceId, request.Yaml, request.ValuesYaml);
         var app = new App(workspaceId, cluster.Id, request.Name, request.Namespace, request.SourceType.ToDomain(), request.RepoUrl, request.Chart,
             request.Version, yaml, values, request.AdoptExisting, request.OverwriteSecrets,
-            request.TimeoutSeconds ?? App.DefaultTimeoutSeconds, actor, Now);
+            request.TimeoutSeconds ?? App.DefaultTimeoutSeconds, actor, Now, git);
         SetSecrets(app, references.Value, request.ManagedSecretName, request.ManagedSecretKeys);
         app.SetSecretGroups(groupIds);
         await apps.AddAsync(app, ct);
@@ -92,12 +96,15 @@ public sealed class AppService(
         var cluster = await clusters.FindAsync(workspaceId, app.ClusterId, ct);
         var allowed = await CheckGroupsAsync(workspaceId, groupIds, app.ClusterId, cluster?.Name ?? app.ClusterId.ToString(), app.Namespace, ct);
         if (allowed.IsFailed) return allowed.ToResult<AppResponse>();
+        var git = request.Git.ToDomain(request.SourceType);
+        if (git is not null && await sourceRepositories.FindAsync(workspaceId, git.RepositoryId, ct) is null)
+            return AppErrors.SourceRepositoryUnknown(git.RepositoryId);
         var references = await ReferencesAsync(workspaceId, groupIds, request.SourceType.ToDomain(), request.Yaml, request.ValuesYaml,
             request.ManagedSecretKeys, ct);
         if (references.IsFailed) return references.ToResult<AppResponse>();
         var (yaml, values) = secrets.Protect(workspaceId, request.Yaml, request.ValuesYaml);
         app.Update(request.SourceType.ToDomain(), request.RepoUrl, request.Chart, request.Version, yaml, values,
-            request.AdoptExisting, request.OverwriteSecrets, request.TimeoutSeconds ?? app.TimeoutSeconds, actor, Now);
+            request.AdoptExisting, request.OverwriteSecrets, request.TimeoutSeconds ?? app.TimeoutSeconds, actor, Now, git);
         SetSecrets(app, references.Value, request.ManagedSecretName, request.ManagedSecretKeys);
         app.SetSecretGroups(groupIds);
         await apps.SaveChangesAsync(ct);
@@ -132,7 +139,10 @@ public sealed class AppService(
         // Only while something is deployed: after an uninstall the last apply describes objects that are gone.
         var sourceChanged = last is not null && app.InventoryCount > 0
                             && AppSourceChanges.Changed(app, last, source, secrets.Reveal(app.WorkspaceId, last.YamlCiphertext, last.ValuesCiphertext));
-        return app.ToResponse(clusterName, source, changed, groupNames, sourceChanged);
+        var repository = app.SourceRepositoryId is { } repositoryId
+            ? await sourceRepositories.FindAsync(app.WorkspaceId, repositoryId, ct)
+            : null;
+        return app.ToResponse(clusterName, source, changed, groupNames, sourceChanged, repository);
     }
 
     /// <summary>The groups exist in the workspace and their scopes allow the target (cluster + namespace).</summary>

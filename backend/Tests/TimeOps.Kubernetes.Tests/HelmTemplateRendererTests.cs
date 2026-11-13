@@ -38,6 +38,7 @@ public sealed class HelmTemplateRendererTests : IDisposable
         Assert.Equal(["template", "web", "nginx", "--repo", "https://charts.example", "--version", "15.0.0", "-n", "apps", "-f"],
             args[..10]);
         Assert.Equal(["--include-crds", "--kube-version", "v1.37.1"], args[11..]);
+        Assert.DoesNotContain("--skip-schema-validation", args);
         Assert.Equal(["ConfigMap", "Deployment"], result.Manifests.Select(m => m.Kind));
     }
 
@@ -52,6 +53,27 @@ public sealed class HelmTemplateRendererTests : IDisposable
         Assert.Equal(["template", "web", "oci://reg.example/charts/nginx", "--version", "1.0.0"], args[..5]);
         Assert.DoesNotContain("--repo", args);
         Assert.DoesNotContain("--kube-version", args);
+    }
+
+    [Fact]
+    public async Task Render_LocalChart_PathWithoutRepoOrVersion_ValueFilesBeforeAppValues()
+    {
+        var chart = Directory.CreateDirectory(Path.Combine(_dir, "chart")).FullName;
+        var prod = Path.Combine(chart, "values-prod.yaml");
+        var region = Path.Combine(chart, "values-eu.yaml");
+        var request = new RenderRequest(ChartSourceType.LocalChart, "web", "apps", null, chart, null, "replicaCount: 2", null, "v1.37.1",
+            ValueFiles: [prod, region]);
+
+        await Renderer().RenderAsync(request, Ct);
+
+        var args = Log().TakeWhile(l => !l.StartsWith("FILE ", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(["template", "web", chart, "-n", "apps", "-f", prod, "-f", region, "-f"], args[..10]);
+        Assert.DoesNotContain("--repo", args);
+        Assert.DoesNotContain("--version", args);
+        // A repository's chart may carry values.schema.json with $ref to URLs or files: never resolved on this host.
+        Assert.Contains("--skip-schema-validation", args);
+        // The application's values come last: they win over the repository's value files.
+        Assert.Equal("VALUES replicaCount: 2", Log().Last(l => l.StartsWith("VALUES ", StringComparison.Ordinal)));
     }
 
     [Fact]

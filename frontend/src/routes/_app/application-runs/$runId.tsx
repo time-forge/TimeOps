@@ -86,6 +86,16 @@ function AppRunPage() {
             {run.countConflict} conflict · {run.countPruned} {plan ? "prune" : "removed"}
             {run.revision !== null && ` · revision ${run.revision}`}
           </p>
+          {run.commitSha && (
+            <p className="text-xs text-muted-foreground">
+              Commit <span className="font-mono">{run.commitSha.slice(0, 7)}</span>
+              {run.commitRef && (
+                <span className="font-mono"> ({run.commitRef.replace("refs/heads/", "")})</span>
+              )}
+              {run.commitSubject && ` · ${run.commitSubject}`}
+              {run.sourcePath && <span className="font-mono"> · {run.sourcePath}</span>}
+            </p>
+          )}
           {usedSecrets.length > 0 && (
             <p className="text-xs text-muted-foreground">
               Secrets:{" "}
@@ -269,12 +279,16 @@ function AppRunPage() {
             <SheetTitle className="font-mono text-sm">
               {snapshot.sourceType === "yaml"
                 ? "Manifests"
-                : `${snapshot.chart ?? snapshot.repoUrl} ${snapshot.version ?? ""}`}
+                : snapshot.sourceType === "git"
+                  ? `${run.sourcePath ?? "/"} @ ${run.commitSha?.slice(0, 7) ?? run.sourceRevision ?? ""}`
+                  : `${snapshot.chart ?? snapshot.repoUrl} ${snapshot.version ?? ""}`}
             </SheetTitle>
             <SheetDescription className="text-[11px]">
               {snapshot.sourceType === "yaml"
                 ? "The YAML this run deployed."
-                : `Values this run used (${snapshot.repoUrl}).`}
+                : snapshot.sourceType === "git"
+                  ? "Values this run used (on top of the chart's own values and value files)."
+                  : `Values this run used (${snapshot.repoUrl}).`}
               {snapshot.managedSecretName &&
                 ` Managed Secret ${snapshot.managedSecretName}: ${snapshot.managedSecretKeys.join(", ")}.`}
             </SheetDescription>

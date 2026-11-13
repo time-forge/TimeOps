@@ -130,4 +130,6 @@ export const desiredReplicas = (node: AppResourceNode) => {
 export const sourceLabel = (app: App) =>
   app.sourceType === "yaml"
     ? "YAML"
-    : `${app.chart ?? app.repoUrl ?? "chart"} ${app.version ?? ""}`.trim()
+    : app.sourceType === "git" && app.git
+      ? `${app.git.repositoryName ?? "deleted repository"}/${app.git.path ?? ""} @ ${app.git.revision}`
+      : `${app.chart ?? app.repoUrl ?? "chart"} ${app.version ?? ""}`.trim()

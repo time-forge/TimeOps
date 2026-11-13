@@ -16,6 +16,7 @@ you described. Every change goes through a **plan** (what would change) and an *
 | Helm repository | The chart is published in a Helm repository (`https://…`, has an `index.yaml`)          | [helm-repository.md](helm-repository.md) |
 | OCI registry    | The chart is published in a container registry (`oci://…`): Docker Hub, GHCR, Harbor, … | [oci-registry.md](oci-registry.md)       |
 | Plain YAML      | You have Kubernetes manifests and no chart                                              | Paste them in **Manifests**              |
+| Git repository  | Your chart or manifests live in a Git repository (GitHub, GitLab, …), public or private | [git.md](git.md)                         |
 
 The chart's documentation usually says which one it uses (`helm repo add …` = Helm repository,
 `helm install … oci://…` = OCI registry). Many charts are published both ways.
@@ -29,7 +30,7 @@ The chart's documentation usually says which one it uses (`helm repo add …` = 
 | Cluster                  | Where it is installed (with its Kubernetes version). Chosen for you when the workspace has one. Cannot change later.                                                                    |
 | Name                     | Up to 53 characters. Labels every object the application owns. Filled from the chart name when empty. Cannot change later.                                                              |
 | Namespace                | Pick one of the cluster's namespaces, or type a new name (**Create …**): it is created on the first apply. Up to 63 characters. Cannot change later.                                    |
-| Source                   | Helm repository, OCI registry or Plain YAML (see the guides).                                                                                                                           |
+| Source                   | Helm repository, OCI registry, Plain YAML or Git repository (see the guides).                                                                                                                           |
 | Values                   | Your chart values in YAML. Optional: empty = the chart's defaults.                                                                                                                      |
 | Adopt existing objects   | Off by default. Turn it on to take over objects that already exist and no application manages (for example something installed earlier with `helm install`).                            |
 | Overwrite secrets        | Off by default. When off, keys that already exist in a Secret keep their value in the cluster (generated passwords survive a redeploy). Turn it on to write the chart's values instead. |

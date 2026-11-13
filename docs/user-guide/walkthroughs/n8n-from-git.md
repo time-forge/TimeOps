@@ -12,7 +12,7 @@ repository.
 | 2. Connect the repository in TimeOps | available |
 | 3. Test the connection | available |
 | 4. The chart and its database (CloudNativePG) | available |
-| 5. Deploy n8n from Git | **coming with "deploy from Git"**; the form below is the planned one |
+| 5. Deploy n8n from Git | available |
 
 ## 1. Create a read-only GitHub token
 
@@ -103,10 +103,7 @@ helm lint apps/n8n --set n8n.encryptionKey=x
 helm template n8n apps/n8n --set n8n.encryptionKey=x | grep '^kind:'
 ```
 
-## 5. Deploy n8n from Git (coming next)
-
-*Not available yet: applications deploy from Helm repositories, OCI registries and YAML today. This section describes
-the planned form so the repository can be prepared now.*
+## 5. Deploy n8n from Git
 
 **Applications → New application**, source **Git repository**:
 
@@ -129,5 +126,6 @@ n8n:
 Passwords never appear in these values: the chart references `POSTGRES_PASSWORD` and `N8N_ENCRYPTION_KEY`, and
 TimeOps fills them in its Secret at apply time.
 
-**Plan** fetches the revision, renders the chart and shows what would change; **Apply** deploys it. Each run records
-the exact commit, so **Run again** on an old run redeploys exactly that commit.
+**Create & plan**: the run fetches the revision (step **Fetch source**, with the commit), renders the chart and shows
+what would change; then **Apply**. Each run records the exact commit, so **Run again** on an old run redeploys exactly
+that commit. More: [applications from a Git repository](../applications/git.md).

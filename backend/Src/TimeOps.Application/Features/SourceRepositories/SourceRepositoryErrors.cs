@@ -11,7 +11,11 @@ public static class SourceRepositoryErrors
         public const string UrlTaken = "SOURCE_REPOSITORY_URL_TAKEN";
         public const string UrlInvalid = "SOURCE_REPOSITORY_URL_INVALID";
         public const string TokenRequired = "SOURCE_REPOSITORY_TOKEN_REQUIRED";
+        public const string InUse = "SOURCE_REPOSITORY_IN_USE";
     }
+
+    public static AppError InUse(string name, IEnumerable<string> apps) =>
+        AppError.Conflict(Codes.InUse, $"Repository '{name}' is the source of {string.Join(", ", apps)}. Change or delete those applications first.");
 
     public static AppError NotFound(Guid repositoryId) =>
         AppError.NotFound(Codes.NotFound, $"Repository '{repositoryId}' was not found.");

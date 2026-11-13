@@ -1,14 +1,17 @@
+using TimeOps.Application.Features.Apps;
+using TimeOps.Domains.Repositories;
 using TimeOps.Sources;
 
 namespace TimeOps.Api.Workers;
 
 /// <summary>
-/// Cleans the source cache at start and every hour: abandoned work directories, entries unused for
-/// <see cref="SourcesOptions.CacheMaxAgeDays"/>, the size cap. No snapshot owner exists yet (deploy from Git is the
-/// next step), so every owner counts as active and work directories go only after <see cref="SourcesOptions.MaxWorkAgeHours"/>.
+/// Cleans the source cache at start and every hour: work directories whose owner is no longer active (an application run
+/// that finished, or any unknown kind), entries unused for <see cref="SourcesOptions.CacheMaxAgeDays"/>, the size cap.
 /// </summary>
-public sealed class SourceCacheWorker(ISourceCache cache, TimeProvider time, ILogger<SourceCacheWorker> logger) : BackgroundService
+public sealed class SourceCacheWorker(ISourceCache cache, IServiceScopeFactory scopes, TimeProvider time, ILogger<SourceCacheWorker> logger)
+    : BackgroundService
 {
+
     private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -18,7 +21,10 @@ public sealed class SourceCacheWorker(ISourceCache cache, TimeProvider time, ILo
         {
             try
             {
-                var result = await cache.PruneAsync((_, _) => Task.FromResult(true), stoppingToken);
+                await using var scope = scopes.CreateAsyncScope();
+                var apps = scope.ServiceProvider.GetRequiredService<IAppRepository>();
+                var result = await cache.PruneAsync(
+                    (owner, ct) => owner.Kind == SourceOwners.AppRun ? apps.IsRunActiveAsync(owner.Id, ct) : Task.FromResult(false), stoppingToken);
                 if (result.WorkDirsDeleted + result.ReposEvicted > 0)
                     logger.LogInformation("Source cache: {WorkDirs} work dir(s) deleted, {Repos} repository cache(s) evicted, {Bytes} bytes freed",
                         result.WorkDirsDeleted, result.ReposEvicted, result.BytesFreed);

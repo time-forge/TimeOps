@@ -118,9 +118,15 @@ clusters whose API port is closed, later; it is not called.
 
 | Mode | Steps |
 |---|---|
-| plan | Connect, Render, Plan |
-| apply | Connect, Render, Plan, Apply, Wait for health, Prune |
+| plan | Connect, (Fetch source), Render, Plan |
+| apply | Connect, (Fetch source), Render, Plan, Apply, Wait for health, Prune |
 | uninstall | Connect, Delete, Wait for deletion |
+
+**Fetch source** runs for Git sources only (`docs/superpowers/specs/2026-11-13-deploy-from-git-design.md`): resolve the
+revision to a commit, check out the path through `TimeOps.Sources` (owner `app-run` + run id, deleted when the run
+ends), read it (`Infra/Services/Apps/GitSourceLayout`: `Chart.yaml` → local chart rendered with its value files then
+the application's values; otherwise the directory's `*.yaml` / `*.yml`; Kustomize and non-vendored chart dependencies
+refused), and record `commit_sha` / `commit_ref` / `commit_subject` on the run. "Run again" pins the recorded commit.
 
 - Same rules as provisioning runs (`.claude/rules/jobs.md`): the table is the source of truth, owner + lease,
   interrupted on lease expiry, never re-run automatically. Worker: `AppRunWorker` (Api). `Provisioning:MaxConcurrentRuns`
@@ -209,7 +215,7 @@ the `HttpClient` handlers. Infra's `TerminalService.OpenPodAsync` keeps the clus
 
 - The Api host needs the **helm CLI** (`Kubernetes:HelmPath`, default `helm` on PATH; `Kubernetes:TimeoutSeconds`,
   default 120, 5–900). Missing helm → the render step fails with a clear message; TimeOps never downloads it. Plain
-  YAML applications need no helm. (No Docker image exists yet; when it does, it installs a pinned helm.)
+  YAML applications need no helm. Git sources also need the **git CLI** (`Sources:GitPath`, `.claude/rules/sources.md`). (No Docker image exists yet; when it does, it installs a pinned helm.)
 - Chart sources need a pinned version (`latest` is rejected). OCI charts: `repoUrl` is the `oci://` reference
   (plus `chart` when given). Private repositories / registries need credentials: not supported yet.
 - Values and YAML are stored encrypted and shown to users of the workspace; put passwords in workspace secrets
@@ -219,4 +225,4 @@ the `HttpClient` handlers. Infra's `TerminalService.OpenPodAsync` keeps the clus
 ## Next
 
 Cluster resources: watch (realtime), port-forward, generic kinds and CRDs, permissions per role.
-An SSH tunnel for clusters whose API port is closed (the connector is kept), charts from Git, an external secret store (Key Vault / External Secrets Operator), multi-node clusters, and releases.
+An SSH tunnel for clusters whose API port is closed (the connector is kept), Kustomize from Git, an external secret store (Key Vault / External Secrets Operator), multi-node clusters, and releases.

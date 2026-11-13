@@ -59,6 +59,7 @@ erDiagram
     secret_groups ||--o{ app_secret_groups : "attached to (service refuses delete)"
     workspaces ||--o{ workspace_secrets : owns
     workspaces ||--o{ source_repositories : "connects (Git)"
+    source_repositories |o--o{ applications : "Git source of (delete refused while used)"
     workspace_secrets ||--o{ secret_apply_items : "save and apply queue"
     applications |o--o{ secret_apply_items : "re-applied (no FK)"
     servers ||--o| cluster_nodes : "member of (max one cluster)"
@@ -547,6 +548,10 @@ An application (Argo CD's term; C# `App`): a Helm chart or plain YAML installed 
 | `last_run_id` | uuid | yes | Plain column (no FK) |
 | `last_applied_at` | datetime | yes | |
 | audit columns | | | |
+| `source_repository_id` | uuid | yes | Git source: `(workspace_id, source_repository_id)` FK → `source_repositories`, cascade for workspace deletion (the service refuses to delete a repository in use: `SOURCE_REPOSITORY_IN_USE`) |
+| `source_path` | string(500) | yes | Git source: directory in the repository (null = root) |
+| `source_revision` | string(255) | yes | Git source: branch, tag, ref or full SHA every run fetches (default `HEAD`) |
+| `value_files_json` | string(4000) | no | Git source: JSON list of value files relative to the path (default `[]`) |
 
 ### `application_runs`
 
@@ -567,6 +572,10 @@ groups), `secret_versions_json` (20000: JSON secret name → `{ group, version }
 from before secret groups hold name → version, read as the default group; values are resolved at execution and never
 stored), `warnings_json` (8000: JSON list, e.g. a secret value rendered outside a
 Secret; names only), audit columns.
+
+Git runs also snapshot `source_repository_id`, `source_path`, `source_revision`, `value_files_json` (as on
+`applications`; a run started from another run pins `source_revision` to that run's commit) and record what Fetch
+source checked out: `commit_sha` (64), `commit_ref` (255), `commit_subject` (200).
 
 ### `secret_groups`
 
@@ -878,6 +887,7 @@ needed; global roles stay as they are.
 | `applications` | (none: `secret_refs_json` or `rendered_secret_refs_json LIKE '%"NAME"%'`) | `ListUsingSecretAsync` (candidates for "used by" / delete check / save and apply, then resolved per application): scans the workspace's applications; tens to hundreds of rows |
 | `workspace_secrets` | unique `(workspace_id, group_id, name)` (now) | Name uniqueness per group (409 `SECRET_NAME_TAKEN`); `FindByNameAsync`; `ListInGroupsAsync` (resolution: names in the attached groups), `ListByGroupsAsync`, `CountByGroupAsync`; group FK index |
 | `workspace_secrets` | `(workspace_id, name)` (now) | Secrets list ordered by name across groups |
+| `applications` | `(workspace_id, source_repository_id)` | Applications using a repository (`ListNamesUsingSourceRepositoryAsync`, delete check); FK index |
 | `source_repositories` | unique `(workspace_id, name)` | Name uniqueness (409 `SOURCE_REPOSITORY_NAME_TAKEN`); list order; FK index |
 | `source_repositories` | unique `(workspace_id, normalized_url)` | One connection per repository (409 `SOURCE_REPOSITORY_URL_TAKEN`) |
 | `source_repositories` | unique `(workspace_id, id)` (alternate key) | Composite FK target for later references |

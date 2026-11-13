@@ -12,6 +12,7 @@ using TimeOps.Kubernetes.Connection;
 using TimeOps.Kubernetes.Manifests;
 using TimeOps.Kubernetes.Rendering;
 using TimeOps.Kubernetes.Secrets;
+using TimeOps.Sources;
 using App = TimeOps.Domains.Entities.App;
 
 namespace TimeOps.Infra.Services.Apps;
@@ -37,12 +38,23 @@ public sealed class AppRunExecutionService(
     IRunLogBuffer buffer,
     IRunCancellation cancellation,
     ISecretProtector secrets,
+    ISourceRepositoryRepository sourceRepositories,
+    ISourceFetcher sourceFetcher,
+    IOptions<SourcesOptions> sourcesOptions,
     IOptions<ProvisioningOptions> options,
     TimeProvider time,
     ILogger<AppRunExecutionService> logger) : IAppRunExecutionService
 {
     private const string AppGone = "The application was deleted before the run started.";
     private const string ClusterGone = "The cluster no longer exists.";
+    private const string RepositoryGone = "The application's Git repository was deleted. Choose another repository.";
+    private const string GitSourceMissing = "The application has no Git repository. Edit the application.";
+    private const string AuthenticationHint =
+        "The repository's token was refused, or it cannot see this repository: edit it in Delivery → Repositories. ";
+    private const string TokenUnreadable =
+        "The repository's token cannot be decrypted (the encryption keys changed): enter it again in Delivery → Repositories.";
+    private const int ShortShaLength = 7;
+    private const string RootPath = "/";
     private const string CancelledStep = "Cancelled by a user.";
     private const string Stopped = "TimeOps stopped while the run was executing. Check the cluster, then start the run again.";
     private const string Unexpected = "The run failed unexpectedly. See the Api log for details.";
@@ -73,7 +85,12 @@ public sealed class AppRunExecutionService(
         /// <summary>Names only the render referenced (recorded on the application by a successful apply).</summary>
         public IReadOnlyList<string> RenderedSecretRefs { get; set; } = [];
         public IReadOnlyList<string> Warnings { get; set; } = [];
+        /// <summary>Git source: the commit Fetch source checked out (recorded even when a later step fails).</summary>
+        public (string Sha, string? Ref, string? Subject)? Commit { get; set; }
     }
+
+    /// <summary>A fetched Git source: the snapshot (deleted when the run ends) and what it holds.</summary>
+    private sealed record GitFetch(SourceSnapshot Snapshot, GitSourceContent Content);
 
     /// <summary>
     /// Workspace secrets the run uses: name → value (in memory only), name → group and version (recorded) and the group
@@ -134,6 +151,7 @@ public sealed class AppRunExecutionService(
     private void Record(AppRun run, App? app, Outcome outcome, RunStatus status, ValueMask mask)
     {
         if (outcome.SecretVersions is { } versions) run.RecordSecrets(versions);
+        if (outcome.Commit is { } commit) run.RecordCommit(commit.Sha, commit.Ref, commit.Subject);
         if (outcome.Warnings.Count > 0) run.RecordWarnings(AppRunRecords.WriteWarnings(outcome.Warnings));
         if (outcome.Objects?.Select(o => o with { Message = mask.Mask(o.Message) }).ToList() is { } objects)
             run.RecordObjects(AppRunRecords.WriteObjects(objects), AppRunRecords.Count(objects, status == RunStatus.Failed));
@@ -210,14 +228,36 @@ public sealed class AppRunExecutionService(
                 return removed.Succeeded ? (RunStatus.Succeeded, null) : (RunStatus.Failed, removed.Error);
             }
 
+            GitFetch? git = null;
+            if (run.SourceType == AppSourceType.Git)
+            {
+                await reporter.StepAsync(AppRunSteps.FetchSource, ct);
+                var (fetched, fetchError) = await FetchAsync(run, reporter, outcome, ct);
+                if (fetched is null) return (RunStatus.Failed, fetchError);
+                git = fetched;
+            }
+            // The snapshot is deleted whatever happens next (success, failure, cancellation).
+            await using var snapshot = new SnapshotLease(this, git?.Snapshot, run.Id);
+
             await reporter.StepAsync(AppRunSteps.Render, ct);
             RenderResult rendered;
             try
             {
                 // Escapes kept: the pass over the render resolves only what the chart itself references.
                 var values = source.ValuesYaml is null ? null : SecretPlaceholders.SubstituteValues(source.ValuesYaml, resolved.Values, keepEscaped: true);
-                rendered = await renderer.RenderAsync(new RenderRequest(ToSource(run.SourceType), run.AppName, run.Namespace, run.RepoUrl,
-                    ChartReference(run), run.Version, values, source.Yaml, kubeVersion.Split(BuildMetadata)[0], [.. resolved.Values.Values]), ct);
+                var kube = kubeVersion.Split(BuildMetadata)[0];
+                var request = git switch
+                {
+                    { Content.Kind: GitSourceKind.HelmChart } => new RenderRequest(ChartSourceType.LocalChart, run.AppName, run.Namespace, null,
+                        git.Snapshot.RootPath, null, values, null, kube, [.. resolved.Values.Values], git.Content.ValueFiles),
+                    { Content.Kind: GitSourceKind.YamlDirectory } => new RenderRequest(ChartSourceType.Yaml, run.AppName, run.Namespace, null, null,
+                        null, null, git.Content.Yaml, kube, [.. resolved.Values.Values]),
+                    _ => new RenderRequest(ToSource(run.SourceType), run.AppName, run.Namespace, run.RepoUrl, ChartReference(run), run.Version, values,
+                        source.Yaml, kube, [.. resolved.Values.Values]),
+                };
+                if (git?.Content.Kind == GitSourceKind.YamlDirectory && values is not null)
+                    reporter.Line("Warning: the application's values are ignored: the path holds plain YAML manifests, not a Helm chart.");
+                rendered = await renderer.RenderAsync(request, ct);
             }
             catch (Exception error) when (error is RenderException or SecretPlaceholderException)
             {
@@ -401,6 +441,95 @@ public sealed class AppRunExecutionService(
         }
     }
 
+    /// <summary>
+    /// Fetch source: resolve the revision, check the commit out (owner = this run), read what the path holds. Failures are
+    /// the step's error (engine messages are masked); the snapshot of a failed read is deleted here.
+    /// </summary>
+    private async Task<(GitFetch?, string?)> FetchAsync(AppRun run, AppRunReporter reporter, Outcome outcome, CancellationToken ct)
+    {
+        if (run.SourceRepositoryId is not { } repositoryId) return (null, GitSourceMissing);
+        var repository = await sourceRepositories.FindAsync(run.WorkspaceId, repositoryId, ct);
+        if (repository is null) return (null, RepositoryGone);
+        SourceLocation location;
+        try
+        {
+            location = SourceLocation.Parse(repository.Url, run.WorkspaceId.ToString(), sourcesOptions.Value);
+        }
+        catch (SourceException error)
+        {
+            return (null, error.Message);
+        }
+        SourceCredentials credentials = SourceCredentials.None;
+        if (repository is { AuthType: SourceAuthType.Token, TokenCiphertext: { } token })
+        {
+            try
+            {
+                credentials = new SourceCredentials.HttpsToken(repository.Username ?? "",
+                    secrets.Decrypt(token, new SecretScope(run.WorkspaceId, SecretPurposes.SourceToken)));
+            }
+            catch (Exception error) when (error is System.Security.Cryptography.CryptographicException or FormatException)
+            {
+                return (null, TokenUnreadable);
+            }
+        }
+        var revision = run.SourceRevision ?? App.DefaultSourceRevision;
+        reporter.Line($"Repository {repository.Name} ({repository.NormalizedUrl}), path {run.SourcePath ?? RootPath}");
+
+        SourceSnapshot? snapshot = null;
+        try
+        {
+            var resolvedRevision = await sourceFetcher.ResolveAsync(location, credentials, revision, ct);
+            reporter.Line(resolvedRevision.Ref is null
+                ? $"Revision {revision} → {Short(resolvedRevision.Sha)}"
+                : $"Revision {revision} → {Short(resolvedRevision.Sha)} ({resolvedRevision.Ref})");
+            snapshot = await sourceFetcher.CheckoutAsync(location, credentials, resolvedRevision, new CheckoutOptions(run.SourcePath),
+                new WorkOwner(SourceOwners.AppRun, run.Id), ct);
+            var commit = snapshot.Commit;
+            outcome.Commit = (commit.Sha, resolvedRevision.Ref, commit.Subject);
+            reporter.Line($"Commit {Short(commit.Sha)} by {commit.Author}: {commit.Subject} ({snapshot.FileCount} files)");
+            var content = GitSourceLayout.Read(snapshot.RootPath, run.ValueFiles());
+            reporter.Line(content.Kind == GitSourceKind.HelmChart
+                ? $"Helm chart{(content.ValueFiles.Count > 0 ? $" with {content.ValueFiles.Count} value file(s)" : "")}"
+                : "Plain YAML manifests");
+            return (new GitFetch(snapshot, content), null);
+        }
+        catch (Exception error) when (error is SourceException or GitSourceException)
+        {
+            await DisposeQuietlyAsync(snapshot, run.Id);
+            return (null, error is SourceException { Kind: SourceErrorKind.AuthenticationFailed } ? AuthenticationHint + error.Message : error.Message);
+        }
+        catch
+        {
+            await DisposeQuietlyAsync(snapshot, run.Id);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Deletes a snapshot; a failure is logged, never thrown: it must not turn the run's outcome (or its real error) into
+    /// another one. The cache worker removes what is left once the run has ended.
+    /// </summary>
+    private async Task DisposeQuietlyAsync(SourceSnapshot? snapshot, Guid runId)
+    {
+        if (snapshot is null) return;
+        try
+        {
+            await snapshot.DisposeAsync();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(error, "Could not delete the source snapshot of application run {RunId}; the cache worker removes it later", runId);
+        }
+    }
+
+    /// <summary>Owns a fetched snapshot for the rest of the run and deletes it quietly at the end (<see cref="DisposeQuietlyAsync"/>).</summary>
+    private sealed class SnapshotLease(AppRunExecutionService owner, SourceSnapshot? snapshot, Guid runId) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => new(owner.DisposeQuietlyAsync(snapshot, runId));
+    }
+
+    private static string Short(string sha) => sha.Length > ShortShaLength ? sha[..ShortShaLength] : sha;
+
     /// <summary>OCI charts are addressed by their <c>oci://</c> reference (repo URL, plus the chart name when given).</summary>
     private static string? ChartReference(AppRun run) =>
         run.SourceType != AppSourceType.Oci ? run.Chart
@@ -411,6 +540,7 @@ public sealed class AppRunExecutionService(
     {
         AppSourceType.Oci => ChartSourceType.Oci,
         AppSourceType.Yaml => ChartSourceType.Yaml,
-        _ => ChartSourceType.HelmRepo,
+        AppSourceType.HelmRepo => ChartSourceType.HelmRepo,
+        _ => throw new ArgumentOutOfRangeException(nameof(source), source, "Git sources render from their fetched path."),
     };
 }

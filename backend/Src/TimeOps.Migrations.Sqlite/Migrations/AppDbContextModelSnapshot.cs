@@ -277,6 +277,20 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasDefaultValue("[]")
                         .HasColumnName("secret_refs_json");
 
+                    b.Property<string>("SourcePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source_path");
+
+                    b.Property<Guid?>("SourceRepositoryId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source_repository_id");
+
+                    b.Property<string>("SourceRevision")
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source_revision");
+
                     b.Property<string>("SourceType")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -295,6 +309,14 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT")
                         .HasColumnName("updated_by");
+
+                    b.Property<string>("ValueFilesJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("value_files_json");
 
                     b.Property<string>("ValuesCiphertext")
                         .HasMaxLength(90000)
@@ -323,6 +345,9 @@ namespace TimeOps.Migrations.Sqlite.Migrations
 
                     b.HasIndex("WorkspaceId", "Name")
                         .HasDatabaseName("ix_applications_workspace_id_name");
+
+                    b.HasIndex("WorkspaceId", "SourceRepositoryId")
+                        .HasDatabaseName("ix_applications_workspace_id_source_repository_id");
 
                     b.HasIndex("WorkspaceId", "ClusterId", "Namespace", "Name")
                         .IsUnique()
@@ -355,6 +380,21 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                     b.Property<Guid>("ClusterId")
                         .HasColumnType("TEXT")
                         .HasColumnName("cluster_id");
+
+                    b.Property<string>("CommitRef")
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("commit_ref");
+
+                    b.Property<string>("CommitSha")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("commit_sha");
+
+                    b.Property<string>("CommitSubject")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("commit_subject");
 
                     b.Property<int>("CountConflict")
                         .HasColumnType("INTEGER")
@@ -476,6 +516,20 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("secret_versions_json");
 
+                    b.Property<string>("SourcePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source_path");
+
+                    b.Property<Guid?>("SourceRepositoryId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source_repository_id");
+
+                    b.Property<string>("SourceRevision")
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source_revision");
+
                     b.Property<string>("SourceType")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -511,6 +565,14 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT")
                         .HasColumnName("updated_by");
+
+                    b.Property<string>("ValueFilesJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("value_files_json");
 
                     b.Property<string>("ValuesCiphertext")
                         .HasMaxLength(90000)
@@ -2096,6 +2158,13 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_applications_cluster_workspace_id_cluster_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.SourceRepository", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "SourceRepositoryId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_applications_source_repository_workspace_id_source_repository_id");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.AppRun", b =>

@@ -80,6 +80,44 @@ internal static partial class AppValidation
         });
     }
 
+    /// <summary>Git source: required for type Git (repository, engine path / revision rules, value files), refused otherwise.</summary>
+    public static void Git<T>(AbstractValidator<T> v, Func<T, AppSourceType> type, Func<T, AppGitSourceRequest?> git)
+    {
+        v.When(x => type(x) == AppSourceType.Git, () =>
+        {
+            v.RuleFor(x => git(x)).NotNull().WithMessage(GitRequiredMessage).OverridePropertyName(GitProperty);
+            v.RuleFor(x => git(x)!.RepositoryId).NotEmpty().WithMessage(GitRepositoryMessage).When(x => git(x) is not null)
+                .OverridePropertyName(GitRepositoryProperty);
+            v.RuleFor(x => git(x)!.Path).MaximumLength(App.SourcePathMaxLength)
+                .Must(p => string.IsNullOrWhiteSpace(p) || TimeOps.Sources.SourceRules.IsValidPath(p.Trim().TrimEnd('/')))
+                .WithMessage(GitPathMessage).When(x => git(x) is not null).OverridePropertyName(GitPathProperty);
+            v.RuleFor(x => git(x)!.Revision).MaximumLength(App.SourceRevisionMaxLength)
+                .Must(r => string.IsNullOrWhiteSpace(r) || TimeOps.Sources.SourceRules.IsValidRevision(r.Trim()))
+                .WithMessage(GitRevisionMessage).When(x => git(x) is not null).OverridePropertyName(GitRevisionProperty);
+            v.RuleFor(x => git(x)!.ValueFiles)
+                .Must(f => f is null || f.Count(n => !string.IsNullOrWhiteSpace(n)) <= App.MaxValueFiles)
+                .WithMessage(TooManyValueFilesMessage)
+                .Must(f => f is null || f.Where(n => !string.IsNullOrWhiteSpace(n)).All(n => n.Trim().Length <= App.SourcePathMaxLength
+                    && TimeOps.Sources.SourceRules.IsValidPath(n.Trim())))
+                .WithMessage(GitValueFileMessage).When(x => git(x) is not null).OverridePropertyName(GitValueFilesProperty);
+        });
+        v.When(x => type(x) != AppSourceType.Git, () =>
+            v.RuleFor(x => git(x)).Null().WithMessage(GitOnlyMessage).OverridePropertyName(GitProperty));
+    }
+
+    private const string GitProperty = nameof(CreateAppRequest.Git);
+    private const string GitRepositoryProperty = GitProperty + "." + nameof(AppGitSourceRequest.RepositoryId);
+    private const string GitPathProperty = GitProperty + "." + nameof(AppGitSourceRequest.Path);
+    private const string GitRevisionProperty = GitProperty + "." + nameof(AppGitSourceRequest.Revision);
+    private const string GitValueFilesProperty = GitProperty + "." + nameof(AppGitSourceRequest.ValueFiles);
+    private static readonly string TooManyValueFilesMessage = $"At most {App.MaxValueFiles} value files.";
+    private const string GitRequiredMessage = "Choose a repository, a path and a revision.";
+    private const string GitRepositoryMessage = "Choose a repository.";
+    private const string GitPathMessage = "Use a relative path in the repository (e.g. apps/n8n), without '.' or '..'.";
+    private const string GitRevisionMessage = "Use a branch, a tag, refs/... or a full commit SHA.";
+    private const string GitValueFileMessage = "Use paths relative to the chart's directory (e.g. values-prod.yaml), without '..'.";
+    private const string GitOnlyMessage = "A Git source is only allowed with the source type Git.";
+
     public static IRuleBuilderOptions<T, string> DnsLabelRule<T>(this IRuleBuilder<T, string> rule, int max) =>
         rule.NotEmpty().MaximumLength(max).Must(v => v is null || DnsLabel().IsMatch(v)).WithMessage(DnsLabelMessage);
 
@@ -102,7 +140,7 @@ internal static partial class AppValidation
                 .OverridePropertyName("RepoUrl");
             v.RuleFor(x => chart(x)).MaximumLength(App.ChartMaxLength).OverridePropertyName("Chart");
         });
-        v.When(x => type(x) != AppSourceType.Yaml, () =>
+        v.When(x => type(x) is AppSourceType.HelmRepo or AppSourceType.Oci, () =>
             v.RuleFor(x => version(x)).NotEmpty().MaximumLength(App.VersionMaxLength)
                 .Must(s => !string.Equals(s?.Trim(), Latest, StringComparison.OrdinalIgnoreCase)).WithMessage(VersionMessage)
                 .OverridePropertyName("Version"));
@@ -148,6 +186,7 @@ public sealed class CreateAppRequestValidator : AbstractValidator<CreateAppReque
         AppValidation.ManagedSecret(this, x => x.ManagedSecretName, x => x.ManagedSecretKeys);
         AppValidation.SecretReferences(this, x => x.SourceType, x => x.Yaml, x => x.ValuesYaml, x => x.ManagedSecretKeys);
         AppValidation.SecretGroups(this, x => x.SecretGroupIds);
+        AppValidation.Git(this, x => x.SourceType, x => x.Git);
     }
 }
 
@@ -159,6 +198,7 @@ public sealed class UpdateAppRequestValidator : AbstractValidator<UpdateAppReque
         AppValidation.ManagedSecret(this, x => x.ManagedSecretName, x => x.ManagedSecretKeys);
         AppValidation.SecretReferences(this, x => x.SourceType, x => x.Yaml, x => x.ValuesYaml, x => x.ManagedSecretKeys);
         AppValidation.SecretGroups(this, x => x.SecretGroupIds);
+        AppValidation.Git(this, x => x.SourceType, x => x.Git);
     }
 }
 
