@@ -119,7 +119,7 @@ function Canvas({ app, nodes, search, selectedId, onOpen, onAction }: Props) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [positions, setPositions] = useState<Positions>(new Map())
   const [layoutRun, setLayoutRun] = useState(0)
-  // The view fits the graph after the first layout and on "ELK Layout", not when a poll adds or removes a pod.
+  // The view fits the graph after the first layout and on "Auto layout", not when a poll adds or removes a pod.
   const laidOut = useRef(false)
   const fittedRun = useRef(0)
 
@@ -195,7 +195,7 @@ function Canvas({ app, nodes, search, selectedId, onOpen, onAction }: Props) {
     }
   }, [shape, layoutRun, fitView])
 
-  // Dragging moves a card; the next layout (shape change or "ELK Layout") places it again.
+  // Dragging moves a card; the next layout (shape change or "Auto layout") places it again.
   const onNodesChange = (changes: NodeChange<ResourceCardNode>[]) => {
     const moved = changes.filter((c) => c.type === "position" && c.position)
     if (moved.length === 0) return
@@ -271,7 +271,7 @@ function Canvas({ app, nodes, search, selectedId, onOpen, onAction }: Props) {
     // React Flow needs a definite height: a percentage of a min-height parent resolves to auto (0 px), so the flow
     // fills an absolute layer of the card, which grows with the page column.
     <div className="relative min-h-155 w-full flex-1 overflow-hidden rounded-xl border">
-      {/* Floating canvas toolbar (reference: ELK Layout, zoom in / out, zoom % = fit). */}
+      {/* Floating canvas toolbar (reference: Auto layout, zoom in / out, zoom % = fit). */}
       <div className="absolute top-4 left-6 z-20 flex items-center rounded-xl border bg-popover/95 p-1 text-popover-foreground shadow-lg backdrop-blur-md select-none">
         <ToolbarButton
           label="Auto layout (ELK)"
@@ -279,7 +279,7 @@ function Canvas({ app, nodes, search, selectedId, onOpen, onAction }: Props) {
           className="gap-1.5 font-semibold text-primary"
         >
           <Icon name="autoLayout" className="size-3.5" />
-          <span className="hidden font-mono text-[11px] sm:inline">ELK Layout</span>
+          <span className="hidden font-mono text-[11px] sm:inline">Auto layout</span>
         </ToolbarButton>
         <div className="mx-1.5 h-4 w-px bg-border" />
         <ToolbarButton label="Zoom in" onClick={() => void zoomIn({ duration: 200 })}>

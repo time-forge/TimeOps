@@ -27,20 +27,20 @@ The chart's documentation usually says which one it uses (`helm repo add …` = 
 
 ### 1. Where it runs
 
-| Field | Meaning |
-|---|---|
-| Cluster | Where it is installed (with its Kubernetes version). Chosen for you when the workspace has one. **Cannot change later.** |
-| Name | Up to 53 characters. Labels every object the application owns. Filled from the chart name when empty. **Cannot change later.** |
-| Namespace | Pick one of the cluster's namespaces, or type a new name (**Create …**). A new namespace is created on the first apply. Up to 63 characters. **Cannot change later.** |
-| Environment | The stage it belongs to (`dev`, `production`…; see [Environments](../environments.md)). Pre-filled by the environment rules once cluster and namespace are set. Where an *Only* rule matches, only its environments are offered. A protected environment asks for its name before apply and uninstall. |
+| Field       | Meaning                                                                                                                                                                                                                                                                                                |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Cluster     | Where it is installed (with its Kubernetes version). Chosen for you when the workspace has one. **Cannot change later.**                                                                                                                                                                               |
+| Name        | Up to 53 characters. Labels every object the application owns. Filled from the chart name when empty. **Cannot change later.**                                                                                                                                                                         |
+| Namespace   | Pick one of the cluster's namespaces, or type a new name (**Create …**). A new namespace is created on the first apply. Up to 63 characters. **Cannot change later.**                                                                                                                                  |
+| Environment | The stage it belongs to (`dev`, `production`…; see [Environments](../environments.md)). Pre-filled by the environment rules once cluster and namespace are set. Where an _Only_ rule matches, only its environments are offered. A protected environment asks for its name before apply and uninstall. |
 
 ### 2. What it installs
 
-| Field | Meaning |
-|---|---|
-| Source | Helm repository, OCI registry, Plain YAML or Git repository (see the guides above). |
+| Field        | Meaning                                                                                                                                                                                                                                                                                                                                 |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source       | Helm repository, OCI registry, Plain YAML or Git repository (see the guides above).                                                                                                                                                                                                                                                     |
 | Secret group | Where `${{ secrets.NAME }}` takes its values: the picked group first, then **`default`**, which every application shares. Leave it on `default` when the application has no values of its own; pick the environment's group (for example `automation-prod`) otherwise. See [Passwords and other secrets](#passwords-and-other-secrets). |
-| Values | Your chart values in YAML. Optional: empty = the chart's defaults. **Insert secret** writes a `${{ secrets.NAME }}` reference at the cursor; it lists only the secrets the picked group and `default` provide. (Plain YAML shows **Manifests** instead.) |
+| Values       | Your chart values in YAML. Optional: empty = the chart's defaults. **Insert secret** writes a `${{ secrets.NAME }}` reference at the cursor; it lists only the secrets the picked group and `default` provide. (Plain YAML shows **Manifests** instead.)                                                                                |
 
 ### 3. Advanced (closed by default)
 
@@ -48,12 +48,12 @@ The chart's documentation usually says which one it uses (`helm repo add …` = 
 inside, for example `Managed Secret: DB_PASSWORD · adopts existing objects · timeout 600s`. It opens by itself when a
 field inside has an error.
 
-| Setting | Default | Turn it on / change it when… |
-|---|---|---|
-| Managed Secret | none | the chart reads passwords from an **existing Kubernetes Secret** instead of from its values |
-| Adopt existing objects | off | the objects **already exist** in the cluster and no application manages them |
-| Overwrite secrets | off | you want the chart's Secret values to **replace** what is in the cluster on every apply |
-| Health timeout | 300 s | the application takes **longer than 5 minutes** to become healthy (big images, slow databases) |
+| Setting                | Default | Turn it on / change it when…                                                                   |
+| ---------------------- | ------- | ---------------------------------------------------------------------------------------------- |
+| Managed Secret         | none    | the chart reads passwords from an **existing Kubernetes Secret** instead of from its values    |
+| Adopt existing objects | off     | the objects **already exist** in the cluster and no application manages them                   |
+| Overwrite secrets      | off     | you want the chart's Secret values to **replace** what is in the cluster on every apply        |
+| Health timeout         | 300 s   | the application takes **longer than 5 minutes** to become healthy (big images, slow databases) |
 
 #### Managed Secret
 
@@ -70,9 +70,9 @@ tick. Each secret name becomes one key.
 ```yaml
 # values of a chart that reads an existing Secret
 auth:
-  existingSecret: n8n-secrets   # the managed Secret
+  existingSecret: n8n-secrets # the managed Secret
   secretKeys:
-    passwordKey: DB_PASSWORD     # a ticked key
+    passwordKey: DB_PASSWORD # a ticked key
 ```
 
 Not needed when you write `${{ secrets.NAME }}` directly in the values: the chart then builds its own Secret.
@@ -142,7 +142,7 @@ provisioned.
   the cluster created from them (ReplicaSets, Pods, EndpointSlices). **Tree view** shows the same as a list. The filter
   next to the name dims what does not match; **-** / **+** on a card hides or shows its children.
 - In the graph: scroll to move, **Ctrl** (or **Cmd**) + scroll or a trackpad pinch to zoom, drag a card to move it.
-  **ELK Layout** arranges every card again (and undoes your moves); the **%** button fits the whole graph on screen.
+  **Auto layout** arranges every card again (and undoes your moves); the **%** button fits the whole graph on screen.
 - **Click a card** for its details: health and why, ready / restarts / images, labels, events, and the actions of the
   cluster pages: **View manifest**, **Logs** and **Shell** (pods), **Restart** and **Scale** (workloads), **Delete**.
   The ⋮ menu of a card has the same actions.
@@ -203,9 +203,9 @@ dbPassword: ${{ secrets.DB_PASSWORD }}
 Secrets live in **groups**. Every workspace has a `default` group; create more on **Secrets → Groups**, typically one
 per environment, and give each the **same secret names** with different values:
 
-| Group | `DB_PASSWORD` |
-|---|---|
-| `dev` | the dev password |
+| Group        | `DB_PASSWORD`           |
+| ------------ | ----------------------- |
+| `dev`        | the dev password        |
 | `production` | the production password |
 
 On the application, **Secret group** picks one group. The values stay identical in every environment
@@ -232,14 +232,14 @@ delete it yourself when it is empty and no longer needed.
 
 ## When something fails
 
-| Symptom                                      | Likely cause                                                                                                                                       |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Plan or Apply refused: cluster busy          | Another application run (or provisioning) is active on that cluster. Wait for it to finish.                                                        |
-| Render fails: chart or version not found     | Wrong repository URL, chart name or version. Check them with the commands in the source's guide.                                                   |
-| Render fails: `unauthorized` / `401` / `403` | The repository or registry is private. Private sources are not supported yet.                                                                      |
-| Render fails: `helm` not found               | The TimeOps server has no `helm` command. Ask your administrator.                                                                                  |
-| Saving fails: secret group not allowed | The group's scopes do not include this cluster / namespace. Attach another group, or widen the group's scopes on **Secrets → Groups**. |
-| Plan fails: the rendered manifests reference a secret that is not in the application's secret groups | The chart itself references that name. Create the secret in an attached group, or attach the group that holds it. |
-| Plan fails: secrets referenced outside a Secret | The chart puts `${{ secrets.… }}` in a Deployment or a ConfigMap. Move it into a Secret, or set the value in the application's values instead. |
-| Plan shows `conflict`                        | An object with the same name exists and no application owns it. Remove it, or turn on **Adopt existing objects**.                                  |
-| Apply fails at Wait for health               | Pods do not start in time. Open the cluster's **Pods** page: status, events and logs show why (wrong image, missing secret, not enough resources). |
+| Symptom                                                                                              | Likely cause                                                                                                                                       |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plan or Apply refused: cluster busy                                                                  | Another application run (or provisioning) is active on that cluster. Wait for it to finish.                                                        |
+| Render fails: chart or version not found                                                             | Wrong repository URL, chart name or version. Check them with the commands in the source's guide.                                                   |
+| Render fails: `unauthorized` / `401` / `403`                                                         | The repository or registry is private. Private sources are not supported yet.                                                                      |
+| Render fails: `helm` not found                                                                       | The TimeOps server has no `helm` command. Ask your administrator.                                                                                  |
+| Saving fails: secret group not allowed                                                               | The group's scopes do not include this cluster / namespace. Attach another group, or widen the group's scopes on **Secrets → Groups**.             |
+| Plan fails: the rendered manifests reference a secret that is not in the application's secret groups | The chart itself references that name. Create the secret in an attached group, or attach the group that holds it.                                  |
+| Plan fails: secrets referenced outside a Secret                                                      | The chart puts `${{ secrets.… }}` in a Deployment or a ConfigMap. Move it into a Secret, or set the value in the application's values instead.     |
+| Plan shows `conflict`                                                                                | An object with the same name exists and no application owns it. Remove it, or turn on **Adopt existing objects**.                                  |
+| Apply fails at Wait for health                                                                       | Pods do not start in time. Open the cluster's **Pods** page: status, events and logs show why (wrong image, missing secret, not enough resources). |
