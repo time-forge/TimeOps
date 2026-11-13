@@ -13,6 +13,7 @@ import {
 import { ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { EnvironmentBadge } from "@/components/environments/environment-badge"
 import {
   Select,
   SelectContent,
@@ -30,6 +31,7 @@ import {
 } from "@/components/ui/table"
 import { useGetAppList } from "@/hooks/api/use-app"
 import { useGetClusterList } from "@/hooks/api/use-cluster"
+import { useGetEnvironmentList } from "@/hooks/api/use-environment"
 import { useDebouncedSearch } from "@/hooks/use-debounced"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
@@ -43,6 +45,7 @@ const SORT_FIELDS = ["name", "namespace", "revision", "lastAppliedAt", "createdA
 const searchSchema = z.object({
   q: z.string().optional().catch(undefined),
   clusterId: z.string().optional().catch(undefined),
+  environmentId: z.string().optional().catch(undefined),
   page: z.coerce.number().int().min(1).max(MAX_PAGE).optional().catch(undefined),
   pageSize: z.coerce.number().int().refine(isPageSize).optional().catch(undefined),
   sortBy: z.enum(SORT_FIELDS).optional().catch(undefined),
@@ -55,7 +58,7 @@ export const Route = createFileRoute("/_app/applications/")({
 })
 
 const SKELETON_ROWS = 4
-const COLUMNS = 7
+const COLUMNS = 8
 
 function ApplicationsPage() {
   const workspaceId = useWorkspaceId()
@@ -64,19 +67,25 @@ function ApplicationsPage() {
   const pageSize = search.pageSize ?? DEFAULT_PAGE_SIZE
   const page = search.page ?? 1
   const { data: clusters } = useGetClusterList(workspaceId)
+  const { data: environments } = useGetEnvironmentList(workspaceId)
   const { data, isLoading, error } = useGetAppList(workspaceId, {
     page,
     pageSize,
     clusterId: search.clusterId,
+    environmentId: search.environmentId,
     search: search.q,
     sortBy: search.sortBy,
     sortDesc: search.sortDesc,
   })
   const visible = data?.items ?? []
-  const filtering = Boolean(search.q || search.clusterId)
+  const filtering = Boolean(search.q || search.clusterId || search.environmentId)
   const clusterItems = [
     { value: ALL, label: "All clusters" },
     ...(clusters ?? []).map((c) => ({ value: c.id, label: c.name })),
+  ]
+  const environmentItems = [
+    { value: ALL, label: "All environments" },
+    ...(environments ?? []).map((e) => ({ value: e.id, label: e.name })),
   ]
 
   const setSearch = (next: Partial<z.infer<typeof searchSchema>>, resetPage = true) =>
@@ -146,8 +155,33 @@ function ApplicationsPage() {
             ))}
           </SelectContent>
         </Select>
+        {(environments?.length ?? 0) > 0 && (
+          <Select
+            items={environmentItems}
+            value={search.environmentId ?? ALL}
+            onValueChange={(value) =>
+              setSearch({ environmentId: value && value !== ALL ? value : undefined })
+            }
+          >
+            <SelectTrigger className="w-48" aria-label="Environment">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {environmentItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         {filtering && (
-          <Button variant="ghost" onClick={() => setSearch({ q: undefined, clusterId: undefined })}>
+          <Button
+            variant="ghost"
+            onClick={() =>
+              setSearch({ q: undefined, clusterId: undefined, environmentId: undefined })
+            }
+          >
             <X data-icon="inline-start" />
             Reset
           </Button>
@@ -184,6 +218,7 @@ function ApplicationsPage() {
               <SortableHead field="name" sort={search} onSort={setSearch} className="px-4">
                 Application
               </SortableHead>
+              <TableHead className="px-4">Environment</TableHead>
               <TableHead className="px-4">Cluster</TableHead>
               <SortableHead field="namespace" sort={search} onSort={setSearch} className="px-4">
                 Namespace
@@ -237,6 +272,13 @@ function ApplicationsPage() {
                   }
                 >
                   <TableCell className="px-4 py-3 font-semibold">{app.name}</TableCell>
+                  <TableCell className="px-4">
+                    {app.environment ? (
+                      <EnvironmentBadge environment={app.environment} />
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
                   <TableCell className="px-4">{app.clusterName ?? "—"}</TableCell>
                   <TableCell className="px-4 font-mono">{app.namespace}</TableCell>
                   <TableCell className="px-4">

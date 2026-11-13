@@ -48,6 +48,14 @@ public sealed class AppConfiguration : IEntityTypeConfiguration<App>
             .HasPrincipalKey(r => new { r.WorkspaceId, r.Id })
             .OnDelete(DeleteBehavior.Cascade);
 
+        // Environment label. Single-column FK with SET NULL, the one exception to composite keys: deleting an environment
+        // keeps its applications (decided 2026-11-13) and a composite key cannot null only environment_id. The service
+        // checks the environment belongs to the application's workspace.
+        builder.HasOne<AppEnvironment>().WithMany()
+            .HasForeignKey(a => a.EnvironmentId)
+            .HasPrincipalKey(e => e.Id)
+            .OnDelete(DeleteBehavior.SetNull);
+
         // Attached secret groups, always loaded with the application (resolution order); replaced as a whole.
         builder.HasMany(a => a.SecretGroups).WithOne()
             .HasForeignKey(l => new { l.WorkspaceId, l.AppId })
@@ -57,6 +65,8 @@ public sealed class AppConfiguration : IEntityTypeConfiguration<App>
 
         // One application per name in a cluster namespace; also the cluster filter and the FK index.
         builder.HasIndex(a => new { a.WorkspaceId, a.ClusterId, a.Namespace, a.Name }).IsUnique();
+        // Applications filtered by environment; FK index.
+        builder.HasIndex(a => new { a.WorkspaceId, a.EnvironmentId });
         // Applications page sorted by name (default order).
         builder.HasIndex(a => new { a.WorkspaceId, a.Name });
         // Applications using a repository (delete check); FK index.

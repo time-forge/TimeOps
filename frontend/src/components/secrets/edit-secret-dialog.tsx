@@ -10,6 +10,7 @@ import type { SecretApplyItemStatus, SecretApplyResult, WorkspaceSecret } from "
 import { SECRET_DESCRIPTION_MAX } from "@/components/secrets/create-secret-dialog"
 import { SecretValueInput } from "@/components/secrets/secret-value-input"
 import { ToneBadge, type Tone } from "@/components/shared/status"
+import { EnvironmentBadge } from "@/components/environments/environment-badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -92,7 +93,8 @@ function EditSecretBody({
   const apply = useApplySecret(workspaceId)
   const [apiError, setApiError] = useState<string | null>(null)
   const [selected, setSelected] = useState<Set<string>>(
-    () => new Set(secret.usedBy.map((u) => u.appId))
+    // Protected environments are opt-in: choosing one here is the confirmation its apply asks for.
+    () => new Set(secret.usedBy.filter((u) => !u.environment?.protected).map((u) => u.appId))
   )
   const [results, setResults] = useState<SecretApplyResult[] | null>(null)
   const form = useForm<EditSecretForm>({
@@ -243,6 +245,7 @@ function EditSecretBody({
                           <span className="text-muted-foreground"> · {u.clusterName}</span>
                         )}
                       </label>
+                      {u.environment && <EnvironmentBadge environment={u.environment} />}
                       <span className="text-muted-foreground">
                         {u.appliedVersion ? `runs v${u.appliedVersion}` : "not applied with it"}
                       </span>

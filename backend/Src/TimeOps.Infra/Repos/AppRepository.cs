@@ -20,6 +20,7 @@ public sealed class AppRepository(AppDbContext db) : Repository<App>(db), IAppRe
     {
         var query = Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId);
         if (filter.ClusterId is { } clusterId) query = query.Where(a => a.ClusterId == clusterId);
+        if (filter.EnvironmentId is { } environmentId) query = query.Where(a => a.EnvironmentId == environmentId);
         // Names and namespaces are lowercase DNS labels: Contains is exact on both providers.
         if (filter.Search is { } search) query = query.Where(a => a.Name.Contains(search) || a.Namespace.Contains(search));
         var total = await query.CountAsync(ct);
@@ -40,6 +41,10 @@ public sealed class AppRepository(AppDbContext db) : Repository<App>(db), IAppRe
                 && (a.SecretRefsJson.Contains(quoted) || a.RenderedSecretRefsJson.Contains(quoted)))
             .OrderBy(a => a.Name).ThenBy(a => a.Id).ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<AppPlacement>> ListPlacementsAsync(Guid workspaceId, CancellationToken ct) =>
+        await Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId)
+            .Select(a => new AppPlacement(a.Id, a.ClusterId, a.Namespace, a.EnvironmentId)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<App>> ListAttachingGroupAsync(Guid workspaceId, Guid groupId, CancellationToken ct) =>
         await Set.AsNoTracking()

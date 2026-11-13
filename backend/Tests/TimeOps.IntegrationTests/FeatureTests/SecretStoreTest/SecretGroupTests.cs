@@ -178,7 +178,7 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
             // Bypasses the service check on purpose: scopes can also change between a save and a run.
             var groups = scope.ServiceProvider.GetRequiredService<ISecretGroupRepository>();
             var group = (await groups.FindAsync(ws.Id, prd.Id, Ct))!;
-            group.Update(null, [(clusterId, "*-prd")], "tester", DateTime.UtcNow);
+            group.Update(null, [(clusterId, "*-prd", null)], "tester", DateTime.UtcNow);
             await groups.SaveChangesAsync(Ct);
         }
         var sessionsBefore = api.Sessions.Count;

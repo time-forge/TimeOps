@@ -6,11 +6,15 @@ import { Controller, useForm, useWatch } from "react-hook-form"
 import type { Cluster } from "@/@types/models"
 import { GitSourceFields } from "@/components/apps/git-source-fields"
 import { ManagedSecretSection } from "@/components/apps/managed-secret-section"
+import { EnvironmentField } from "@/components/apps/environment-field"
 import { NamespaceField } from "@/components/apps/namespace-field"
+import { SecretGroupSelect } from "@/components/apps/secret-group-select"
 import { SecretGroupsField } from "@/components/apps/secret-groups-field"
 import { SecretPicker } from "@/components/apps/secret-picker"
 import { YamlEditor } from "@/components/runs/yaml-editor"
+import { Icon } from "@/components/shared/icons"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Field,
@@ -34,6 +38,7 @@ import {
   NAMESPACE_MAX,
   NAME_MAX,
   TIMEOUT_MAX,
+  DEFAULT_TIMEOUT_SECONDS,
   TIMEOUT_MIN,
   appSchema,
   sourceItems,
@@ -45,7 +50,8 @@ import { useGetSecretList } from "@/hooks/api/use-secret"
 import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { applyApiErrors } from "@/lib/form-errors"
-import { resolvedSecrets } from "@/lib/secret-group"
+import { cn } from "@/lib/utils"
+import { isSimpleGroupLayout, resolvedSecrets } from "@/lib/secret-group"
 
 /**
  * Create (cluster, name, namespace editable) or edit an application. `onSave` returns the mutation promise; Api field
@@ -83,6 +89,33 @@ export function AppForm({
   const { data: allSecrets } = useGetSecretList(workspaceId)
   const { data: groups } = useGetSecretGroupList(workspaceId)
   const groupIds = useWatch({ control: form.control, name: "secretGroupIds" })
+  const managedKeys = useWatch({ control: form.control, name: "managedSecretKeys" })
+  const adopt = useWatch({ control: form.control, name: "adoptExisting" })
+  const overwrite = useWatch({ control: form.control, name: "overwriteSecrets" })
+  const timeout = useWatch({ control: form.control, name: "timeoutSeconds" })
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const advancedErrors = Boolean(
+    errors.managedSecretKeys || errors.managedSecretName || errors.timeoutSeconds
+  )
+  /** Kept open while a field inside has an error, so the error is never hidden. */
+  const advancedShown = advancedOpen || advancedErrors
+  /** What the closed section holds, so nothing set there is hidden. */
+  const advancedSummary = [
+    managedKeys?.length ? `Managed Secret: ${managedKeys.join(", ")}` : "No managed Secret",
+    adopt && "adopts existing objects",
+    overwrite && "overwrites secrets",
+    `timeout ${String(timeout ?? DEFAULT_TIMEOUT_SECONDS)}s`,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+  /**
+   * One group on top of `default` (the usual case) shows a single picker. An application saved with another layout
+   * (several groups, or without `default` first) keeps the ordered list so nothing changes behind its back.
+   */
+  const [simpleGroups] = useState(
+    () => !workspaceId || isSimpleGroupLayout(initial.secretGroupIds ?? [], workspaceId)
+  )
+  const pickedGroup = (groups ?? []).find((g) => g.id === groupIds?.at(-1))
   /** What the source can reference: one secret per name, from the last attached group holding it. */
   const secrets = resolvedSecrets(allSecrets ?? [], groupIds)
   const editor = useRef<EditorView | null>(null)
@@ -98,6 +131,9 @@ export function AppForm({
     label: c.kubeVersion ? `${c.name} · ${c.kubeVersion}` : c.name,
   }))
   const clusterId = useWatch({ control: form.control, name: "clusterId" })
+  const namespace = useWatch({ control: form.control, name: "namespace" })
+  /** Once the user picks an environment (even "none"), the rules stop pre-filling it. */
+  const [environmentPicked, setEnvironmentPicked] = useState(false)
   /** Fills an empty name from the chart (the user can still change it). */
   const suggestNameFromChart = () => {
     if (editing || form.getValues("name")) return
@@ -123,6 +159,8 @@ export function AppForm({
               CLUSTER_NOT_FOUND: "clusterId",
               APP_SECRET_GROUP_UNKNOWN: "secretGroupIds",
               APP_SECRET_GROUP_NOT_ALLOWED: "secretGroupIds",
+              ENVIRONMENT_NOT_FOUND: "environmentId",
+              ENVIRONMENT_NOT_ALLOWED: "environmentId",
             },
           })
         )
@@ -325,24 +363,84 @@ export function AppForm({
             </div>
           )}
 
-          <Field data-invalid={Boolean(errors.secretGroupIds)}>
-            <FieldLabel>Secret groups</FieldLabel>
+          <Field data-invalid={Boolean(errors.environmentId)}>
+            <FieldLabel>Environment</FieldLabel>
             <FieldDescription className="-mt-1 text-xs">
-              <code className="font-mono">{"${{ secrets.NAME }}"}</code> resolves from these groups
-              in order; when several hold a name, the last one wins. Attach the group of this
-              application's environment (e.g. production); the values stay the same everywhere.
+              The stage this application belongs to. Rules of the Environments page pre-fill it and
+              may limit the choice for this cluster and namespace.
+            </FieldDescription>
+            <Controller
+              control={form.control}
+              name="environmentId"
+              render={({ field }) => (
+                <EnvironmentField
+                  workspaceId={workspaceId}
+                  clusterId={clusterId || undefined}
+                  namespace={namespace}
+                  value={field.value}
+                  onChange={(id) => {
+                    setEnvironmentPicked(true)
+                    form.setValue("environmentId", id, { shouldDirty: true })
+                  }}
+                  onPrefill={(id) => form.setValue("environmentId", id)}
+                  prefill={!editing && !environmentPicked}
+                  disabled={isPending}
+                  invalid={Boolean(errors.environmentId)}
+                />
+              )}
+            />
+            <FieldError errors={[errors.environmentId]} />
+          </Field>
+
+          <Field data-invalid={Boolean(errors.secretGroupIds)}>
+            <FieldLabel>{simpleGroups ? "Secret group" : "Secret groups"}</FieldLabel>
+            <FieldDescription className="-mt-1 text-xs">
+              {simpleGroups ? (
+                <>
+                  <code className="font-mono">{"${{ secrets.NAME }}"}</code> resolves from{" "}
+                  {pickedGroup && !pickedGroup.isDefault ? (
+                    <>
+                      <span className="font-mono">{pickedGroup.name}</span>, then from{" "}
+                      <span className="font-mono">default</span> (shared by every application)
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-mono">default</span>, shared by every application. Pick
+                      this application&apos;s environment group (e.g. production) to give it its own
+                      values
+                    </>
+                  )}
+                  .
+                </>
+              ) : (
+                <>
+                  <code className="font-mono">{"${{ secrets.NAME }}"}</code> resolves from these
+                  groups in order; when several hold a name, the last one wins.
+                </>
+              )}
             </FieldDescription>
             <Controller
               control={form.control}
               name="secretGroupIds"
-              render={({ field }) => (
-                <SecretGroupsField
-                  groups={groups ?? []}
-                  value={field.value}
-                  onChange={field.onChange}
-                  disabled={isPending}
-                />
-              )}
+              render={({ field }) =>
+                simpleGroups && workspaceId ? (
+                  <SecretGroupSelect
+                    groups={groups ?? []}
+                    workspaceId={workspaceId}
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={isPending}
+                    invalid={Boolean(errors.secretGroupIds)}
+                  />
+                ) : (
+                  <SecretGroupsField
+                    groups={groups ?? []}
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={isPending}
+                  />
+                )
+              }
             />
             <FieldError errors={[errors.secretGroupIds]} />
           </Field>
@@ -403,75 +501,102 @@ export function AppForm({
             </Field>
           )}
 
-          <Controller
-            control={form.control}
-            name="managedSecretKeys"
-            render={({ field }) => (
-              <ManagedSecretSection
-                secrets={secrets}
-                appName={appName}
-                managedName={managedName}
-                keys={field.value}
-                onKeysChange={field.onChange}
-                nameInput={form.register("managedSecretName")}
-                nameError={errors.managedSecretName}
-                keysError={errors.managedSecretKeys}
+          {/* Rarely changed settings: closed by default, opened when one of them has an error. */}
+          <Collapsible
+            open={advancedShown}
+            onOpenChange={setAdvancedOpen}
+            className="space-y-4 border-t pt-3"
+          >
+            <CollapsibleTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-auto w-full justify-start gap-2 px-2 py-1.5 text-left"
+                />
+              }
+            >
+              <Icon
+                name="next"
+                className={cn("size-4 transition-transform", advancedShown && "rotate-90")}
               />
-            )}
-          />
+              <span className="text-sm font-medium">Advanced</span>
+              <span className="min-w-0 truncate text-xs font-normal text-muted-foreground">
+                {advancedSummary}
+              </span>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-4">
+              <Controller
+                control={form.control}
+                name="managedSecretKeys"
+                render={({ field }) => (
+                  <ManagedSecretSection
+                    secrets={secrets}
+                    appName={appName}
+                    managedName={managedName}
+                    keys={field.value}
+                    onKeysChange={field.onChange}
+                    nameInput={form.register("managedSecretName")}
+                    nameError={errors.managedSecretName}
+                    keysError={errors.managedSecretKeys}
+                  />
+                )}
+              />
 
-          <div className="grid gap-4 md:grid-cols-3">
-            <Field orientation="horizontal">
-              <Controller
-                control={form.control}
-                name="adoptExisting"
-                render={({ field }) => (
-                  <Checkbox
-                    id="app-adopt"
-                    checked={field.value}
-                    onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+              <div className="grid gap-4 md:grid-cols-3">
+                <Field orientation="horizontal">
+                  <Controller
+                    control={form.control}
+                    name="adoptExisting"
+                    render={({ field }) => (
+                      <Checkbox
+                        id="app-adopt"
+                        checked={field.value}
+                        onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+                      />
+                    )}
                   />
-                )}
-              />
-              <div>
-                <FieldLabel htmlFor="app-adopt">Adopt existing objects</FieldLabel>
-                <FieldDescription className="text-xs">
-                  Take over objects no application manages.
-                </FieldDescription>
-              </div>
-            </Field>
-            <Field orientation="horizontal">
-              <Controller
-                control={form.control}
-                name="overwriteSecrets"
-                render={({ field }) => (
-                  <Checkbox
-                    id="app-secrets"
-                    checked={field.value}
-                    onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+                  <div>
+                    <FieldLabel htmlFor="app-adopt">Adopt existing objects</FieldLabel>
+                    <FieldDescription className="text-xs">
+                      Take over objects no application manages.
+                    </FieldDescription>
+                  </div>
+                </Field>
+                <Field orientation="horizontal">
+                  <Controller
+                    control={form.control}
+                    name="overwriteSecrets"
+                    render={({ field }) => (
+                      <Checkbox
+                        id="app-secrets"
+                        checked={field.value}
+                        onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+                      />
+                    )}
                   />
-                )}
-              />
-              <div>
-                <FieldLabel htmlFor="app-secrets">Overwrite secrets</FieldLabel>
-                <FieldDescription className="text-xs">
-                  Apply rendered Secret data; otherwise existing keys keep their value.
-                </FieldDescription>
+                  <div>
+                    <FieldLabel htmlFor="app-secrets">Overwrite secrets</FieldLabel>
+                    <FieldDescription className="text-xs">
+                      Apply rendered Secret data; otherwise existing keys keep their value.
+                    </FieldDescription>
+                  </div>
+                </Field>
+                <Field data-invalid={Boolean(errors.timeoutSeconds)}>
+                  <FieldLabel htmlFor="app-timeout">Health timeout (seconds)</FieldLabel>
+                  <Input
+                    id="app-timeout"
+                    type="number"
+                    min={TIMEOUT_MIN}
+                    max={TIMEOUT_MAX}
+                    aria-invalid={Boolean(errors.timeoutSeconds)}
+                    {...form.register("timeoutSeconds")}
+                  />
+                  <FieldError errors={[errors.timeoutSeconds]} />
+                </Field>
               </div>
-            </Field>
-            <Field data-invalid={Boolean(errors.timeoutSeconds)}>
-              <FieldLabel htmlFor="app-timeout">Health timeout (seconds)</FieldLabel>
-              <Input
-                id="app-timeout"
-                type="number"
-                min={TIMEOUT_MIN}
-                max={TIMEOUT_MAX}
-                aria-invalid={Boolean(errors.timeoutSeconds)}
-                {...form.register("timeoutSeconds")}
-              />
-              <FieldError errors={[errors.timeoutSeconds]} />
-            </Field>
-          </div>
+            </CollapsibleContent>
+          </Collapsible>
         </FieldGroup>
       </FieldSet>
       <div className="flex justify-end gap-2">

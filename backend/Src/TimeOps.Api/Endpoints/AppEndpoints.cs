@@ -32,9 +32,9 @@ public sealed class AppEndpoints : IEndpoint
 
         // Query bound one by one (not [AsParameters]) so the names stay camelCase in OpenAPI.
         apps.MapGet(Root, async (Guid workspaceId, int? page, int? pageSize, Guid? clusterId, string? search, string? sortBy, bool? sortDesc,
-                    HttpContext http, IAppService service, CancellationToken ct) =>
+                    Guid? environmentId, HttpContext http, IAppService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.ListAsync(workspaceId,
-                    new AppListRequest(page, pageSize, clusterId, search, sortBy, sortDesc), ct)))
+                    new AppListRequest(page, pageSize, clusterId, search, sortBy, sortDesc, environmentId), ct)))
             .WithName(Operations.List)
             .Produces<ApiResponse<PagedResponse<AppSummaryResponse>>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)

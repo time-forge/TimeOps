@@ -4,6 +4,7 @@ using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.Clusters;
+using TimeOps.Application.Features.Environments;
 using TimeOps.Application.Features.Runs;
 using TimeOps.Application.Features.Secrets;
 using TimeOps.Application.Features.Workspaces;
@@ -23,6 +24,7 @@ public sealed class AppRunService(
     IRunRepository provisioningRuns,
     IWorkspaceRepository workspaces,
     ISecretGroupRepository secretGroups,
+    IEnvironmentRepository environments,
     IAppRunQueue queue,
     IRunCancellation cancellation,
     IRunLogBuffer buffer,
@@ -45,6 +47,11 @@ public sealed class AppRunService(
         if (cluster is null) return ClusterErrors.NotFound(app.ClusterId);
         var mode = request.Mode.ToDomain();
         if (mode == AppRunMode.Uninstall && app.InventoryCount == 0) return AppErrors.NothingToUninstall(app.Name);
+        // A protected environment: apply and uninstall change the cluster, so the user types the environment's name.
+        if (mode is AppRunMode.Apply or AppRunMode.Uninstall && app.EnvironmentId is { } environmentId
+            && await environments.FindAsync(workspaceId, environmentId, ct) is { Protected: true } environment
+            && !environment.NameMatches(request.ConfirmEnvironment))
+            return EnvironmentErrors.ConfirmationRequired(environment.Name);
 
         var snapshot = app.Snapshot();
         if (request.FromRunId is { } fromRunId)

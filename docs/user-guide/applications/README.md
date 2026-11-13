@@ -23,20 +23,102 @@ The chart's documentation usually says which one it uses (`helm repo add …` = 
 
 ## Create an application
 
-**Applications → New application**, then fill in:
+**Applications → New application**. The form is in four parts. Only the first two are needed for most charts.
 
-| Field                    | Meaning                                                                                                                                                                                 |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cluster                  | Where it is installed (with its Kubernetes version). Chosen for you when the workspace has one. Cannot change later.                                                                    |
-| Name                     | Up to 53 characters. Labels every object the application owns. Filled from the chart name when empty. Cannot change later.                                                              |
-| Namespace                | Pick one of the cluster's namespaces, or type a new name (**Create …**): it is created on the first apply. Up to 63 characters. Cannot change later.                                    |
-| Source                   | Helm repository, OCI registry, Plain YAML or Git repository (see the guides).                                                                                                                           |
-| Values                   | Your chart values in YAML. Optional: empty = the chart's defaults.                                                                                                                      |
-| Adopt existing objects   | Off by default. Turn it on to take over objects that already exist and no application manages (for example something installed earlier with `helm install`).                            |
-| Overwrite secrets        | Off by default. When off, keys that already exist in a Secret keep their value in the cluster (generated passwords survive a redeploy). Turn it on to write the chart's values instead. |
-| Health timeout (seconds) | How long an apply waits for the objects to become healthy (default 300, 30–3600).                                                                                                       |
+### 1. Where it runs
 
-**Create application** only saves it. Nothing is deployed yet. **Create & plan** saves it and starts a Plan right away (still nothing deployed: Plan only shows what Apply would change).
+| Field | Meaning |
+|---|---|
+| Cluster | Where it is installed (with its Kubernetes version). Chosen for you when the workspace has one. **Cannot change later.** |
+| Name | Up to 53 characters. Labels every object the application owns. Filled from the chart name when empty. **Cannot change later.** |
+| Namespace | Pick one of the cluster's namespaces, or type a new name (**Create …**). A new namespace is created on the first apply. Up to 63 characters. **Cannot change later.** |
+| Environment | The stage it belongs to (`dev`, `production`…; see [Environments](../environments.md)). Pre-filled by the environment rules once cluster and namespace are set. Where an *Only* rule matches, only its environments are offered. A protected environment asks for its name before apply and uninstall. |
+
+### 2. What it installs
+
+| Field | Meaning |
+|---|---|
+| Source | Helm repository, OCI registry, Plain YAML or Git repository (see the guides above). |
+| Secret group | Where `${{ secrets.NAME }}` takes its values: the picked group first, then **`default`**, which every application shares. Leave it on `default` when the application has no values of its own; pick the environment's group (for example `automation-prod`) otherwise. See [Passwords and other secrets](#passwords-and-other-secrets). |
+| Values | Your chart values in YAML. Optional: empty = the chart's defaults. **Insert secret** writes a `${{ secrets.NAME }}` reference at the cursor; it lists only the secrets the picked group and `default` provide. (Plain YAML shows **Manifests** instead.) |
+
+### 3. Advanced (closed by default)
+
+**Advanced** holds settings most applications never change. When it is closed, its header still sums up what is set
+inside, for example `Managed Secret: DB_PASSWORD · adopts existing objects · timeout 600s`. It opens by itself when a
+field inside has an error.
+
+| Setting | Default | Turn it on / change it when… |
+|---|---|---|
+| Managed Secret | none | the chart reads passwords from an **existing Kubernetes Secret** instead of from its values |
+| Adopt existing objects | off | the objects **already exist** in the cluster and no application manages them |
+| Overwrite secrets | off | you want the chart's Secret values to **replace** what is in the cluster on every apply |
+| Health timeout | 300 s | the application takes **longer than 5 minutes** to become healthy (big images, slow databases) |
+
+#### Managed Secret
+
+TimeOps creates and keeps **one Kubernetes Secret** in the application's namespace, holding the workspace secrets you
+tick. Each secret name becomes one key.
+
+- **Keys**: tick the secrets to include (`DB_PASSWORD`, `N8N_ENCRYPTION_KEY`…). The list shows what the picked group
+  and `default` provide.
+- **Secret name**: optional. Empty = `<application name>-secrets`, for example `n8n-secrets`.
+- Every apply writes the current values. Changing a secret shows **secrets changed** on the application: **Plan**,
+  then **Apply** (or **Save and apply** on the secret).
+- Use it with charts that take an `existingSecret` value, or with YAML that reads `secretKeyRef` / `envFrom`:
+
+```yaml
+# values of a chart that reads an existing Secret
+auth:
+  existingSecret: n8n-secrets   # the managed Secret
+  secretKeys:
+    passwordKey: DB_PASSWORD     # a ticked key
+```
+
+Not needed when you write `${{ secrets.NAME }}` directly in the values: the chart then builds its own Secret.
+
+#### Adopt existing objects
+
+Off: an object that already exists in the namespace and that no TimeOps application manages is a **conflict**. Plan
+lists it, and Apply stops before touching anything.
+
+On: TimeOps **takes those objects over**. It labels them as this application's, applies the chart's version of
+them, and from then on manages them like objects it created (they are pruned if they leave the chart).
+
+Use it once when you move something installed earlier (with `helm install`, `kubectl apply` or another tool) under
+TimeOps. Turn it off again after the first apply. Objects owned by **another TimeOps application** are never taken.
+
+#### Overwrite secrets
+
+Off (recommended): for a Kubernetes Secret that already exists in the cluster, **keys that already exist keep their
+value**; only new keys are added. Charts that generate a random password on install (databases, Grafana…) therefore
+keep the same password on every apply, instead of getting a new one that the data no longer matches.
+
+On: every apply writes the chart's Secret data **as rendered**, replacing what is in the cluster. Use it when the
+chart's values are the truth for that Secret and you want a change in the values to reach the cluster.
+
+Values that come from `${{ secrets.NAME }}` and the **Managed Secret** are always written: this setting only concerns
+values the chart itself puts in a Secret.
+
+#### Health timeout (seconds)
+
+After applying, TimeOps waits until the objects are **healthy**:
+
+- Deployments, StatefulSets and DaemonSets: rolled out, with every replica ready.
+- Jobs: succeeded at least once.
+- PersistentVolumeClaims: bound.
+- CRDs: established.
+
+Other kinds count as healthy once applied. If that does not happen within the timeout, the run **fails**. The
+objects stay as applied, and the run's log and the application page show which object is not ready.
+
+From 30 to 3600 seconds. Raise it for slow starts (large images, databases that initialise on first boot). Lowering
+it does not make anything faster; it only fails sooner.
+
+### 4. Save
+
+**Create application** only saves it. Nothing is deployed yet. **Create & plan** saves it and starts a Plan right
+away. That still deploys nothing: Plan only shows what Apply would change.
 
 ## Plan, then apply
 
@@ -126,18 +208,22 @@ per environment, and give each the **same secret names** with different values:
 | `dev` | the dev password |
 | `production` | the production password |
 
-On the application, **Secret groups** lists the groups it uses. The values stay identical in every environment
-(`${{ secrets.DB_PASSWORD }}`); only the attached group changes: `dev` on the dev application, `production` on the
+On the application, **Secret group** picks one group. The values stay identical in every environment
+(`${{ secrets.DB_PASSWORD }}`); only the picked group changes: `dev` on the dev application, `production` on the
 production one.
 
-- You can attach several groups, e.g. `shared` (SMTP, registry credentials) then `production`. When two attached groups
-  hold the same name, **the last one in the list wins**; move groups up or down to change it.
+- Secrets resolve from the picked group first, then from **`default`**, which every application shares. Put what all
+  applications use (SMTP, registry credentials) in `default`, and what differs per environment in the environment's
+  group. When both hold a name, the picked group wins. Leave the picker on `default` when the application has no
+  values of its own.
+- Applications saved earlier with several groups (or without `default` first) keep their ordered list, where the last
+  group in the list wins; move groups up or down to change it.
 - **Insert secret** lists only the secrets the attached groups provide. Saving fails when the values reference a name
   none of them holds.
 - A group can be limited to where it may be used (**Edit → Where it can be used**: a cluster and a namespace pattern
   such as `*-prd`). An application outside those scopes cannot attach it, so a dev application cannot read production
   values.
-- Changing a value, or the attached groups or their order, shows "secrets changed": **Plan** then **Apply** to deploy.
+- Changing a value, or the picked group, shows "secrets changed": **Plan** then **Apply** to deploy.
 
 ## Uninstall
 

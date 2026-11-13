@@ -61,6 +61,11 @@ erDiagram
     workspaces ||--o{ source_repositories : "connects (Git)"
     source_repositories |o--o{ applications : "Git source of (delete refused while used)"
     credentials |o--o{ source_repositories : "logs in (delete refused while used)"
+    workspaces ||--o{ environments : "stages (dev, prod…)"
+    environments ||--o{ environment_rules : "where it applies"
+    clusters |o--o{ environment_rules : "named by (cascade)"
+    environments |o--o{ applications : "labels (SET NULL on delete)"
+    environments |o--o{ secret_group_scopes : "named by (service refuses the delete)"
     workspace_secrets ||--o{ secret_apply_items : "save and apply queue"
     applications |o--o{ secret_apply_items : "re-applied (no FK)"
     servers ||--o| cluster_nodes : "member of (max one cluster)"
@@ -147,6 +152,25 @@ erDiagram
         uuid group_id FK
         uuid cluster_id FK "nullable = any cluster"
         string namespace_pattern "<= 63; '*' wildcard, anchored"
+        uuid environment_id FK "nullable = any environment"
+    }
+    environments {
+        uuid id PK
+        uuid workspace_id FK
+        string name "<= 100, free text"
+        string normalized_name "trimmed, lower; UK per workspace"
+        string description "nullable, <= 500"
+        string color "theme tone or #rrggbb"
+        bool protected
+        int sort_order
+    }
+    environment_rules {
+        uuid id PK
+        uuid workspace_id FK
+        uuid environment_id FK
+        uuid cluster_id FK "nullable = any cluster"
+        string namespace_pattern "<= 63"
+        string mode "default | only"
     }
     app_secret_groups {
         uuid id PK
@@ -534,6 +558,7 @@ An application (Argo CD's term; C# `App`): a Helm chart or plain YAML installed 
 | `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
 | `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
 | `cluster_id` | uuid | no | Composite FK → `clusters`, cascade in the database only (workspace delete on Postgres); the cluster delete answers 409 `CLUSTER_HAS_APPLICATIONS` first |
+| `environment_id` | uuid | yes | Its stage. **Single-column** FK → `environments.id`, `ON DELETE SET NULL` (deleting an environment keeps its applications, unlabelled; a composite key cannot null one column). The service checks the environment is in the same workspace |
 | `name` | string(53) | no | DNS-1123 label (Helm release name); unique per `(cluster, namespace)`; never changes |
 | `namespace` | string(63) | no | DNS label; never changes |
 | `source_type` | string(20) | no | `helm_repo` \| `oci` \| `yaml` |
@@ -603,7 +628,34 @@ Named sets of workspace secrets that applications attach in order (`docs/superpo
 cascade), `workspace_id` + `cluster_id` (nullable = any cluster; composite FK → `clusters`, cascade in the database only so that
 deleting a workspace works on Postgres; **the service refuses to delete a cluster a scope names**
 (`CLUSTER_USED_BY_SECRET_GROUP`), so a restricted group never becomes unrestricted), `namespace_pattern`
-(63: `*` matches any run, the whole name must match).
+(63: `*` matches any run, the whole name must match), `workspace_id` + `environment_id` (nullable = any environment,
+and applications without one; composite FK → `environments`, cascade in the database only; **the environment delete
+answers 409 `ENVIRONMENT_IN_USE`** while a scope names it). A scope matches when cluster, pattern and environment all
+match.
+
+### `environments`
+
+Stages of a workspace (`docs/superpowers/specs/2026-11-13-environments-design.md`): `dev`, `staging`, `prod` or any
+name. C# `AppEnvironment`. At most 50 per workspace.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; alternate key `(workspace_id, id)` (target of rules and scopes) |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade |
+| `name` | string(100) | no | As entered (trimmed); can be renamed |
+| `normalized_name` | string(100) | no | Trimmed, lower case; unique `(workspace_id, normalized_name)` |
+| `description` | string(500) | yes | |
+| `color` | string(20) | no | A theme tone `muted` \| `info` \| `success` \| `warning` \| `danger`, or a picked `#rrggbb` (lower case) |
+| `protected` | bool | no | Apply / uninstall of its applications need the name typed (`ENVIRONMENT_CONFIRMATION_REQUIRED`) |
+| `sort_order` | int | no | Promotion path and list order (0 first) |
+| audit columns | | | |
+
+### `environment_rules`
+
+Where an environment applies; replaced as a whole with the environment; at most 50 per environment. `id`,
+`workspace_id` + `environment_id` (composite FK → `environments`, cascade), `workspace_id` + `cluster_id` (nullable =
+any cluster; composite FK → `clusters`, cascade: a rule only guides placement), `namespace_pattern` (63, same syntax as
+scopes), `mode` (20: `default` pre-fills the application form, `only` refuses other environments there).
 
 ### `source_repositories`
 
@@ -804,8 +856,8 @@ history outlives deleted workspaces, clusters and users. Not an aggregate root (
 | `id` | uuid | no | PK, v7 (time-ordered; cursor tiebreak) |
 | `workspace_id` | uuid | yes | Null for installation-level events (login, users) |
 | `occurred_at` | datetime | no | UTC |
-| `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` \| `source_repository` \| `credential` |
-| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete` |
+| `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` \| `source_repository` \| `credential` \| `environment` |
+| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder` |
 | `outcome` | string(20) | no | `succeeded` \| `failed` \| `denied` (today only `succeeded` is written; `denied` comes with permissions) |
 | `actor_user_id` | uuid | yes | Null when no user (workers) |
 | `actor_name` | string(256) | no | The user's name at that time (`System` without a user) |
@@ -816,9 +868,10 @@ history outlives deleted workspaces, clusters and users. Not an aggregate root (
 | `details` | string(4000) | yes | Small JSON naming things (keys, replicas, uid). **Never secret values** |
 | `trace_id` | string(32) | yes | W3C trace id of the request (matches the logs) |
 
-Reads (audit page, API) come later: newest first only, keyset cursor `(occurred_at, id)` (no offset, no total),
-always a time range (default 7 days); filters by category / action, actor, cluster, outcome, object, and a contains
-search inside the range. Lists, polling and views are not audited, only writes and Secret reveals.
+Reads (`GET .../audit-events`, `docs/api/audit.md`, built 2026-11-13): newest first only, keyset cursor
+`(occurred_at, id)` (no offset, no total), always a time range (default 7 days, at most 90); filters by category,
+cluster and a case-sensitive contains search (actor, action, target name) inside the range. Actor, outcome and
+object-history filters have their indexes and come later. Lists, polling and views are not audited, only writes and Secret reveals.
 
 ### `data_protection_keys`
 
@@ -902,6 +955,14 @@ needed; global roles stay as they are.
 | `secret_groups` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `workspace_secrets`, `secret_group_scopes`, `app_secret_groups` |
 | `secret_group_scopes` | `(workspace_id, group_id)` (now) | A group's scopes (loaded with it); FK index |
 | `secret_group_scopes` | `(workspace_id, cluster_id)` (now) | Cluster delete check (`ListNamesScopedToClusterAsync`); FK index |
+| `secret_group_scopes` | `(workspace_id, environment_id)` | Environment delete check (`ListNamesScopedToEnvironmentAsync`); FK index |
+| `environments` | unique `(workspace_id, normalized_name)` | Name uniqueness (409 `ENVIRONMENT_NAME_TAKEN`) |
+| `environments` | `(workspace_id, sort_order)` | The list, in promotion order |
+| `environments` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `environment_rules`, `secret_group_scopes` |
+| `environment_rules` | `(workspace_id, environment_id)` | An environment's rules (loaded with it); FK index |
+| `environment_rules` | `(workspace_id, cluster_id)` | FK index (cluster delete cascade) |
+| `applications` | `(workspace_id, environment_id)` | Applications filtered by environment; environment counts |
+| `applications` | `(environment_id)` | Single-column FK index (the `SET NULL` on environment delete) |
 | `app_secret_groups` | unique `(workspace_id, app_id, group_id)` (now) | A group once per application; the application's links (loaded with it); FK index |
 | `app_secret_groups` | `(workspace_id, group_id)` (now) | Applications attaching a group (`ListAttachingGroupAsync`: delete check, scope narrowing check, "attached to"); FK index |
 | `workspace_secrets` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `secret_apply_items` |

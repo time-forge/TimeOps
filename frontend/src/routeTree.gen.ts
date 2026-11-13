@@ -18,9 +18,12 @@ import { Route as AppApplicationRunsRunIdRouteImport } from './routes/_app/appli
 import { Route as AppApplicationsIndexRouteImport } from './routes/_app/applications/index'
 import { Route as AppApplicationsAppIdRouteImport } from './routes/_app/applications/$appId'
 import { Route as AppApplicationsNewRouteImport } from './routes/_app/applications/new'
+import { Route as AppAuditIndexRouteImport } from './routes/_app/audit/index'
 import { Route as AppClustersIndexRouteImport } from './routes/_app/clusters/index'
 import { Route as AppClustersClusterIdRouteRouteImport } from './routes/_app/clusters/$clusterId/route'
 import { Route as AppCredentialsIndexRouteImport } from './routes/_app/credentials/index'
+import { Route as AppEnvironmentsIndexRouteImport } from './routes/_app/environments/index'
+import { Route as AppMonitoringIndexRouteImport } from './routes/_app/monitoring/index'
 import { Route as AppRepositoriesIndexRouteImport } from './routes/_app/repositories/index'
 import { Route as AppRunsIndexRouteImport } from './routes/_app/runs/index'
 import { Route as AppRunsRunIdRouteImport } from './routes/_app/runs/$runId'
@@ -88,6 +91,11 @@ const AppApplicationsNewRoute = AppApplicationsNewRouteImport.update({
   path: '/applications/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAuditIndexRoute = AppAuditIndexRouteImport.update({
+  id: '/audit/',
+  path: '/audit/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppClustersIndexRoute = AppClustersIndexRouteImport.update({
   id: '/clusters/',
   path: '/clusters/',
@@ -102,6 +110,16 @@ const AppClustersClusterIdRouteRoute =
 const AppCredentialsIndexRoute = AppCredentialsIndexRouteImport.update({
   id: '/credentials/',
   path: '/credentials/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEnvironmentsIndexRoute = AppEnvironmentsIndexRouteImport.update({
+  id: '/environments/',
+  path: '/environments/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMonitoringIndexRoute = AppMonitoringIndexRouteImport.update({
+  id: '/monitoring/',
+  path: '/monitoring/',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRepositoriesIndexRoute = AppRepositoriesIndexRouteImport.update({
@@ -243,8 +261,11 @@ export interface FileRoutesByFullPath {
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/servers/$serverId': typeof AppServersServerIdRoute
   '/applications/': typeof AppApplicationsIndexRoute
+  '/audit/': typeof AppAuditIndexRoute
   '/clusters/': typeof AppClustersIndexRoute
   '/credentials/': typeof AppCredentialsIndexRoute
+  '/environments/': typeof AppEnvironmentsIndexRoute
+  '/monitoring/': typeof AppMonitoringIndexRoute
   '/repositories/': typeof AppRepositoriesIndexRoute
   '/runs/': typeof AppRunsIndexRoute
   '/secrets/': typeof AppSecretsIndexRoute
@@ -277,8 +298,11 @@ export interface FileRoutesByTo {
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/servers/$serverId': typeof AppServersServerIdRoute
   '/applications': typeof AppApplicationsIndexRoute
+  '/audit': typeof AppAuditIndexRoute
   '/clusters': typeof AppClustersIndexRoute
   '/credentials': typeof AppCredentialsIndexRoute
+  '/environments': typeof AppEnvironmentsIndexRoute
+  '/monitoring': typeof AppMonitoringIndexRoute
   '/repositories': typeof AppRepositoriesIndexRoute
   '/runs': typeof AppRunsIndexRoute
   '/secrets': typeof AppSecretsIndexRoute
@@ -314,8 +338,11 @@ export interface FileRoutesById {
   '/_app/runs/$runId': typeof AppRunsRunIdRoute
   '/_app/servers/$serverId': typeof AppServersServerIdRoute
   '/_app/applications/': typeof AppApplicationsIndexRoute
+  '/_app/audit/': typeof AppAuditIndexRoute
   '/_app/clusters/': typeof AppClustersIndexRoute
   '/_app/credentials/': typeof AppCredentialsIndexRoute
+  '/_app/environments/': typeof AppEnvironmentsIndexRoute
+  '/_app/monitoring/': typeof AppMonitoringIndexRoute
   '/_app/repositories/': typeof AppRepositoriesIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
   '/_app/secrets/': typeof AppSecretsIndexRoute
@@ -351,8 +378,11 @@ export interface FileRouteTypes {
     | '/runs/$runId'
     | '/servers/$serverId'
     | '/applications/'
+    | '/audit/'
     | '/clusters/'
     | '/credentials/'
+    | '/environments/'
+    | '/monitoring/'
     | '/repositories/'
     | '/runs/'
     | '/secrets/'
@@ -385,8 +415,11 @@ export interface FileRouteTypes {
     | '/runs/$runId'
     | '/servers/$serverId'
     | '/applications'
+    | '/audit'
     | '/clusters'
     | '/credentials'
+    | '/environments'
+    | '/monitoring'
     | '/repositories'
     | '/runs'
     | '/secrets'
@@ -421,8 +454,11 @@ export interface FileRouteTypes {
     | '/_app/runs/$runId'
     | '/_app/servers/$serverId'
     | '/_app/applications/'
+    | '/_app/audit/'
     | '/_app/clusters/'
     | '/_app/credentials/'
+    | '/_app/environments/'
+    | '/_app/monitoring/'
     | '/_app/repositories/'
     | '/_app/runs/'
     | '/_app/secrets/'
@@ -516,6 +552,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppApplicationsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/audit/': {
+      id: '/_app/audit/'
+      path: '/audit'
+      fullPath: '/audit/'
+      preLoaderRoute: typeof AppAuditIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/clusters/': {
       id: '/_app/clusters/'
       path: '/clusters'
@@ -535,6 +578,20 @@ declare module '@tanstack/react-router' {
       path: '/credentials'
       fullPath: '/credentials/'
       preLoaderRoute: typeof AppCredentialsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/environments/': {
+      id: '/_app/environments/'
+      path: '/environments'
+      fullPath: '/environments/'
+      preLoaderRoute: typeof AppEnvironmentsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/monitoring/': {
+      id: '/_app/monitoring/'
+      path: '/monitoring'
+      fullPath: '/monitoring/'
+      preLoaderRoute: typeof AppMonitoringIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/repositories/': {
@@ -747,8 +804,11 @@ interface AppRouteChildren {
   AppRunsRunIdRoute: typeof AppRunsRunIdRoute
   AppServersServerIdRoute: typeof AppServersServerIdRoute
   AppApplicationsIndexRoute: typeof AppApplicationsIndexRoute
+  AppAuditIndexRoute: typeof AppAuditIndexRoute
   AppClustersIndexRoute: typeof AppClustersIndexRoute
   AppCredentialsIndexRoute: typeof AppCredentialsIndexRoute
+  AppEnvironmentsIndexRoute: typeof AppEnvironmentsIndexRoute
+  AppMonitoringIndexRoute: typeof AppMonitoringIndexRoute
   AppRepositoriesIndexRoute: typeof AppRepositoriesIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
   AppSecretsIndexRoute: typeof AppSecretsIndexRoute
@@ -766,8 +826,11 @@ const AppRouteChildren: AppRouteChildren = {
   AppRunsRunIdRoute: AppRunsRunIdRoute,
   AppServersServerIdRoute: AppServersServerIdRoute,
   AppApplicationsIndexRoute: AppApplicationsIndexRoute,
+  AppAuditIndexRoute: AppAuditIndexRoute,
   AppClustersIndexRoute: AppClustersIndexRoute,
   AppCredentialsIndexRoute: AppCredentialsIndexRoute,
+  AppEnvironmentsIndexRoute: AppEnvironmentsIndexRoute,
+  AppMonitoringIndexRoute: AppMonitoringIndexRoute,
   AppRepositoriesIndexRoute: AppRepositoriesIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,
   AppSecretsIndexRoute: AppSecretsIndexRoute,

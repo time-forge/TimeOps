@@ -50,7 +50,8 @@ public sealed record CreateAppRequest(
     string? ManagedSecretName = null,
     IReadOnlyList<string>? ManagedSecretKeys = null,
     IReadOnlyList<Guid>? SecretGroupIds = null,
-    AppGitSourceRequest? Git = null);
+    AppGitSourceRequest? Git = null,
+    Guid? EnvironmentId = null);
 
 /// <summary>Cluster, name and namespace never change (they identify the application's objects).</summary>
 public sealed record UpdateAppRequest(
@@ -66,7 +67,8 @@ public sealed record UpdateAppRequest(
     string? ManagedSecretName = null,
     IReadOnlyList<string>? ManagedSecretKeys = null,
     IReadOnlyList<Guid>? SecretGroupIds = null,
-    AppGitSourceRequest? Git = null);
+    AppGitSourceRequest? Git = null,
+    Guid? EnvironmentId = null);
 
 /// <param name="SecretRefs">Workspace secret names the source and the managed Secret reference, plus the ones only the last successful apply found in the rendered manifests (a chart's own values or templates).</param>
 /// <param name="SecretsChanged">A referenced name resolves to another secret or version (or the references changed) since the last successful apply.</param>
@@ -103,7 +105,12 @@ public sealed record AppResponse(
     bool SecretsChanged,
     IReadOnlyList<AppSecretGroupResponse> SecretGroups,
     bool SourceChanged,
-    AppGitSourceResponse? Git = null);
+    AppGitSourceResponse? Git = null,
+    AppEnvironmentResponse? Environment = null);
+
+/// <summary>The environment labelling an application (<c>docs/api/environments.md</c>).</summary>
+/// <param name="Protected">Apply and uninstall need <see cref="StartAppRunRequest"/>'s <c>ConfirmEnvironment</c> = <see cref="Name"/>.</param>
+public sealed record AppEnvironmentResponse(Guid Id, string Name, string Color, bool Protected);
 
 /// <summary>An attached secret group, in resolution order (the last one holding a name wins).</summary>
 public sealed record AppSecretGroupResponse(Guid Id, string Name);
@@ -123,10 +130,13 @@ public sealed record AppSummaryResponse(
     Guid? LastRunId,
     DateTime? LastAppliedAt,
     DateTime CreatedAt,
-    DateTime? UpdatedAt);
+    DateTime? UpdatedAt,
+    AppEnvironmentResponse? Environment = null);
 
 /// <summary>
 /// Applications list query. <see cref="Search"/> matches the name or namespace (case-insensitive). <see cref="SortBy"/> is a
 /// field of the response (<c>name</c> default, <c>namespace</c>, <c>createdAt</c>, <c>lastAppliedAt</c>, …).
 /// </summary>
-public sealed record AppListRequest(int? Page, int? PageSize, Guid? ClusterId, string? Search, string? SortBy = null, bool? SortDesc = null);
+/// <param name="EnvironmentId">Only applications of this environment.</param>
+public sealed record AppListRequest(int? Page, int? PageSize, Guid? ClusterId, string? Search, string? SortBy = null, bool? SortDesc = null,
+    Guid? EnvironmentId = null);

@@ -13,7 +13,9 @@ public sealed record UpdateSecretRequest(string? Value, string? Description);
 /// An application that resolves the secret (references its name and no later attached group holds it), and the version its
 /// last successful apply used (null: never applied with this secret).
 /// </summary>
-public sealed record SecretUsageResponse(Guid AppId, string AppName, string? ClusterName, int? AppliedVersion);
+/// <param name="Environment">Its environment: "save and apply" leaves protected ones unchecked by default.</param>
+public sealed record SecretUsageResponse(Guid AppId, string AppName, string? ClusterName, int? AppliedVersion,
+    TimeOps.Contracts.Apps.AppEnvironmentResponse? Environment = null);
 
 /// <summary>A workspace secret without its value (the value is write-only).</summary>
 public sealed record WorkspaceSecretResponse(

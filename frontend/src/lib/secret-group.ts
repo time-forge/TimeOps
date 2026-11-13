@@ -30,3 +30,7 @@ export function resolvedSecrets<T extends { name: string; groupId: string }>(
     for (const secret of secrets) if (secret.groupId === groupId) byName.set(secret.name, secret)
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
+
+/** True when the groups fit the single picker (`[default]` or `[default, one]`); other layouts keep the ordered list. */
+export const isSimpleGroupLayout = (ids: string[], workspaceId: string) =>
+  (ids.length === 1 || ids.length === 2) && ids[0] === defaultGroupId(workspaceId)

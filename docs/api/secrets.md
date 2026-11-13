@@ -13,7 +13,7 @@ attached group holding it.
 | POST | `/api/v1/workspaces/{ws}/secrets` | `CreateSecretRequest { name, value, description?, groupId? }` → `WorkspaceSecretResponse` (`groupId` null = the default group) | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` / `SECRET_GROUP_NOT_FOUND`, 409 `SECRET_NAME_TAKEN` (in that group; also when another spelling normalizes to the same name) |
 | PUT | `/api/v1/workspaces/{ws}/secrets/{id}` | `UpdateSecretRequest { value?, description? }` → `WorkspaceSecretResponse`. A value increments `version`; `null` keeps the value; `description` replaces (null clears) | 400 `VALIDATION_FAILED`, 404 `SECRET_NOT_FOUND` |
 | DELETE | `/api/v1/workspaces/{ws}/secrets/{id}` | 204 | 404 `SECRET_NOT_FOUND`, 409 `SECRET_IN_USE` (names the applications that **resolve** this secret, through their source or through the rendered chart of their last successful apply; a secret shadowed by a later group of every application using the name is not in use) |
-| POST | `/api/v1/workspaces/{ws}/secrets/{id}/apply` | `ApplySecretRequest { appIds }` → `SecretApplyResultResponse[]` (request order). "Save and apply": each application re-runs its **last successful apply** (its snapshot, current secret values; unapplied edits of the application are not shipped). One application per cluster at a time: the first free cluster item starts now, the others start as runs end | 400 `VALIDATION_FAILED` (empty, more than 100), 404 `SECRET_NOT_FOUND` |
+| POST | `/api/v1/workspaces/{ws}/secrets/{id}/apply` | `ApplySecretRequest { appIds }` → `SecretApplyResultResponse[]` (request order). "Save and apply": each application re-runs its **last successful apply** (its snapshot, current secret values; unapplied edits of the application are not shipped; picking an application of a protected environment here is its confirmation, so the UI leaves those unchecked by default). One application per cluster at a time: the first free cluster item starts now, the others start as runs end | 400 `VALIDATION_FAILED` (empty, more than 100), 404 `SECRET_NOT_FOUND` |
 
 ## Bodies
 
@@ -45,12 +45,14 @@ attached group holding it.
   never changes (manifests will reference it).
 - Every workspace has a **default** group named `default` whose `id` is the workspace id (`isDefault: true`); it
   cannot be deleted. Secrets and applications created without a group use it.
-- `scopes: [{ clusterId?, namespacePattern }]` (≤ 50) — "where it can be used". Empty = anywhere. Otherwise an
-  application may attach the group only when its cluster (`clusterId` null = any) and namespace match one scope.
+- `scopes: [{ clusterId?, namespacePattern, environmentId? }]` (≤ 50) — "where it can be used". Empty = anywhere.
+  Otherwise an application may attach the group only when its cluster (`clusterId` null = any), namespace **and**
+  environment (`environmentId` null = any, including none; `docs/api/environments.md`) match one scope. An unknown
+  environment is 404 `ENVIRONMENT_NOT_FOUND`; an environment named by a scope cannot be deleted (`ENVIRONMENT_IN_USE`).
   `namespacePattern`: a namespace name where `*` matches any run of characters, matched against the whole name
   (`*-prd`, `team-*`, `*`). Checked when an application is saved (`APP_SECRET_GROUP_NOT_ALLOWED`) and again when a run
   resolves secrets (the run fails before connecting). A cluster named by a scope cannot be deleted
   (`CLUSTER_USED_BY_SECRET_GROUP`).
-- `SecretGroupResponse { id, name, description, provider, isDefault, scopes: [{ clusterId, clusterName, namespacePattern }], secretCount, usedBy: [{ appId, appName, namespace, clusterName }], createdAt, createdBy, updatedAt, updatedBy }`.
+- `SecretGroupResponse { id, name, description, provider, isDefault, scopes: [{ clusterId, clusterName, namespacePattern, environmentId, environmentName }], secretCount, usedBy: [{ appId, appName, namespace, clusterName }], createdAt, createdBy, updatedAt, updatedBy }`.
   `provider`: `timeops` (values stored in TimeOps); external stores (Azure Key Vault…) later.
 - Create, update and delete are audited (`secret_group.create` / `update` / `delete`; scopes and names only).

@@ -2,6 +2,7 @@ using FluentResults;
 using FluentValidation;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
+using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.SecretGroups;
 using TimeOps.Application.Features.Secrets;
 using TimeOps.Application.Features.Workspaces;
@@ -21,6 +22,7 @@ public sealed class SecretService(
     ISecretResolutionService resolution,
     IAppRepository apps,
     IClusterRepository clusters,
+    IEnvironmentRepository environments,
     IWorkspaceRepository workspaces,
     ISecretProtector protector,
     TimeProvider time,
@@ -154,12 +156,14 @@ public sealed class SecretService(
         CancellationToken ct)
     {
         var result = new List<SecretUsageResponse>();
+        var labels = (await environments.ListAsync(secret.WorkspaceId, ct)).ToDictionary(e => e.Id);
         foreach (var app in await ResolvingAppsAsync(secret, ct))
         {
             var last = await apps.FindLastSuccessfulApplyAsync(secret.WorkspaceId, app.Id, ct);
             int? applied = SecretVersions.Read(last?.SecretVersionsJson, secret.WorkspaceId).TryGetValue(secret.Name, out var used)
                            && used.GroupId == secret.GroupId ? used.Version : null;
-            result.Add(new SecretUsageResponse(app.Id, app.Name, clusterNames.GetValueOrDefault(app.ClusterId), applied));
+            result.Add(new SecretUsageResponse(app.Id, app.Name, clusterNames.GetValueOrDefault(app.ClusterId), applied,
+                (app.EnvironmentId is { } id ? labels.GetValueOrDefault(id) : null).ToAppEnvironment()));
         }
         return result;
     }

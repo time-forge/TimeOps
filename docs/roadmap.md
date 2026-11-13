@@ -26,6 +26,47 @@ It ships as two hosts over the same backend layers:
 
 Database: SQLite first for every host (desktop, CLI, Api); the Api switches to Postgres by configuration.
 
+### Modules (the menu) and status
+
+The global menu (`docs/ui.md` "Navigation", `frontend/src/config/navigation.ts`) lists every module; planned ones are
+shown as **Soon**. The **workspace is the project**: no project level above it. Status as of 2026-11-13.
+
+| Group | Module | Status | Plan |
+|---|---|---|---|
+| Infrastructure | Servers, Clusters | built | §5, `docs/kubernetes.md` |
+| Applications | Applications | built (Helm repo, OCI, plain YAML, Git; plan / apply / uninstall; live tree) | `docs/application-delivery.md` |
+| | Environments | built (level 1: labels, order, protection, placement rules, scopes by environment) | `docs/api/environments.md`; promotion is level 2 |
+| | Catalog | soon | Ready-made applications (n8n, PostgreSQL…) installed in one click from templates |
+| Source & build | Repositories | built (Git over HTTPS, credentials) | `docs/application-delivery.md` item 5 |
+| | **Builds** (CI) | soon | §2: Dockerfile → BuildKit → image, on push (webhooks) |
+| | **Registries** | soon | §3; a `registry` credential kind in the library |
+| Networking | Domains, Certificates | soon | Domain → application ingress; TLS via cert-manager / ACME |
+| Data protection | **Backups**, Schedules | soon | PostgreSQL (CloudNativePG backups to S3), volumes (Velero / restic), k3s etcd snapshots; schedules + retention; restore |
+| Observe | Runs | built | `.claude/rules/jobs.md` |
+| | Audit log | built (range, category, cluster, search; cursor paging) | `docs/api/audit.md`; actor and object-history filters later |
+| | Monitoring | built (step 1: live overview, `docs/api/monitoring.md`) | See "Monitoring plan" below |
+| | Alerts | soon | Thresholds on the monitoring numbers; notifications |
+| Security | Secrets, Credentials | built | `docs/api/secrets.md`, `docs/api/credentials.md` |
+| Administration | Users & roles, Integrations | soon | Invite users, roles per workspace (later: OIDC SSO); Git / DNS providers, notification channels (Slack, email, webhook) |
+| | Settings | built | |
+
+#### Monitoring plan (decided 2026-11-13)
+
+- **Step 1 (option A, no new storage)**, built 2026-11-13: `GET /api/v1/workspaces/{ws}/monitoring/overview` behind
+  `IMonitoringService` (Application) / `MonitoringService` (Infra). It assembles what exists: server samples
+  (`server_metric_samples`, the SSH monitoring worker), nodes / pods / `metrics.k8s.io` usage through the Kubernetes
+  API (k3s ships metrics-server), application health (the resource tree logic). One page: servers, clusters,
+  applications, and an "needs attention" list (unreachable servers, full disks, failing pods, degraded applications).
+- **Later (option B)**: a port `IMetricsSource` in `TimeOps.Application/Abstractions/` with today's sources as the
+  first adapter and Prometheus / VictoriaMetrics (installable from the Catalog) as a second, chosen by configuration
+  like `Platform:Mode`. The contract only gains fields (time ranges, long history); the UI keeps working.
+- **Alerts** read the same service (thresholds on its numbers, degraded applications) and send through notifications.
+- Not chosen: TimeOps storing cluster / pod metrics itself (option C): the tables would grow fast and redo what
+  Prometheus does better.
+
+Cross-cutting, not a menu entry: **notifications** (used by runs, builds, backups, alerts), **API tokens** (CLI and CI),
+**server maintenance** (OS updates, k3s upgrades, SSH key rotation; provisioning profiles).
+
 ---
 
 ## 0. Architecture overview
@@ -345,6 +386,7 @@ Push each log line to the UI via SignalR to watch the build in realtime.
 | **Application** (Argo CD's term) | What runs on a cluster: cluster + namespace + chart (or plain YAML) + values. C# `App` (an `Application` class would clash with the `TimeOps.Application` namespace); API/UI/tables `applications` | now (`docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`) |
 | **Application run** | One plan / apply / uninstall of an application, with its log and a snapshot of what it ran. C# `AppRun` | now |
 | **Release** (GitHub / Azure DevOps / Octopus) | A **version**: pick a project → Docker build → tag → deploy it to one or more applications | later |
+| **Environment** (Octopus / Coolify / Railway) | A stage of a workspace, named freely (`dev`, `prod`, `N8n dev env`), ordered; each application picks one. Promotion moves a **version** to the next environment, never its configuration | next (decided 2026-11-13, `docs/application-delivery.md`) |
 
 
 ### 4.1 Docker target
@@ -744,6 +786,19 @@ delete, bundled MinGit, a Windows CI leg; `HelmTemplateRenderer` uses `UnixCreat
 13. **Security**: server-mode login, minimal RBAC, NetworkPolicy for buildkitd, workspace cleanup.
 
 **Later** – `timeops` CLI (section 5.4); k3s multi-node, HA, k8s (section 5.7).
+
+**Status (2026-11-13).** Phase 1 steps 1–6 are built. From phase 3: Git over HTTPS (credential library: the PAT part of item 7
+) and the Kubernetes deploy target (item 12, as Helm / YAML applications with plan / apply runs). Not started:
+GitHub App and webhooks (rest of 7), builds and registries (8–10), the Docker target (11), RBAC per workspace (13).
+
+**Next, in order** (each item gets a spec and plan before code; menu entries switch from Soon when they ship):
+
+1. ~~**Environments** (level 1)~~ built 2026-11-13 (`docs/superpowers/specs/2026-11-13-environments-design.md`).
+2. ~~**Audit log page**~~ built 2026-11-13 (`docs/api/audit.md`).
+3. **Backups**: CloudNativePG first (the PostgreSQL walkthrough already runs it), then volumes and etcd.
+4. **Registries + Builds (CI)**: `registry` credentials, then §2–3 with webhooks.
+5. **Promotion** (environments level 2): promote a version from one environment to the next.
+6. **Notifications**, then **Monitoring / Alerts**; **Domains / Certificates**; **Catalog**; **Users & roles**.
 
 ---
 

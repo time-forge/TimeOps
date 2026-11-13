@@ -37,6 +37,7 @@ public sealed class SecretApplySequencer(
     IWorkspaceSecretRepository secrets,
     IAppRepository apps,
     IAppRunService runs,
+    IEnvironmentRepository environments,
     SecretApplyGate gate,
     ILogger<SecretApplySequencer> logger) : ISecretApplySequencer
 {
@@ -91,7 +92,11 @@ public sealed class SecretApplySequencer(
             return true;
         }
 
-        var started = await runs.StartAsync(workspaceId, item.AppId, new StartAppRunRequest(AppRunMode.Apply, last!.Id), item.CreatedBy, none);
+        // The user picked this application in "save and apply" (protected ones are unchecked there by default): that choice
+        // is the confirmation a protected environment asks for.
+        var environment = app!.EnvironmentId is { } environmentId ? await environments.FindAsync(workspaceId, environmentId, none) : null;
+        var started = await runs.StartAsync(workspaceId, item.AppId, new StartAppRunRequest(AppRunMode.Apply, last!.Id, environment?.Name),
+            item.CreatedBy, none);
         // A failed start may have cleared the change tracker: work on a fresh copy of the item.
         var current = await secrets.FindApplyItemAsync(workspaceId, itemId, none);
         if (current is null) return true;

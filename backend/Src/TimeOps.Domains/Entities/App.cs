@@ -114,6 +114,12 @@ public sealed class App : AggregateRoot
 
     public Guid ClusterId { get; private set; }
 
+    /// <summary>
+    /// The stage it belongs to (<see cref="AppEnvironment"/>), null = none. A label, not part of the snapshot: deleting
+    /// the environment sets it back to null.
+    /// </summary>
+    public Guid? EnvironmentId { get; private set; }
+
     public string Name { get; private set; } = null!;
 
     public string Namespace { get; private set; } = null!;
@@ -196,6 +202,13 @@ public sealed class App : AggregateRoot
         if (SecretGroupIds().SequenceEqual(groupIds)) return;
         _secretGroups.Clear();
         for (var i = 0; i < groupIds.Count; i++) _secretGroups.Add(new AppSecretGroup(WorkspaceId, Id, groupIds[i], i));
+    }
+
+    /// <summary>Labels the application with an environment (null = none); placement rules are checked by the service.</summary>
+    public void SetEnvironment(Guid? environmentId)
+    {
+        if (environmentId == Guid.Empty) throw new ArgumentException("Use null for no environment.", nameof(environmentId));
+        EnvironmentId = environmentId;
     }
 
     public AppSnapshot Snapshot() => new(SourceType, RepoUrl, Chart, Version, ValuesCiphertext, YamlCiphertext, ManagedSecretName, ManagedSecretKeysJson,

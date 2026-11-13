@@ -40,7 +40,15 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         var fromServer = await ApiAssert.Success<TimeOps.Contracts.Clusters.ClusterResponse>(
             await ClusterRequests.PostFromServerAsync(ws, server.Id));
         var imported = await ClusterRequests.ImportAsync(ws);
-        await AppTests.CreateAsync(ws, Chart(fromServer.Id, "on-server"));
+        // An environment with a rule on the cluster, named by a secret group scope, labelling an application.
+        var prod = await EnvironmentTest.EnvironmentRequests.CreateAsync(ws, EnvironmentTest.EnvironmentRequests.Create("prod", false,
+            new TimeOps.Contracts.Environments.EnvironmentRuleRequest(fromServer.Id, "*", TimeOps.Contracts.Environments.EnvironmentRuleMode.Default)));
+        await ApiAssert.Success<TimeOps.Contracts.SecretGroups.SecretGroupResponse>(await ws.Client.PostAsJsonAsync(
+            ws.Url(TimeOps.Api.Endpoints.SecretGroupEndpoints.Group),
+            new TimeOps.Contracts.SecretGroups.CreateSecretGroupRequest("prod-only", null,
+                [new TimeOps.Contracts.SecretGroups.SecretGroupScopeRequest(fromServer.Id, "*", prod.Id)]), TestJson.Options, Ct));
+        await AppTests.CreateAsync(ws, Chart(fromServer.Id, "in-prod") with { EnvironmentId = prod.Id });
+        await AppTests.CreateAsync(ws, Chart(fromServer.Id, "on-server") with { EnvironmentId = prod.Id });
         await AppTests.CreateAsync(ws, Chart(imported.Id, "on-import"));
         // A library credential picked by a second server and by a Git repository (FKs from both tables).
         var shared = await CredentialRequests.CreateAsync(ws, CredentialRequests.UsernamePasswordRequest("shared-login"));
@@ -63,5 +71,7 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         Assert.False(await db.Set<ClusterNode>().AnyAsync(n => n.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<App>().AnyAsync(a => a.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<SourceRepository>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<AppEnvironment>().AnyAsync(e => e.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<EnvironmentRule>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
     }
 }

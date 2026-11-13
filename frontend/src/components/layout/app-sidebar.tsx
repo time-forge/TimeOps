@@ -13,7 +13,14 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { clusterNav, globalFooterNav, globalNav, type GlobalNavItem } from "@/config/navigation"
+import { Badge } from "@/components/ui/badge"
+import {
+  clusterNav,
+  globalFooterNav,
+  globalNav,
+  isNavLink,
+  type GlobalNavItem,
+} from "@/config/navigation"
 import { useGetClusterById } from "@/hooks/api/use-cluster"
 import { useClusterContext } from "@/hooks/use-cluster-context"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
@@ -31,14 +38,36 @@ function GlobalSidebarContent() {
   const { pathname } = useLocation()
   const isActive = (to: string) => (to === "/" ? pathname === "/" : pathname.startsWith(to))
 
-  const renderItem = (item: GlobalNavItem) => (
-    <SidebarMenuItem key={item.to}>
-      <SidebarMenuButton isActive={isActive(item.to)} render={<Link to={item.to} />}>
-        <item.icon />
-        <span>{item.title}</span>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
-  )
+  const renderItem = (item: GlobalNavItem) =>
+    isNavLink(item) ? (
+      <SidebarMenuItem key={item.title}>
+        <SidebarMenuButton isActive={isActive(item.to)} render={<Link to={item.to} />}>
+          <item.icon />
+          <span>{item.title}</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    ) : (
+      // Planned module: visible so people see where TimeOps is going, but not a link.
+      <SidebarMenuItem key={item.title}>
+        <SidebarMenuButton
+          aria-disabled
+          title={item.soon}
+          tooltip={`${item.title}: ${item.soon}`}
+          className="cursor-default hover:bg-transparent active:bg-transparent"
+        >
+          <item.icon />
+          <span>{item.title}</span>
+        </SidebarMenuButton>
+        <SidebarMenuBadge>
+          <Badge
+            variant="outline"
+            className="h-4 px-1.5 text-[10px] font-normal text-muted-foreground"
+          >
+            Soon
+          </Badge>
+        </SidebarMenuBadge>
+      </SidebarMenuItem>
+    )
 
   return (
     <>

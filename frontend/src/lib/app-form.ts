@@ -78,6 +78,8 @@ export const appSchema = z
     timeoutSeconds: z.coerce.number().int().min(TIMEOUT_MIN).max(TIMEOUT_MAX),
     managedSecretName: z.string().trim().max(MANAGED_SECRET_NAME_MAX),
     managedSecretKeys: z.array(z.string()),
+    /** "" = no environment. */
+    environmentId: z.string(),
     /** Resolution order: the last group holding a name wins. */
     secretGroupIds: z
       .array(z.string())
@@ -132,6 +134,7 @@ export const APP_FORM_FIELDS = [
   "managedSecretName",
   "managedSecretKeys",
   "secretGroupIds",
+  "environmentId",
   "gitRepositoryId",
   "gitPath",
   "gitRevision",
@@ -175,6 +178,7 @@ export const appFormDefaults = (
   timeoutSeconds: app?.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS,
   managedSecretName: app?.managedSecretName ?? "",
   managedSecretKeys: [...(app?.managedSecretKeys ?? [])],
+  environmentId: app?.environment?.id ?? "",
   secretGroupIds: app
     ? app.secretGroups.map((g) => g.id)
     : workspaceId
@@ -207,4 +211,5 @@ export const toSourceRequest = (v: AppFormOutput) => ({
   managedSecretName: v.managedSecretKeys.length > 0 ? v.managedSecretName || null : null,
   managedSecretKeys: v.managedSecretKeys,
   secretGroupIds: v.secretGroupIds,
+  environmentId: v.environmentId || null,
 })

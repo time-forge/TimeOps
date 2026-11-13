@@ -34,6 +34,8 @@ import {
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { useGetClusterList } from "@/hooks/api/use-cluster"
+import { useGetEnvironmentList } from "@/hooks/api/use-environment"
+import { NO_ENVIRONMENT } from "@/lib/environment"
 import { useCreateSecretGroup, useUpdateSecretGroup } from "@/hooks/api/use-secret-group"
 import { applyApiErrors } from "@/lib/form-errors"
 import {
@@ -59,6 +61,7 @@ const schema = z.object({
       z.object({
         clusterId: z.string(),
         namespacePattern: z.string().trim().regex(NAMESPACE_PATTERN, NAMESPACE_PATTERN_MESSAGE),
+        environmentId: z.string(),
       })
     )
     .max(SECRET_GROUP_MAX_SCOPES),
@@ -85,6 +88,7 @@ export function SecretGroupDialog({
   const create = useCreateSecretGroup(workspaceId, { meta: { skipErrorToast: true } })
   const update = useUpdateSecretGroup(workspaceId, { meta: { skipErrorToast: true } })
   const { data: clusters } = useGetClusterList(workspaceId)
+  const { data: environments } = useGetEnvironmentList(workspaceId)
   const [apiError, setApiError] = useState<string | null>(null)
   const form = useForm<GroupForm>({
     resolver: zodResolver(schema),
@@ -95,6 +99,7 @@ export function SecretGroupDialog({
       scopes: (group?.scopes ?? []).map((s) => ({
         clusterId: s.clusterId ?? ANY_CLUSTER,
         namespacePattern: s.namespacePattern,
+        environmentId: s.environmentId ?? NO_ENVIRONMENT,
       })),
     },
   })
@@ -105,6 +110,10 @@ export function SecretGroupDialog({
     { value: ANY_CLUSTER, label: "Any cluster" },
     ...(clusters ?? []).map((c) => ({ value: c.id, label: c.name })),
   ]
+  const environmentItems = [
+    { value: NO_ENVIRONMENT, label: "Any environment" },
+    ...(environments ?? []).map((e) => ({ value: e.id, label: e.name })),
+  ]
 
   const onSubmit = form.handleSubmit((values) => {
     setApiError(null)
@@ -113,12 +122,13 @@ export function SecretGroupDialog({
       scopes: values.scopes.map((s) => ({
         clusterId: s.clusterId === ANY_CLUSTER ? null : s.clusterId,
         namespacePattern: s.namespacePattern,
+        environmentId: s.environmentId === NO_ENVIRONMENT ? null : s.environmentId,
       })),
     }
     const onError = (error: unknown) =>
       setApiError(
         applyApiErrors(error, FIELDS, form.setError, {
-          codeFields: { SECRET_GROUP_NAME_TAKEN: "name" },
+          codeFields: { SECRET_GROUP_NAME_TAKEN: "name", ENVIRONMENT_NOT_FOUND: "scopes" },
         })
       )
     if (group) {
@@ -204,7 +214,13 @@ export function SecretGroupDialog({
                     variant="outline"
                     size="sm"
                     disabled={scopes.fields.length >= SECRET_GROUP_MAX_SCOPES}
-                    onClick={() => scopes.append({ clusterId: ANY_CLUSTER, namespacePattern: "*" })}
+                    onClick={() =>
+                      scopes.append({
+                        clusterId: ANY_CLUSTER,
+                        namespacePattern: "*",
+                        environmentId: NO_ENVIRONMENT,
+                      })
+                    }
                   >
                     <Icon name="add" data-icon="inline-start" />
                     Add scope
@@ -213,11 +229,11 @@ export function SecretGroupDialog({
                 <FieldDescription className="text-xs">
                   {scopes.fields.length === 0
                     ? "No scope: any application may attach this group."
-                    : "An application may attach this group when its cluster and namespace match one scope. '*' matches anything (*-prd, team-*)."}
+                    : "An application may attach this group when its cluster, namespace and environment match one scope. '*' matches anything (*-prd, team-*)."}
                 </FieldDescription>
                 <div className="space-y-2">
                   {scopes.fields.map((field, index) => (
-                    <div key={field.id} className="flex items-start gap-2">
+                    <div key={field.id} className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
                       <Controller
                         control={form.control}
                         name={`scopes.${index}.clusterId`}
@@ -227,7 +243,7 @@ export function SecretGroupDialog({
                             value={cluster.value}
                             onValueChange={(v) => v && cluster.onChange(v)}
                           >
-                            <SelectTrigger className="w-44" aria-label="Cluster">
+                            <SelectTrigger className="w-36" aria-label="Cluster">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -240,7 +256,29 @@ export function SecretGroupDialog({
                           </Select>
                         )}
                       />
-                      <div className="flex-1">
+                      <Controller
+                        control={form.control}
+                        name={`scopes.${index}.environmentId`}
+                        render={({ field: environment }) => (
+                          <Select
+                            items={environmentItems}
+                            value={environment.value}
+                            onValueChange={(v) => v && environment.onChange(v)}
+                          >
+                            <SelectTrigger className="w-36" aria-label="Environment">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {environmentItems.map((e) => (
+                                <SelectItem key={e.value} value={e.value}>
+                                  {e.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      />
+                      <div className="min-w-24 flex-1">
                         <Input
                           aria-label="Namespace pattern"
                           placeholder="*-prd"

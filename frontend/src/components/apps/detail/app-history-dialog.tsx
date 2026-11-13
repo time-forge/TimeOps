@@ -4,6 +4,7 @@ import { History } from "lucide-react"
 
 import type { AppRun } from "@/@types/models"
 import { RunModeBadge } from "@/components/apps/app-run-badges"
+import type { AppEnvironment } from "@/@types/models"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Icon } from "@/components/shared/icons"
 import { QueryState } from "@/components/shared/query-state"
@@ -32,10 +33,13 @@ export function AppHistoryDialog({
   currentRevision,
   open,
   onOpenChange,
+  environment,
 }: {
   appId: string
   appName: string
   currentRevision: number
+  /** A protected environment asks for its name before a rollback (an apply). */
+  environment?: AppEnvironment | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -47,7 +51,14 @@ export function AppHistoryDialog({
 
   const rollback = (run: AppRun) =>
     start.mutate(
-      { appId, request: { mode: "apply", fromRunId: run.id } },
+      {
+        appId,
+        request: {
+          mode: "apply",
+          fromRunId: run.id,
+          confirmEnvironment: environment?.name ?? null,
+        },
+      },
       {
         onSuccess: (next) => {
           setRollingBack(null)
@@ -143,6 +154,7 @@ export function AppHistoryDialog({
         title={`Roll back to revision ${rollingBack?.revision ?? ""}`}
         description="Applies that run's source, version, values and secret groups again (secrets resolve to their current values). Objects the current revision added and that one did not have are pruned."
         confirmLabel="Rollback"
+        confirmText={environment?.protected ? environment.name : undefined}
         pendingLabel="Starting…"
         isPending={start.isPending}
         onConfirm={() => rollingBack && rollback(rollingBack)}

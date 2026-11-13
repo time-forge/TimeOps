@@ -29,7 +29,7 @@ public sealed partial class SecretGroup : AggregateRoot
 
     private readonly List<SecretGroupScope> _scopes = [];
 
-    public SecretGroup(Guid workspaceId, string name, string? description, IEnumerable<(Guid? ClusterId, string NamespacePattern)> scopes,
+    public SecretGroup(Guid workspaceId, string name, string? description, IEnumerable<(Guid? ClusterId, string NamespacePattern, Guid? EnvironmentId)> scopes,
         string createdBy, DateTime now)
         : base(createdBy, now)
     {
@@ -66,26 +66,32 @@ public sealed partial class SecretGroup : AggregateRoot
         !string.IsNullOrEmpty(name) && name.Length <= NameMaxLength && NameRegex().IsMatch(name);
 
     /// <summary>New description and scopes (the scopes are replaced as a whole).</summary>
-    public void Update(string? description, IEnumerable<(Guid? ClusterId, string NamespacePattern)> scopes, string actor, DateTime now)
+    public void Update(string? description, IEnumerable<(Guid? ClusterId, string NamespacePattern, Guid? EnvironmentId)> scopes, string actor, DateTime now)
     {
         Description = Description_(description);
         ReplaceScopes(scopes);
         SetUpdatedBy(actor, now);
     }
 
-    /// <summary>True when an application in <paramref name="namespace"/> of <paramref name="clusterId"/> may use the group.</summary>
-    public bool Allows(Guid clusterId, string @namespace) => _scopes.Count == 0 || _scopes.Any(s => s.Matches(clusterId, @namespace));
+    /// <summary>
+    /// True when an application in <paramref name="namespace"/> of <paramref name="clusterId"/>, labelled
+    /// <paramref name="environmentId"/> (null = none), may use the group.
+    /// </summary>
+    public bool Allows(Guid clusterId, string @namespace, Guid? environmentId) =>
+        _scopes.Count == 0 || _scopes.Any(s => s.Matches(clusterId, @namespace, environmentId));
 
     /// <summary>Same rule for scopes not stored yet (checking a change before it is made).</summary>
-    public static bool ScopesAllow(IReadOnlyCollection<(Guid? ClusterId, string NamespacePattern)> scopes, Guid clusterId, string @namespace) =>
-        scopes.Count == 0 || scopes.Any(s => (s.ClusterId is null || s.ClusterId == clusterId) && NamespacePatterns.Matches(s.NamespacePattern, @namespace));
+    public static bool ScopesAllow(IReadOnlyCollection<(Guid? ClusterId, string NamespacePattern, Guid? EnvironmentId)> scopes, Guid clusterId, string @namespace,
+        Guid? environmentId) =>
+        scopes.Count == 0 || scopes.Any(s => (s.ClusterId is null || s.ClusterId == clusterId) && NamespacePatterns.Matches(s.NamespacePattern, @namespace)
+                                             && (s.EnvironmentId is null || s.EnvironmentId == environmentId));
 
-    private void ReplaceScopes(IEnumerable<(Guid? ClusterId, string NamespacePattern)> scopes)
+    private void ReplaceScopes(IEnumerable<(Guid? ClusterId, string NamespacePattern, Guid? EnvironmentId)> scopes)
     {
         var list = scopes.ToList();
         ArgumentOutOfRangeException.ThrowIfGreaterThan(list.Count, MaxScopes, nameof(scopes));
         _scopes.Clear();
-        foreach (var (clusterId, pattern) in list) _scopes.Add(new SecretGroupScope(WorkspaceId, Id, clusterId, pattern));
+        foreach (var (clusterId, pattern, environmentId) in list) _scopes.Add(new SecretGroupScope(WorkspaceId, Id, clusterId, pattern, environmentId));
     }
 
     private void Init(Guid workspaceId, string name, string? description)
@@ -115,10 +121,12 @@ public sealed class SecretGroupScope : Entity<Guid>
 {
     public const int NamespacePatternMaxLength = 63;
 
-    internal SecretGroupScope(Guid workspaceId, Guid groupId, Guid? clusterId, string namespacePattern)
+    internal SecretGroupScope(Guid workspaceId, Guid groupId, Guid? clusterId, string namespacePattern, Guid? environmentId)
         : base(Guid.CreateVersion7())
     {
         if (clusterId == Guid.Empty) throw new ArgumentException("Use null for any cluster.", nameof(clusterId));
+        if (environmentId == Guid.Empty) throw new ArgumentException("Use null for any environment.", nameof(environmentId));
+        EnvironmentId = environmentId;
         if (!NamespacePatterns.IsValid(namespacePattern))
             throw new ArgumentException($"Invalid namespace pattern '{namespacePattern}'.", nameof(namespacePattern));
         WorkspaceId = workspaceId;
@@ -140,8 +148,12 @@ public sealed class SecretGroupScope : Entity<Guid>
 
     public string NamespacePattern { get; private set; } = null!;
 
-    public bool Matches(Guid clusterId, string @namespace) =>
-        (ClusterId is null || ClusterId == clusterId) && NamespacePatterns.Matches(NamespacePattern, @namespace);
+    /// <summary>Null = any environment (and applications without one).</summary>
+    public Guid? EnvironmentId { get; private set; }
+
+    public bool Matches(Guid clusterId, string @namespace, Guid? environmentId) =>
+        (ClusterId is null || ClusterId == clusterId) && NamespacePatterns.Matches(NamespacePattern, @namespace)
+        && (EnvironmentId is null || EnvironmentId == environmentId);
 }
 
 /// <summary>

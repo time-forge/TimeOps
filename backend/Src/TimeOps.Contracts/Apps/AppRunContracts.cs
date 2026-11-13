@@ -24,7 +24,8 @@ public enum AppObjectAction
 }
 
 /// <param name="FromRunId">Run again with that run's snapshot (source, version, values) instead of the application's current one.</param>
-public sealed record StartAppRunRequest(AppRunMode Mode, Guid? FromRunId = null);
+/// <param name="ConfirmEnvironment">The environment's name (ignoring case), required for apply / uninstall in a protected environment.</param>
+public sealed record StartAppRunRequest(AppRunMode Mode, Guid? FromRunId = null, string? ConfirmEnvironment = null);
 
 public sealed record AppRunResponse(
     Guid Id,

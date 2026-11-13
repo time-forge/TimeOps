@@ -11,11 +11,17 @@ YAML, with your values.
 - [Applications: how they work](applications/README.md): create, plan, apply, update, uninstall
 - [From a Helm repository](applications/helm-repository.md): charts served over HTTPS (`index.yaml`)
 - [From an OCI registry](applications/oci-registry.md): charts stored in a container registry (`oci://`)
+- [Environments](environments.md): dev, staging, production; protection, placement rules, secrets per environment
 
 ## Credentials and repositories
 
 - [Credentials](credentials.md): SSH keys, usernames and passwords, tokens; saved once, picked by servers and repositories
 - [Git repositories](repositories.md): connect GitHub, GitLab, Bitbucket, Azure DevOps or any Git server; tokens per host
+
+## Observe
+
+- [Monitoring](monitoring.md): servers, clusters and applications now; what needs attention
+- [Audit log](audit-log.md): who changed what and when; filters, details, trace ids
 
 ## Walkthroughs
 

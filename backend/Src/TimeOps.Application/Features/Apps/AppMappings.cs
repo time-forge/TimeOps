@@ -1,3 +1,4 @@
+using TimeOps.Application.Features.Environments;
 using TimeOps.Contracts.Apps;
 using TimeOps.Domains.Entities;
 using ContractSource = TimeOps.Contracts.Apps.AppSourceType;
@@ -27,7 +28,7 @@ public static class AppMappings
     /// <param name="groupNames">Names of the attached groups by id (a missing entry shows the id).</param>
     /// <param name="repository">The Git source's repository (null for other sources, or when it was deleted).</param>
     public static AppResponse ToResponse(this App app, string? clusterName, AppSourceText source, bool secretsChanged,
-        IReadOnlyDictionary<Guid, string> groupNames, bool sourceChanged, SourceRepository? repository = null) =>
+        IReadOnlyDictionary<Guid, string> groupNames, bool sourceChanged, SourceRepository? repository = null, AppEnvironment? environment = null) =>
         new(app.Id, app.ClusterId, clusterName, app.Name, app.Namespace, app.SourceType.ToContract(), app.RepoUrl, app.Chart, app.Version,
             source.ValuesYaml, source.Yaml, app.AdoptExisting, app.OverwriteSecrets, app.TimeoutSeconds, app.Revision, app.InventoryCount,
             app.LastRunId, app.LastAppliedAt, app.CreatedAt, app.UpdatedAt, source.Unreadable,
@@ -37,7 +38,12 @@ public static class AppMappings
             app.SourceRepositoryId is { } repositoryId
                 ? new AppGitSourceResponse(repositoryId, repository?.Name, repository?.Url, app.SourcePath,
                     app.SourceRevision ?? App.DefaultSourceRevision, app.ValueFiles())
-                : null);
+                : null,
+            environment.ToAppEnvironment());
+
+    /// <summary>The environment as shown on an application (null when none).</summary>
+    public static AppEnvironmentResponse? ToAppEnvironment(this AppEnvironment? environment) =>
+        environment is null ? null : new AppEnvironmentResponse(environment.Id, environment.Name, environment.Color, environment.Protected);
 
     /// <summary>The request's Git source for the domain (empty revision = HEAD); null for other source types.</summary>
     public static AppGitSource? ToDomain(this AppGitSourceRequest? git, ContractSource sourceType) =>
@@ -47,7 +53,7 @@ public static class AppMappings
                 [.. (git.ValueFiles ?? []).Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => f.Trim())])
             : null;
 
-    public static AppSummaryResponse ToSummary(this App app, string? clusterName) =>
+    public static AppSummaryResponse ToSummary(this App app, string? clusterName, AppEnvironment? environment = null) =>
         new(app.Id, app.ClusterId, clusterName, app.Name, app.Namespace, app.SourceType.ToContract(), app.Chart, app.Version, app.Revision,
-            app.InventoryCount, app.LastRunId, app.LastAppliedAt, app.CreatedAt, app.UpdatedAt);
+            app.InventoryCount, app.LastRunId, app.LastAppliedAt, app.CreatedAt, app.UpdatedAt, environment.ToAppEnvironment());
 }

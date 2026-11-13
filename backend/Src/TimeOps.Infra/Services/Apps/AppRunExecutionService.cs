@@ -186,7 +186,7 @@ public sealed class AppRunExecutionService(
             // Decrypted in memory for the renderer only; the rendered manifests are never stored.
             source = secrets.Reveal(run.WorkspaceId, run.YamlCiphertext, run.ValuesCiphertext);
             if (source.Unreadable) return (RunStatus.Failed, SourceUnreadable);
-            var (found, resolveError) = await ResolveAsync(run, source, ct);
+            var (found, resolveError) = await ResolveAsync(run, app.EnvironmentId, source, ct);
             if (found is null) return (RunStatus.Failed, resolveError);
             resolved = found;
             reporter.Mask = new ValueMask(resolved.Values.Values);
@@ -275,7 +275,7 @@ public sealed class AppRunExecutionService(
             if (discovered.Count > 0)
             {
                 if (!App.FitsSecretNames([.. resolved.Values.Keys, .. discovered])) return (RunStatus.Failed, TooManySecrets);
-                var (more, moreError) = await ResolveNamesAsync(run, discovered, fromRender: true, ct);
+                var (more, moreError) = await ResolveNamesAsync(run, app.EnvironmentId, discovered, fromRender: true, ct);
                 if (more is null) return (RunStatus.Failed, moreError);
                 reporter.Line($"Workspace secrets referenced by the rendered manifests: {Describe(more)}");
                 resolved = resolved.With(more);
@@ -334,7 +334,7 @@ public sealed class AppRunExecutionService(
     }
 
     /// <summary>Current values and versions of the secrets the snapshot references; an error when one is missing or unreadable.</summary>
-    private async Task<(Resolved?, string?)> ResolveAsync(AppRun run, AppSourceText source, CancellationToken ct)
+    private async Task<(Resolved?, string?)> ResolveAsync(AppRun run, Guid? environmentId, AppSourceText source, CancellationToken ct)
     {
         IReadOnlyList<string> names;
         try
@@ -346,22 +346,24 @@ public sealed class AppRunExecutionService(
             // Sources are validated on save; the renderer reports the same error in detail.
             return (Resolved.None, null);
         }
-        return names.Count == 0 ? (Resolved.None, null) : await ResolveNamesAsync(run, names, fromRender: false, ct);
+        return names.Count == 0 ? (Resolved.None, null) : await ResolveNamesAsync(run, environmentId, names, fromRender: false, ct);
     }
 
     /// <summary>
     /// Values and versions of <paramref name="names"/> from the snapshot's groups (checked again: a group may have been
     /// deleted, or its scopes changed, since the save); an error when a group or a name is missing or a value unreadable.
+    /// Scopes are matched with the application's current environment (a label, not part of the snapshot).
     /// </summary>
-    private async Task<(Resolved?, string?)> ResolveNamesAsync(AppRun run, IReadOnlyList<string> names, bool fromRender, CancellationToken ct)
+    private async Task<(Resolved?, string?)> ResolveNamesAsync(AppRun run, Guid? environmentId, IReadOnlyList<string> names, bool fromRender,
+        CancellationToken ct)
     {
         var groupIds = run.SecretGroupIds();
         var groups = await secretGroups.ListByIdsAsync(run.WorkspaceId, groupIds, ct);
         if (groupIds.Count != groups.Count)
             return (null, "A secret group of this application no longer exists. Attach existing groups and save the application, then start a new run. Nothing was applied.");
-        var denied = SecretResolution.Denied(groups, run.ClusterId, run.Namespace);
+        var denied = SecretResolution.Denied(groups, run.ClusterId, run.Namespace, environmentId);
         if (denied.Count > 0)
-            return (null, $"Secret group(s) {string.Join(", ", denied.Select(g => $"`{g.Name}`"))} may not be used in namespace `{run.Namespace}` of this cluster (see the group's scopes). Nothing was applied.");
+            return (null, $"Secret group(s) {string.Join(", ", denied.Select(g => $"`{g.Name}`"))} may not be used in namespace `{run.Namespace}` of this cluster or in this environment (see the group's scopes). Nothing was applied.");
 
         var lookup = await resolution.ResolveAsync(run.WorkspaceId, groupIds, names, ct);
         if (lookup.Missing.Count > 0)

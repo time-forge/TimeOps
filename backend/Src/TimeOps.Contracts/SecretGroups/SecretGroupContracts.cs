@@ -7,7 +7,8 @@ public enum SecretGroupProvider
 }
 
 /// <summary>A "where it can be used" rule: a cluster (null = any) and a namespace pattern (<c>*</c> = any run of characters, whole name).</summary>
-public sealed record SecretGroupScopeRequest(Guid? ClusterId, string NamespacePattern);
+/// <param name="EnvironmentId">Null = any environment (and applications without one).</param>
+public sealed record SecretGroupScopeRequest(Guid? ClusterId, string NamespacePattern, Guid? EnvironmentId = null);
 
 /// <param name="Name">Lowercase letters, digits and '-', starting and ending with a letter or digit (≤ 63); never changes.</param>
 /// <param name="Scopes">Empty or null = usable anywhere.</param>
@@ -17,7 +18,8 @@ public sealed record CreateSecretGroupRequest(string Name, string? Description, 
 /// <param name="Scopes">The new scopes; empty = usable anywhere; <b>null keeps the current scopes</b>.</param>
 public sealed record UpdateSecretGroupRequest(string? Description, IReadOnlyList<SecretGroupScopeRequest>? Scopes);
 
-public sealed record SecretGroupScopeResponse(Guid? ClusterId, string? ClusterName, string NamespacePattern);
+public sealed record SecretGroupScopeResponse(Guid? ClusterId, string? ClusterName, string NamespacePattern, Guid? EnvironmentId = null,
+    string? EnvironmentName = null);
 
 /// <summary>An application attaching the group.</summary>
 public sealed record SecretGroupUsageResponse(Guid AppId, string AppName, string Namespace, string? ClusterName);

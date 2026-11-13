@@ -137,7 +137,11 @@ function ApplicationView({ appId }: { appId: string }) {
       : null
   const run = (mode: AppRunMode) =>
     start.mutate(
-      { appId, request: { mode, fromRunId: null } },
+      // The dialogs below made the user type a protected environment's name before this call.
+      {
+        appId,
+        request: { mode, fromRunId: null, confirmEnvironment: app.environment?.name ?? null },
+      },
       {
         onSuccess: (next) => {
           setConfirm(null)
@@ -352,6 +356,7 @@ function ApplicationView({ appId }: { appId: string }) {
         appId={appId}
         appName={app.name}
         currentRevision={app.revision}
+        environment={app.environment}
         open={historyOpen}
         onOpenChange={setHistoryOpen}
       />
@@ -369,6 +374,7 @@ function ApplicationView({ appId }: { appId: string }) {
             : `Installs ${sourceLabel(app)} to ${app.clusterName ?? app.clusterId} / ${app.namespace}.`
         }
         confirmLabel={deployed ? "Apply" : "Install"}
+        confirmText={app.environment?.protected ? app.environment.name : undefined}
         pendingLabel="Starting…"
         isPending={start.isPending}
         onConfirm={() => run("apply")}
@@ -378,10 +384,14 @@ function ApplicationView({ appId }: { appId: string }) {
         onOpenChange={(next) => !next && setConfirm(null)}
         destructive
         title={`Uninstall ${app.name}`}
-        description="Deletes every object TimeOps applied for this application, in reverse order. Namespaces and CRDs are kept."
+        description={
+          app.environment?.protected
+            ? `Deletes every object TimeOps applied for this application, in reverse order. Namespaces and CRDs are kept. ${app.environment.name} is a protected environment: type its name.`
+            : "Deletes every object TimeOps applied for this application, in reverse order. Namespaces and CRDs are kept."
+        }
         confirmLabel="Uninstall"
         pendingLabel="Starting…"
-        confirmText={app.name}
+        confirmText={app.environment?.protected ? app.environment.name : app.name}
         isPending={start.isPending}
         onConfirm={() => run("uninstall")}
       />

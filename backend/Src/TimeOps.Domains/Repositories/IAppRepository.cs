@@ -7,7 +7,10 @@ namespace TimeOps.Domains.Repositories;
 /// Applications list filter and order; null = any. <see cref="Search"/> is lowercase and matches the name or namespace.
 /// <see cref="SortBy"/> is a property name (first letter case-insensitive); null = <see cref="App.Name"/>.
 /// </summary>
-public sealed record AppFilter(Guid? ClusterId, string? Search, string? SortBy = null, bool Descending = false);
+/// <summary>Where an application is installed and which environment labels it (environment rules and counts).</summary>
+public sealed record AppPlacement(Guid AppId, Guid ClusterId, string Namespace, Guid? EnvironmentId);
+
+public sealed record AppFilter(Guid? ClusterId, string? Search, string? SortBy = null, bool Descending = false, Guid? EnvironmentId = null);
 
 /// <summary>Application runs filter; <see cref="Search"/> (lowercase) matches the application name. Default order: queued at, newest first.</summary>
 public sealed record AppRunFilter(Guid? AppId, RunStatus? Status, AppRunMode? Mode, string? Search, string? SortBy = null, bool Descending = true);
@@ -39,6 +42,9 @@ public interface IAppRepository : IRepository<App>
 
     /// <summary>Applications attaching the secret group, ordered by name; no tracking.</summary>
     Task<IReadOnlyList<App>> ListAttachingGroupAsync(Guid workspaceId, Guid groupId, CancellationToken ct);
+
+    /// <summary>Every application's place and environment (one query for the environments page).</summary>
+    Task<IReadOnlyList<AppPlacement>> ListPlacementsAsync(Guid workspaceId, CancellationToken ct);
 
     /// <summary>Names of the applications whose Git source is the repository (delete check), by name.</summary>
     Task<IReadOnlyList<string>> ListNamesUsingSourceRepositoryAsync(Guid workspaceId, Guid repositoryId, CancellationToken ct);

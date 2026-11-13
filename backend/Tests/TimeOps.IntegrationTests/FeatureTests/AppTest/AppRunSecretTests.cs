@@ -300,7 +300,7 @@ public sealed class AppRunSecretTests(ClusterApiFactory api) : IClassFixture<Clu
         {
             var groups = scope.ServiceProvider.GetRequiredService<ISecretGroupRepository>();
             var group = (await groups.FindAsync(s.Ws.Id, s.Ws.Id, Ct))!; // the default group (id = workspace id)
-            group.Update(null, [(s.ClusterId, "*-prd")], "tester", DateTime.UtcNow);
+            group.Update(null, [(s.ClusterId, "*-prd", null)], "tester", DateTime.UtcNow);
             await groups.SaveChangesAsync(Ct);
         }
 

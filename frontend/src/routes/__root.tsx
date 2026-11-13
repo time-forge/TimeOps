@@ -21,8 +21,12 @@ function RootLayout() {
       <Outlet />
       {import.meta.env.DEV && (
         <>
-          <TanStackRouterDevtools position="bottom-right" />
-          <ReactQueryDevtools buttonPosition="bottom-left" />
+          {/* Both toggles bottom-right, side by side: bottom-left covered the sidebar footer (Settings). */}
+          <TanStackRouterDevtools
+            position="bottom-right"
+            toggleButtonProps={{ style: { right: "4.5rem" } }}
+          />
+          <ReactQueryDevtools buttonPosition="bottom-right" />
         </>
       )}
     </>

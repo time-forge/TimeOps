@@ -28,4 +28,10 @@ public sealed class SecretGroupRepository(AppDbContext db) : Repository<SecretGr
         await Set.AsNoTracking()
             .Where(g => g.WorkspaceId == workspaceId && Scopes.Any(s => s.WorkspaceId == workspaceId && s.GroupId == g.Id && s.ClusterId == clusterId))
             .OrderBy(g => g.Name).Select(g => g.Name).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<string>> ListNamesScopedToEnvironmentAsync(Guid workspaceId, Guid environmentId, CancellationToken ct) =>
+        await Set.AsNoTracking()
+            .Where(g => g.WorkspaceId == workspaceId
+                        && Scopes.Any(s => s.WorkspaceId == workspaceId && s.GroupId == g.Id && s.EnvironmentId == environmentId))
+            .OrderBy(g => g.Name).Select(g => g.Name).ToListAsync(ct);
 }

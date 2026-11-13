@@ -106,8 +106,10 @@ src/
   `cursor: default`).
 - **Colours come from the theme tokens** in `src/index.css` (`bg-card`, `text-success`, `border-info/30`, …), never
   Tailwind palette classes or hex values in components: both themes must work. Libraries that need concrete colours
-  (xterm, CodeMirror, sonner) read `useThemeStore((s) => s.theme)`. The only exception is the interactive terminal
-  (always dark, `docs/ui.md`).
+  (xterm, CodeMirror, sonner) read `useThemeStore((s) => s.theme)`. Exceptions: the interactive terminal (always
+  dark, `docs/ui.md`), and colours **people pick for their own labels** (environments): `ColorPicker`
+  (`components/shared/color-picker.tsx`) offers theme tones (default) or a `#rrggbb`, and a picked hex reaches the UI
+  only through `hexBadgeStyle` (`lib/color.ts`, mixed with theme tokens so it reads in both themes).
 - **Controls are shadcn components, radius comes from the scale** (`docs/ui.md` "Principles"): never hand-write a
   button, pill, segmented switch, chip or skeleton; use `Button` (variants for meaning, token classes for a state
   colour), `Tabs`, `InputGroup`, `Badge` / `ToneBadge`, `Skeleton`, and do not override their radius. Hand-drawn

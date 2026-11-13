@@ -1,4 +1,6 @@
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   CircleAlert,
   CircleCheck,
@@ -16,6 +18,7 @@ import {
   History,
   Info,
   KeyRound,
+  Lock,
   type LucideIcon,
   Minus,
   Moon,
@@ -88,6 +91,9 @@ export const ICONS = {
   failure: CircleAlert,
   testConnection: PlugZap,
   upload: Upload,
+  lock: Lock,
+  moveUp: ArrowUp,
+  moveDown: ArrowDown,
 } satisfies Record<string, LucideIcon>
 
 export type IconName = keyof typeof ICONS

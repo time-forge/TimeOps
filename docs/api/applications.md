@@ -35,7 +35,12 @@ Enums are snake_case strings. Runs (plan / apply / uninstall): see "Runs" below.
   `managedSecretName` (default `<app>-secrets`) in the application's namespace, keys = names; charts read it with their
   `existingSecret`-style values, YAML workloads with `secretKeyRef` / `envFrom`.
 
-- `CreateAppRequest { clusterId, name, namespace, sourceType, repoUrl, chart, version, valuesYaml, yaml, adoptExisting, overwriteSecrets, timeoutSeconds, managedSecretName?, managedSecretKeys? }`
+- `CreateAppRequest { clusterId, name, namespace, sourceType, repoUrl, chart, version, valuesYaml, yaml, adoptExisting, overwriteSecrets, timeoutSeconds, managedSecretName?, managedSecretKeys?, secretGroupIds?, git?, environmentId? }`
+  - `environmentId` (`docs/api/environments.md`): the stage it belongs to; null = none. Also on
+    `UpdateAppRequest`, where it is replaced like every field (null = none). Checked on every save: 404
+    `ENVIRONMENT_NOT_FOUND` (missing or another workspace), 400 `ENVIRONMENT_NOT_ALLOWED` (an `only` rule matching the
+    cluster + namespace refuses it, or refuses "none"). Responses carry `environment { id, name, color, protected }`
+    (list rows too); the list filters with `?environmentId=`.
   - `name` (≤ 53) and `namespace` (≤ 63): DNS labels (lowercase letters, digits, `-`). They never change.
   - `sourceType`:
     - `helm_repo`: `repoUrl` (`https://…`, ≤ 500), `chart` (≤ 200), `version` (≤ 100) required.
@@ -97,7 +102,7 @@ Enums are snake_case strings. Runs (plan / apply / uninstall): see "Runs" below.
 
 | Method | Route | Body → success | Errors |
 |---|---|---|---|
-| POST | `/api/v1/workspaces/{ws}/applications/{id}/runs` | `StartAppRunRequest { mode: plan \| apply \| uninstall, fromRunId? }` → `AppRunResponse` (queued). The run stores a **snapshot** of the source (or of `fromRunId`'s: "run again" / rollback) and executes it | 400 `VALIDATION_FAILED` / `APP_NOTHING_TO_UNINSTALL` / `APP_RUN_OTHER_APPLICATION`, 404 `APP_NOT_FOUND` / `APP_RUN_NOT_FOUND`, 409 `APP_CLUSTER_BUSY` (one active application run per cluster; names it) / `APP_SERVER_BUSY` (a provisioning run is active on a node) |
+| POST | `/api/v1/workspaces/{ws}/applications/{id}/runs` | `StartAppRunRequest { mode: plan \| apply \| uninstall, fromRunId?, confirmEnvironment? }` (`confirmEnvironment`: the environment's name, ignoring case, for apply / uninstall in a protected environment; otherwise 400 `ENVIRONMENT_CONFIRMATION_REQUIRED`) → `AppRunResponse` (queued). The run stores a **snapshot** of the source (or of `fromRunId`'s: "run again" / rollback) and executes it | 400 `VALIDATION_FAILED` / `APP_NOTHING_TO_UNINSTALL` / `APP_RUN_OTHER_APPLICATION`, 404 `APP_NOT_FOUND` / `APP_RUN_NOT_FOUND`, 409 `APP_CLUSTER_BUSY` (one active application run per cluster; names it) / `APP_SERVER_BUSY` (a provisioning run is active on a node) |
 | GET | `/api/v1/workspaces/{ws}/application-runs?page=&pageSize=&appId=&status=&mode=&search=&sortBy=&sortDesc=` | `PagedResponse<AppRunResponse>`, newest first | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/application-runs/{runId}` | `AppRunDetailResponse { run, steps, objects, objectsTruncated, snapshot, warnings, secretVersions }` (snapshot decrypted, with `managedSecretName` / `managedSecretKeys`; `snapshot.sourceUnreadable` as for the application; `warnings`: e.g. "Secret X appears in ConfigMap/y", names only; `secretVersions`: workspace secret name → version the run used; `secretGroups`: name → the group it came from) | 404 `APP_RUN_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/application-runs/{runId}/logs?afterSeq=` | `RunLogLine[]` (stored lines) | 404 `APP_RUN_NOT_FOUND` |

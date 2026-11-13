@@ -205,6 +205,10 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("created_by");
 
+                    b.Property<Guid?>("EnvironmentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("environment_id");
+
                     b.Property<int>("InventoryCount")
                         .HasColumnType("INTEGER")
                         .HasColumnName("inventory_count");
@@ -343,6 +347,12 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                     b.HasAlternateKey("WorkspaceId", "Id")
                         .HasName("ak_applications_workspace_id_id");
 
+                    b.HasIndex("EnvironmentId")
+                        .HasDatabaseName("ix_applications_environment_id");
+
+                    b.HasIndex("WorkspaceId", "EnvironmentId")
+                        .HasDatabaseName("ix_applications_workspace_id_environment_id");
+
                     b.HasIndex("WorkspaceId", "Name")
                         .HasDatabaseName("ix_applications_workspace_id_name");
 
@@ -354,6 +364,82 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasDatabaseName("ix_applications_workspace_id_cluster_id_namespace_name");
 
                     b.ToTable("applications", (string)null);
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.AppEnvironment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("color");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("normalized_name");
+
+                    b.Property<bool>("Protected")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("protected");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_environments");
+
+                    b.HasAlternateKey("WorkspaceId", "Id")
+                        .HasName("ak_environments_workspace_id_id");
+
+                    b.HasIndex("WorkspaceId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_environments_workspace_id_normalized_name");
+
+                    b.HasIndex("WorkspaceId", "SortOrder")
+                        .HasDatabaseName("ix_environments_workspace_id_sort_order");
+
+                    b.ToTable("environments", (string)null);
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.AppRun", b =>
@@ -1037,6 +1123,48 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                     b.ToTable("credentials", (string)null);
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.EnvironmentRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ClusterId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cluster_id");
+
+                    b.Property<Guid>("EnvironmentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("environment_id");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("NamespacePattern")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("namespace_pattern");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_environment_rules");
+
+                    b.HasIndex("WorkspaceId", "ClusterId")
+                        .HasDatabaseName("ix_environment_rules_workspace_id_cluster_id");
+
+                    b.HasIndex("WorkspaceId", "EnvironmentId")
+                        .HasDatabaseName("ix_environment_rules_workspace_id_environment_id");
+
+                    b.ToTable("environment_rules", (string)null);
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.ProvisionProfile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1565,6 +1693,10 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("cluster_id");
 
+                    b.Property<Guid?>("EnvironmentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("environment_id");
+
                     b.Property<Guid>("GroupId")
                         .HasColumnType("TEXT")
                         .HasColumnName("group_id");
@@ -1584,6 +1716,9 @@ namespace TimeOps.Migrations.Sqlite.Migrations
 
                     b.HasIndex("WorkspaceId", "ClusterId")
                         .HasDatabaseName("ix_secret_group_scopes_workspace_id_cluster_id");
+
+                    b.HasIndex("WorkspaceId", "EnvironmentId")
+                        .HasDatabaseName("ix_secret_group_scopes_workspace_id_environment_id");
 
                     b.HasIndex("WorkspaceId", "GroupId")
                         .HasDatabaseName("ix_secret_group_scopes_workspace_id_group_id");
@@ -2161,6 +2296,12 @@ namespace TimeOps.Migrations.Sqlite.Migrations
 
             modelBuilder.Entity("TimeOps.Domains.Entities.App", b =>
                 {
+                    b.HasOne("TimeOps.Domains.Entities.AppEnvironment", null)
+                        .WithMany()
+                        .HasForeignKey("EnvironmentId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_applications_app_environment_environment_id");
+
                     b.HasOne("TimeOps.Domains.Entities.Workspace", null)
                         .WithMany()
                         .HasForeignKey("WorkspaceId")
@@ -2182,6 +2323,16 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_applications_source_repository_workspace_id_source_repository_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.AppEnvironment", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_environments_workspaces_workspace_id");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.AppRun", b =>
@@ -2263,6 +2414,24 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasConstraintName("fk_credentials_workspaces_workspace_id");
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.EnvironmentRule", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Cluster", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "ClusterId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_environment_rules_clusters_workspace_id_cluster_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.AppEnvironment", null)
+                        .WithMany("Rules")
+                        .HasForeignKey("WorkspaceId", "EnvironmentId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_environment_rules_environments_workspace_id_environment_id");
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.ProvisionProfile", b =>
                 {
                     b.HasOne("TimeOps.Domains.Entities.Workspace", null)
@@ -2334,6 +2503,13 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_secret_group_scopes_clusters_workspace_id_cluster_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.AppEnvironment", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "EnvironmentId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_secret_group_scopes_environments_workspace_id_environment_id");
 
                     b.HasOne("TimeOps.Domains.Entities.SecretGroup", null)
                         .WithMany("Scopes")
@@ -2411,6 +2587,11 @@ namespace TimeOps.Migrations.Sqlite.Migrations
             modelBuilder.Entity("TimeOps.Domains.Entities.App", b =>
                 {
                     b.Navigation("SecretGroups");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.AppEnvironment", b =>
+                {
+                    b.Navigation("Rules");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.Cluster", b =>

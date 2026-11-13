@@ -2,9 +2,12 @@
 
 export type HealthStatus = "healthy" | "warning" | "error" | "unknown"
 
+export * from "./audit"
 export * from "./cluster"
 export * from "./cluster-resource"
 export * from "./credential"
+export * from "./environment"
+export * from "./monitoring"
 export * from "./secret"
 export * from "./server"
 export * from "./source-repository"

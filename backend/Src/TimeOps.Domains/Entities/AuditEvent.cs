@@ -13,6 +13,7 @@ public enum AuditCategory
     Auth,
     SourceRepository,
     Credential,
+    Environment,
 }
 
 public enum AuditOutcome
@@ -46,6 +47,10 @@ public static class AuditActions
     public const string ServerCreate = "server.create";
     public const string ServerUpdate = "server.update";
     public const string ServerDelete = "server.delete";
+    public const string EnvironmentCreate = "environment.create";
+    public const string EnvironmentUpdate = "environment.update";
+    public const string EnvironmentDelete = "environment.delete";
+    public const string EnvironmentReorder = "environment.reorder";
 }
 
 /// <summary>

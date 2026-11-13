@@ -49,7 +49,8 @@ bottom dock (Terminal/Logs/Port forwards tabs) was removed: see "No bottom dock"
   | Round things | `rounded-full` | status dots, avatars, icon discs, the graph's collapse tag |
 
   Not used outside `components/ui/`: `rounded` (4px), `rounded-sm`, `rounded-2xl` and larger, `rounded-[…]`.
-- **Unbuilt features are hidden**, not shown as "coming soon". The navigation config marks what each phase enables.
+- **Planned features are shown as "Soon"** in the global navigation (dimmed, no link; see "Navigation"), so the menu
+  shows the whole product. Inside a page, unbuilt actions stay hidden.
 
 ## Layout
 
@@ -75,27 +76,35 @@ bottom dock (Terminal/Logs/Port forwards tabs) was removed: see "No bottom dock"
 ## Navigation
 
 ```
-Global (Home)                              Cluster
-─────────────                              ───────
+Global (workspace)                         Cluster
+──────────────────                         ───────
 Overview                                   ← All clusters
 INFRASTRUCTURE                             CLUSTER
-  Servers                                    Overview · Nodes · Namespaces · Events
-  Clusters            real (from server)   WORKLOADS
-  Applications        charts / YAML
-  Secrets             workspace secrets
-  Credentials         logins (library)
-DELIVERY                                     Deployments · Pods · StatefulSets · DaemonSets · Jobs
-  Repositories        Git (built)          NETWORK
-  Builds · Deployments                     
-NETWORKING                                   Services · Ingresses
-  Domains · Certificates                   CONFIG & STORAGE
-INTEGRATIONS                                 ConfigMaps · Secrets · PVCs
-  Git · Registries · DNS providers         TOOLS & DIAGNOSTICS
-ACTIVITY                                     Port forwards · Shell · Logs
-  Runs                                     PROVISIONING      (clusters TimeOps created)
-───────                                      Nodes & versions · Apply · Runs
-Settings
+  Servers · Clusters                         Overview · Nodes · Namespaces · Events
+APPLICATIONS                               WORKLOADS
+  Applications                               Deployments · Pods · StatefulSets · DaemonSets · Jobs
+  Environments · Catalog (soon)            NETWORK
+SOURCE & BUILD                               Services · Ingresses
+  Repositories                             CONFIG & STORAGE
+  Builds (soon) · Registries (soon)          ConfigMaps · Secrets · PVCs
+NETWORKING                                 TOOLS & DIAGNOSTICS
+  Domains (soon) · Certificates (soon)       Port forwards
+DATA PROTECTION                            PROVISIONING      (clusters TimeOps created)
+  Backups (soon) · Schedules (soon)          Nodes & versions · Apply
+OBSERVE
+  Runs
+  Audit log · Monitoring · Alerts (soon)
+SECURITY
+  Secrets · Credentials
+───────
+Users & roles (soon) · Integrations (soon) · Settings
 ```
+
+- **Planned modules are shown, marked "Soon"** (`soon: "<one line>"` in `config/navigation.ts`): dimmed, a "Soon"
+  badge, the line as tooltip, no link, left out of the ⌘K menu. They show where TimeOps is going; when a page ships,
+  its entry gets a route instead. Roadmap: `docs/roadmap.md`.
+- The workspace is the project: there is no project level above environments. Environments are named freely per
+  workspace (`dev`, `prod`, `N8n dev env`) and each application picks one.
 
 ## Routes (TanStack Router, file-based)
 
@@ -115,9 +124,12 @@ Settings
 | `/clusters/$clusterId/$resource` | Pages in the navigation not built yet (port forwards, provisioning): "Coming later" |
 | `/applications` | Applications (standard list: search, cluster filter, sort, paging) |
 | `/applications/new` | New application (`?clusterId=` preselects the cluster) |
-| `/applications/$appId` | Application (KubeLens `ApplicationDetailView` port, see "Application page"): breadcrumb with a resource filter and the Topology / Tree switch, action buttons, status columns, live graph or tree; **Details** sheet = source form (**Secret groups**: ordered list with position, move up / down, detach, "Attach a group…", "wins on conflicts" on the last; values / YAML in CodeMirror with "Insert secret" listing only the secrets the attached groups resolve, managed Secret section), Plan / Apply / Uninstall / Forget, History and rollback |
+| `/applications/$appId` | Application (KubeLens `ApplicationDetailView` port, see "Application page"): breadcrumb with a resource filter and the Topology / Tree switch, action buttons, status columns, live graph or tree; **Details** sheet = source form (**Secret group**: one picker, full width, on top of `default` (sends `[default, picked]`); applications saved with another layout keep the ordered list with position, move up / down, detach, "Attach a group…", "wins on conflicts" on the last; values / YAML in CodeMirror with "Insert secret" listing only the secrets the attached groups resolve, **Advanced** collapsible (shadcn, closed by default, kept open while a field inside has an error; the closed header summarises its values): managed Secret section, adopt existing, overwrite secrets, health timeout), Plan / Apply / Uninstall / Forget, History and rollback |
 | `/application-runs/$runId` | Application run: steps, objects table (create / update / unchanged / conflict / prune / kept / delete), secret versions used (with their group), leak warnings, live log |
 | `/credentials` | Credential library: list (name + description or key fingerprint, *managed* badge for the TimeOps key, kind + username, used by, updated), New credential (name, kind select, the kind's fields; secrets write-only, empty keeps on edit), edit, delete with type-to-confirm (disabled while used; none for the TimeOps key). Not paged. The same dialog opens from the `CredentialSelect` picker ("New") in the server dialog's **Saved** tab and the repository dialog |
+| `/environments` | Environments in promotion order: colour badge (lock when protected), description, rules summary, application count and "N outside its rules" warning, move up / down, New / Edit dialog (name, colour (`ColorPicker`: Presets tab with theme tones and fixed colours, Custom tab with a colour area, hue slider and `#rrggbb` field), description, protected, rule rows: cluster or "Any cluster", namespace pattern, Default / Only), delete with type-to-confirm. Applications show the badge in a column and filter by it; the application form's Environment select is pre-filled by the rules; protected apply / uninstall / rollback / apply again type the environment's name |
+| `/monitoring` | Monitoring (step 1; **Live** toggle as on the cluster pages: refetch every 30 s, "Paused" when off; refresh icon button): "Needs attention" card (critical / warning, each linked), server cards (status, CPU / memory / disk bars, CPU sparkline), cluster cards (ready nodes, CPU / memory against capacity, pods starting / failing, or the unreachable reason), applications table problems first (health badge, pods ready, restarts, CPU, memory, environment badge) |
+| `/audit` | Audit log: time range (24 h / 7 / 30 / 90 days), category, cluster and search filters in the URL; When, Actor, Action (+ "secret" badge for reveals and credential uses), Object, Details summary; row → sheet with outcome, object key, details JSON, trace id. Cursor paging with **Load more** instead of the page footer (the trail has no total) |
 | `/secrets` | Workspace secrets: list (name, **group**, description, version, updated, used by, "N need apply"), a group filter ("All groups" + each), **Groups** (Sheet: each group with default badge, secret count, "Usable in" scopes, attached applications; New group / Edit = name (fixed after creation), description, scopes as cluster ("Any cluster" or one) + namespace pattern rows; delete disabled with the reason while default, non-empty or attached), New secret (group select preset to the filter, else `default`; name preview "will be saved as `DB_PASSWORD`", masked value), Edit (new value + description; the applications using it with checkboxes, default **Save and apply**, "Only save", then each application's run or skip reason; database-password note), delete with type-to-confirm (disabled while in use). Not paged: the whole list |
 | `/runs` | All runs (provision, build, deploy) |
 | `/settings` | Settings |

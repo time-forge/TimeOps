@@ -54,8 +54,15 @@ public sealed class SecretGroupScopeConfiguration : IEntityTypeConfiguration<Sec
             .HasPrincipalKey(c => new { c.WorkspaceId, c.Id })
             .OnDelete(DeleteBehavior.Cascade);
 
-        // The group's scopes (FK) and "is this cluster named by a scope" (cluster FK).
+        // Same for environments: EnvironmentService refuses to delete one a scope names (ENVIRONMENT_IN_USE).
+        builder.HasOne<AppEnvironment>().WithMany()
+            .HasForeignKey(s => new { s.WorkspaceId, s.EnvironmentId })
+            .HasPrincipalKey(e => new { e.WorkspaceId, e.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // The group's scopes (FK), "is this cluster / environment named by a scope" (FKs).
         builder.HasIndex(s => new { s.WorkspaceId, s.GroupId });
         builder.HasIndex(s => new { s.WorkspaceId, s.ClusterId });
+        builder.HasIndex(s => new { s.WorkspaceId, s.EnvironmentId });
     }
 }

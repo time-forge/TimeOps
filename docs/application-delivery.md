@@ -57,7 +57,8 @@ secret, so they roll out; Argo CD users need a chart checksum annotation or Relo
 - **Projects and permissions** (Argo CD AppProject): which application may deploy to which cluster / namespace, who may
   sync. Comes with permissions per role.
 - **Notifications**: Slack / email when a sync fails or health turns `Degraded`.
-- **ApplicationSet / App of Apps**: one template generating applications for many clusters or environments.
+- **ApplicationSet / App of Apps**: one template generating applications for many clusters or environments (see
+  "Environments and promotion": TimeOps links the copies of an application by name instead).
 - **Images per application**: show the images running; an image updater (Argo CD Image Updater watches registries and
   writes new tags back to Git).
 - **Sync retry** with backoff.
@@ -82,7 +83,10 @@ secret, so they roll out; Argo CD users need a chart checksum annotation or Relo
       Bitbucket, Azure DevOps, Gitea, self-hosted).
    2. Connection (**built 2026-11-12**, `docs/superpowers/specs/2026-11-12-source-repositories-design.md`):
       `source_repositories` (URL + encrypted token), API, Repositories page, "Test connection" (resolves `HEAD`),
-      hourly cache worker. Still to do: credential templates by URL prefix (one token for `https://github.com/my-org/`).
+      hourly cache worker. Since 2026-11-13 the token lives in the **credential library** (`docs/api/credentials.md`):
+      a repository picks a `token` or `username_password` credential. Still to do: credential templates by URL prefix
+      (one token for `https://github.com/my-org/`), and limiting a credential to its hosts (today any user who can pick
+      a credential can send it to any URL; every such send is audited as `credential.use`).
    3. Deploy from Git (**built 2026-11-13**, `docs/superpowers/specs/2026-11-13-deploy-from-git-design.md`): "Fetch
       source" run step, local chart path in the renderer, value files from the repository, Helm / YAML directory
       detection, application form; runs record the commit ("Run again" uses it); a repository in use cannot be deleted.
@@ -224,3 +228,59 @@ Vault outside TimeOps, two routes (both later):
 - **External Secrets Operator in the cluster** (Argo CD's recommended route): the chart holds an `ExternalSecret`, ESO
   creates and refreshes the Secret, and TimeOps never sees a value. It works today if ESO is installed; later TimeOps can
   install ESO as a managed application and document the `ExternalSecret` pattern.
+
+## Environments and promotion (decided 2026-11-13, not built)
+
+How one application runs in several stages (dev, staging, prod), after comparing Argo CD (ApplicationSet + values
+per environment), Octopus (release snapshot promoted across environments, variables scoped by environment), Kargo
+(freight promoted through stages), Coolify and Railway (environments as copies).
+
+**Today, without environments**, one chart already serves several stages: create one application per stage with the
+same source, its own cluster / namespace, its own secret groups (same secret names, other values) and its own values
+(typed in the application, or a `values-prod.yaml` from the repository). Missing: a stage label, shared rules, and a
+way to move a tested version forward.
+
+### Decisions
+
+- **The workspace is the project.** No project level; environments live in a workspace.
+- **Environment**: named freely per workspace (`dev`, `prod`, `N8n dev env`), with an order (the promotion path), an
+  optional description and colour, and `protected` (apply / uninstall need a confirmation, later an approval).
+- **An application picks one environment** (not the cluster): one cluster can hold `dev-apps` and `prd-apps`. "One
+  cluster per environment" is the special case, enforced with an **environment rule**: cluster + namespace pattern →
+  environment, mode `default` (pre-fills the form) or `only` (refuses another environment). Same matching as secret
+  group scopes.
+- **Secret group scopes** gain an optional environment ("only for prod").
+- **Deleting an environment** that applications use is the user's responsibility for now (FK cascade as everywhere;
+  a refusal can come later).
+
+### Level 1: environments (built 2026-11-13)
+
+Spec `docs/superpowers/specs/2026-11-13-environments-design.md`, API `docs/api/environments.md`. As decided below,
+plus: protected confirmation also on rollback and "apply again"; "save and apply" leaves protected applications
+unchecked; the Environments page counts applications outside their rules.
+
+| Table | Change |
+|---|---|
+| `environments` (new) | `id`, `workspace_id`, `name` (unique per workspace), `description`, `sort_order`, `protected`, `color` (theme token), audit columns. Indexes: unique `(workspace_id, name)`, `(workspace_id, sort_order)`, alternate key `(workspace_id, id)` |
+| `applications` | `environment_id` nullable (existing applications: none) |
+| `environment_rules` (new) | `workspace_id`, `environment_id`, `cluster_id`, `namespace_pattern`, `mode` (`default` \| `only`) |
+| `secret_group_scopes` | `environment_id` nullable |
+
+UI: **Applications → Environments** page (list, order, protected, rules); an environment column, filter and badge on
+applications, runs and audit; the application form picks the environment (pre-filled by the rules). Audit
+`environment.create` / `.update` / `.delete`.
+
+### Level 2: promotion (later)
+
+- **Copies of one application are linked by name**: `n8n` in dev and `n8n` in prod are the same application (names
+  never change; one application of a name per environment). No new table.
+- **Clone to environment** (once): copy an application into another environment, then change what belongs to the
+  environment: cluster / namespace, secret groups, values.
+- **Promote** (every release): copy the **version** (Git commit, chart version) of the last successful run in the
+  previous environment to the next one, then plan / apply there. Secret groups and values of the target stay as they
+  are: promote versions, never configuration (Argo CD, Kargo).
+- The version comes from `application_runs` (they already store the snapshot and commit); a `releases` table only if
+  that is not enough.
+- A view comparing the environments of an application (which version runs where). Audit `application.promote`.
+- Shared base values are not planned: common values belong in the chart's `values.yaml`, each application keeps only
+  what differs.

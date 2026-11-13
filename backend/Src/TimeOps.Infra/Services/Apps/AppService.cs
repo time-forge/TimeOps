@@ -4,6 +4,7 @@ using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.Clusters;
+using TimeOps.Application.Features.Environments;
 using TimeOps.Application.Features.Secrets;
 using TimeOps.Application.Features.Workspaces;
 using TimeOps.Application.Services;
@@ -20,6 +21,7 @@ public sealed class AppService(
     IWorkspaceRepository workspaces,
     IWorkspaceSecretRepository workspaceSecrets,
     ISecretGroupRepository secretGroups,
+    IEnvironmentRepository environments,
     ISourceRepositoryRepository sourceRepositories,
     ISecretResolutionService resolution,
     ISecretProtector secrets,
@@ -42,10 +44,13 @@ public sealed class AppService(
         var pageSize = request.PageSize ?? Paging.DefaultPageSize;
         var search = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim().ToLowerInvariant();
         var sortBy = string.IsNullOrWhiteSpace(request.SortBy) ? null : request.SortBy;
-        var (items, total) = await apps.ListAsync(workspaceId, new AppFilter(request.ClusterId, search, sortBy, request.SortDesc ?? false),
-            (page - 1) * pageSize, pageSize, ct);
+        var (items, total) = await apps.ListAsync(workspaceId,
+            new AppFilter(request.ClusterId, search, sortBy, request.SortDesc ?? false, request.EnvironmentId), (page - 1) * pageSize, pageSize, ct);
         var names = await ClusterNamesAsync(workspaceId, ct);
-        return new PagedResponse<AppSummaryResponse>(items.Select(a => a.ToSummary(names.GetValueOrDefault(a.ClusterId))).ToList(), total, page, pageSize);
+        var labels = (await environments.ListAsync(workspaceId, ct)).ToDictionary(e => e.Id);
+        return new PagedResponse<AppSummaryResponse>(
+            items.Select(a => a.ToSummary(names.GetValueOrDefault(a.ClusterId), a.EnvironmentId is { } id ? labels.GetValueOrDefault(id) : null))
+                .ToList(), total, page, pageSize);
     }
 
     public async Task<Result<AppResponse>> GetAsync(Guid workspaceId, Guid appId, CancellationToken ct)
@@ -64,9 +69,11 @@ public sealed class AppService(
         if (await apps.NameExistsAsync(workspaceId, cluster.Id, request.Namespace, request.Name, null, ct))
             return AppErrors.NameTaken(request.Name, request.Namespace);
 
+        var placed = await PlaceAsync(workspaceId, request.EnvironmentId, cluster.Id, request.Namespace, ct);
+        if (placed.IsFailed) return placed.ToResult<AppResponse>();
         // No groups = the default group, whose id is the workspace id.
         var groupIds = request.SecretGroupIds ?? [workspaceId];
-        var allowed = await CheckGroupsAsync(workspaceId, groupIds, cluster.Id, cluster.Name, request.Namespace, ct);
+        var allowed = await CheckGroupsAsync(workspaceId, groupIds, cluster.Id, cluster.Name, request.Namespace, request.EnvironmentId, ct);
         if (allowed.IsFailed) return allowed.ToResult<AppResponse>();
         var git = request.Git.ToDomain(request.SourceType);
         if (git is not null && await sourceRepositories.FindAsync(workspaceId, git.RepositoryId, ct) is null)
@@ -80,6 +87,7 @@ public sealed class AppService(
             request.TimeoutSeconds ?? App.DefaultTimeoutSeconds, actor, Now, git);
         SetSecrets(app, references.Value, request.ManagedSecretName, request.ManagedSecretKeys);
         app.SetSecretGroups(groupIds);
+        app.SetEnvironment(request.EnvironmentId);
         await apps.AddAsync(app, ct);
         await apps.SaveChangesAsync(ct);
         return await ResponseAsync(app, cluster.Name, ct);
@@ -92,9 +100,13 @@ public sealed class AppService(
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return AppErrors.NotFound(appId);
 
+        // Like every field of the update, the environment is replaced: null = none. Rules are checked on every save.
+        var placed = await PlaceAsync(workspaceId, request.EnvironmentId, app.ClusterId, app.Namespace, ct);
+        if (placed.IsFailed) return placed.ToResult<AppResponse>();
         var groupIds = request.SecretGroupIds ?? app.SecretGroupIds();
         var cluster = await clusters.FindAsync(workspaceId, app.ClusterId, ct);
-        var allowed = await CheckGroupsAsync(workspaceId, groupIds, app.ClusterId, cluster?.Name ?? app.ClusterId.ToString(), app.Namespace, ct);
+        var allowed = await CheckGroupsAsync(workspaceId, groupIds, app.ClusterId, cluster?.Name ?? app.ClusterId.ToString(), app.Namespace,
+            request.EnvironmentId, ct);
         if (allowed.IsFailed) return allowed.ToResult<AppResponse>();
         var git = request.Git.ToDomain(request.SourceType);
         if (git is not null && await sourceRepositories.FindAsync(workspaceId, git.RepositoryId, ct) is null)
@@ -107,6 +119,7 @@ public sealed class AppService(
             request.AdoptExisting, request.OverwriteSecrets, request.TimeoutSeconds ?? app.TimeoutSeconds, actor, Now, git);
         SetSecrets(app, references.Value, request.ManagedSecretName, request.ManagedSecretKeys);
         app.SetSecretGroups(groupIds);
+        app.SetEnvironment(request.EnvironmentId);
         await apps.SaveChangesAsync(ct);
         return await ResponseAsync(app, cluster?.Name, ct);
     }
@@ -142,17 +155,33 @@ public sealed class AppService(
         var repository = app.SourceRepositoryId is { } repositoryId
             ? await sourceRepositories.FindAsync(app.WorkspaceId, repositoryId, ct)
             : null;
-        return app.ToResponse(clusterName, source, changed, groupNames, sourceChanged, repository);
+        var environment = app.EnvironmentId is { } environmentId ? await environments.FindAsync(app.WorkspaceId, environmentId, ct) : null;
+        return app.ToResponse(clusterName, source, changed, groupNames, sourceChanged, repository, environment);
+    }
+
+    /// <summary>
+    /// The environment exists in the workspace (the application's FK is single-column, so this is the tenant check) and
+    /// the placement rules allow it (or none) at the cluster + namespace.
+    /// </summary>
+    private async Task<Result> PlaceAsync(Guid workspaceId, Guid? environmentId, Guid clusterId, string @namespace, CancellationToken ct)
+    {
+        var all = await environments.ListAsync(workspaceId, ct);
+        var environment = environmentId is { } id ? all.FirstOrDefault(e => e.Id == id) : null;
+        if (environmentId is { } missing && environment is null) return EnvironmentErrors.NotFound(missing);
+        var match = EnvironmentPlacement.Match(all, clusterId, @namespace);
+        return match.Allows(environmentId)
+            ? Result.Ok()
+            : EnvironmentErrors.NotAllowed(environment?.Name, @namespace, all.Where(e => match.AllowedIds.Contains(e.Id)).Select(e => e.Name));
     }
 
     /// <summary>The groups exist in the workspace and their scopes allow the target (cluster + namespace).</summary>
     private async Task<Result> CheckGroupsAsync(Guid workspaceId, IReadOnlyList<Guid> groupIds, Guid clusterId, string clusterName, string @namespace,
-        CancellationToken ct)
+        Guid? environmentId, CancellationToken ct)
     {
         var groups = await secretGroups.ListByIdsAsync(workspaceId, groupIds, ct);
         var unknown = groupIds.Where(id => groups.All(g => g.Id != id)).ToList();
         if (unknown.Count > 0) return AppErrors.SecretGroupUnknown(unknown);
-        var denied = SecretResolution.Denied(groups, clusterId, @namespace);
+        var denied = SecretResolution.Denied(groups, clusterId, @namespace, environmentId);
         return denied.Count > 0 ? AppErrors.SecretGroupNotAllowed(denied.Select(g => g.Name), clusterName, @namespace) : Result.Ok();
     }
 

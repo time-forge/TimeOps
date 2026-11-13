@@ -11,7 +11,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command"
-import { clusterPages, globalFooterNav, globalNav } from "@/config/navigation"
+import { clusterPages, globalFooterNav, globalNav, isNavLink } from "@/config/navigation"
 import { useGetClusterById, useGetClusterList } from "@/hooks/api/use-cluster"
 import { useClusterContext } from "@/hooks/use-cluster-context"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
@@ -46,7 +46,8 @@ export function CommandMenu() {
     action()
   }
 
-  const globalItems = [...globalNav.flatMap((s) => s.items), ...globalFooterNav]
+  // Planned modules (`soon`) have no page to go to.
+  const globalItems = [...globalNav.flatMap((s) => s.items), ...globalFooterNav].filter(isNavLink)
   // Provisioned-cluster pages come with cluster.yaml (roadmap 5.7).
   const pages = clusterPages.filter((p) => !p.provisionedOnly)
 

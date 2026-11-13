@@ -19,4 +19,7 @@ public interface ISecretGroupRepository : IRepository<SecretGroup>
 
     /// <summary>Names of the groups whose scopes name the cluster.</summary>
     Task<IReadOnlyList<string>> ListNamesScopedToClusterAsync(Guid workspaceId, Guid clusterId, CancellationToken ct);
+
+    /// <summary>Names of the groups whose scopes name the environment.</summary>
+    Task<IReadOnlyList<string>> ListNamesScopedToEnvironmentAsync(Guid workspaceId, Guid environmentId, CancellationToken ct);
 }

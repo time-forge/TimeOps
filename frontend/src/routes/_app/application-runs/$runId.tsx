@@ -18,7 +18,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { useCancelAppRun, useGetAppRunById, useStartAppRun } from "@/hooks/api/use-app"
+import {
+  useCancelAppRun,
+  useGetAppById,
+  useGetAppRunById,
+  useStartAppRun,
+} from "@/hooks/api/use-app"
 import { isActive } from "@/hooks/api/use-run"
 import { useRunLog } from "@/hooks/use-run-log"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
@@ -37,6 +42,9 @@ function AppRunPage() {
   const start = useStartAppRun(workspaceId)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [viewSource, setViewSource] = useState(false)
+  const [confirmRunAgain, setConfirmRunAgain] = useState(false)
+  // Its environment decides whether "Run again" (an apply) asks for the environment's name.
+  const { data: app } = useGetAppById(workspaceId, data?.run.appId)
   const live = data ? isActive(data.run) : false
   const lines = useRunLog(workspaceId, runId, live, "application")
 
@@ -55,6 +63,23 @@ function AppRunPage() {
   }
 
   const { run, steps, objects, snapshot, warnings, secretVersions, secretGroups } = data
+  const runAgain = () =>
+    start.mutate(
+      {
+        appId: run.appId,
+        request: {
+          mode: "apply",
+          fromRunId: run.id,
+          confirmEnvironment: app?.environment?.name ?? null,
+        },
+      },
+      {
+        onSuccess: (next) => {
+          setConfirmRunAgain(false)
+          void navigate({ to: "/application-runs/$runId", params: { runId: next.id } })
+        },
+      }
+    )
   const usedSecrets = Object.entries(secretVersions)
   const plan = run.mode === "plan"
   const source = snapshot.sourceType === "yaml" ? snapshot.yaml : snapshot.valuesYaml
@@ -129,16 +154,7 @@ function AppRunPage() {
                 variant="outline"
                 disabled={start.isPending}
                 onClick={() =>
-                  start.mutate(
-                    { appId: run.appId, request: { mode: "apply", fromRunId: run.id } },
-                    {
-                      onSuccess: (next) =>
-                        void navigate({
-                          to: "/application-runs/$runId",
-                          params: { runId: next.id },
-                        }),
-                    }
-                  )
+                  app?.environment?.protected ? setConfirmRunAgain(true) : runAgain()
                 }
               >
                 <RotateCcw data-icon="inline-start" />
@@ -298,6 +314,17 @@ function AppRunPage() {
           </div>
         </SheetContent>
       </Sheet>
+      <ConfirmDialog
+        open={confirmRunAgain}
+        onOpenChange={setConfirmRunAgain}
+        title={`Apply ${run.appName} again`}
+        description={`${app?.environment?.name ?? ""} is a protected environment: type its name to apply this run's source again.`}
+        confirmLabel="Apply"
+        confirmText={app?.environment?.name}
+        pendingLabel="Starting…"
+        isPending={start.isPending}
+        onConfirm={runAgain}
+      />
       <ConfirmDialog
         open={confirmCancel}
         onOpenChange={setConfirmCancel}

@@ -1,6 +1,7 @@
 using FluentResults;
 using FluentValidation;
 using TimeOps.Application.Common;
+using TimeOps.Application.Features.Environments;
 using TimeOps.Application.Features.SecretGroups;
 using TimeOps.Application.Features.Workspaces;
 using TimeOps.Application.Services;
@@ -15,6 +16,7 @@ public sealed class SecretGroupService(
     IWorkspaceSecretRepository secrets,
     IAppRepository apps,
     IClusterRepository clusters,
+    IEnvironmentRepository environments,
     IWorkspaceRepository workspaces,
     IAuditService audit,
     TimeProvider time,
@@ -31,10 +33,12 @@ public sealed class SecretGroupService(
     {
         if (await workspaces.FindAsync(workspaceId, ct) is null) return WorkspaceErrors.NotFound(workspaceId);
         var clusterNames = await ClusterNamesAsync(workspaceId, ct);
+        var environmentNames = await EnvironmentNamesAsync(workspaceId, ct);
         var counts = await secrets.CountByGroupAsync(workspaceId, ct);
         var result = new List<SecretGroupResponse>();
         foreach (var group in await groups.ListAsync(workspaceId, ct))
-            result.Add(group.ToResponse(counts.GetValueOrDefault(group.Id), await UsagesAsync(workspaceId, group.Id, clusterNames, ct), clusterNames));
+            result.Add(group.ToResponse(counts.GetValueOrDefault(group.Id), await UsagesAsync(workspaceId, group.Id, clusterNames, ct), clusterNames,
+                environmentNames));
         return result;
     }
 
@@ -46,12 +50,14 @@ public sealed class SecretGroupService(
         if (await groups.NameExistsAsync(workspaceId, request.Name, ct)) return SecretGroupErrors.NameTaken(request.Name);
         var clusterNames = await ClusterNamesAsync(workspaceId, ct);
         if (UnknownCluster(request.Scopes, clusterNames) is { } unknown) return SecretGroupErrors.ClusterUnknown(unknown);
+        if (UnknownEnvironment(request.Scopes, await EnvironmentNamesAsync(workspaceId, ct)) is { } unknownEnvironment)
+            return EnvironmentErrors.NotFound(unknownEnvironment);
 
         var group = new SecretGroup(workspaceId, request.Name, request.Description, request.Scopes.ToScopes(), actor, Now);
         await groups.AddAsync(group, ct);
         await groups.SaveChangesAsync(ct);
         await RecordAsync(group, AuditActions.SecretGroupCreate, ScopeDetails(group), ct);
-        return group.ToResponse(0, [], clusterNames);
+        return group.ToResponse(0, [], clusterNames, await EnvironmentNamesAsync(workspaceId, ct));
     }
 
     public async Task<Result<SecretGroupResponse>> UpdateAsync(Guid workspaceId, Guid groupId, UpdateSecretGroupRequest request, string actor,
@@ -63,14 +69,16 @@ public sealed class SecretGroupService(
         if (group is null) return SecretGroupErrors.NotFound(groupId);
         var clusterNames = await ClusterNamesAsync(workspaceId, ct);
         if (UnknownCluster(request.Scopes, clusterNames) is { } unknown) return SecretGroupErrors.ClusterUnknown(unknown);
+        if (UnknownEnvironment(request.Scopes, await EnvironmentNamesAsync(workspaceId, ct)) is { } unknownEnvironment)
+            return EnvironmentErrors.NotFound(unknownEnvironment);
 
         // Narrowing must not strand an attached application: it would fail on its next run.
         // Null keeps the scopes: an omitted field must never turn a restricted group into one usable anywhere.
         var scopes = request.Scopes is null
-            ? group.Scopes.Select(s => (s.ClusterId, s.NamespacePattern)).ToList()
+            ? group.Scopes.Select(s => (s.ClusterId, s.NamespacePattern, s.EnvironmentId)).ToList()
             : request.Scopes.ToScopes().ToList();
         var attached = await apps.ListAttachingGroupAsync(workspaceId, groupId, ct);
-        var excluded = attached.Where(a => !SecretGroup.ScopesAllow(scopes, a.ClusterId, a.Namespace)).Select(a => a.Name).ToList();
+        var excluded = attached.Where(a => !SecretGroup.ScopesAllow(scopes, a.ClusterId, a.Namespace, a.EnvironmentId)).Select(a => a.Name).ToList();
         if (excluded.Count > 0) return SecretGroupErrors.ScopeExcludesApps(group.Name, excluded);
 
         var descriptionChanged = group.Description != (string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim());
@@ -80,7 +88,7 @@ public sealed class SecretGroupService(
         details[DescriptionDetail] = descriptionChanged;
         await RecordAsync(group, AuditActions.SecretGroupUpdate, details, ct);
         return group.ToResponse((await secrets.CountByGroupAsync(workspaceId, ct)).GetValueOrDefault(group.Id),
-            await UsagesAsync(workspaceId, group.Id, clusterNames, ct), clusterNames);
+            await UsagesAsync(workspaceId, group.Id, clusterNames, ct), clusterNames, await EnvironmentNamesAsync(workspaceId, ct));
     }
 
     public async Task<Result> DeleteAsync(Guid workspaceId, Guid groupId, CancellationToken ct)
@@ -103,18 +111,26 @@ public sealed class SecretGroupService(
         [.. (await apps.ListAttachingGroupAsync(workspaceId, groupId, ct))
             .Select(a => new SecretGroupUsageResponse(a.Id, a.Name, a.Namespace, clusterNames.GetValueOrDefault(a.ClusterId)))];
 
+    private static Guid? UnknownEnvironment(IReadOnlyList<SecretGroupScopeRequest>? scopes, IReadOnlyDictionary<Guid, string> environmentNames) =>
+        scopes?.Select(s => s.EnvironmentId).FirstOrDefault(id => id is { } value && !environmentNames.ContainsKey(value));
+
     private static Guid? UnknownCluster(IReadOnlyList<SecretGroupScopeRequest>? scopes, IReadOnlyDictionary<Guid, string> clusterNames) =>
         scopes?.Select(s => s.ClusterId).FirstOrDefault(id => id is { } value && !clusterNames.ContainsKey(value));
 
     /// <summary>The scopes as names and patterns (cluster ids, not names: names can change).</summary>
     private static Dictionary<string, object?> ScopeDetails(SecretGroup group) => new()
     {
-        [ScopesDetail] = group.Scopes.Select(s => $"{s.ClusterId?.ToString() ?? NamespacePatterns.Any}/{s.NamespacePattern}").ToList(),
+        [ScopesDetail] = group.Scopes
+            .Select(s => $"{s.ClusterId?.ToString() ?? NamespacePatterns.Any}/{s.NamespacePattern}/{s.EnvironmentId?.ToString() ?? NamespacePatterns.Any}")
+            .ToList(),
     };
 
     private Task RecordAsync(SecretGroup group, string action, IReadOnlyDictionary<string, object?>? details, CancellationToken ct) =>
         audit.RecordAsync(new AuditEntry(group.WorkspaceId, AuditCategory.WorkspaceSecret, action, AuditOutcome.Succeeded, TargetType,
             group.Id.ToString(), group.Name, null, details), ct);
+
+    private async Task<IReadOnlyDictionary<Guid, string>> EnvironmentNamesAsync(Guid workspaceId, CancellationToken ct) =>
+        (await environments.ListAsync(workspaceId, ct)).ToDictionary(e => e.Id, e => e.Name);
 
     private async Task<IReadOnlyDictionary<Guid, string>> ClusterNamesAsync(Guid workspaceId, CancellationToken ct) =>
         (await clusters.ListAsync(workspaceId, ct)).ToDictionary(c => c.Id, c => c.Name);
