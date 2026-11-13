@@ -93,6 +93,11 @@ public static class InfraSetup
         services.AddSingleton<IManifestRenderer>(sp => new HelmTemplateRenderer(sp.GetRequiredService<IOptions<HelmOptions>>().Value));
         services.AddSingleton<IManifestApplier>(sp => new ServerSideApplier(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IAppRunQueue, InMemoryAppRunQueue>();
+        // Source engine (SourcesOptions bound by the host): one instance for fetching and for cache cleanup.
+        services.AddSingleton(sp => new TimeOps.Sources.GitSources(sp.GetRequiredService<IOptions<TimeOps.Sources.SourcesOptions>>().Value,
+            sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<TimeOps.Sources.ISourceFetcher>(sp => sp.GetRequiredService<TimeOps.Sources.GitSources>());
+        services.AddSingleton<TimeOps.Sources.ISourceCache>(sp => sp.GetRequiredService<TimeOps.Sources.GitSources>());
 
         services.Scan(scan => scan
             .FromAssemblies(typeof(InfraSetup).Assembly, typeof(ApplicationSetup).Assembly)

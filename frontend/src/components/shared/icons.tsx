@@ -1,5 +1,8 @@
 import {
   Check,
+  CircleAlert,
+  CircleCheck,
+  PlugZap,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -80,6 +83,9 @@ export const ICONS = {
   zoomIn: Plus,
   zoomOut: Minus,
   autoLayout: Rotate3d,
+  success: CircleCheck,
+  failure: CircleAlert,
+  testConnection: PlugZap,
 } satisfies Record<string, LucideIcon>
 
 export type IconName = keyof typeof ICONS

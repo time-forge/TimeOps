@@ -141,5 +141,5 @@ export function RunLog({ lines, steps }: { lines: RunLogLine[]; steps: RunStep[]
     }
   }, [lines])
 
-  return <div ref={host} className="h-full min-h-80 w-full" />
+  return <div ref={host} className="run-log h-full min-h-80 w-full" />
 }

@@ -86,7 +86,7 @@ TimeOps/
 | **TimeOps.Domains** | Class library | Entities and repository interfaces (`Server`, `Cluster`, `ClusterNode`, `ProvisionRun`; later `App`, `BuildJob`, `Deployment`) | – |
 | **TimeOps.Contracts** | Class library | Request/response records, command/query messages | – |
 | **TimeOps.Application** | Class library | Service interfaces per feature (one method per use case), validators, error catalogs, mappings; ports (`IGitSourceProvider`, `IImageBuilder`, `IDeploymentTarget`, `IProxyProvider`, `IBuildQueue`). **No ASP.NET** | FluentResults, FluentValidation |
-| **TimeOps.Infra** | Class library | Service implementations (`Services/{Feature}`, through Domain repositories only), repositories, `AppDbContext`, EF configurations, `AddTimeOpsData(...)`, adapters `Git/`, `Build/`, `Deploy/`, `Proxy/`, host key store. **No ASP.NET** | EF Core, Scrutor, Octokit, LibGit2Sharp, CliWrap, Docker.DotNet, KubernetesClient |
+| **TimeOps.Infra** | Class library | Service implementations (`Services/{Feature}`, through Domain repositories only), repositories, `AppDbContext`, EF configurations, `AddTimeOpsData(...)`, adapters `Git/` (GitHub App tokens, webhooks; cloning is `TimeOps.Sources`), `Build/`, `Deploy/`, `Proxy/`, host key store. **No ASP.NET** | EF Core, Scrutor, Octokit, CliWrap, Docker.DotNet, KubernetesClient |
 | **TimeOps.Migrations.Sqlite / .Postgres** | Class library | EF migrations, one project per provider | EF Core provider |
 | **TimeOps.Cli** | Console | `timeops` binary: commands → services, terminal reporter, SQLite at `~/.timeops/timeops.db` | System.CommandLine, Spectre.Console |
 | **TimeOps.Api** | ASP.NET Core | Minimal API endpoints, SignalR, job worker, provider switch, serves the React build | SignalR, DataProtection |
@@ -198,8 +198,8 @@ You (the app author) **do not need to register anything on GitHub**. Each user c
 1. Sign a **JWT** with the private key: RS256 algorithm, `iss = App ID`, `iat = now - 60s`, `exp ≤ now + 10 minutes`.
 2. Call `POST https://api.github.com/app/installations/{installation_id}/access_tokens` with the header `Authorization: Bearer <JWT>`.
 3. Receive an **installation token** (expires after 1 hour). Fetch a new token for every build; do not store it long-term.
-4. Clone: `https://x-access-token:<token>@github.com/<owner>/<repo>.git`.
-   - With LibGit2Sharp: `UsernamePasswordCredentials { Username = "x-access-token", Password = token }`.
+4. Clone with username `x-access-token` and the token as password, through `TimeOps.Sources` (`SourceCredentials.HttpsToken`):
+   the token travels only as a host-scoped `http.extraHeader` in the git process environment, never in the URL.
 
 Every request to the GitHub API must include a `User-Agent` header (Octokit adds it automatically).
 
@@ -216,9 +216,16 @@ Every request to the GitHub API must include a `User-Agent` header (Octokit adds
 - [ ] Controllers: `/github/connect`, `/github/callback`, `/github/installed`, `/github/webhook`
 - [ ] Manual entry forms (methods B, C, D)
 - [ ] Service that generates the JWT → fetches the installation token
-- [ ] Service that clones the repo by branch or commit SHA into a temp directory
+- [x] Engine that fetches a repo by branch, tag or commit SHA into a guarded snapshot: `TimeOps.Sources` (built 2026-11-12,
+  `docs/superpowers/specs/2026-11-12-sources-engine-design.md`): git CLI through CliWrap (LibGit2Sharp rejected: no SSH,
+  no shallow fetch by SHA), bare-repository cache per workspace + URL, `git archive` snapshots, prune. Shared by deploy
+  (charts from Git), CI builds and profiles from Git; replaces the `IGitSourceProvider` / `Infra/Git` clone adapter idea
+  (Infra keeps only provider-specific parts: GitHub App tokens, webhooks)
+- [ ] CI: a build checks out a `SourceSnapshot` and hands its directory to BuildKit as the build context
+  (`--local context=<dir>`); buildkitd never clones, so tokens never reach it. Needs `CheckoutOptions.Submodules`,
+  `Lfs`, `HistoryDepth` (reserved in the contract, `NotSupported` today)
 - [ ] Webhook signature verification
-- [ ] Clean up the temp directory after the build
+- [x] Clean up after the build: `SourceSnapshot.DisposeAsync` + `ISourceCache.PruneAsync` (abandoned work dirs, old / oversized cache)
 
 ---
 
@@ -690,7 +697,7 @@ k3s uses **containerd** and has no Docker, so **buildkitd must be run separately
 | GitHub REST API | **Octokit** | Fetch repos, branches, commits, installations |
 | JWT signing for GitHub App | **GitHubJwt** or **System.IdentityModel.Tokens.Jwt** | RS256 with the `.pem` private key (`RSA.ImportFromPem`) |
 | Webhook signature | `System.Security.Cryptography` (built-in) | `HMACSHA256` + `FixedTimeEquals` |
-| Git clone | **LibGit2Sharp** | Works fine with HTTPS + token. **Poor SSH (deploy key) support**, so for deploy keys call the `git` CLI via CliWrap (`GIT_SSH_COMMAND="ssh -i <key> -o StrictHostKeyChecking=accept-new"`) |
+| Git clone | **git CLI** via CliWrap in `TimeOps.Sources` (decided 2026-11-12) | LibGit2Sharp rejected: no SSH in its builds, no shallow fetch by SHA. Isolated environment (no machine config, no prompts, no helpers); token only as a host-scoped `http.extraHeader` in env. SSH deploy keys later with pinned known hosts (never `accept-new`) |
 | Running CLIs (docker, buildctl, git, kubectl, helm) | **CliWrap** | Stream stdout/stderr, cancellation, exit code validation |
 | Docker container management | **Docker.DotNet** | Containers, logs, status. **Not for building** |
 | Kubernetes API | **KubernetesClient** | Official library, supports watch, logs, patch |
@@ -722,6 +729,9 @@ Packages are added only when the code that needs them is written. Versions are p
 6. **Profiles**: `base`, `k3s-server`; E2E on a VM.
 
 **Phase 2 – desktop app**: package Api + React (local mode, SQLite), installers, signing, auto-update.
+**Windows support** for the whole app is part of this phase: today the backend assumes Linux / macOS
+(`TimeOps.Sources` refuses Windows: symlinks, Windows-invalid file names, long paths, file modes, read-only pack files on
+delete, bundled MinGit, a Windows CI leg; `HelmTemplateRenderer` uses `UnixCreateMode`; check SSH / provisioning too).
 
 **Phase 3 – platform features**
 

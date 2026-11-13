@@ -980,6 +980,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/source-repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSourceRepositories"];
+        put?: never;
+        post: operations["CreateSourceRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/source-repositories/{repositoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSourceRepository"];
+        put: operations["UpdateSourceRepository"];
+        post?: never;
+        delete: operations["DeleteSourceRepository"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/source-repositories/{repositoryId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TestSourceRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/source-repositories/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TestSourceConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces": {
         parameters: {
             query?: never;
@@ -1082,6 +1146,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["SecretGroupResponse"][];
+        };
+        ApiResponseOfIReadOnlyListOfSourceRepositoryResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["SourceRepositoryResponse"][];
         };
         ApiResponseOfIReadOnlyListOfWorkspaceProfileResponse: {
             success: boolean;
@@ -1237,6 +1306,16 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["SetupStatusResponse"];
+        };
+        ApiResponseOfSourceRepositoryResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["SourceRepositoryResponse"];
+        };
+        ApiResponseOfSourceTestResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["SourceTestResponse"];
         };
         ApiResponseOfTestConnectionResponse: {
             success: boolean;
@@ -1544,6 +1623,14 @@ export interface components {
             auth: components["schemas"]["ServerAuth"];
             credentialName: null | string;
             trustedHostKeyFingerprint: string;
+        };
+        CreateSourceRepositoryRequest: {
+            name: string;
+            url: string;
+            description: null | string;
+            authType: components["schemas"]["SourceAuthType"];
+            username: null | string;
+            token: null | string;
         };
         CreateWorkspaceRequest: {
             name: string;
@@ -2197,6 +2284,41 @@ export interface components {
         SetupStatusResponse: {
             needsSetup: boolean;
         };
+        /** @enum {unknown} */
+        SourceAuthType: "none" | "token";
+        SourceRepositoryResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            url: string;
+            description: null | string;
+            authType: components["schemas"]["SourceAuthType"];
+            username: null | string;
+            hasToken: boolean;
+            /** Format: date-time */
+            lastTestedAt: null | string;
+            lastTestOk: null | boolean;
+            lastTestMessage: null | string;
+            lastTestSha: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** Format: date-time */
+            updatedAt: null | string;
+            updatedBy: null | string;
+        };
+        SourceTestError: {
+            kind: string;
+            message: string;
+        };
+        SourceTestResponse: {
+            ok: boolean;
+            sha: null | string;
+            ref: null | string;
+            error: null | components["schemas"]["SourceTestError"];
+            /** Format: date-time */
+            testedAt: string;
+        };
         StartAppRunRequest: {
             mode: components["schemas"]["AppRunMode"];
             /** Format: uuid */
@@ -2238,6 +2360,18 @@ export interface components {
             /** Format: int32 */
             latencyMs: null | number;
             hostKeyChanged: boolean;
+        };
+        TestSourceConnectionRequest: {
+            url: string;
+            authType: components["schemas"]["SourceAuthType"];
+            username: null | string;
+            token: null | string;
+            revision: null | string;
+            /** Format: uuid */
+            repositoryId: null | string;
+        };
+        TestSourceRepositoryRequest: {
+            revision: null | string;
         };
         TrustedHostKeyResponse: {
             algorithm: string;
@@ -2290,6 +2424,13 @@ export interface components {
             username: string;
             auth: null | components["schemas"]["ServerAuth"];
             trustedHostKeyFingerprint: string;
+        };
+        UpdateSourceRepositoryRequest: {
+            url: string;
+            description: null | string;
+            authType: components["schemas"]["SourceAuthType"];
+            username: null | string;
+            token: null | string;
         };
         UpdateWorkspaceRequest: {
             name: string;
@@ -5788,6 +5929,295 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseOfUiSettingsResponse"];
+                };
+            };
+        };
+    };
+    GetSourceRepositories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfSourceRepositoryResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CreateSourceRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSourceRepositoryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSourceRepositoryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetSourceRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                repositoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSourceRepositoryResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateSourceRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                repositoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSourceRepositoryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSourceRepositoryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteSourceRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                repositoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    TestSourceRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                repositoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestSourceRepositoryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSourceTestResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    TestSourceConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestSourceConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSourceTestResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
         };

@@ -27,6 +27,7 @@ backend/                          .NET solution (TimeOps.slnx, global.json, Dire
   Core/TimeOps.EfCore.Extensions  IRepository<T>/Repository<T>, Entity, AuditedEntity, EF helpers
   Src/TimeOps.Provisioning        configuration-management engine (YAML profiles, step engine, SSH); no DB
   Src/TimeOps.Kubernetes          deploy engine (helm template, manifests, server-side apply, health); no DB
+  Src/TimeOps.Sources             source engine (git fetch, per-tenant cache, guarded snapshots); no DB
   Src/TimeOps.Domains             entities (AggregateRoot) + repository interfaces (Repositories/)
   Src/TimeOps.Contracts           request/response records + command/query messages; no dependencies
   Src/TimeOps.Application         contracts of the logic: service interfaces, validators, errors, mappings, ports
@@ -47,7 +48,7 @@ docs/                             roadmap.md, application-delivery.md, ui.md, da
 ## Dependency rules
 
 ```
-Provisioning, Kubernetes ◀── Application
+Provisioning, Kubernetes, Sources ◀── Application
 Core/EfCore.Extensions ◀── Domains
 Domains, Contracts ◀── Application ◀── Infra ◀── Migrations.* ◀── Cli, Api
 Contracts ◀── Cli, Api
@@ -62,6 +63,8 @@ Contracts ◀── Cli, Api
   `.claude/rules/provisioning.md`.
 - **`TimeOps.Kubernetes` references no other TimeOps project (not even Provisioning) and no EF or ASP.NET.** Allowed:
   KubernetesClient, CliWrap, YamlDotNet, `Microsoft.Extensions.*.Abstractions`. See `.claude/rules/kubernetes.md`.
+- **`TimeOps.Sources` references no other TimeOps project and no EF or ASP.NET.** Allowed: CliWrap,
+  `Microsoft.Extensions.*.Abstractions`. git CLI only (no LibGit2Sharp); Linux and macOS only. See `.claude/rules/sources.md`.
 - **`Application` and `Infra` must not reference ASP.NET** (`Microsoft.AspNetCore.App`), because the CLI is a host
   too. HTTP concerns (envelope, exception handler, ProblemDetails) live only in `TimeOps.Api`.
 - The CLI references `Migrations.Sqlite` only; the Api references both migration projects.
@@ -128,7 +131,7 @@ Contracts ◀── Cli, Api
 | Auth | **ASP.NET Core Identity**, same-origin cookie, login required on every host; first run shows a setup page that creates the first `system admin`; fixed global roles (`dev`, `admin`, `system admin`, `user`) | One login model for web and desktop; no external auth server |
 | Order | Engine + Api + React first, then desktop packaging; CLI later | UI product first; desktop reuses Api + React |
 
-Details: `.claude/rules/database.md`, `.claude/rules/jobs.md`, `.claude/rules/provisioning.md`.
+Details: `.claude/rules/database.md`, `.claude/rules/jobs.md`, `.claude/rules/provisioning.md`, `.claude/rules/sources.md`.
 
 ## Commands
 

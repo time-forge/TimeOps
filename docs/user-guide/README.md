@@ -11,3 +11,12 @@ YAML, with your values.
 - [Applications: how they work](applications/README.md): create, plan, apply, update, uninstall
 - [From a Helm repository](applications/helm-repository.md): charts served over HTTPS (`index.yaml`)
 - [From an OCI registry](applications/oci-registry.md): charts stored in a container registry (`oci://`)
+
+## Repositories
+
+- [Git repositories](repositories.md): connect GitHub, GitLab, Bitbucket, Azure DevOps or any Git server; tokens per host
+
+## Walkthroughs
+
+- [PostgreSQL with CloudNativePG](walkthroughs/postgres-cnpg.md): operator from its Helm repository → database as Plain YAML → connect (TimeOps shell, port forward, DBeaver notes)
+- [n8n from a private GitHub repository](walkthroughs/n8n-from-git.md): GitHub token → connect → test → prepare the chart (deploy from Git: next release)

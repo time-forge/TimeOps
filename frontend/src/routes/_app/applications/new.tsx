@@ -4,7 +4,7 @@ import { z } from "zod"
 
 import { AppForm } from "@/components/apps/app-form"
 import { appFormDefaults, toSourceRequest } from "@/lib/app-form"
-import { useCreateApp } from "@/hooks/api/use-app"
+import { useCreateApp, useStartAppRun } from "@/hooks/api/use-app"
 import { useGetClusterList } from "@/hooks/api/use-cluster"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 
@@ -21,6 +21,10 @@ function NewApplicationPage() {
   const { clusterId } = Route.useSearch()
   const { data: clusters } = useGetClusterList(workspaceId)
   const create = useCreateApp(workspaceId, { meta: { skipErrorToast: true } })
+  // A failed plan start toasts (the application exists by then; its page offers Plan again).
+  const start = useStartAppRun(workspaceId)
+  // Only one cluster: nothing to choose.
+  const initialCluster = clusterId ?? (clusters?.length === 1 ? clusters[0].id : undefined)
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-6">
@@ -40,18 +44,31 @@ function NewApplicationPage() {
       </div>
       {clusters && (
         <AppForm
-          initial={appFormDefaults(undefined, clusterId, workspaceId)}
+          initial={appFormDefaults(undefined, initialCluster, workspaceId)}
           clusters={clusters}
           editing={false}
-          isPending={create.isPending}
+          isPending={create.isPending || start.isPending}
           submitLabel="Create application"
-          onSave={async (values) => {
+          secondaryLabel="Create & plan"
+          onSave={async (values, plan) => {
             const app = await create.mutateAsync({
               clusterId: values.clusterId,
               name: values.name,
               namespace: values.namespace,
               ...toSourceRequest(values),
             })
+            if (plan) {
+              try {
+                const run = await start.mutateAsync({
+                  appId: app.id,
+                  request: { mode: "plan", fromRunId: null },
+                })
+                await navigate({ to: "/application-runs/$runId", params: { runId: run.id } })
+                return
+              } catch {
+                // Toasted by the global handler; the application page still offers Plan.
+              }
+            }
             await navigate({ to: "/applications/$appId", params: { appId: app.id } })
           }}
         />

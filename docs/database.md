@@ -58,6 +58,7 @@ erDiagram
     applications ||--o{ app_secret_groups : "attaches, ordered"
     secret_groups ||--o{ app_secret_groups : "attached to (service refuses delete)"
     workspaces ||--o{ workspace_secrets : owns
+    workspaces ||--o{ source_repositories : "connects (Git)"
     workspace_secrets ||--o{ secret_apply_items : "save and apply queue"
     applications |o--o{ secret_apply_items : "re-applied (no FK)"
     servers ||--o| cluster_nodes : "member of (max one cluster)"
@@ -588,6 +589,25 @@ deleting a workspace works on Postgres; **the service refuses to delete a cluste
 (`CLUSTER_USED_BY_SECRET_GROUP`), so a restricted group never becomes unrestricted), `namespace_pattern`
 (63: `*` matches any run, the whole name must match).
 
+### `source_repositories`
+
+Git repositories connected to a workspace (`docs/superpowers/specs/2026-11-12-source-repositories-design.md`). The
+engine `TimeOps.Sources` fetches them; its cache lives on disk (`Sources:CacheDirectory`), never in the database.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; alternate key `(workspace_id, id)` (target of later references from applications) |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade |
+| `name` | string(63) | no | Lowercase letters, digits, `-`; unique `(workspace_id, name)` (also the list order); never renamed |
+| `url` | string(500) | no | As entered (HTTPS; no credentials in it) |
+| `normalized_url` | string(500) | no | Engine form (lowercase host, no `.git` / trailing `/`); unique `(workspace_id, normalized_url)` |
+| `description` | string(500) | yes | |
+| `auth_type` | string(20) | no | `none` \| `token` |
+| `username` | string(200) | yes | Token auth only; null = the host's default |
+| `token_ciphertext` | string(4000) | yes | `ISecretProtector`, purpose `source-token`; set exactly when `auth_type = token`; never returned |
+| `last_tested_at`, `last_test_ok`, `last_test_message` (500), `last_test_sha` (64) | | yes | Last saved "Test connection"; cleared when the connection changes |
+| audit columns | | | |
+
 ### `app_secret_groups`
 
 An application's attached groups in resolution order (the last group holding a name wins). `id` (a new row per change:
@@ -858,6 +878,9 @@ needed; global roles stay as they are.
 | `applications` | (none: `secret_refs_json` or `rendered_secret_refs_json LIKE '%"NAME"%'`) | `ListUsingSecretAsync` (candidates for "used by" / delete check / save and apply, then resolved per application): scans the workspace's applications; tens to hundreds of rows |
 | `workspace_secrets` | unique `(workspace_id, group_id, name)` (now) | Name uniqueness per group (409 `SECRET_NAME_TAKEN`); `FindByNameAsync`; `ListInGroupsAsync` (resolution: names in the attached groups), `ListByGroupsAsync`, `CountByGroupAsync`; group FK index |
 | `workspace_secrets` | `(workspace_id, name)` (now) | Secrets list ordered by name across groups |
+| `source_repositories` | unique `(workspace_id, name)` | Name uniqueness (409 `SOURCE_REPOSITORY_NAME_TAKEN`); list order; FK index |
+| `source_repositories` | unique `(workspace_id, normalized_url)` | One connection per repository (409 `SOURCE_REPOSITORY_URL_TAKEN`) |
+| `source_repositories` | unique `(workspace_id, id)` (alternate key) | Composite FK target for later references |
 | `secret_groups` | unique `(workspace_id, name)` (now) | Name uniqueness (409 `SECRET_GROUP_NAME_TAKEN`); list order |
 | `secret_groups` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `workspace_secrets`, `secret_group_scopes`, `app_secret_groups` |
 | `secret_group_scopes` | `(workspace_id, group_id)` (now) | A group's scopes (loaded with it); FK index |

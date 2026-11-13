@@ -21,6 +21,9 @@ public static class SecretPurposes
 
     /// <summary>Value of a workspace secret (<c>workspace_secrets</c>).</summary>
     public const string WorkspaceSecret = "workspace-secret";
+
+    /// <summary>Token of a source repository (<c>source_repositories</c>).</summary>
+    public const string SourceToken = "source-token";
 }
 
 /// <summary>

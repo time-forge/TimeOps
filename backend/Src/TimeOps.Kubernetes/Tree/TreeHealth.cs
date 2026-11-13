@@ -38,6 +38,15 @@ public static class TreeHealthChecks
     public const string FailedMessage = "failed";
     public const string NoAddressMessage = "waiting for a load balancer address";
 
+    /// <summary>Health of operator kinds the tree knows, by (group, kind). Others stay healthy once they exist.</summary>
+    private static readonly Dictionary<(string Group, string Kind), Func<JsonObject, JsonObject, (TreeHealth, string?)>> CustomKinds = new()
+    {
+        [("postgresql.cnpg.io", "Cluster")] = CnpgClusterHealth,
+    };
+
+    /// <summary>CloudNativePG phases that need a person (the operator cannot reconcile on its own).</summary>
+    private static readonly string[] CnpgStuckPhaseMarkers = ["cannot", "unrecoverable"];
+
     /// <summary>Container waiting reasons that will not fix themselves (kubectl shows them as the pod's status).</summary>
     private static readonly HashSet<string> BrokenReasons = new(StringComparer.Ordinal)
     {
@@ -63,6 +72,7 @@ public static class TreeHealthChecks
         var group = apiVersion.Contains(Slash) ? apiVersion[..apiVersion.IndexOf(Slash)] : KnownKinds.CoreGroup;
         if (group == ResourceKinds.Job.Group && kind == CronJob)
             return True(spec[F.Suspend]) ? (TreeHealth.Suspended, SuspendedMessage) : (TreeHealth.Healthy, null);
+        if (CustomKinds.TryGetValue((group, kind), out var custom)) return custom(spec, status);
         if (!HealthChecks.HasCheck(group, kind)) return (TreeHealth.Healthy, null);
 
         var withType = (JsonObject)live.DeepClone(); // items of a list carry no apiVersion / kind
@@ -98,6 +108,21 @@ public static class TreeHealthChecks
         return phase == Running && containers.Count > 0 && ready == containers.Count
             ? (TreeHealth.Healthy, detail)
             : (TreeHealth.Progressing, phase == Running ? detail : phase.ToLowerInvariant());
+    }
+
+    /// <summary>
+    /// A CloudNativePG Cluster: healthy when every instance is ready, degraded in a phase the operator cannot leave by
+    /// itself, otherwise progressing (bootstrapping, failing over, scaling). The message is "ready/desired: phase".
+    /// </summary>
+    private static (TreeHealth, string?) CnpgClusterHealth(JsonObject spec, JsonObject status)
+    {
+        var desired = Int(spec[F.Instances], 1);
+        var ready = Int(status[F.ReadyInstances]);
+        var phase = (string?)status[F.Phase];
+        var message = phase is null ? $"{ready}{Slash}{desired} ready" : $"{ready}{Slash}{desired} ready: {phase}";
+        if (phase is not null && CnpgStuckPhaseMarkers.Any(m => phase.Contains(m, StringComparison.OrdinalIgnoreCase)))
+            return (TreeHealth.Degraded, message);
+        return ready >= desired ? (TreeHealth.Healthy, message) : (TreeHealth.Progressing, message);
     }
 
     private static bool True(JsonNode? node) => node is JsonValue value && value.TryGetValue<bool>(out var b) && b;

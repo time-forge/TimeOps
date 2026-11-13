@@ -48,7 +48,7 @@ secret, so they roll out; Argo CD users need a chart checksum annotation or Relo
 | **Ignore differences** | Argo CD `ignoreDifferences`: skip fields owned by something else, e.g. `spec.replicas` under an HPA. Without it, Plan always reports `update` and Apply overwrites the HPA's replica count |
 | **Selective sync** | Sync only some objects; disable prune for one sync; Replace / Force for immutable fields |
 | **Sync waves and full hooks** | Ordering by annotation (`argocd.argoproj.io/sync-wave` style); `PreSync` / `PostSync` / `SyncFail` hooks and hook delete policies. TimeOps does not tell install from upgrade, so a `pre-install` hook (e.g. a database init Job) runs again on every apply |
-| **Health for more kinds** | Ingress (address assigned), PVC (`Bound`), Job (complete), custom kinds (Argo CD: Lua checks). TimeOps treats other kinds as healthy once applied |
+| **Health for more kinds** | Ingress (address assigned), PVC (`Bound`), Job (complete), custom kinds (Argo CD: Lua checks). The **tree** has a per-kind table since 2026-11-13 (CloudNativePG `Cluster`) and lists what operators create for their custom objects (Pods, Services, PVCs, Secrets, ConfigMaps, Jobs owned by them); what an **apply waits for** still treats other kinds as healthy once applied |
 | **More values sources** | Several values files, values files from a repository, single parameter overrides |
 | **Uninstall that keeps objects** | Cascade vs orphan: remove the application, keep its objects in the cluster |
 
@@ -72,10 +72,22 @@ secret, so they roll out; Argo CD users need a chart checksum annotation or Relo
 2. **Rollback in the UI**: "Run again" on a finished run (the Api exists), and a values / version diff between two
    runs.
 3. **Credentials for private Helm repositories and OCI registries**, encrypted with `ISecretProtector` like other
-   secrets, passed to `helm` without reaching logs or the command line.
+   secrets, passed to `helm` without reaching logs or the command line. Uses the repository + credential model of item
+   5 step 2 (one Repositories page for Git, Helm and OCI; credential templates by URL prefix, like Argo CD).
 4. **Small fixes with real impact**: ignore `spec.replicas` when an HPA targets the workload (then general ignore
    rules), and tell install from upgrade for Helm hooks.
-5. **Git source**: repository, path, revision; Helm chart, YAML directory, Kustomize; credentials; webhook to refresh.
+5. **Git source**, manual sync first (webhooks / polling come with automatic sync):
+   1. Engine `TimeOps.Sources` (**built 2026-11-12**, `docs/superpowers/specs/2026-11-12-sources-engine-design.md`):
+      resolve revision → SHA, per-workspace cache, guarded snapshot, prune; HTTPS public or token (GitHub, GitLab,
+      Bitbucket, Azure DevOps, Gitea, self-hosted).
+   2. Connection (**built 2026-11-12**, `docs/superpowers/specs/2026-11-12-source-repositories-design.md`):
+      `source_repositories` (URL + encrypted token), API, Repositories page, "Test connection" (resolves `HEAD`),
+      hourly cache worker. Still to do: credential templates by URL prefix (one token for `https://github.com/my-org/`).
+   3. Deploy from Git: "Fetch source" run step, local chart path in the renderer, value files from the repository,
+      Helm / YAML directory detection, application form; runs record the SHA ("Run again" uses it).
+   4. Then: SSH deploy keys (pinned host keys), GitHub App (installation tokens), private Helm / OCI credentials.
+   5. Then: Kustomize, private Helm dependencies (`helm dependency build` with registered credentials), values from
+      another repository (Argo CD `$ref`); whole-repository extraction if symlinks to sibling folders are needed.
 
 ## Later: automatic sync
 

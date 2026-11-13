@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- Engine boundary (.claude/rules/sources.md): no TimeOps project, no EF Core, no ASP.NET, no database. -->
+    <!-- Linux and macOS only: PlatformGuard refuses Windows at run time (spec "Boundary"), so the Unix-only file APIs
+         inside the engine are expected; an assembly-level [UnsupportedOSPlatform] would warn at every caller instead. -->
+    <PropertyGroup>
+        <NoWarn>$(NoWarn);CA1416</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="CliWrap" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="TimeOps.Sources.Tests" />
+    </ItemGroup>
+
+</Project>

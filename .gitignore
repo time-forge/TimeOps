@@ -9,6 +9,8 @@ obj/
 *.db
 *.db-shm
 *.db-wal
+# Source cache of the Api (Sources:CacheDirectory default: <content root>/data/sources)
+backend/Src/TimeOps.Api/data/
 
 # Secrets
 .env

@@ -311,7 +311,7 @@ export const useGetNamespaceNames = (workspaceId: string | undefined, clusterId:
       (await clusterResourceService.list(workspaceId!, clusterId, "namespaces")).items
         .map((n) => n.meta.name)
         .sort((a, b) => a.localeCompare(b)),
-    enabled: Boolean(workspaceId),
+    enabled: Boolean(workspaceId && clusterId),
     staleTime: 60_000,
     retry: false,
   })

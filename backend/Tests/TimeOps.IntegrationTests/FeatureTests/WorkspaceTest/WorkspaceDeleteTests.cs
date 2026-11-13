@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TimeOps.Contracts.Apps;
@@ -39,6 +40,10 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         var imported = await ClusterRequests.ImportAsync(ws);
         await AppTests.CreateAsync(ws, Chart(fromServer.Id, "on-server"));
         await AppTests.CreateAsync(ws, Chart(imported.Id, "on-import"));
+        await ApiAssert.Success<TimeOps.Contracts.SourceRepositories.SourceRepositoryResponse>(await ws.Client.PostAsJsonAsync(
+            ws.Url(TimeOps.Api.Endpoints.SourceRepositoryEndpoints.Group),
+            new TimeOps.Contracts.SourceRepositories.CreateSourceRepositoryRequest("charts", "https://github.com/org/charts", null,
+                TimeOps.Contracts.SourceRepositories.SourceAuthType.Token, null, "token-value"), TestJson.Options, Ct));
 
         Assert.Equal(HttpStatusCode.NoContent, (await keep.Client.DeleteAsync($"/api/v1/workspaces/{ws.Id}", Ct)).StatusCode);
 
@@ -49,5 +54,6 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         Assert.False(await db.Set<Cluster>().AnyAsync(c => c.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<ClusterNode>().AnyAsync(n => n.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<App>().AnyAsync(a => a.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<SourceRepository>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
     }
 }

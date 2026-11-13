@@ -5,6 +5,7 @@ import { Controller, useForm, useWatch } from "react-hook-form"
 
 import type { Cluster } from "@/@types/models"
 import { ManagedSecretSection } from "@/components/apps/managed-secret-section"
+import { NamespaceField } from "@/components/apps/namespace-field"
 import { SecretGroupsField } from "@/components/apps/secret-groups-field"
 import { SecretPicker } from "@/components/apps/secret-picker"
 import { YamlEditor } from "@/components/runs/yaml-editor"
@@ -35,6 +36,7 @@ import {
   TIMEOUT_MIN,
   appSchema,
   sourceItems,
+  suggestName,
   type AppFormOutput,
   type AppFormValues,
 } from "@/lib/app-form"
@@ -46,7 +48,7 @@ import { resolvedSecrets } from "@/lib/secret-group"
 
 /**
  * Create (cluster, name, namespace editable) or edit an application. `onSave` returns the mutation promise; Api field
- * errors land under their inputs.
+ * errors land under their inputs. `secondaryLabel` adds a second submit button; `onSave` then learns which one was used.
  */
 export function AppForm({
   initial,
@@ -54,6 +56,7 @@ export function AppForm({
   editing,
   isPending,
   submitLabel,
+  secondaryLabel,
   onSave,
 }: {
   initial: AppFormValues
@@ -61,12 +64,15 @@ export function AppForm({
   editing: boolean
   isPending: boolean
   submitLabel: string
-  onSave: (values: AppFormOutput) => Promise<unknown>
+  secondaryLabel?: string
+  onSave: (values: AppFormOutput, secondary: boolean) => Promise<unknown>
 }) {
   const [apiError, setApiError] = useState<string | null>(null)
   const form = useForm<AppFormValues, unknown, AppFormOutput>({
     resolver: zodResolver(appSchema),
     defaultValues: initial,
+    // Errors show once a field was left (or on submit), then follow the typing.
+    mode: "onTouched",
   })
   const { errors } = form.formState
   const sourceType = useWatch({ control: form.control, name: "sourceType" })
@@ -86,29 +92,40 @@ export function AppForm({
     view.dispatch(view.state.replaceSelection(text))
     view.focus()
   }
-  const clusterItems = clusters.map((c) => ({ value: c.id, label: c.name }))
+  const clusterItems = clusters.map((c) => ({
+    value: c.id,
+    label: c.kubeVersion ? `${c.name} · ${c.kubeVersion}` : c.name,
+  }))
+  const clusterId = useWatch({ control: form.control, name: "clusterId" })
+  /** Fills an empty name from the chart (the user can still change it). */
+  const suggestNameFromChart = () => {
+    if (editing || form.getValues("name")) return
+    const name = suggestName(form.getValues("chart"), form.getValues("repoUrl"))
+    if (name) form.setValue("name", name, { shouldValidate: true })
+  }
 
-  const onSubmit = form.handleSubmit(async (values) => {
-    setApiError(null)
-    try {
-      await onSave(values)
-      form.reset(values)
-    } catch (error) {
-      setApiError(
-        applyApiErrors(error, APP_FORM_FIELDS, form.setError, {
-          codeFields: {
-            APP_NAME_TAKEN: "name",
-            CLUSTER_NOT_FOUND: "clusterId",
-            APP_SECRET_GROUP_UNKNOWN: "secretGroupIds",
-            APP_SECRET_GROUP_NOT_ALLOWED: "secretGroupIds",
-          },
-        })
-      )
-    }
-  })
+  const submit = (secondary: boolean) =>
+    form.handleSubmit(async (values) => {
+      setApiError(null)
+      try {
+        await onSave(values, secondary)
+        form.reset(values)
+      } catch (error) {
+        setApiError(
+          applyApiErrors(error, APP_FORM_FIELDS, form.setError, {
+            codeFields: {
+              APP_NAME_TAKEN: "name",
+              CLUSTER_NOT_FOUND: "clusterId",
+              APP_SECRET_GROUP_UNKNOWN: "secretGroupIds",
+              APP_SECRET_GROUP_NOT_ALLOWED: "secretGroupIds",
+            },
+          })
+        )
+      }
+    })
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4">
+    <form onSubmit={submit(false)} noValidate className="space-y-4">
       {apiError && (
         <div
           role="alert"
@@ -153,6 +170,9 @@ export function AppForm({
                 id="app-name"
                 readOnly={editing}
                 maxLength={NAME_MAX}
+                placeholder={editing ? undefined : "e.g. the chart name"}
+                autoComplete="off"
+                spellCheck={false}
                 aria-invalid={Boolean(errors.name)}
                 {...form.register("name")}
               />
@@ -160,13 +180,30 @@ export function AppForm({
             </Field>
             <Field data-invalid={Boolean(errors.namespace)}>
               <FieldLabel htmlFor="app-namespace">Namespace</FieldLabel>
-              <Input
-                id="app-namespace"
-                readOnly={editing}
-                maxLength={NAMESPACE_MAX}
-                aria-invalid={Boolean(errors.namespace)}
-                {...form.register("namespace")}
-              />
+              {editing ? (
+                <Input
+                  id="app-namespace"
+                  readOnly
+                  maxLength={NAMESPACE_MAX}
+                  {...form.register("namespace")}
+                />
+              ) : (
+                <Controller
+                  control={form.control}
+                  name="namespace"
+                  render={({ field }) => (
+                    <NamespaceField
+                      id="app-namespace"
+                      workspaceId={workspaceId}
+                      clusterId={clusterId}
+                      value={field.value}
+                      onChange={(v) => field.onChange(v)}
+                      invalid={Boolean(errors.namespace)}
+                      readOnly={false}
+                    />
+                  )}
+                />
+              )}
               <FieldError errors={[errors.namespace]} />
             </Field>
           </div>
@@ -209,14 +246,25 @@ export function AppForm({
                 </FieldLabel>
                 <Input
                   id="app-repo"
-                  placeholder={
-                    sourceType === "oci"
-                      ? "oci://registry-1.docker.io/bitnamicharts/redis"
-                      : "https://charts.bitnami.com/bitnami"
-                  }
+                  placeholder={sourceType === "oci" ? "oci://registry/path/chart" : "https://…"}
+                  autoComplete="off"
+                  spellCheck={false}
                   aria-invalid={Boolean(errors.repoUrl)}
-                  {...form.register("repoUrl")}
+                  {...form.register("repoUrl", { onBlur: suggestNameFromChart })}
                 />
+                <FieldDescription className="text-xs">
+                  {sourceType === "oci" ? (
+                    <>
+                      The chart's OCI reference, e.g.{" "}
+                      <code className="font-mono">oci://ghcr.io/org/charts/app</code>
+                    </>
+                  ) : (
+                    <>
+                      The URL that serves <code className="font-mono">index.yaml</code>, e.g.{" "}
+                      <code className="font-mono">https://cloudnative-pg.github.io/charts</code>
+                    </>
+                  )}
+                </FieldDescription>
                 <FieldError errors={[errors.repoUrl]} />
               </Field>
             )}
@@ -230,20 +278,33 @@ export function AppForm({
                 </FieldLabel>
                 <Input
                   id="app-chart"
-                  placeholder="nginx"
+                  placeholder="chart-name"
+                  autoComplete="off"
+                  spellCheck={false}
                   aria-invalid={Boolean(errors.chart)}
-                  {...form.register("chart")}
+                  {...form.register("chart", { onBlur: suggestNameFromChart })}
                 />
+                <FieldDescription className="text-xs">
+                  {sourceType === "oci"
+                    ? "Leave empty when the reference already ends with the chart."
+                    : "As listed in the repository, e.g. cloudnative-pg."}
+                </FieldDescription>
                 <FieldError errors={[errors.chart]} />
               </Field>
               <Field data-invalid={Boolean(errors.version)}>
                 <FieldLabel htmlFor="app-version">Version</FieldLabel>
                 <Input
                   id="app-version"
-                  placeholder="15.0.0"
+                  placeholder="x.y.z"
+                  autoComplete="off"
+                  spellCheck={false}
                   aria-invalid={Boolean(errors.version)}
                   {...form.register("version")}
                 />
+                <FieldDescription className="text-xs">
+                  An exact version (no <code className="font-mono">latest</code>): every apply
+                  installs the same chart.
+                </FieldDescription>
                 <FieldError errors={[errors.version]} />
               </Field>
             </div>
@@ -398,7 +459,17 @@ export function AppForm({
           </div>
         </FieldGroup>
       </FieldSet>
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        {secondaryLabel && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isPending}
+            onClick={() => void submit(true)()}
+          >
+            {secondaryLabel}
+          </Button>
+        )}
         <Button type="submit" disabled={isPending || (editing && !form.formState.isDirty)}>
           {isPending && <Spinner data-icon="inline-start" />}
           {submitLabel}

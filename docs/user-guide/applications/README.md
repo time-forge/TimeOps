@@ -26,16 +26,16 @@ The chart's documentation usually says which one it uses (`helm repo add …` = 
 
 | Field                    | Meaning                                                                                                                                                                                 |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cluster                  | Where it is installed. Cannot change later.                                                                                                                                             |
-| Name                     | Up to 53 characters. Labels every object the application owns. Cannot change later.                                                                                                     |
-| Namespace                | Up to 63 characters. Created when missing. Cannot change later.                                                                                                                         |
+| Cluster                  | Where it is installed (with its Kubernetes version). Chosen for you when the workspace has one. Cannot change later.                                                                    |
+| Name                     | Up to 53 characters. Labels every object the application owns. Filled from the chart name when empty. Cannot change later.                                                              |
+| Namespace                | Pick one of the cluster's namespaces, or type a new name (**Create …**): it is created on the first apply. Up to 63 characters. Cannot change later.                                    |
 | Source                   | Helm repository, OCI registry or Plain YAML (see the guides).                                                                                                                           |
 | Values                   | Your chart values in YAML. Optional: empty = the chart's defaults.                                                                                                                      |
 | Adopt existing objects   | Off by default. Turn it on to take over objects that already exist and no application manages (for example something installed earlier with `helm install`).                            |
 | Overwrite secrets        | Off by default. When off, keys that already exist in a Secret keep their value in the cluster (generated passwords survive a redeploy). Turn it on to write the chart's values instead. |
 | Health timeout (seconds) | How long an apply waits for the objects to become healthy (default 300, 30–3600).                                                                                                       |
 
-**Create application** only saves it. Nothing is deployed yet.
+**Create application** only saves it. Nothing is deployed yet. **Create & plan** saves it and starts a Plan right away (still nothing deployed: Plan only shows what Apply would change).
 
 ## Plan, then apply
 

@@ -196,3 +196,10 @@
 .dark ::-webkit-scrollbar-thumb {
   background: rgb(255 255 255 / 0.15);
 }
+
+/* Run logs follow the app theme (LOG_THEMES in run-log.tsx: transparent background, the card shows through).
+   xterm.css paints the viewport black, which hid that and left the light palette's dark text on black.
+   Scoped to run logs: the interactive terminal stays dark on purpose (docs/ui.md). */
+.run-log .xterm .xterm-viewport {
+  background-color: transparent;
+}

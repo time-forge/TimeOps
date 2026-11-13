@@ -138,6 +138,10 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Provisioning:LeaseRenewSeconds", "5");
         builder.UseSetting("Provisioning:LeaseSeconds", "15");
         builder.UseSetting($"ConnectionStrings:{DatabaseConfig.ConnectionStringName}", ConnectionString());
+        // Source engine: a cache of this factory's own, and file:// so tests use local fixture repositories.
+        builder.UseSetting("Sources:CacheDirectory", SourcesCacheDirectory);
+        builder.UseSetting("Sources:AllowedSchemes:0", "https");
+        builder.UseSetting("Sources:AllowedSchemes:1", "file");
         builder.ConfigureTestServices(services =>
         {
             ConfigureTestServices(services);
@@ -157,6 +161,9 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
         _ => throw new InvalidOperationException($"{ProviderVariable} '{_provider}' is not supported."),
     };
 
+    /// <summary>This factory's source cache (deleted on dispose).</summary>
+    public string SourcesCacheDirectory { get; } = Path.Combine(Path.GetTempPath(), "timeops-test-sources-" + Guid.NewGuid().ToString("N"));
+
     public override async ValueTask DisposeAsync()
     {
         if (_provider == DatabaseConfig.Postgres)
@@ -166,6 +173,8 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
         }
 
         await base.DisposeAsync();
+
+        if (Directory.Exists(SourcesCacheDirectory)) Directory.Delete(SourcesCacheDirectory, recursive: true);
 
         if (_provider == DatabaseConfig.Sqlite)
         {

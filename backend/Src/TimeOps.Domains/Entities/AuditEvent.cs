@@ -11,6 +11,7 @@ public enum AuditCategory
     Server,
     Application,
     Auth,
+    SourceRepository,
 }
 
 public enum AuditOutcome
@@ -33,6 +34,9 @@ public static class AuditActions
     public const string SecretGroupCreate = "secret_group.create";
     public const string SecretGroupUpdate = "secret_group.update";
     public const string SecretGroupDelete = "secret_group.delete";
+    public const string SourceRepositoryCreate = "source_repository.create";
+    public const string SourceRepositoryUpdate = "source_repository.update";
+    public const string SourceRepositoryDelete = "source_repository.delete";
 }
 
 /// <summary>

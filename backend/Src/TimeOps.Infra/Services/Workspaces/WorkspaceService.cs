@@ -6,6 +6,8 @@ using TimeOps.Domains.Repositories;
 using TimeOps.Application.Services;
 using TimeOps.Contracts.Workspaces;
 using TimeOps.Domains.Entities;
+using Microsoft.Extensions.Logging;
+using TimeOps.Sources;
 
 namespace TimeOps.Infra.Services.Workspaces;
 
@@ -17,6 +19,8 @@ public sealed class WorkspaceService(
     IWorkspaceRepository workspaces,
     ISecretGroupRepository secretGroups,
     IWorkspaceSlugService slugs,
+    ISourceCache sourceCache,
+    ILogger<WorkspaceService> logger,
     IValidator<CreateWorkspaceRequest> createValidator,
     IValidator<UpdateWorkspaceRequest> updateValidator) : IWorkspaceService
 {
@@ -88,6 +92,16 @@ public sealed class WorkspaceService(
 
         workspaces.Delete(workspace);
         await workspaces.SaveChangesAsync(ct);
+
+        // The workspace's fetched repositories (cache scope = workspace id). Disposable: a failure is logged only.
+        try
+        {
+            await sourceCache.RemoveScopeAsync(workspaceId.ToString(), ct);
+        }
+        catch (Exception error) when (error is SourceException or IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(error, "Could not remove the source cache of workspace {WorkspaceId}", workspaceId);
+        }
         return Result.Ok();
     }
 }

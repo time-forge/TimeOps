@@ -142,6 +142,105 @@ public sealed class ResourceTreeTests
         Assert.Equal(5, tree.Nodes.Count);
     }
 
+    /// <summary>An operator's custom object (CloudNativePG-like) and what the operator created for it.</summary>
+    private static StubKubernetesApi OperatorApi()
+    {
+        var api = new StubKubernetesApi().WithDiscovery();
+        api.Objects[$"/apis/example.com/v1/namespaces/{Ns}/widgets/db"] = Obj("db", "w1");
+        api.Objects[$"/api/v1/namespaces/{Ns}/pods/db-1"] = Obj("db-1", "wp1", "w1", """
+            {"status":{"phase":"Running","containerStatuses":[{"name":"postgres","ready":true,"state":{"running":{}}}]}}
+            """);
+        api.Objects[$"/apis/batch/v1/namespaces/{Ns}/jobs/db-1-initdb"] = Obj("db-1-initdb", "wj1", "w1", """{"status":{"succeeded":1}}""");
+        api.Objects[$"/api/v1/namespaces/{Ns}/pods/db-1-initdb-x"] = Obj("db-1-initdb-x", "wjp1", "wj1", """{"status":{"phase":"Succeeded"}}""");
+        api.Objects[$"/api/v1/namespaces/{Ns}/services/db-rw"] = Obj("db-rw", "ws1", "w1", """{"spec":{"type":"ClusterIP"}}""");
+        api.Objects[$"/api/v1/namespaces/{Ns}/persistentvolumeclaims/db-1"] = Obj("db-1", "wv1", "w1");
+        api.Objects[$"/api/v1/namespaces/{Ns}/secrets/db-app"] = Obj("db-app", "wsec1", "w1", """{"data":{"password":"aHVudGVyMg=="}}""");
+        api.Objects[$"/api/v1/namespaces/{Ns}/configmaps/db-monitoring"] = Obj("db-monitoring", "wcm1", "w1");
+        api.Objects[$"/api/v1/namespaces/{Ns}/secrets/unowned"] = Obj("unowned", "wsec9");
+        return api;
+    }
+
+    private static readonly IReadOnlyList<InventoryItem> OperatorInventory = [new("example.com/v1", "Widget", Ns, "db")];
+
+    [Fact]
+    public async Task Build_CustomKind_ListsWhatItOwns()
+    {
+        var tree = await BuildAsync(OperatorApi(), OperatorInventory);
+
+        TreeNode N(string name, string kind) => Assert.Single(tree.Nodes, n => n.Name == name && n.Kind == kind);
+        Assert.Equal(["w1"], N("db-1", "Pod").ParentUids);
+        Assert.Equal(["w1"], N("db-rw", "Service").ParentUids);
+        Assert.Equal(["w1"], N("db-1", "PersistentVolumeClaim").ParentUids);
+        Assert.Equal(["w1"], N("db-app", "Secret").ParentUids);
+        Assert.Equal(["w1"], N("db-monitoring", "ConfigMap").ParentUids);
+        Assert.Equal(["w1"], N("db-1-initdb", "Job").ParentUids);
+        Assert.Equal(["wj1"], N("db-1-initdb-x", "Pod").ParentUids);
+        Assert.DoesNotContain(tree.Nodes, n => n.Name == "unowned");
+        Assert.All(tree.Nodes.Where(n => n.Name != "db" || n.Kind != "Widget"), n => Assert.False(n.Managed));
+    }
+
+    [Fact]
+    public async Task Build_CustomKind_OwnedSecretData_NeverInTheTree()
+    {
+        var tree = await BuildAsync(OperatorApi(), OperatorInventory);
+
+        Assert.DoesNotContain("aHVudGVyMg==", Assert.Single(tree.Nodes, n => n.Name == "db-app").Live!.ToJsonString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Build_BuiltInKindsOnly_ListsNoOperatorChildren()
+    {
+        var api = Api();
+
+        var tree = await BuildAsync(api);
+
+        // Same lists and nodes as before the generic pass: nothing for persistent volume claims, secrets or config maps.
+        Assert.DoesNotContain(api.Requests, r => r.PathAndQuery.Contains("/persistentvolumeclaims", StringComparison.Ordinal)
+                                                 || r.PathAndQuery.Contains("/configmaps?", StringComparison.Ordinal)
+                                                 || r.PathAndQuery.Contains("/secrets?", StringComparison.Ordinal)
+                                                 || r.PathAndQuery.Contains("/services?", StringComparison.Ordinal)
+                                                 || r.PathAndQuery.Contains("/jobs?", StringComparison.Ordinal));
+        Assert.Equal(["web", "web", "db", "gone", "web-586f", "web-586f-a", "web-586f-b", "web-x1"], tree.Nodes.Select(n => n.Name));
+    }
+
+    [Theory]
+    [InlineData("rbac.authorization.k8s.io/v1", "Role")]
+    [InlineData("v1", "ServiceAccount")]
+    [InlineData("policy/v1", "PodDisruptionBudget")]
+    [InlineData("autoscaling/v2", "HorizontalPodAutoscaler")]
+    public void IsCustomKind_BuiltInGroups_False(string apiVersion, string kind) =>
+        Assert.False(ResourceTreeBuilder.IsCustomKind(apiVersion, kind));
+
+    [Theory]
+    [InlineData("postgresql.cnpg.io/v1", "Cluster")]
+    [InlineData("cert-manager.io/v1", "Certificate")]
+    public void IsCustomKind_OperatorGroups_True(string apiVersion, string kind) =>
+        Assert.True(ResourceTreeBuilder.IsCustomKind(apiVersion, kind));
+
+    [Theory]
+    [InlineData("""{"spec":{"instances":1},"status":{"instances":1,"readyInstances":1,"phase":"Cluster in healthy state"}}""",
+        TreeHealth.Healthy)]
+    [InlineData("""{"spec":{"instances":3},"status":{"instances":3,"readyInstances":2,"phase":"Waiting for the instances to become active"}}""",
+        TreeHealth.Progressing)]
+    [InlineData("""{"spec":{"instances":1},"status":{"phase":"Setting up primary"}}""", TreeHealth.Progressing)]
+    [InlineData("""{"spec":{"instances":1},"status":{"readyInstances":0,"phase":"Cluster cannot proceed to reconciliation"}}""",
+        TreeHealth.Degraded)]
+    [InlineData("""{"spec":{"instances":1}}""", TreeHealth.Progressing)]
+    public void CnpgClusterHealth_Table(string json, TreeHealth expected) =>
+        Assert.Equal(expected, TreeHealthChecks.Evaluate("postgresql.cnpg.io/v1", "Cluster", (JsonObject)JsonNode.Parse(json)!).Health);
+
+    [Fact]
+    public void CnpgClusterHealth_MessageIsPhaseAndReadyCount()
+    {
+        var (_, message) = TreeHealthChecks.Evaluate("postgresql.cnpg.io/v1", "Cluster", (JsonObject)JsonNode.Parse(
+            """{"spec":{"instances":3},"status":{"readyInstances":2,"phase":"Waiting for the instances to become active"}}""")!);
+        Assert.Equal("2/3 ready: Waiting for the instances to become active", message);
+    }
+
+    [Fact]
+    public void UnknownCustomKind_StaysHealthy() =>
+        Assert.Equal(TreeHealth.Healthy, TreeHealthChecks.Evaluate("example.com/v1", "Widget", []).Health);
+
     [Theory]
     [InlineData("""{"status":{"phase":"Pending"}}""", TreeHealth.Progressing)]
     [InlineData("""{"status":{"phase":"Succeeded"}}""", TreeHealth.Healthy)]

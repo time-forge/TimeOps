@@ -32,7 +32,10 @@ public sealed record ResourceTree(IReadOnlyList<TreeNode> Nodes, TreeHealth Heal
 /// <summary>
 /// Reads an application's tree live: every inventory item (GET), then the children of those objects, listed per namespace
 /// and matched by owner uid (Deployment → ReplicaSet → Pod; StatefulSet / DaemonSet / Job → Pod; CronJob → Job → Pod;
-/// Service → EndpointSlice). Read only; nothing is cached.
+/// Service → EndpointSlice). Objects of a custom kind (an operator's, e.g. a CloudNativePG Cluster) also get what the
+/// operator creates for them: Pods, Services, PersistentVolumeClaims, Secrets, ConfigMaps and Jobs they own. Those lists
+/// are read only in namespaces holding a custom object, so a tree of built-in kinds reads exactly what it did before.
+/// Read only; nothing is cached.
 /// </summary>
 public static class ResourceTreeBuilder
 {
@@ -43,6 +46,14 @@ public static class ResourceTreeBuilder
     public const string KindNotServed = "the cluster does not serve this kind";
 
     private const string CronJob = "CronJob";
+
+    /// <summary>Owner kind standing for "any custom kind" in <see cref="Children"/>.</summary>
+    private const string AnyCustomKind = "*";
+
+    /// <summary>API groups Kubernetes itself serves besides the core group and <c>*.k8s.io</c>.</summary>
+    private static readonly HashSet<string> BuiltInGroups = new(StringComparer.Ordinal) { "apps", "batch", "policy", "autoscaling" };
+    private const string K8sGroupSuffix = ".k8s.io";
+    private const char Slash = '/';
     private const string EndpointSliceApiVersion = "discovery.k8s.io/v1";
     private const string EndpointSlice = "EndpointSlice";
     private static readonly ResourceRef EndpointSlices = new("discovery.k8s.io", "v1", "endpointslices", true);
@@ -55,12 +66,18 @@ public static class ResourceTreeBuilder
         }
     }
 
-    // Order matters: a pass sees the uids added by the passes before it (ReplicaSets and Jobs before their Pods).
+    // Order matters: a pass sees the uids added by the passes before it (ReplicaSets and Jobs before their Pods, Services
+    // before their EndpointSlices). AnyCustomKind rows serve operators: their objects own what the operator creates.
     private static readonly ChildKind[] Children =
     [
         new(ResourceKinds.ReplicaSet, [ResourceKinds.Deployment.Kind]),
-        new(ResourceKinds.Job, [CronJob]),
-        new(ResourceKinds.Pod, [ResourceKinds.ReplicaSet.Kind, ResourceKinds.StatefulSet.Kind, ResourceKinds.DaemonSet.Kind, ResourceKinds.Job.Kind]),
+        new(ResourceKinds.Job, [CronJob, AnyCustomKind]),
+        new(ResourceKinds.Pod,
+            [ResourceKinds.ReplicaSet.Kind, ResourceKinds.StatefulSet.Kind, ResourceKinds.DaemonSet.Kind, ResourceKinds.Job.Kind, AnyCustomKind]),
+        new(ResourceKinds.Service, [AnyCustomKind]),
+        new(ResourceKinds.Pvc, [AnyCustomKind]),
+        new(ResourceKinds.Secret, [AnyCustomKind]),
+        new(ResourceKinds.ConfigMap, [AnyCustomKind]),
         new(EndpointSliceApiVersion, EndpointSlice, EndpointSlices, [ResourceKinds.Service.Kind]),
     ];
 
@@ -75,7 +92,7 @@ public static class ResourceTreeBuilder
         var owners = nodes.Where(n => n.Uid is not null && n.Namespace is not null).ToList();
         var known = new HashSet<string>(owners.Select(n => n.Uid!), StringComparer.Ordinal);
         var kindsByNamespace = owners.GroupBy(n => n.Namespace!, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => new HashSet<string>(g.Select(n => n.Kind), StringComparer.Ordinal), StringComparer.Ordinal);
+            .ToDictionary(g => g.Key, g => new HashSet<string>(g.Select(OwnerKey), StringComparer.Ordinal), StringComparer.Ordinal);
         var truncated = false;
         foreach (var child in Children)
         {
@@ -99,6 +116,21 @@ public static class ResourceTreeBuilder
         }
         return new ResourceTree(nodes, TreeHealthChecks.Worst(nodes.Where(n => n.Managed).Select(n => n.Health)), truncated);
     }
+
+    /// <summary>
+    /// A kind Kubernetes does not serve itself (an operator's CRD): its group is neither core, apps, batch, policy,
+    /// autoscaling nor <c>*.k8s.io</c>.
+    /// </summary>
+    public static bool IsCustomKind(string apiVersion, string kind)
+    {
+        var slash = apiVersion.IndexOf(Slash);
+        if (slash < 0) return false; // core group ("v1")
+        var group = apiVersion[..slash];
+        return !BuiltInGroups.Contains(group) && !group.EndsWith(K8sGroupSuffix, StringComparison.Ordinal);
+    }
+
+    /// <summary>The key an owner is matched by in <see cref="Children"/>: its kind, or <see cref="AnyCustomKind"/>.</summary>
+    private static string OwnerKey(TreeNode node) => IsCustomKind(node.ApiVersion, node.Kind) ? AnyCustomKind : node.Kind;
 
     private static async Task<TreeNode> ManagedAsync(IClusterSession session, InventoryItem item, string appNamespace, CancellationToken ct)
     {

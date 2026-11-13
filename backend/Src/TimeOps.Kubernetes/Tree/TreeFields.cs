@@ -12,6 +12,8 @@ public static class TreeFields
     public const string OwnerReferences = "ownerReferences";
     public const string Replicas = "replicas";
     public const string ReadyReplicas = "readyReplicas";
+    public const string Instances = "instances";
+    public const string ReadyInstances = "readyInstances";
     public const string NumberReady = "numberReady";
     public const string DesiredNumberScheduled = "desiredNumberScheduled";
     public const string Paused = "paused";

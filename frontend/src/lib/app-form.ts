@@ -3,8 +3,10 @@ import { z } from "zod"
 import type { App, AppSourceType } from "@/@types/models"
 import { APP_MAX_SECRET_GROUPS, defaultGroupId } from "@/lib/secret-group"
 
-const DNS_LABEL = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/
+export const DNS_LABEL = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/
 const DNS_MESSAGE = "Lowercase letters, digits and '-', starting and ending with a letter or digit."
+/** Namespaces Kubernetes and k3s use themselves: an application there gets a warning. */
+export const SYSTEM_NAMESPACES = ["kube-system", "kube-public", "kube-node-lease"]
 export const NAME_MAX = 53
 export const NAMESPACE_MAX = 63
 export const TIMEOUT_MIN = 30
@@ -80,6 +82,12 @@ export const APP_FORM_FIELDS = [
   "managedSecretKeys",
   "secretGroupIds",
 ] as const
+
+/** A chart name as an application name, when it is a valid one (oci://…/charts/redis → redis). */
+export function suggestName(chart: string, repoUrl: string): string | null {
+  const base = (chart || repoUrl.split("/").pop() || "").trim().toLowerCase()
+  return base && base.length <= NAME_MAX && DNS_LABEL.test(base) ? base : null
+}
 
 /** A new application attaches the default group (its id is the workspace id) until the user picks others. */
 export const appFormDefaults = (

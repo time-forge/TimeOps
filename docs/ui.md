@@ -84,7 +84,8 @@ INFRASTRUCTURE                             CLUSTER
   Applications        charts / YAML
   Secrets             workspace secrets
 DELIVERY                                     Deployments · Pods · StatefulSets · DaemonSets · Jobs
-  Apps · Builds · Deployments              NETWORK
+  Repositories        Git (built)          NETWORK
+  Builds · Deployments                     
 NETWORKING                                   Services · Ingresses
   Domains · Certificates                   CONFIG & STORAGE
 INTEGRATIONS                                 ConfigMaps · Secrets · PVCs
