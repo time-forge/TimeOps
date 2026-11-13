@@ -13,7 +13,7 @@ public static class ServerMappings
 
     public static AuthMethod ToAuthMethod(this CredentialType type) => type switch
     {
-        CredentialType.Password => AuthMethod.Password,
+        CredentialType.UsernamePassword => AuthMethod.Password,
         CredentialType.SshKey => AuthMethod.SshKey,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
     };

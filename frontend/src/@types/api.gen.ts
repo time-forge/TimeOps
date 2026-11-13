@@ -628,6 +628,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCredentials"];
+        put?: never;
+        post: operations["CreateCredential"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/credentials/{credentialId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCredential"];
+        put: operations["UpdateCredential"];
+        post?: never;
+        delete: operations["DeleteCredential"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/profiles": {
         parameters: {
             query?: never;
@@ -1117,6 +1149,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["ClusterResponse"];
         };
+        ApiResponseOfCredentialResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["CredentialResponse"];
+        };
         ApiResponseOfCurrentUserResponse: {
             success: boolean;
             traceId: string;
@@ -1126,6 +1163,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["ClusterResponse"][];
+        };
+        ApiResponseOfIReadOnlyListOfCredentialResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["CredentialResponse"][];
         };
         ApiResponseOfIReadOnlyListOfProfileSummaryResponse: {
             success: boolean;
@@ -1621,6 +1663,16 @@ export interface components {
             serverId: string;
             name: string;
         };
+        CreateCredentialRequest: {
+            name: string;
+            kind: components["schemas"]["CredentialKind"];
+            description: null | string;
+            username: null | string;
+            password: null | string;
+            token: null | string;
+            privateKey: null | string;
+            passphrase: null | string;
+        };
         CreateProfileRequest: {
             yaml: string;
             sourceTemplate: null | string;
@@ -1651,14 +1703,34 @@ export interface components {
             name: string;
             url: string;
             description: null | string;
-            authType: components["schemas"]["SourceAuthType"];
-            username: null | string;
-            token: null | string;
+            /** Format: uuid */
+            credentialId: null | string;
         };
         CreateWorkspaceRequest: {
             name: string;
             slug: null | string;
             description: null | string;
+        };
+        /** @enum {unknown} */
+        CredentialKind: "username_password" | "ssh_key" | "token";
+        CredentialResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: components["schemas"]["CredentialKind"];
+            description: null | string;
+            username: null | string;
+            isWorkspaceKey: boolean;
+            keyAlgorithm: null | string;
+            keyFingerprint: null | string;
+            publicKey: null | string;
+            /** Format: date-time */
+            lastUsedAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: null | string;
+            usedBy: components["schemas"]["CredentialUsageResponse"][];
         };
         CredentialSummaryResponse: {
             /** Format: uuid */
@@ -1668,6 +1740,14 @@ export interface components {
             keyAlgorithm: null | string;
             keyFingerprint: null | string;
         };
+        CredentialUsageResponse: {
+            type: components["schemas"]["CredentialUsageType"];
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        /** @enum {unknown} */
+        CredentialUsageType: "server" | "source_repository";
         CurrentUserResponse: {
             /** Format: uuid */
             id: string;
@@ -2182,11 +2262,17 @@ export interface components {
             bytes: number;
             binary: boolean;
         };
-        ServerAuth: components["schemas"]["ServerAuthPasswordServerAuth"] | components["schemas"]["ServerAuthSshKeyServerAuth"] | components["schemas"]["ServerAuthWorkspaceKeyServerAuth"];
+        ServerAuth: components["schemas"]["ServerAuthPasswordServerAuth"] | components["schemas"]["ServerAuthSshKeyServerAuth"] | components["schemas"]["ServerAuthWorkspaceKeyServerAuth"] | components["schemas"]["ServerAuthSavedCredentialServerAuth"];
         ServerAuthPasswordServerAuth: {
             /** @enum {string} */
             method?: "password";
             password: string;
+        };
+        ServerAuthSavedCredentialServerAuth: {
+            /** @enum {string} */
+            method?: "credential";
+            /** Format: uuid */
+            credentialId: string;
         };
         ServerAuthSshKeyServerAuth: {
             /** @enum {string} */
@@ -2307,17 +2393,15 @@ export interface components {
         SetupStatusResponse: {
             needsSetup: boolean;
         };
-        /** @enum {unknown} */
-        SourceAuthType: "none" | "token";
         SourceRepositoryResponse: {
             /** Format: uuid */
             id: string;
             name: string;
             url: string;
             description: null | string;
-            authType: components["schemas"]["SourceAuthType"];
-            username: null | string;
-            hasToken: boolean;
+            /** Format: uuid */
+            credentialId: null | string;
+            credentialName: null | string;
             /** Format: date-time */
             lastTestedAt: null | string;
             lastTestOk: null | boolean;
@@ -2386,12 +2470,9 @@ export interface components {
         };
         TestSourceConnectionRequest: {
             url: string;
-            authType: components["schemas"]["SourceAuthType"];
-            username: null | string;
-            token: null | string;
-            revision: null | string;
             /** Format: uuid */
-            repositoryId: null | string;
+            credentialId: null | string;
+            revision: null | string;
         };
         TestSourceRepositoryRequest: {
             revision: null | string;
@@ -2421,6 +2502,14 @@ export interface components {
             managedSecretKeys?: null | string[];
             secretGroupIds?: null | string[];
             git?: null | components["schemas"]["AppGitSourceRequest"];
+        };
+        UpdateCredentialRequest: {
+            description: null | string;
+            username: null | string;
+            password: null | string;
+            token: null | string;
+            privateKey: null | string;
+            passphrase: null | string;
         };
         UpdateProfileRequest: {
             yaml: string;
@@ -2452,9 +2541,8 @@ export interface components {
         UpdateSourceRepositoryRequest: {
             url: string;
             description: null | string;
-            authType: components["schemas"]["SourceAuthType"];
-            username: null | string;
-            token: null | string;
+            /** Format: uuid */
+            credentialId: null | string;
         };
         UpdateWorkspaceRequest: {
             name: string;
@@ -4611,6 +4699,215 @@ export interface operations {
             };
             /** @description Bad Gateway */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetCredentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfCredentialResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CreateCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCredentialRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfCredentialResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                credentialId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfCredentialResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                credentialId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCredentialRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfCredentialResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                credentialId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

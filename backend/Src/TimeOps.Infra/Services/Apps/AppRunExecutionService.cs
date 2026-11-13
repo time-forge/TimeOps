@@ -7,6 +7,7 @@ using TimeOps.Application.Features.Secrets;
 using TimeOps.Application.Services;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
+using TimeOps.Infra.Services.SourceRepositories;
 using TimeOps.Kubernetes.Apply;
 using TimeOps.Kubernetes.Connection;
 using TimeOps.Kubernetes.Manifests;
@@ -39,6 +40,7 @@ public sealed class AppRunExecutionService(
     IRunCancellation cancellation,
     ISecretProtector secrets,
     ISourceRepositoryRepository sourceRepositories,
+    ICredentialRepository credentialStore,
     ISourceFetcher sourceFetcher,
     IOptions<SourcesOptions> sourcesOptions,
     IOptions<ProvisioningOptions> options,
@@ -52,7 +54,8 @@ public sealed class AppRunExecutionService(
     private const string AuthenticationHint =
         "The repository's token was refused, or it cannot see this repository: edit it in Delivery → Repositories. ";
     private const string TokenUnreadable =
-        "The repository's token cannot be decrypted (the encryption keys changed): enter it again in Delivery → Repositories.";
+        "The repository's credential cannot be decrypted (the encryption keys changed): enter its secret again in Credentials.";
+    private const string CredentialGone = "The repository's credential was deleted. Choose another one in Delivery → Repositories.";
     private const int ShortShaLength = 7;
     private const string RootPath = "/";
     private const string CancelledStep = "Cancelled by a user.";
@@ -460,12 +463,13 @@ public sealed class AppRunExecutionService(
             return (null, error.Message);
         }
         SourceCredentials credentials = SourceCredentials.None;
-        if (repository is { AuthType: SourceAuthType.Token, TokenCiphertext: { } token })
+        if (repository.CredentialId is { } credentialId)
         {
+            var credential = await credentialStore.FindAsync(run.WorkspaceId, credentialId, ct);
+            if (credential is null) return (null, CredentialGone);
             try
             {
-                credentials = new SourceCredentials.HttpsToken(repository.Username ?? "",
-                    secrets.Decrypt(token, new SecretScope(run.WorkspaceId, SecretPurposes.SourceToken)));
+                credentials = GitCredentials.From(credential, secrets);
             }
             catch (Exception error) when (error is System.Security.Cryptography.CryptographicException or FormatException)
             {

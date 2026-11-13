@@ -36,6 +36,7 @@ import {
   Trash2,
   TriangleAlert,
   Undo2,
+  Upload,
   UserRound,
   X,
 } from "lucide-react"
@@ -86,6 +87,7 @@ export const ICONS = {
   success: CircleCheck,
   failure: CircleAlert,
   testConnection: PlugZap,
+  upload: Upload,
 } satisfies Record<string, LucideIcon>
 
 export type IconName = keyof typeof ICONS

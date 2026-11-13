@@ -25,6 +25,8 @@ public sealed class CredentialConfiguration : IEntityTypeConfiguration<Credentia
         builder.Property(c => c.SecretCiphertext).HasMaxLength(Credential.SecretCiphertextMaxLength);
         builder.Property(c => c.KeyAlgorithm).HasMaxLength(Credential.KeyAlgorithmMaxLength);
         builder.Property(c => c.KeyFingerprint).HasMaxLength(Credential.KeyFingerprintMaxLength);
+        builder.Property(c => c.Description).HasMaxLength(Credential.DescriptionMaxLength);
+        builder.Property(c => c.Username).HasMaxLength(Credential.UsernameMaxLength);
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(c => c.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
 

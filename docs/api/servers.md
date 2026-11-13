@@ -14,7 +14,7 @@ Design: `docs/superpowers/specs/2026-11-09-servers-ssh-design.md`. Types: `pnpm 
 | POST | `/api/v1/workspaces/{ws}/servers/test-connection` | `TestConnectionRequest` → `TestConnectionResponse` (200 for every SSH outcome) | 400 `VALIDATION_FAILED` / `SERVER_INVALID_KEY` / `SERVER_CREDENTIAL_NEEDED`, 404 `SERVER_NOT_FOUND` |
 | POST | `/api/v1/workspaces/{ws}/servers` | `CreateServerRequest` → `ServerDetailResponse` | 400 `VALIDATION_FAILED` / `SERVER_INVALID_KEY` / `SERVER_UNSUPPORTED_OS`, 404 `WORKSPACE_NOT_FOUND`, 409 `SERVER_NAME_TAKEN` / `SERVER_CREDENTIAL_NAME_TAKEN` / `SERVER_HOST_KEY_MISMATCH`, 502 `SERVER_CONNECTION_FAILED` |
 | PUT | `/api/v1/workspaces/{ws}/servers/{id}` | `UpdateServerRequest` → `ServerDetailResponse` | as create, + 400 `SERVER_CREDENTIAL_NEEDED`, 404 `SERVER_NOT_FOUND` |
-| DELETE | `/api/v1/workspaces/{ws}/servers/{id}` | 204; also deletes its metrics history and its credential when no other server uses it (named or not, for now; never the workspace key) | 404 `SERVER_NOT_FOUND`, 409 `SERVER_IN_CLUSTER` (the server is a node of a cluster: delete the cluster first) |
+| DELETE | `/api/v1/workspaces/{ws}/servers/{id}` | 204; also deletes its metrics history and its **private** credential when no other server uses it (named credentials belong to the library and stay; never the workspace key) | 404 `SERVER_NOT_FOUND`, 409 `SERVER_IN_CLUSTER` (the server is a node of a cluster: delete the cluster first) |
 | POST | `/api/v1/workspaces/{ws}/servers/delete` | `DeleteServersRequest { ids }` (1–100, duplicates ignored) → 204. **All or none**: one id that is not a server of this workspace deletes nothing. Credentials as for DELETE, counting only the servers that remain. POST because some proxies drop DELETE bodies | 400 `VALIDATION_FAILED`, 404 `SERVER_NOT_FOUND` (the first unknown id), 409 `SERVER_IN_CLUSTER` (nothing deleted) |
 | GET | `/api/v1/settings/ui` | `UiSettingsResponse { serverMetricsRefreshSeconds }` | |
 
@@ -27,6 +27,10 @@ Design: `docs/superpowers/specs/2026-11-09-servers-ssh-design.md`. Types: `pnpm 
     never deletes it. `credentialName` is ignored.
   - `{ method: "password", password }`
   - `{ method: "ssh_key", privateKey, passphrase }` (OpenSSH or PEM key text; `passphrase` null when unencrypted).
+  - `{ method: "credential", credentialId }` — a library credential (`docs/api/credentials.md`) of kind `ssh_key` or
+    `username_password`; the server logs in as its own `username`. 404 `CREDENTIAL_NOT_FOUND` (also for another
+    server's private credential), 400 `CREDENTIAL_KIND_NOT_SUPPORTED`. `credentialName` is ignored. The response's
+    `authMethod` is the credential's (`ssh_key` or `password`).
   Limits: password 1000, key 8000, passphrase 500 characters.
 - `TestConnectionRequest { serverId, host, port, username, auth }`.
   - `auth` set: any host key is accepted and reported (first contact). With `serverId` and the same host + port,
@@ -78,3 +82,16 @@ The UI polls at `serverMetricsRefreshSeconds` (fallback 30).
   (null = not mounted). Example: a VPS booted into its provider's rescue system shows the small rescue disk mounted
   at `/` and the real disk "not mounted".
 - Values from the machine are bounded (200 characters, 32 disks / partitions / filesystems).
+
+## Audit
+
+Category `server`, target = the server (id, name); details never hold a secret.
+
+| Action | Details |
+|---|---|
+| `server.create` | `host`, `port`, `credentialId` (a new reusable credential also gets `credential.create`, source `server_form`) |
+| `server.update` | `host`, `port`, `credentialId`, `connectionChanged`, `credentialChanged`, `credentialDeleted` (its old private credential, when removed) |
+| `server.delete` | `host`, `port`, `credentialId`, `credentialDeleted` (its private credential, when no other server used it). Bulk delete: one event per server |
+
+Test connection with a saved library credential records `credential.use` (destination `host:port`) before the secret is
+sent (`docs/api/credentials.md`).

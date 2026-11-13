@@ -5,21 +5,22 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TimeOps.Api.Endpoints;
 using TimeOps.Application.Common;
+using TimeOps.Application.Features.Credentials;
 using TimeOps.Application.Features.SourceRepositories;
 using TimeOps.Contracts.SourceRepositories;
 using TimeOps.Domains.Entities;
 using TimeOps.Infra.Contexts;
+using TimeOps.IntegrationTests.FeatureTests.CredentialTest;
 using TimeOps.IntegrationTests.Infrastructure;
 using TimeOps.Sources;
 using Xunit;
-using SourceAuthType = TimeOps.Contracts.SourceRepositories.SourceAuthType;
 
 namespace TimeOps.IntegrationTests.FeatureTests.SourceRepositoryTest;
 
-/// <summary>Source repositories: CRUD, token handling and test connection against a local fixture repository (file://).</summary>
+/// <summary>Source repositories: CRUD, credential picking and test connection against a local fixture repository (file://).</summary>
 public sealed class SourceRepositoryTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiFactory>, IDisposable
 {
-    private const string Token = "ghp_integrationT0kenValue";
+    private const string Token = CredentialRequests.Token;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private readonly string _fixtures = Directory.CreateTempSubdirectory("timeops-source-fixture").FullName;
 
@@ -48,9 +49,12 @@ public sealed class SourceRepositoryTests(TimeOpsApiFactory api) : IClassFixture
         return output;
     }
 
-    private static CreateSourceRepositoryRequest Public(string name, string url) => new(name, url, null, SourceAuthType.None, null, null);
+    private static CreateSourceRepositoryRequest Public(string name, string url) => new(name, url, null, null);
 
-    private static CreateSourceRepositoryRequest WithToken(string name, string url) => new(name, url, "charts", SourceAuthType.Token, "", Token);
+    private static CreateSourceRepositoryRequest With(string name, string url, Guid credentialId) => new(name, url, "charts", credentialId);
+
+    private static async Task<Guid> TokenCredentialAsync(TestWorkspace ws, string name = "git-token") =>
+        (await CredentialRequests.CreateAsync(ws, CredentialRequests.TokenRequest(name))).Id;
 
     private static Task<HttpResponseMessage> PostAsync(TestWorkspace ws, CreateSourceRepositoryRequest request) =>
         ws.Client.PostAsJsonAsync(Url(ws), request, TestJson.Options, Ct);
@@ -74,32 +78,77 @@ public sealed class SourceRepositoryTests(TimeOpsApiFactory api) : IClassFixture
         var created = await CreateAsync(ws, Public("charts", "https://github.com/org/charts.git"));
 
         Assert.Equal("charts", created.Name);
-        Assert.Equal(SourceAuthType.None, created.AuthType);
-        Assert.False(created.HasToken);
+        Assert.Null(created.CredentialId);
+        Assert.Null(created.CredentialName);
         var list = await ApiAssert.Success<IReadOnlyList<SourceRepositoryResponse>>(await ws.Client.GetAsync(Url(ws), Ct));
         Assert.Single(list, r => r.Id == created.Id);
     }
 
     [Fact]
-    public async Task Create_WithToken_StoredEncrypted_NeverReturned()
+    public async Task Create_WithTokenCredential_ReturnsCredentialName_NeverTheToken()
     {
         var ws = await TestWorkspace.CreateAsync(api);
-        var response = await PostAsync(ws, WithToken("private", "https://github.com/org/private"));
+        var credentialId = await TokenCredentialAsync(ws);
+        var response = await PostAsync(ws, With("private", "https://github.com/org/private", credentialId));
         var body = await response.Content.ReadAsStringAsync(Ct);
 
         var created = await ApiAssert.Success<SourceRepositoryResponse>(response);
-        Assert.True(created.HasToken);
+        Assert.Equal(credentialId, created.CredentialId);
+        Assert.Equal("git-token", created.CredentialName);
         Assert.DoesNotContain(Token, body, StringComparison.Ordinal);
-        var row = await RowAsync(created.Id);
-        Assert.NotNull(row.TokenCiphertext);
-        Assert.DoesNotContain(Token, row.TokenCiphertext, StringComparison.Ordinal);
+        var listed = Assert.Single(await ApiAssert.Success<IReadOnlyList<SourceRepositoryResponse>>(await ws.Client.GetAsync(Url(ws), Ct)));
+        Assert.Equal("git-token", listed.CredentialName);
     }
 
     [Fact]
-    public async Task Create_WithToken_AuditHasNoToken()
+    public async Task Create_WithUsernamePasswordCredential_Allowed()
     {
         var ws = await TestWorkspace.CreateAsync(api);
-        await CreateAsync(ws, WithToken("audited", "https://github.com/org/audited"));
+        var credential = await CredentialRequests.CreateAsync(ws, CredentialRequests.UsernamePasswordRequest("git-login"));
+        var created = await CreateAsync(ws, With("login", "https://github.com/org/login", credential.Id));
+        Assert.Equal(credential.Id, created.CredentialId);
+    }
+
+    [Fact]
+    public async Task Create_SshKeyCredential_ReturnsKindNotSupported()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var credential = await CredentialRequests.CreateAsync(ws, CredentialRequests.SshKeyRequest("deploy-key"));
+        await ApiAssert.Error(await PostAsync(ws, With("ssh", "https://github.com/org/ssh", credential.Id)), HttpStatusCode.BadRequest,
+            CredentialErrors.Codes.KindNotSupported);
+    }
+
+    [Fact]
+    public async Task Create_UnknownCredential_ReturnsCredentialNotFound()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        await ApiAssert.Error(await PostAsync(ws, With("ghost", "https://github.com/org/ghost", Guid.NewGuid())), HttpStatusCode.NotFound,
+            CredentialErrors.Codes.NotFound);
+    }
+
+    [Fact]
+    public async Task Create_CredentialOfOtherWorkspace_ReturnsCredentialNotFound()
+    {
+        var owner = await TestWorkspace.CreateAsync(api);
+        var other = await TestWorkspace.CreateAsync(api);
+        var credentialId = await TokenCredentialAsync(owner);
+        await ApiAssert.Error(await PostAsync(other, With("stolen", "https://github.com/org/stolen", credentialId)), HttpStatusCode.NotFound,
+            CredentialErrors.Codes.NotFound);
+    }
+
+    [Fact]
+    public async Task Create_EmptyCredentialId_ReturnsValidationFailed()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        await ApiAssert.Error(await PostAsync(ws, With("empty", "https://github.com/org/empty", Guid.Empty)), HttpStatusCode.BadRequest,
+            CommonErrors.Codes.ValidationFailed);
+    }
+
+    [Fact]
+    public async Task Create_WithCredential_AuditHasNoToken()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        await CreateAsync(ws, With("audited", "https://github.com/org/audited", await TokenCredentialAsync(ws)));
 
         using var scope = api.Services.CreateScope();
         var events = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Set<AuditEvent>().AsNoTracking()
@@ -155,63 +204,45 @@ public sealed class SourceRepositoryTests(TimeOpsApiFactory api) : IClassFixture
     }
 
     [Fact]
-    public async Task Create_TokenAuthWithoutToken_ReturnsTokenRequired()
+    public async Task Update_SwitchCredential_ReturnsNewName_AndClearsLastTest()
     {
         var ws = await TestWorkspace.CreateAsync(api);
-        await ApiAssert.Error(await PostAsync(ws, new CreateSourceRepositoryRequest("t", "https://github.com/org/t", null, SourceAuthType.Token, null, null)),
-            HttpStatusCode.BadRequest, SourceRepositoryErrors.Codes.TokenRequired);
-    }
-
-    [Fact]
-    public async Task Update_TokenNull_KeepsToken()
-    {
-        var ws = await TestWorkspace.CreateAsync(api);
-        var created = await CreateAsync(ws, WithToken("keep", "https://github.com/org/keep"));
-        var before = (await RowAsync(created.Id)).TokenCiphertext;
+        var first = await TokenCredentialAsync(ws, "first");
+        var second = await TokenCredentialAsync(ws, "second");
+        var (url, _) = Fixture();
+        var created = await CreateAsync(ws, With("switch", url, first));
+        await ws.Client.PostAsJsonAsync(Url(ws, $"/{created.Id}/test"), new TestSourceRepositoryRequest(null), TestJson.Options, Ct);
+        Assert.NotNull((await RowAsync(created.Id)).LastTestedAt);
 
         var updated = await ApiAssert.Success<SourceRepositoryResponse>(await PutAsync(ws, created.Id,
-            new UpdateSourceRepositoryRequest("https://github.com/org/keep", "new description", SourceAuthType.Token, "me", null)));
+            new UpdateSourceRepositoryRequest(url, "new description", second)));
 
-        Assert.True(updated.HasToken);
-        Assert.Equal("me", updated.Username);
-        Assert.Equal(before, (await RowAsync(created.Id)).TokenCiphertext);
+        Assert.Equal(second, updated.CredentialId);
+        Assert.Equal("second", updated.CredentialName);
+        Assert.Null(updated.LastTestOk);
     }
 
     [Fact]
-    public async Task Update_NewToken_ReplacesToken()
+    public async Task Update_NoCredential_MakesRepositoryPublic()
     {
         var ws = await TestWorkspace.CreateAsync(api);
-        var created = await CreateAsync(ws, WithToken("replace", "https://github.com/org/replace"));
-        var before = (await RowAsync(created.Id)).TokenCiphertext;
-
-        await ApiAssert.Success<SourceRepositoryResponse>(await PutAsync(ws, created.Id,
-            new UpdateSourceRepositoryRequest("https://github.com/org/replace", null, SourceAuthType.Token, null, "other-token")));
-
-        Assert.NotEqual(before, (await RowAsync(created.Id)).TokenCiphertext);
-    }
-
-    [Fact]
-    public async Task Update_AuthNone_ClearsToken()
-    {
-        var ws = await TestWorkspace.CreateAsync(api);
-        var created = await CreateAsync(ws, WithToken("clear", "https://github.com/org/clear"));
+        var created = await CreateAsync(ws, With("clear", "https://github.com/org/clear", await TokenCredentialAsync(ws)));
 
         var updated = await ApiAssert.Success<SourceRepositoryResponse>(await PutAsync(ws, created.Id,
-            new UpdateSourceRepositoryRequest("https://github.com/org/clear", null, SourceAuthType.None, "ignored", null)));
+            new UpdateSourceRepositoryRequest("https://github.com/org/clear", null, null)));
 
-        Assert.False(updated.HasToken);
-        Assert.Null(updated.Username);
-        Assert.Null((await RowAsync(created.Id)).TokenCiphertext);
+        Assert.Null(updated.CredentialId);
+        Assert.Null((await RowAsync(created.Id)).CredentialId);
     }
 
     [Fact]
-    public async Task Update_TokenAuthWithoutStoredToken_ReturnsTokenRequired()
+    public async Task Update_UnknownCredential_ReturnsCredentialNotFound()
     {
         var ws = await TestWorkspace.CreateAsync(api);
         var created = await CreateAsync(ws, Public("pub", "https://github.com/org/pub"));
         await ApiAssert.Error(await PutAsync(ws, created.Id,
-                new UpdateSourceRepositoryRequest("https://github.com/org/pub", null, SourceAuthType.Token, null, null)),
-            HttpStatusCode.BadRequest, SourceRepositoryErrors.Codes.TokenRequired);
+                new UpdateSourceRepositoryRequest("https://github.com/org/pub", null, Guid.NewGuid())),
+            HttpStatusCode.NotFound, CredentialErrors.Codes.NotFound);
     }
 
     [Fact]
@@ -220,7 +251,7 @@ public sealed class SourceRepositoryTests(TimeOpsApiFactory api) : IClassFixture
         var ws = await TestWorkspace.CreateAsync(api);
         await CreateAsync(ws, Public("a", "https://github.com/org/a"));
         var b = await CreateAsync(ws, Public("b", "https://github.com/org/b"));
-        await ApiAssert.Error(await PutAsync(ws, b.Id, new UpdateSourceRepositoryRequest("https://github.com/org/a.git", null, SourceAuthType.None, null, null)),
+        await ApiAssert.Error(await PutAsync(ws, b.Id, new UpdateSourceRepositoryRequest("https://github.com/org/a.git", null, null)),
             HttpStatusCode.Conflict, SourceRepositoryErrors.Codes.UrlTaken);
     }
 
@@ -270,7 +301,7 @@ public sealed class SourceRepositoryTests(TimeOpsApiFactory api) : IClassFixture
     public async Task Test_MissingRepository_ReturnsOkFalse()
     {
         var ws = await TestWorkspace.CreateAsync(api);
-        var created = await CreateAsync(ws, WithToken("missing", new Uri(Path.Combine(_fixtures, "nope")).AbsoluteUri));
+        var created = await CreateAsync(ws, With("missing", new Uri(Path.Combine(_fixtures, "nope")).AbsoluteUri, await TokenCredentialAsync(ws)));
 
         var result = await ApiAssert.Success<SourceTestResponse>(await ws.Client.PostAsJsonAsync(Url(ws, $"/{created.Id}/test"),
             new TestSourceRepositoryRequest(null), TestJson.Options, Ct));
@@ -287,31 +318,34 @@ public sealed class SourceRepositoryTests(TimeOpsApiFactory api) : IClassFixture
         var (url, sha) = Fixture();
 
         var result = await ApiAssert.Success<SourceTestResponse>(await ws.Client.PostAsJsonAsync(Url(ws, "/test"),
-            new TestSourceConnectionRequest(url, SourceAuthType.None, null, null, "main", null), TestJson.Options, Ct));
+            new TestSourceConnectionRequest(url, null, "main"), TestJson.Options, Ct));
 
         Assert.True(result.Ok);
         Assert.Equal(sha, result.Sha);
     }
 
     [Fact]
-    public async Task TestConnection_TokenAuthWithoutToken_ReturnsTokenRequired()
+    public async Task TestConnection_WithCredential_Ok()
     {
         var ws = await TestWorkspace.CreateAsync(api);
-        await ApiAssert.Error(await ws.Client.PostAsJsonAsync(Url(ws, "/test"),
-                new TestSourceConnectionRequest("https://github.com/org/x", SourceAuthType.Token, null, null, null, null), TestJson.Options, Ct),
-            HttpStatusCode.BadRequest, SourceRepositoryErrors.Codes.TokenRequired);
+        var (url, sha) = Fixture();
+
+        // file:// ignores the HTTPS login: this proves the credential is loaded and accepted, not that git used it.
+        var result = await ApiAssert.Success<SourceTestResponse>(await ws.Client.PostAsJsonAsync(Url(ws, "/test"),
+            new TestSourceConnectionRequest(url, await TokenCredentialAsync(ws), null), TestJson.Options, Ct));
+
+        Assert.True(result.Ok);
+        Assert.Equal(sha, result.Sha);
     }
 
     [Fact]
-    public async Task TestConnection_SavedTokenWithOtherUrl_ReturnsTokenRequired()
+    public async Task TestConnection_SshKeyCredential_ReturnsKindNotSupported()
     {
         var ws = await TestWorkspace.CreateAsync(api);
-        var saved = await CreateAsync(ws, WithToken("guarded", "https://github.com/org/guarded"));
-
-        // The stored token must never be sent to a URL other than the repository's own.
+        var credential = await CredentialRequests.CreateAsync(ws, CredentialRequests.SshKeyRequest("deploy-key"));
         await ApiAssert.Error(await ws.Client.PostAsJsonAsync(Url(ws, "/test"),
-                new TestSourceConnectionRequest(Fixture().Url, SourceAuthType.Token, null, null, null, saved.Id), TestJson.Options, Ct),
-            HttpStatusCode.BadRequest, SourceRepositoryErrors.Codes.TokenRequired);
+                new TestSourceConnectionRequest("https://github.com/org/x", credential.Id, null), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, CredentialErrors.Codes.KindNotSupported);
     }
 
     /// <summary>Fetches the repository once so its cache entry exists; returns the entry's directory.</summary>
@@ -337,7 +371,7 @@ public sealed class SourceRepositoryTests(TimeOpsApiFactory api) : IClassFixture
         var newEntry = await CacheAsync(ws, newUrl, newSha);
 
         await ApiAssert.Success<SourceRepositoryResponse>(await PutAsync(ws, created.Id,
-            new UpdateSourceRepositoryRequest(newUrl, null, SourceAuthType.None, null, null)));
+            new UpdateSourceRepositoryRequest(newUrl, null, null)));
 
         Assert.False(Directory.Exists(oldEntry));
         Assert.True(Directory.Exists(newEntry));

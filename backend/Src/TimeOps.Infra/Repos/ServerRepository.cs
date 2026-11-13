@@ -34,6 +34,11 @@ public sealed class ServerRepository(AppDbContext db) : Repository<Server>(db), 
         CancellationToken ct) =>
         Set.AnyAsync(s => s.WorkspaceId == workspaceId && s.CredentialId == credentialId && !exceptServerIds.Contains(s.Id), ct);
 
+    public async Task<IReadOnlyList<Server>> ListUsingCredentialsAsync(Guid workspaceId, IReadOnlyCollection<Guid> credentialIds,
+        CancellationToken ct) =>
+        await Set.AsNoTracking().Where(s => s.WorkspaceId == workspaceId && credentialIds.Contains(s.CredentialId)).OrderBy(s => s.Name)
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyList<ServerRef>> ListMonitoringTargetsAsync(CancellationToken ct) =>
         await Set.AsNoTracking().Select(s => new ServerRef(s.WorkspaceId, s.Id)).ToListAsync(ct);
 

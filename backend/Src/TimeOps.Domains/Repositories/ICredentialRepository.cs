@@ -12,4 +12,7 @@ public interface ICredentialRepository : IRepository<Credential>
 
     /// <summary>The workspace's generated key ("TimeOps key"), tracked; null until first requested.</summary>
     Task<Credential?> FindWorkspaceKeyAsync(Guid workspaceId, CancellationToken ct);
+
+    /// <summary>The library: named credentials and the TimeOps key (private ones excluded); no tracking.</summary>
+    Task<IReadOnlyList<Credential>> ListLibraryAsync(Guid workspaceId, CancellationToken ct);
 }

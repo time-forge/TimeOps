@@ -4,7 +4,6 @@ import type { components } from "@/@types/api.gen"
 type Schemas = components["schemas"]
 
 export type SourceRepository = Schemas["SourceRepositoryResponse"]
-export type SourceAuthType = Schemas["SourceAuthType"]
 export type CreateSourceRepositoryRequest = Schemas["CreateSourceRepositoryRequest"]
 export type UpdateSourceRepositoryRequest = Schemas["UpdateSourceRepositoryRequest"]
 export type TestSourceRepositoryRequest = Schemas["TestSourceRepositoryRequest"]

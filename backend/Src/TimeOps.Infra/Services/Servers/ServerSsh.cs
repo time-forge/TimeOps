@@ -13,8 +13,8 @@ namespace TimeOps.Infra.Services.Servers;
 /// <summary>What one SSH visit to a server learned.</summary>
 public sealed record ProbeResult(HostKeyInfo HostKey, MachineFacts? Facts, MachineMetrics? Metrics, int LatencyMs);
 
-/// <summary>Credential secret as stored (encrypted JSON).</summary>
-internal sealed record CredentialSecret(string? Password, string? PrivateKey, string? Passphrase);
+/// <summary>The encrypted JSON of a credential (purpose <c>credential</c>); the fields of its kind are set.</summary>
+internal sealed record CredentialSecret(string? Password, string? PrivateKey, string? Passphrase, string? Token = null);
 
 /// <summary>
 /// SSH plumbing shared by the server services: credential encryption, auth resolution and one "probe" visit.
@@ -36,7 +36,7 @@ public sealed class ServerSsh(ISshConnector connector, ISecretProtector secrets,
     public SshAuth Decrypt(Credential credential)
     {
         var secret = secrets.DecryptJson<CredentialSecret>(credential.SecretCiphertext, Scope(credential.WorkspaceId));
-        return credential.Type == CredentialType.Password
+        return credential.Type == CredentialType.UsernamePassword
             ? new PasswordAuth(secret.Password!)
             : new PrivateKeyAuth(secret.PrivateKey!, secret.Passphrase);
     }
@@ -48,7 +48,7 @@ public sealed class ServerSsh(ISshConnector connector, ISecretProtector secrets,
         switch (auth)
         {
             case PasswordServerAuth p:
-                return (CredentialType.Password, secrets.EncryptJson(new CredentialSecret(p.Password, null, null), scope), null, null);
+                return (CredentialType.UsernamePassword, secrets.EncryptJson(new CredentialSecret(p.Password, null, null), scope), null, null);
             case SshKeyServerAuth k:
                 var passphrase = string.IsNullOrEmpty(k.Passphrase) ? null : k.Passphrase;
                 var key = SshKeyInspector.Inspect(k.PrivateKey, passphrase);

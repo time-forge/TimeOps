@@ -5,6 +5,7 @@ import type {
   TestSourceConnectionRequest,
   UpdateSourceRepositoryRequest,
 } from "@/@types/models"
+import { CREDENTIAL_QUERY_KEYS } from "@/hooks/api/use-credential"
 import type { ActionOptions } from "@/lib/action"
 import { sourceRepositoryService } from "@/services/api/source-repository-service"
 
@@ -22,9 +23,15 @@ export const useGetSourceRepositoryList = (workspaceId?: string) =>
 const useInvalidateRepositories = (workspaceId?: string) => {
   const queryClient = useQueryClient()
   return () =>
-    queryClient.invalidateQueries({
-      queryKey: SOURCE_REPOSITORY_QUERY_KEYS.UseGetSourceRepositoryList(workspaceId),
-    })
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: SOURCE_REPOSITORY_QUERY_KEYS.UseGetSourceRepositoryList(workspaceId),
+      }),
+      // "Used by" of the credential library changes with the repositories.
+      queryClient.invalidateQueries({
+        queryKey: CREDENTIAL_QUERY_KEYS.UseGetCredentialList(workspaceId),
+      }),
+    ])
 }
 
 export const useCreateSourceRepository = (workspaceId?: string, options?: ActionOptions) => {

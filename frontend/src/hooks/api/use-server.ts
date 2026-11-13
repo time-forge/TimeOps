@@ -6,6 +6,7 @@ import type {
   TestConnectionRequest,
   UpdateServerRequest,
 } from "@/@types/models"
+import { CREDENTIAL_QUERY_KEYS } from "@/hooks/api/use-credential"
 import { useMetricsRefreshMs } from "@/hooks/api/use-settings"
 import { serverService } from "@/services/api/server-service"
 import type { ActionOptions } from "@/lib/action"
@@ -64,6 +65,8 @@ function useInvalidateServers() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: SERVER_QUERY_KEYS.All }),
       queryClient.invalidateQueries({ queryKey: SERVER_QUERY_KEYS.AllDetails }),
+      // "Used by" of the credential library changes with the servers.
+      queryClient.invalidateQueries({ queryKey: CREDENTIAL_QUERY_KEYS.All }),
     ])
 }
 
@@ -100,7 +103,11 @@ export const useDeleteServer = (workspaceId?: string, options?: ActionOptions) =
     meta: options?.meta,
     mutationFn: (serverId: string) => serverService.remove(workspaceId!, serverId),
     // Only the list: refetching the deleted server's detail would 404 (its cache is garbage-collected).
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: SERVER_QUERY_KEYS.All }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: SERVER_QUERY_KEYS.All }),
+        queryClient.invalidateQueries({ queryKey: CREDENTIAL_QUERY_KEYS.All }),
+      ]),
   })
 }
 
@@ -109,6 +116,10 @@ export const useDeleteServers = (workspaceId?: string, options?: ActionOptions) 
   return useMutation({
     meta: options?.meta,
     mutationFn: (ids: string[]) => serverService.removeMany(workspaceId!, { ids }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: SERVER_QUERY_KEYS.All }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: SERVER_QUERY_KEYS.All }),
+        queryClient.invalidateQueries({ queryKey: CREDENTIAL_QUERY_KEYS.All }),
+      ]),
   })
 }

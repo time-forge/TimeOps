@@ -965,6 +965,11 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
                     b.Property<string>("KeyAlgorithm")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
@@ -1015,6 +1020,11 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("updated_by");
+
+                    b.Property<string>("Username")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("username");
 
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid")
@@ -1789,12 +1799,6 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<string>("AuthType")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("auth_type");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1804,6 +1808,10 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("created_by");
+
+                    b.Property<Guid?>("CredentialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("credential_id");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
@@ -1828,6 +1836,22 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_tested_at");
 
+                    b.Property<string>("LegacyAuthType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("auth_type");
+
+                    b.Property<string>("LegacyTokenCiphertext")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("token_ciphertext");
+
+                    b.Property<string>("LegacyUsername")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("username");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(63)
@@ -1839,11 +1863,6 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("normalized_url");
-
-                    b.Property<string>("TokenCiphertext")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
-                        .HasColumnName("token_ciphertext");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1860,11 +1879,6 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("url");
 
-                    b.Property<string>("Username")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("username");
-
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid")
                         .HasColumnName("workspace_id");
@@ -1874,6 +1888,9 @@ namespace TimeOps.Migrations.Postgres.Migrations
 
                     b.HasAlternateKey("WorkspaceId", "Id")
                         .HasName("ak_source_repositories_workspace_id_id");
+
+                    b.HasIndex("WorkspaceId", "CredentialId")
+                        .HasDatabaseName("ix_source_repositories_workspace_id_credential_id");
 
                     b.HasIndex("WorkspaceId", "Name")
                         .IsUnique()
@@ -2375,6 +2392,13 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_source_repositories_workspaces_workspace_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.Credential", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "CredentialId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_source_repositories_credentials_workspace_id_credential_id");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.WorkspaceSecret", b =>

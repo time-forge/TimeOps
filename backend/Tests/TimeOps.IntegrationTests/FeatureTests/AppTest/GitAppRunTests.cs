@@ -8,13 +8,13 @@ using TimeOps.Application.Features.SourceRepositories;
 using TimeOps.Contracts.Apps;
 using TimeOps.Contracts.SourceRepositories;
 using TimeOps.IntegrationTests.FeatureTests.ClusterTest;
+using TimeOps.IntegrationTests.FeatureTests.CredentialTest;
 using TimeOps.IntegrationTests.Infrastructure;
 using TimeOps.Kubernetes.Rendering;
 using Xunit;
 using AppRunMode = TimeOps.Contracts.Apps.AppRunMode;
 using AppSourceType = TimeOps.Contracts.Apps.AppSourceType;
 using RunStatus = TimeOps.Contracts.Runs.RunStatus;
-using SourceAuthType = TimeOps.Contracts.SourceRepositories.SourceAuthType;
 
 namespace TimeOps.IntegrationTests.FeatureTests.AppTest;
 
@@ -72,7 +72,7 @@ public sealed class GitAppRunTests(ClusterApiFactory api) : IClassFixture<Cluste
         var cluster = await ClusterRequests.CreateAsync(ws);
         var repo = NewRepository(out var sha);
         var repository = await ApiAssert.Success<SourceRepositoryResponse>(await ws.Client.PostAsJsonAsync(
-            ws.Url(SourceRepositoryEndpoints.Group), new CreateSourceRepositoryRequest("gitops", repo.Url, null, SourceAuthType.None, null, null),
+            ws.Url(SourceRepositoryEndpoints.Group), new CreateSourceRepositoryRequest("gitops", repo.Url, null, null),
             TestJson.Options, Ct));
         return (ws, cluster.Id, repository.Id, repo, sha);
     }
@@ -161,19 +161,20 @@ public sealed class GitAppRunTests(ClusterApiFactory api) : IClassFixture<Cluste
     }
 
     [Fact]
-    public async Task Plan_RepositoryTokenUnreadable_FailsWithClearMessage()
+    public async Task Plan_RepositoryCredentialUnreadable_FailsWithClearMessage()
     {
         var s = await SeedAsync();
+        var credential = await CredentialRequests.CreateAsync(s.Ws, CredentialRequests.TokenRequest("git-token"));
         var repository = await ApiAssert.Success<SourceRepositoryResponse>(await s.Ws.Client.PostAsJsonAsync(
             s.Ws.Url(SourceRepositoryEndpoints.Group),
-            new CreateSourceRepositoryRequest("private", s.Repo.Url + "-private", null, SourceAuthType.Token, null, "a-token"), TestJson.Options, Ct));
+            new CreateSourceRepositoryRequest("private", s.Repo.Url + "-private", null, credential.Id), TestJson.Options, Ct));
         using (var scope = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.CreateScope(api.Services))
         {
             var db = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
                 .GetRequiredService<TimeOps.Infra.Contexts.AppDbContext>(scope.ServiceProvider);
-            var row = await db.Set<TimeOps.Domains.Entities.SourceRepository>().FindAsync([repository.Id], Ct);
+            var row = await db.Set<TimeOps.Domains.Entities.Credential>().FindAsync([credential.Id], Ct);
             // As if the key ring changed: the stored ciphertext no longer decrypts.
-            db.Entry(row!).Property(nameof(TimeOps.Domains.Entities.SourceRepository.TokenCiphertext)).CurrentValue = "dp1:not-a-ciphertext";
+            db.Entry(row!).Property(nameof(TimeOps.Domains.Entities.Credential.SecretCiphertext)).CurrentValue = "dp1:not-a-ciphertext";
             await db.SaveChangesAsync(Ct);
         }
         var app = await AppTests.CreateAsync(s.Ws, GitApp(s.ClusterId, repository.Id, "apps/web"));
@@ -181,7 +182,7 @@ public sealed class GitAppRunTests(ClusterApiFactory api) : IClassFixture<Cluste
         var done = await AppRunTests.RunAsync(s.Ws, app.Id, AppRunMode.Plan);
 
         Assert.Equal(RunStatus.Failed, done.Run.Status);
-        Assert.Contains("token", done.Run.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("credential", done.Run.ErrorMessage, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("unexpectedly", done.Run.ErrorMessage, StringComparison.Ordinal);
     }
 

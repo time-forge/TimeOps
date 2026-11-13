@@ -38,7 +38,7 @@ const COLUMNS = 5
 
 /**
  * Git repositories connected to the workspace (docs/api/source-repositories.md). The list is small and not paged.
- * Tokens are write-only; "Test" resolves HEAD with the stored credentials and keeps the result on the row.
+ * "Test" resolves HEAD with the repository's credential and keeps the result on the row.
  */
 function RepositoriesPage() {
   const workspaceId = useWorkspaceId()
@@ -75,7 +75,7 @@ function RepositoriesPage() {
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
             Git repositories TimeOps reads charts and manifests from. Public, or private with a
-            read-only token.
+            credential.
           </p>
         </div>
         <Button onClick={() => setDialog({ repository: null })}>
@@ -99,7 +99,7 @@ function RepositoriesPage() {
             <TableRow className="bg-muted/50 text-[11px] hover:bg-muted/50">
               <TableHead className="px-4">Name</TableHead>
               <TableHead className="px-4">URL</TableHead>
-              <TableHead className="px-4">Auth</TableHead>
+              <TableHead className="px-4">Credential</TableHead>
               <TableHead className="px-4">Last test</TableHead>
               <TableHead className="px-4 text-right">Actions</TableHead>
             </TableRow>
@@ -145,8 +145,8 @@ function RepositoriesPage() {
                     {repository.url}
                   </TableCell>
                   <TableCell className="px-4">
-                    {repository.authType === "token" ? (
-                      <ToneBadge tone="info">token</ToneBadge>
+                    {repository.credentialName ? (
+                      <ToneBadge tone="info">{repository.credentialName}</ToneBadge>
                     ) : (
                       <ToneBadge tone="muted">public</ToneBadge>
                     )}
@@ -218,7 +218,7 @@ function RepositoriesPage() {
         onOpenChange={(open) => !open && setDeleting(null)}
         destructive
         title={`Delete ${deleting?.name ?? ""}`}
-        description="TimeOps forgets this repository and its stored token, and removes its local cache. The repository itself is not touched."
+        description="TimeOps forgets this repository and removes its local cache. Its credential stays in the library. The repository itself is not touched."
         confirmLabel="Delete"
         pendingLabel="Deleting…"
         confirmText={deleting?.name}

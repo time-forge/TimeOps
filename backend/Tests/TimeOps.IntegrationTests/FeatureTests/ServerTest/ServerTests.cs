@@ -295,15 +295,16 @@ public sealed class ServerTests(ServerApiFactory api) : IClassFixture<ServerApiF
     }
 
     [Fact]
-    public async Task Delete_LastUserOfNamedCredential_DeletesItToo()
+    public async Task Delete_LastUserOfNamedCredential_KeepsItInTheLibrary()
     {
         var ws = await TestWorkspace.CreateAsync(api);
         var server = await CreateAsync(ws, Create(NewHost(), credentialName: "unused-after-delete"));
 
         await ws.Client.DeleteAsync(ById(ws, server.Id), Ct);
 
+        // A named credential belongs to the credential library: it outlives its servers.
         await using var scope = api.Services.CreateAsyncScope();
-        Assert.Null(await scope.ServiceProvider.GetRequiredService<ICredentialRepository>().FindAsync(ws.Id, server.Credential.Id, Ct));
+        Assert.NotNull(await scope.ServiceProvider.GetRequiredService<ICredentialRepository>().FindAsync(ws.Id, server.Credential.Id, Ct));
     }
 
     [Fact]

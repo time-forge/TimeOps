@@ -20,6 +20,7 @@ import { Route as AppApplicationsAppIdRouteImport } from './routes/_app/applicat
 import { Route as AppApplicationsNewRouteImport } from './routes/_app/applications/new'
 import { Route as AppClustersIndexRouteImport } from './routes/_app/clusters/index'
 import { Route as AppClustersClusterIdRouteRouteImport } from './routes/_app/clusters/$clusterId/route'
+import { Route as AppCredentialsIndexRouteImport } from './routes/_app/credentials/index'
 import { Route as AppRepositoriesIndexRouteImport } from './routes/_app/repositories/index'
 import { Route as AppRunsIndexRouteImport } from './routes/_app/runs/index'
 import { Route as AppRunsRunIdRouteImport } from './routes/_app/runs/$runId'
@@ -98,6 +99,11 @@ const AppClustersClusterIdRouteRoute =
     path: '/clusters/$clusterId',
     getParentRoute: () => AppRoute,
   } as any)
+const AppCredentialsIndexRoute = AppCredentialsIndexRouteImport.update({
+  id: '/credentials/',
+  path: '/credentials/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppRepositoriesIndexRoute = AppRepositoriesIndexRouteImport.update({
   id: '/repositories/',
   path: '/repositories/',
@@ -238,6 +244,7 @@ export interface FileRoutesByFullPath {
   '/servers/$serverId': typeof AppServersServerIdRoute
   '/applications/': typeof AppApplicationsIndexRoute
   '/clusters/': typeof AppClustersIndexRoute
+  '/credentials/': typeof AppCredentialsIndexRoute
   '/repositories/': typeof AppRepositoriesIndexRoute
   '/runs/': typeof AppRunsIndexRoute
   '/secrets/': typeof AppSecretsIndexRoute
@@ -271,6 +278,7 @@ export interface FileRoutesByTo {
   '/servers/$serverId': typeof AppServersServerIdRoute
   '/applications': typeof AppApplicationsIndexRoute
   '/clusters': typeof AppClustersIndexRoute
+  '/credentials': typeof AppCredentialsIndexRoute
   '/repositories': typeof AppRepositoriesIndexRoute
   '/runs': typeof AppRunsIndexRoute
   '/secrets': typeof AppSecretsIndexRoute
@@ -307,6 +315,7 @@ export interface FileRoutesById {
   '/_app/servers/$serverId': typeof AppServersServerIdRoute
   '/_app/applications/': typeof AppApplicationsIndexRoute
   '/_app/clusters/': typeof AppClustersIndexRoute
+  '/_app/credentials/': typeof AppCredentialsIndexRoute
   '/_app/repositories/': typeof AppRepositoriesIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
   '/_app/secrets/': typeof AppSecretsIndexRoute
@@ -343,6 +352,7 @@ export interface FileRouteTypes {
     | '/servers/$serverId'
     | '/applications/'
     | '/clusters/'
+    | '/credentials/'
     | '/repositories/'
     | '/runs/'
     | '/secrets/'
@@ -376,6 +386,7 @@ export interface FileRouteTypes {
     | '/servers/$serverId'
     | '/applications'
     | '/clusters'
+    | '/credentials'
     | '/repositories'
     | '/runs'
     | '/secrets'
@@ -411,6 +422,7 @@ export interface FileRouteTypes {
     | '/_app/servers/$serverId'
     | '/_app/applications/'
     | '/_app/clusters/'
+    | '/_app/credentials/'
     | '/_app/repositories/'
     | '/_app/runs/'
     | '/_app/secrets/'
@@ -516,6 +528,13 @@ declare module '@tanstack/react-router' {
       path: '/clusters/$clusterId'
       fullPath: '/clusters/$clusterId'
       preLoaderRoute: typeof AppClustersClusterIdRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/credentials/': {
+      id: '/_app/credentials/'
+      path: '/credentials'
+      fullPath: '/credentials/'
+      preLoaderRoute: typeof AppCredentialsIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/repositories/': {
@@ -729,6 +748,7 @@ interface AppRouteChildren {
   AppServersServerIdRoute: typeof AppServersServerIdRoute
   AppApplicationsIndexRoute: typeof AppApplicationsIndexRoute
   AppClustersIndexRoute: typeof AppClustersIndexRoute
+  AppCredentialsIndexRoute: typeof AppCredentialsIndexRoute
   AppRepositoriesIndexRoute: typeof AppRepositoriesIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
   AppSecretsIndexRoute: typeof AppSecretsIndexRoute
@@ -747,6 +767,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppServersServerIdRoute: AppServersServerIdRoute,
   AppApplicationsIndexRoute: AppApplicationsIndexRoute,
   AppClustersIndexRoute: AppClustersIndexRoute,
+  AppCredentialsIndexRoute: AppCredentialsIndexRoute,
   AppRepositoriesIndexRoute: AppRepositoriesIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,
   AppSecretsIndexRoute: AppSecretsIndexRoute,

@@ -60,6 +60,7 @@ erDiagram
     workspaces ||--o{ workspace_secrets : owns
     workspaces ||--o{ source_repositories : "connects (Git)"
     source_repositories |o--o{ applications : "Git source of (delete refused while used)"
+    credentials |o--o{ source_repositories : "logs in (delete refused while used)"
     workspace_secrets ||--o{ secret_apply_items : "save and apply queue"
     applications |o--o{ secret_apply_items : "re-applied (no FK)"
     servers ||--o| cluster_nodes : "member of (max one cluster)"
@@ -85,12 +86,14 @@ erDiagram
         uuid id PK
         uuid workspace_id FK
         string name "nullable; UK per workspace; null = private"
-        string type "password | ssh_key"
+        string type "username_password | ssh_key | token"
         string source "imported | generated"
         string public_key "nullable; generated only"
         string secret_ciphertext "encrypted JSON"
         string key_algorithm "nullable"
         string key_fingerprint "nullable"
+        string description "nullable"
+        string username "nullable"
         datetime last_used_at "nullable"
     }
 
@@ -419,22 +422,26 @@ enforce it); there are no unbounded columns, JSON and ciphertext included. Enums
 
 ### `credentials`
 
-Login secrets for servers (password or SSH private key). Every server references one. A credential created from the
-Add server dialog without a name is **private** to that server; a named one can be reused in the workspace (picker
-UI later). **For now, deleting a server also deletes its credential when no other server uses it**, named or not
-(no credentials page exists yet to manage leftovers; revisit with the picker).
+The workspace **credential library** (`docs/superpowers/specs/2026-11-13-credentials-design.md`): login secrets that
+servers and Git repositories pick (later registries, webhooks). Kinds: `username_password` and `ssh_key` (servers),
+`token` and `username_password` (Git over HTTPS). Every server references one. A credential entered in the server
+form without a name is **private** to that server: hidden from the library and deleted with its last server. Named
+credentials (and the TimeOps key) are the library: managed on the Credentials page, kept when their users go;
+deleting one in use is refused (409 `CREDENTIAL_IN_USE`).
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
 | `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
 | `name` | string(200) | yes | Unique per workspace when set; null = private |
-| `type` | string(20) | no | `password` \| `ssh_key` |
+| `type` | string(20) | no | `username_password` \| `ssh_key` \| `token` (`password` before migration `CredentialLibrary`, renamed by it) |
 | `source` | string(20) | no | `imported` (entered by the user) \| `generated` (the workspace's **TimeOps key**, at most one per workspace) |
 | `public_key` | string(1000) | yes | `generated` only: `ssh-ed25519 AAAA… timeops-<id>` (shown with the install command) |
-| `secret_ciphertext` | string(16000) | no | `ISecretProtector` (`dp1:…`, scope = workspace + `credential`) of `{ password }` or `{ privateKey, passphrase }` |
+| `secret_ciphertext` | string(16000) | no | `ISecretProtector` (`dp1:…`, scope = workspace + `credential`) of `{ password }`, `{ privateKey, passphrase }` or `{ token }` |
 | `key_algorithm` | string(20) | yes | `ssh_key` only: `ed25519` \| `rsa` \| `ecdsa` |
 | `key_fingerprint` | string(100) | yes | `ssh_key` only, public key `SHA256:…`; shown instead of the secret |
+| `description` | string(500) | yes | Library credentials: what it is for |
+| `username` | string(200) | yes | Library `username_password` (required) and `token` (optional; null = the Git host's default). Servers keep their own login user in `servers.username` |
 | `last_used_at` | datetime | yes | Updated on a successful connection |
 | audit columns | | | |
 
@@ -611,9 +618,8 @@ engine `TimeOps.Sources` fetches them; its cache lives on disk (`Sources:CacheDi
 | `url` | string(500) | no | As entered (HTTPS; no credentials in it) |
 | `normalized_url` | string(500) | no | Engine form (lowercase host, no `.git` / trailing `/`); unique `(workspace_id, normalized_url)` |
 | `description` | string(500) | yes | |
-| `auth_type` | string(20) | no | `none` \| `token` |
-| `username` | string(200) | yes | Token auth only; null = the host's default |
-| `token_ciphertext` | string(4000) | yes | `ISecretProtector`, purpose `source-token`; set exactly when `auth_type = token`; never returned |
+| `credential_id` | uuid | yes | Composite FK `(workspace_id, credential_id)` → `credentials` (kind `token` or `username_password`), cascade for workspace deletion; the service refuses to delete a credential in use. Null = public repository |
+| `auth_type`, `username`, `token_ciphertext` | | | **Legacy** (before the library; mapped as `Legacy*`): a token stored on the repository (purpose `source-token`). The startup move (`ICredentialMoveService`) turns each into a named `token` credential `<repo>-token` and clears them; dropped in a later migration |
 | `last_tested_at`, `last_test_ok`, `last_test_message` (500), `last_test_sha` (64) | | yes | Last saved "Test connection"; cleared when the connection changes |
 | audit columns | | | |
 
@@ -798,8 +804,8 @@ history outlives deleted workspaces, clusters and users. Not an aggregate root (
 | `id` | uuid | no | PK, v7 (time-ordered; cursor tiebreak) |
 | `workspace_id` | uuid | yes | Null for installation-level events (login, users) |
 | `occurred_at` | datetime | no | UTC |
-| `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` |
-| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `secret_group.create`, `secret_group.update`, `secret_group.delete` |
+| `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` \| `source_repository` \| `credential` |
+| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete` |
 | `outcome` | string(20) | no | `succeeded` \| `failed` \| `denied` (today only `succeeded` is written; `denied` comes with permissions) |
 | `actor_user_id` | uuid | yes | Null when no user (workers) |
 | `actor_name` | string(256) | no | The user's name at that time (`System` without a user) |
@@ -864,7 +870,7 @@ needed; global roles stay as they are.
 | `user_claims`, `user_logins`, `user_tokens`, `role_claims` | FK indexes (Identity) | Identity internals |
 | `credentials` | unique `(workspace_id, name)` | Name uniqueness (NULL names never collide) |
 | `credentials` | unique `(workspace_id)` **where** `source = 'generated'` (`ux_credentials_workspace_key`) | One TimeOps key per workspace; its lookup |
-| `credentials` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `servers` |
+| `credentials` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `servers` and `source_repositories` |
 | `servers` | unique `(workspace_id, name)` | Name uniqueness; servers list in name order (default). Other sorts, status filter and search scan the workspace's rows (few per workspace) |
 | `servers` | `(workspace_id, credential_id)` | "Used by N servers"; in-use check on credential delete |
 | `servers` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `server_metric_samples` and `cluster_nodes` |
@@ -891,6 +897,7 @@ needed; global roles stay as they are.
 | `source_repositories` | unique `(workspace_id, name)` | Name uniqueness (409 `SOURCE_REPOSITORY_NAME_TAKEN`); list order; FK index |
 | `source_repositories` | unique `(workspace_id, normalized_url)` | One connection per repository (409 `SOURCE_REPOSITORY_URL_TAKEN`) |
 | `source_repositories` | unique `(workspace_id, id)` (alternate key) | Composite FK target for later references |
+| `source_repositories` | `(workspace_id, credential_id)` | FK index; "used by" of a credential (`ListUsingCredentialAsync`) |
 | `secret_groups` | unique `(workspace_id, name)` (now) | Name uniqueness (409 `SECRET_GROUP_NAME_TAKEN`); list order |
 | `secret_groups` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `workspace_secrets`, `secret_group_scopes`, `app_secret_groups` |
 | `secret_group_scopes` | `(workspace_id, group_id)` (now) | A group's scopes (loaded with it); FK index |

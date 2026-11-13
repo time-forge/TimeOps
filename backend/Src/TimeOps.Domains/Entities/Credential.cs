@@ -2,10 +2,17 @@ using TimeOps.Domains.Share;
 
 namespace TimeOps.Domains.Entities;
 
+/// <summary>What a credential holds (Jenkins "kinds"). Stored snake case; <c>password</c> rows became <c>username_password</c>.</summary>
 public enum CredentialType
 {
-    Password,
+    /// <summary>Username with password: server SSH logins, Git HTTPS, registries.</summary>
+    UsernamePassword,
+
+    /// <summary>SSH username with private key (+ passphrase): servers, later Git over SSH.</summary>
     SshKey,
+
+    /// <summary>A secret token (PAT, access token), with an optional username: Git HTTPS, registries.</summary>
+    Token,
 }
 
 public enum CredentialSource
@@ -32,6 +39,9 @@ public sealed class Credential : AggregateRoot
     public const int PrivateKeyMaxLength = 8000;
     public const int PassphraseMaxLength = 500;
     public const int PublicKeyMaxLength = 1000;
+    public const int DescriptionMaxLength = 500;
+    public const int UsernameMaxLength = 200;
+    public const int TokenMaxLength = 2000;
 
     public Credential(Guid workspaceId, string? name, CredentialType type, string secretCiphertext,
         string? keyAlgorithm, string? keyFingerprint, DateTime now)
@@ -60,6 +70,16 @@ public sealed class Credential : AggregateRoot
         };
     }
 
+    /// <summary>A named credential of the workspace library (picked by servers, repositories, …).</summary>
+    public static Credential Library(Guid workspaceId, string name, CredentialType type, string secretCiphertext, string? keyAlgorithm,
+        string? keyFingerprint, string? description, string? username, DateTime now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var credential = new Credential(workspaceId, name, type, secretCiphertext, keyAlgorithm, keyFingerprint, now);
+        credential.SetDetails(description, username);
+        return credential;
+    }
+
     public Guid WorkspaceId { get; private set; }
 
     public string? Name { get; private set; }
@@ -79,6 +99,12 @@ public sealed class Credential : AggregateRoot
 
     public DateTime? LastUsedAt { get; private set; }
 
+    public string? Description { get; private set; }
+
+    /// <summary>Public login of the credential (username_password; optional for token; not used for ssh_key). Servers keep their own SSH user, so a
+    /// username_password credential saved from the server form has none.</summary>
+    public string? Username { get; private set; }
+
     public bool IsPrivate => Name is null;
 
     public bool IsWorkspaceKey => Source == CredentialSource.Generated;
@@ -91,6 +117,24 @@ public sealed class Credential : AggregateRoot
     }
 
     public void MarkUsed(DateTime now) => LastUsedAt = now;
+
+    /// <summary>New description and username (the secret is replaced with <see cref="Replace"/>; the kind never changes).</summary>
+    public void UpdateDetails(string? description, string? username, DateTime now)
+    {
+        if (IsWorkspaceKey) throw new InvalidOperationException("The workspace key is read only.");
+        SetDetails(description, username);
+        SetUpdatedBy(SystemActor, now);
+    }
+
+    private void SetDetails(string? description, string? username)
+    {
+        var cleanDescription = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        var cleanUsername = string.IsNullOrWhiteSpace(username) ? null : username.Trim();
+        if (cleanDescription?.Length > DescriptionMaxLength) throw new ArgumentOutOfRangeException(nameof(description));
+        if (cleanUsername?.Length > UsernameMaxLength) throw new ArgumentOutOfRangeException(nameof(username));
+        Description = cleanDescription;
+        Username = cleanUsername;
+    }
 
     private void Apply(CredentialType type, string secretCiphertext, string? keyAlgorithm, string? keyFingerprint)
     {

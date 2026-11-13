@@ -12,6 +12,7 @@ public enum AuditCategory
     Application,
     Auth,
     SourceRepository,
+    Credential,
 }
 
 public enum AuditOutcome
@@ -37,6 +38,14 @@ public static class AuditActions
     public const string SourceRepositoryCreate = "source_repository.create";
     public const string SourceRepositoryUpdate = "source_repository.update";
     public const string SourceRepositoryDelete = "source_repository.delete";
+    public const string CredentialCreate = "credential.create";
+    public const string CredentialUpdate = "credential.update";
+    public const string CredentialDelete = "credential.delete";
+    /// <summary>A library credential's secret sent to a host or URL on a user's request (a test); details name where.</summary>
+    public const string CredentialUse = "credential.use";
+    public const string ServerCreate = "server.create";
+    public const string ServerUpdate = "server.update";
+    public const string ServerDelete = "server.delete";
 }
 
 /// <summary>

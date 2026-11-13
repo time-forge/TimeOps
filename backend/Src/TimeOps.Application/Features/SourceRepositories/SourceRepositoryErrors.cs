@@ -10,6 +10,7 @@ public static class SourceRepositoryErrors
         public const string NameTaken = "SOURCE_REPOSITORY_NAME_TAKEN";
         public const string UrlTaken = "SOURCE_REPOSITORY_URL_TAKEN";
         public const string UrlInvalid = "SOURCE_REPOSITORY_URL_INVALID";
+        /// <summary>No longer returned (repositories pick a credential); kept because released codes never change.</summary>
         public const string TokenRequired = "SOURCE_REPOSITORY_TOKEN_REQUIRED";
         public const string InUse = "SOURCE_REPOSITORY_IN_USE";
     }

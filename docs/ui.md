@@ -83,6 +83,7 @@ INFRASTRUCTURE                             CLUSTER
   Clusters            real (from server)   WORKLOADS
   Applications        charts / YAML
   Secrets             workspace secrets
+  Credentials         logins (library)
 DELIVERY                                     Deployments · Pods · StatefulSets · DaemonSets · Jobs
   Repositories        Git (built)          NETWORK
   Builds · Deployments                     
@@ -116,6 +117,7 @@ Settings
 | `/applications/new` | New application (`?clusterId=` preselects the cluster) |
 | `/applications/$appId` | Application (KubeLens `ApplicationDetailView` port, see "Application page"): breadcrumb with a resource filter and the Topology / Tree switch, action buttons, status columns, live graph or tree; **Details** sheet = source form (**Secret groups**: ordered list with position, move up / down, detach, "Attach a group…", "wins on conflicts" on the last; values / YAML in CodeMirror with "Insert secret" listing only the secrets the attached groups resolve, managed Secret section), Plan / Apply / Uninstall / Forget, History and rollback |
 | `/application-runs/$runId` | Application run: steps, objects table (create / update / unchanged / conflict / prune / kept / delete), secret versions used (with their group), leak warnings, live log |
+| `/credentials` | Credential library: list (name + description or key fingerprint, *managed* badge for the TimeOps key, kind + username, used by, updated), New credential (name, kind select, the kind's fields; secrets write-only, empty keeps on edit), edit, delete with type-to-confirm (disabled while used; none for the TimeOps key). Not paged. The same dialog opens from the `CredentialSelect` picker ("New") in the server dialog's **Saved** tab and the repository dialog |
 | `/secrets` | Workspace secrets: list (name, **group**, description, version, updated, used by, "N need apply"), a group filter ("All groups" + each), **Groups** (Sheet: each group with default badge, secret count, "Usable in" scopes, attached applications; New group / Edit = name (fixed after creation), description, scopes as cluster ("Any cluster" or one) + namespace pattern rows; delete disabled with the reason while default, non-empty or attached), New secret (group select preset to the filter, else `default`; name preview "will be saved as `DB_PASSWORD`", masked value), Edit (new value + description; the applications using it with checkboxes, default **Save and apply**, "Only save", then each application's run or skip reason; database-password note), delete with type-to-confirm (disabled while in use). Not paged: the whole list |
 | `/runs` | All runs (provision, build, deploy) |
 | `/settings` | Settings |

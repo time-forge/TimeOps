@@ -14,6 +14,12 @@ public interface ISourceRepositoryRepository : IRepository<SourceRepository>
 
     Task<bool> NameExistsAsync(Guid workspaceId, string name, CancellationToken ct);
 
+    /// <summary>Repositories logging in with any of the credentials, by name (one query for a whole list); no tracking.</summary>
+    Task<IReadOnlyList<SourceRepository>> ListUsingCredentialsAsync(Guid workspaceId, IReadOnlyCollection<Guid> credentialIds, CancellationToken ct);
+
+    /// <summary>Repositories still holding a legacy token (the one-time move); tracked. Every workspace: run at startup only.</summary>
+    Task<IReadOnlyList<SourceRepository>> ListWithLegacyTokenAsync(CancellationToken ct);
+
     /// <summary>Another repository of the workspace has this normalized URL.</summary>
     Task<bool> NormalizedUrlExistsAsync(Guid workspaceId, string normalizedUrl, Guid? exceptRepositoryId, CancellationToken ct);
 }

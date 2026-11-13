@@ -25,6 +25,9 @@ public interface IServerRepository : IRepository<Server>
     /// <summary>True when a server not in <paramref name="exceptServerIds"/> uses the credential.</summary>
     Task<bool> IsCredentialInUseAsync(Guid workspaceId, Guid credentialId, IReadOnlyCollection<Guid> exceptServerIds, CancellationToken ct);
 
+    /// <summary>Servers logging in with any of the credentials, by name (one query for a whole list); no tracking.</summary>
+    Task<IReadOnlyList<Server>> ListUsingCredentialsAsync(Guid workspaceId, IReadOnlyCollection<Guid> credentialIds, CancellationToken ct);
+
     /// <summary>
     /// Every server of every workspace. The one cross-workspace query: the monitoring worker samples all of them,
     /// then loads each through <see cref="FindAsync"/> with its workspace id.

@@ -954,6 +954,11 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("description");
+
                     b.Property<string>("KeyAlgorithm")
                         .HasMaxLength(20)
                         .HasColumnType("TEXT")
@@ -1004,6 +1009,11 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT")
                         .HasColumnName("updated_by");
+
+                    b.Property<string>("Username")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("username");
 
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("TEXT")
@@ -1778,12 +1788,6 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
-                    b.Property<string>("AuthType")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("auth_type");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at");
@@ -1793,6 +1797,10 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT")
                         .HasColumnName("created_by");
+
+                    b.Property<Guid?>("CredentialId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("credential_id");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
@@ -1817,6 +1825,22 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("last_tested_at");
 
+                    b.Property<string>("LegacyAuthType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("auth_type");
+
+                    b.Property<string>("LegacyTokenCiphertext")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("token_ciphertext");
+
+                    b.Property<string>("LegacyUsername")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("username");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(63)
@@ -1828,11 +1852,6 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT")
                         .HasColumnName("normalized_url");
-
-                    b.Property<string>("TokenCiphertext")
-                        .HasMaxLength(4000)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("token_ciphertext");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("TEXT")
@@ -1849,11 +1868,6 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("url");
 
-                    b.Property<string>("Username")
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("username");
-
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("TEXT")
                         .HasColumnName("workspace_id");
@@ -1863,6 +1877,9 @@ namespace TimeOps.Migrations.Sqlite.Migrations
 
                     b.HasAlternateKey("WorkspaceId", "Id")
                         .HasName("ak_source_repositories_workspace_id_id");
+
+                    b.HasIndex("WorkspaceId", "CredentialId")
+                        .HasDatabaseName("ix_source_repositories_workspace_id_credential_id");
 
                     b.HasIndex("WorkspaceId", "Name")
                         .IsUnique()
@@ -2364,6 +2381,13 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_source_repositories_workspaces_workspace_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.Credential", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "CredentialId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_source_repositories_credentials_workspace_id_credential_id");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.WorkspaceSecret", b =>

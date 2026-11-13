@@ -1,10 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useState } from "react"
-import { Controller, useForm, useWatch } from "react-hook-form"
+import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
-import type { SourceAuthType, SourceRepository, SourceTestResult } from "@/@types/models"
+import type { SourceRepository, SourceTestResult } from "@/@types/models"
+import { CredentialSelect } from "@/components/credentials/credential-select"
 import { SourceTestResultBox } from "@/components/repositories/source-test-result"
 import { Button } from "@/components/ui/button"
 import {
@@ -24,53 +25,35 @@ import {
   FieldSet,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import {
   useCreateSourceRepository,
   useTestSourceConnection,
   useUpdateSourceRepository,
 } from "@/hooks/api/use-source-repository"
+import { GIT_CREDENTIAL_KINDS } from "@/lib/credential"
 import { applyApiErrors } from "@/lib/form-errors"
 import {
   REPOSITORY_DESCRIPTION_MAX,
   REPOSITORY_NAME,
   REPOSITORY_NAME_MAX,
   REPOSITORY_NAME_MESSAGE,
-  REPOSITORY_TOKEN_MAX,
   REPOSITORY_URL_MAX,
-  REPOSITORY_USERNAME_MAX,
-  defaultUsername,
 } from "@/lib/source-repository"
-
-const AUTH_ITEMS: { value: SourceAuthType; label: string }[] = [
-  { value: "none", label: "None (public repository)" },
-  { value: "token", label: "Token (HTTPS)" },
-]
 
 const schema = z.object({
   name: z.string().trim().max(REPOSITORY_NAME_MAX).regex(REPOSITORY_NAME, REPOSITORY_NAME_MESSAGE),
   url: z.string().trim().min(1, "Enter the repository's HTTPS URL.").max(REPOSITORY_URL_MAX),
   description: z.string().max(REPOSITORY_DESCRIPTION_MAX),
-  authType: z.enum(["none", "token"]),
-  username: z.string().trim().max(REPOSITORY_USERNAME_MAX),
-  token: z
-    .string()
-    .max(REPOSITORY_TOKEN_MAX)
-    .regex(/^\S*$/, "The token must not contain spaces or line breaks."),
+  credentialId: z.string().nullable(),
 })
 type RepositoryForm = z.infer<typeof schema>
-const FIELDS = ["name", "url", "description", "authType", "username", "token"] as const
+const FIELDS = ["name", "url", "description", "credentialId"] as const
 
 /**
- * Connect a Git repository, or change an existing one (the name never changes). The token is write-only: on edit an
- * empty token keeps the stored one. "Test connection" resolves HEAD with what the form holds, before saving.
+ * Connect a Git repository, or change an existing one (the name never changes). Private repositories pick a
+ * credential of the library (token or username and password). "Test connection" resolves HEAD with what the form
+ * holds, before saving.
  */
 export function SourceRepositoryDialog({
   open,
@@ -96,16 +79,11 @@ export function SourceRepositoryDialog({
       name: repository?.name ?? "",
       url: repository?.url ?? "",
       description: repository?.description ?? "",
-      authType: repository?.authType ?? "none",
-      username: repository?.username ?? "",
-      token: "",
+      credentialId: repository?.credentialId ?? null,
     },
   })
   const { errors } = form.formState
-  const authType = useWatch({ control: form.control, name: "authType" })
-  const url = useWatch({ control: form.control, name: "url" })
   const pending = create.isPending || update.isPending
-  const keepsToken = Boolean(repository?.hasToken)
 
   const onTest = form.handleSubmit((values) => {
     setApiError(null)
@@ -113,11 +91,8 @@ export function SourceRepositoryDialog({
     test.mutate(
       {
         url: values.url,
-        authType: values.authType,
-        username: values.username || null,
-        token: values.token || null,
+        credentialId: values.credentialId,
         revision: null,
-        repositoryId: repository?.id ?? null,
       },
       {
         onSuccess: setTestResult,
@@ -132,9 +107,7 @@ export function SourceRepositoryDialog({
     const connection = {
       url: values.url,
       description: values.description.trim() || null,
-      authType: values.authType,
-      username: values.authType === "token" ? values.username || null : null,
-      token: values.authType === "token" ? values.token || null : null,
+      credentialId: values.credentialId,
     }
     const onError = (error: unknown) =>
       setApiError(applyApiErrors(error, FIELDS, form.setError, { codeFields }))
@@ -172,7 +145,7 @@ export function SourceRepositoryDialog({
           </DialogTitle>
           <DialogDescription>
             GitHub, GitLab, Bitbucket, Azure DevOps or any Git server over HTTPS. Private
-            repositories need a read-only token; it is stored encrypted and never shown again.
+            repositories log in with a credential: a read-only token, or a username and password.
           </DialogDescription>
         </DialogHeader>
         {apiError && (
@@ -227,68 +200,28 @@ export function SourceRepositoryDialog({
                 />
                 <FieldError errors={[errors.description]} />
               </Field>
-              <Field>
-                <FieldLabel>Authentication</FieldLabel>
+              <Field data-invalid={Boolean(errors.credentialId)}>
+                <FieldLabel htmlFor="repository-credential">Credential</FieldLabel>
                 <Controller
                   control={form.control}
-                  name="authType"
+                  name="credentialId"
                   render={({ field }) => (
-                    <Select
-                      items={AUTH_ITEMS}
+                    <CredentialSelect
+                      id="repository-credential"
+                      workspaceId={workspaceId}
+                      kinds={GIT_CREDENTIAL_KINDS}
+                      noneLabel="None (public repository)"
                       value={field.value}
-                      onValueChange={(v) => v && field.onChange(v)}
-                    >
-                      <SelectTrigger className="w-64" aria-label="Authentication">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {AUTH_ITEMS.map((item) => (
-                          <SelectItem key={item.value} value={item.value}>
-                            {item.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      onChange={field.onChange}
+                      invalid={Boolean(errors.credentialId)}
+                    />
                   )}
                 />
+                <FieldDescription className="text-xs">
+                  Token or username and password, managed on the Credentials page.
+                </FieldDescription>
+                <FieldError errors={[errors.credentialId]} />
               </Field>
-              {authType === "token" && (
-                <>
-                  <Field data-invalid={Boolean(errors.username)}>
-                    <FieldLabel htmlFor="repository-username">Username (optional)</FieldLabel>
-                    <Input
-                      id="repository-username"
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder={defaultUsername(url)}
-                      aria-invalid={Boolean(errors.username)}
-                      {...form.register("username")}
-                    />
-                    <FieldDescription className="text-xs">
-                      Empty uses the host's default ({defaultUsername(url)}).
-                    </FieldDescription>
-                    <FieldError errors={[errors.username]} />
-                  </Field>
-                  <Field data-invalid={Boolean(errors.token)}>
-                    <FieldLabel htmlFor="repository-token">Token</FieldLabel>
-                    <Input
-                      id="repository-token"
-                      type="password"
-                      autoComplete="new-password"
-                      spellCheck={false}
-                      placeholder={keepsToken ? "•••••••• (stored)" : "ghp_…"}
-                      aria-invalid={Boolean(errors.token)}
-                      {...form.register("token")}
-                    />
-                    <FieldDescription className="text-xs">
-                      {keepsToken
-                        ? "Leave empty to keep the stored token."
-                        : "Read-only is enough: GitHub fine-grained token with Contents: Read, GitLab read_repository, Azure DevOps Code: Read."}
-                    </FieldDescription>
-                    <FieldError errors={[errors.token]} />
-                  </Field>
-                </>
-              )}
               {testResult && <SourceTestResultBox result={testResult} />}
             </FieldGroup>
           </FieldSet>
@@ -322,5 +255,6 @@ const codeFields: Record<string, (typeof FIELDS)[number]> = {
   SOURCE_REPOSITORY_NAME_TAKEN: "name",
   SOURCE_REPOSITORY_URL_TAKEN: "url",
   SOURCE_REPOSITORY_URL_INVALID: "url",
-  SOURCE_REPOSITORY_TOKEN_REQUIRED: "token",
+  CREDENTIAL_NOT_FOUND: "credentialId",
+  CREDENTIAL_KIND_NOT_SUPPORTED: "credentialId",
 }

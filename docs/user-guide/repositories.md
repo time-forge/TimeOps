@@ -8,19 +8,22 @@ applications will deploy Helm charts and YAML straight from it (coming next). Ti
 1. Open **Delivery → Repositories** and click **Connect repository**.
 2. **Name**: lowercase letters, digits and `-` (e.g. `platform-charts`). It cannot be changed later.
 3. **URL**: the HTTPS clone URL, e.g. `https://github.com/my-org/charts.git`. Do not put a username or token in the URL.
-4. **Authentication**:
-   - **None** for a public repository.
-   - **Token** for a private one (see below). Leave **Username** empty unless your server needs a specific one.
+4. **Credential**:
+   - **None (public repository)** for a public repository.
+   - A **token** or **username & password** [credential](credentials.md) for a private one. Click **New** next to the
+     picker to create it in place: kind **Token**, paste the token (see below), and leave **Username** empty unless
+     your Git server needs a specific one.
 5. Click **Test connection**. TimeOps asks the server for the default branch and shows the commit it points to, or
    why it failed.
 6. Click **Connect**.
 
-The token is stored encrypted and never shown again. When you edit the repository, leave the token empty to keep it.
+The token lives in the credential, stored encrypted and never shown again. Several repositories can share one
+credential; to rotate the token, edit the credential on the **Credentials** page.
 
 ## Which token to create
 
-A read-only token is enough. Tokens expire: when one does, **Test** shows *Authentication failed*; edit the repository
-and paste a new one.
+A read-only token is enough. Tokens expire: when one does, **Test** shows *Authentication failed*; edit the credential
+(**Infrastructure → Credentials**) and paste a new one.
 
 | Host | Token | Permission | Username (empty = this default) |
 |---|---|---|---|
@@ -47,5 +50,5 @@ The list shows the last test of each repository; click the plug icon to test aga
 
 ## Deleting
 
-Deleting a repository removes it and its token from TimeOps and clears TimeOps's local copy. The repository on the
-Git server is not touched.
+Deleting a repository removes it from TimeOps and clears TimeOps's local copy. Its credential stays on the
+Credentials page (delete it there when nothing uses it). The repository on the Git server is not touched.

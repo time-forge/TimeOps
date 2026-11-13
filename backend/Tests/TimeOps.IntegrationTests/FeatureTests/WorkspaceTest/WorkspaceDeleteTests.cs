@@ -3,9 +3,11 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TimeOps.Contracts.Apps;
+using TimeOps.Contracts.Servers;
 using TimeOps.Domains.Entities;
 using TimeOps.IntegrationTests.FeatureTests.AppTest;
 using TimeOps.IntegrationTests.FeatureTests.ClusterTest;
+using TimeOps.IntegrationTests.FeatureTests.CredentialTest;
 using TimeOps.IntegrationTests.FeatureTests.ServerTest;
 using TimeOps.IntegrationTests.Infrastructure;
 using TimeOps.IntegrationTests.Infrastructure.Fakes;
@@ -40,10 +42,14 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         var imported = await ClusterRequests.ImportAsync(ws);
         await AppTests.CreateAsync(ws, Chart(fromServer.Id, "on-server"));
         await AppTests.CreateAsync(ws, Chart(imported.Id, "on-import"));
+        // A library credential picked by a second server and by a Git repository (FKs from both tables).
+        var shared = await CredentialRequests.CreateAsync(ws, CredentialRequests.UsernamePasswordRequest("shared-login"));
+        await ServerRequests.CreateAsync(ws, ServerRequests.Create(ServerRequests.NewHost(), auth: new SavedCredentialServerAuth(shared.Id)));
+        var gitToken = await CredentialRequests.CreateAsync(ws, CredentialRequests.TokenRequest("git-token"));
         var repository = await ApiAssert.Success<TimeOps.Contracts.SourceRepositories.SourceRepositoryResponse>(await ws.Client.PostAsJsonAsync(
             ws.Url(TimeOps.Api.Endpoints.SourceRepositoryEndpoints.Group),
-            new TimeOps.Contracts.SourceRepositories.CreateSourceRepositoryRequest("charts", "https://github.com/org/charts", null,
-                TimeOps.Contracts.SourceRepositories.SourceAuthType.Token, null, "token-value"), TestJson.Options, Ct));
+            new TimeOps.Contracts.SourceRepositories.CreateSourceRepositoryRequest("charts", "https://github.com/org/charts", null, gitToken.Id),
+            TestJson.Options, Ct));
         await AppTests.CreateAsync(ws, new CreateAppRequest(fromServer.Id, "from-git", "apps", AppSourceType.Git, null, null, null, null, null,
             false, false, null, Git: new AppGitSourceRequest(repository.Id, "apps/web", "main", null)));
 

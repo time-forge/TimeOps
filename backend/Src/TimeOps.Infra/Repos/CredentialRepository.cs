@@ -14,6 +14,12 @@ public sealed class CredentialRepository(AppDbContext db) : Repository<Credentia
     public Task<Credential?> FindWorkspaceKeyAsync(Guid workspaceId, CancellationToken ct) =>
         Set.FirstOrDefaultAsync(c => c.WorkspaceId == workspaceId && c.Source == CredentialSource.Generated, ct);
 
+    public async Task<IReadOnlyList<Credential>> ListLibraryAsync(Guid workspaceId, CancellationToken ct) =>
+        await Set.AsNoTracking()
+            .Where(c => c.WorkspaceId == workspaceId && (c.Name != null || c.Source == CredentialSource.Generated))
+            .OrderBy(c => c.Source == CredentialSource.Generated ? 0 : 1).ThenBy(c => c.Name).ThenBy(c => c.Id)
+            .ToListAsync(ct);
+
     public Task<bool> NameExistsAsync(Guid workspaceId, string name, CancellationToken ct) =>
         Set.AnyAsync(c => c.WorkspaceId == workspaceId && c.Name == name, ct);
 }

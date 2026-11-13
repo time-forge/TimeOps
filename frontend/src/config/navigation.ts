@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Layers,
   ListChecks,
+  LockKeyhole,
   Network,
   Repeat,
   Server,
@@ -31,6 +32,7 @@ export type GlobalRoute =
   | "/clusters"
   | "/applications"
   | "/secrets"
+  | "/credentials"
   | "/repositories"
   | "/runs"
   | "/settings"
@@ -46,6 +48,7 @@ export const globalNav: { label?: string; items: GlobalNavItem[] }[] = [
       { title: "Clusters", to: "/clusters", icon: Boxes },
       { title: "Applications", to: "/applications", icon: LayoutGrid },
       { title: "Secrets", to: "/secrets", icon: KeyRound },
+      { title: "Credentials", to: "/credentials", icon: LockKeyhole },
     ],
   },
   { label: "Delivery", items: [{ title: "Repositories", to: "/repositories", icon: GitBranch }] },

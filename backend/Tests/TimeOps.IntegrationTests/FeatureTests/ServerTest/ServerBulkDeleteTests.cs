@@ -37,10 +37,10 @@ public sealed class ServerBulkDeleteTests(ServerApiFactory api) : IClassFixture<
     }
 
     [Fact]
-    public async Task DeleteMany_CredentialSharedOnlyByDeletedServers_IsDeleted()
+    public async Task DeleteMany_PrivateCredentialSharedOnlyByDeletedServers_IsDeleted()
     {
         var ws = await TestWorkspace.CreateAsync(api);
-        var first = await CreateAsync(ws, Create(NewHost(), credentialName: "shared-by-both"));
+        var first = await CreateAsync(ws, Create(NewHost()));
         var second = await CreateAsync(ws, Create(NewHost()));
         await using (var scope = api.Services.CreateAsyncScope())
         {

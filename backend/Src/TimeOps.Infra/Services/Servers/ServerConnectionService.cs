@@ -2,7 +2,9 @@ using System.Globalization;
 using FluentResults;
 using FluentValidation;
 using TimeOps.Application.Common;
+using TimeOps.Application.Features.Credentials;
 using TimeOps.Application.Features.Servers;
+using TimeOps.Application.Services;
 using TimeOps.Contracts.Servers;
 using TimeOps.Domains.Repositories;
 using TimeOps.Provisioning.Ssh;
@@ -15,6 +17,7 @@ public sealed class ServerConnectionService(
     ICredentialRepository credentials,
     IWorkspaceKeyService workspaceKeys,
     ServerSsh ssh,
+    IAuditService audit,
     TimeProvider time,
     IValidator<TestConnectionRequest> validator) : IServerConnectionService
 {
@@ -22,6 +25,7 @@ public sealed class ServerConnectionService(
         "The server presented a different host key than the trusted one. Only trust it if you know why it changed.";
     private const string StoredCredentialKeyChangedMessage =
         "The server presented a different host key than the trusted one, so the saved credential was not sent. Enter the credential again to review and trust the new key.";
+    private const string HostPortFormat = "{0}:{1}";
     private const string UnsupportedOsMessage = "TimeOps manages Linux servers; this machine reports '{0}'.";
 
     public async Task<Result<TestConnectionResponse>> TestAsync(Guid workspaceId, TestConnectionRequest request, CancellationToken ct)
@@ -42,6 +46,17 @@ public sealed class ServerConnectionService(
             if (!sameMachine) return ServerErrors.CredentialNeeded;
             auth = ssh.Decrypt((await credentials.FindAsync(workspaceId, existing!.CredentialId, ct))!);
             expectedFingerprint = existing.HostKeyFingerprint;
+        }
+        else if (request.Auth is SavedCredentialServerAuth pick)
+        {
+            var credential = await credentials.FindAsync(workspaceId, pick.CredentialId, ct);
+            if (credential is null || (credential.IsPrivate && !credential.IsWorkspaceKey)) return CredentialErrors.NotFound(pick.CredentialId);
+            if (!CredentialConsumers.Allows(CredentialConsumers.ServerKinds, credential))
+                return CredentialConsumers.NotSupported(credential, CredentialConsumers.Server, CredentialConsumers.ServerKinds);
+            auth = ssh.Decrypt(credential);
+            // The host is the caller's: the trace says where this library credential was offered.
+            await audit.RecordAsync(CredentialAudit.Used(credential, CredentialAudit.Purposes.ServerTest,
+                string.Format(CultureInfo.InvariantCulture, HostPortFormat, host, request.Port)), ct);
         }
         else if (request.Auth is WorkspaceKeyServerAuth)
         {

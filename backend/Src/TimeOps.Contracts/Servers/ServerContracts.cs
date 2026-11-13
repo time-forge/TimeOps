@@ -30,12 +30,16 @@ public enum ConnectionFailure
     UnsupportedOs,
 }
 
-/// <summary>How to log in; the JSON field <c>method</c> picks the shape (<c>password</c> | <c>ssh_key</c>).</summary>
+/// <summary>How to log in; the JSON field <c>method</c> picks the shape (<c>password</c> | <c>ssh_key</c> | <c>workspace_key</c> | <c>credential</c>).</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "method")]
 [JsonDerivedType(typeof(PasswordServerAuth), "password")]
 [JsonDerivedType(typeof(SshKeyServerAuth), "ssh_key")]
 [JsonDerivedType(typeof(WorkspaceKeyServerAuth), "workspace_key")]
+[JsonDerivedType(typeof(SavedCredentialServerAuth), "credential")]
 public abstract record ServerAuth;
+
+/// <summary>Use a credential of the workspace library (kind ssh_key or username_password).</summary>
+public sealed record SavedCredentialServerAuth(Guid CredentialId) : ServerAuth;
 
 /// <summary>Use the workspace's generated key (its public key must be in the server's authorized_keys).</summary>
 public sealed record WorkspaceKeyServerAuth : ServerAuth;

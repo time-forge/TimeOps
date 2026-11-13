@@ -86,6 +86,8 @@ Rules:
   (`ListQueuedRunIdsAsync`, `InterruptExpiredRunsAsync`, `TryClaimRunAsync`, `RenewRunLeaseAsync`,
   `FindRunForExecutionAsync`, `IsRunActiveAsync`: the source cache's owner check), and the secret-apply sequencer's `IWorkspaceSecretRepository.ListPendingApplyClusterIdsAsync` /
   `FindNextPendingApplyItemAsync` (all workspaces; each item carries its workspace id, used for every later call).
+  The startup credential move's `ISourceRepositoryRepository.ListWithLegacyTokenAsync` (all workspaces, startup only;
+  each repository's own workspace id scopes the credential it gets).
   `IRunRepository.TryAddAsync` saves itself to turn the one-active-run index violation
   into a result.
 - **Services use named methods only.** They never call `Query()` / `QueryNoTracking()` or compose LINQ on an
@@ -236,7 +238,9 @@ public readonly record struct SecretScope(Guid WorkspaceId, string Purpose); // 
 - Actions people should be able to trace (changes, deletes, secret reveals) call
   `IAuditService.RecordAsync(new AuditEntry(...), ct)` (`TimeOps.Application/Services`) **after** their own save. It
   saves the event itself and logs, never throws, a failure. Reads that expose secret values are recorded **before**
-  the values are returned. Plain reads, lists and polling are not audited.
+  the values are returned. Plain reads, lists and polling are not audited. Sending a library credential's secret to
+  a host or URL the user names (a test) is recorded **before** it is sent (`credential.use`, `CredentialAudit.Used`:
+  purpose + destination). Entries shared by several services are built in one place (`CredentialAudit`, `ServerAudit`).
 - `action` is a constant of `AuditActions` (Domains, next to `AuditEvent`); add new ones there, never a literal.
   `target_key` is stable across recreation (`Kind/namespace/name`, or the entity id).
 - `Details` names things (keys, replicas, ids), **never values or secrets**.

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { isAxiosError } from "axios"
-import { AlertTriangle, CheckCircle2, Key, Lock, Server, Upload } from "lucide-react"
+import { AlertTriangle, CheckCircle2, Key, Library, Lock, Server, Upload } from "lucide-react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
@@ -9,6 +9,7 @@ import { z } from "zod"
 import type { ApiErrorResponse } from "@/@types/common"
 import type { ServerAuth, ServerDetail, TestConnectionResponse } from "@/@types/models"
 import { PasswordInput } from "@/components/auth/password-input"
+import { CredentialSelect } from "@/components/credentials/credential-select"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -20,6 +21,7 @@ import { authMethodLabel } from "@/components/servers/auth-method"
 import { WorkspaceKeyPanel } from "@/components/servers/workspace-key-panel"
 import { Textarea } from "@/components/ui/textarea"
 import { useCreateServer, useTestConnection, useUpdateServer } from "@/hooks/api/use-server"
+import { SERVER_CREDENTIAL_KINDS } from "@/lib/credential"
 import { applyApiErrors } from "@/lib/form-errors"
 
 /** docs/api/servers.md: codes the dialog maps onto fields or reacts to. */
@@ -55,7 +57,8 @@ const serverFormSchema = z
       .min(1, "Username is required")
       .max(100, "Username must be 100 characters or less"),
     keepCurrentCredential: z.boolean(),
-    authMethod: z.enum(["workspace_key", "password", "ssh_key"]),
+    authMethod: z.enum(["workspace_key", "password", "ssh_key", "credential"]),
+    credentialId: z.string().nullable(),
     password: z.string(),
     privateKey: z.string(),
     passphrase: z.string(),
@@ -70,6 +73,12 @@ const serverFormSchema = z
         code: "custom",
         path: ["password"],
         message: "Password is required when using password authentication",
+      })
+    if (data.authMethod === "credential" && !data.credentialId)
+      ctx.addIssue({
+        code: "custom",
+        path: ["credentialId"],
+        message: "Choose a saved credential",
       })
     if (data.authMethod === "ssh_key" && !data.privateKey.trim())
       ctx.addIssue({
@@ -90,6 +99,7 @@ const FIELDS = [
   "privateKey",
   "passphrase",
   "credentialName",
+  "credentialId",
 ] as const
 
 /** Api field paths → form fields. */
@@ -97,6 +107,7 @@ const FIELD_MAP = {
   "auth.password": "password",
   "auth.privateKey": "privateKey",
   "auth.passphrase": "passphrase",
+  "auth.credentialId": "credentialId",
 } as const
 
 const emptyValues = (server?: ServerDetail | null): ServerFormValues => ({
@@ -105,8 +116,13 @@ const emptyValues = (server?: ServerDetail | null): ServerFormValues => ({
   port: server?.port ?? DEFAULT_PORT,
   username: server?.username ?? DEFAULT_USERNAME,
   keepCurrentCredential: Boolean(server),
-  // New servers default to the workspace key: nothing to type, no secret handed to TimeOps.
-  authMethod: server?.authMethod ?? "workspace_key",
+  // New servers default to the workspace key: nothing to type, no secret handed to TimeOps. A server using a
+  // library credential (named) opens on "Saved" with it selected.
+  authMethod:
+    server?.credential.name && server.authMethod !== "workspace_key"
+      ? "credential"
+      : (server?.authMethod ?? "workspace_key"),
+  credentialId: server?.credential.name ? server.credential.id : null,
   password: "",
   privateKey: "",
   passphrase: "",
@@ -186,6 +202,7 @@ function ServerDialogBody({
     username: values.username?.trim(),
     keep: values.keepCurrentCredential,
     method: values.authMethod,
+    credentialId: values.credentialId,
     password: values.password,
     privateKey: values.privateKey,
     passphrase: values.passphrase,
@@ -196,6 +213,8 @@ function ServerDialogBody({
   const buildAuth = (v: ServerFormValues): ServerAuth | null => {
     if (isEdit && v.keepCurrentCredential) return null
     if (v.authMethod === "workspace_key") return { method: "workspace_key" }
+    if (v.authMethod === "credential")
+      return { method: "credential", credentialId: v.credentialId! }
     return v.authMethod === "password"
       ? { method: "password", password: v.password }
       : { method: "ssh_key", privateKey: v.privateKey, passphrase: v.passphrase || null }
@@ -207,12 +226,21 @@ function ServerDialogBody({
       codeFields: {
         [ERROR_CODES.nameTaken]: "name",
         [ERROR_CODES.credentialNameTaken]: "credentialName",
+        CREDENTIAL_NOT_FOUND: "credentialId",
+        CREDENTIAL_KIND_NOT_SUPPORTED: "credentialId",
       },
     })
 
   const runTest = async () => {
     setGlobalError(null)
-    const valid = await form.trigger(["host", "port", "username", "password", "privateKey"])
+    const valid = await form.trigger([
+      "host",
+      "port",
+      "username",
+      "password",
+      "privateKey",
+      "credentialId",
+    ])
     if (!valid) return
     const v = form.getValues()
     const tested = snapshot
@@ -313,7 +341,7 @@ function ServerDialogBody({
           ...common,
           auth: buildAuth(v)!,
           credentialName:
-            v.authMethod !== "workspace_key" && v.saveReusableCredential
+            (v.authMethod === "password" || v.authMethod === "ssh_key") && v.saveReusableCredential
               ? v.credentialName.trim() || common.name
               : null,
         },
@@ -439,6 +467,9 @@ function ServerDialogBody({
                   </div>
                   <p className="text-[11px]">
                     Method: {server ? authMethodLabel[server.credential.authMethod] : ""}
+                    {server?.credential.name && (
+                      <span className="block truncate">Credential: {server.credential.name}</span>
+                    )}
                     {server?.credential.keyFingerprint && (
                       <span className="block truncate">
                         Fingerprint: {server.credential.keyFingerprint}
@@ -466,6 +497,10 @@ function ServerDialogBody({
                             <Key />
                             SSH key
                           </TabsTrigger>
+                          <TabsTrigger value="credential">
+                            <Library />
+                            Saved
+                          </TabsTrigger>
                         </TabsList>
                       </Tabs>
                     )}
@@ -473,6 +508,29 @@ function ServerDialogBody({
 
                   {values.authMethod === "workspace_key" ? (
                     <WorkspaceKeyPanel workspaceId={workspaceId} />
+                  ) : values.authMethod === "credential" ? (
+                    <Field data-invalid={Boolean(errors.credentialId)}>
+                      <FieldLabel htmlFor="server-credential">Saved credential</FieldLabel>
+                      <Controller
+                        control={form.control}
+                        name="credentialId"
+                        render={({ field }) => (
+                          <CredentialSelect
+                            id="server-credential"
+                            workspaceId={workspaceId}
+                            kinds={SERVER_CREDENTIAL_KINDS}
+                            value={field.value}
+                            onChange={field.onChange}
+                            invalid={Boolean(errors.credentialId)}
+                          />
+                        )}
+                      />
+                      <p className="text-[11px] text-muted-foreground">
+                        An SSH key or password from the Credentials page. The server logs in as the
+                        SSH username above.
+                      </p>
+                      <FieldError errors={[errors.credentialId]} />
+                    </Field>
                   ) : values.authMethod === "password" ? (
                     <Field data-invalid={Boolean(errors.password)}>
                       <FieldLabel htmlFor="server-password">Password</FieldLabel>
@@ -535,31 +593,32 @@ function ServerDialogBody({
                     </>
                   )}
 
-                  {!isEdit && values.authMethod !== "workspace_key" && (
-                    <div className="space-y-2 pt-1">
-                      <Controller
-                        control={form.control}
-                        name="saveReusableCredential"
-                        render={({ field }) => (
-                          <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
-                            <Checkbox checked={field.value} onCheckedChange={field.onChange} />
-                            Save as reusable credential
-                          </label>
+                  {!isEdit &&
+                    (values.authMethod === "password" || values.authMethod === "ssh_key") && (
+                      <div className="space-y-2 pt-1">
+                        <Controller
+                          control={form.control}
+                          name="saveReusableCredential"
+                          render={({ field }) => (
+                            <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
+                              <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                              Save as reusable credential
+                            </label>
+                          )}
+                        />
+                        {values.saveReusableCredential && (
+                          <Field data-invalid={Boolean(errors.credentialName)}>
+                            <Input
+                              aria-label="Credential name"
+                              placeholder="Credential name (e.g. dev-cluster-key)"
+                              aria-invalid={Boolean(errors.credentialName)}
+                              {...form.register("credentialName")}
+                            />
+                            <FieldError errors={[errors.credentialName]} />
+                          </Field>
                         )}
-                      />
-                      {values.saveReusableCredential && (
-                        <Field data-invalid={Boolean(errors.credentialName)}>
-                          <Input
-                            aria-label="Credential name"
-                            placeholder="Credential name (e.g. dev-cluster-key)"
-                            aria-invalid={Boolean(errors.credentialName)}
-                            {...form.register("credentialName")}
-                          />
-                          <FieldError errors={[errors.credentialName]} />
-                        </Field>
-                      )}
-                    </div>
-                  )}
+                      </div>
+                    )}
                 </div>
               )}
             </div>

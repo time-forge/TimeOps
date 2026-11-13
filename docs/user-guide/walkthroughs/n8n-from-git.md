@@ -46,10 +46,10 @@ machine account is more durable.
    | Name | `my-gitops` (cannot be changed later) |
    | URL | `https://github.com/your-account/my-gitops.git` |
    | Description | `n8n, nocodb, keycloak charts` |
-   | Authentication | **Token (HTTPS)** |
-   | Username | leave empty (GitHub's default `x-access-token` is used) |
-   | Token | the `github_pat_…` token |
+   | Credential | click **New** → Name `github-gitops`, Kind **Token**, Username empty (GitHub's default `x-access-token` is used), Token = the `github_pat_…` token → **Create** |
 
+   The new credential is selected in the picker. It is also listed under **Infrastructure → Credentials**, where you
+   rotate the token later.
 3. Do not click **Connect** yet: test first.
 
 ## 3. Test the connection
@@ -61,8 +61,8 @@ Click **Test connection** in the dialog. TimeOps asks GitHub for the default bra
 - **Repository not found** → check the URL; a token that cannot see the repository also gets this.
 - **Unreachable** → the TimeOps server cannot reach github.com (proxy, firewall, DNS).
 
-Later, use the plug icon on the row to test again (for example after renewing the token: **Edit** → paste the new
-token → **Save**; leaving the token empty keeps the stored one).
+Later, use the plug icon on the row to test again (for example after renewing the token: **Infrastructure →
+Credentials** → edit `github-gitops` → paste the new token → **Save**; leaving the token empty keeps the stored one).
 
 ## 4. The chart and the database
 
