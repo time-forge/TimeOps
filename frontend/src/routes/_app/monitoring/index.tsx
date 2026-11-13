@@ -5,7 +5,7 @@ import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react"
 import type { MonitoringCluster, MonitoringIssue, MonitoringServer } from "@/@types/models"
 import { EnvironmentBadge } from "@/components/environments/environment-badge"
 import { Sparkline } from "@/components/servers/sparkline"
-import { UsageBar } from "@/components/servers/usage-bar"
+import { UsageTrack } from "@/components/servers/usage-bar"
 import { IconButton } from "@/components/shared/icon-button"
 import { Icon } from "@/components/shared/icons"
 import { PageHeader } from "@/components/shared/page-header"
@@ -86,95 +86,96 @@ function MonitoringPage() {
         <>
           <IssuesCard issues={data.issues} />
 
-          <section className="space-y-3">
-            <h2 className="text-sm font-semibold">Servers</h2>
-            {data.servers.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No servers.</p>
-            ) : (
+          {/* Each section only when the workspace uses it (some run only servers, others only imported clusters). */}
+          {data.servers.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-sm font-semibold">Servers</h2>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {data.servers.map((server) => (
                   <ServerCard key={server.id} server={server} />
                 ))}
               </div>
-            )}
-          </section>
+            </section>
+          )}
 
-          <section className="space-y-3">
-            <h2 className="text-sm font-semibold">Clusters</h2>
-            {data.clusters.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No clusters.</p>
-            ) : (
+          {data.clusters.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-sm font-semibold">Clusters</h2>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {data.clusters.map((cluster) => (
                   <ClusterCard key={cluster.id} cluster={cluster} />
                 ))}
               </div>
-            )}
-          </section>
+            </section>
+          )}
 
-          <section className="space-y-3">
-            <h2 className="text-sm font-semibold">Applications</h2>
-            <Card className="py-0">
-              <Table className="text-xs">
-                <TableHeader>
-                  <TableRow className="bg-muted/50 text-[11px] hover:bg-muted/50">
-                    <TableHead className="px-4">Application</TableHead>
-                    <TableHead className="px-4">Health</TableHead>
-                    <TableHead className="px-4">Pods</TableHead>
-                    <TableHead className="px-4">Restarts</TableHead>
-                    <TableHead className="px-4">CPU</TableHead>
-                    <TableHead className="px-4">Memory</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {applications.length === 0 ? (
-                    <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
-                        No applications.
-                      </TableCell>
+          {data.applications.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-sm font-semibold">Applications</h2>
+              <Card className="py-0">
+                <Table className="text-xs">
+                  <TableHeader>
+                    <TableRow className="bg-muted/50 text-[11px] hover:bg-muted/50">
+                      <TableHead className="px-4">Application</TableHead>
+                      <TableHead className="px-4">Health</TableHead>
+                      <TableHead className="px-4">Pods</TableHead>
+                      <TableHead className="px-4">Restarts</TableHead>
+                      <TableHead className="px-4">CPU</TableHead>
+                      <TableHead className="px-4">Memory</TableHead>
                     </TableRow>
-                  ) : (
-                    applications.map((app) => (
-                      <TableRow key={app.id}>
-                        <TableCell className="px-4 py-2.5">
-                          <Link
-                            to="/applications/$appId"
-                            params={{ appId: app.id }}
-                            className="font-semibold hover:underline"
-                          >
-                            {app.name}
-                          </Link>
-                          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                            <span>
-                              {app.clusterName ?? "—"} / {app.namespace}
-                            </span>
-                            {app.environment && <EnvironmentBadge environment={app.environment} />}
-                          </div>
-                        </TableCell>
-                        <TableCell className="px-4">
-                          <ToneBadge tone={HEALTH_TONE[app.health]}>
-                            {HEALTH_LABEL[app.health]}
-                          </ToneBadge>
-                        </TableCell>
-                        <TableCell className="px-4 font-mono">
-                          {app.podsTotal > 0 ? `${app.podsReady}/${app.podsTotal}` : "—"}
-                        </TableCell>
-                        <TableCell className="px-4 font-mono">{app.restarts || "—"}</TableCell>
-                        <TableCell className="px-4 font-mono">
-                          {app.cpuUsageMillicores != null
-                            ? formatCores(app.cpuUsageMillicores)
-                            : "—"}
-                        </TableCell>
-                        <TableCell className="px-4 font-mono">
-                          {app.memoryUsageBytes != null ? formatBytes(app.memoryUsageBytes) : "—"}
+                  </TableHeader>
+                  <TableBody>
+                    {applications.length === 0 ? (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
+                          No applications.
                         </TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </Card>
-          </section>
+                    ) : (
+                      applications.map((app) => (
+                        <TableRow key={app.id}>
+                          <TableCell className="px-4 py-2.5">
+                            <Link
+                              to="/applications/$appId"
+                              params={{ appId: app.id }}
+                              className="font-semibold hover:underline"
+                            >
+                              {app.name}
+                            </Link>
+                            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                              <span>
+                                {app.clusterName ?? "—"} / {app.namespace}
+                              </span>
+                              {app.environment && (
+                                <EnvironmentBadge environment={app.environment} />
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="px-4">
+                            <ToneBadge tone={HEALTH_TONE[app.health]}>
+                              {HEALTH_LABEL[app.health]}
+                            </ToneBadge>
+                          </TableCell>
+                          <TableCell className="px-4 font-mono">
+                            {app.podsTotal > 0 ? `${app.podsReady}/${app.podsTotal}` : "—"}
+                          </TableCell>
+                          <TableCell className="px-4 font-mono">{app.restarts || "—"}</TableCell>
+                          <TableCell className="px-4 font-mono">
+                            {app.cpuUsageMillicores != null
+                              ? formatCores(app.cpuUsageMillicores)
+                              : "—"}
+                          </TableCell>
+                          <TableCell className="px-4 font-mono">
+                            {app.memoryUsageBytes != null ? formatBytes(app.memoryUsageBytes) : "—"}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </Card>
+            </section>
+          )}
         </>
       )}
     </div>
@@ -302,7 +303,7 @@ function Usage({ label, value }: { label: string; value: number | null | undefin
         <span className="text-muted-foreground">{label}</span>
         <span className="font-mono">{value != null ? `${value.toFixed(0)}%` : "—"}</span>
       </div>
-      {value != null && <UsageBar value={value} />}
+      {value != null && <UsageTrack value={value} />}
     </div>
   )
 }
