@@ -90,10 +90,8 @@ SOURCE & BUILD                               Services · Ingresses
   Builds (soon) · Registries (soon)          ConfigMaps · Secrets · PVCs
 NETWORKING                                 TOOLS & DIAGNOSTICS
   Domains (soon) · Certificates (soon)       Port forwards
-DATA PROTECTION                            PROVISIONING      (clusters TimeOps created)
-  Backups (soon) · Schedules (soon)          Nodes & versions · Apply
-OBSERVE
-  Runs
+OBSERVE                                    PROVISIONING      (clusters TimeOps created)
+  Runs                                       Nodes & versions · Apply
   Audit log · Monitoring · Alerts (soon)
 SECURITY
   Secrets · Credentials

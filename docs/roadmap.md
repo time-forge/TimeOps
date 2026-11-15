@@ -41,7 +41,7 @@ shown as **Soon**. The **workspace is the project**: no project level above it. 
 | | **Builds** (CI) | soon | §2: Dockerfile → BuildKit → image, on push (webhooks) |
 | | **Registries** | soon | §3; a `registry` credential kind in the library |
 | Networking | Domains, Certificates | soon | Domain → application ingress; TLS via cert-manager / ACME |
-| Data protection | **Backups**, Schedules | soon | PostgreSQL (CloudNativePG backups to S3), volumes (Velero / restic), k3s etcd snapshots; schedules + retention; restore |
+| ~~Data protection~~ | ~~Backups, Schedules~~ | **dropped** (2026-11-15) | Not built into TimeOps: see "Backups (decided 2026-11-15)" below |
 | Observe | Runs | built | `.claude/rules/jobs.md` |
 | | Audit log | built (range, category, cluster, search; cursor paging) | `docs/api/audit.md`; actor and object-history filters later |
 | | Monitoring | built (step 1: live overview, `docs/api/monitoring.md`) | See "Monitoring plan" below |
@@ -64,7 +64,20 @@ shown as **Soon**. The **workspace is the project**: no project level above it. 
 - Not chosen: TimeOps storing cluster / pod metrics itself (option C): the tables would grow fast and redo what
   Prometheus does better.
 
-Cross-cutting, not a menu entry: **notifications** (used by runs, builds, backups, alerts), **API tokens** (CLI and CI),
+#### Backups (decided 2026-11-15)
+
+- **TimeOps does not back up application data itself.** Volume and database backups are a deep field (consistency,
+  storage-specific snapshots, multi-node, verification) that dedicated tools already do well, and TimeOps' strength is
+  provisioning and deployment. Like Argo CD, TimeOps keeps the **configuration** (its own database: applications,
+  secrets, key ring; back it up as a file) and leaves **data** to:
+  - **Velero** (file-system backup with kopia, or volume snapshots) for PVCs;
+  - the database operator's own backups (**CloudNativePG** `Backup` / `ScheduledBackup` to S3);
+  - the storage layer (Longhorn backups, cloud volume snapshots).
+- Later: user-guide walkthroughs for Velero and CNPG backups, and Velero in the **Catalog** (one-click install).
+- A first in-house version (restic Jobs, S3 destinations, schedules, restore points; spec
+  `docs/superpowers/specs/2026-11-15-backups-design.md`) is kept on the unmerged branch `feat/backups-part1` for reference.
+
+Cross-cutting, not a menu entry: **notifications** (used by runs, builds, alerts), **API tokens** (CLI and CI),
 **server maintenance** (OS updates, k3s upgrades, SSH key rotation; provisioning profiles).
 
 ---
@@ -795,7 +808,8 @@ GitHub App and webhooks (rest of 7), builds and registries (8–10), the Docker 
 
 1. ~~**Environments** (level 1)~~ built 2026-11-13 (`docs/superpowers/specs/2026-11-13-environments-design.md`).
 2. ~~**Audit log page**~~ built 2026-11-13 (`docs/api/audit.md`).
-3. **Backups**: CloudNativePG first (the PostgreSQL walkthrough already runs it), then volumes and etcd.
+3. ~~**Backups**~~ dropped 2026-11-15 (see "Backups (decided 2026-11-15)"): walkthroughs for Velero / CNPG backups
+   instead, Velero in the Catalog later.
 4. **Registries + Builds (CI)**: `registry` credentials, then §2–3 with webhooks.
 5. **Promotion** (environments level 2): promote a version from one environment to the next.
 6. **Notifications**, then **Monitoring / Alerts**; **Domains / Certificates**; **Catalog**; **Users & roles**.

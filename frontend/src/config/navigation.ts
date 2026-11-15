@@ -6,7 +6,6 @@ import {
   Boxes,
   CalendarClock,
   Container,
-  DatabaseBackup,
   FileCode,
   FolderTree,
   GitBranch,
@@ -91,13 +90,6 @@ export const globalNav: { label?: string; items: GlobalNavItem[] }[] = [
     items: [
       { title: "Domains", icon: Globe, soon: "Point domains at applications" },
       { title: "Certificates", icon: ShieldCheck, soon: "TLS certificates issued and renewed" },
-    ],
-  },
-  {
-    label: "Data protection",
-    items: [
-      { title: "Backups", icon: DatabaseBackup, soon: "Back up databases, volumes and clusters" },
-      { title: "Schedules", icon: CalendarClock, soon: "Backup schedules and retention" },
     ],
   },
   {
