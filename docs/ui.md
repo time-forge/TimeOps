@@ -20,13 +20,18 @@ bottom dock (Terminal/Logs/Port forwards tabs) was removed: see "No bottom dock"
   domains, integrations, runs). _Cluster_ holds that cluster's Kubernetes resources, Lens-style.
 - **TimeOps concepts are global, raw Kubernetes resources live in a cluster.** An app can deploy to several
   clusters. Workloads deployed by TimeOps carry the label `timeops.io/app` and link back to their app.
-- **Theme** (KubeLens reference, `~/Downloads/k8s`): tokens in `src/index.css`, components use tokens only.
-  - Colours: violet accent (`--primary` violet-600, `--info` violet-400 dark / violet-600 light), status emerald
-    (`--success`), amber (`--warning`), rose (`--destructive`), slate text; charts violet, indigo, emerald, amber, rose.
-  - Dark (default): background `#08090e`; light: slate-50 `#f8fafc`. Both have an ambient glow on `body` (violet top
-    right, indigo bottom left).
-  - Glass: cards (`[data-slot=card]`, `[data-slot=data-list-card]`) and the header are translucent with
-    `backdrop-filter: blur(16px)`; popovers and dialogs stay opaque for readability.
+- **Theme** (ObjectStore's admin UI, `../time-cloud-projects/ObjectStore`, since 2026-11-18; layout and components still
+  from the KubeLens reference): tokens in `src/index.css`, components use tokens only.
+  - Colours: violet accent `#6c5ce7` (`--primary`, `--primary-hover`, `--primary-soft` for tinted tiles,
+    `--primary-text` for violet text), status green / amber / red with `-soft` fills (`--success-soft`, ...),
+    neutral blue-grey text (`--foreground`, `--subtle-foreground`, `--muted-foreground`); charts violet, rose, sky,
+    amber, slate (`--palette-*` carries the same five).
+  - Surfaces: `--page` (behind the shell), `--background` (shell, sidebar, header), `--main` (centre column),
+    `--surface` / `--surface-hover` (cards, toolbars, lists), `--raised` (a row or panel on a surface), `--field`
+    (inputs, segmented controls), `--nav-active` (selected menu item). `tint` / `tint-strong` mix a `--tint-color`
+    into the shell colour.
+  - Light: white shell on lavender `#f3f2fa`; dark (default): deep navy `#13161f` on `#0b0d14`. No ambient glow, no
+    glass: surfaces are opaque.
   - Fonts: Plus Jakarta Sans (text), JetBrains Mono (mono), bundled with `@fontsource` (no CDN: the desktop app works
     offline).
   - Switching: header Sun/Moon menu (Light · Dark · System) and "Toggle theme" in ⌘K. The choice is stored in
