@@ -27,3 +27,5 @@ YAML, with your values.
 
 - [PostgreSQL with CloudNativePG](walkthroughs/postgres-cnpg.md): operator from its Helm repository → database as Plain YAML → connect (TimeOps shell, port forward, DBeaver notes)
 - [n8n from a private GitHub repository](walkthroughs/n8n-from-git.md): GitHub token → connect → test → prepare the chart (deploy from Git: next release)
+- [ObjectStore (S3 storage) from Git](walkthroughs/objectstore.md): root secret → value file → application → plan, apply → sign in, S3 with the AWS CLI
+- [ObjectStore backup and restore](walkthroughs/objectstore-backup.md): backups claim → back up while it runs (to the claim or streamed) → restore side by side or in place
