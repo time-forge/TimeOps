@@ -493,6 +493,11 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("commit_subject");
 
+                    b.Property<string>("ConfiguredRevision")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("configured_revision");
+
                     b.Property<int>("CountConflict")
                         .HasColumnType("integer")
                         .HasColumnName("count_conflict");

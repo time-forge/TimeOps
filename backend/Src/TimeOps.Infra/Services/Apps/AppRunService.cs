@@ -54,9 +54,10 @@ public sealed class AppRunService(
             return EnvironmentErrors.ConfirmationRequired(environment.Name);
 
         var snapshot = app.Snapshot();
+        AppRun? from = null;
         if (request.FromRunId is { } fromRunId)
         {
-            var from = await apps.FindRunAsync(workspaceId, fromRunId, ct);
+            from = await apps.FindRunAsync(workspaceId, fromRunId, ct);
             if (from is null) return AppRunErrors.NotFound(fromRunId);
             if (from.AppId != app.Id) return AppRunErrors.OtherApplication(fromRunId);
             snapshot = from.Snapshot();
@@ -67,7 +68,9 @@ public sealed class AppRunService(
         var nodes = cluster.Nodes.Select(n => n.ServerId).ToList();
         if (await provisioningRuns.HasActiveRunOnServersAsync(workspaceId, nodes, ct)) return AppErrors.ServerBusy;
 
-        var run = new AppRun(app, mode, snapshot, triggeredBy, Now);
+        var fromIsCurrentApply = from is not null
+                                 && (await apps.FindLastSuccessfulApplyAsync(workspaceId, app.Id, ct))?.Id == from.Id;
+        var run = new AppRun(app, mode, snapshot, triggeredBy, Now, AppRun.ConfiguredRevisionFor(app, from, fromIsCurrentApply));
         if (!await apps.TryAddRunAsync(run, ct))
         {
             var winner = await apps.FindActiveRunOnClusterAsync(workspaceId, cluster.Id, ct);

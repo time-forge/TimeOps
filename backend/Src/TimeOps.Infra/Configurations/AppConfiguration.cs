@@ -109,6 +109,7 @@ public sealed class AppRunConfiguration : IEntityTypeConfiguration<AppRun>
         builder.Property(r => r.ObjectsJson).HasMaxLength(AppRun.ObjectsJsonMaxLength);
         builder.Property(r => r.SourcePath).HasMaxLength(App.SourcePathMaxLength);
         builder.Property(r => r.SourceRevision).HasMaxLength(App.SourceRevisionMaxLength);
+        builder.Property(r => r.ConfiguredRevision).HasMaxLength(App.SourceRevisionMaxLength);
         builder.Property(r => r.ValueFilesJson).HasMaxLength(App.ValueFilesJsonMaxLength).HasDefaultValue(App.EmptyList);
         builder.Property(r => r.CommitSha).HasMaxLength(AppRun.CommitShaMaxLength);
         builder.Property(r => r.CommitRef).HasMaxLength(AppRun.CommitRefMaxLength);

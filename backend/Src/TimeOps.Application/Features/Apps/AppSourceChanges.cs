@@ -24,10 +24,21 @@ public static class AppSourceChanges
                // Git: the configured source, not the branch's tip (a new commit shows up only when a run fetches it).
                || app.SourceRepositoryId != lastApply.SourceRepositoryId
                || app.SourcePath != lastApply.SourcePath
-               || app.SourceRevision != lastApply.SourceRevision
+               || app.SourceRevision != AppliedRevision(app, lastApply)
                || !app.ValueFiles().SequenceEqual(lastApply.ValueFiles(), StringComparer.Ordinal)
                || app.ManagedSecretName != lastApply.ManagedSecretName
                || !app.ManagedSecretKeys().SequenceEqual(lastApply.ManagedSecretKeys(), StringComparer.Ordinal)
                || !app.SecretGroupIds().SequenceEqual(lastApply.SecretGroupIds());
     }
+
+    /// <summary>
+    /// The revision the last apply was configured with. Runs from before <see cref="AppRun.ConfiguredRevision"/> only
+    /// kept the commit they pinned (an apply from a plan, or a rollback); that cannot be told apart from the
+    /// configuration any more, so it counts as unchanged rather than marking every such application out of sync.
+    /// </summary>
+    private static string? AppliedRevision(App app, AppRun lastApply) =>
+        lastApply.ConfiguredRevision
+        ?? (lastApply.CommitSha is not null && lastApply.SourceRevision == lastApply.CommitSha
+            ? app.SourceRevision
+            : lastApply.SourceRevision);
 }

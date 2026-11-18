@@ -45,7 +45,8 @@ public sealed class AppRun : AggregateRoot
     /// <summary>Per-object results (key, action, changed paths); trimmed by the service to fit.</summary>
     public const int ObjectsJsonMaxLength = 256000;
 
-    public AppRun(App app, AppRunMode mode, AppSnapshot snapshot, string triggeredBy, DateTime now)
+    /// <param name="configuredRevision">Git: the revision the user's configuration asked for (<see cref="ConfiguredRevisionFor"/>).</param>
+    public AppRun(App app, AppRunMode mode, AppSnapshot snapshot, string triggeredBy, DateTime now, string? configuredRevision = null)
         : base(createdBy: triggeredBy, createdAt: now)
     {
         WorkspaceId = app.WorkspaceId;
@@ -66,6 +67,7 @@ public sealed class AppRun : AggregateRoot
         SourceRepositoryId = snapshot.SourceRepositoryId;
         SourcePath = Bounded(snapshot.SourcePath, App.SourcePathMaxLength, nameof(snapshot.SourcePath));
         SourceRevision = Bounded(snapshot.SourceRevision, App.SourceRevisionMaxLength, nameof(snapshot.SourceRevision));
+        ConfiguredRevision = Bounded(configuredRevision, App.SourceRevisionMaxLength, nameof(configuredRevision));
         ValueFilesJson = Bounded(snapshot.ValueFilesJson, App.ValueFilesJsonMaxLength, nameof(snapshot.ValueFilesJson))!;
         ArgumentException.ThrowIfNullOrWhiteSpace(triggeredBy);
         TriggeredBy = Bounded(triggeredBy, TriggeredByMaxLength, nameof(triggeredBy))!;
@@ -168,6 +170,13 @@ public sealed class AppRun : AggregateRoot
 
     public string? SourcePath { get; private set; }
     public string? SourceRevision { get; private set; }
+
+    /// <summary>
+    /// Git: the revision the configuration asked for when this run's source was chosen (the application's revision, e.g.
+    /// <c>HEAD</c> or <c>main</c>), while <see cref="SourceRevision"/> may be a pinned commit. "Source changed" compares
+    /// the application's revision with this one. Null for other sources and for runs from before the column existed.
+    /// </summary>
+    public string? ConfiguredRevision { get; private set; }
     public string ValueFilesJson { get; private set; } = App.EmptyList;
 
     /// <summary>Git source: the commit this run fetched (null until Fetch source ran).</summary>
@@ -195,6 +204,24 @@ public sealed class AppRun : AggregateRoot
         SecretGroupIdsJson, SourceRepositoryId, SourcePath, CommitSha ?? SourceRevision, ValueFilesJson);
 
     public IReadOnlyList<Guid> SecretGroupIds() => App.ReadSecretGroupIds(SecretGroupIdsJson, WorkspaceId);
+
+    /// <summary>
+    /// The configured revision of a run started from <paramref name="app"/>'s configuration or from the run
+    /// <paramref name="from"/>. A run started from a plan, or from the application's current (last successful) apply
+    /// (run again, a secret's "save and apply"), keeps that run's configured revision: it pins the commit only to deploy
+    /// exactly what was planned or deployed, the configuration did not change. From an older run (a rollback) the pinned
+    /// commit is what was asked for, so the application shows as changed until its own source is applied again.
+    /// </summary>
+    /// <param name="fromIsCurrentApply"><paramref name="from"/> is the application's last successful apply.</param>
+    public static string? ConfiguredRevisionFor(App app, AppRun? from, bool fromIsCurrentApply)
+    {
+        if (from is null) return app.SourceType == AppSourceType.Git ? app.SourceRevision : null;
+        if (from.SourceType != AppSourceType.Git) return null;
+        if (from.Mode != AppRunMode.Plan && !fromIsCurrentApply) return from.CommitSha ?? from.SourceRevision;
+        // Runs from before the column kept only a pinned commit: their configured revision is the application's.
+        return from.ConfiguredRevision
+               ?? (from.CommitSha is not null && from.SourceRevision == from.CommitSha ? app.SourceRevision : from.SourceRevision);
+    }
 
     public IReadOnlyList<string> ManagedSecretKeys() => App.ReadNames(ManagedSecretKeysJson);
 

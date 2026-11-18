@@ -135,6 +135,79 @@ public sealed class GitAppRunTests(ClusterApiFactory api) : IClassFixture<Cluste
         Assert.Equal(newer, latest.Run.CommitSha);
     }
 
+    private static async Task<AppResponse> AppAsync(TestWorkspace ws, Guid appId) =>
+        await ApiAssert.Success<AppResponse>(await ws.Client.GetAsync(ws.Url($"{AppEndpoints.Group}/{appId}"), Ct));
+
+    /// <summary>Plan, then apply what the plan showed (the UI's flow): the apply pins the planned commit.</summary>
+    private static async Task<AppRunDetailResponse> PlanAndApplyAsync(TestWorkspace ws, Guid appId)
+    {
+        var plan = await AppRunTests.RunAsync(ws, appId, AppRunMode.Plan);
+        var apply = await AppRunTests.RunAsync(ws, appId, AppRunMode.Apply, plan.Run.Id);
+        Assert.Equal(RunStatus.Succeeded, apply.Run.Status);
+        return apply;
+    }
+
+    [Theory]
+    [InlineData("main")]
+    [InlineData(null)]
+    public async Task ApplyFromPlan_BranchOrDefaultRevision_SourceUnchanged(string? revision)
+    {
+        var s = await SeedAsync();
+        var app = await AppTests.CreateAsync(s.Ws, GitApp(s.ClusterId, s.RepositoryId, "apps/web", revision));
+
+        var apply = await PlanAndApplyAsync(s.Ws, app.Id);
+
+        Assert.Equal(s.Sha, apply.Run.SourceRevision); // pinned to the planned commit
+        Assert.False((await AppAsync(s.Ws, app.Id)).SourceChanged);
+    }
+
+    [Fact]
+    public async Task RunAgain_CurrentApply_SourceUnchanged()
+    {
+        var s = await SeedAsync();
+        var app = await AppTests.CreateAsync(s.Ws, GitApp(s.ClusterId, s.RepositoryId, "apps/web"));
+        var apply = await PlanAndApplyAsync(s.Ws, app.Id);
+
+        // What a secret's "save and apply" does: run the last successful apply again.
+        var again = await AppRunTests.RunAsync(s.Ws, app.Id, AppRunMode.Apply, apply.Run.Id);
+
+        Assert.Equal(RunStatus.Succeeded, again.Run.Status);
+        Assert.False((await AppAsync(s.Ws, app.Id)).SourceChanged);
+    }
+
+    [Fact]
+    public async Task Rollback_ToAnOlderApply_SourceChangedUntilTheSourceIsAppliedAgain()
+    {
+        var s = await SeedAsync();
+        var app = await AppTests.CreateAsync(s.Ws, GitApp(s.ClusterId, s.RepositoryId, "apps/web"));
+        var older = await PlanAndApplyAsync(s.Ws, app.Id);
+        var newer = s.Repo.Commit(new Dictionary<string, string> { ["apps/web/values-prod.yaml"] = "replicaCount: 5" }, "Scale up");
+        Assert.Equal(newer, (await PlanAndApplyAsync(s.Ws, app.Id)).Run.CommitSha);
+
+        var rollback = await AppRunTests.RunAsync(s.Ws, app.Id, AppRunMode.Apply, older.Run.Id);
+
+        Assert.Equal(s.Sha, rollback.Run.CommitSha);
+        Assert.True((await AppAsync(s.Ws, app.Id)).SourceChanged);
+
+        Assert.Equal(RunStatus.Succeeded, (await AppRunTests.RunAsync(s.Ws, app.Id, AppRunMode.Apply)).Run.Status);
+        Assert.False((await AppAsync(s.Ws, app.Id)).SourceChanged);
+    }
+
+    [Fact]
+    public async Task EditRevision_AfterApply_SourceChanged()
+    {
+        var s = await SeedAsync();
+        var app = await AppTests.CreateAsync(s.Ws, GitApp(s.ClusterId, s.RepositoryId, "apps/web"));
+        await PlanAndApplyAsync(s.Ws, app.Id);
+        var update = new UpdateAppRequest(AppSourceType.Git, null, null, null, "image: { tag: \"1\" }", null, false, false, null,
+            Git: new AppGitSourceRequest(s.RepositoryId, "apps/web", "release", null));
+
+        await ApiAssert.Success<AppResponse>(await s.Ws.Client.PutAsJsonAsync(s.Ws.Url($"{AppEndpoints.Group}/{app.Id}"), update,
+            TestJson.Options, Ct));
+
+        Assert.True((await AppAsync(s.Ws, app.Id)).SourceChanged);
+    }
+
     [Fact]
     public async Task Plan_MissingPath_FailsWithClearMessage()
     {

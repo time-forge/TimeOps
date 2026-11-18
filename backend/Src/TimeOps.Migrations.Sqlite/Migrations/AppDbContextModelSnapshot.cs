@@ -482,6 +482,11 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("commit_subject");
 
+                    b.Property<string>("ConfiguredRevision")
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("configured_revision");
+
                     b.Property<int>("CountConflict")
                         .HasColumnType("INTEGER")
                         .HasColumnName("count_conflict");

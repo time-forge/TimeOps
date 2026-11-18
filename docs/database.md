@@ -607,7 +607,13 @@ Secret; names only), audit columns.
 
 Git runs also snapshot `source_repository_id`, `source_path`, `source_revision`, `value_files_json` (as on
 `applications`; a run started from another run pins `source_revision` to that run's commit) and record what Fetch
-source checked out: `commit_sha` (64), `commit_ref` (255), `commit_subject` (200).
+source checked out: `commit_sha` (64), `commit_ref` (255), `commit_subject` (200). `configured_revision` (255,
+nullable) is the revision the configuration asked for: the application's own (`HEAD`, a branch, a tag) for a run
+started from the application, an apply from a plan, a run again of the current apply and a secret's "save and apply";
+the pinned commit for a rollback to an older run. "Source changed" compares the application's `source_revision` with
+the last successful apply's `configured_revision` (`AppSourceChanges`), so a pinned commit alone never marks a Git
+application out of sync. Null for other sources and for runs from before the column (then a pinned commit counts as
+the application's revision).
 
 ### `secret_groups`
 
