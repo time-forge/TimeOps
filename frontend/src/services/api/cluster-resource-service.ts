@@ -5,10 +5,12 @@ import type {
   ReplaceResourceRequest,
   ResourceDetail,
   CatalogKind,
+  ConfigMapData,
   ResourceKind,
   ResourceList,
   ResourceYaml,
   SecretData,
+  UpdateConfigMapDataRequest,
   UpdateSecretDataRequest,
 } from "@/@types/models"
 import { api } from "@/lib/api"
@@ -36,7 +38,7 @@ export const clusterResourceService = {
         params: nsParams(namespace),
       })
       .then((res) => unwrapApiResponse(res.data)),
-  /** Properties and events (Secrets: key names and sizes, never values). */
+  /** Properties and events (Secrets: key names and sizes, never values; ConfigMaps: their values). */
   getDetail: (
     workspaceId: string,
     clusterId: string,
@@ -67,6 +69,21 @@ export const clusterResourceService = {
     api
       .patch<ApiResponse<SecretData>>(
         `${objectUrl(workspaceId, clusterId, "secrets", name)}/data`,
+        request,
+        { params: nsParams(namespace) }
+      )
+      .then((res) => unwrapApiResponse(res.data)),
+  /** Sets / removes ConfigMap keys, conditional on the version the sheet loaded (409 when it changed). */
+  updateConfigMap: (
+    workspaceId: string,
+    clusterId: string,
+    name: string,
+    namespace: string,
+    request: UpdateConfigMapDataRequest
+  ) =>
+    api
+      .patch<ApiResponse<ConfigMapData>>(
+        `${objectUrl(workspaceId, clusterId, "configmaps", name)}/data`,
         request,
         { params: nsParams(namespace) }
       )

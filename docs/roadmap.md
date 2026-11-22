@@ -425,7 +425,7 @@ generated-secret preservation). Clusters can also be **imported from a kubeconfi
 `docs/superpowers/specs/2026-11-10-kubeconfig-import-design.md`). **Cluster resources** are built (2026-11-11,
 `docs/superpowers/specs/2026-11-11-cluster-resources-design.md`): Lens-style pages for nodes, namespaces, events,
 workloads, network, config and storage; YAML edit, delete (single and bulk, uid-checked), scale, restart,
-pod logs; Secret detail with audited reveal and edit; pod shell (exec, fixed bottom panel, audited); polling. With it, server clusters
+pod logs; Secret detail with audited reveal and edit; ConfigMap detail with per-key edit (2026-11-22); pod shell (exec, fixed bottom panel, audited); polling. With it, server clusters
 switched to a **direct connection** (k3s kubeconfig read over SSH once, stored encrypted; the SSH tunnel is kept for
 later). Application delivery gaps compared with Argo CD, and their order: `docs/application-delivery.md`.
 Next: watch (realtime), port-forward, CRDs, permissions per role, an SSH tunnel for clusters whose

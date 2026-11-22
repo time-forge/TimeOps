@@ -115,6 +115,23 @@ public sealed class ResourceTests
     }
 
     [Fact]
+    public void ConfigMapData_ReadsTextAndBinary_PatchDropsKeysFromTheirMap()
+    {
+        var map = (JsonObject)JsonNode.Parse("""{"data":{"b":"two\nlines","a":"x"},"binaryData":{"logo":"//79"}}""")!;
+
+        var values = ConfigMapData.Read(map);
+
+        Assert.Equal([new ConfigMapValue("a", "x", 1), new ConfigMapValue("b", "two\nlines", 9), new ConfigMapValue("logo", null, 3)], values);
+        Assert.True(values[2].Binary);
+        var patch = ConfigMapData.Patch(map, "7", new Dictionary<string, string> { ["a"] = "y", ["NEW"] = "n" }, ["b", "logo"]);
+        Assert.Equal("""{"metadata":{"resourceVersion":"7"},"data":{"a":"y","NEW":"n","b":null},"binaryData":{"logo":null}}""",
+            patch.ToJsonString());
+        Assert.Equal("""{"metadata":{"resourceVersion":"7"},"data":{"logo":"text now"},"binaryData":{"logo":null}}""",
+            ConfigMapData.Patch(map, "7", new Dictionary<string, string> { ["logo"] = "text now" }, []).ToJsonString());
+        Assert.Throws<ArgumentException>(() => ConfigMapData.Patch(map, "7", new Dictionary<string, string> { ["bad key"] = "v" }, []));
+    }
+
+    [Fact]
     public void Sanitize_ConfigMap_KeepsData_DropsLastApplied()
     {
         var map = Obj("""

@@ -61,3 +61,10 @@ public interface IClusterSecretService
     Task<Result<SecretDataResponse>> UpdateAsync(Guid workspaceId, Guid clusterId, string ns, string name, UpdateSecretDataRequest request,
         CancellationToken ct);
 }
+
+/// <summary>A ConfigMap's values changed per key from the detail sheet (audited update naming keys only).</summary>
+public interface IClusterConfigMapService
+{
+    Task<Result<ConfigMapDataResponse>> UpdateAsync(Guid workspaceId, Guid clusterId, string ns, string name,
+        UpdateConfigMapDataRequest request, CancellationToken ct);
+}

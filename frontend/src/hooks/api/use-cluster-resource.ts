@@ -6,6 +6,7 @@ import type {
   PodSummary,
   CatalogKind,
   ResourceKind,
+  UpdateConfigMapDataRequest,
   UpdateSecretDataRequest,
 } from "@/@types/models"
 import { getErrorCode, getErrorMessage } from "@/lib/api-response"
@@ -389,6 +390,31 @@ export const useUpdateSecretData = (
         queryClient.invalidateQueries({ queryKey: ["UseGetResourceList"] }),
       ])
     },
+    meta: options?.meta,
+  })
+}
+
+export const useUpdateConfigMapData = (
+  workspaceId: string | undefined,
+  clusterId: string,
+  options?: ActionOptions
+) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      name,
+      namespace,
+      request,
+    }: {
+      name: string
+      namespace: string
+      request: UpdateConfigMapDataRequest
+    }) => clusterResourceService.updateConfigMap(workspaceId!, clusterId, name, namespace, request),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["UseGetResourceDetail"] }),
+        queryClient.invalidateQueries({ queryKey: ["UseGetResourceList"] }),
+      ]),
     meta: options?.meta,
   })
 }

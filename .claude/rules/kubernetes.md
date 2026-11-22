@@ -92,7 +92,9 @@ Spec: `docs/superpowers/specs/2026-11-11-cluster-resources-design.md`; API: `doc
   details (key names and sizes only, Helm release Secrets included). Secret values leave only through
   `ClusterSecretService` (`SecretData`: decoded, merge patch with `resourceVersion`) and the Secret's YAML (base64
   `data`, `revealSecretData`); every such read is audited **before** returning (`secret.reveal`), every change after it
-  (`secret.update`, key names only), responses `Cache-Control: no-store`. Node, Namespace, Event and ReplicaSet are
+  (`secret.update`, key names only), responses `Cache-Control: no-store`. ConfigMap values are not secret: the detail returns
+  them, `ClusterConfigMapService` (`ConfigMapData`: `data` + `binaryData`, merge patch with `resourceVersion`) changes
+  them per key, audited as `resource.update` with key names only. Node, Namespace, Event and ReplicaSet are
   read-only (`CLUSTER_RESOURCE_READ_ONLY`; ReplicaSet has no list page, it opens from an application's tree). A replace puts back the live object's last-applied annotation.
 - Pod logs are passed through only: never logged or stored, capped (`tailLines` ≤ 5000, `limitBytes` 1 MiB).
 - Pod shell (`Exec/`): the command is the constant `PodShell.Command`, never built from input; pod, container and

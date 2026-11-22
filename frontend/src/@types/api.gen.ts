@@ -564,6 +564,22 @@ export interface paths {
         patch: operations["UpdateClusterSecretData"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/configmaps/{name}/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["UpdateClusterConfigMapData"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/clusters/{clusterId}/resources/{kind}/{name}/yaml": {
         parameters: {
             query?: never;
@@ -1250,6 +1266,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["ClusterResponse"];
         };
+        ApiResponseOfConfigMapDataResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ConfigMapDataResponse"];
+        };
         ApiResponseOfCredentialResponse: {
             success: boolean;
             traceId: string;
@@ -1781,12 +1802,26 @@ export interface components {
         ClusterSource: "server" | "kubeconfig";
         /** @enum {unknown} */
         ClusterStatus: "unknown" | "ready" | "unreachable";
+        ConfigMapDataResponse: {
+            resourceVersion: string;
+            values: components["schemas"]["ConfigMapValueResponse"][];
+        };
+        ConfigMapDetail: {
+            values: components["schemas"]["ConfigMapValueResponse"][];
+        };
         ConfigMapSummary: {
             meta: components["schemas"]["ResourceMeta"];
             data: {
                 [key: string]: string;
             };
             binaryKeys: string[];
+        };
+        ConfigMapValueResponse: {
+            name: string;
+            value: null | string;
+            /** Format: int32 */
+            bytes: number;
+            binary: boolean;
         };
         /** @enum {unknown} */
         ConnectionFailure: "unreachable" | "timeout" | "auth_failed" | "host_key_changed" | "unsupported_os" | null;
@@ -2331,6 +2366,7 @@ export interface components {
             appName: null | string;
             events: components["schemas"]["EventSummary"][];
             secret: null | components["schemas"]["SecretDetail"];
+            configMap: null | components["schemas"]["ConfigMapDetail"];
         };
         ResourceListResponseOfConfigMapSummary: {
             items: components["schemas"]["ConfigMapSummary"][];
@@ -2819,6 +2855,13 @@ export interface components {
             git?: null | components["schemas"]["AppGitSourceRequest"];
             /** Format: uuid */
             environmentId?: null | string;
+        };
+        UpdateConfigMapDataRequest: {
+            resourceVersion: string;
+            set: null | {
+                [key: string]: string;
+            };
+            remove: null | string[];
         };
         UpdateCredentialRequest: {
             description: null | string;
@@ -4674,6 +4717,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseOfSecretDataResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateClusterConfigMapData: {
+        parameters: {
+            query?: {
+                namespace?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                clusterId: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateConfigMapDataRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfConfigMapDataResponse"];
                 };
             };
             /** @description Bad Request */

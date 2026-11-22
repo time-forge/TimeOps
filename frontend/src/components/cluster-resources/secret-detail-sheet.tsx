@@ -1,15 +1,21 @@
 import { useMemo, useState } from "react"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router"
 import { toast } from "sonner"
 
 import type { ResourceDetail, SecretValue } from "@/@types/models"
 import { ManagedWarning } from "@/components/cluster-resources/managed-warning"
+import {
+  DATA_KEY_PATTERN,
+  DetailEvents,
+  DetailProperties,
+  DetailRow,
+  DetailSection,
+} from "@/components/cluster-resources/resource-detail-parts"
 import { DeleteResourceDialog } from "@/components/cluster-resources/resource-dialogs"
 import { YamlDialog } from "@/components/cluster-resources/yaml-dialog"
 import { IconButton } from "@/components/shared/icon-button"
 import { Icon } from "@/components/shared/icons"
 import { QueryState } from "@/components/shared/query-state"
-import { ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
@@ -22,14 +28,11 @@ import {
 } from "@/hooks/api/use-cluster-resource"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorCode, getErrorMessage } from "@/lib/api-response"
-import { formatAge } from "@/lib/cluster-resource"
 import { formatBytes } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 const CONFLICT = "CLUSTER_RESOURCE_CONFLICT"
 const MASK = "••••••••••••••••"
-/** Same rule as the Api (`SecretData.IsValidKey`). */
-const KEY_PATTERN = /^[-._a-zA-Z0-9]{1,253}$/
 
 export type SecretTarget = { name: string; namespace: string }
 
@@ -117,8 +120,13 @@ function SecretDetailBody({
           </div>
         ) : detail.data ? (
           <>
-            <Properties detail={detail.data} clusterId={clusterId} />
-            <Events detail={detail.data} />
+            <DetailProperties
+              detail={detail.data}
+              clusterId={clusterId}
+              listRoute="/clusters/$clusterId/secrets"
+              extra={<DetailRow label="Type">{detail.data.secret?.type ?? "—"}</DetailRow>}
+            />
+            <DetailEvents detail={detail.data} />
             {/* Keyed by version: a refreshed detail restarts the form from the cluster's state. */}
             <DataSection
               key={detail.data.resourceVersion}
@@ -147,114 +155,6 @@ function SecretDetailBody({
         onDeleted={onClose}
       />
     </>
-  )
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="border-b px-4 py-4">
-      <h3 className="mb-3 text-base font-semibold">{title}</h3>
-      {children}
-    </section>
-  )
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[9rem_1fr] gap-3 border-b border-border/50 py-2 text-sm last:border-b-0">
-      <span className="text-muted-foreground">{label}</span>
-      <div className="min-w-0">{children}</div>
-    </div>
-  )
-}
-
-function Chips({ values }: { values: Record<string, string> }) {
-  const entries = Object.entries(values)
-  if (entries.length === 0) return <span className="text-muted-foreground">—</span>
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {entries.map(([key, value]) => (
-        <ToneBadge key={key} tone="muted" className="max-w-full text-foreground">
-          <span className="truncate" title={`${key}=${value}`}>
-            {key}={value}
-          </span>
-        </ToneBadge>
-      ))}
-    </div>
-  )
-}
-
-function Properties({ detail, clusterId }: { detail: ResourceDetail; clusterId: string }) {
-  const navigate = useNavigate()
-  const created = detail.meta.createdAt
-  return (
-    <Section title="Properties">
-      <Row label="Created">
-        {created ? `${formatAge(created)} ago (${new Date(created).toLocaleString()})` : "—"}
-      </Row>
-      <Row label="Name">{detail.meta.name}</Row>
-      <Row label="Namespace">
-        <button
-          type="button"
-          className="text-primary underline-offset-2 hover:underline"
-          onClick={() =>
-            void navigate({
-              to: "/clusters/$clusterId/secrets",
-              params: { clusterId },
-              search: { ns: detail.meta.namespace ?? undefined },
-            })
-          }
-        >
-          {detail.meta.namespace}
-        </button>
-      </Row>
-      <Row label="Labels">
-        <Chips values={detail.labels} />
-      </Row>
-      <Row label="Annotations">
-        <Chips values={detail.annotations} />
-      </Row>
-      <Row label="Type">{detail.secret?.type ?? "—"}</Row>
-      {detail.meta.appId && (
-        <Row label="Application">
-          <Link
-            to="/applications/$appId"
-            params={{ appId: detail.meta.appId }}
-            className="text-primary hover:underline"
-          >
-            {detail.appName ?? detail.meta.appId}
-          </Link>
-        </Row>
-      )}
-    </Section>
-  )
-}
-
-function Events({ detail }: { detail: ResourceDetail }) {
-  return (
-    <Section title="Events">
-      {detail.events.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No events found</p>
-      ) : (
-        <ul className="space-y-2">
-          {detail.events.map((e) => (
-            <li key={e.meta.uid || e.meta.name} className="rounded-lg border p-2 text-xs">
-              <div className="flex items-center gap-2">
-                <ToneBadge tone={e.type === "Warning" ? "warning" : "muted"}>
-                  {e.type ?? "—"}
-                </ToneBadge>
-                <span className="font-mono font-semibold">{e.reason}</span>
-                <span className="ml-auto font-mono text-muted-foreground">
-                  {e.count > 1 && `×${e.count} · `}
-                  {formatAge(e.lastSeenAt)}
-                </span>
-              </div>
-              <p className="mt-1 text-muted-foreground">{e.message}</p>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Section>
   )
 }
 
@@ -291,7 +191,7 @@ function DataSection({
   const addedKeys = added.map((a) => a.key.trim())
   const addedInvalid = added.some(
     (a, i) =>
-      !KEY_PATTERN.test(a.key.trim()) ||
+      !DATA_KEY_PATTERN.test(a.key.trim()) ||
       keys.some((k) => k.name === a.key.trim() && !removed.has(k.name)) ||
       addedKeys.indexOf(a.key.trim()) !== i
   )
@@ -338,7 +238,7 @@ function DataSection({
   }
 
   return (
-    <Section title="Data">
+    <DetailSection title="Data">
       {detail.meta.appId && storeKeys.size === 0 && (
         <div className="mb-3">
           <ManagedWarning appId={detail.meta.appId} appName={detail.appName} />
@@ -527,6 +427,6 @@ function DataSection({
           </Button>
         )}
       </div>
-    </Section>
+    </DetailSection>
   )
 }

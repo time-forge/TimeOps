@@ -63,3 +63,25 @@ public sealed class UpdateSecretDataRequestValidator : AbstractValidator<UpdateS
             .WithMessage(SizeMessage);
     }
 }
+
+public sealed class UpdateConfigMapDataRequestValidator : AbstractValidator<UpdateConfigMapDataRequest>
+{
+    private const string KeyMessage = "Use letters, digits, '-', '_' and '.' only (at most 253).";
+    private const string NoChangeMessage = "Set or remove at least one key.";
+    private const string BothMessage = "A key cannot be set and removed at once.";
+    private const string SizeMessage = "The values are larger than a ConfigMap can hold (1 MiB).";
+
+    public UpdateConfigMapDataRequestValidator()
+    {
+        RuleFor(x => x.ResourceVersion).NotEmpty().MaximumLength(ClusterResourceLimits.ResourceVersionMaxLength);
+        RuleFor(x => x).Must(x => (x.Set?.Count ?? 0) + (x.Remove?.Count ?? 0) > 0).WithMessage(NoChangeMessage)
+            .OverridePropertyName(nameof(UpdateConfigMapDataRequest.Set));
+        RuleForEach(x => x.Set!.Keys).Must(ConfigMapData.IsValidKey).WithMessage(KeyMessage).When(x => x.Set is not null)
+            .OverridePropertyName(nameof(UpdateConfigMapDataRequest.Set));
+        RuleForEach(x => x.Remove).Must(ConfigMapData.IsValidKey).WithMessage(KeyMessage).When(x => x.Remove is not null);
+        RuleFor(x => x).Must(x => x.Set is null || x.Remove is null || !x.Remove.Any(x.Set.ContainsKey)).WithMessage(BothMessage)
+            .OverridePropertyName(nameof(UpdateConfigMapDataRequest.Remove));
+        RuleFor(x => x.Set).Must(set => set is null || set.Sum(p => System.Text.Encoding.UTF8.GetByteCount(p.Key) + System.Text.Encoding.UTF8.GetByteCount(p.Value)) <= ConfigMapData.MaxBytes)
+            .WithMessage(SizeMessage);
+    }
+}

@@ -87,9 +87,11 @@ public sealed class ClusterResourceService(
                     app is null || scope is null ? [] : SecretStoreKeys.Find(app, yaml, scope, name));
             }
 
+            var configMap = resource == ResourceKinds.ConfigMap ? new ConfigMapDetail(ClusterConfigMapValues.Of(body)) : null;
+
             return new ResourceDetailResponse(meta, (string?)metadata[ResourceSanitizer.ResourceVersionField] ?? "",
                 Strings(metadata[LabelsField]), Strings(metadata[Manifest.AnnotationsField]),
-                (string?)owner?[KindField], (string?)owner?[Manifest.NameField], app?.Name, events, secret);
+                (string?)owner?[KindField], (string?)owner?[Manifest.NameField], app?.Name, events, secret, configMap);
         }, ct);
     }
 

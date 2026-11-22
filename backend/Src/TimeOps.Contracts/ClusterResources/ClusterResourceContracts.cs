@@ -152,7 +152,8 @@ public sealed record SecretDetail(string? Type, IReadOnlyList<SecretKeySummary> 
 
 /// <summary>
 /// The detail sheet of one object (Lens "Properties" + "Events"). <see cref="Secret"/> is set for Secrets only and
-/// holds no values (they come from the audited data endpoint). <see cref="AppName"/> is set when the application exists.
+/// holds no values (they come from the audited data endpoint). <see cref="ConfigMap"/> is set for ConfigMaps only, with
+/// their values (not secret: the list shows them too). <see cref="AppName"/> is set when the application exists.
 /// </summary>
 public sealed record ResourceDetailResponse(
     ResourceMeta Meta,
@@ -163,7 +164,8 @@ public sealed record ResourceDetailResponse(
     string? OwnerName,
     string? AppName,
     IReadOnlyList<EventSummary> Events,
-    SecretDetail? Secret);
+    SecretDetail? Secret,
+    ConfigMapDetail? ConfigMap);
 
 /// <summary>One value, decoded. <see cref="Value"/> is null for a binary (non UTF-8) value, shown by size only.</summary>
 public sealed record SecretValueResponse(string Name, string? Value, int Bytes, bool Binary);
@@ -176,3 +178,18 @@ public sealed record SecretDataResponse(string ResourceVersion, IReadOnlyList<Se
 /// replaced); <see cref="Remove"/>: keys to delete.
 /// </summary>
 public sealed record UpdateSecretDataRequest(string ResourceVersion, IReadOnlyDictionary<string, string>? Set, IReadOnlyList<string>? Remove);
+
+/// <summary>One ConfigMap key. <see cref="Value"/> is null for a <c>binaryData</c> key, shown by size only.</summary>
+public sealed record ConfigMapValueResponse(string Name, string? Value, int Bytes, bool Binary);
+
+/// <summary>ConfigMap part of a detail: every key (<c>data</c> and <c>binaryData</c>), sorted by name.</summary>
+public sealed record ConfigMapDetail(IReadOnlyList<ConfigMapValueResponse> Values);
+
+/// <summary>A ConfigMap's values after a change, with the version to base the next change on.</summary>
+public sealed record ConfigMapDataResponse(string ResourceVersion, IReadOnlyList<ConfigMapValueResponse> Values);
+
+/// <summary>
+/// Changes values of a ConfigMap based on the version the sheet loaded. <see cref="Set"/>: key → new text value (added or
+/// replaced); <see cref="Remove"/>: keys to delete (text or binary).
+/// </summary>
+public sealed record UpdateConfigMapDataRequest(string ResourceVersion, IReadOnlyDictionary<string, string>? Set, IReadOnlyList<string>? Remove);

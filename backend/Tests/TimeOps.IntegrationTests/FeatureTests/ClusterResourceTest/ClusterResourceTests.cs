@@ -303,6 +303,59 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
     }
 
     [Fact]
+    public async Task ConfigMapDetail_ReturnsValues_UpdateChangesKeys_AuditsKeyNamesOnly()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        var path = $"/api/v1/namespaces/{ns}/configmaps/app";
+        api.Kube.Put(path, "apiVersion: v1\nkind: ConfigMap\nmetadata: { name: app, resourceVersion: \"5\" }\ndata: { LOG_LEVEL: info, OLD: x }\nbinaryData: { logo: //79 }");
+
+        var detail = await ApiAssert.Success<ResourceDetailResponse>(await ws.Client.GetAsync(Url(ws, clusterId, $"configmaps/app/detail?namespace={ns}"), Ct));
+
+        Assert.Null(detail.Secret);
+        Assert.Equal([new ConfigMapValueResponse("LOG_LEVEL", "info", 4, false), new ConfigMapValueResponse("OLD", "x", 1, false),
+            new ConfigMapValueResponse("logo", null, 3, true)], detail.ConfigMap!.Values);
+
+        var updated = await ApiAssert.Success<ConfigMapDataResponse>(await ws.Client.PatchAsJsonAsync(Url(ws, clusterId, $"configmaps/app/data?namespace={ns}"),
+            new UpdateConfigMapDataRequest("5", new Dictionary<string, string> { ["LOG_LEVEL"] = "debug", ["NEW"] = "n" }, ["OLD", "logo"]), TestJson.Options, Ct));
+
+        Assert.Equal("6", updated.ResourceVersion);
+        Assert.Equal([new ConfigMapValueResponse("LOG_LEVEL", "debug", 5, false), new ConfigMapValueResponse("NEW", "n", 1, false)], updated.Values);
+        Assert.False(api.Kube.Objects[path]["binaryData"]!.AsObject().ContainsKey("logo"));
+        Assert.Contains(api.Kube.Requests, r => r.Method == "PATCH" && r.PathAndQuery == $"{path}?fieldManager=timeops-ui");
+
+        var audit = Assert.Single(await AuditAsync(ws.Id, $"ConfigMap/{ns}/app"));
+        Assert.Equal(AuditActions.ResourceUpdate, audit.Action);
+        Assert.Contains("NEW", audit.Details, StringComparison.Ordinal);
+        Assert.DoesNotContain("debug", audit.Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ConfigMapData_Update_StaleVersion_IsConflict_InvalidRequest_IsBadRequest_Missing_IsNotFound()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        api.Kube.Put($"/api/v1/namespaces/{ns}/configmaps/app", "apiVersion: v1\nkind: ConfigMap\nmetadata: { name: app, resourceVersion: \"5\" }\ndata: { A: a }");
+        var url = Url(ws, clusterId, $"configmaps/app/data?namespace={ns}");
+
+        await ApiAssert.Error(await ws.Client.PatchAsJsonAsync(url,
+            new UpdateConfigMapDataRequest("4", new Dictionary<string, string> { ["A"] = "b" }, null), TestJson.Options, Ct),
+            HttpStatusCode.Conflict, ClusterResourceErrors.Codes.Conflict);
+        await ApiAssert.Error(await ws.Client.PatchAsJsonAsync(url,
+            new UpdateConfigMapDataRequest("5", new Dictionary<string, string> { ["bad key"] = "b" }, null), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+        await ApiAssert.Error(await ws.Client.PatchAsJsonAsync(url, new UpdateConfigMapDataRequest("5", null, null), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+        await ApiAssert.Error(await ws.Client.PatchAsJsonAsync(Url(ws, clusterId, $"configmaps/gone/data?namespace={ns}"),
+            new UpdateConfigMapDataRequest("5", new Dictionary<string, string> { ["A"] = "b" }, null), TestJson.Options, Ct),
+            HttpStatusCode.NotFound, ClusterResourceErrors.Codes.NotFound);
+        await ApiAssert.Error(await ws.Client.PatchAsJsonAsync(Url(ws, clusterId, "configmaps/app/data"),
+            new UpdateConfigMapDataRequest("5", new Dictionary<string, string> { ["A"] = "b" }, null), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, ClusterResourceErrors.Codes.NamespaceRequired);
+        Assert.Empty(await AuditAsync(ws.Id, $"ConfigMap/{ns}/app"));
+    }
+
+    [Fact]
     public async Task SecretDetail_ManagedSecretOfApp_ListsStoreKeys()
     {
         var (ws, clusterId) = await ClusterAsync();

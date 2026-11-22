@@ -26,6 +26,9 @@ export type ResourceDetail = Schemas["ResourceDetailResponse"]
 export type SecretData = Schemas["SecretDataResponse"]
 export type SecretValue = Schemas["SecretValueResponse"]
 export type UpdateSecretDataRequest = Schemas["UpdateSecretDataRequest"]
+export type ConfigMapData = Schemas["ConfigMapDataResponse"]
+export type ConfigMapValue = Schemas["ConfigMapValueResponse"]
+export type UpdateConfigMapDataRequest = Schemas["UpdateConfigMapDataRequest"]
 
 /** Summary type per catalog slug (the URL segment under /clusters/$clusterId and the Api's /resources/{kind}). */
 export type ResourceSummaries = {

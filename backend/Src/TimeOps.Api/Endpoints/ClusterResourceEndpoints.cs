@@ -18,6 +18,8 @@ public sealed class ClusterResourceEndpoints : IEndpoint
     public const string Detail = ByName + "/detail";
     /// <summary>A Secret's values (reveal / update); separate from the detail so permissions can guard it alone later.</summary>
     public const string SecretData = "/" + ResourceKinds.Secrets + "/{name}/data";
+    /// <summary>A ConfigMap's values changed per key (the detail sheet); values are read from the detail.</summary>
+    public const string ConfigMapData = "/" + ResourceKinds.ConfigMaps + "/{name}/data";
     private const string NoStore = "no-store";
     public const string Restart = ByName + "/restart";
     public const string Scale = ByName + "/scale";
@@ -45,6 +47,7 @@ public sealed class ClusterResourceEndpoints : IEndpoint
         public const string GetDetail = "GetClusterResourceDetail";
         public const string RevealSecret = "GetClusterSecretData";
         public const string UpdateSecret = "UpdateClusterSecretData";
+        public const string UpdateConfigMap = "UpdateClusterConfigMapData";
         public const string Replace = "ReplaceClusterResource";
         public const string Delete = "DeleteClusterResource";
         public const string Restart = "RestartClusterWorkload";
@@ -99,6 +102,16 @@ public sealed class ClusterResourceEndpoints : IEndpoint
                 })
             .WithName(Operations.UpdateSecret)
             .Produces<ApiResponse<SecretDataResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict)
+            .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
+
+        resources.MapPatch(ConfigMapData, async (Guid workspaceId, Guid clusterId, string name, [FromQuery(Name = NamespaceQuery)] string? ns,
+                    UpdateConfigMapDataRequest request, HttpContext http, IClusterConfigMapService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, clusterId, ns ?? string.Empty, name, request, ct)))
+            .WithName(Operations.UpdateConfigMap)
+            .Produces<ApiResponse<ConfigMapDataResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict)

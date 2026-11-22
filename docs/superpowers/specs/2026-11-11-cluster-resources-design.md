@@ -220,7 +220,7 @@ Ported from the KubeLens reference (`~/Downloads/k8s`), element for element, wit
 
 | Topic | Decision |
 |---|---|
-| Detail | A **Detail** row button (next to Edit YAML and Delete) opens a Lens-style sheet: Properties, Events, Data. Secrets first; other kinds after review |
+| Detail | A **Detail** row button (next to Edit YAML and Delete) opens a Lens-style sheet: Properties, Events, Data. Secrets first; ConfigMaps added 2026-11-22 (values shown, edited per key, `resource.update`); other kinds after review |
 | Values | Never in lists. Masked by default; the first eye click loads **all values of the Secret in one call**. Decoded text in the sheet; YAML edit keeps `data` in base64 like kubectl / Lens |
 | Edit | Values are edited in the sheet (Save) or as YAML (Edit). Everyone may read and change them for now; permissions are added later as endpoint policies |
 | Audit | One `audit_events` table for the whole platform, written by `IAuditService` from any feature. Sorted by date only (newest first) |
