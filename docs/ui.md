@@ -20,11 +20,11 @@ bottom dock (Terminal/Logs/Port forwards tabs) was removed: see "No bottom dock"
   domains, integrations, runs). _Cluster_ holds that cluster's Kubernetes resources, Lens-style.
 - **TimeOps concepts are global, raw Kubernetes resources live in a cluster.** An app can deploy to several
   clusters. Workloads deployed by TimeOps carry the label `timeops.io/app` and link back to their app.
-- **Theme** (ObjectStore's admin UI, `../time-cloud-projects/ObjectStore`, since 2026-11-18; layout and components still
-  from the KubeLens reference): tokens in `src/index.css`, components use tokens only.
-  - Colours: violet accent `#6c5ce7` (`--primary`, `--primary-hover`, `--primary-soft` for tinted tiles,
-    `--primary-text` for violet text), status green / amber / red with `-soft` fills (`--success-soft`, ...),
-    neutral blue-grey text (`--foreground`, `--subtle-foreground`, `--muted-foreground`); charts violet, rose, sky,
+- **Theme** (colours from the PodLens mockup since 2026-11-22, before that ObjectStore's admin UI; layout and components
+  still from the KubeLens reference, controls and radius shadcn): tokens in `src/index.css`, components use tokens only.
+  - Colours: indigo accent `#635bff` (dark: text `#8e84ff`) (`--primary`, `--primary-hover`, `--primary-soft` for tinted tiles,
+    `--primary-text` for accent text), status emerald / amber / rose with `-soft` fills, info blue (`--success-soft`, ...),
+    slate text (`--foreground`, `--subtle-foreground`, `--muted-foreground`); charts indigo, rose, blue,
     amber, slate (`--palette-*` carries the same five).
   - Surfaces: `--page` (behind the shell), `--background` (shell, sidebar, header), `--main` (centre column),
     `--surface` / `--surface-hover` (cards, toolbars, lists), `--raised` (a row or panel on a surface), `--field`

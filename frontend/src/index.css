@@ -68,8 +68,11 @@
 }
 
 /*
- * Colours from ObjectStore's admin UI (../time-cloud-projects/ObjectStore, docs/ui.md "Theme"): a lavender page, white
- * shell, tonal surfaces, violet accent; dark mode in deep navy. Components use these tokens only (no hard-coded colours).
+ * Colours from PodLens (a Kubernetes monitor mockup, since 2026-11-22): a cool grey page, white shell and cards,
+ * indigo accent #635bff (focus ring, accent text); buttons #6454fd, the middle of PodLens' #6d5dfb → #5b4bff
+ * gradient (shadcn buttons are flat); dark mode in near-black ink with indigo text (#8e84ff). Status colours follow
+ * Tailwind's emerald / amber / rose, info is blue. Radius and components stay shadcn (docs/ui.md "Principles").
+ * Components use these tokens only (no hard-coded colours).
  *
  *   page          behind the shell              background    shell, sidebar, header
  *   main          the centre column             surface       cards, toolbars, list containers
@@ -78,122 +81,122 @@
  */
 :root {
   color-scheme: light;
-  --page: #f3f2fa;
+  --page: #f6f7fb;
   --background: #ffffff;
-  --main: #fcfcfe;
-  --surface: #f7f8fc;
-  --surface-hover: #f0f2fa;
-  --raised: #ffffff;
-  --field: #f4f5fa;
-  --foreground: #181a24;
-  --subtle-foreground: #5c6478;
-  --muted-foreground: #8c92a4;
-  --card: #fbfbfd;
-  --card-foreground: #181a24;
+  --main: #f6f7fb;
+  --surface: #ffffff;
+  --surface-hover: #f1f3f9;
+  --raised: #fafbfd;
+  --field: #fafbfd;
+  --foreground: #111827;
+  --subtle-foreground: #475569;
+  --muted-foreground: #64748b;
+  --card: #ffffff;
+  --card-foreground: #111827;
   --popover: #ffffff;
-  --popover-foreground: #181a24;
-  --primary: #6c5ce7;
-  --primary-hover: #5b4bd5;
+  --popover-foreground: #111827;
+  --primary: #6454fd;
+  --primary-hover: #5544f6;
   --primary-foreground: #ffffff;
-  --primary-soft: #efebfd;
-  --primary-text: #6c5ce7;
-  --nav-active: #f5f3fe;
-  --secondary: #f4f5fa;
-  --secondary-foreground: #5c6478;
+  --primary-soft: #f2f0ff;
+  --primary-text: #635bff;
+  --nav-active: #f2f0ff;
+  --secondary: #f1f3f9;
+  --secondary-foreground: #475569;
   --muted: #f1f3f9;
-  --accent: #f7f8fc;
-  --accent-foreground: #181a24;
-  --destructive: #e5484d;
-  --destructive-soft: #fdecec;
-  --success: #16a34a;
-  --success-soft: #e8f8f0;
-  --warning: #d9820b;
-  --warning-soft: #fef3d9;
-  --info: #6c5ce7;
-  --border: #eceef5;
-  --input: #e4e7f0;
-  --ring: #6c5ce7;
-  --chart-1: #6c5ce7;
-  --chart-2: #f05a8d;
-  --chart-3: #3a95ea;
-  --chart-4: #f4a63a;
-  --chart-5: #6e778c;
+  --accent: #f1f3f9;
+  --accent-foreground: #111827;
+  --destructive: #e11d48;
+  --destructive-soft: #fdf2f4;
+  --success: #059669;
+  --success-soft: #ecfdf5;
+  --warning: #d97706;
+  --warning-soft: #fef7ea;
+  --info: #3b82f6;
+  --border: #eceef4;
+  --input: #e2e6f0;
+  --ring: #635bff;
+  --chart-1: #635bff;
+  --chart-2: #ec486a;
+  --chart-3: #3b82f6;
+  --chart-4: #f59e0b;
+  --chart-5: #64748b;
   --radius: 0.75rem;
   --sidebar: #ffffff;
-  --sidebar-foreground: #7d8496;
-  --sidebar-primary: #6c5ce7;
+  --sidebar-foreground: #64748b;
+  --sidebar-primary: #635bff;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f7f8fc;
-  --sidebar-accent-foreground: #181a24;
-  --sidebar-border: #eceef5;
-  --sidebar-ring: #6c5ce7;
+  --sidebar-accent: #f6f7fb;
+  --sidebar-accent-foreground: #111827;
+  --sidebar-border: #eceef4;
+  --sidebar-ring: #635bff;
   /* Tints: an accent mixed into the shell colour (pastel tiles, bucket cards, bar tracks). */
   --tint: 11%;
   --tint-strong: 24%;
-  --palette-rose: #f05a8d;
-  --palette-sky: #3a95ea;
-  --palette-amber: #f4a63a;
-  --palette-slate: #6e778c;
-  --palette-violet: #6c5ce7;
+  --palette-rose: #ec486a;
+  --palette-sky: #3b82f6;
+  --palette-amber: #f59e0b;
+  --palette-slate: #64748b;
+  --palette-violet: #635bff;
 }
 
 .dark {
   color-scheme: dark;
-  --page: #0b0d14;
-  --background: #13161f;
-  --main: #151822;
-  --surface: #191c26;
-  --surface-hover: #212532;
-  --raised: #202432;
-  --field: #1e222e;
-  --foreground: #f1f3f9;
-  --subtle-foreground: #c5cbdc;
-  --muted-foreground: #7d8499;
-  --card: #191c26;
-  --card-foreground: #f1f3f9;
-  --popover: #191c26;
-  --popover-foreground: #f1f3f9;
-  --primary: #6c5ce7;
-  --primary-hover: #7c6cf0;
+  --page: #0e0f14;
+  --background: #13141b;
+  --main: #0e0f14;
+  --surface: #151720;
+  --surface-hover: #232635;
+  --raised: #191b26;
+  --field: #191b26;
+  --foreground: #f3f4f6;
+  --subtle-foreground: #cbd5e1;
+  --muted-foreground: #94a3b8;
+  --card: #151720;
+  --card-foreground: #f3f4f6;
+  --popover: #191b24;
+  --popover-foreground: #f3f4f6;
+  --primary: #6454fd;
+  --primary-hover: #5544f6;
   --primary-foreground: #ffffff;
-  --primary-soft: #26203e;
-  --primary-text: #9d8df8;
-  --nav-active: #1e1a33;
-  --secondary: #222634;
-  --secondary-foreground: #c5cbdc;
-  --muted: #222634;
-  --accent: #1a1d28;
+  --primary-soft: #23203e;
+  --primary-text: #8e84ff;
+  --nav-active: #23203e;
+  --secondary: #222533;
+  --secondary-foreground: #cbd5e1;
+  --muted: #222533;
+  --accent: #232635;
   --accent-foreground: #ffffff;
-  --destructive: #f87171;
-  --destructive-soft: #331b1d;
+  --destructive: #f4728c;
+  --destructive-soft: #300e1c;
   --success: #34d399;
-  --success-soft: #173324;
+  --success-soft: #0b2121;
   --warning: #fbbf24;
-  --warning-soft: #352b17;
-  --info: #9d8df8;
-  --border: #232736;
-  --input: #2a2f40;
-  --ring: #9d8df8;
-  --chart-1: #8e80fa;
-  --chart-2: #f2749f;
-  --chart-3: #57a9f4;
-  --chart-4: #f5b65b;
-  --chart-5: #8a94ac;
-  --sidebar: #13161f;
-  --sidebar-foreground: #8e96ab;
-  --sidebar-primary: #9d8df8;
+  --warning-soft: #2d1811;
+  --info: #60a5fa;
+  --border: #1e202b;
+  --input: #262938;
+  --ring: #8e84ff;
+  --chart-1: #8e84ff;
+  --chart-2: #f4728c;
+  --chart-3: #60a5fa;
+  --chart-4: #fbbf24;
+  --chart-5: #94a3b8;
+  --sidebar: #13141b;
+  --sidebar-foreground: #94a3b8;
+  --sidebar-primary: #8e84ff;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1a1d28;
+  --sidebar-accent: #191b26;
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #232736;
-  --sidebar-ring: #9d8df8;
+  --sidebar-border: #1e202b;
+  --sidebar-ring: #8e84ff;
   --tint: 16%;
   --tint-strong: 30%;
-  --palette-rose: #f2749f;
-  --palette-sky: #57a9f4;
-  --palette-amber: #f5b65b;
-  --palette-slate: #8a94ac;
-  --palette-violet: #8e80fa;
+  --palette-rose: #f4728c;
+  --palette-sky: #60a5fa;
+  --palette-amber: #fbbf24;
+  --palette-slate: #94a3b8;
+  --palette-violet: #8e84ff;
 }
 
 /* A tinted tile: `tint` with a `--tint-color` set by the component (an environment colour or a palette). */
