@@ -12,7 +12,7 @@ spec:
     version:
       type: string
       required: true
-      description: k3s version, e.g. v1.31.4+k3s1
+      description: k3s version, e.g. v1.37.2+k3s1
   steps:
     # Shell, not the ufw module: this step must be a no-op on machines without ufw (or with it inactive).
     - name: Allow the Kubernetes API in the firewall

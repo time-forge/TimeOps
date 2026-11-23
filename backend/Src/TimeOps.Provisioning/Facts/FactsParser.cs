@@ -94,7 +94,7 @@ public static class FactsParser
     private static long Kib(string value) =>
         long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var kib) ? kib * Kibibyte : 0;
 
-    /// <summary>"k3s version v1.31.4+k3s1 (a562d090)" → "v1.31.4+k3s1".</summary>
+    /// <summary>"k3s version v1.37.2+k3s1 (a562d090)" → "v1.37.2+k3s1".</summary>
     private static string? K3s(string line)
     {
         var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);

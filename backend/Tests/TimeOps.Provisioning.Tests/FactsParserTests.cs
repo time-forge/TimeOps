@@ -17,7 +17,7 @@ public sealed class FactsParserTests
         cpu_cores=4
         mem_total_kb=8048216
         disk_total_kb=79133124
-        k3s=k3s version v1.31.4+k3s1 (a562d090)
+        k3s=k3s version v1.37.2+k3s1 (a562d090)
         docker=Docker version 27.3.1, build ce12230
         """;
 
@@ -37,7 +37,7 @@ public sealed class FactsParserTests
         Assert.Equal(4, facts.CpuCores);
         Assert.Equal(8048216L * 1024, facts.MemoryTotalBytes);
         Assert.Equal(79133124L * 1024, facts.DiskTotalBytes);
-        Assert.Equal("v1.31.4+k3s1", facts.K3sVersion);
+        Assert.Equal("v1.37.2+k3s1", facts.K3sVersion);
         Assert.Equal("27.3.1", facts.DockerVersion);
         Assert.True(facts.IsSupportedDistribution);
     }

@@ -89,7 +89,7 @@ public sealed class RunTests(ServerApiFactory api) : IClassFixture<ServerApiFact
             : (0, "ok " + script.Split('\n', StringSplitOptions.RemoveEmptyEntries).Last());
 
         var started = await ApiAssert.Success<RunResponse>(await StartAsync(ws, server.Id, "k3s-server",
-            new Dictionary<string, string> { ["version"] = "v1.31.4+k3s1" }));
+            new Dictionary<string, string> { ["version"] = "v1.37.2+k3s1" }));
         var done = await WaitForEndAsync(ws, started.Id);
 
         Assert.Equal(RunStatus.Succeeded, done.Run.Status);
