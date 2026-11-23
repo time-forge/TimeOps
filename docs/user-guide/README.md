@@ -23,6 +23,10 @@ YAML, with your values.
 
 - [Reset a password](reset-password.md): a forgotten password or a locked-out admin, on the machine, Docker or Kubernetes
 
+## Back up
+
+- [Back up the TimeOps database](backup.md): SQLite (`VACUUM INTO`, never `cp`) or PostgreSQL (`pg_dump`) while TimeOps runs; encrypt it (it holds the key ring); restore on the machine, Docker or Kubernetes
+
 ## Observe
 
 - [Monitoring](monitoring.md): servers, clusters and applications now; what needs attention
