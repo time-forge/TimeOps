@@ -128,15 +128,18 @@ spec:
 ```
 
 This keeps the newest 3 copies **on the same volume**: they protect against a bad change, not against losing the
-volume. Take them off the cluster (`kubectl cp`, or add an upload step to an S3 bucket on another storage).
+volume. Take them off the cluster (`kubectl cp`, or upload them to an S3 bucket on another storage).
+
+**Upload to S3, encrypted:** `deploy/k8s/timeops-backup.yaml` is a ready CronJob that takes the copy, encrypts it
+with age and uploads it to a bucket, with a write-only key and retention on the bucket. Step by step with ObjectStore
+as the storage: [Back up TimeOps to ObjectStore](walkthroughs/timeops-backup-objectstore.md).
 
 The TimeOps image has `sqlite3` too, so `kubectl -n timeops exec deploy/timeops -- sqlite3 /data/timeops.db "VACUUM INTO
 '/tmp/backup.db'"` followed by `kubectl cp timeops/<pod>:/tmp/backup.db ./backup.db` works for a copy by hand.
 
 > Tested on 2026-11-23: the SQLite commands against a development database, and the Docker commands against the
-> image built from `deploy/docker/Dockerfile`. The TimeOps Kubernetes manifests are not published yet: the volume
-> `timeops-data`, the namespace and the pod label above are the planned ones, and the Kubernetes examples are not
-> tested yet.
+> image built from `deploy/docker/Dockerfile`. The volume `timeops-data`, the namespace and the pod label above are
+> those of `deploy/k8s/timeops.yaml`; the Kubernetes examples are not tested on a cluster yet.
 
 ### Continuous backup with Litestream (optional)
 
@@ -301,7 +304,7 @@ finds nothing to move).
 
 > With SQLite, the TimeOps Deployment must use `strategy: Recreate`: a rolling update would start a second pod on the
 > same database file, and the new pod cannot attach a `ReadWriteOnce` volume the old one still holds on another
-> node. These Kubernetes steps are not tested yet (the TimeOps Kubernetes manifests are not published).
+> node (`deploy/k8s/timeops.yaml` does). These Kubernetes steps are not tested on a cluster yet.
 
 ### After a restore
 

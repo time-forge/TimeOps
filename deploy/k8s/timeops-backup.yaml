@@ -1,0 +1,129 @@
+# Nightly backup of the TimeOps SQLite database to an S3 bucket (ObjectStore or any S3-compatible storage), encrypted
+# with age. Goes with deploy/k8s/timeops.yaml. Step by step, what to replace, restore:
+# docs/user-guide/walkthroughs/timeops-backup-objectstore.md.
+#
+# Before applying:
+#   1. A bucket (e.g. `timeops-backups`) and an access key that can only write to it: ObjectStore admin UI -> Access
+#      keys -> Generate, S3 access "Bucket policies only", role "S3 only"; then the bucket's Policy:
+#        {"Version": "2012-10-17", "Statement": [{"Sid": "TimeOpsBackupWrite", "Effect": "Allow",
+#          "Principal": {"AWS": "<access key id>"}, "Action": ["s3:PutObject", "s3:AbortMultipartUpload"],
+#          "Resource": "arn:aws:s3:::timeops-backups/timeops/*"}]}
+#   2. The Secret with that key (never in Git):
+#        kubectl -n timeops create secret generic timeops-backup-s3 \
+#          --from-literal=AWS_ACCESS_KEY_ID=<access key> --from-literal=AWS_SECRET_ACCESS_KEY=<secret key>
+#   3. An age key pair, once, on your machine: `age-keygen -o timeops-backup.key`. Put the PUBLIC key (age1…) in
+#      AGE_RECIPIENT below; keep timeops-backup.key in a password manager, never in the cluster: it is what decrypts.
+#   4. Retention: a lifecycle rule on the bucket (ObjectStore: bucket -> Lifecycle rules, prefix `timeops/`, delete after
+#      30 days). This job never deletes anything.
+#
+# Run it once by hand:  kubectl -n timeops create job --from=cronjob/timeops-db-backup timeops-db-backup-manual
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: timeops-db-backup
+  namespace: timeops
+spec:
+  schedule: "0 2 * * *"            # every night at 02:00 (the cluster's time zone, usually UTC)
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          # Same node as TimeOps: a ReadWriteOnce volume (and SQLite's shared memory) is only there.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: timeops
+                  topologyKey: kubernetes.io/hostname
+          initContainers:
+            # 1. A consistent copy while TimeOps runs (VACUUM INTO reads the database and its -wal at one instant),
+            #    with the TimeOps image (it has sqlite3) and its user, so nothing on the volume changes owner.
+            - name: snapshot
+              # Only the image's sqlite3 is used (TimeOps itself does not run), so the tag need not match the running
+              # TimeOps: the copy has the schema of the running database whatever this tag is. It must exist in the
+              # registry, or the job fails with ImagePullBackOff and there is no backup that night. The same tag as
+              # deploy/k8s/timeops.yaml saves pulling a second image.
+              image: ghcr.io/time-forge/timeops:0.1.0-dev.3
+              command: ["sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  name="timeops-$(date -u +%Y%m%dT%H%M%SZ).db"
+                  sqlite3 -cmd ".timeout 30000" /data/timeops.db "VACUUM INTO '/work/$name'"
+                  test "$(sqlite3 "/work/$name" 'PRAGMA integrity_check;')" = ok
+                  echo "$name" > /work/name
+                  ls -l "/work/$name"
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1654
+                runAsGroup: 1654
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                - name: work
+                  mountPath: /work
+          containers:
+            # 2. Encrypt (the copy holds every secret and the key ring that decrypts them), then upload.
+            #    The data volume is not mounted here.
+            - name: upload
+              image: alpine:3.22
+              command: ["sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  apk add -q --no-cache age aws-cli
+                  name="$(cat /work/name)"
+                  age -r "$AGE_RECIPIENT" -o "/work/$name.age" "/work/$name"
+                  rm "/work/$name"
+                  # cp fails the job when the upload fails. No `s3 ls` check after it: the key may only write
+                  # (no s3:ListBucket), so that a stolen key cannot read or delete older backups.
+                  aws --endpoint-url "$S3_ENDPOINT" s3 cp "/work/$name.age" "s3://$S3_BUCKET/$S3_PREFIX$name.age" --only-show-errors
+                  echo "uploaded s3://$S3_BUCKET/$S3_PREFIX$name.age"
+              env:
+                # In-cluster ObjectStore (the S3 Service of the ObjectStore walkthrough). The upload stays inside the
+                # cluster and never passes Cloudflare, so Cloudflare's 100 MB request limit does not apply: a
+                # database of several GB uploads fine, even as one PUT. (`aws s3 cp` switches to multipart, 8 MB
+                # parts, above 8 MB by itself anyway; the result is still one object.)
+                # Another storage: its https:// endpoint. Through Cloudflare (e.g. https://s3.example.com behind
+                # a tunnel) every request must stay under 100 MB: keep `aws configure set default.s3.multipart_chunksize`
+                # below that (the default 8 MB is fine) and never upload with a single PUT.
+                - name: S3_ENDPOINT
+                  value: http://objectstore-s3.objectstore.svc.cluster.local:9000
+                - name: S3_BUCKET
+                  value: timeops-backups
+                - name: S3_PREFIX
+                  value: timeops/
+                - name: AWS_DEFAULT_REGION
+                  value: us-east-1              # ObjectStore's config.region
+                - name: AGE_RECIPIENT
+                  value: age1REPLACE_WITH_YOUR_PUBLIC_KEY
+              envFrom:
+                - secretRef:
+                    name: timeops-backup-s3     # AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: timeops-data
+            - name: work
+              emptyDir: {}             # the plaintext copy lives here only, and goes with the pod
