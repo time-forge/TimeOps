@@ -1,4 +1,5 @@
 using TimeOps.Api;
+using TimeOps.Api.Commands;
 using TimeOps.Api.Configs;
 using TimeOps.Api.Hubs;
 using TimeOps.Api.Extensions;
@@ -6,7 +7,12 @@ using TimeOps.Api.Workers;
 using TimeOps.Application;
 using TimeOps.Infra.Extensions;
 
-var builder = WebApplication.CreateBuilder(args);
+// `TimeOps.Api reset-password ...` runs a host command against the Api's configuration and database, then exits: no
+// web server, no hosted services. Its arguments are not configuration, so the builder does not see them.
+var commandArgs = args.Length > 0 && args[0] == ResetPasswordCommand.Name ? args[1..] : null;
+var builder = WebApplication.CreateBuilder(commandArgs is null ? args : []);
+// Commands print their own short errors; framework logs (EF stack traces) would only bury them.
+if (commandArgs is not null) builder.Logging.ClearProviders();
 
 // Hosted services start in registration order: migrations must run before Data Protection's hosted service
 // reads the key ring from the database, so this stays the first registration.
@@ -31,6 +37,9 @@ builder.Services.AddApiErrorHandling();
 
 var app = builder.Build();
 
+if (commandArgs is not null)
+    return await ResetPasswordCommand.RunAsync(app.Services, commandArgs, CommandConsole.System(), CancellationToken.None);
+
 app.UseApiErrorHandling();
 app.UseSameOriginGuard();
 app.UseAuthentication();
@@ -45,6 +54,7 @@ app.MapHub<RunsHub>(RunsHub.Route);
 app.MapHub<TerminalHub>(TerminalHub.Route, options => options.CloseOnAuthenticationExpiration = true);
 
 await app.RunAsync();
+return ExitCodes.Ok;
 
 /// <summary>Entry point type, public so integration tests can host the Api (WebApplicationFactory&lt;Program&gt;).</summary>
 public partial class Program;

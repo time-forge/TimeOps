@@ -51,6 +51,8 @@ public static class AuditActions
     public const string EnvironmentUpdate = "environment.update";
     public const string EnvironmentDelete = "environment.delete";
     public const string EnvironmentReorder = "environment.reorder";
+    /// <summary>A user's password set from the host's command line (<c>reset-password</c>); no actor (System).</summary>
+    public const string UserPasswordReset = "user.password_reset";
 }
 
 /// <summary>

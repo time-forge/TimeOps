@@ -34,4 +34,18 @@ public sealed class User : IdentityUser<Guid>
     }
 
     public DateTime CreatedAt { get; private set; }
+
+    /// <summary>
+    /// Recovery: a new password hash (already validated and hashed by Identity), the lockout cleared and a new security
+    /// stamp, so existing sessions end at their next stamp validation. Saved with one <c>UserManager.UpdateAsync</c>.
+    /// </summary>
+    public void ResetPassword(string passwordHash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(passwordHash.Length, PasswordHashMaxLength, nameof(passwordHash));
+        PasswordHash = passwordHash;
+        AccessFailedCount = 0;
+        LockoutEnd = null;
+        SecurityStamp = Guid.NewGuid().ToString();
+    }
 }

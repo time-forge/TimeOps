@@ -12,6 +12,7 @@ public static class AuthErrors
         public const string LockedOut = "AUTH_LOCKED_OUT";
         public const string SetupCompleted = "AUTH_SETUP_COMPLETED";
         public const string SessionExpired = "AUTH_SESSION_EXPIRED";
+        public const string UserNotFound = "AUTH_USER_NOT_FOUND";
     }
 
     private const int Unauthorized = 401;
@@ -29,6 +30,13 @@ public static class AuthErrors
     /// <summary>The cookie is valid but its user no longer exists.</summary>
     public static AppError SessionExpired =>
         AppError.WithStatus(Unauthorized, Codes.SessionExpired, "Your session has expired. Sign in again.");
+
+    /// <summary>
+    /// No user has this email. Only the host's <c>reset-password</c> command returns it (whoever runs it can read the
+    /// database anyway); sign-in answers <see cref="InvalidCredentials"/> instead.
+    /// </summary>
+    public static AppError UserNotFound(string email) =>
+        AppError.NotFound(Codes.UserNotFound, $"No user has the email '{email}'.");
 
     /// <summary>Identity error codes about the user name/email; every other rejection is about the password.</summary>
     private static readonly HashSet<string> EmailErrorCodes =

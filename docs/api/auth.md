@@ -17,6 +17,24 @@ automatically (same origin). Responses use the standard envelope (`.claude/rules
 `CurrentUserResponse`: `{ id, email, roles: string[], createdAt }`. Roles are the fixed names `dev`, `admin`,
 `system admin`, `user`.
 
+## Password reset (host command, no endpoint)
+
+A user who cannot sign in (forgotten password, the only admin locked out) is reset on the machine or container that runs
+the Api, with the Api's own configuration and database. No HTTP endpoint exists: access to the host is the authorization.
+
+```bash
+TimeOps.Api reset-password --email <email>                       # asks twice, without echo
+TimeOps.Api reset-password --email <email> --password-stdin      # scripts, `docker exec -i`
+TimeOps.Api reset-password --email <email> --password-file <path> # a mounted Kubernetes Secret (distroless images)
+dotnet run --project Src/TimeOps.Api -- reset-password --email <email>   # development
+```
+
+It applies Identity's password rules, clears the lockout and changes the security stamp (other sessions end at the next
+stamp check, within 5 minutes), and records `user.password_reset` in the audit log (no actor, `via: command-line`).
+Exit codes: `0` done, `1` failed (unknown email, rejected password, database not reachable or not migrated), `2` usage.
+The command never migrates: start the Api once first. Service: `IAccountRecoveryService`; error `AUTH_USER_NOT_FOUND`
+(404) only reaches the command's output.
+
 ## Error codes
 
 | Code | Status | Meaning | Client action |
@@ -27,6 +45,7 @@ automatically (same origin). Responses use the standard envelope (`.claude/rules
 | `AUTH_LOCKED_OUT` | 403 | 5 failed attempts; locked for 5 minutes | Show the message; retry later |
 | `AUTH_SETUP_COMPLETED` | 409 | Setup was already done | Go to `/login` |
 | `AUTH_SESSION_EXPIRED` | 401 | The cookie's user no longer exists | Go to `/login` |
+| `AUTH_USER_NOT_FOUND` | 404 | `reset-password` only: no user has the email | Not returned by any endpoint |
 
 Password rules (Identity defaults, minimum length 8): at least one digit, one lower-case and one upper-case letter
 and one symbol. Violations come back as `VALIDATION_FAILED` with `details.password`; a rejected email (e.g. already

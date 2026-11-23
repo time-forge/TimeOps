@@ -130,7 +130,7 @@ Contracts ◀── Cli, Api
 | Runs/jobs | DB is the source of truth; runs have an owner + lease | Two CLI processes or a restart never corrupt state |
 | Scope | k3s single node first; multi-node, HA, k8s later (`docs/roadmap.md` 5.7) | Model has N nodes from the start |
 | Frontend | React in `frontend/`, shadcn on **Base UI** (no Radix), types from OpenAPI (openapi-typescript), English only, served by the Api | One container / desktop app for the platform |
-| Auth | **ASP.NET Core Identity**, same-origin cookie, login required on every host; first run shows a setup page that creates the first `system admin`; fixed global roles (`dev`, `admin`, `system admin`, `user`) | One login model for web and desktop; no external auth server |
+| Auth | **ASP.NET Core Identity**, same-origin cookie, login required on every host; first run shows a setup page that creates the first `system admin`; fixed global roles (`dev`, `admin`, `system admin`, `user`); a forgotten password is reset on the host (`TimeOps.Api reset-password`, never an endpoint) | One login model for web and desktop; no external auth server; host access is the recovery authorization (Grafana / Gitea style) |
 | Order | Engine + Api + React first, then desktop packaging; CLI later | UI product first; desktop reuses Api + React |
 
 Details: `.claude/rules/database.md`, `.claude/rules/jobs.md`, `.claude/rules/provisioning.md`, `.claude/rules/sources.md`.

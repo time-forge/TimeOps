@@ -18,7 +18,7 @@ Reading lists and pages is not recorded; only changes, Secret reveals and creden
 | Column | Meaning |
 |---|---|
 | **When** | How long ago (hover for the exact time) |
-| **Actor** | The user, or `System` for work TimeOps did by itself (for example the upgrade that moved repository tokens into credentials) |
+| **Actor** | The user, or `System` for work TimeOps did by itself (for example the upgrade that moved repository tokens into credentials, or a password reset run on the host: `user.password_reset`, see [Reset a password](reset-password.md)) |
 | **Action** | What happened (`credential.update`), its area below. A **secret** badge marks actions that revealed or sent a secret |
 | **Object** | The kind and name of what changed, and its cluster for Kubernetes objects |
 | **Details** | A short summary, for example `changed: secret` or `destination: https://github.com/org/repo` |

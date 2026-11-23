@@ -18,6 +18,10 @@ YAML, with your values.
 - [Credentials](credentials.md): SSH keys, usernames and passwords, tokens; saved once, picked by servers and repositories
 - [Git repositories](repositories.md): connect GitHub, GitLab, Bitbucket, Azure DevOps or any Git server; tokens per host
 
+## Sign-in
+
+- [Reset a password](reset-password.md): a forgotten password or a locked-out admin, on the machine, Docker or Kubernetes
+
 ## Observe
 
 - [Monitoring](monitoring.md): servers, clusters and applications now; what needs attention

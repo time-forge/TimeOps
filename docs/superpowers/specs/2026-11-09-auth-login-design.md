@@ -25,7 +25,8 @@ them, but fine-grained RBAC is explicitly postponed.
 - RBAC / per-role permissions. Only one policy exists (`SystemAdmin`) for the next round's user management.
 - User management (list, create, edit roles, lock, delete, reset password), backend and frontend. Next round.
 - Change own password. Next round, together with user management.
-- Forgot password by email (no SMTP; a system admin resets passwords, next round).
+- Forgot password by email (no SMTP; a system admin resets passwords, next round). A host command
+  `TimeOps.Api reset-password` exists since 2026-11-23 for a user who cannot sign in (docs/api/auth.md).
 - MFA, external login providers, per-workspace roles, setup token.
 - Seeding an admin from configuration. Can be added later for automated deploys.
 
