@@ -38,8 +38,8 @@ backend/                          .NET solution (TimeOps.slnx, global.json, Dire
   Src/TimeOps.Api                 host: minimal API, SignalR, workers (phase 2)
   Tests/                          integration tests, provisioning E2E
 frontend/                         React UI (Vite, TS, TanStack, shadcn on Base UI); see .claude/rules/frontend.md
-deploy/                           Dockerfile, compose, install.sh, k8s (later)
-docs/                             roadmap.md, application-delivery.md, ui.md, database.md (ERD; update with every schema change), provisioning.md
+deploy/docker/Dockerfile          the platform image (Api + embedded UI, helm, git, sqlite3); compose, k8s later
+docs/                             roadmap.md, releases.md (image, tags, release workflow), application-delivery.md, ui.md, database.md (ERD; update with every schema change), provisioning.md
   user-guide/                     end-user docs (how to use the UI); update when a user-facing flow changes
 ```
 
@@ -149,6 +149,10 @@ TIMEOPS_TEST_DB_PROVIDER=postgres dotnet test --solution TimeOps.slnx   # same t
 cd frontend
 pnpm install && pnpm dev                      # pnpm 10.34.9 (packageManager); Vite proxies /api and /hubs
 pnpm lint && pnpm typecheck && pnpm build
+```
+
+```bash
+docker build -f deploy/docker/Dockerfile -t timeops .      # the platform image; releases: push a vX.Y.Z tag (docs/releases.md)
 ```
 
 Migrations must be added for **both** providers (see `.claude/rules/database.md`).

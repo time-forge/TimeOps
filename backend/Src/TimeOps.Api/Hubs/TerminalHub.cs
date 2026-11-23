@@ -15,7 +15,7 @@ namespace TimeOps.Api.Hubs;
 /// </summary>
 public sealed class TerminalHub(ITerminalService terminals) : Hub
 {
-    public const string Route = "/hubs/terminal";
+    public const string Route = ApiRoutes.HubsPrefix + "/terminal";
 
     /// <summary>Largest message a client may send (a big paste; the client also splits input into chunks).</summary>
     public const long MaxReceiveMessageBytes = 1024 * 1024;

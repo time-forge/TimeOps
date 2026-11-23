@@ -64,17 +64,29 @@ sqlite3 timeops.db "VACUUM INTO '$HOME/timeops-backups/timeops-$(date -u +%Y%m%d
 
 ### Docker
 
-Run `sqlite3` in a throwaway container that mounts the same volume, on the same host:
+The TimeOps image includes `sqlite3`: take the copy inside the running container, then copy it out:
 
 ```bash
-docker run --rm -v timeops-data:/data -v "$PWD":/backup alpine:3.22 sh -c \
-  'apk add -q sqlite && sqlite3 /data/timeops.db "VACUUM INTO '"'"'/backup/timeops-$(date -u +%Y%m%dT%H%M%SZ).db'"'"'"'
+name="timeops-$(date -u +%Y%m%dT%H%M%SZ).db"
+docker exec timeops sqlite3 /data/timeops.db "VACUUM INTO '/tmp/$name'"
+docker cp "timeops:/tmp/$name" . && docker exec timeops rm "/tmp/$name"
 ```
 
-Every night with cron on the host (`crontab -e`), keeping 14 days:
+`/tmp` keeps the copy off the data volume, so a full volume never holds stale backups. Every night with cron on the
+host (`crontab -e`), keeping 14 days, as a script `/usr/local/bin/timeops-backup`:
+
+```bash
+#!/bin/sh
+set -eu
+cd /var/backups/timeops
+name="timeops-$(date -u +%Y%m%dT%H%M%SZ).db"
+docker exec timeops sqlite3 /data/timeops.db "VACUUM INTO '/tmp/$name'"
+docker cp "timeops:/tmp/$name" . && docker exec timeops rm "/tmp/$name"
+find . -name 'timeops-*.db' -mtime +14 -delete
+```
 
 ```cron
-0 2 * * * cd /var/backups/timeops && docker run --rm -v timeops-data:/data -v "$PWD":/backup alpine:3.22 sh -c 'apk add -q sqlite && sqlite3 /data/timeops.db "VACUUM INTO '"'"'/backup/timeops-$(date -u +\%Y\%m\%dT\%H\%M\%SZ).db'"'"'"' && find . -name 'timeops-*.db' -mtime +14 -delete
+0 2 * * * /usr/local/bin/timeops-backup
 ```
 
 ### Kubernetes
@@ -118,9 +130,13 @@ spec:
 This keeps the newest 3 copies **on the same volume**: they protect against a bad change, not against losing the
 volume. Take them off the cluster (`kubectl cp`, or add an upload step to an S3 bucket on another storage).
 
-> The Docker image and Kubernetes manifests of TimeOps are not published yet: the volume `timeops-data`, the
-> namespace and the pod label above are the planned ones. The SQLite commands were tested on 2026-11-23 against a
-> development database; the Docker and Kubernetes examples are not tested yet.
+The TimeOps image has `sqlite3` too, so `kubectl -n timeops exec deploy/timeops -- sqlite3 /data/timeops.db "VACUUM INTO
+'/tmp/backup.db'"` followed by `kubectl cp timeops/<pod>:/tmp/backup.db ./backup.db` works for a copy by hand.
+
+> Tested on 2026-11-23: the SQLite commands against a development database, and the Docker commands against the
+> image built from `deploy/docker/Dockerfile`. The TimeOps Kubernetes manifests are not published yet: the volume
+> `timeops-data`, the namespace and the pod label above are the planned ones, and the Kubernetes examples are not
+> tested yet.
 
 ### Continuous backup with Litestream (optional)
 
@@ -285,7 +301,7 @@ finds nothing to move).
 
 > With SQLite, the TimeOps Deployment must use `strategy: Recreate`: a rolling update would start a second pod on the
 > same database file, and the new pod cannot attach a `ReadWriteOnce` volume the old one still holds on another
-> node. These Kubernetes steps are not tested yet (the TimeOps image and manifests are not published).
+> node. These Kubernetes steps are not tested yet (the TimeOps Kubernetes manifests are not published).
 
 ### After a restore
 

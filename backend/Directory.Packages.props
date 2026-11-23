@@ -31,6 +31,7 @@
 
         <!-- Api -->
         <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
+        <PackageVersion Include="Microsoft.Extensions.FileProviders.Embedded" Version="10.0.14" />
 
         <!-- Tests (xunit.v3 4.0.3 is less than a day old; stay one release behind) -->
         <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />

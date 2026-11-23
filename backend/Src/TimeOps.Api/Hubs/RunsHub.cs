@@ -13,7 +13,7 @@ namespace TimeOps.Api.Hubs;
 /// </summary>
 public sealed class RunsHub(IRunService runs, IAppRunService appRuns) : Hub
 {
-    public const string Route = "/hubs/runs";
+    public const string Route = ApiRoutes.HubsPrefix + "/runs";
     private const string GroupPrefix = "run:";
 
     public static class Events

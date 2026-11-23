@@ -121,7 +121,7 @@ The backend is layered like the sibling project `Time`. The full conventions are
 TimeOps/
 ├── AGENTS.md · CLAUDE.md · README.md
 ├── .claude/                     rules/, agents/
-├── .github/workflows/           backend.yml · frontend.yml · release.yml
+├── .github/workflows/           release.yml (tag → tests, image, release; docs/releases.md) · backend.yml · frontend.yml (PR checks, later)
 ├── docs/                        roadmap.md (this file)
 ├── backend/
 │   ├── TimeOps.slnx · global.json · Directory.Build.props · Directory.Packages.props
@@ -189,7 +189,7 @@ Each adapter group in `TimeOps.Infra` exposes an `AddTimeOpsXxx()` extension met
 - Scaffolded in `frontend/`: Vite 8, TypeScript 6, React 19, pnpm 10, TanStack Router + Query, axios, SignalR,
   shadcn/ui on **Base UI** (no Radix), Tailwind v4, react-hook-form + zod, zustand, xterm.js. English only.
   Conventions: [.claude/rules/frontend.md](../.claude/rules/frontend.md).
-- In development, Vite proxies `/api` and `/hubs` (SignalR) to the Api; in production the build is copied into the Api's `wwwroot`, so the platform ships as one container (and one desktop app).
+- In development, Vite proxies `/api` and `/hubs` (SignalR) to the Api; in production the build (`frontend/dist`) is embedded into the Api assembly (`TimeOps.Api.csproj`, `Extensions/WebUi.cs`), so the platform ships as one container (and one desktop app); see `docs/releases.md`.
 - API **types are generated from the Api's OpenAPI document** with openapi-typescript; services and hooks are written by hand (NetClaw pattern). CI fails when the generated types are out of date.
 - Auth: same-origin cookie auth (ASP.NET Core Identity) on every host, login required; the first run shows a setup page that creates the first `system admin`. CSRF protection: `SameSite=Strict` session cookie plus a `Sec-Fetch-Site: same-origin` check on unsafe methods. Before deploying behind a TLS-terminating proxy: forwarded headers (known proxies) or a forced `Secure` cookie, (a recovery path for a locked-out only admin exists: host command `TimeOps.Api reset-password`, `docs/api/auth.md`); login rate limiting per IP. Fixed global roles (`dev`, `admin`, `system admin`, `user`); RBAC and user management come later. No external auth server. Auth is never mocked in the frontend; if a single-user "no login" mode is ever needed (e.g. desktop), it is an Api setting (`Auth:Mode = none`), not a frontend flag. Design: `docs/superpowers/specs/2026-11-09-auth-login-design.md`.
 - The UI talks only to the Api. The CLI and the UI never call each other.

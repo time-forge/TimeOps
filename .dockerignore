@@ -1,0 +1,17 @@
+# Build context of deploy/docker/Dockerfile: sources only.
+.git
+.github
+.claude
+**/bin
+**/obj
+**/node_modules
+frontend/dist
+backend/Tests/TestResults
+backend/Src/TimeOps.Api/data
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/appsettings.*.local.json
+**/.env
+**/.env.*
+**/.DS_Store

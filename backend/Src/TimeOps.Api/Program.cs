@@ -34,6 +34,7 @@ builder.Services.AddTimeOpsJson();
 builder.Services.AddEndpoints();
 builder.Services.AddOpenApi();
 builder.Services.AddApiErrorHandling();
+builder.Services.AddWebUi();
 
 var app = builder.Build();
 
@@ -42,6 +43,8 @@ if (commandArgs is not null)
 
 app.UseApiErrorHandling();
 app.UseSameOriginGuard();
+// The React UI (GET outside /api, /hubs, /openapi), before authentication: it shows the sign-in page itself.
+app.UseWebUi();
 app.UseAuthentication();
 app.UseAuthorization();
 

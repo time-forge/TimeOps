@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
-      // Copied into backend/Src/TimeOps.Api/wwwroot by the release build.
+      // Embedded into TimeOps.Api by its build when present (TimeOps.Api.csproj; docs/releases.md).
       outDir: "dist",
     },
   }

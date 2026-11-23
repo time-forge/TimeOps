@@ -1,0 +1,59 @@
+# TimeOps platform: the Api with the React UI embedded, one container (docs/releases.md).
+#   docker build -f deploy/docker/Dockerfile -t timeops .
+#   docker run -d --name timeops -p 8080:8080 -v timeops-data:/data timeops
+# Then open http://localhost:8080: the first visit creates the first system admin. Everything TimeOps keeps is in
+# /data (SQLite database with the key ring, Git cache): back it up as docs/user-guide/backup.md says.
+
+# The UI: built on the build machine's architecture (its output is plain files), embedded into the Api by its build.
+FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS ui
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
+# pnpm in the version of package.json "packageManager".
+RUN corepack enable && pnpm install --frozen-lockfile
+COPY frontend/ ./
+RUN pnpm build && test -f dist/index.html
+
+# The Api: framework-dependent, cross-published for the target architecture (no emulation needed).
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY backend/ ./backend/
+COPY --from=ui /src/frontend/dist/ ./frontend/dist/
+ARG TARGETARCH
+# Releases pass the tag's version (release workflow); local builds stay 0.0.0-dev.
+ARG VERSION=0.0.0-dev
+RUN case "$TARGETARCH" in arm64) rid=linux-arm64 ;; *) rid=linux-x64 ;; esac \
+    && dotnet publish backend/Src/TimeOps.Api -c Release -r "$rid" --self-contained false -p:Version="$VERSION" -o /out \
+    # No symbols, no development settings.
+    && rm -f /out/*.pdb /out/appsettings.Development.json
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+ARG TARGETARCH
+# helm renders charts (`helm template`), git fetches application sources, sqlite3 takes online backups
+# (docs/user-guide/backup.md). helm is pinned and checked against the checksums published for that version.
+ARG HELM_VERSION=v4.3.1
+ARG HELM_SHA256_AMD64=0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b
+ARG HELM_SHA256_ARM64=8cf8f66ecbc252ac8f7f06cca68aba88508ddfde3a6a34feb1678ad1694b4f88
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl git sqlite3 \
+    && case "$TARGETARCH" in arm64) sum="$HELM_SHA256_ARM64" ;; *) sum="$HELM_SHA256_AMD64" ;; esac \
+    && file="helm-$HELM_VERSION-linux-${TARGETARCH:-amd64}.tar.gz" \
+    && curl -fsSL -o "/tmp/$file" "https://get.helm.sh/$file" \
+    && echo "$sum  /tmp/$file" | sha256sum -c - \
+    && tar -xzf "/tmp/$file" -C /tmp \
+    && install -m 0755 "/tmp/linux-${TARGETARCH:-amd64}/helm" /usr/local/bin/helm \
+    && rm -rf /tmp/* \
+    && apt-get purge -y curl && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/* \
+    && helm version --short
+WORKDIR /app
+COPY --from=build /out/ ./
+RUN mkdir /data && chown app:app /data
+USER app
+# The base image listens on 8080 (ASPNETCORE_HTTP_PORTS). Behind a TLS proxy, set
+# ASPNETCORE_FORWARDEDHEADERS_ENABLED=true so the sign-in cookie is marked Secure.
+ENV ASPNETCORE_ENVIRONMENT=Production \
+    ConnectionStrings__TimeOps="Data Source=/data/timeops.db;Default Timeout=30" \
+    Sources__CacheDirectory=/data/sources
+EXPOSE 8080
+VOLUME /data
+ENTRYPOINT ["/app/TimeOps.Api"]

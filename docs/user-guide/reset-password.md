@@ -72,8 +72,8 @@ spec:
 Delete the `timeops-reset-password` Secret afterwards. `--password-file` needs no shell, so it also works with
 distroless images.
 
-> The Docker image and Kubernetes manifests of TimeOps are not published yet; the container name `timeops`, the
-> namespace and the binary path above are the planned ones.
+> The Docker commands were tested on 2026-11-23 with the image `ghcr.io/time-forge/timeops` (`docs/releases.md`). The
+> TimeOps Kubernetes manifests are not published yet; the namespace and the Deployment name above are the planned ones.
 
 ## When it fails
 

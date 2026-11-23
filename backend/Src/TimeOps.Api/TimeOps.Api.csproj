@@ -4,6 +4,17 @@
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
         <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+        <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" />
+    </ItemGroup>
+
+    <!-- The React UI (frontend/dist, built with `pnpm build`) is embedded when it exists, under ui/ (Extensions/WebUi.cs).
+         Without it the Api serves the API only (development: Vite serves the UI). deploy/docker/Dockerfile builds it first. -->
+    <PropertyGroup>
+        <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
+        <WebUiDist>$(MSBuildThisFileDirectory)..\..\..\frontend\dist\</WebUiDist>
+    </PropertyGroup>
+    <ItemGroup Condition="Exists('$(WebUiDist)index.html')">
+        <EmbeddedResource Include="$(WebUiDist)**\*" Link="ui/%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
 
     <ItemGroup>
