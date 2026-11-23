@@ -10,7 +10,7 @@ Click the repository box. It offers:
 
 - the repositories your applications already install from, with how many applications use each;
 - a few well-maintained repositories: CloudNativePG, Percona, cert-manager (jetstack), ingress-nginx,
-  prometheus-community, Grafana, Argo, Longhorn.
+  prometheus-community, Grafana, Argo, Longhorn, Cloudflare (Cloudflare Tunnel).
 
 Or type any repository URL (the address that serves `index.yaml`, for example `https://charts.jetstack.io`) and press
 **Enter** or **Load**. Nothing is saved: the page reads the repository each time you open it.

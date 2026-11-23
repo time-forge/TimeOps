@@ -1,16 +1,20 @@
-# Publishes a release when a vX.Y.Z tag is pushed (docs/releases.md):
+# Runs when a GitHub Release is published (Releases -> Draft a new release -> Publish; docs/releases.md). The release
+# and its vX.Y.Z tag come from GitHub; this workflow never creates a release:
 #   prepare   the tag format and that the tagged commit is on main
 #   test      backend tests on SQLite and Postgres, frontend lint + typecheck
 #   image     the container image per architecture on native runners, pushed by digest to Docker Hub
 #   manifest  after the tests passed: one multi-arch image tagged X.Y.Z, X.Y and latest (not for pre-releases)
-#   release   the GitHub Release with generated notes and the pull command
-# A tag in the wrong format or off main fails in `prepare` and publishes nothing; failing tests publish no tag.
+#   release   updates the published release: notes kept (generated when empty), the pull command added once,
+#             pre-release / latest set from the tag
+# A tag in the wrong format or off main fails in `prepare` and publishes no image; failing tests tag no image. In both
+# cases the release stays as published: delete it (and its tag) or fix and re-run.
+# Pushing a tag alone publishes nothing.
 # Secrets: DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (a Docker Hub access token with Read & Write on the repository).
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -215,7 +219,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Publish
+      - name: Update the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -223,14 +227,27 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
           PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
         run: |
+          heading="### Container image"
           {
-            echo "### Container image"
+            echo "$heading"
             echo
             echo '```'
             echo "docker pull $IMAGE:$VERSION"
             echo "docker run -d --name timeops -p 8080:8080 -v timeops-data:/data $IMAGE:$VERSION"
             echo '```'
-          } > notes.md
-          flags=(--verify-tag --title "TimeOps $VERSION" --notes-file notes.md --generate-notes)
-          if [[ "$PRERELEASE" == "true" ]]; then flags+=(--prerelease); else flags+=(--latest); fi
-          gh release create "$TAG" "${flags[@]}"
+          } > image.md
+          # The tag decides pre-release / latest, whatever was ticked in the UI (the image tags follow the same rule).
+          if [[ "$PRERELEASE" == "true" ]]; then state=(--prerelease); else state=(--prerelease=false --latest); fi
+
+          # Keep the release's title and notes, generate notes when it has none, and add the image section once
+          # (a re-run does not repeat it).
+          body="$(gh release view "$TAG" --json body -q .body)"
+          if [[ -z "$body" ]]; then
+            body="$(gh api "repos/$GH_REPO/releases/generate-notes" -f tag_name="$TAG" -q .body)"
+          fi
+          if [[ "$body" == *"$heading"* ]]; then
+            printf '%s\n' "$body" > notes.md
+          else
+            printf '%s\n\n%s\n' "$body" "$(cat image.md)" > notes.md
+          fi
+          gh release edit "$TAG" --notes-file notes.md "${state[@]}"

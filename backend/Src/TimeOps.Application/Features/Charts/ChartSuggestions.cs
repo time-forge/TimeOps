@@ -17,5 +17,6 @@ public static class ChartSuggestions
         new("grafana", "https://grafana.github.io/helm-charts"),
         new("argo", "https://argoproj.github.io/argo-helm"),
         new("longhorn", "https://charts.longhorn.io"),
+        new("cloudflare", "https://cloudflare.github.io/helm-charts"),
     ];
 }

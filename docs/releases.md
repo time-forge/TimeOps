@@ -43,21 +43,23 @@ A **git tag is the only source of the version**: nothing in the repository is ed
 suffix: `v0.1.0`, `v0.1.1`, `v0.2.0-rc.1`. `0.1.0`, `v0.1` or `release-1` are rejected.
 
 1. Merge what ships into `main`.
-2. Tag the commit on `main` and push the tag (or GitHub: Releases → Draft a new release → new tag):
-
-   ```bash
-   git tag v0.1.0 && git push origin v0.1.0
-   ```
-
-3. `.github/workflows/release.yml` does the rest:
+2. On GitHub: **Releases → Draft a new release**. Choose a tag → type the new tag (`v0.1.0`), target `main`, write
+   the notes (or leave them empty to have them generated) and **Publish release**.
+3. Publishing starts `.github/workflows/release.yml` (`on: release: published`). It never creates a release, it fills
+   the one you published:
    - checks the tag format and that the commit is on `main`;
    - runs the backend tests on SQLite and PostgreSQL, and the frontend lint and typecheck;
    - builds the image for amd64 and arm64 on native runners, smoke-tests each one (UI, setup endpoint, tools) and pushes
      it by digest;
    - once everything passed, tags the multi-arch image `X.Y.Z`, `X.Y` and `latest` (a pre-release gets `X.Y.Z` only);
-   - creates the GitHub Release with generated notes and the `docker pull` command.
+   - updates the release: your title and notes stay (generated notes when empty), the `docker pull` section is added
+     once, and **the tag** decides pre-release / latest (`-rc.1`, `-dev.2` → pre-release, whatever was ticked).
 
-A failing step publishes no tag: the per-architecture digests pushed before the tests finished stay untagged.
+Pushing a tag with git publishes nothing; only a published release does. Saving a draft does not start the workflow.
+
+If a step fails, no image tag is published (the per-architecture digests pushed before the tests finished stay
+untagged), but the release you published stays visible. Either fix the cause and **Re-run failed jobs** (same commit),
+or delete the release and its tag and publish a new one.
 
 **Repository secrets** (Settings → Secrets and variables → Actions): `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a
 Docker Hub personal access token with Read & Write on `ghcr.io/time-forge/timeops`).

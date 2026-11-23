@@ -152,7 +152,7 @@ pnpm lint && pnpm typecheck && pnpm build
 ```
 
 ```bash
-docker build -f deploy/docker/Dockerfile -t timeops .      # the platform image; releases: push a vX.Y.Z tag (docs/releases.md)
+docker build -f deploy/docker/Dockerfile -t timeops .      # the platform image; releases: publish a GitHub Release vX.Y.Z (docs/releases.md)
 ```
 
 Migrations must be added for **both** providers (see `.claude/rules/database.md`).
