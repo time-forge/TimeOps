@@ -38,5 +38,5 @@ YAML, with your values.
 - [MongoDB with the Percona Operator](walkthroughs/mongodb-psmdb.md): operator from its Helm repository (all namespaces) → database as Plain YAML with an application user → connect (TimeOps shell, port forward) → production checklist
 - [n8n from a private GitHub repository](walkthroughs/n8n-from-git.md): GitHub token → connect → test → prepare the chart (deploy from Git: next release)
 - [Cloudflare Tunnel](walkthroughs/cloudflare-tunnel.md): which chart → token as a secret → cloudflared from the chart or as Plain YAML (node placement) → wildcard hostnames through Traefik → move from a hand-applied cloudflared
-- [ObjectStore (S3 storage)](walkthroughs/objectstore.md): two secrets → the public Helm chart (OCI registry) → plan, apply → sign in, S3 with the AWS CLI
+- [ObjectStore (S3 storage)](walkthroughs/objectstore.md): two secrets → the public Helm chart (OCI registry) → plan, apply → sign in, S3 with the AWS CLI; behind Cloudflare Tunnel without an Ingress
 - [ObjectStore backup and restore](walkthroughs/objectstore-backup.md): backups claim → back up while it runs (to the claim or streamed) → restore side by side or in place
