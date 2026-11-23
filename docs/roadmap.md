@@ -826,3 +826,12 @@ GitHub App and webhooks (rest of 7), builds and registries (8–10), the Docker 
 - Verify `state` in the Manifest flow and the webhook signature.
 - Build args are not the place to pass secrets. Use BuildKit's `--secret` (`RUN --mount=type=secret`).
 - SSH keys: the CLI stores only their path; the platform encrypts them at rest. Host key fingerprints are pinned; user input never goes into a shell command string.
+- Data Protection's key ring is encrypted with a master key from configuration (`Encryption:MasterKey`, built
+  2026-11-23: `docs/superpowers/specs/2026-11-23-master-key-design.md`, phase 1).
+
+### 9.1 Security backlog (not started)
+
+| Item | When to do it | What is decided |
+|---|---|---|
+| **Master key rotation** (phase 2 of the master key spec) | Before TimeOps runs for other people, or as soon as a master key may have leaked. Not needed for a development install that can be reinstalled (delete the database, new key) | Host command `TimeOps.Api rotate-master-key --new-key-file <path>` (like `reset-password`, never an endpoint), run with the **old** key configured: decrypt every `data_protection_keys` row with the old key (all must succeed, else nothing is written), encrypt with the new one, one transaction; refuse a new key equal to the old; audit with both key ids only. Then the operator swaps the configuration (Docker variable / file, Kubernetes Secret `timeops-master-key`) and restarts. Stored secrets (`dp1`) are untouched. Backups taken before still need the old key: keep it until they expire. Tests on SQLite and Postgres (start with the new key reads secrets, the old key is refused, bad arguments); a user-guide page like `reset-password.md`. Estimate: 1–2 h with an agent |
+| Master key from a KMS / Vault / OS keychain | With desktop packaging (keychain) or a cloud install that has a KMS | A new `IMasterKeySource` implementation; nothing else changes |

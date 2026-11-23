@@ -8,7 +8,9 @@
 #   kubectl -n timeops port-forward svc/timeops 8080:8080     # open http://localhost:8080, create the first admin
 #
 # The master key encrypts TimeOps' encryption keys in the database: without it the pod does not start, and a database
-# (or a backup) cannot be read with another one. It is never in this file.
+# (or a backup) cannot be read with another one. It is never in this file. The image must be a version with the master
+# key (newer than 0.1.0-dev.3). Upgrading an installation from 0.1.0-dev.3 or older: docs/releases.md, "Upgrade from
+# a version without the master key" (back up first; there is no way back to the old version without that backup).
 #
 # Then expose it (the Ingress at the end of this file, commented out). Never before the first admin exists: until then
 # anyone who opens the page becomes the system admin.
