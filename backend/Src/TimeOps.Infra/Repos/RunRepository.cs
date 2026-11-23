@@ -76,19 +76,29 @@ public sealed class RunRepository(AppDbContext db) : Repository<ProvisionRun>(db
             .Select(r => r.Id).ToListAsync(ct);
         if (expired.Count == 0) return 0;
 
-        var interrupted = await Set.Where(r => expired.Contains(r.Id) && r.Status == RunStatus.Running && r.LeaseExpiresAt < now)
-            .ExecuteUpdateAsync(u => u
-                .SetProperty(r => r.Status, RunStatus.Interrupted)
-                .SetProperty(r => r.ErrorMessage, InterruptedMessage)
-                .SetProperty(r => r.FinishedAt, now)
-                .SetProperty(r => r.OwnerId, (string?)null)
-                .SetProperty(r => r.LeaseExpiresAt, (DateTime?)null), ct);
-        await Steps.Where(s => expired.Contains(s.RunId) && s.Status == StepStatuses.Running)
-            .ExecuteUpdateAsync(u => u
-                .SetProperty(s => s.Status, StepStatuses.Failed)
-                .SetProperty(s => s.Message, InterruptedMessage)
-                .SetProperty(s => s.FinishedAt, now), ct);
-        return interrupted;
+        // One transaction: a reader never sees the run interrupted while its open step still shows running. Through the
+        // execution strategy (Postgres retries on failure); both updates are filtered, so a retry repeats them safely.
+        var strategy = DbContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await DbContext.Database.BeginTransactionAsync(ct);
+            var interrupted = await Set.Where(r => expired.Contains(r.Id) && r.Status == RunStatus.Running && r.LeaseExpiresAt < now)
+                .ExecuteUpdateAsync(u => u
+                    .SetProperty(r => r.Status, RunStatus.Interrupted)
+                    .SetProperty(r => r.ErrorMessage, InterruptedMessage)
+                    .SetProperty(r => r.FinishedAt, now)
+                    .SetProperty(r => r.OwnerId, (string?)null)
+                    .SetProperty(r => r.LeaseExpiresAt, (DateTime?)null), ct);
+            // Only steps of runs this sweep interrupted: an owner that renewed its lease meanwhile keeps its step.
+            await Steps.Where(s => expired.Contains(s.RunId) && s.Status == StepStatuses.Running
+                    && Set.Any(r => r.Id == s.RunId && r.Status == RunStatus.Interrupted))
+                .ExecuteUpdateAsync(u => u
+                    .SetProperty(s => s.Status, StepStatuses.Failed)
+                    .SetProperty(s => s.Message, InterruptedMessage)
+                    .SetProperty(s => s.FinishedAt, now), ct);
+            await transaction.CommitAsync(ct);
+            return interrupted;
+        });
     }
 
     public async Task<bool> TryCancelQueuedAsync(Guid workspaceId, Guid runId, DateTime now, CancellationToken ct) =>
