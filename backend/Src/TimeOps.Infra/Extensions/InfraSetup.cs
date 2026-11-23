@@ -5,6 +5,7 @@ using TimeOps.Kubernetes.Apply;
 using Microsoft.Extensions.Options;
 using TimeOps.Infra.Kubernetes;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -52,10 +53,18 @@ public static class InfraSetup
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
-        // Key ring in the database for now (decision and limitation: docs/database.md "Key ring").
+        // Key ring in the database, each key encrypted with the master key from the host's `Encryption` settings
+        // (docs/database.md "Key ring", docs/superpowers/specs/2026-11-23-master-key-design.md).
+        // Every host binds and validates it at start (Api: EncryptionConfig.AddTimeOpsEncryption); unbound, the first
+        // read of the key ring fails with the settings' problem.
+        services.AddOptions<EncryptionOptions>();
+        services.AddSingleton<IMasterKeySource, ConfiguredMasterKeySource>();
+        services.AddScoped<KeyRingProtection>();
         services.AddDataProtection()
             .SetApplicationName(DataProtectionApplicationName)
             .PersistKeysToDbContext<AppDbContext>();
+        services.AddOptions<KeyManagementOptions>()
+            .Configure<IMasterKeySource>((options, keys) => options.XmlEncryptor = new MasterKeyXmlEncryptor(keys));
         // The only user of Data Protection for secrets (.claude/rules/backend.md "Secrets").
         services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
 
@@ -128,6 +137,9 @@ public static class InfraSetup
             // Several processes (desktop Api, CLI) may share the file: WAL lets readers and one writer coexist.
             await db.Database.ExecuteSqlRawAsync(SqliteEnableWal, ct);
         }
+
+        // Before anything below can read or create a key (the legacy token move decrypts secrets).
+        await scope.ServiceProvider.GetRequiredService<KeyRingProtection>().ProtectAsync(ct);
 
         await scope.ServiceProvider.GetRequiredService<IWorkspaceBootstrapService>().EnsureDefaultWorkspaceAsync(ct);
         await scope.ServiceProvider.GetRequiredService<IRoleBootstrapService>().EnsureRolesAsync(ct);

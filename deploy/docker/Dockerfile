@@ -1,8 +1,10 @@
 # TimeOps platform: the Api with the React UI embedded, one container (docs/releases.md).
 #   docker build -f deploy/docker/Dockerfile -t timeops .
-#   docker run -d --name timeops -p 8080:8080 -v timeops-data:/data timeops
+#   openssl rand -base64 32 > timeops-master.key      # once: the master key, keep a copy apart from the data
+#   docker run -d --name timeops -p 8080:8080 -v timeops-data:/data -e Encryption__MasterKey="$(cat timeops-master.key)" timeops
 # Then open http://localhost:8080: the first visit creates the first system admin. Everything TimeOps keeps is in
-# /data (SQLite database with the key ring, Git cache): back it up as docs/user-guide/backup.md says.
+# /data (SQLite database with the key ring, encrypted with the master key; Git cache): back it up as
+# docs/user-guide/backup.md says. Without its master key a backup cannot be read.
 
 # The UI: built on the build machine's architecture (its output is plain files), embedded into the Api by its build.
 FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS ui

@@ -56,7 +56,8 @@ src/
   (`MOCKED_RESOURCES` in `src/lib/env.ts`: clusters, kube) use their mock in `src/mocks/services/`.
   `useMocks` is false in production builds regardless of the variable.
 - **Auth and every shipped endpoint are never mocked** (`authService` always calls the Api): the Api must run during
-  frontend development (`dotnet run --project Src/TimeOps.Api`, SQLite, zero setup). A "no login" mode, if ever
+  frontend development (`dotnet run --project Src/TimeOps.Api`, SQLite; once per machine a master key in the
+  git-ignored `backend/Src/TimeOps.Api/appsettings.Development.local.json`, the Api's start error says how). A "no login" mode, if ever
   needed, is an Api setting, never a frontend flag.
 - Pages and hooks never import from `src/mocks/`; only `src/services/api/*` does. A mock service has exactly the
   shape of its HTTP service (`export type XxxService = typeof httpXxxService`).

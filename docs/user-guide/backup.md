@@ -14,10 +14,12 @@ What is **not** in the database, and needs no backup:
   the tools made for it, for example CloudNativePG backups ([PostgreSQL walkthrough](walkthroughs/postgres-cnpg.md)),
   ObjectStore's own backups ([ObjectStore backup](walkthroughs/objectstore-backup.md)) or Velero.
 
-> **A backup holds your secrets and the key that decrypts them.** TimeOps encrypts credentials, workspace secrets and
-> kubeconfigs, but the encryption keys live in the same database (table `data_protection_keys`). Whoever has a backup
-> file can read every secret in it. Encrypt each backup (see [Encrypt the backup](#encrypt-the-backup)) and store it
-> like a password.
+> **A backup is readable only with the master key.** TimeOps encrypts credentials, workspace secrets and kubeconfigs;
+> the keys that do it (table `data_protection_keys`) are themselves encrypted with the **master key**
+> (`Encryption:MasterKey`), which is never in the database. Keep the master key in a password manager and a second
+> safe place, **apart from the backups**: without it a restored database starts with no readable secret (TimeOps
+> refuses to start with another key). Still encrypt each backup ([Encrypt the backup](#encrypt-the-backup)): it also
+> holds users, their password hashes, the audit log and your whole configuration.
 
 | Database | Back up with | Restore with |
 |---|---|---|
@@ -162,7 +164,8 @@ point-in-time recovery): [PostgreSQL walkthrough](walkthroughs/postgres-cnpg.md)
 
 ## Encrypt the backup
 
-Every backup contains the key ring, so encrypt it before it leaves the machine. With [age](https://age-encryption.org)
+The key ring in a backup is encrypted with the master key, but the rest of the database is not (users and password
+hashes, audit log, configuration): encrypt each backup before it leaves the machine. With [age](https://age-encryption.org)
 (`apt install age`, `brew install age`):
 
 ```bash
@@ -177,6 +180,10 @@ age -d -i timeops-backup.key -o timeops-….db timeops-….db.age           # to
 
 A restore puts TimeOps back to the instant of the backup. Restore into the **same or a newer** TimeOps version: on
 start, TimeOps applies the migrations the backup lacks; an older version does not know the newer tables.
+
+Start the restored database with **the master key it was used with** (`Encryption:MasterKey` /
+`Encryption:MasterKeyFile`). With another key TimeOps stops at start and names both key ids; a backup from before the
+master key existed (plain key ring) is protected with the configured key on its first start.
 
 ### SQLite
 
@@ -327,5 +334,7 @@ TimeOps now believes what was true at the backup's instant. Your servers and clu
 | `Error: unable to open database file` | Wrong path, or the volume is not mounted in this container |
 | The copy misses the latest changes | It was taken with `cp`, not `VACUUM INTO` / `.backup` |
 | After a restore, credentials and secrets show as unreadable | The backup was taken from another installation, or `data_protection_keys` was emptied: restore a complete backup of this installation |
+| TimeOps stops at start: `… protected with master key <id>, but the configured Encryption:MasterKey is <id>` | The database was used with another master key: configure that one (the ids tell which) |
+| TimeOps stops at start: `Encryption:MasterKey is required` | No master key configured: set the one this database was used with |
 | TimeOps fails on start after a restore with a migration error | The backup is from a newer TimeOps version: run that version |
 | `pg_restore: error: … already exists` | The target database is not empty: restore into a new database (step 2) |

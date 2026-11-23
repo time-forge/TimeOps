@@ -11,6 +11,8 @@ using TimeOps.Infra.Extensions;
 // web server, no hosted services. Its arguments are not configuration, so the builder does not see them.
 var commandArgs = args.Length > 0 && args[0] == ResetPasswordCommand.Name ? args[1..] : null;
 var builder = WebApplication.CreateBuilder(commandArgs is null ? args : []);
+// appsettings.{Environment}.local.json: a developer's master key and other personal settings, ignored by Git.
+builder.Configuration.AddLocalSettingsFile(builder.Environment);
 // Commands print their own short errors; framework logs (EF stack traces) would only bury them.
 if (commandArgs is not null) builder.Logging.ClearProviders();
 
@@ -23,6 +25,7 @@ builder.Services.AddHostedService<AppRunWorker>();
 builder.Services.AddHostedService<TerminalIdleWorker>();
 builder.Services.AddHostedService<SourceCacheWorker>();
 builder.Services.AddTimeOpsDatabase(builder.Configuration);
+builder.Services.AddTimeOpsEncryption(builder.Configuration);
 builder.Services.AddTimeOpsServices();
 builder.Services.AddTimeOpsAuth(builder.Services.AddTimeOpsIdentity());
 builder.Services.AddTimeOpsApplication();

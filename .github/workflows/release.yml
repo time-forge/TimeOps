@@ -156,7 +156,8 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
-          docker run -d --name timeops -p 8080:8080 "$IMAGE@$DIGEST"
+          # A throwaway master key: the Api refuses to start without one (Encryption:MasterKey).
+          docker run -d --name timeops -p 8080:8080 -e Encryption__MasterKey="$(openssl rand -base64 32)" "$IMAGE@$DIGEST"
           for _ in $(seq 1 30); do curl -fs -o /dev/null http://localhost:8080/ && break; sleep 2; done
           curl -fsS http://localhost:8080/ | grep -q '<title>TimeOps</title>'
           curl -fsS http://localhost:8080/api/v1/auth/setup | grep -q '"needsSetup":true'
@@ -233,7 +234,8 @@ jobs:
             echo
             echo '```'
             echo "docker pull $IMAGE:$VERSION"
-            echo "docker run -d --name timeops -p 8080:8080 -v timeops-data:/data $IMAGE:$VERSION"
+            echo "openssl rand -base64 32 > timeops-master.key   # once; keep a copy apart from the data"
+            echo "docker run -d --name timeops -p 8080:8080 -v timeops-data:/data -e Encryption__MasterKey=\"\$(cat timeops-master.key)\" $IMAGE:$VERSION"
             echo '```'
           } > image.md
           # The tag decides pre-release / latest, whatever was ticked in the UI (the image tags follow the same rule).

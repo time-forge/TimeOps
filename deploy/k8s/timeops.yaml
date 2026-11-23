@@ -1,8 +1,14 @@
 # TimeOps on Kubernetes, without Helm (docs/releases.md, "Run on Kubernetes"). A Helm chart comes later.
 #
+#   kubectl create namespace timeops
+#   openssl rand -base64 32 > timeops-master.key      # once; keep it in a password manager, apart from the backups
+#   kubectl -n timeops create secret generic timeops-master-key --from-file=master.key=timeops-master.key
 #   kubectl apply -f deploy/k8s/timeops.yaml
 #   kubectl -n timeops rollout status deploy/timeops
 #   kubectl -n timeops port-forward svc/timeops 8080:8080     # open http://localhost:8080, create the first admin
+#
+# The master key encrypts TimeOps' encryption keys in the database: without it the pod does not start, and a database
+# (or a backup) cannot be read with another one. It is never in this file.
 #
 # Then expose it (the Ingress at the end of this file, commented out). Never before the first admin exists: until then
 # anyone who opens the page becomes the system admin.
@@ -107,6 +113,9 @@ spec:
               value: "Data Source=/data/timeops.db;Default Timeout=30"
             - name: Sources__CacheDirectory
               value: /data/sources
+            # The master key, from the Secret timeops-master-key (created by hand, see the top of this file).
+            - name: Encryption__MasterKeyFile
+              value: /secrets/master-key/master.key
             # PostgreSQL instead of SQLite (then more replicas are possible):
             # - name: Database__Provider
             #   value: postgres
@@ -115,6 +124,9 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: master-key
+              mountPath: /secrets/master-key
+              readOnly: true
           # Migrations run at start: give the first start time before liveness counts.
           startupProbe:
             httpGet: { path: /api/v1/auth/setup, port: http }
@@ -142,6 +154,10 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: timeops-data
+        - name: master-key
+          secret:
+            secretName: timeops-master-key
+            defaultMode: 0440            # root:1654 (fsGroup): the app user reads it through its group
 ---
 apiVersion: v1
 kind: Service

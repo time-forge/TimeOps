@@ -15,7 +15,7 @@ roles** (ASP.NET Core Identity).
 | Users | **ASP.NET Core Identity** tables (`users`, `roles`, `user_roles`, plus Identity's unused `user_claims`, `user_logins`, `user_tokens`, `role_claims`). Installation-level (no `workspace_id`). Every host requires login; the first user is created on the setup page. Roles are a fixed global list (`dev`, `admin`, `system admin`, `user`), seeded on startup. Per-workspace membership (`workspace_members`) is planned. |
 | Identity timestamps | `users.lockout_end` stays Identity's `DateTimeOffset?` (written as UTC, never queried or sorted): the one exception to "UTC `DateTime` everywhere". |
 | Secrets | Always through `ISecretProtector` (Encrypt/Decrypt with a scope = workspace id + purpose); today implemented with ASP.NET Data Protection. Ciphertext is versioned (`dp1:…`) so the algorithm can change without breaking stored rows. Only ciphertext is stored; secrets are never returned by the Api, except application YAML / values, which are user content shown in their editor (encrypted at rest only). Rows written before encryption (development databases only; never released) are not converted: they show as `sourceUnreadable` until pasted again. |
-| Key ring | Stored in the database (`data_protection_keys`). **Known limitation:** keys sit next to the ciphertext, so a leaked database backup leaks the secrets. Revisit before production use of server mode (file store or `ProtectKeysWithCertificate`). Backups must include this table (how to back up: `docs/user-guide/backup.md`). |
+| Key ring | Stored in the database (`data_protection_keys`), **each key encrypted with the master key** (`Encryption:MasterKey` / `Encryption:MasterKeyFile`, never in the database; AES-256-GCM, `Infra/Security`). A database or backup alone decrypts nothing; restoring needs the same master key. Plain keys of databases from before the master key are encrypted on the first start with one (`KeyRingProtection`); a wrong master key stops the start. Backups must include this table (`docs/user-guide/backup.md`). Spec: `docs/superpowers/specs/2026-11-23-master-key-design.md`. |
 | Terminology | **Server** = the managed machine (`host` = its address). **Step** (one idempotent action) → **Profile** (steps for one machine, e.g. `k3s-server`) → **Playbook** (profiles across machines in order, e.g. `k3s-cluster`). **Plan** = dry-run only. |
 | Profiles, playbooks | YAML embedded in the code, not in the database. Every run stores a **snapshot** of what it executed. |
 | Groups | None. A node's role in a cluster (`server`/`agent`) is the group; server labels come later. |
@@ -883,7 +883,8 @@ object-history filters have their indexes and come later. Lists, polling and vie
 
 Installation-level key ring of ASP.NET Data Protection (`PersistKeysToDbContext`), renamed to snake_case:
 `id` (int identity PK), `friendly_name` (string(200), nullable), `xml` (string(16000), nullable; length
-configured on the framework entity). See the **Key ring** decision.
+configured on the framework entity). Each key's secret in `xml` is an `encryptedSecret` element holding TimeOps'
+`encryptedKey` (Base64 of version, master key id, nonce, tag, ciphertext). See the **Key ring** decision.
 
 ### `users`
 
@@ -1008,4 +1009,4 @@ deleting a run cascades to its servers, steps and logs. **Implemented:** log siz
 
 - Server labels (selectors for playbooks across servers), jump hosts (`servers.jump_server_id`).
 - Credential rotation audit; host key history.
-- Key ring outside the database for production server mode.
+- Master key rotation (`TimeOps.Api rotate-master-key`, phase 2 of the master key spec); master key from a KMS / Vault.

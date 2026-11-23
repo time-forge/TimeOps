@@ -12,6 +12,7 @@ using TimeOps.Api.Configs;
 using TimeOps.Api.Endpoints;
 using TimeOps.Contracts.Auth;
 using TimeOps.Infra.Contexts;
+using TimeOps.Infra.Security;
 
 namespace TimeOps.IntegrationTests.Infrastructure;
 
@@ -39,6 +40,10 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
     public const string PostgresServerKey = "Test:Database:PostgresServer";
     private const string TestEnvironment = "Development";
     private const string MonitoringEnabledKey = "Monitoring:Enabled";
+
+    /// <summary>The master key every test Api runs with (32 fixed bytes, Base64): never a real one.</summary>
+    public const string TestMasterKey = "VGltZU9wcyB0ZXN0IG1hc3RlciBrZXkgLSAzMiBieXQ=";
+    public const string MasterKeySetting = EncryptionOptions.MasterKeySetting;
 
     /// <summary>Read once; immutable (no static mutable configuration).</summary>
     private static readonly IConfiguration Settings = new ConfigurationBuilder()
@@ -138,6 +143,7 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Provisioning:LeaseRenewSeconds", "5");
         builder.UseSetting("Provisioning:LeaseSeconds", "15");
         builder.UseSetting($"ConnectionStrings:{DatabaseConfig.ConnectionStringName}", ConnectionString());
+        builder.UseSetting(MasterKeySetting, TestMasterKey);
         // Source engine: a cache of this factory's own, and file:// so tests use local fixture repositories.
         builder.UseSetting("Sources:CacheDirectory", SourcesCacheDirectory);
         builder.UseSetting("Sources:AllowedSchemes:0", "https");
@@ -164,9 +170,13 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
     /// <summary>This factory's source cache (deleted on dispose).</summary>
     public string SourcesCacheDirectory { get; } = Path.Combine(Path.GetTempPath(), "timeops-test-sources-" + Guid.NewGuid().ToString("N"));
 
+    /// <summary>False for a factory whose host never starts (startup tests): reaching <c>Services</c> to drop the
+    /// Postgres database would start it again, and there is no database to drop.</summary>
+    protected virtual bool DropsDatabaseOnDispose => true;
+
     public override async ValueTask DisposeAsync()
     {
-        if (_provider == DatabaseConfig.Postgres)
+        if (_provider == DatabaseConfig.Postgres && DropsDatabaseOnDispose)
         {
             await using var scope = Services.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureDeletedAsync();

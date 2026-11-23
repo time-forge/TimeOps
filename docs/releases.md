@@ -6,15 +6,35 @@ Docker Hub as `ghcr.io/time-forge/timeops` for `linux/amd64` and `linux/arm64`.
 ## Run the image
 
 ```bash
-docker run -d --name timeops -p 8080:8080 -v timeops-data:/data ghcr.io/time-forge/timeops:latest
+openssl rand -base64 32 > timeops-master.key    # once: the master key (see below)
+docker run -d --name timeops -p 8080:8080 -v timeops-data:/data \
+  -e Encryption__MasterKey="$(cat timeops-master.key)" ghcr.io/time-forge/timeops:latest
 ```
 
 Open `http://localhost:8080`: the first visit creates the first `system admin`.
 
+**The master key is required.** TimeOps encrypts every stored secret, and the keys that do it are kept in the database
+encrypted with this master key. Without it the container does not start (the log says what to set); with another one
+it refuses the database. Keep `timeops-master.key` in a password manager, **apart from the data and its backups**: a
+backup is only readable with it.
+
+The variable is the quick start; it shows in `docker inspect` and in the host's process list. On a server, mount the
+key as a read-only file instead (it must be readable by the image's user, uid 1654):
+
+```bash
+sudo install -o 1654 -m 0400 timeops-master.key /etc/timeops/master.key
+docker run -d --name timeops -p 8080:8080 -v timeops-data:/data \
+  -v /etc/timeops/master.key:/run/secrets/master.key:ro \
+  -e Encryption__MasterKeyFile=/run/secrets/master.key ghcr.io/time-forge/timeops:latest
+```
+
+(Kubernetes: a Secret mounted the same way, see below.)
+
 | | |
 |---|---|
 | Port | `8080` (HTTP) |
-| Data | `/data`: the SQLite database `timeops.db` (with the key ring) and the Git cache `sources/`. Mount a volume; back it up as [the backup guide](user-guide/backup.md) says |
+| Data | `/data`: the SQLite database `timeops.db` (with the key ring, encrypted with the master key) and the Git cache `sources/`. Mount a volume; back it up as [the backup guide](user-guide/backup.md) says |
+| Master key | **Required**: `-e Encryption__MasterKey=<openssl rand -base64 32>` or `-e Encryption__MasterKeyFile=<file>`. Never in the database; keep a copy apart from it |
 | User | `app` (uid 1654), not root |
 | Tools in the image | `helm` (pinned, checksum checked), `git`, `sqlite3` (online backups: `docker exec timeops sqlite3 /data/timeops.db "VACUUM INTO '/data/backup.db'"`) |
 | PostgreSQL | `-e Database__Provider=postgres -e ConnectionStrings__TimeOps="Host=…;Database=timeops;Username=…;Password=…"` |
@@ -29,10 +49,17 @@ PostgreSQL.
 volume for `/data`, one pod (`Recreate`), a Service on port 8080, and a commented-out Ingress.
 
 ```bash
+kubectl create namespace timeops
+openssl rand -base64 32 > timeops-master.key     # once; into a password manager, apart from the backups
+kubectl -n timeops create secret generic timeops-master-key --from-file=master.key=timeops-master.key
 kubectl apply -f deploy/k8s/timeops.yaml
 kubectl -n timeops rollout status deploy/timeops
 kubectl -n timeops port-forward svc/timeops 8080:8080
 ```
+
+The Secret `timeops-master-key` is mounted read-only and read through `Encryption__MasterKeyFile`; it is created by
+hand so the key never sits in the manifest or in Git. Delete `timeops-master.key` from the machine once it is stored
+safely.
 
 1. Open `http://localhost:8080` and create the first admin **through the port forward**. Until an admin exists, anyone
    who opens the page becomes the system admin: never expose TimeOps before this step.
@@ -77,7 +104,7 @@ deploy itself: the apply restarts the pod running it, and the run ends `interrup
 
 ```bash
 docker build -f deploy/docker/Dockerfile -t timeops .
-docker run --rm -p 8080:8080 -v timeops-data:/data timeops
+docker run --rm -p 8080:8080 -v timeops-data:/data -e Encryption__MasterKey="$(cat timeops-master.key)" timeops
 ```
 
 The Dockerfile builds the UI (`pnpm build`), embeds `frontend/dist` into `TimeOps.Api` (`TimeOps.Api.csproj`,
