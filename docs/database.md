@@ -940,7 +940,7 @@ needed; global roles stay as they are.
 | `cluster_nodes` | unique `(workspace_id, server_id)` (now) | A server is in at most one cluster; "is this server a node?" (server delete 409, run locks); FK index |
 | `cluster_nodes` | `(workspace_id, cluster_id)` (now) | Nodes of a cluster; FK index |
 | `applications` | unique `(workspace_id, cluster_id, namespace, name)` (now) | Name uniqueness per cluster namespace; cluster filter of the list; "cluster has applications"; FK index |
-| `applications` | `(workspace_id, name)` (now) | Applications page in name order (default), paged; search and other sorts scan the workspace's rows |
+| `applications` | `(workspace_id, name)` (now) | Applications page in name order (default), paged; search and other sorts scan the workspace's rows; so do the Charts page's repository suggestions (`ListHelmRepoUrlsAsync`) |
 | `applications` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target (future children) |
 | `application_runs` | `(workspace_id, queued_at)` (now) | Application runs page, newest first, paged; its filters scan the workspace's rows |
 | `application_runs` | `(workspace_id, app_id, queued_at)` (now) | Run history of one application; "has an active run" (`HasActiveRunAsync`, delete / forget check) |

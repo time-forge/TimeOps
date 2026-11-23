@@ -26,7 +26,7 @@ Status: scaffold only. Conventions are modelled on the sibling project `/Users/d
 backend/                          .NET solution (TimeOps.slnx, global.json, Directory.*.props)
   Core/TimeOps.EfCore.Extensions  IRepository<T>/Repository<T>, Entity, AuditedEntity, EF helpers
   Src/TimeOps.Provisioning        configuration-management engine (YAML profiles, step engine, SSH); no DB
-  Src/TimeOps.Kubernetes          deploy engine (helm template, manifests, server-side apply, health); no DB
+  Src/TimeOps.Kubernetes          deploy engine (helm template, manifests, server-side apply, health, chart repositories); no DB
   Src/TimeOps.Sources             source engine (git fetch, per-tenant cache, guarded snapshots); no DB
   Src/TimeOps.Domains             entities (AggregateRoot) + repository interfaces (Repositories/)
   Src/TimeOps.Contracts           request/response records + command/query messages; no dependencies

@@ -7,6 +7,10 @@ paths:
   - "backend/Src/TimeOps.Infra/Kubernetes/**"
   - "backend/Src/TimeOps.Infra/Services/Apps/**"
   - "backend/Src/TimeOps.Infra/Services/Clusters/**"
+  - "backend/Src/TimeOps.Application/Features/Charts/**"
+  - "backend/Src/TimeOps.Infra/Services/Charts/**"
+  - "backend/Src/TimeOps.Infra/Charts/**"
+  - "backend/Tests/TimeOps.IntegrationTests/FeatureTests/ChartTest/**"
 ---
 
 # Kubernetes deploy engine rules
@@ -102,6 +106,22 @@ Spec: `docs/superpowers/specs/2026-11-11-cluster-resources-design.md`; API: `doc
   (`pod.exec`). Tests fake `IPodShellOpener` (integration) and use a loopback WebSocket pair (engine), since the exec
   WebSocket bypasses the stub `HttpClient` handlers.
 - Objects labelled `timeops.io/app` carry their application id; the UI warns before edit, scale, restart and delete.
+
+## Chart repositories (Charts page)
+
+API: `docs/api/charts.md`.
+
+- `Charts/` reads public Helm repositories over HTTP(S): `ChartIndex` (index.yaml → charts by name, versions newest
+  first, `ChartVersions` SemVer order), `ChartPackage` (the chart's own `README.md` / `values.yaml` from the `.tgz`,
+  streamed, 512 KiB each), `IChartRepositoryReader` / `HttpChartRepositoryReader` (size caps, timeout, conditional
+  `If-None-Match`, at most `MaxConcurrentReads` at once; failures as `ChartRepositoryFailure`, messages name host and
+  status only). URLs go through `ChartRepositoryUrls` (http(s), no user info, query or fragment). Every connection,
+  redirects and archive hosts included, passes `HttpChartRepositoryReader.IsBlocked` (link-local / cloud metadata,
+  multicast, unspecified refused; private and loopback allowed for self-hosted repositories). Archives are inflated at
+  most `ChartPackage.MaxDecompressedBytes`. The engine caches nothing: `ChartService` (Infra) keeps reads in
+  `IChartIndexCache` (`InMemoryChartIndexCache`, singleton).
+- Integration tests replace `IChartRepositoryReader` with `FakeChartRepositoryReader` (`ChartApiFactory`); engine tests
+  use a stub `HttpMessageHandler` and archives built in memory.
 
 ## Application tree
 

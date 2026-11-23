@@ -3,12 +3,18 @@ import { ArrowLeft } from "lucide-react"
 import { z } from "zod"
 
 import { AppForm } from "@/components/apps/app-form"
-import { appFormDefaults, toSourceRequest } from "@/lib/app-form"
+import { appFormDefaults, suggestName, toSourceRequest } from "@/lib/app-form"
 import { useCreateApp, useStartAppRun } from "@/hooks/api/use-app"
 import { useGetClusterList } from "@/hooks/api/use-cluster"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 
-const searchSchema = z.object({ clusterId: z.string().optional().catch(undefined) })
+/** `repoUrl` + `chart` (+ `version`) come from the Charts page's "Create application". */
+const searchSchema = z.object({
+  clusterId: z.string().optional().catch(undefined),
+  repoUrl: z.string().optional().catch(undefined),
+  chart: z.string().optional().catch(undefined),
+  version: z.string().optional().catch(undefined),
+})
 
 export const Route = createFileRoute("/_app/applications/new")({
   validateSearch: searchSchema,
@@ -18,7 +24,7 @@ export const Route = createFileRoute("/_app/applications/new")({
 function NewApplicationPage() {
   const workspaceId = useWorkspaceId()
   const navigate = useNavigate()
-  const { clusterId } = Route.useSearch()
+  const { clusterId, repoUrl, chart, version } = Route.useSearch()
   const { data: clusters } = useGetClusterList(workspaceId)
   const create = useCreateApp(workspaceId, { meta: { skipErrorToast: true } })
   // A failed plan start toasts (the application exists by then; its page offers Plan again).
@@ -44,7 +50,18 @@ function NewApplicationPage() {
       </div>
       {clusters && (
         <AppForm
-          initial={appFormDefaults(undefined, initialCluster, workspaceId)}
+          initial={{
+            ...appFormDefaults(undefined, initialCluster, workspaceId),
+            ...(repoUrl && chart
+              ? {
+                  sourceType: "helm_repo" as const,
+                  repoUrl,
+                  chart,
+                  version: version ?? "",
+                  name: suggestName(chart, repoUrl) ?? "",
+                }
+              : {}),
+          }}
           clusters={clusters}
           editing={false}
           isPending={create.isPending || start.isPending}

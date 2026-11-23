@@ -19,6 +19,7 @@ import { Route as AppApplicationsIndexRouteImport } from './routes/_app/applicat
 import { Route as AppApplicationsAppIdRouteImport } from './routes/_app/applications/$appId'
 import { Route as AppApplicationsNewRouteImport } from './routes/_app/applications/new'
 import { Route as AppAuditIndexRouteImport } from './routes/_app/audit/index'
+import { Route as AppChartsIndexRouteImport } from './routes/_app/charts/index'
 import { Route as AppClustersIndexRouteImport } from './routes/_app/clusters/index'
 import { Route as AppClustersClusterIdRouteRouteImport } from './routes/_app/clusters/$clusterId/route'
 import { Route as AppCredentialsIndexRouteImport } from './routes/_app/credentials/index'
@@ -94,6 +95,11 @@ const AppApplicationsNewRoute = AppApplicationsNewRouteImport.update({
 const AppAuditIndexRoute = AppAuditIndexRouteImport.update({
   id: '/audit/',
   path: '/audit/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppChartsIndexRoute = AppChartsIndexRouteImport.update({
+  id: '/charts/',
+  path: '/charts/',
   getParentRoute: () => AppRoute,
 } as any)
 const AppClustersIndexRoute = AppClustersIndexRouteImport.update({
@@ -262,6 +268,7 @@ export interface FileRoutesByFullPath {
   '/servers/$serverId': typeof AppServersServerIdRoute
   '/applications/': typeof AppApplicationsIndexRoute
   '/audit/': typeof AppAuditIndexRoute
+  '/charts/': typeof AppChartsIndexRoute
   '/clusters/': typeof AppClustersIndexRoute
   '/credentials/': typeof AppCredentialsIndexRoute
   '/environments/': typeof AppEnvironmentsIndexRoute
@@ -299,6 +306,7 @@ export interface FileRoutesByTo {
   '/servers/$serverId': typeof AppServersServerIdRoute
   '/applications': typeof AppApplicationsIndexRoute
   '/audit': typeof AppAuditIndexRoute
+  '/charts': typeof AppChartsIndexRoute
   '/clusters': typeof AppClustersIndexRoute
   '/credentials': typeof AppCredentialsIndexRoute
   '/environments': typeof AppEnvironmentsIndexRoute
@@ -339,6 +347,7 @@ export interface FileRoutesById {
   '/_app/servers/$serverId': typeof AppServersServerIdRoute
   '/_app/applications/': typeof AppApplicationsIndexRoute
   '/_app/audit/': typeof AppAuditIndexRoute
+  '/_app/charts/': typeof AppChartsIndexRoute
   '/_app/clusters/': typeof AppClustersIndexRoute
   '/_app/credentials/': typeof AppCredentialsIndexRoute
   '/_app/environments/': typeof AppEnvironmentsIndexRoute
@@ -379,6 +388,7 @@ export interface FileRouteTypes {
     | '/servers/$serverId'
     | '/applications/'
     | '/audit/'
+    | '/charts/'
     | '/clusters/'
     | '/credentials/'
     | '/environments/'
@@ -416,6 +426,7 @@ export interface FileRouteTypes {
     | '/servers/$serverId'
     | '/applications'
     | '/audit'
+    | '/charts'
     | '/clusters'
     | '/credentials'
     | '/environments'
@@ -455,6 +466,7 @@ export interface FileRouteTypes {
     | '/_app/servers/$serverId'
     | '/_app/applications/'
     | '/_app/audit/'
+    | '/_app/charts/'
     | '/_app/clusters/'
     | '/_app/credentials/'
     | '/_app/environments/'
@@ -557,6 +569,13 @@ declare module '@tanstack/react-router' {
       path: '/audit'
       fullPath: '/audit/'
       preLoaderRoute: typeof AppAuditIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/charts/': {
+      id: '/_app/charts/'
+      path: '/charts'
+      fullPath: '/charts/'
+      preLoaderRoute: typeof AppChartsIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/clusters/': {
@@ -805,6 +824,7 @@ interface AppRouteChildren {
   AppServersServerIdRoute: typeof AppServersServerIdRoute
   AppApplicationsIndexRoute: typeof AppApplicationsIndexRoute
   AppAuditIndexRoute: typeof AppAuditIndexRoute
+  AppChartsIndexRoute: typeof AppChartsIndexRoute
   AppClustersIndexRoute: typeof AppClustersIndexRoute
   AppCredentialsIndexRoute: typeof AppCredentialsIndexRoute
   AppEnvironmentsIndexRoute: typeof AppEnvironmentsIndexRoute
@@ -827,6 +847,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppServersServerIdRoute: AppServersServerIdRoute,
   AppApplicationsIndexRoute: AppApplicationsIndexRoute,
   AppAuditIndexRoute: AppAuditIndexRoute,
+  AppChartsIndexRoute: AppChartsIndexRoute,
   AppClustersIndexRoute: AppClustersIndexRoute,
   AppCredentialsIndexRoute: AppCredentialsIndexRoute,
   AppEnvironmentsIndexRoute: AppEnvironmentsIndexRoute,

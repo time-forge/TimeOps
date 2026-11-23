@@ -212,6 +212,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/charts/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetChartRepositories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/charts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCharts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/charts/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetChart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/clusters": {
         parameters: {
             query?: never;
@@ -1261,6 +1309,21 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["AuditEventPageResponse"];
         };
+        ApiResponseOfChartDetailResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ChartDetailResponse"];
+        };
+        ApiResponseOfChartListResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ChartListResponse"];
+        };
+        ApiResponseOfChartRepositoriesResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ChartRepositoriesResponse"];
+        };
         ApiResponseOfClusterResponse: {
             success: boolean;
             traceId: string;
@@ -1768,6 +1831,64 @@ export interface components {
         };
         /** @enum {unknown} */
         AuthMethod: "password" | "ssh_key" | "workspace_key";
+        ChartDetailResponse: {
+            repoUrl: string;
+            name: string;
+            version: string;
+            appVersion: null | string;
+            description: null | string;
+            home: null | string;
+            icon: null | string;
+            kubeVersion: null | string;
+            created: null | string;
+            deprecated: boolean;
+            sources: string[];
+            keywords: string[];
+            maintainers: components["schemas"]["ChartMaintainerResponse"][];
+            versions: components["schemas"]["ChartVersionOption"][];
+            readme: null | string;
+            readmeTruncated: boolean;
+            values: null | string;
+            valuesTruncated: boolean;
+        };
+        ChartListResponse: {
+            repoUrl: string;
+            /** Format: date-time */
+            fetchedAt: string;
+            charts: components["schemas"]["ChartSummary"][];
+        };
+        ChartMaintainerResponse: {
+            name: string;
+            email: null | string;
+            url: null | string;
+        };
+        ChartRepositoriesResponse: {
+            repositories: components["schemas"]["ChartRepositoryOption"][];
+        };
+        ChartRepositoryOption: {
+            url: string;
+            name: null | string;
+            suggested: boolean;
+            /** Format: int32 */
+            appCount: number;
+        };
+        ChartSummary: {
+            name: string;
+            description: null | string;
+            icon: null | string;
+            latestVersion: string;
+            latestAppVersion: null | string;
+            deprecated: boolean;
+            /** Format: int32 */
+            versionCount: number;
+        };
+        ChartVersionOption: {
+            version: string;
+            appVersion: null | string;
+            created: null | string;
+            prerelease: boolean;
+            deprecated: boolean;
+        };
         ClusterNodeResponse: {
             /** Format: uuid */
             serverId: string;
@@ -3672,6 +3793,142 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetChartRepositories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfChartRepositoriesResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetCharts: {
+        parameters: {
+            query?: {
+                repo?: string;
+                refresh?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfChartListResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetChart: {
+        parameters: {
+            query?: {
+                repo?: string;
+                version?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfChartDetailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

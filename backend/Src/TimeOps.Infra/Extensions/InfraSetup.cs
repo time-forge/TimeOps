@@ -87,6 +87,10 @@ public static class InfraSetup
         services.AddSingleton<IProfileTemplateSource, BuiltInProfileTemplateSource>();
         // Kubernetes: API sessions through an SSH tunnel to the cluster's server node (kubeconfig never stored).
         services.AddSingleton<IClusterSessionFactory, KubeconfigSessionFactory>();
+        // Charts page: public Helm repositories read over HTTP(S) (one client, size caps), reads cached in memory.
+        services.AddSingleton<TimeOps.Kubernetes.Charts.IChartRepositoryReader>(_ =>
+            new TimeOps.Kubernetes.Charts.HttpChartRepositoryReader(TimeOps.Kubernetes.Charts.HttpChartRepositoryReader.CreateClient()));
+        services.AddSingleton<IChartIndexCache, TimeOps.Infra.Charts.InMemoryChartIndexCache>();
         services.AddScoped<SshTunnelClusterConnector>();
         services.AddScoped<IClusterConnector, ClusterConnector>();
         // Deploy engine: helm CLI renderer (HelmOptions bound by the host), server-side applier, app-run queue.

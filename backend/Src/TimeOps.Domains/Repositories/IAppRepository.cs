@@ -26,6 +26,9 @@ public interface IAppRepository : IRepository<App>
 
     Task<bool> NameExistsAsync(Guid workspaceId, Guid clusterId, string @namespace, string name, Guid? exceptAppId, CancellationToken ct);
 
+    /// <summary>The repository URL of every Helm-repository application of the workspace (one entry per application).</summary>
+    Task<IReadOnlyList<string>> ListHelmRepoUrlsAsync(Guid workspaceId, CancellationToken ct);
+
     /// <summary>Adds and saves; false when another active run on the same cluster won the race (unique index).</summary>
     Task<bool> TryAddRunAsync(AppRun run, CancellationToken ct);
 

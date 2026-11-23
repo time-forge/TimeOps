@@ -27,6 +27,7 @@ import {
   Settings,
   ShieldCheck,
   SquareStack,
+  Package,
   Store,
   TriangleAlert,
   Users,
@@ -48,6 +49,7 @@ export type GlobalRoute =
   | "/audit"
   | "/monitoring"
   | "/repositories"
+  | "/charts"
   | "/runs"
   | "/settings"
 
@@ -74,6 +76,7 @@ export const globalNav: { label?: string; items: GlobalNavItem[] }[] = [
     items: [
       { title: "Applications", to: "/applications", icon: LayoutGrid },
       { title: "Environments", to: "/environments", icon: SquareStack },
+      { title: "Charts", to: "/charts", icon: Package },
       { title: "Catalog", icon: Store, soon: "Ready-made applications installed in one click" },
     ],
   },

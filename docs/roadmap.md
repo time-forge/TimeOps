@@ -36,7 +36,8 @@ shown as **Soon**. The **workspace is the project**: no project level above it. 
 | Infrastructure | Servers, Clusters | built | §5, `docs/kubernetes.md` |
 | Applications | Applications | built (Helm repo, OCI, plain YAML, Git; plan / apply / uninstall; live tree) | `docs/application-delivery.md` |
 | | Environments | built (level 1: labels, order, protection, placement rules, scopes by environment) | `docs/api/environments.md`; promotion is level 2 |
-| | Catalog | soon | Ready-made applications (n8n, PostgreSQL…) installed in one click from templates |
+| | Charts | built (public Helm repositories by URL: list, versions, README, values; create application) | `docs/api/charts.md`; private repositories, OCI, Artifact Hub later |
+| | Catalog | soon | Ready-made applications (n8n, PostgreSQL…) installed in one click from templates, on top of Charts |
 | Source & build | Repositories | built (Git over HTTPS, credentials) | `docs/application-delivery.md` item 5 |
 | | **Builds** (CI) | soon | §2: Dockerfile → BuildKit → image, on push (webhooks) |
 | | **Registries** | soon | §3; a `registry` credential kind in the library |
