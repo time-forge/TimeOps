@@ -218,7 +218,9 @@ the `HttpClient` handlers. Infra's `TerminalService.OpenPodAsync` keeps the clus
 
 - The Api host needs the **helm CLI** (`Kubernetes:HelmPath`, default `helm` on PATH; `Kubernetes:TimeoutSeconds`,
   default 120, 5–900). Missing helm → the render step fails with a clear message; TimeOps never downloads it. Plain
-  YAML applications need no helm. Git sources also need the **git CLI** (`Sources:GitPath`, `.claude/rules/sources.md`). (No Docker image exists yet; when it does, it installs a pinned helm.)
+  YAML applications need no helm. Git sources also need the **git CLI** (`Sources:GitPath`, `.claude/rules/sources.md`). The
+  container image ships both: helm pinned and checksum-checked at build time (`HELM_VERSION` in
+  `deploy/docker/Dockerfile`, `docs/releases.md`), git from the base image's packages.
 - Chart sources need a pinned version (`latest` is rejected). OCI charts: `repoUrl` is the `oci://` reference
   (plus `chart` when given). Private repositories / registries need credentials: not supported yet.
 - Values and YAML are stored encrypted and shown to users of the workspace; put passwords in workspace secrets

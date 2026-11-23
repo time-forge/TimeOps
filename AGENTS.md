@@ -38,7 +38,8 @@ backend/                          .NET solution (TimeOps.slnx, global.json, Dire
   Src/TimeOps.Api                 host: minimal API, SignalR, workers (phase 2)
   Tests/                          integration tests, provisioning E2E
 frontend/                         React UI (Vite, TS, TanStack, shadcn on Base UI); see .claude/rules/frontend.md
-deploy/docker/Dockerfile          the platform image (Api + embedded UI, helm, git, sqlite3); compose, k8s later
+deploy/docker/Dockerfile          the platform image (Api + embedded UI, helm, git, sqlite3)
+deploy/k8s/timeops.yaml           install on Kubernetes with kubectl (one pod, SQLite volume); Helm chart later
 docs/                             roadmap.md, releases.md (image, tags, release workflow), application-delivery.md, ui.md, database.md (ERD; update with every schema change), provisioning.md
   user-guide/                     end-user docs (how to use the UI); update when a user-facing flow changes
 ```

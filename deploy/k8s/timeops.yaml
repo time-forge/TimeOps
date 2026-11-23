@@ -1,0 +1,178 @@
+# TimeOps on Kubernetes, without Helm (docs/releases.md, "Run on Kubernetes"). A Helm chart comes later.
+#
+#   kubectl apply -f deploy/k8s/timeops.yaml
+#   kubectl -n timeops rollout status deploy/timeops
+#   kubectl -n timeops port-forward svc/timeops 8080:8080     # open http://localhost:8080, create the first admin
+#
+# Then expose it (the Ingress at the end of this file, commented out). Never before the first admin exists: until then
+# anyone who opens the page becomes the system admin.
+#
+# One pod only: the database is SQLite on the volume (one writer). Upgrade = change the image tag and apply again; the
+# Deployment stops the old pod before it starts the new one (Recreate). Do not let this TimeOps deploy itself: the
+# apply would restart the pod running it and the run would end "interrupted".
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: timeops
+---
+# The account TimeOps uses to deploy into THIS cluster, through Clusters -> Import kubeconfig (below). The pod itself
+# does not use it (automountServiceAccountToken: false). Not needed? Delete this account, its binding and its token.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: timeops
+  namespace: timeops
+---
+# cluster-admin: applications may install CRDs and operators (CloudNativePG, Percona). Narrow it to Roles in the
+# namespaces TimeOps deploys to when that is enough.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: timeops
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - kind: ServiceAccount
+    name: timeops
+    namespace: timeops
+---
+# A long-lived token for the account above (it does not expire; delete this Secret to revoke it). Build the kubeconfig
+# to import from it, as docs/releases.md shows.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: timeops-token
+  namespace: timeops
+  annotations:
+    kubernetes.io/service-account.name: timeops
+type: kubernetes.io/service-account-token
+---
+# /data: the SQLite database timeops.db (with the Data Protection key ring that decrypts every stored secret) and the
+# Git cache. Back it up (docs/user-guide/backup.md). Local or block storage, never NFS or SMB (SQLite locks).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: timeops-data
+  namespace: timeops
+spec:
+  accessModes: ["ReadWriteOnce"]
+  # storageClassName: local-path   # empty: the cluster's default class (local-path on k3s)
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: timeops
+  namespace: timeops
+  labels:
+    app.kubernetes.io/name: timeops
+spec:
+  replicas: 1                      # SQLite: never more than one
+  strategy:
+    type: Recreate                 # the old pod stops before the new one opens the database
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: timeops
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: timeops
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654            # the image's `app` user
+        runAsGroup: 1654
+        fsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: timeops
+          image: ghcr.io/time-forge/timeops:0.1.0-dev.3   # pin a version; tags: hub.docker.com/r/ghcr.io/time-forge/timeops
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # Behind Traefik / Cloudflare (TLS ends there): trust X-Forwarded-Proto so the sign-in cookie is Secure.
+            - name: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+              value: "true"
+            # Already set by the image; repeated so the volume path is visible here.
+            - name: ConnectionStrings__TimeOps
+              value: "Data Source=/data/timeops.db;Default Timeout=30"
+            - name: Sources__CacheDirectory
+              value: /data/sources
+            # PostgreSQL instead of SQLite (then more replicas are possible):
+            # - name: Database__Provider
+            #   value: postgres
+            # - name: ConnectionStrings__TimeOps
+            #   valueFrom: { secretKeyRef: { name: timeops-db, key: connectionString } }
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          # Migrations run at start: give the first start time before liveness counts.
+          startupProbe:
+            httpGet: { path: /api/v1/auth/setup, port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /api/v1/auth/setup, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/v1/auth/setup, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi          # helm template of a large chart is the peak
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: timeops-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: timeops
+  namespace: timeops
+spec:
+  selector:
+    app.kubernetes.io/name: timeops
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+# ---
+# # Apply after the first admin exists. With Cloudflare Tunnel and a wildcard hostname to Traefik
+# # (docs/user-guide/walkthroughs/cloudflare-tunnel.md) no TLS section is needed; otherwise add one.
+# apiVersion: networking.k8s.io/v1
+# kind: Ingress
+# metadata:
+#   name: timeops
+#   namespace: timeops
+# spec:
+#   ingressClassName: traefik
+#   rules:
+#     - host: timeops.example.com
+#       http:
+#         paths:
+#           - path: /
+#             pathType: Prefix
+#             backend:
+#               service:
+#                 name: timeops
+#                 port:
+#                   name: http

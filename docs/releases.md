@@ -23,6 +23,56 @@ Open `http://localhost:8080`: the first visit creates the first `system admin`.
 With SQLite, run **one** container per database (a Kubernetes Deployment with `strategy: Recreate`); more replicas need
 PostgreSQL.
 
+## Run on Kubernetes
+
+`deploy/k8s/timeops.yaml` installs TimeOps with `kubectl` (a Helm chart comes later): namespace `timeops`, a 10Gi
+volume for `/data`, one pod (`Recreate`), a Service on port 8080, and a commented-out Ingress.
+
+```bash
+kubectl apply -f deploy/k8s/timeops.yaml
+kubectl -n timeops rollout status deploy/timeops
+kubectl -n timeops port-forward svc/timeops 8080:8080
+```
+
+1. Open `http://localhost:8080` and create the first admin **through the port forward**. Until an admin exists, anyone
+   who opens the page becomes the system admin: never expose TimeOps before this step.
+2. Expose it: uncomment the Ingress, set the host, apply again. Behind Traefik and Cloudflare Tunnel no TLS section is
+   needed (`ASPNETCORE_FORWARDEDHEADERS_ENABLED` is already on).
+3. Optional, to deploy into this same cluster: the file creates a ServiceAccount `timeops` bound to `cluster-admin` and
+   a long-lived token for it. Build a kubeconfig from the token and import it (**Clusters → Import kubeconfig**):
+
+   ```bash
+   ns=timeops
+   ca=$(kubectl -n $ns get secret timeops-token -o jsonpath='{.data.ca\.crt}')
+   token=$(kubectl -n $ns get secret timeops-token -o jsonpath='{.data.token}' | base64 -d)
+   cat <<EOF > timeops-in-cluster.kubeconfig
+   apiVersion: v1
+   kind: Config
+   clusters:
+     - name: in-cluster
+       cluster:
+         server: https://kubernetes.default.svc
+         certificate-authority-data: $ca
+   users:
+     - name: timeops
+       user:
+         token: $token
+   contexts:
+     - name: in-cluster
+       context: { cluster: in-cluster, user: timeops }
+   current-context: in-cluster
+   EOF
+   ```
+
+   `https://kubernetes.default.svc` works only for the TimeOps running in that cluster; another TimeOps uses the API
+   address (`https://<node>:6443`). The file is a credential: import it, then delete it. Revoke it by deleting the
+   Secret `timeops-token`. Not needed? Delete the ServiceAccount, its ClusterRoleBinding and the token from the file
+   before applying.
+
+**Upgrade:** change the image tag in the file and apply again; the old pod stops before the new one starts, and the
+database migrates on start. Back up `/data` first ([backup guide](user-guide/backup.md)). Do not let a TimeOps
+deploy itself: the apply restarts the pod running it, and the run ends `interrupted`.
+
 ## Build it locally
 
 ```bash
