@@ -14,7 +14,10 @@ public enum ObjectAction
 }
 
 /// <summary>What happens (plan) or happened (apply) to one object. <see cref="ChangedPaths"/> never holds values.</summary>
-public sealed record ObjectResult(string Key, ObjectAction Action, IReadOnlyList<string> ChangedPaths, string? Message);
+/// <param name="ConflictOwner">For a conflict: the id of the application whose label the object carries; null when no
+/// TimeOps application owns it.</param>
+public sealed record ObjectResult(string Key, ObjectAction Action, IReadOnlyList<string> ChangedPaths, string? Message,
+    string? ConflictOwner = null);
 
 /// <summary>An object the application owns, stored after a successful apply (prune / uninstall set).</summary>
 public sealed record InventoryItem(string ApiVersion, string Kind, string? Namespace, string Name)

@@ -387,6 +387,25 @@ public sealed class AppRunTests(ClusterApiFactory api) : IClassFixture<ClusterAp
     }
 
     [Fact]
+    public async Task Apply_ConflictWithAnotherApp_NamesIt_MissingOwner_SaysHowToTakeOver()
+    {
+        var s = await SeedAsync();
+        var other = await YamlAppAsync(s, ConfigMap("other-config"), name: "other");
+        var gone = Guid.CreateVersion7();
+        api.Kube.WithNamespace(s.Ns).Put(CmPath(s), $"apiVersion: v1\nkind: ConfigMap\nmetadata: {{ name: web-config, labels: {{ timeops.io/app: \"{other.Id}\" }} }}");
+        api.Kube.Put(CmPath(s, "web-extra"), $"apiVersion: v1\nkind: ConfigMap\nmetadata: {{ name: web-extra, labels: {{ timeops.io/app: \"{gone}\" }} }}");
+        var app = await YamlAppAsync(s, ConfigMap() + "\n---\n" + ConfigMap("web-extra"));
+
+        var done = await RunAsync(s.Ws, app.Id, AppRunMode.Apply);
+
+        Assert.Equal(RunStatus.Failed, done.Run.Status);
+        Assert.Contains("1 object belongs to application other", done.Run.ErrorMessage, StringComparison.Ordinal);
+        Assert.Contains("1 object carries the label of an application that no longer exists", done.Run.ErrorMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("without a TimeOps owner", done.Run.ErrorMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain(done.Steps, st => st.Name == "Apply");
+    }
+
+    [Fact]
     public async Task Apply_PlanFoundConflict_WritesNothing()
     {
         var s = await SeedAsync();
@@ -397,6 +416,8 @@ public sealed class AppRunTests(ClusterApiFactory api) : IClassFixture<ClusterAp
 
         Assert.Equal(RunStatus.Failed, done.Run.Status);
         Assert.Contains("conflict", done.Run.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("1 object exists without a TimeOps owner", done.Run.ErrorMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("belongs to", done.Run.ErrorMessage, StringComparison.Ordinal);
         Assert.DoesNotContain(done.Steps, st => st.Name == "Apply");
         Assert.False(api.Kube.Writes.Any(w => w.PathAndQuery.Contains($"/namespaces/{s.Ns}/", StringComparison.Ordinal)));
     }

@@ -61,7 +61,10 @@ Enums are snake_case strings. Runs (plan / apply / uninstall): see "Runs" below.
     unpaired UTF-16 surrogate is a 400. Empty or whitespace-only `valuesYaml` is stored as none (null).
   - The key ring sits in the same database for now (`docs/database.md`): encryption keeps the values out of column
     dumps, logs and partial exports, not out of a full copy of the database.
-  - `adoptExisting`: take over existing objects no application manages (otherwise they are conflicts).
+  - `adoptExisting`: take over existing objects no application manages (otherwise they are conflicts). Objects
+    labelled for another application are conflicts either way; an apply stopped by conflicts fails with a message that
+    counts unowned objects, objects of existing applications (named) and objects of applications missing from the
+    workspace, each with its remedy.
   - `overwriteSecrets`: apply rendered Secret data as is (otherwise existing keys keep the cluster's value).
   - `timeoutSeconds`: health wait, 30–3600 (default 300).
 - `secretGroupIds` (optional, on create and update): the secret groups to attach, in resolution order (1–20, no

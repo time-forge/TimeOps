@@ -26,6 +26,9 @@ public interface IAppRepository : IRepository<App>
 
     Task<bool> NameExistsAsync(Guid workspaceId, Guid clusterId, string @namespace, string name, Guid? exceptAppId, CancellationToken ct);
 
+    /// <summary>Names of the workspace's applications among <paramref name="appIds"/> (missing ids are left out); no tracking.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> ListNamesAsync(Guid workspaceId, IReadOnlyCollection<Guid> appIds, CancellationToken ct);
+
     /// <summary>The repository URL of every Helm-repository application of the workspace (one entry per application).</summary>
     Task<IReadOnlyList<string>> ListHelmRepoUrlsAsync(Guid workspaceId, CancellationToken ct);
 

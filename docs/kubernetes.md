@@ -82,8 +82,11 @@ clusters whose API port is closed, later; it is not called.
   then applies the custom resources. In plan, custom resources of CRDs in the same render are listed as "create".
 - **Ownership**: every object gets label `timeops.io/app=<application id>` and annotation `timeops.io/revision=<n>`.
   An existing object without the label is a **conflict** (plan shows it; apply fails) unless the application has
-  `adoptExisting`. An object labelled for another application is always a conflict. An apply run plans first and
-  **writes nothing** when the plan found a conflict.
+  `adoptExisting`. An object labelled for another application is always a conflict (`ObjectResult.ConflictOwner`
+  names it). An apply run plans first and **writes nothing** when the plan found a conflict; its error
+  (`AppConflictMessages`) counts each kind with its remedy: unowned → adopt; owned by an existing application → named,
+  uninstall / forget it; owned by an application missing from the workspace → remove the `timeops.io/app` label then
+  adopt (never delete a CRD that still has resources).
 - **Diff**: changed field paths between the live object and the dry-run result (`spec.replicas`,
   `spec.template.spec.containers[0].image`), ignoring server-set metadata, `status` and the revision annotation.
   **Never values**; for Secrets only key names (`data.password`).

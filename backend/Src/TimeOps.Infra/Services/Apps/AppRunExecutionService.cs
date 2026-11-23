@@ -63,7 +63,6 @@ public sealed class AppRunExecutionService(
     private const string Unexpected = "The run failed unexpectedly. See the Api log for details.";
     private const char BuildMetadata = '+';
     private const string ConnectionLost = "The connection to the cluster was lost: ";
-    private const string ConflictsFound = "The plan found conflicts: objects exist that this application does not manage. Nothing was applied. Enable \"adopt existing objects\" to take them over, or remove them.";
     private const string SourceUnreadable =
         "The application's YAML or values could not be decrypted (the encryption keys of this installation changed). Paste the source again on the application, then start a new run.";
     private const string ManagedSecretType = "Opaque";
@@ -322,7 +321,7 @@ public sealed class AppRunExecutionService(
             if (!plan.Succeeded) return (RunStatus.Failed, plan.Error);
             if (run.Mode == AppRunMode.Plan) return (RunStatus.Succeeded, null);
             // The plan already knows: an apply must not write the objects ordered before a conflict.
-            if (plan.Results.Any(r => r.Action == ObjectAction.Conflict)) return (RunStatus.Failed, ConflictsFound);
+            if (plan.Results.Any(r => r.Action == ObjectAction.Conflict)) return (RunStatus.Failed, await DescribeConflictsAsync(run.WorkspaceId, plan.Results, ct));
 
             var applied = await Guard(() => applier.ApplyAsync(session, manifests, previous, applyOptions, reporter, ct), outcome);
             outcome.Objects = applied.Results;
@@ -541,6 +540,26 @@ public sealed class AppRunExecutionService(
         run.SourceType != AppSourceType.Oci ? run.Chart
         : string.IsNullOrWhiteSpace(run.Chart) ? run.RepoUrl
         : $"{run.RepoUrl!.TrimEnd('/')}/{run.Chart}";
+
+    /// <summary>The plan's conflicts by kind: unowned, owned by an existing application (named), owned by a missing one.</summary>
+    private async Task<string> DescribeConflictsAsync(Guid workspaceId, IReadOnlyList<ObjectResult> results, CancellationToken ct)
+    {
+        var conflicts = results.Where(r => r.Action == ObjectAction.Conflict).ToList();
+        var owned = conflicts.Where(r => r.ConflictOwner is not null)
+            .GroupBy(r => r.ConflictOwner!, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        var ids = owned.Keys.Select(k => Guid.TryParse(k, out var id) ? id : (Guid?)null).OfType<Guid>().ToList();
+        var names = await apps.ListNamesAsync(workspaceId, ids, ct);
+
+        var live = new Dictionary<string, int>(StringComparer.Ordinal);
+        var missing = 0;
+        foreach (var (owner, count) in owned)
+        {
+            if (Guid.TryParse(owner, out var id) && names.TryGetValue(id, out var name)) live[name] = live.GetValueOrDefault(name) + count;
+            else missing += count;
+        }
+        return AppConflictMessages.Describe(conflicts.Count(r => r.ConflictOwner is null), live, missing);
+    }
 
     private static ChartSourceType ToSource(AppSourceType source) => source switch
     {

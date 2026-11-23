@@ -107,7 +107,19 @@ public sealed class ApplierPlanTests
 
         Assert.True(outcome.Succeeded);
         Assert.Equal(ObjectAction.Conflict, Assert.Single(outcome.Results).Action);
+        Assert.Null(outcome.Results[0].ConflictOwner);
         Assert.DoesNotContain(api.Requests, r => r.Method == "PATCH");
+    }
+
+    [Fact]
+    public async Task Plan_ExistingOfAnotherApp_IsConflict_NamingItsOwner()
+    {
+        var other = Guid.CreateVersion7().ToString();
+        var (outcome, _, _) = await PlanAsync(Api().Put(DeploymentPath, Deployment(labels: $"labels: {{ timeops.io/app: \"{other}\" }}")),
+            Render(Deployment()));
+
+        var result = Assert.Single(outcome.Results);
+        Assert.Equal((ObjectAction.Conflict, other), (result.Action, result.ConflictOwner));
     }
 
     [Fact]

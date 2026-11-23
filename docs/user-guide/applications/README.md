@@ -86,7 +86,8 @@ On: TimeOps **takes those objects over**. It labels them as this application's, 
 them, and from then on manages them like objects it created (they are pruned if they leave the chart).
 
 Use it once when you move something installed earlier (with `helm install`, `kubectl apply` or another tool) under
-TimeOps. Turn it off again after the first apply. Objects owned by **another TimeOps application** are never taken.
+TimeOps. Turn it off again after the first apply. Objects owned by **another TimeOps application** are never taken,
+even when that application no longer exists: see [Conflicts with another application](#conflicts-with-another-application).
 
 #### Overwrite secrets
 
@@ -230,16 +231,52 @@ production one.
 **Uninstall** deletes every object the application created. The namespace stays (TimeOps never deletes namespaces):
 delete it yourself when it is empty and no longer needed.
 
+## Conflicts with another application
+
+Every object TimeOps creates carries the label `timeops.io/app: <application id>`. An object labelled for **another**
+application is always a conflict, adopt or not: two applications must never manage the same object. The failed run
+says which case it is:
+
+- **"belongs to application X"**: X exists in this workspace. Uninstall X (or **Forget** it, which keeps its objects
+  but leaves their label), or give your new application another name so its objects do not collide.
+- **"carries the label of an application that no longer exists"**: the owner is gone from this workspace. This happens
+  after the TimeOps database was reset or restored, after **Forget**, or when the same cluster is also connected to
+  another workspace (then the owner may still be alive there: check before changing anything).
+
+To take such objects over, remove the old label, then apply with **Adopt existing objects** on:
+
+```bash
+OLD=<the old application id, shown on each conflict row>
+NS=<the namespace>
+
+# What carries the old label (namespaced and cluster-wide objects)
+kubectl get all,cm,secret,sa,role,rolebinding -n $NS -l timeops.io/app=$OLD
+kubectl get crd,clusterrole,clusterrolebinding,mutatingwebhookconfiguration,validatingwebhookconfiguration -l timeops.io/app=$OLD
+
+# Remove the label: nothing is deleted
+for k in deploy statefulset daemonset svc cm secret sa role rolebinding; do kubectl -n $NS label $k -l timeops.io/app=$OLD timeops.io/app-; done
+for k in crd clusterrole clusterrolebinding mutatingwebhookconfiguration validatingwebhookconfiguration; do kubectl label $k -l timeops.io/app=$OLD timeops.io/app-; done
+```
+
+> **Never delete a CustomResourceDefinition that still has resources.** Deleting a CRD deletes every resource of its
+> kind: for CloudNativePG, every PostgreSQL `Cluster` and its data. Remove the label instead. Check first, for example
+> `kubectl get clusters.postgresql.cnpg.io -A`.
+
+**Use the same application name as before.** For a Helm chart the application name is the release name, and charts
+name their objects after it. With another name, the new release creates a second set of objects (for an operator: a
+second operator running next to the old one) and the old set stays behind. Either reuse the old name, or delete the old
+set yourself (`kubectl delete … -l timeops.io/app=$OLD`, CRDs excepted) before applying.
+
 ## When something fails
 
-| Symptom                                                                                              | Likely cause                                                                                                                                       |
-| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Plan or Apply refused: cluster busy                                                                  | Another application run (or provisioning) is active on that cluster. Wait for it to finish.                                                        |
-| Render fails: chart or version not found                                                             | Wrong repository URL, chart name or version. Check them with the commands in the source's guide.                                                   |
-| Render fails: `unauthorized` / `401` / `403`                                                         | The repository or registry is private. Private sources are not supported yet.                                                                      |
-| Render fails: `helm` not found                                                                       | The TimeOps server has no `helm` command. Ask your administrator.                                                                                  |
-| Saving fails: secret group not allowed                                                               | The group's scopes do not include this cluster / namespace. Attach another group, or widen the group's scopes on **Secrets → Groups**.             |
-| Plan fails: the rendered manifests reference a secret that is not in the application's secret groups | The chart itself references that name. Create the secret in an attached group, or attach the group that holds it.                                  |
-| Plan fails: secrets referenced outside a Secret                                                      | The chart puts `${{ secrets.… }}` in a Deployment or a ConfigMap. Move it into a Secret, or set the value in the application's values instead.     |
-| Plan shows `conflict`                                                                                | An object with the same name exists and no application owns it. Remove it, or turn on **Adopt existing objects**.                                  |
-| Apply fails at Wait for health                                                                       | Pods do not start in time. Open the cluster's **Pods** page: status, events and logs show why (wrong image, missing secret, not enough resources). |
+| Symptom                                                                                              | Likely cause                                                                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Plan or Apply refused: cluster busy                                                                  | Another application run (or provisioning) is active on that cluster. Wait for it to finish.                                                                                                            |
+| Render fails: chart or version not found                                                             | Wrong repository URL, chart name or version. Check them with the commands in the source's guide.                                                                                                       |
+| Render fails: `unauthorized` / `401` / `403`                                                         | The repository or registry is private. Private sources are not supported yet.                                                                                                                          |
+| Render fails: `helm` not found                                                                       | The TimeOps server has no `helm` command. Ask your administrator.                                                                                                                                      |
+| Saving fails: secret group not allowed                                                               | The group's scopes do not include this cluster / namespace. Attach another group, or widen the group's scopes on **Secrets → Groups**.                                                                 |
+| Plan fails: the rendered manifests reference a secret that is not in the application's secret groups | The chart itself references that name. Create the secret in an attached group, or attach the group that holds it.                                                                                      |
+| Plan fails: secrets referenced outside a Secret                                                      | The chart puts `${{ secrets.… }}` in a Deployment or a ConfigMap. Move it into a Secret, or set the value in the application's values instead.                                                         |
+| Plan shows `conflict`                                                                                | An object with the same name exists. No owner: remove it, or turn on **Adopt existing objects**. Another application's: see [Conflicts with another application](#conflicts-with-another-application). |
+| Apply fails at Wait for health                                                                       | Pods do not start in time. Open the cluster's **Pods** page: status, events and logs show why (wrong image, missing secret, not enough resources).                                                     |

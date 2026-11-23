@@ -77,10 +77,11 @@ public sealed class ServerSideApplier(TimeProvider? time = null, TimeSpan? pollI
         public List<ObjectResult> Results { get; } = [];
         public Dictionary<string, bool> NamespaceExists { get; } = new(StringComparer.Ordinal);
 
-        public void Report(string key, ObjectAction action, string display, IReadOnlyList<string>? paths = null, string? message = null)
+        public void Report(string key, ObjectAction action, string display, IReadOnlyList<string>? paths = null, string? message = null,
+            string? conflictOwner = null)
         {
             paths ??= [];
-            Results.Add(new ObjectResult(key, action, paths, message));
+            Results.Add(new ObjectResult(key, action, paths, message, conflictOwner));
             var detail = paths.Count > 0 ? ": " + string.Join(", ", paths) : message is null ? "" : $" ({message})";
             Reporter.Line($"{action.ToString().ToLowerInvariant()} {display}{detail}");
         }
@@ -318,7 +319,7 @@ public sealed class ServerSideApplier(TimeProvider? time = null, TimeSpan? pollI
             var reason = owner is null ? "exists and is not managed by TimeOps" : $"is managed by application {owner}";
             if (owner is not null || !run.Options.AdoptExisting)
             {
-                run.Report(manifest.Key, ObjectAction.Conflict, item.Display, message: reason);
+                run.Report(manifest.Key, ObjectAction.Conflict, item.Display, message: reason, conflictOwner: owner);
                 if (!run.DryRun)
                     return owner is null ? $"{item.Display} {reason} (enable adoptExisting to take it over)" : $"{item.Display} {reason}";
                 return null;

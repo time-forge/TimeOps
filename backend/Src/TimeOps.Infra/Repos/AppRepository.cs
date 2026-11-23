@@ -15,6 +15,13 @@ public sealed class AppRepository(AppDbContext db) : Repository<App>(db), IAppRe
     public Task<App?> FindAsync(Guid workspaceId, Guid appId, CancellationToken ct) =>
         Set.FirstOrDefaultAsync(a => a.WorkspaceId == workspaceId && a.Id == appId, ct);
 
+    public async Task<IReadOnlyDictionary<Guid, string>> ListNamesAsync(Guid workspaceId, IReadOnlyCollection<Guid> appIds, CancellationToken ct) =>
+        appIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await Set.AsNoTracking()
+                .Where(a => a.WorkspaceId == workspaceId && appIds.Contains(a.Id))
+                .ToDictionaryAsync(a => a.Id, a => a.Name, ct);
+
     public async Task<IReadOnlyList<string>> ListHelmRepoUrlsAsync(Guid workspaceId, CancellationToken ct) =>
         await Set.AsNoTracking()
             .Where(a => a.WorkspaceId == workspaceId && a.SourceType == AppSourceType.HelmRepo && a.RepoUrl != null)
