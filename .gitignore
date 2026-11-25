@@ -16,6 +16,9 @@ backend/Src/TimeOps.Api/data/
 .env
 .env.*
 *.pem
+# Personal settings of a host (the Api's master key in development): appsettings.Development.local.json.
+# The committed template is appsettings.Development.local.json.example. appsettings.json and
+# appsettings.Development.json stay committed: defaults only, never a key or a password.
 appsettings.*.local.json
 
 # Claude Code personal files

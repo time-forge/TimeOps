@@ -1,0 +1,23 @@
+// Personal development settings: copy this file to appsettings.Development.local.json (ignored by Git) and fill it in.
+//   cp appsettings.Development.local.json.example appsettings.Development.local.json
+// The Api loads it after appsettings.Development.json, so anything here overrides the committed settings.
+// Never put a real key or password in a committed file (appsettings.json, appsettings.Development.json).
+{
+  // Optional: these are the defaults (appsettings.json). Postgres instead:
+  //   "Database": { "Provider": "postgres" },
+  //   "ConnectionStrings": { "TimeOps": "Host=localhost;Port=5432;Database=timeops;Username=postgres;Password=postgres" }
+  "Database": {
+    "Provider": "sqlite"
+  },
+  "ConnectionStrings": {
+    "TimeOps": "Data Source=timeops.db;Default Timeout=30"
+  },
+
+  // Required: the master key that encrypts TimeOps' encryption keys in the database. Create yours once:
+  //   openssl rand -base64 32
+  // and paste the output (44 characters) below. The Api does not start without it, and a database used with one key
+  // does not open with another: keep this file (losing it means deleting timeops.db and starting over).
+  "Encryption": {
+    "MasterKey": "<paste the output of: openssl rand -base64 32>"
+  }
+}

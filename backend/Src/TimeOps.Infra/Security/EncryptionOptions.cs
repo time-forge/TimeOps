@@ -22,7 +22,7 @@ public sealed class EncryptionOptions
         $"{Section}:{nameof(MasterKey)} is required: the master key that protects TimeOps' encryption keys. " +
         "Create one with `openssl rand -base64 32` and keep a copy apart from the database (without it no stored " +
         "secret can be read). On a development machine put it in appsettings.Development.local.json " +
-        "({ \"Encryption\": { \"MasterKey\": \"...\" } }, ignored by Git); elsewhere set the environment variable " +
+        "(copy appsettings.Development.local.json.example next to it; ignored by Git); elsewhere set the environment variable " +
         $"Encryption__MasterKey, or mount a file and set {Section}:{nameof(MasterKeyFile)}. Existing keys in the " +
         "database are protected on the first start with a master key.";
 
