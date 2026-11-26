@@ -35,7 +35,7 @@ backend/                          .NET solution (TimeOps.slnx, global.json, Dire
   Src/TimeOps.Migrations.Sqlite   EF migrations for SQLite only
   Src/TimeOps.Migrations.Postgres EF migrations for Postgres only
   Src/TimeOps.Cli                 host: `timeops` binary
-  Src/TimeOps.Mcp                 MCP server for AI agents (tools, key auth); hosted by Api on /mcp, no Infra
+  Src/TimeOps.Mcp                 MCP server for AI agents (tools, access-token auth); hosted by Api on /mcp, no Infra
   Src/TimeOps.Api                 host: minimal API, SignalR, workers (phase 2)
   Tests/                          integration tests, provisioning E2E
 frontend/                         React UI (Vite, TS, TanStack, shadcn on Base UI); see .claude/rules/frontend.md
@@ -71,7 +71,7 @@ Application, Contracts ◀── Mcp ◀── Api
 - **`Application` and `Infra` must not reference ASP.NET** (`Microsoft.AspNetCore.App`), because the CLI is a host
   too. HTTP concerns (envelope, exception handler, ProblemDetails) live only in `TimeOps.Api`.
 - The CLI references `Migrations.Sqlite` only; the Api references both migration projects.
-- **`TimeOps.Mcp` may reference only Application and Contracts (none yet: sample tools) (+ ASP.NET, `ModelContextProtocol.AspNetCore`), never
+- **`TimeOps.Mcp` references only Application and Contracts (+ ASP.NET, `ModelContextProtocol.AspNetCore`), never
   Infra or the Api.** Tools call `IXxxService` like endpoints do; a host calls `AddTimeOpsMcp` + `MapTimeOpsMcp`, so it
   can move to a host of its own later. Guide: `docs/mcp.md`.
 - NuGet packages are added only when code needs them; versions live in `backend/Directory.Packages.props`.
@@ -92,7 +92,7 @@ Application, Contracts ◀── Mcp ◀── Api
   service and map results with `ApiResults.FromResult(...)`. Never touch `DbContext` or repositories from an endpoint.
 - **CLI** (later): resolves the same services from DI.
 - **Repositories**: one per aggregate root (`IServerRepository : IRepository<Server>`), interface in
-  `TimeOps.Domains/Repositories/`, implementation in `TimeOps.Infra/Repos/`; every method takes `workspaceId`;
+  `TimeOps.Domains/Repositories/`, implementation in `TimeOps.Infra/Repos/`; every method takes `workspaceId` (installation-level ones, `IUserRepository` / `IApiTokenRepository`, a user id);
   returns entities or primitives, never Contracts DTOs (the Domain does not reference Contracts).
 - **Secrets**: always through `ISecretProtector` (Encrypt/Decrypt, versioned ciphertext); nothing else touches
   Data Protection.

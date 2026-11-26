@@ -35,6 +35,27 @@ Exit codes: `0` done, `1` failed (unknown email, rejected password, database not
 The command never migrates: start the Api once first. Service: `IAccountRecoveryService`; error `AUTH_USER_NOT_FOUND`
 (404) only reaches the command's output.
 
+## Access tokens (MCP)
+
+Personal access tokens let an MCP client (Claude Code, a claude.ai connector, VS Code) call `/mcp` as the user who
+created them, limited to the token's scopes and workspaces. Design: `docs/superpowers/specs/2026-11-26-api-tokens-design.md`.
+These endpoints take the **session cookie only**; a token never manages tokens.
+
+| Method | Route | Who | Result |
+|---|---|---|---|
+| `GET` | `/api/v1/auth/tokens` | Signed-in user | `ApiTokenResponse[]`, own tokens, newest first |
+| `POST` | `/api/v1/auth/tokens` | Signed-in user | `CreatedApiTokenResponse`: the token **and its value, returned only here** |
+| `DELETE` | `/api/v1/auth/tokens/{tokenId}` | Signed-in user | 204; idempotent; another user's token is 404 |
+| `GET` | `/api/v1/admin/tokens` | `system admin` | `ApiTokenResponse[]` of every user, with `ownerEmail` |
+| `DELETE` | `/api/v1/admin/tokens/{tokenId}` | `system admin` | 204; idempotent |
+
+`CreateApiTokenRequest`: `name` (1–100, trimmed; unique among the user's active tokens), `scopes` (`mcp:read`,
+`mcp:logs`), `allWorkspaces` **or** `workspaceIds` (at least one), `expiresInDays` (7, 30, 90, 180 or 365).
+At most 50 active tokens per user. `ApiTokenResponse`: `id`, `name`, `displayPrefix` (first 12 characters),
+`scopes`, `allWorkspaces`, `workspaces` (`id`, `name`), `status` (`active` | `expired` | `revoked`), `createdAt`,
+`expiresAt`, `lastUsedAt`, `revokedAt`, `ownerEmail` (admin list only). Creating and revoking are audited
+(`token.create`, `token.revoke`); a password reset revokes all of the user's tokens (`token.revoke_all`).
+
 ## Error codes
 
 | Code | Status | Meaning | Client action |
@@ -46,6 +67,10 @@ The command never migrates: start the Api once first. Service: `IAccountRecovery
 | `AUTH_SETUP_COMPLETED` | 409 | Setup was already done | Go to `/login` |
 | `AUTH_SESSION_EXPIRED` | 401 | The cookie's user no longer exists | Go to `/login` |
 | `AUTH_USER_NOT_FOUND` | 404 | `reset-password` only: no user has the email | Not returned by any endpoint |
+| `API_TOKEN_NOT_FOUND` | 404 | No such access token (or another user's) | Refresh the list |
+| `API_TOKEN_NAME_TAKEN` | 409 | An active token of the user has this name | Show on the name field |
+| `API_TOKEN_LIMIT_REACHED` | 409 | 50 active tokens already | Revoke one first |
+| `API_TOKEN_WORKSPACE_NOT_FOUND` | 400 | A selected workspace does not exist | Refresh the workspace list |
 
 Password rules (Identity defaults, minimum length 8): at least one digit, one lower-case and one upper-case letter
 and one symbol. Violations come back as `VALIDATION_FAILED` with `details.password`; a rejected email (e.g. already

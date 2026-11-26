@@ -8,4 +8,7 @@ public interface IUserRepository
 {
     /// <summary>True once any user exists (first-run setup is done).</summary>
     Task<bool> AnyAsync(CancellationToken ct);
+
+    /// <summary>Email of each user id that exists (owners in the access token admin list).</summary>
+    Task<IReadOnlyDictionary<Guid, string?>> ListEmailsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct);
 }

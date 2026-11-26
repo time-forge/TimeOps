@@ -6,19 +6,14 @@ namespace TimeOps.Mcp.Tools;
 /// <summary>What <see cref="ServerTools.ServerInfo"/> returns.</summary>
 public sealed record McpServerInfo(string Name, string Version, DateTime UtcNow);
 
-/// <summary>Sample tools that touch no data: they prove the endpoint, the key and the client setup work.</summary>
+/// <summary>The TimeOps server itself (no workspace data). Proves the endpoint, the token and the client setup work.</summary>
 [McpServerToolType]
 public static class ServerTools
 {
     public const string ServerInfoName = "server_info";
-    public const string PingName = "ping";
 
     [McpServerTool(Name = ServerInfoName, ReadOnly = true, Idempotent = true)]
-    [Description("Name and version of this TimeOps server, and its current UTC time.")]
+    [Description("Name, version and current UTC time of this TimeOps server (a build, deploy and provisioning platform). Use it to check the connection.")]
     public static McpServerInfo ServerInfo(TimeProvider time) =>
         new(McpSetup.ServerName, McpSetup.ServerVersion, time.GetUtcNow().UtcDateTime);
-
-    [McpServerTool(Name = PingName, ReadOnly = true, Idempotent = true)]
-    [Description("Returns the message unchanged. Use it to check that the TimeOps MCP server answers.")]
-    public static string Ping([Description("Any text; it comes back as is.")] string message) => message;
 }

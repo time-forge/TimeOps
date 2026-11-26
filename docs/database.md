@@ -26,7 +26,7 @@ roles** (ASP.NET Core Identity).
 ## Multi-tenancy rules
 
 - Every business table has `workspace_id`; every query filters by it; every Api route is scoped by it
-  (`/api/v1/workspaces/{workspaceId}/...`). Installation-level tables (`users`, `data_protection_keys`) have none.
+  (`/api/v1/workspaces/{workspaceId}/...`). Installation-level tables (`users`, `data_protection_keys`, `api_tokens`, `api_token_workspaces`) have none.
 - **Cross-workspace references are impossible in the database**: a child references its parent with a composite
   foreign key `(workspace_id, parent_id)` → parent alternate key `(workspace_id, id)`.
 - **Every foreign key inside a workspace cascades**; "cannot delete while in use" rules (a server in a cluster, a
@@ -79,6 +79,9 @@ erDiagram
     roles ||--o{ user_roles : "granted by"
     workspaces ||--o{ workspace_members : "has (planned)"
     users ||--o{ workspace_members : "member of (planned)"
+    users ||--o{ api_tokens : "owns (cascade)"
+    api_tokens ||--o{ api_token_workspaces : "selected workspaces (empty = all)"
+    workspaces ||--o{ api_token_workspaces : "selected by (cascade: link only)"
 
     workspaces {
         uuid id PK
@@ -863,7 +866,7 @@ history outlives deleted workspaces, clusters and users. Not an aggregate root (
 | `workspace_id` | uuid | yes | Null for installation-level events (login, users) |
 | `occurred_at` | datetime | no | UTC |
 | `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` \| `source_repository` \| `credential` \| `environment` |
-| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset` |
+| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `token.create`, `token.revoke`, `token.revoke_all` |
 | `outcome` | string(20) | no | `succeeded` \| `failed` \| `denied` (today only `succeeded` is written; `denied` comes with permissions) |
 | `actor_user_id` | uuid | yes | Null when no user (workers) |
 | `actor_name` | string(256) | no | The user's name at that time (`System` without a user) |
@@ -885,6 +888,47 @@ Installation-level key ring of ASP.NET Data Protection (`PersistKeysToDbContext`
 `id` (int identity PK), `friendly_name` (string(200), nullable), `xml` (string(16000), nullable; length
 configured on the framework entity). Each key's secret in `xml` is an `encryptedSecret` element holding TimeOps'
 `encryptedKey` (Base64 of version, master key id, nonce, tag, ciphertext). See the **Key ring** decision.
+
+### `api_tokens`
+
+Personal access tokens (`ApiToken`, added 2026-11-26; design `docs/superpowers/specs/2026-11-26-api-tokens-design.md`).
+Installation-level: owned by a user, no `workspace_id`. Only the SHA-256 of a token is stored; the token is shown once.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK, v7 |
+| `user_id` | uuid | no | FK → `users` (`fk_api_tokens_users_user_id`), cascade: deleting a user deletes its tokens |
+| `name` | string(100) | no | Trimmed; unique per user among **active** tokens (service check, exact match) |
+| `token_hash` | string(64) | no | SHA-256, lowercase hex |
+| `display_prefix` | string(12) | no | First 12 characters (`tops_AbCdEfG`), for display |
+| `scopes` | string(200) | no | Space-separated `ApiTokenScopes`: `mcp:read`, `mcp:logs` |
+| `all_workspaces` | bool | no | True: every workspace the user can access; false: `api_token_workspaces` |
+| `expires_at` | datetime | no | UTC; 7, 30, 90 (default), 180 or 365 days after creation |
+| `last_used_at` | datetime | yes | Written at most once per minute |
+| `revoked_at` | datetime | yes | Set once (user, system admin, or password reset) |
+| `created_at`, `created_by`, `updated_at`, `updated_by` | | | `AuditedEntity` columns |
+
+| Index | Serves |
+|---|---|
+| `token_hash` unique | Authentication: one lookup per MCP request (`FindByHashAsync`) |
+| `(user_id, name)` | FK; the user's list (`ListForUserAsync`), active count (limit 50), name check |
+
+The system admin list (`ListAllAsync`, newest first) scans the table: one row per token, few rows.
+
+### `api_token_workspaces`
+
+The workspaces a token selected (`ApiTokenWorkspace`, child of `api_tokens`, loaded with it). Empty when
+`all_workspaces`.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `token_id` | uuid | no | PK part; FK → `api_tokens`, cascade |
+| `workspace_id` | uuid | no | PK part; FK → `workspaces`, cascade: deleting a workspace removes the link only, the token never becomes "all" |
+
+| Index | Serves |
+|---|---|
+| PK `(token_id, workspace_id)` | Loading a token's workspaces |
+| `workspace_id` | FK (Postgres creates none): the workspace delete cascade |
 
 ### `users`
 

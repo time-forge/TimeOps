@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TimeOps.Contracts.Apps;
@@ -61,6 +62,20 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         await AppTests.CreateAsync(ws, new CreateAppRequest(fromServer.Id, "from-git", "apps", AppSourceType.Git, null, null, null, null, null,
             false, false, null, Git: new AppGitSourceRequest(repository.Id, "apps/web", "main", null)));
 
+        // An API token selecting this workspace (and the kept one): only its link row goes.
+        var now = DateTime.UtcNow;
+        ApiToken token;
+        using (var setup = api.Services.CreateScope())
+        {
+            var owner = new User($"{Guid.NewGuid():N}@timeops.test", now);
+            Assert.True((await setup.ServiceProvider.GetRequiredService<UserManager<User>>().CreateAsync(owner)).Succeeded);
+            token = new ApiToken(owner.Id, "delete test", new string('b', ApiToken.TokenHashLength - 12) + Guid.NewGuid().ToString("N")[..12],
+                "tops_AbCdEfG", [ApiTokenScopes.McpRead], false, [ws.Id, keep.Id], now.AddDays(ApiToken.DefaultExpiryDays), "tester", now);
+            var tokens = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IApiTokenRepository>();
+            await tokens.AddAsync(token, Ct);
+            await tokens.SaveChangesAsync(Ct);
+        }
+
         Assert.Equal(HttpStatusCode.NoContent, (await keep.Client.DeleteAsync($"/api/v1/workspaces/{ws.Id}", Ct)).StatusCode);
 
         using var scope = api.Services.CreateScope();
@@ -73,5 +88,6 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         Assert.False(await db.Set<SourceRepository>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<AppEnvironment>().AnyAsync(e => e.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<EnvironmentRule>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
+        Assert.Equal([keep.Id], (await db.Set<ApiToken>().SingleAsync(t => t.Id == token.Id, Ct)).Workspaces.Select(w => w.WorkspaceId));
     }
 }

@@ -1,7 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <!-- The MCP server (tools for AI agents). A library today: TimeOps.Api hosts it on /mcp (AddTimeOpsMcp/MapTimeOpsMcp).
-         It may reference Application and Contracts only (none yet), never Infra, so a host of its own later is a new Program.cs. -->
+         It references Application and Contracts only, never Infra, so a host of its own later is a new Program.cs. -->
+
+    <ItemGroup>
+        <ProjectReference Include="..\TimeOps.Application\TimeOps.Application.csproj" />
+        <ProjectReference Include="..\TimeOps.Contracts\TimeOps.Contracts.csproj" />
+    </ItemGroup>
 
     <ItemGroup>
         <FrameworkReference Include="Microsoft.AspNetCore.App" />

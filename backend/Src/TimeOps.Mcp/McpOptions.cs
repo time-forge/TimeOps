@@ -1,24 +1,22 @@
 namespace TimeOps.Mcp;
 
 /// <summary>
-/// The MCP endpoint (<c>Mcp</c> section). Off by default. When on, every request must carry
-/// <c>Authorization: Bearer &lt;ApiKey&gt;</c>. The static key is a first step: personal access tokens replace it
-/// (docs/roadmap.md, "MCP server").
+/// The MCP endpoint (<c>Mcp</c> section). Off by default. When on, every request carries a personal access token
+/// (<c>Authorization: Bearer tops_…</c>, created in Settings → Access tokens).
 /// </summary>
 public sealed class McpOptions
 {
     public const string SectionName = "Mcp";
+    public const int DefaultFailedAuthPerMinute = 20;
+    public const int MinFailedAuthPerMinute = 1;
+    public const int MaxFailedAuthPerMinute = 1000;
 
-    /// <summary>Shortest accepted key. 32 characters of a random Base64 string is about 192 bits.</summary>
-    public const int MinApiKeyLength = 32;
-
-    public const string InvalidMessage =
-        "Mcp options are invalid: Mcp:ApiKey (at least 32 characters, no leading or trailing spaces, e.g. `openssl rand -base64 32`) is required when Mcp:Enabled is true.";
+    public const string InvalidMessage = "Mcp options are invalid: Mcp:FailedAuthPerMinute must be 1–1000.";
 
     public bool Enabled { get; set; }
 
-    /// <summary>The shared key MCP clients send as a bearer token. Never logged.</summary>
-    public string? ApiKey { get; set; }
+    /// <summary>Failed token checks one client IP may make per minute before <c>/mcp</c> answers 429.</summary>
+    public int FailedAuthPerMinute { get; set; } = DefaultFailedAuthPerMinute;
 
-    public bool IsValid() => !Enabled || ApiKey is { Length: >= MinApiKeyLength } key && key == key.Trim();
+    public bool IsValid() => FailedAuthPerMinute is >= MinFailedAuthPerMinute and <= MaxFailedAuthPerMinute;
 }

@@ -4,13 +4,16 @@ import { workspaceService } from "@/services/api/workspace-service"
 
 const DEFAULT_WORKSPACE_SLUG = "default"
 
+/** The workspace list (shared by every page that needs it). */
+export const WORKSPACE_LIST_QUERY_KEY = ["UseGetWorkspaceList"]
+
 /**
  * The workspace the pages work in. TODO: workspace switcher; until then the "default" workspace (created on the
  * Api's first start), or the first one when it was renamed. Undefined while loading.
  */
 export function useWorkspaceId(): string | undefined {
   const { data } = useQuery({
-    queryKey: ["UseGetWorkspaceList"],
+    queryKey: WORKSPACE_LIST_QUERY_KEY,
     queryFn: workspaceService.getList,
     staleTime: Infinity,
   })

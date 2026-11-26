@@ -22,6 +22,9 @@ using TimeOps.Infra.Services.Servers;
 using TimeOps.Infra.Services.Terminal;
 using TimeOps.Provisioning;
 
+using TimeOps.Application.Features.ApiTokens;
+using TimeOps.Infra.Services.ApiTokens;
+
 namespace TimeOps.Infra.Extensions;
 
 public static class InfraSetup
@@ -80,6 +83,8 @@ public static class InfraSetup
         services.TryAddSingleton(TimeProvider.System);
         // Hosts with users (the Api) replace it with the request's user.
         services.TryAddScoped<ICurrentActor, NoActor>();
+        // Not a *Service (convention registration): the MCP host authenticates access tokens through it.
+        services.AddScoped<IApiTokenAuthenticator, ApiTokenAuthenticator>();
         services.AddTimeOpsProvisioning();
         services.AddScoped<ServerSsh>();
         // Runs: in-process queue, live log buffer, cancellation registry and secret inputs (single Api instance).

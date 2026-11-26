@@ -78,7 +78,9 @@ Rules:
 
 - **Tenant scoping lives in the repository:** every method that reads workspace data takes `workspaceId` first and
   filters by it, even when looking up by id (a server of another workspace is "not found"). Services never write
-  `Where(x => x.WorkspaceId == ...)`. Exceptions: `IWorkspaceRepository` (the tenant root takes its own id) and the
+  `Where(x => x.WorkspaceId == ...)`. Exceptions: `IWorkspaceRepository` (the tenant root takes its own id),
+  `IUserRepository` and `IApiTokenRepository` (installation-level: user id instead of workspace id; `FindByHashAsync`
+  is the access-token authentication lookup), and the
   monitoring worker's `IServerRepository.ListMonitoringTargetsAsync` / `DeleteSamplesBeforeAsync` (all workspaces,
   returning only ids or deleting by age; each server is then loaded with its workspace id), and the run worker's
   `IRunRepository.ListQueuedIdsAsync` / `InterruptExpiredAsync` / `TryClaimAsync` / `RenewLeaseAsync` /
@@ -237,6 +239,8 @@ public readonly record struct SecretScope(Guid WorkspaceId, string Purpose); // 
   Spec: `docs/superpowers/specs/2026-11-23-master-key-design.md`.
 - JSON secrets use the extension methods `EncryptJson<T>` / `DecryptJson<T>` on `ISecretProtector`.
 - Plaintext secrets never reach logs, exceptions, responses or step output.
+- Exception: **one-way hashes of random tokens** (access tokens, `ApiTokenValues`: SHA-256, never decrypted) use the
+  crypto API directly; there is nothing to protect reversibly.
 
 ## Audit log
 

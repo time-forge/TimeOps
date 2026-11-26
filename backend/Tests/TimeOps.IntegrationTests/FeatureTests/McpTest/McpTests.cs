@@ -1,60 +1,100 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Net.Http.Headers;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using TimeOps.Application.Common;
+using TimeOps.Contracts.ApiTokens;
+using TimeOps.Domains.Entities;
 using TimeOps.IntegrationTests.Infrastructure;
+using TimeOps.IntegrationTests.Infrastructure.Fakes;
 using TimeOps.Mcp;
 using TimeOps.Mcp.Tools;
 using Xunit;
+using static TimeOps.IntegrationTests.FeatureTests.ApiTokenTest.ApiTokenRequests;
 
 namespace TimeOps.IntegrationTests.FeatureTests.McpTest;
 
-/// <summary>The MCP endpoint through the real SDK client: key check, tool list, tool calls.</summary>
+/// <summary>The MCP endpoint with personal access tokens, through the real SDK client and raw JSON-RPC.</summary>
 public sealed class McpTests(McpTests.McpApiFactory api) : IClassFixture<McpTests.McpApiFactory>
 {
-    private const string TestApiKey = "timeops-test-mcp-key-0123456789abcdef";
     private const string BearerScheme = "Bearer";
     private const string EnabledSetting = McpOptions.SectionName + ":" + nameof(McpOptions.Enabled);
-    private const string ApiKeySetting = McpOptions.SectionName + ":" + nameof(McpOptions.ApiKey);
+    private const string FailedAuthSetting = McpOptions.SectionName + ":" + nameof(McpOptions.FailedAuthPerMinute);
     private const string JsonRpcListTools = """{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}""";
     private const string JsonMediaType = "application/json";
     private const string EventStreamMediaType = "text/event-stream";
-    private const string PingMessage = "hello from the test";
-    private const string MessageArgument = "message";
+    private const string PingToolName = "ping";
+    private const string UnknownToken = "tops_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task ListTools_WithKey_ReturnsSampleTools()
+    private static async Task<McpClient> ConnectAsync(TimeOpsApiFactory factory, string token, string scheme = BearerScheme)
     {
-        await using var client = await ConnectAsync(TestApiKey);
-
-        var tools = await client.ListToolsAsync(cancellationToken: Ct);
-
-        Assert.Contains(tools, t => t.Name == ServerTools.ServerInfoName);
-        Assert.Contains(tools, t => t.Name == ServerTools.PingName);
+        var http = factory.CreateClient();
+        var transport = new HttpClientTransport(new HttpClientTransportOptions
+        {
+            Endpoint = new Uri(http.BaseAddress!, McpSetup.Route),
+            TransportMode = HttpTransportMode.StreamableHttp,
+            AdditionalHeaders = new Dictionary<string, string> { [HeaderNames.Authorization] = $"{scheme} {token}" },
+        }, http, loggerFactory: null, ownsHttpClient: true);
+        return await McpClient.CreateAsync(transport, cancellationToken: Ct);
     }
 
-    [Fact]
-    public async Task CallPing_WithKey_ReturnsMessage()
+    private static Task<HttpResponseMessage> PostListToolsAsync(HttpClient client, string? authorization)
     {
-        await using var client = await ConnectAsync(TestApiKey);
+        var request = new HttpRequestMessage(HttpMethod.Post, McpSetup.Route)
+        {
+            Content = new StringContent(JsonRpcListTools, Encoding.UTF8, JsonMediaType),
+        };
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonMediaType));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(EventStreamMediaType));
+        if (authorization is not null) request.Headers.TryAddWithoutValidation(HeaderNames.Authorization, authorization);
+        return client.SendAsync(request, Ct);
+    }
 
-        var result = await client.CallToolAsync(
-            ServerTools.PingName, new Dictionary<string, object?> { [MessageArgument] = PingMessage }, cancellationToken: Ct);
+    private static async Task<string> TokenAsync(TimeOpsApiFactory factory, CreateApiTokenRequest? request = null) =>
+        (await CreateAsync(await factory.CreateSignedInClientAsync(), request ?? Request(allWorkspaces: true))).Value;
 
+    private static async Task<IReadOnlyList<Guid>> ListWorkspaceIdsAsync(McpClient client)
+    {
+        var result = await client.CallToolAsync(WorkspaceTools.ListWorkspacesName, cancellationToken: Ct);
         Assert.NotEqual(true, result.IsError);
-        Assert.Equal(PingMessage, Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+        var json = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+        return JsonDocument.Parse(json).RootElement.EnumerateArray().Select(w => w.GetProperty("id").GetGuid()).ToList();
     }
 
     [Fact]
-    public async Task CallServerInfo_WithKey_ReturnsServerName()
+    public async Task ListTools_WithToken_ReturnsTools()
     {
-        await using var client = await ConnectAsync(TestApiKey);
+        await using var client = await ConnectAsync(api, await TokenAsync(api));
+
+        var names = (await client.ListToolsAsync(cancellationToken: Ct)).Select(t => t.Name).ToList();
+
+        Assert.Contains(ServerTools.ServerInfoName, names);
+        Assert.Contains(WorkspaceTools.ListWorkspacesName, names);
+        Assert.DoesNotContain(PingToolName, names); // the protocol has its own ping; a tool would only add noise
+    }
+
+    [Fact]
+    public async Task Connect_ReturnsServerInstructions()
+    {
+        await using var client = await ConnectAsync(api, await TokenAsync(api));
+
+        Assert.Equal(McpSetup.ServerInstructions, client.ServerInstructions);
+        Assert.Contains("deploy", client.ServerInstructions);
+    }
+
+    [Fact]
+    public async Task CallServerInfo_WithToken_ReturnsServerName()
+    {
+        await using var client = await ConnectAsync(api, await TokenAsync(api));
 
         var result = await client.CallToolAsync(ServerTools.ServerInfoName, cancellationToken: Ct);
 
@@ -63,83 +103,189 @@ public sealed class McpTests(McpTests.McpApiFactory api) : IClassFixture<McpTest
     }
 
     [Fact]
-    public async Task Post_WithoutKey_ReturnsUnauthorized() =>
-        await ApiAssert.Error(await PostListToolsAsync(api.CreateClient(), apiKey: null), HttpStatusCode.Unauthorized,
-            CommonErrors.Codes.Unauthorized);
+    public async Task ListWorkspaces_SelectedToken_ReturnsOnlySelected()
+    {
+        var selected = await TestWorkspace.CreateAsync(api);
+        await TestWorkspace.CreateAsync(api);
+        await using var client = await ConnectAsync(api, await TokenAsync(api, Request(workspaceIds: [selected.Id])));
+
+        Assert.Equal([selected.Id], await ListWorkspaceIdsAsync(client));
+    }
 
     [Fact]
-    public async Task Post_WithWrongKey_ReturnsUnauthorized() =>
-        await ApiAssert.Error(await PostListToolsAsync(api.CreateClient(), TestApiKey + "x"), HttpStatusCode.Unauthorized,
-            CommonErrors.Codes.Unauthorized);
+    public async Task ListWorkspaces_AllToken_ReturnsEvery()
+    {
+        var ws1 = await TestWorkspace.CreateAsync(api);
+        var ws2 = await TestWorkspace.CreateAsync(api);
+        await using var client = await ConnectAsync(api, await TokenAsync(api));
+
+        var ids = await ListWorkspaceIdsAsync(client);
+
+        Assert.Contains(ws1.Id, ids);
+        Assert.Contains(ws2.Id, ids);
+    }
 
     [Fact]
-    public async Task Post_WithSessionCookieOnly_ReturnsUnauthorized() =>
-        await ApiAssert.Error(await PostListToolsAsync(await api.CreateSignedInClientAsync(), apiKey: null),
-            HttpStatusCode.Unauthorized, CommonErrors.Codes.Unauthorized);
+    public async Task ListWorkspaces_WithoutReadScope_ReturnsToolError()
+    {
+        await using var client = await ConnectAsync(api, await TokenAsync(api, Request(allWorkspaces: true, scopes: [ApiTokenScopes.McpLogs])));
+
+        var result = await client.CallToolAsync(WorkspaceTools.ListWorkspacesName, cancellationToken: Ct);
+
+        Assert.True(result.IsError);
+    }
+
+    [Fact]
+    public async Task Mcp_TokenWithSpacesAndLowercaseScheme_Authenticates()
+    {
+        var token = await TokenAsync(api);
+
+        var response = await PostListToolsAsync(api.CreateClient(), $"bearer   {token}   ");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Call_SetsLastUsedAt()
+    {
+        var admin = await api.CreateSignedInClientAsync();
+        var created = await CreateAsync(admin, Request(allWorkspaces: true));
+
+        await PostListToolsAsync(api.CreateClient(), $"{BearerScheme} {created.Value}");
+
+        Assert.NotNull((await ListMineAsync(admin)).Single(t => t.Id == created.Token.Id).LastUsedAt);
+    }
+
+    public static TheoryData<string> RefusedCases() => ["none", "unknown", "malformed", "revoked", "cookie only"];
+
+    [Theory]
+    [MemberData(nameof(RefusedCases))]
+    public async Task Post_WithoutValidToken_ReturnsUnauthorized(string refused)
+    {
+        var admin = await api.CreateSignedInClientAsync();
+        var revoked = await CreateAsync(admin, Request(allWorkspaces: true));
+        await admin.DeleteAsync($"{Mine}/{revoked.Token.Id}", Ct);
+        var (client, authorization) = refused switch
+        {
+            "none" => (api.CreateClient(), (string?)null),
+            "unknown" => (api.CreateClient(), $"{BearerScheme} {UnknownToken}"),
+            "malformed" => (api.CreateClient(), $"{BearerScheme} not-a-token"),
+            "revoked" => (api.CreateClient(), $"{BearerScheme} {revoked.Value}"),
+            "cookie only" => (admin, null),
+            _ => throw new ArgumentOutOfRangeException(nameof(refused)),
+        };
+
+        var response = await PostListToolsAsync(client, authorization);
+
+        await ApiAssert.Error(response, HttpStatusCode.Unauthorized, CommonErrors.Codes.Unauthorized);
+        Assert.Contains(BearerScheme, response.Headers.WwwAuthenticate.ToString());
+    }
+
+    /// <summary>
+    /// Failed-login lockout (anyone who knows the email can trigger it) must not switch off the user's MCP clients:
+    /// a token is a separate credential.
+    /// </summary>
+    [Fact]
+    public async Task Post_UserLockedOutByFailedLogins_StillAuthenticates()
+    {
+        var (user, client) = await CreateSignedInUserAsync(api);
+        var created = await CreateAsync(client, Request(allWorkspaces: true));
+        using (var scope = api.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+            var stored = (await users.FindByIdAsync(user.Id.ToString()))!;
+            await users.SetLockoutEnabledAsync(stored, true);
+            await users.SetLockoutEndDateAsync(stored, DateTimeOffset.UtcNow.AddHours(1));
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await PostListToolsAsync(api.CreateClient(), $"{BearerScheme} {created.Value}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Post_ExpiredToken_ReturnsUnauthorized()
+    {
+        var time = new FakeTime(DateTime.UtcNow);
+        await using var own = new ConfiguredMcpApiFactory(time);
+        var token = await TokenAsync(own, Request(allWorkspaces: true, expiresInDays: 7));
+        Assert.Equal(HttpStatusCode.OK, (await PostListToolsAsync(own.CreateClient(), $"{BearerScheme} {token}")).StatusCode);
+
+        time.Advance(TimeSpan.FromDays(8));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await PostListToolsAsync(own.CreateClient(), $"{BearerScheme} {token}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task FailedAttempts_OverLimit_Return429_UntilTheWindowEnds()
+    {
+        var time = new FakeTime(DateTime.UtcNow);
+        await using var own = new ConfiguredMcpApiFactory(time, failedAuthPerMinute: 3);
+        var token = await TokenAsync(own);
+        var bad = $"{BearerScheme} {UnknownToken}";
+
+        Assert.Equal(HttpStatusCode.OK, (await PostListToolsAsync(own.CreateClient(), $"{BearerScheme} {token}")).StatusCode);
+        for (var i = 0; i < 3; i++) Assert.Equal(HttpStatusCode.Unauthorized, (await PostListToolsAsync(own.CreateClient(), bad)).StatusCode);
+        var blocked = await PostListToolsAsync(own.CreateClient(), bad);
+        Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+        Assert.NotNull(blocked.Headers.RetryAfter);
+
+        time.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await PostListToolsAsync(own.CreateClient(), bad)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PostListToolsAsync(own.CreateClient(), $"{BearerScheme} {token}")).StatusCode);
+    }
 
     [Fact]
     public async Task Post_WhenDisabled_ReturnsNotFound()
     {
         // Signed in: anonymous requests to unknown paths get 401 from the fallback policy before routing says 404.
-        await using var disabled = new TimeOpsApiFactory();
+        await using var disabled = new ConfiguredMcpApiFactory(enabled: false);
 
-        var response = await PostListToolsAsync(await disabled.CreateSignedInClientAsync(), apiKey: null);
+        var response = await PostListToolsAsync(await disabled.CreateSignedInClientAsync(), null);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
-    public async Task Start_EnabledWithoutKey_Fails()
+    public async Task Start_InvalidFailedAuthPerMinute_Fails()
     {
-        await using var noKey = new McpWithoutKeyApiFactory();
+        await using var invalid = new ConfiguredMcpApiFactory(failedAuthPerMinute: 0, startsOnly: true);
 
-        var error = Assert.ThrowsAny<Exception>(() => noKey.CreateClient());
+        var error = Assert.ThrowsAny<Exception>(() => invalid.CreateClient());
 
         Assert.Contains(McpOptions.InvalidMessage, error.ToString());
     }
 
-    private async Task<McpClient> ConnectAsync(string apiKey)
-    {
-        var http = api.CreateClient();
-        var transport = new HttpClientTransport(new HttpClientTransportOptions
-        {
-            Endpoint = new Uri(http.BaseAddress!, McpSetup.Route),
-            TransportMode = HttpTransportMode.StreamableHttp,
-            AdditionalHeaders = new Dictionary<string, string> { [HeaderNames.Authorization] = $"{BearerScheme} {apiKey}" },
-        }, http, loggerFactory: null, ownsHttpClient: true);
-        return await McpClient.CreateAsync(transport, cancellationToken: Ct);
-    }
+    /// <summary>The shared fixture: MCP on, real clock.</summary>
+    public sealed class McpApiFactory : ConfiguredMcpApiFactory;
 
-    private static Task<HttpResponseMessage> PostListToolsAsync(HttpClient client, string? apiKey)
+    /// <summary>The Api with MCP set explicitly (the committed appsettings.json may enable it), optionally a fake clock.</summary>
+    public class ConfiguredMcpApiFactory : TimeOpsApiFactory
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, McpSetup.Route)
-        {
-            Content = new StringContent(JsonRpcListTools, Encoding.UTF8, JsonMediaType),
-        };
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonMediaType));
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(EventStreamMediaType));
-        if (apiKey is not null) request.Headers.Authorization = new AuthenticationHeaderValue(BearerScheme, apiKey);
-        return client.SendAsync(request, Ct);
-    }
+        private readonly bool _enabled;
+        private readonly int? _failedAuthPerMinute;
+        private readonly FakeTime? _time;
+        private readonly bool _startsOnly;
 
-    public sealed class McpApiFactory : TimeOpsApiFactory
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        public ConfiguredMcpApiFactory(FakeTime? time = null, bool enabled = true, int? failedAuthPerMinute = null, bool startsOnly = false)
         {
-            base.ConfigureWebHost(builder);
-            builder.UseSetting(EnabledSetting, bool.TrueString);
-            builder.UseSetting(ApiKeySetting, TestApiKey);
+            _time = time;
+            _enabled = enabled;
+            _failedAuthPerMinute = failedAuthPerMinute;
+            _startsOnly = startsOnly;
         }
-    }
 
-    private sealed class McpWithoutKeyApiFactory : TimeOpsApiFactory
-    {
-        protected override bool DropsDatabaseOnDispose => false;
+        protected override bool DropsDatabaseOnDispose => !_startsOnly;
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);
-            builder.UseSetting(EnabledSetting, bool.TrueString);
+            builder.UseSetting(EnabledSetting, _enabled.ToString());
+            if (_failedAuthPerMinute is { } limit) builder.UseSetting(FailedAuthSetting, limit.ToString());
+        }
+
+        protected override void ConfigureTestServices(IServiceCollection services)
+        {
+            if (_time is not null) services.Replace(ServiceDescriptor.Singleton<TimeProvider>(_time));
         }
     }
 }

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 
+import { ApiTokensCard } from "@/components/api-tokens/api-tokens-card"
 import { PageHeader } from "@/components/shared/page-header"
 import { ToneBadge } from "@/components/shared/status"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -13,6 +14,7 @@ function SettingsPage() {
   return (
     <div className="space-y-5 p-5">
       <PageHeader title="Settings" />
+      <ApiTokensCard />
       <Card className="max-w-2xl">
         <CardHeader>
           <CardTitle>Data source</CardTitle>

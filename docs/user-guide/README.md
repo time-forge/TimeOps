@@ -21,6 +21,7 @@ YAML, with your values.
 
 ## Sign-in
 
+- [Access tokens](access-tokens.md): connect Claude Code, claude.ai connectors and other AI agents (MCP) as you, per workspace and scope
 - [Reset a password](reset-password.md): a forgotten password or a locked-out admin, on the machine, Docker or Kubernetes
 
 ## Back up

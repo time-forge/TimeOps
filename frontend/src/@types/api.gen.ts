@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+    "/api/v1/auth/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListMyApiTokens"];
+        put?: never;
+        post: operations["CreateApiToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/tokens/{tokenId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["RevokeMyApiToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListAllApiTokens"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tokens/{tokenId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["RevokeApiToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/applications": {
         parameters: {
             query?: never;
@@ -1334,6 +1398,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["ConfigMapDataResponse"];
         };
+        ApiResponseOfCreatedApiTokenResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["CreatedApiTokenResponse"];
+        };
         ApiResponseOfCredentialResponse: {
             success: boolean;
             traceId: string;
@@ -1353,6 +1422,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["EnvironmentResponse"];
+        };
+        ApiResponseOfIReadOnlyListOfApiTokenResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["ApiTokenResponse"][];
         };
         ApiResponseOfIReadOnlyListOfClusterResponse: {
             success: boolean;
@@ -1593,6 +1667,32 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["WorkspaceSshKeyResponse"];
+        };
+        ApiTokenResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            displayPrefix: string;
+            scopes: string[];
+            allWorkspaces: boolean;
+            workspaces: components["schemas"]["ApiTokenWorkspaceResponse"][];
+            status: components["schemas"]["ApiTokenStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            lastUsedAt: null | string;
+            /** Format: date-time */
+            revokedAt: null | string;
+            ownerEmail: null | string;
+        };
+        /** @enum {unknown} */
+        ApiTokenStatus: "active" | "expired" | "revoked";
+        ApiTokenWorkspaceResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         AppEnvironmentResponse: {
             /** Format: uuid */
@@ -1948,6 +2048,14 @@ export interface components {
         ConnectionFailure: "unreachable" | "timeout" | "auth_failed" | "host_key_changed" | "unsupported_os" | null;
         /** @enum {unknown} */
         ContainerState: "running" | "waiting" | "terminated" | "unknown";
+        CreateApiTokenRequest: {
+            name: string;
+            scopes: string[];
+            allWorkspaces: boolean;
+            workspaceIds: string[];
+            /** Format: int32 */
+            expiresInDays: number;
+        };
         CreateAppRequest: {
             /** Format: uuid */
             clusterId: string;
@@ -1984,6 +2092,10 @@ export interface components {
             token: null | string;
             privateKey: null | string;
             passphrase: null | string;
+        };
+        CreatedApiTokenResponse: {
+            token: components["schemas"]["ApiTokenResponse"];
+            value: string;
         };
         CreateEnvironmentRequest: {
             name: string;
@@ -3106,6 +3218,164 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    ListMyApiTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfApiTokenResponse"];
+                };
+            };
+        };
+    };
+    CreateApiToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateApiTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfCreatedApiTokenResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    RevokeMyApiToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    ListAllApiTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfApiTokenResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    RevokeApiToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     GetApplications: {
         parameters: {
             query?: {
