@@ -8,15 +8,20 @@ Docker Hub as `ghcr.io/time-forge/timeops` for `linux/amd64` and `linux/arm64`.
 ```bash
 openssl rand -base64 32 > timeops-master.key    # once: the master key (see below)
 docker run -d --name timeops -p 8080:8080 -v timeops-data:/data \
-  -e Encryption__MasterKey="$(cat timeops-master.key)" ghcr.io/time-forge/timeops:latest
+  -e Encryption__MasterKey="$(cat timeops-master.key)" ghcr.io/time-forge/timeops:<version>
 ```
+
+`<version>`: the newest release, from [Releases](https://github.com/time-forge/TimeOps/releases) or
+[Docker Hub](https://hub.docker.com/r/ghcr.io/time-forge/timeops/tags) (a tag like `X.Y.Z` or `X.Y.Z-dev.N`). Always a fixed version, never
+`latest`: pre-releases get no `latest` tag, and a fixed tag decides when you upgrade.
 
 Open `http://localhost:8080`: the first visit creates the first `system admin`.
 
 **The master key is required.** TimeOps encrypts every stored secret, and the keys that do it are kept in the database
 encrypted with this master key. Without it the container does not start (the log says what to set); with another one
-it refuses the database. Keep `timeops-master.key` in a password manager, **apart from the data and its backups**: a
-backup is only readable with it.
+it refuses the database. Save the key (the 44-character string in `timeops-master.key`) in a password manager,
+**apart from the data and its backups**: a backup is only readable with it, and the same string starts TimeOps on
+another server.
 
 The variable is the quick start; it shows in `docker inspect` and in the host's process list. On a server, mount the
 key as a read-only file instead (it must be readable by the image's user, uid 1654):
@@ -25,7 +30,7 @@ key as a read-only file instead (it must be readable by the image's user, uid 16
 sudo install -o 1654 -m 0400 timeops-master.key /etc/timeops/master.key
 docker run -d --name timeops -p 8080:8080 -v timeops-data:/data \
   -v /etc/timeops/master.key:/run/secrets/master.key:ro \
-  -e Encryption__MasterKeyFile=/run/secrets/master.key ghcr.io/time-forge/timeops:latest
+  -e Encryption__MasterKeyFile=/run/secrets/master.key ghcr.io/time-forge/timeops:<version>
 ```
 
 (Kubernetes: a Secret mounted the same way, see below.)
@@ -49,17 +54,22 @@ PostgreSQL.
 volume for `/data`, one pod (`Recreate`), a Service on port 8080, and a commented-out Ingress.
 
 ```bash
+openssl rand -base64 32          # once: prints the master key; save the string in a password manager now
 kubectl create namespace timeops
-openssl rand -base64 32 > timeops-master.key     # once; into a password manager, apart from the backups
-kubectl -n timeops create secret generic timeops-master-key --from-file=master.key=timeops-master.key
+read -rs MASTER_KEY              # paste the saved key, Enter (not shown, not in the shell history)
+kubectl -n timeops create secret generic timeops-master-key --from-literal=master.key="$MASTER_KEY"
+unset MASTER_KEY
+# first: replace <version> in the image of deploy/k8s/timeops.yaml with the newest release
 kubectl apply -f deploy/k8s/timeops.yaml
 kubectl -n timeops rollout status deploy/timeops
 kubectl -n timeops port-forward svc/timeops 8080:8080
 ```
 
 The Secret `timeops-master-key` is mounted read-only and read through `Encryption__MasterKeyFile`; it is created by
-hand so the key never sits in the manifest or in Git. Delete `timeops-master.key` from the machine once it is stored
-safely.
+hand so the key never sits in the manifest or in Git. The saved string is all you need later: the same commands with
+the same string re-create the Secret on another server ([Move to another server](#move-to-another-server)). Read it
+back from the cluster when needed:
+`kubectl -n timeops get secret timeops-master-key -o jsonpath='{.data.master\.key}' | base64 -d`.
 
 1. Open `http://localhost:8080` and create the first admin **through the port forward**. Until an admin exists, anyone
    who opens the page becomes the system admin: never expose TimeOps before this step.
@@ -103,8 +113,8 @@ the master key: [the section below](#upgrade-from-a-version-without-the-master-k
 
 ## Upgrade from a version without the master key
 
-Versions up to **0.1.0-dev.3** kept TimeOps' encryption keys in the database unencrypted; the next release requires a
-master key. The upgrade keeps everything: on its first start with a master key, the new version encrypts the existing
+Versions up to **0.1.0-dev.3** kept TimeOps' encryption keys in the database unencrypted; **0.1.0-dev.4** and newer
+require a master key. The upgrade keeps everything: on its first start with a master key, the new version encrypts the existing
 keys (log: `Protected N Data Protection keys with master key <id>: they were stored unencrypted`). Every stored
 credential, secret and kubeconfig stays readable and nobody is signed out.
 
@@ -135,7 +145,9 @@ credential, secret and kubeconfig stays readable and nobody is signed out.
    image tag. The Secret first: without it the new pod stays in `ContainerCreating` (missing volume).
 
    ```bash
-   kubectl -n timeops create secret generic timeops-master-key --from-file=master.key=timeops-master.key
+   read -rs MASTER_KEY        # paste the key string, Enter
+   kubectl -n timeops create secret generic timeops-master-key --from-literal=master.key="$MASTER_KEY"
+   unset MASTER_KEY
    kubectl apply -f deploy/k8s/timeops.yaml        # image: …/timeops:<new version>
    kubectl -n timeops rollout status deploy/timeops
    ```
@@ -150,6 +162,35 @@ credential, secret and kubeconfig stays readable and nobody is signed out.
 
 5. Delete `timeops-master.key` from the machine once it is stored safely. From now on the database and the master key
    belong together: a restore needs both.
+
+## Move to another server
+
+What moves: the **database** (a backup) and the **master key** (the string from your password manager). They only
+work together: the new server must run with the same key, or TimeOps stops at start and names both key ids.
+
+1. **Back up** the database on the old server ([backup guide](user-guide/backup.md): `VACUUM INTO`, or the encrypted
+   nightly backup of [Back up TimeOps to ObjectStore](user-guide/walkthroughs/timeops-backup-objectstore.md), decrypted
+   with age). Note the master key id the old server logs (`kubectl -n timeops logs deploy/timeops | grep 'master key'`).
+2. **New server: the master key as a Secret**, from the saved string (`read -rs` keeps it off the screen and out of
+   the shell history):
+
+   ```bash
+   kubectl create namespace timeops
+   read -rs MASTER_KEY        # paste the 44-character key, Enter
+   kubectl -n timeops create secret generic timeops-master-key --from-literal=master.key="$MASTER_KEY"
+   unset MASTER_KEY
+   ```
+
+3. **Install** with the same manifest (`kubectl apply -f deploy/k8s/timeops.yaml`, image 0.1.0-dev.4 or newer, the same
+   version or newer than the old server).
+4. **Put the backup in**: [Restore → Kubernetes](user-guide/backup.md#kubernetes-1), SQLite steps (scale to 0,
+   temporary pod, move the new empty database aside, `kubectl cp` the backup to `/data/timeops.db`,
+   `chown 1654:1654`, scale to 1).
+5. **Check**: the first log line about the key ring names the **same master key id** as the old server; sign in with
+   the old accounts and **Test** a server or a cluster (it decrypts their credentials).
+
+Docker instead of Kubernetes: put the backup as `timeops.db` in the new volume, then start the container with
+`-e Encryption__MasterKey=<the saved string>` (or the key file) and the same or a newer image.
 
 ## Build it locally
 

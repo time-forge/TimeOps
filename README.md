@@ -9,8 +9,12 @@ secrets and environments. ASP.NET Core (.NET 10) API with a React UI, shipped as
 ```bash
 openssl rand -base64 32 > timeops-master.key     # once: the master key, keep a copy apart from the data
 docker run -d --name timeops -p 8080:8080 -v timeops-data:/data \
-  -e Encryption__MasterKey="$(cat timeops-master.key)" ghcr.io/time-forge/timeops:latest
+  -e Encryption__MasterKey="$(cat timeops-master.key)" ghcr.io/time-forge/timeops:<version>
 ```
+
+`<version>`: the newest release, from [Releases](https://github.com/time-forge/TimeOps/releases) or
+[Docker Hub](https://hub.docker.com/r/ghcr.io/time-forge/timeops/tags) (a tag like `X.Y.Z` or `X.Y.Z-dev.N`). Always a fixed version, never
+`latest`: pre-releases get no `latest` tag, and a fixed tag decides when you upgrade.
 
 Open `http://localhost:8080`: the first visit creates the first admin. Kubernetes, the master key, upgrades and
 releases: [docs/releases.md](docs/releases.md). Backups: [docs/user-guide/backup.md](docs/user-guide/backup.md).

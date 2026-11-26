@@ -51,8 +51,8 @@ spec:
               # Only the image's sqlite3 is used (TimeOps itself does not run), so the tag need not match the running
               # TimeOps: the copy has the schema of the running database whatever this tag is. It must exist in the
               # registry, or the job fails with ImagePullBackOff and there is no backup that night. The same tag as
-              # deploy/k8s/timeops.yaml saves pulling a second image.
-              image: ghcr.io/time-forge/timeops:0.1.0-dev.3
+              # deploy/k8s/timeops.yaml saves pulling a second image: replace <version> with that tag.
+              image: ghcr.io/time-forge/timeops:<version>
               command: ["sh", "-c"]
               args:
                 - |

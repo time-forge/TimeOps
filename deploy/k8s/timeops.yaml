@@ -1,15 +1,19 @@
 # TimeOps on Kubernetes, without Helm (docs/releases.md, "Run on Kubernetes"). A Helm chart comes later.
 #
+#   openssl rand -base64 32          # once: prints the master key (44 characters); save it in a password manager now,
+#                                    # apart from the backups: the same string re-creates the Secret on another server
 #   kubectl create namespace timeops
-#   openssl rand -base64 32 > timeops-master.key      # once; keep it in a password manager, apart from the backups
-#   kubectl -n timeops create secret generic timeops-master-key --from-file=master.key=timeops-master.key
+#   read -rs MASTER_KEY              # paste the saved key, Enter (not shown, not kept in the shell history)
+#   kubectl -n timeops create secret generic timeops-master-key --from-literal=master.key="$MASTER_KEY"
+#   unset MASTER_KEY
+#   (set the image version below: replace <version>)
 #   kubectl apply -f deploy/k8s/timeops.yaml
 #   kubectl -n timeops rollout status deploy/timeops
 #   kubectl -n timeops port-forward svc/timeops 8080:8080     # open http://localhost:8080, create the first admin
 #
 # The master key encrypts TimeOps' encryption keys in the database: without it the pod does not start, and a database
 # (or a backup) cannot be read with another one. It is never in this file. The image must be a version with the master
-# key (newer than 0.1.0-dev.3). Upgrading an installation from 0.1.0-dev.3 or older: docs/releases.md, "Upgrade from
+# key (0.1.0-dev.4 or newer). Upgrading an installation from 0.1.0-dev.3 or older: docs/releases.md, "Upgrade from
 # a version without the master key" (back up first; there is no way back to the old version without that backup).
 #
 # Then expose it (the Ingress at the end of this file, commented out). Never before the first admin exists: until then
@@ -101,7 +105,9 @@ spec:
           type: RuntimeDefault
       containers:
         - name: timeops
-          image: ghcr.io/time-forge/timeops:0.1.0-dev.3   # pin a version; tags: hub.docker.com/r/ghcr.io/time-forge/timeops
+          # Replace <version> with the newest release (github.com/time-forge/TimeOps/releases, a tag like X.Y.Z); a
+          # fixed version, never latest. Left as is, the pod fails with InvalidImageName.
+          image: ghcr.io/time-forge/timeops:<version>
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
