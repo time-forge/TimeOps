@@ -19,5 +19,14 @@
   // does not open with another: keep this file (losing it means deleting timeops.db and starting over).
   "Encryption": {
     "MasterKey": "<paste the output of: openssl rand -base64 32>"
+  },
+
+  // Optional: the MCP server for AI agents (docs/mcp.md). Off by default; when on, clients send
+  // "Authorization: Bearer <ApiKey>" to POST /mcp. Create a key with `openssl rand -base64 32` (not the master key),
+  // paste it below, set Enabled to true and restart the Api (the route is mapped at start). Enabled with an empty key
+  // stops the start.
+  "Mcp": {
+    "Enabled": false,
+    "ApiKey": ""
   }
 }

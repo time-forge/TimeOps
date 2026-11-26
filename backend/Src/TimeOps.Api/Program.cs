@@ -6,6 +6,7 @@ using TimeOps.Api.Extensions;
 using TimeOps.Api.Workers;
 using TimeOps.Application;
 using TimeOps.Infra.Extensions;
+using TimeOps.Mcp;
 
 // `TimeOps.Api reset-password ...` runs a host command against the Api's configuration and database, then exits: no
 // web server, no hosted services. Its arguments are not configuration, so the builder does not see them.
@@ -33,6 +34,7 @@ builder.Services.AddTimeOpsMonitoring(builder.Configuration);
 builder.Services.AddTimeOpsProvisioningRuns(builder.Configuration);
 builder.Services.AddTimeOpsTerminal(builder.Configuration);
 builder.Services.AddTimeOpsSources(builder.Configuration);
+builder.Services.AddTimeOpsMcp(builder.Configuration);
 builder.Services.AddTimeOpsJson();
 builder.Services.AddEndpoints();
 builder.Services.AddOpenApi();
@@ -58,6 +60,8 @@ app.MapEndpoints(app.MapGroup(ApiRoutes.Prefix));
 app.MapHub<RunsHub>(RunsHub.Route);
 // A shell must not outlive the sign-in: SignalR closes the connection when the cookie it started with expires.
 app.MapHub<TerminalHub>(TerminalHub.Route, options => options.CloseOnAuthenticationExpiration = true);
+// MCP for AI agents (Mcp:Enabled, bearer Mcp:ApiKey); not mapped when off.
+app.MapTimeOpsMcp();
 
 await app.RunAsync();
 return ExitCodes.Ok;

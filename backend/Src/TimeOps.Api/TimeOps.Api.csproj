@@ -22,6 +22,7 @@
         <ProjectReference Include="..\TimeOps.Migrations.Sqlite\TimeOps.Migrations.Sqlite.csproj" />
         <ProjectReference Include="..\TimeOps.Migrations.Postgres\TimeOps.Migrations.Postgres.csproj" />
         <ProjectReference Include="..\TimeOps.Contracts\TimeOps.Contracts.csproj" />
+        <ProjectReference Include="..\TimeOps.Mcp\TimeOps.Mcp.csproj" />
     </ItemGroup>
 
     <ItemGroup>

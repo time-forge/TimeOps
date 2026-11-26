@@ -13,6 +13,7 @@
     <Project Path="Src/TimeOps.Migrations.Sqlite/TimeOps.Migrations.Sqlite.csproj" />
     <Project Path="Src/TimeOps.Migrations.Postgres/TimeOps.Migrations.Postgres.csproj" />
     <Project Path="Src/TimeOps.Cli/TimeOps.Cli.csproj" />
+    <Project Path="Src/TimeOps.Mcp/TimeOps.Mcp.csproj" />
     <Project Path="Src/TimeOps.Api/TimeOps.Api.csproj" />
   </Folder>
   <Folder Name="/Tests/">

@@ -3,12 +3,13 @@ using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Net.Http.Headers;
+using TimeOps.Mcp;
 
 namespace TimeOps.Api.Extensions;
 
 /// <summary>
 /// The React UI, embedded in the Api assembly (<c>ui/</c>, from <c>frontend/dist</c>; see TimeOps.Api.csproj), so the
-/// platform ships as one container. <c>GET</c>/<c>HEAD</c> outside <c>/api</c>, <c>/hubs</c> and <c>/openapi</c> only:
+/// platform ships as one container. <c>GET</c>/<c>HEAD</c> outside <c>/api</c>, <c>/hubs</c>, <c>/openapi</c> and <c>/mcp</c> only:
 /// a path naming a file is served or 404, any other path gets <c>index.html</c> so client routes survive a reload.
 /// Hashed assets are cached for a year; the page itself is revalidated on every load. Mapped before authentication:
 /// the UI is public (it shows the sign-in page), the data behind it is not.
@@ -44,7 +45,7 @@ internal static class WebUi
     /// Paths the server answers itself. Every other GET is the UI: a new server route outside <c>/api</c> (a health or
     /// metrics endpoint) must be added here, or the UI's fallback answers it with <c>index.html</c>.
     /// </summary>
-    private static readonly PathString[] ServerPrefixes = [ApiRoutes.ApiPrefix, ApiRoutes.HubsPrefix, ApiRoutes.OpenApiPrefix];
+    private static readonly PathString[] ServerPrefixes = [ApiRoutes.ApiPrefix, ApiRoutes.HubsPrefix, ApiRoutes.OpenApiPrefix, McpSetup.Route];
 
     public static IServiceCollection AddWebUi(this IServiceCollection services) =>
         services.AddResponseCompression(compression =>

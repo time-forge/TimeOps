@@ -35,6 +35,7 @@ backend/                          .NET solution (TimeOps.slnx, global.json, Dire
   Src/TimeOps.Migrations.Sqlite   EF migrations for SQLite only
   Src/TimeOps.Migrations.Postgres EF migrations for Postgres only
   Src/TimeOps.Cli                 host: `timeops` binary
+  Src/TimeOps.Mcp                 MCP server for AI agents (tools, key auth); hosted by Api on /mcp, no Infra
   Src/TimeOps.Api                 host: minimal API, SignalR, workers (phase 2)
   Tests/                          integration tests, provisioning E2E
 frontend/                         React UI (Vite, TS, TanStack, shadcn on Base UI); see .claude/rules/frontend.md
@@ -53,6 +54,7 @@ Provisioning, Kubernetes, Sources ◀── Application
 Core/EfCore.Extensions ◀── Domains
 Domains, Contracts ◀── Application ◀── Infra ◀── Migrations.* ◀── Cli, Api
 Contracts ◀── Cli, Api
+Application, Contracts ◀── Mcp ◀── Api
 ```
 
 - Dependencies point downward only. Hosts (`Cli`, `Api`) are thin: they parse input, call services, render output.
@@ -69,6 +71,9 @@ Contracts ◀── Cli, Api
 - **`Application` and `Infra` must not reference ASP.NET** (`Microsoft.AspNetCore.App`), because the CLI is a host
   too. HTTP concerns (envelope, exception handler, ProblemDetails) live only in `TimeOps.Api`.
 - The CLI references `Migrations.Sqlite` only; the Api references both migration projects.
+- **`TimeOps.Mcp` may reference only Application and Contracts (none yet: sample tools) (+ ASP.NET, `ModelContextProtocol.AspNetCore`), never
+  Infra or the Api.** Tools call `IXxxService` like endpoints do; a host calls `AddTimeOpsMcp` + `MapTimeOpsMcp`, so it
+  can move to a host of its own later. Guide: `docs/mcp.md`.
 - NuGet packages are added only when code needs them; versions live in `backend/Directory.Packages.props`.
 
 ## Layering and patterns
