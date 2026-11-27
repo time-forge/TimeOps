@@ -1,11 +1,14 @@
 # TimeOps on Kubernetes, without Helm (docs/releases.md, "Run on Kubernetes"). A Helm chart comes later.
 #
-#   openssl rand -base64 32          # once: prints the master key (44 characters); save it in a password manager now,
-#                                    # apart from the backups: the same string re-creates the Secret on another server
+#   MASTER_KEY=$(openssl rand -base64 32)      # once: the master key (44 characters), not kept in the shell history
+#   echo "Save the key below in your password manager (needed to restore backups):"
+#   echo "$MASTER_KEY"                         # save it now, apart from the backups: the same string re-creates
+#                                              # the Secret on another server
 #   kubectl create namespace timeops
-#   read -rs MASTER_KEY              # paste the saved key, Enter (not shown, not kept in the shell history)
 #   kubectl -n timeops create secret generic timeops-master-key --from-literal=master.key="$MASTER_KEY"
 #   unset MASTER_KEY
+#   (forgot to save it? while the cluster runs:
+#    kubectl -n timeops get secret timeops-master-key -o jsonpath='{.data.master\.key}' | base64 -d; echo)
 #   (set the image version below: replace <version>)
 #   kubectl apply -f deploy/k8s/timeops.yaml
 #   kubectl -n timeops rollout status deploy/timeops

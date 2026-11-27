@@ -49,11 +49,14 @@ PostgreSQL.
 volume for `/data`, one pod (`Recreate`), a Service on port 8080, and a commented-out Ingress.
 
 ```bash
-openssl rand -base64 32          # once: prints the master key; save the string in a password manager now
+MASTER_KEY=$(openssl rand -base64 32)      # once: the master key (44 characters), not kept in the shell history
+echo "Save the key below in your password manager (needed to restore backups):"
+echo "$MASTER_KEY"                         # save it now, apart from the backups
 kubectl create namespace timeops
-read -rs MASTER_KEY              # paste the saved key, Enter (not shown, not in the shell history)
 kubectl -n timeops create secret generic timeops-master-key --from-literal=master.key="$MASTER_KEY"
 unset MASTER_KEY
+# forgot to save it? while the cluster runs:
+#   kubectl -n timeops get secret timeops-master-key -o jsonpath='{.data.master\.key}' | base64 -d; echo
 # first: replace <version> in the image of deploy/k8s/timeops.yaml with the newest release
 kubectl apply -f deploy/k8s/timeops.yaml
 kubectl -n timeops rollout status deploy/timeops
