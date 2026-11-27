@@ -33,6 +33,8 @@ public enum AppHealth
 /// <param name="Status">A Pod's status like <c>kubectl get pods</c> (<c>Running</c>, <c>CrashLoopBackOff</c>).</param>
 /// <param name="Revision">Rollout revision of a Deployment or ReplicaSet (<c>deployment.kubernetes.io/revision</c>).</param>
 /// <param name="Ports">Service ports (<c>80/TCP</c>, <c>80:30080/TCP</c>).</param>
+/// <param name="Containers">A Pod's container names (<c>spec.containers</c>), for reading one container's logs; empty otherwise.</param>
+/// <param name="InitContainers">A Pod's init container names (<c>spec.initContainers</c>); empty otherwise.</param>
 public sealed record AppResourceNodeResponse(
     string? Uid,
     string ApiVersion,
@@ -51,7 +53,9 @@ public sealed record AppResourceNodeResponse(
     string? Revision,
     IReadOnlyList<string> Images,
     string? ServiceType,
-    IReadOnlyList<string> Ports);
+    IReadOnlyList<string> Ports,
+    IReadOnlyList<string> Containers,
+    IReadOnlyList<string> InitContainers);
 
 /// <summary>An application's live objects and their children (read now, never stored).</summary>
 /// <param name="Health">The worst health of the application's own objects; <c>missing</c> when nothing is deployed.</param>

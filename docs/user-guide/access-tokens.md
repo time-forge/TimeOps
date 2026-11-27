@@ -5,7 +5,9 @@ connector (web, Desktop, mobile), VS Code / Copilot, kagent, MCP Inspector. Each
 **workspaces** and **scopes** you choose and **expires** on its own. You can revoke it at any time.
 
 The MCP server must be switched on by whoever runs TimeOps (`Mcp:Enabled = true`, see `docs/mcp.md`). Today the
-agent can list your workspaces; more tools (application status, pods, events, logs) come next.
+agent can read your workspaces, applications (status, pods, logs) and clusters (any pod, deployment, service, event,
+node… and pod logs, as the cluster pages show them). It only reads; it never changes, restarts or deploys anything,
+and it never sees secret values.
 
 ## Create a token
 
@@ -15,7 +17,8 @@ agent can list your workspaces; more tools (application status, pods, events, lo
 4. **Workspaces**: tick the workspaces the agent may see, or *All workspaces I can access*.
 5. **Scopes**:
    - **Read** (`mcp:read`): workspaces, statuses, lists and events.
-   - **Logs** (`mcp:logs`): pod and run logs. Log output goes to your AI provider: tick it only when needed.
+   - **Logs** (`mcp:logs`, ticked by default): pod logs. Log output goes to your AI provider: untick it for a token
+     you give to a connector on the internet or to someone else.
 6. Click **Create token**. The token (`tops_…`) is shown **once**: copy it now, or copy the ready-made Claude Code
    command from the same dialog.
 
@@ -39,6 +42,10 @@ Claude connects from Anthropic's cloud, so `/mcp` must be reachable from the int
 whoever runs TimeOps; for a quick test a tunnel works (`cloudflared tunnel --url http://localhost:5000`).
 
 **ChatGPT** only accepts OAuth and cannot use access tokens yet.
+
+**Ask it**, for example: *"Why is n8n in the default workspace failing?"* The agent finds the application, checks its
+status, lists its pods and asks you which pod (and container) to read before showing logs. *"Get the pods of
+cluster tetst"* lists every pod of the cluster, TimeOps applications or not.
 
 ## Revoke
 

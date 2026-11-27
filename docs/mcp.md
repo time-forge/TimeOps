@@ -2,7 +2,8 @@
 
 TimeOps exposes a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents (Claude Code,
 claude.ai connectors, VS Code / Copilot, kagent, MCP Inspector) can call TimeOps tools as a user. Status: **personal
-access tokens built**; tools: `server_info`, `list_workspaces`.
+access tokens built**; read-only tools for applications and clusters (spec
+`docs/superpowers/specs/2026-11-26-mcp-app-tools-design.md`).
 
 ## Design
 
@@ -34,10 +35,30 @@ access tokens built**; tools: `server_info`, `list_workspaces`.
 
 ## Tools
 
+All tools are read-only. Two groups, named by what they work on:
+
 | Tool | Scope | Arguments | Result |
 |---|---|---|---|
 | `server_info` | any token | none | `{ name, version, utcNow }` |
 | `list_workspaces` | `mcp:read` | none | `[{ id, slug, name }]`: the workspaces the token may use |
+| **Applications** (deployed by TimeOps) | | | |
+| `list_applications` | `mcp:read` | `workspace`, `search?` | Up to 100 applications: id, name, cluster, namespace, environment, chart, version, revision, last apply; `total` |
+| `get_application_status` | `mcp:read` | `workspace`, `application` (name or id) | Live health, every object (kind, health, status, ready, restarts, images), last run |
+| `list_application_pods` | `mcp:read` | `workspace`, `application` | The application's pods: name, namespace, status, ready, restarts, health, age, containers, init containers |
+| `get_application_pod_logs` | `mcp:logs` | `workspace`, `application`, `pod`, `container?`, `tailLines` (200, max 1000), `sinceMinutes?`, `previous` | Log text, at most 64 KiB (the end) |
+| **Clusters** (everything on a cluster) | | | |
+| `list_clusters` | `mcp:read` | `workspace` | id, name, status, Kubernetes version, nodes, applications |
+| `list_cluster_resources` | `mcp:read` | `workspace`, `cluster`, `kind`, `namespace?`, `search?` | One kind (pods, deployments, statefulsets, daemonsets, jobs, services, ingresses, configmaps, secrets, pvcs, events, nodes, namespaces; singular, Kubernetes kind and kubectl short names accepted), at most 200, as on the cluster pages; ConfigMaps and Secrets: key names and sizes only; events newest first |
+| `get_cluster_resource` | `mcp:read` | `workspace`, `cluster`, `kind`, `name`, `namespace?` | Labels, annotations (no last-applied), owner, application, events; Secrets: key names and sizes only; ConfigMap values cut at 4096 characters. `namespace` required except for nodes and namespaces |
+| `list_cluster_events` | `mcp:read` | `workspace`, `cluster`, `namespace?`, `object?` | Events, newest first, at most 200 |
+| `get_cluster_pod_logs` | `mcp:logs` | `workspace`, `cluster`, `namespace`, `pod`, `container?`, `tailLines`, `sinceMinutes?`, `previous` | Log text, at most 64 KiB (the end) |
+
+`workspace` is a slug from `list_workspaces`; a slug the token may not use gets the same error as an unknown one.
+Names (applications, clusters) can be given in any case or as ids; an ambiguous application name returns the matching
+ids. Application pod tools read only that application's pods; cluster tools read any pod, as the cluster pages do (a
+token never exceeds its user). Neither group picks a pod or container by itself: the agent lists them and asks.
+Descriptions start with "Use when…" and the instructions give the rule: an application name → application tools; a
+cluster, namespace, pod or anything not in `list_applications` → cluster tools. Failures are tool errors with a message.
 
 Every client receives the **server instructions** at connection (`McpSetup.ServerInstructions`): what TimeOps is,
 that workspaces are projects, that tools are read-only. Keep them in step when tools are added. There is no `ping`
@@ -67,8 +88,7 @@ choice; expose only `/mcp` where possible and give such tokens few workspaces, f
 
 ## Next steps
 
-1. **Read-only tools**: application status, pods, events, pod logs (`IPodLogService`, tail capped; scope
-   `mcp:logs`), run logs. Never secret values (`IClusterSecretService.RevealAsync` is not a tool).
+1. **More read-only tools**: run logs, servers. Never secret values (`IClusterSecretService.RevealAsync` is not a tool).
 2. **Trusted proxies** for the failed-attempt limit (`ForwardedHeaders`).
 3. **Write tools** (apply, provision) only with a write scope, refused on `protected` environments.
 4. OAuth authorization server for ChatGPT (tokens issued by it would be ordinary `api_tokens` rows).

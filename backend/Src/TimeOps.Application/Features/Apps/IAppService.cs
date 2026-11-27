@@ -8,6 +8,9 @@ public interface IAppService
 {
     Task<Result<PagedResponse<AppSummaryResponse>>> ListAsync(Guid workspaceId, AppListRequest request, CancellationToken ct);
 
+    /// <summary>Every application named <paramref name="name"/> (names are lowercase; compared lowercased), any cluster.</summary>
+    Task<Result<IReadOnlyList<AppSummaryResponse>>> ListByNameAsync(Guid workspaceId, string name, CancellationToken ct);
+
     Task<Result<AppResponse>> GetAsync(Guid workspaceId, Guid appId, CancellationToken ct);
 
     Task<Result<AppResponse>> CreateAsync(Guid workspaceId, CreateAppRequest request, string actor, CancellationToken ct);

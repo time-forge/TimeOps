@@ -89,6 +89,11 @@ public sealed class McpTests(McpTests.McpApiFactory api) : IClassFixture<McpTest
 
         Assert.Equal(McpSetup.ServerInstructions, client.ServerInstructions);
         Assert.Contains("deploy", client.ServerInstructions);
+        foreach (var tool in new[] { ApplicationTools.ListApplicationsName, ApplicationTools.GetApplicationStatusName, ApplicationPodTools.ListApplicationPodsName,
+                     ApplicationPodTools.GetApplicationPodLogsName, WorkspaceTools.ListWorkspacesName,
+                     ClusterTools.ListClustersName, ClusterTools.ListClusterResourcesName, ClusterTools.GetClusterResourceName,
+                     ClusterTools.ListClusterEventsName, ClusterTools.GetClusterPodLogsName })
+            Assert.Contains(tool, client.ServerInstructions);
     }
 
     [Fact]

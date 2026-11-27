@@ -25,6 +25,7 @@ public static class TreeFields
     public const string Reason = "reason";
     public const string Template = "template";
     public const string Containers = "containers";
+    public const string InitContainers = "initContainers";
     public const string ContainerStatuses = "containerStatuses";
     public const string InitContainerStatuses = "initContainerStatuses";
     public const string State = "state";

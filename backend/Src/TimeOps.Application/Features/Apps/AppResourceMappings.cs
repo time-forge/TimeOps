@@ -45,7 +45,9 @@ public static class AppResourceMappings
             hasRevision ? (string?)live?[Manifest.MetadataField]?[Manifest.AnnotationsField]?[F.RevisionAnnotation] : null,
             live is null ? [] : Images(isPod, live),
             isService ? (string?)live?[F.Spec]?[F.Type] : null,
-            live is not null && isService ? Ports(live) : []);
+            live is not null && isService ? Ports(live) : [],
+            live is not null && isPod ? ContainerNames(live, F.Containers) : [],
+            live is not null && isPod ? ContainerNames(live, F.InitContainers) : []);
     }
 
     private static string? Ready(ResourceKind? catalog, JsonObject live)
@@ -63,6 +65,9 @@ public static class AppResourceMappings
     }
 
     private static int Restarts(JsonObject pod) => Items(pod[F.Status]?[F.ContainerStatuses]).Sum(c => Int(c?[F.RestartCount]) ?? 0);
+
+    private static IReadOnlyList<string> ContainerNames(JsonObject pod, string list) =>
+        [.. Items(pod[F.Spec]?[list]).Select(c => (string?)c?[Manifest.NameField]).OfType<string>()];
 
     private static IReadOnlyList<string> Images(bool isPod, JsonObject live)
     {

@@ -14,7 +14,7 @@ namespace TimeOps.IntegrationTests.Infrastructure;
 /// Fake SSH plus a stub Kubernetes API: the real SSH-tunnel connector runs (kubeconfig read, forward), and every API
 /// session it opens talks to <see cref="Kube"/>.
 /// </summary>
-public sealed class ClusterApiFactory : TimeOpsApiFactory
+public class ClusterApiFactory : TimeOpsApiFactory
 {
     public FakeSshConnector Ssh { get; } = new();
 

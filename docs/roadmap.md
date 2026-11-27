@@ -50,7 +50,7 @@ shown as **Soon**. The **workspace is the project**: no project level above it. 
 | Security | Secrets, Credentials | built | `docs/api/secrets.md`, `docs/api/credentials.md` |
 | Administration | Users & roles, Integrations | soon | Invite users, roles per workspace (later: OIDC SSO); Git / DNS providers, notification channels (Slack, email, webhook) |
 | | Settings | built | |
-| Integrations | MCP server | built: personal access tokens (Settings → Access tokens), `list_workspaces` | `docs/mcp.md`; next: read-only tools (app status, pods, events, logs, run logs) |
+| Integrations | MCP server | built: personal access tokens (Settings → Access tokens); read-only tools for applications and clusters (resources, events, pod logs) | `docs/mcp.md`; next: run logs, servers; writes behind `mcp:write` |
 
 #### Monitoring plan (decided 2026-11-13)
 

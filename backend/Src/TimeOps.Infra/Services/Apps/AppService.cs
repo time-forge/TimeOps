@@ -53,6 +53,17 @@ public sealed class AppService(
                 .ToList(), total, page, pageSize);
     }
 
+    public async Task<Result<IReadOnlyList<AppSummaryResponse>>> ListByNameAsync(Guid workspaceId, string name, CancellationToken ct)
+    {
+        if (await workspaces.FindAsync(workspaceId, ct) is null) return WorkspaceErrors.NotFound(workspaceId);
+        var matches = await apps.ListByNameAsync(workspaceId, name.Trim().ToLowerInvariant(), ct);
+        if (matches.Count == 0) return Result.Ok<IReadOnlyList<AppSummaryResponse>>([]);
+        var names = await ClusterNamesAsync(workspaceId, ct);
+        var labels = (await environments.ListAsync(workspaceId, ct)).ToDictionary(e => e.Id);
+        return matches.Select(a => a.ToSummary(names.GetValueOrDefault(a.ClusterId), a.EnvironmentId is { } id ? labels.GetValueOrDefault(id) : null))
+            .ToList();
+    }
+
     public async Task<Result<AppResponse>> GetAsync(Guid workspaceId, Guid appId, CancellationToken ct)
     {
         var app = await apps.FindAsync(workspaceId, appId, ct);

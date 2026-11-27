@@ -1745,6 +1745,8 @@ export interface components {
             images: string[];
             serviceType: null | string;
             ports: string[];
+            containers: string[];
+            initContainers: string[];
         };
         AppResourceTreeResponse: {
             health: components["schemas"]["AppHealth"];

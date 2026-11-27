@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.AspNetCore;
 using TimeOps.Mcp.Authentication;
+using TimeOps.Mcp.Tools;
 
 namespace TimeOps.Mcp;
 
@@ -30,11 +31,23 @@ public static class McpSetup
     public const string ServerInstructions =
         "TimeOps is a self-hosted build, deploy and provisioning platform (not a time-tracking app). It provisions servers " +
         "over SSH (k3s, firewall, SSH hardening), manages Kubernetes clusters, and deploys applications (Helm charts, plain " +
-        "YAML, Git sources) to them. Everything lives in workspaces, one per project; each workspace has its servers, " +
-        "clusters, applications, environments, secrets and credentials. You act as the user who created the access token, " +
-        "limited to the workspaces and scopes the token allows. Start with list_workspaces to see which workspaces you may " +
-        "use. Tools are read-only. More tools (application status, pods, events, logs) are coming; if a question needs one " +
-        "that does not exist yet, say so instead of guessing.";
+        "YAML, Git sources) into one namespace of a cluster. Everything lives in workspaces, one per project. You act as the " +
+        "user who created the access token, limited to its workspaces and scopes. All tools are read-only.\n" +
+        "Two groups of tools. Application tools work on what TimeOps deployed: " +
+        $"{ApplicationTools.ListApplicationsName}, {ApplicationTools.GetApplicationStatusName}, {ApplicationPodTools.ListApplicationPodsName}, " +
+        $"{ApplicationPodTools.GetApplicationPodLogsName}. Cluster tools see everything on a cluster, deployed by TimeOps or not " +
+        $"(system pods, things installed by hand or by other tools): {ClusterTools.ListClustersName}, {ClusterTools.ListClusterResourcesName}, " +
+        $"{ClusterTools.GetClusterResourceName}, {ClusterTools.ListClusterEventsName}, {ClusterTools.GetClusterPodLogsName}.\n" +
+        $"Choosing: start with {WorkspaceTools.ListWorkspacesName}. If the user names an application, use the application tools. " +
+        "If they name a cluster, a namespace, a pod or anything else, or the name is not in " +
+        $"{ApplicationTools.ListApplicationsName}, use the cluster tools ({ClusterTools.ListClusterResourcesName} with kind and " +
+        "search). When unsure, try the application first, then the cluster. Application results carry the cluster and " +
+        $"namespace, so you can switch to {ClusterTools.ListClusterEventsName} for that namespace.\n" +
+        "Logs: when there are several pods or containers, show them (name, status, restarts) and ask the user which one to " +
+        $"read; with a single one, read it. For a crash-looping container use {ApplicationPodTools.PreviousArgument}=true. Events " +
+        "often explain failures (BackOff, ImagePullBackOff, FailedScheduling, OOMKilled). Logs may hold personal data: read " +
+        "only what the user asked for. Secret values are never available. If a question needs something no tool does " +
+        "(changing, restarting or deploying anything, servers), say so instead of guessing.";
     public const string PolicyName = "Mcp";
     private const string UnknownVersion = "0.0.0";
 

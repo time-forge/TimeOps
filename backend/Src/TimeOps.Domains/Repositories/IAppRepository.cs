@@ -24,6 +24,9 @@ public interface IAppRepository : IRepository<App>
     /// <summary>In <see cref="AppFilter.SortBy"/> order (then id): the page after <paramref name="skip"/> and the total.</summary>
     Task<(IReadOnlyList<App> Items, int Total)> ListAsync(Guid workspaceId, AppFilter filter, int skip, int take, CancellationToken ct);
 
+    /// <summary>Every application of the workspace named exactly <paramref name="name"/> (one per cluster + namespace).</summary>
+    Task<IReadOnlyList<App>> ListByNameAsync(Guid workspaceId, string name, CancellationToken ct);
+
     Task<bool> NameExistsAsync(Guid workspaceId, Guid clusterId, string @namespace, string name, Guid? exceptAppId, CancellationToken ct);
 
     /// <summary>Names of the workspace's applications among <paramref name="appIds"/> (missing ids are left out); no tracking.</summary>

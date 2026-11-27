@@ -41,6 +41,7 @@ import {
   API_TOKEN_DEFAULT_EXPIRY_DAYS,
   API_TOKEN_EXPIRY_DAYS,
   API_TOKEN_NAME_MAX,
+  API_TOKEN_SCOPE_LOGS,
   API_TOKEN_SCOPE_READ,
   API_TOKEN_SCOPES,
 } from "@/lib/api-token"
@@ -93,7 +94,8 @@ export function CreateApiTokenDialog({
       name: "",
       allWorkspaces: false,
       workspaceIds: [],
-      scopes: [API_TOKEN_SCOPE_READ],
+      // Logs ticked by default so debugging works with one token; untick for a public connector.
+      scopes: [API_TOKEN_SCOPE_READ, API_TOKEN_SCOPE_LOGS],
       expiresInDays: API_TOKEN_DEFAULT_EXPIRY_DAYS,
     },
   })
