@@ -25,8 +25,10 @@ ARG TARGETARCH
 ARG VERSION=0.0.0-dev
 RUN case "$TARGETARCH" in arm64) rid=linux-arm64 ;; *) rid=linux-x64 ;; esac \
     && dotnet publish backend/Src/TimeOps.Api -c Release -r "$rid" --self-contained false -p:Version="$VERSION" -o /out \
-    # No symbols, no development settings.
-    && rm -f /out/*.pdb /out/appsettings.Development.json
+    # No symbols. Settings come from the committed sample only (appsettings.json is ignored by Git and by
+    # .dockerignore); the master key and other secrets come from the environment.
+    && rm -f /out/*.pdb /out/appsettings.json /out/appsettings.Development.json \
+    && mv /out/appsettings.Sample.json /out/appsettings.json
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 ARG TARGETARCH

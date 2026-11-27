@@ -232,8 +232,9 @@ public readonly record struct SecretScope(Guid WorkspaceId, string Purpose); // 
 - Ciphertext is versioned: `<scheme>:<payload>` (today `dp1:`). `Decrypt` dispatches on the prefix, so a new
   algorithm adds a scheme and old rows keep working until they are re-encrypted. Replacing Data Protection means
   writing one new implementation, nothing else.
-- The key ring (`data_protection_keys`) is encrypted with the **master key** (`Encryption:MasterKey` /
-  `MasterKeyFile`): `MasterKeyXmlEncryptor` / `MasterKeyXmlDecryptor` (AES-256-GCM, `MasterKeyCipher`) in
+- The key ring (`data_protection_keys`) is encrypted with the **master key** (`Encryption:MasterKey`; env
+  `Encryption__MasterKey`, scrubbed from the process environment once read by `EncryptionConfig.ScrubProcessEnvironment`
+  so child processes never inherit it; never in a committed `appsettings*.json`): `MasterKeyXmlEncryptor` / `MasterKeyXmlDecryptor` (AES-256-GCM, `MasterKeyCipher`) in
   `Infra/Security`, the key only through `IMasterKeySource`, plain keys of older databases encrypted on start by
   `KeyRingProtection` (which also stops the start on a wrong key). Never log the key; log its id (`MasterKey.Id`) only.
   Spec: `docs/superpowers/specs/2026-11-23-master-key-design.md`.

@@ -45,7 +45,7 @@ internal static class WebUi
     /// Paths the server answers itself. Every other GET is the UI: a new server route outside <c>/api</c> (a health or
     /// metrics endpoint) must be added here, or the UI's fallback answers it with <c>index.html</c>.
     /// </summary>
-    private static readonly PathString[] ServerPrefixes = [ApiRoutes.ApiPrefix, ApiRoutes.HubsPrefix, ApiRoutes.OpenApiPrefix, McpSetup.Route];
+    private static readonly PathString[] ServerPrefixes = [ApiRoutes.ApiPrefix, ApiRoutes.HubsPrefix, ApiRoutes.OpenApiPrefix, McpSetup.Route, ApiRoutes.Liveness, ApiRoutes.Readiness];
 
     public static IServiceCollection AddWebUi(this IServiceCollection services) =>
         services.AddResponseCompression(compression =>

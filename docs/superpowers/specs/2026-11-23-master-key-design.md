@@ -32,9 +32,9 @@ useless; restoring needs both.
 | Secret algorithm | **Unchanged**: Data Protection (`dp1`), AES-256-CBC + HMAC-SHA256, key rotation as today | It is sound; the problem is where the key lives, not the cipher. Stored ciphertext stays valid, nothing is re-encrypted |
 | Key ring encryption | A custom `IXmlEncryptor` / `IXmlDecryptor` pair: **AES-256-GCM** with the master key. Payload: version byte (`1`), key id (first 4 bytes of SHA-256 of the master key), 12-byte nonce, 16-byte tag, ciphertext; associated data = the constant `TimeOps.DataProtection.KeyRing.v1` | Authenticated; the key id turns "wrong master key" into a clear error instead of a generic decrypt failure. Same layout as ObjectStore's `AesGcmSecretProtector` |
 | Master key | **32 random bytes**, given as Base64 (`openssl rand -base64 32`, 44 characters). Never stored in the database, never logged, never returned | Same format as ObjectStore: one procedure for both products |
-| Where it comes from | Port `IMasterKeySource` (`Infra/Security`), one implementation today: options section **`Encryption`**: `Encryption:MasterKey` (Base64) **or** `Encryption:MasterKeyFile` (a file holding the Base64 or the 32 raw bytes: a mounted Kubernetes Secret, a Docker secret). Both set → startup error | Env var for quick starts, file for orchestrators; KMS / Vault / OS keychain later are new `IMasterKeySource` implementations, nothing else changes |
-| Required? | **Required on every Api, Development included**: TimeOps never creates one. Missing → startup fails with a message naming `Encryption:MasterKey` / `Encryption:MasterKeyFile`, the command `openssl rand -base64 32`, and where to put it: `appsettings.Development.local.json` on a development machine, the environment variable `Encryption__MasterKey` or a mounted file elsewhere. **CLI / desktop** (later, separate decision): a key in the OS keychain or `~/.timeops/master.key` | One rule everywhere; whoever runs TimeOps knows where the key lives (ObjectStore: "never creates one") |
-| Local settings file | The Api also loads `appsettings.{Environment}.local.json` (optional, after `appsettings.{Environment}.json`); `.gitignore` already ignores `appsettings.*.local.json`. `appsettings.Development.json` is committed: **never put the key there** | A place in "appsettings" for the key on a development machine that never reaches Git |
+| Where it comes from | Port `IMasterKeySource` (`Infra/Security`), one implementation today: options section **`Encryption`**: `Encryption:MasterKey` (Base64). **Changed 2026-11-27:** the `MasterKeyFile` option was removed (one way in; a committed key in `appsettings.json` next to a mounted file made the Api refuse to start). Kubernetes passes the Secret as the env var (`secretKeyRef`); the Api removes `Encryption__*` from its process environment once read, so helm and git never inherit it | One setting, no precedence to reason about; KMS / Vault / OS keychain later are new `IMasterKeySource` implementations, nothing else changes |
+| Required? | **Required on every Api, Development included**: TimeOps never creates one. Missing → startup fails with a message naming `Encryption:MasterKey`, the command `openssl rand -base64 32`, and where to put it: `appsettings.Development.local.json` on a development machine, the environment variable `Encryption__MasterKey` elsewhere (Kubernetes: from a Secret through `secretKeyRef`). **CLI / desktop** (later, separate decision): a key in the OS keychain or `~/.timeops/master.key` | One rule everywhere; whoever runs TimeOps knows where the key lives (ObjectStore: "never creates one") |
+| Local settings file | **Changed 2026-11-27:** Git ignores `appsettings.json` and `appsettings.Development.json`; the only committed settings file is `appsettings.Sample.json` (no secrets). Developers copy it to `appsettings.json` and set the key there; the Docker build renames the sample to `appsettings.json` and the key comes from the environment. The former `appsettings.{Environment}.local.json` loading is removed | One template, nothing secret can be committed by editing a tracked file |
 | Existing databases | On start, **after migrations and before anything reads the key ring**, every `data_protection_keys` row whose XML is not yet encrypted is encrypted with the master key and saved (one transaction). Idempotent; logs the number of keys protected (never their content) | Upgrading keeps every secret and every sign-in cookie; no ciphertext rewrite |
 | Plain keys and no master key | Covered by "Required": the Api refuses to start; the message adds that existing keys will be protected on the first start with a key | No silent downgrade; the operator decides once |
 | Wrong master key | Startup reads the key ring once; a decrypt failure stops the Api: "the database was protected with master key `<id>`, the configured key is `<id>`" (ids only) | Fails at start, not on the first secret a user opens |
@@ -46,7 +46,7 @@ useless; restoring needs both.
 
 | Type | Role |
 |---|---|
-| `EncryptionOptions` | Section `Encryption`: `MasterKey`, `MasterKeyFile`. Bound by the Api host with `ValidateOnStart` (exactly one, Base64 of 32 bytes / file readable and 32 bytes) |
+| `EncryptionOptions` | Section `Encryption`: `MasterKey`. Bound by the Api host with `ValidateOnStart` (required, Base64 of 32 bytes) |
 | `IMasterKeySource` / `ConfiguredMasterKeySource` | Returns the 32-byte key (and its 4-byte id) from `EncryptionOptions`; never generates one |
 | `MasterKeyXmlEncryptor` / `MasterKeyXmlDecryptor` | `IXmlEncryptor` / `IXmlDecryptor` for Data Protection, AES-256-GCM as above. The decryptor is activated by Data Protection (constructor with `IServiceProvider`) |
 | `KeyRingProtection` | Startup step called by `DatabaseInitializer` right after migrations: protect plain rows, then load the key ring once (fail fast on a wrong key) |
@@ -62,9 +62,9 @@ service using `ISecretProtector` stay as they are.
 
 | Where | Change |
 |---|---|
-| `dotnet run` (Development) | Once per machine: `backend/Src/TimeOps.Api/appsettings.Development.local.json` with `{ "Encryption": { "MasterKey": "<openssl rand -base64 32>" } }` (git-ignored). Without it the Api stops with that instruction. README / contributor docs show it |
-| Docker | `docker run … -e Encryption__MasterKey="$(cat timeops-master.key)"` or a mounted file + `Encryption__MasterKeyFile`. `docs/releases.md` "Run the image" shows it |
-| `deploy/k8s/timeops.yaml` | A Secret `timeops-master-key` (created with `kubectl create secret`, never in the file), mounted read-only at `/secrets/master-key`, `Encryption__MasterKeyFile=/secrets/master-key/master.key` |
+| `dotnet run` (Development) | Once per machine: `cp appsettings.Sample.json appsettings.json` in `backend/Src/TimeOps.Api`, then set `Encryption:MasterKey` (`openssl rand -base64 32`) |
+| Docker | `docker run … -e Encryption__MasterKey="$(cat timeops-master.key)"` or `--env-file`. `docs/releases.md` "Run the image" shows it |
+| `deploy/k8s/timeops.yaml` | A Secret `timeops-master-key` (created with `kubectl create secret`, never in the file), passed as `Encryption__MasterKey` through `valueFrom.secretKeyRef` |
 | Backup CronJob | Unchanged (copies the database; the key is not in it) |
 | Restore | Needs the database **and** the same master key; the backup guide and the ObjectStore backup walkthrough say so |
 
@@ -104,6 +104,6 @@ service using `ISecretProtector` stay as they are.
 
 ## Agreed (2026-11-23)
 
-- Section name `Encryption` (`Encryption:MasterKey`, `Encryption:MasterKeyFile`).
+- Section name `Encryption` (`Encryption:MasterKey`).
 - No generated key anywhere: a missing master key stops the Api, Development included; developers put theirs in the
-  git-ignored `appsettings.Development.local.json`.
+  git-ignored `appsettings.json` (copied from `appsettings.Sample.json`).

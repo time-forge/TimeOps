@@ -12,8 +12,8 @@ using TimeOps.Mcp;
 // web server, no hosted services. Its arguments are not configuration, so the builder does not see them.
 var commandArgs = args.Length > 0 && args[0] == ResetPasswordCommand.Name ? args[1..] : null;
 var builder = WebApplication.CreateBuilder(commandArgs is null ? args : []);
-// appsettings.{Environment}.local.json: a developer's master key and other personal settings, ignored by Git.
-builder.Configuration.AddLocalSettingsFile(builder.Environment);
+// The configuration holds the master key now: child processes (helm, git) must not inherit it from the environment.
+EncryptionConfig.ScrubProcessEnvironment();
 // Commands print their own short errors; framework logs (EF stack traces) would only bury them.
 if (commandArgs is not null) builder.Logging.ClearProviders();
 
@@ -40,6 +40,7 @@ builder.Services.AddEndpoints();
 builder.Services.AddOpenApi();
 builder.Services.AddApiErrorHandling();
 builder.Services.AddWebUi();
+builder.Services.AddTimeOpsHealth();
 
 var app = builder.Build();
 
@@ -56,6 +57,8 @@ app.UseAuthorization();
 if (app.Environment.IsDevelopment())
     app.MapOpenApi(ApiRoutes.OpenApiDocument).AllowAnonymous(); // `pnpm gen:api` runs without a session
 
+// Probes (anonymous; the UI fallback skips their paths).
+app.MapTimeOpsHealth();
 app.MapEndpoints(app.MapGroup(ApiRoutes.Prefix));
 app.MapHub<RunsHub>(RunsHub.Route);
 // A shell must not outlive the sign-in: SignalR closes the connection when the cookie it started with expires.

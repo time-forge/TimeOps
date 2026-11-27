@@ -26,26 +26,21 @@ Requirements: .NET SDK 10.0.403 (`backend/global.json`), Node 22.13+ with pnpm 1
 
 ### Backend (once per machine: your settings)
 
-The Api needs a **master key** and stops at start without one. Personal settings go in
-`backend/Src/TimeOps.Api/appsettings.Development.local.json`, which Git ignores; a commented template is next to it:
+The Api needs its settings and a **master key**; it stops at start without them. Git ignores `appsettings.json` and
+`appsettings.Development.json`; the one committed template is `appsettings.Sample.json`:
 
 ```bash
 cd backend/Src/TimeOps.Api
-cp appsettings.Development.local.json.example appsettings.Development.local.json
-openssl rand -base64 32        # paste the output as Encryption:MasterKey in appsettings.Development.local.json
+cp appsettings.Sample.json appsettings.json
+openssl rand -base64 32        # paste the output as Encryption:MasterKey in appsettings.json
 ```
 
-```json
-{
-  "Encryption": { "MasterKey": "<the 44 characters from openssl>" }
-}
-```
-
-- Never put the key in `appsettings.json` or `appsettings.Development.json`: they are committed, and
-  `appsettings.json` goes into the image.
-- Keep the file: the development database (`timeops.db`) only opens with the key it was created with. Lost it?
+- `appsettings.json` stays on your machine (ignored by Git and by the Docker build). Optional overrides for
+  development only go in `appsettings.Development.json` (ignored too).
+- Keep the key: the development database (`timeops.db`) only opens with the key it was created with. Lost it?
   Delete `timeops.db*` and start over with a new key.
-- The template also shows the database settings (SQLite by default, PostgreSQL as an option).
+- The sample also holds the database settings (SQLite by default, PostgreSQL as an option) and `Mcp:Enabled`.
+- When the sample gains a setting, copy it into your `appsettings.json`.
 
 Then:
 

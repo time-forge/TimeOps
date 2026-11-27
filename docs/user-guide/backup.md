@@ -181,8 +181,7 @@ age -d -i timeops-backup.key -o timeops-….db timeops-….db.age           # to
 A restore puts TimeOps back to the instant of the backup. Restore into the **same or a newer** TimeOps version: on
 start, TimeOps applies the migrations the backup lacks; an older version does not know the newer tables.
 
-Start the restored database with **the master key it was used with** (`Encryption:MasterKey` /
-`Encryption:MasterKeyFile`). With another key TimeOps stops at start and names both key ids; a backup from before the
+Start the restored database with **the master key it was used with** (`Encryption:MasterKey`). With another key TimeOps stops at start and names both key ids; a backup from before the
 master key existed (plain key ring) is protected with the configured key on its first start.
 
 ### SQLite

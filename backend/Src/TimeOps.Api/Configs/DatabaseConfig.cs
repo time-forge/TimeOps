@@ -16,7 +16,8 @@ internal static class DatabaseConfig
     {
         var provider = (configuration[ProviderKey] ?? Sqlite).Trim().ToLowerInvariant();
         var connectionString = configuration.GetConnectionString(ConnectionStringName)
-                               ?? throw new InvalidOperationException($"ConnectionStrings:{ConnectionStringName} is missing.");
+                               ?? throw new InvalidOperationException(
+                                   $"ConnectionStrings:{ConnectionStringName} is missing: copy appsettings.Sample.json to appsettings.json (ignored by Git).");
 
         return services.AddTimeOpsData(options => _ = provider switch
         {

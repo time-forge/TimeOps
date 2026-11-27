@@ -22,9 +22,9 @@ access tokens built**; read-only tools for applications and clusters (spec
   (`McpCaller`). The session cookie never reaches `/mcp`, and a token never reaches `/api`. OAuth is not used (the MCP
   spec makes authorization optional).
 - **Failed attempts**: per client IP, at most `Mcp:FailedAuthPerMinute` failed token checks per minute, then 429 with
-  `Retry-After` until the minute ends. The IP is the connection's: behind a proxy (ingress, Cloudflare Tunnel, ngrok)
-  every caller shares the proxy's IP, so one bad client can lock out the others until the host trusts the proxy's
-  `X-Forwarded-For` (ASP.NET `ForwardedHeaders`, not configured yet).
+  `Retry-After` until the minute ends. The IP is the client's when the Api trusts the proxy's `X-Forwarded-For`
+  (`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, set in `deploy/k8s/timeops.yaml`); without it, behind a proxy every
+  caller shares the proxy's IP and one bad client can lock out the others.
 
 ## Configuration
 
@@ -32,6 +32,9 @@ access tokens built**; read-only tools for applications and clusters (spec
 |---|---|---|
 | `Mcp:Enabled` | `false` | Off: `/mcp` is not mapped. Restart the Api after changing it. |
 | `Mcp:FailedAuthPerMinute` | `20` | 1–1000; failed token checks per client IP and minute before 429. |
+
+Turning it on: in development `"Mcp": { "Enabled": true }` in your `appsettings.json`; in Docker `-e Mcp__Enabled=true`;
+on Kubernetes the commented `Mcp__Enabled` entry in `deploy/k8s/timeops.yaml`.
 
 ## Tools
 
@@ -89,6 +92,5 @@ choice; expose only `/mcp` where possible and give such tokens few workspaces, f
 ## Next steps
 
 1. **More read-only tools**: run logs, servers. Never secret values (`IClusterSecretService.RevealAsync` is not a tool).
-2. **Trusted proxies** for the failed-attempt limit (`ForwardedHeaders`).
-3. **Write tools** (apply, provision) only with a write scope, refused on `protected` environments.
-4. OAuth authorization server for ChatGPT (tokens issued by it would be ordinary `api_tokens` rows).
+2. **Write tools** (apply, provision) only with a write scope, refused on `protected` environments.
+3. OAuth authorization server for ChatGPT (tokens issued by it would be ordinary `api_tokens` rows).

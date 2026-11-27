@@ -15,7 +15,6 @@ public sealed class MasterKey
 
     private const string NotBase64 = "is not Base64: expected 32 random bytes as Base64 (openssl rand -base64 32).";
     private const string WrongLength = "must be 32 bytes (44 Base64 characters, openssl rand -base64 32); it has {0} bytes.";
-    private const string Unreadable = "'{0}' cannot be read ({1}).";
 
     private readonly byte[] _key;
 
@@ -69,38 +68,6 @@ public sealed class MasterKey
         finally
         {
             CryptographicOperations.ZeroMemory(buffer);
-        }
-    }
-
-    /// <summary>A file with the key as Base64 text, or exactly the 32 raw bytes.</summary>
-    public static bool TryReadFile(string path, out MasterKey? key, out string? problem)
-    {
-        key = null;
-        byte[] content;
-        try
-        {
-            content = File.ReadAllBytes(path);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            problem = string.Format(null, Unreadable, path, e.GetType().Name);
-            return false;
-        }
-
-        try
-        {
-            if (content.Length == Length)
-            {
-                key = new MasterKey(content.ToArray());
-                problem = null;
-                return true;
-            }
-
-            return TryParse(Encoding.ASCII.GetString(content), out key, out problem);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(content);
         }
     }
 }

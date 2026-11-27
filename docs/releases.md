@@ -23,15 +23,9 @@ it refuses the database. Save the key (the 44-character string in `timeops-maste
 **apart from the data and its backups**: a backup is only readable with it, and the same string starts TimeOps on
 another server.
 
-The variable is the quick start; it shows in `docker inspect` and in the host's process list. On a server, mount the
-key as a read-only file instead (it must be readable by the image's user, uid 1654):
-
-```bash
-sudo install -o 1654 -m 0400 timeops-master.key /etc/timeops/master.key
-docker run -d --name timeops -p 8080:8080 -v timeops-data:/data \
-  -v /etc/timeops/master.key:/run/secrets/master.key:ro \
-  -e Encryption__MasterKeyFile=/run/secrets/master.key ghcr.io/time-forge/timeops:<version>
-```
+The variable shows in `docker inspect`; TimeOps removes it from its own environment once read, so the processes it
+starts (helm, git) never see it. On a server, pass it from a file only root can read instead of typing it:
+`--env-file /etc/timeops/master.env` (one line `Encryption__MasterKey=<key>`, mode 0600).
 
 (Kubernetes: a Secret mounted the same way, see below.)
 
@@ -39,7 +33,8 @@ docker run -d --name timeops -p 8080:8080 -v timeops-data:/data \
 |---|---|
 | Port | `8080` (HTTP) |
 | Data | `/data`: the SQLite database `timeops.db` (with the key ring, encrypted with the master key) and the Git cache `sources/`. Mount a volume; back it up as [the backup guide](user-guide/backup.md) says |
-| Master key | **Required**: `-e Encryption__MasterKey=<openssl rand -base64 32>` or `-e Encryption__MasterKeyFile=<file>`. Never in the database; keep a copy apart from it |
+| Master key | **Required**: `-e Encryption__MasterKey=<openssl rand -base64 32>` (or `--env-file`). Never in the database or in a committed `appsettings.json`; keep a copy apart from it |
+| Health | `GET /healthz` (liveness: the process only) and `GET /readyz` (readiness: the database answers, else 503); anonymous, body `Healthy` / `Unhealthy` only. `deploy/k8s/timeops.yaml` uses them as probes |
 | User | `app` (uid 1654), not root |
 | Tools in the image | `helm` (pinned, checksum checked), `git`, `sqlite3` (online backups: `docker exec timeops sqlite3 /data/timeops.db "VACUUM INTO '/data/backup.db'"`) |
 | PostgreSQL | `-e Database__Provider=postgres -e ConnectionStrings__TimeOps="Host=…;Database=timeops;Username=…;Password=…"` |
@@ -65,7 +60,8 @@ kubectl -n timeops rollout status deploy/timeops
 kubectl -n timeops port-forward svc/timeops 8080:8080
 ```
 
-The Secret `timeops-master-key` is mounted read-only and read through `Encryption__MasterKeyFile`; it is created by
+The Secret `timeops-master-key` reaches the pod as the environment variable `Encryption__MasterKey` (`secretKeyRef`),
+which TimeOps removes from its environment once read (helm and git never inherit it); the Secret is created by
 hand so the key never sits in the manifest or in Git. The saved string is all you need later: the same commands with
 the same string re-create the Secret on another server ([Move to another server](#move-to-another-server)). Read it
 back from the cluster when needed:

@@ -83,7 +83,7 @@ public sealed class MasterKeyTests(TimeOpsApiFactory api) : IClassFixture<TimeOp
         Assert.NotNull(problem);
         Assert.Contains($"{EncryptionOptions.MasterKeySetting} is required", problem);
         Assert.Contains("openssl rand -base64 32", problem);
-        Assert.Contains("appsettings.Development.local.json", problem);
+        Assert.Contains("appsettings.Sample.json", problem);
     }
 
     [Theory]
@@ -99,59 +99,24 @@ public sealed class MasterKeyTests(TimeOpsApiFactory api) : IClassFixture<TimeOp
     }
 
     [Fact]
-    public void Options_ValueAndFile_IsRefused()
+    public void ScrubProcessEnvironment_RemovesEncryptionVariables_KeepsOthers()
     {
-        var problem = new EncryptionOptions { MasterKey = TimeOpsApiFactory.TestMasterKey, MasterKeyFile = "/x" }.Problem();
-
-        Assert.Contains("not both", problem);
-    }
-
-    [Fact]
-    public void Options_File_AcceptsBase64AndRawBytes_RefusesMissing()
-    {
-        var dir = Directory.CreateTempSubdirectory("timeops-master-key-");
+        // Child processes (helm, git) inherit the environment: the master key must not be there once it is loaded.
+        const string key = "Encryption__MasterKey";
+        const string other = "TIMEOPS_TEST_UNRELATED";
+        Environment.SetEnvironmentVariable(key, "dummy-not-a-real-key");
+        Environment.SetEnvironmentVariable(other, "stays");
         try
         {
-            var base64File = Path.Combine(dir.FullName, "base64.key");
-            File.WriteAllText(base64File, TimeOpsApiFactory.TestMasterKey + "\n");
-            var rawFile = Path.Combine(dir.FullName, "raw.key");
-            File.WriteAllBytes(rawFile, Convert.FromBase64String(TimeOpsApiFactory.TestMasterKey));
+            EncryptionConfig.ScrubProcessEnvironment();
 
-            Assert.Null(new EncryptionOptions { MasterKeyFile = base64File }.Problem());
-            Assert.Null(new EncryptionOptions { MasterKeyFile = rawFile }.Problem());
-            Assert.True(MasterKey.TryReadFile(base64File, out var fromText, out _));
-            Assert.True(MasterKey.TryReadFile(rawFile, out var fromRaw, out _));
-            Assert.Equal(fromText!.Id, fromRaw!.Id);
-            Assert.Contains("cannot be read", new EncryptionOptions { MasterKeyFile = Path.Combine(dir.FullName, "missing") }.Problem());
+            Assert.Null(Environment.GetEnvironmentVariable(key));
+            Assert.Equal("stays", Environment.GetEnvironmentVariable(other));
         }
         finally
         {
-            dir.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
-    public void LocalSettingsFile_OverridesEnvironmentFile_EnvironmentVariablesStillWin()
-    {
-        var dir = Directory.CreateTempSubdirectory("timeops-settings-");
-        try
-        {
-            File.WriteAllText(Path.Combine(dir.FullName, "appsettings.Development.json"), """{ "A": "committed", "B": "committed" }""");
-            File.WriteAllText(Path.Combine(dir.FullName, "appsettings.Development.local.json"), """{ "A": "local", "B": "local" }""");
-            var configuration = new ConfigurationManager();
-            configuration.SetBasePath(dir.FullName);
-            configuration.AddJsonFile("appsettings.Development.json", optional: true);
-            configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["B"] = "environment" });
-            var environment = new TestEnvironment(dir.FullName);
-
-            configuration.AddLocalSettingsFile(environment);
-
-            Assert.Equal("local", configuration["A"]);
-            Assert.Equal("environment", configuration["B"]);
-        }
-        finally
-        {
-            dir.Delete(recursive: true);
+            Environment.SetEnvironmentVariable(key, null);
+            Environment.SetEnvironmentVariable(other, null);
         }
     }
 
@@ -267,13 +232,5 @@ public sealed class MasterKeyTests(TimeOpsApiFactory api) : IClassFixture<TimeOp
     private sealed class FixedMasterKeySource(MasterKey key) : IMasterKeySource
     {
         public MasterKey Get() => key;
-    }
-
-    private sealed class TestEnvironment(string root) : IHostEnvironment
-    {
-        public string EnvironmentName { get; set; } = Environments.Development;
-        public string ApplicationName { get; set; } = "test";
-        public string ContentRootPath { get; set; } = root;
-        public IFileProvider ContentRootFileProvider { get; set; } = new PhysicalFileProvider(root);
     }
 }

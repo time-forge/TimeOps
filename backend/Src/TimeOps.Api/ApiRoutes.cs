@@ -13,6 +13,12 @@ public static class ApiRoutes
 
     public const string OpenApiPrefix = "/openapi";
 
+    /// <summary>Liveness probe: the process answers (no dependency checked). Anonymous.</summary>
+    public const string Liveness = "/healthz";
+
+    /// <summary>Readiness / startup probe: the database answers. Anonymous; 503 when not ready.</summary>
+    public const string Readiness = "/readyz";
+
     /// <summary>OpenAPI document used by `pnpm gen:api` (Development only).</summary>
     public const string OpenApiDocument = OpenApiPrefix + "/{documentName}.json";
 }

@@ -12,6 +12,8 @@ backend/Src/TimeOps.Api/data
 **/*.db-shm
 **/*.db-wal
 **/appsettings.*.local.json
+backend/**/appsettings.json
+backend/**/appsettings.Development.json
 **/.env
 **/.env.*
 **/.DS_Store

@@ -121,30 +121,36 @@ spec:
               value: "Data Source=/data/timeops.db;Default Timeout=30"
             - name: Sources__CacheDirectory
               value: /data/sources
-            # The master key, from the Secret timeops-master-key (created by hand, see the top of this file).
-            - name: Encryption__MasterKeyFile
-              value: /secrets/master-key/master.key
+            # The master key, from the Secret timeops-master-key (created by hand, see the top of this file). The Api
+            # removes it from its environment once read, so helm and git never inherit it.
+            - name: Encryption__MasterKey
+              valueFrom: { secretKeyRef: { name: timeops-master-key, key: master.key } }
             # PostgreSQL instead of SQLite (then more replicas are possible):
             # - name: Database__Provider
             #   value: postgres
             # - name: ConnectionStrings__TimeOps
             #   valueFrom: { secretKeyRef: { name: timeops-db, key: connectionString } }
+            # MCP server for AI agents (docs/mcp.md), off by default. When on, /mcp answers only requests with a
+            # personal access token (Settings → Access tokens, "Authorization: Bearer tops_…"). Failed token checks are
+            # limited per client IP (the forwarded IP, ASPNETCORE_FORWARDEDHEADERS_ENABLED above). Restart after changing.
+            # - name: Mcp__Enabled
+            #   value: "true"
+            # - name: Mcp__FailedAuthPerMinute
+            #   value: "20"
           volumeMounts:
             - name: data
               mountPath: /data
-            - name: master-key
-              mountPath: /secrets/master-key
-              readOnly: true
-          # Migrations run at start: give the first start time before liveness counts.
+          # Migrations run at start: give the first start time before liveness counts. /readyz checks the database
+          # (no traffic until it answers); /healthz checks only the process, so a slow database never restarts the pod.
           startupProbe:
-            httpGet: { path: /api/v1/auth/setup, port: http }
+            httpGet: { path: /readyz, port: http }
             periodSeconds: 5
             failureThreshold: 60
           readinessProbe:
-            httpGet: { path: /api/v1/auth/setup, port: http }
+            httpGet: { path: /readyz, port: http }
             periodSeconds: 10
           livenessProbe:
-            httpGet: { path: /api/v1/auth/setup, port: http }
+            httpGet: { path: /healthz, port: http }
             periodSeconds: 20
             timeoutSeconds: 5
             failureThreshold: 3
@@ -162,10 +168,6 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: timeops-data
-        - name: master-key
-          secret:
-            secretName: timeops-master-key
-            defaultMode: 0440            # root:1654 (fsGroup): the app user reads it through its group
 ---
 apiVersion: v1
 kind: Service
@@ -200,3 +202,5 @@ spec:
 #                 name: timeops
 #                 port:
 #                   name: http
+# # To publish only the MCP endpoint (a claude.ai connector needs a public HTTPS URL) and keep the UI private, use
+# # path /mcp (pathType Exact) instead of / on this host.

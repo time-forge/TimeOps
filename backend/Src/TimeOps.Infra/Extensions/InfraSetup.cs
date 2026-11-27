@@ -24,6 +24,7 @@ using TimeOps.Provisioning;
 
 using TimeOps.Application.Features.ApiTokens;
 using TimeOps.Infra.Services.ApiTokens;
+using TimeOps.Infra.Health;
 
 namespace TimeOps.Infra.Extensions;
 
@@ -85,6 +86,7 @@ public static class InfraSetup
         services.TryAddScoped<ICurrentActor, NoActor>();
         // Not a *Service (convention registration): the MCP host authenticates access tokens through it.
         services.AddScoped<IApiTokenAuthenticator, ApiTokenAuthenticator>();
+        services.AddScoped<IDatabaseHealth, DatabaseHealth>();
         services.AddTimeOpsProvisioning();
         services.AddScoped<ServerSsh>();
         // Runs: in-process queue, live log buffer, cancellation registry and secret inputs (single Api instance).
