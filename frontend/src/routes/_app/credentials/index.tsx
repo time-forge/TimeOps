@@ -49,8 +49,8 @@ function CredentialsPage() {
       <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight">Credentials</h1>
-            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+            <h1 className="text-page-title">Credentials</h1>
+            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
               {data ? `${data.length} credentials` : "…"}
             </span>
           </div>
@@ -75,9 +75,9 @@ function CredentialsPage() {
       )}
 
       <DataListCard>
-        <Table className="text-xs" containerClassName="md:h-full md:overflow-auto">
+        <Table containerClassName="md:h-full md:overflow-auto">
           <TableHeader className={STICKY_HEADER}>
-            <TableRow className="bg-muted/50 text-[11px] hover:bg-muted/50">
+            <TableRow>
               <TableHead className="px-4">Name</TableHead>
               <TableHead className="px-4">Kind</TableHead>
               <TableHead className="px-4">Used by</TableHead>

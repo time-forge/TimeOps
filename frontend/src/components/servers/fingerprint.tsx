@@ -17,7 +17,7 @@ export function Fingerprint({ value }: { value: string }) {
   return (
     <span className="inline-flex items-center gap-1">
       <Tooltip>
-        <TooltipTrigger render={<span className="cursor-default font-mono text-[11px]" />}>
+        <TooltipTrigger render={<span className="cursor-default font-mono text-xs" />}>
           {short}
         </TooltipTrigger>
         <TooltipContent className="max-w-none font-mono">{value}</TooltipContent>

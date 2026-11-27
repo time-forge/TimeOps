@@ -113,9 +113,9 @@ function MonitoringPage() {
             <section className="space-y-3">
               <h2 className="text-sm font-semibold">Applications</h2>
               <Card className="py-0">
-                <Table className="text-xs">
+                <Table>
                   <TableHeader>
-                    <TableRow className="bg-muted/50 text-[11px] hover:bg-muted/50">
+                    <TableRow>
                       <TableHead className="px-4">Application</TableHead>
                       <TableHead className="px-4">Health</TableHead>
                       <TableHead className="px-4">Pods</TableHead>
@@ -142,7 +142,7 @@ function MonitoringPage() {
                             >
                               {app.name}
                             </Link>
-                            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                               <span>
                                 {app.clusterName ?? "—"} / {app.namespace}
                               </span>
@@ -209,7 +209,7 @@ function IssuesCard({ issues }: { issues: MonitoringIssue[] }) {
               )}
               <div className="min-w-0 flex-1">
                 <IssueTitle issue={issue} />
-                <p className="text-muted-foreground">{issue.detail}</p>
+                <p className="text-subtle-foreground">{issue.detail}</p>
               </div>
             </li>
           ))}
@@ -278,7 +278,7 @@ function ServerCard({ server }: { server: MonitoringServer }) {
             {server.status}
           </ToneBadge>
         </CardTitle>
-        <p className="truncate font-mono text-[11px] text-muted-foreground">{server.host}</p>
+        <p className="truncate font-mono text-xs text-subtle-foreground">{server.host}</p>
       </CardHeader>
       <CardContent className="space-y-2 text-xs">
         <Usage label="CPU" value={server.cpuPercent} />
@@ -287,7 +287,7 @@ function ServerCard({ server }: { server: MonitoringServer }) {
         {server.history.length > 1 && (
           <Sparkline values={server.history.map((p) => p.cpuPercent)} colorClass="text-info" />
         )}
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {server.sampledAt ? `Sampled ${formatAgo(server.sampledAt)}` : "No sample yet"}
           {server.statusReason ? ` · ${server.statusReason}` : ""}
         </p>

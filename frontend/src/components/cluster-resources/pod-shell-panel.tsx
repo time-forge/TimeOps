@@ -66,7 +66,7 @@ function PodShell({ target }: { target: PodShellTarget }) {
         <span className="truncate font-mono text-zinc-400">
           {target.namespace}/{target.pod}
         </span>
-        <span className="flex items-center gap-1.5 rounded-full border border-zinc-700 px-2 py-0.5 text-[11px]">
+        <span className="flex items-center gap-1.5 rounded-full border border-zinc-700 px-2 py-0.5 text-xs">
           <span className={cn("size-1.5 rounded-full", badge.dot)} />
           {badge.label}
         </span>
@@ -76,7 +76,7 @@ function PodShell({ target }: { target: PodShellTarget }) {
             value={container ?? DEFAULT_CONTAINER}
             onValueChange={(v) => setContainer(v ? v : null)}
           >
-            <SelectTrigger size="sm" className="h-7 w-44 font-mono text-xs" aria-label="Container">
+            <SelectTrigger className="w-44 font-mono text-xs" aria-label="Container">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

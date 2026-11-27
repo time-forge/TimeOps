@@ -81,12 +81,12 @@ export function AppResourceTreeView({ app, nodes, search, onOpen, onAction }: Pr
             <AppIcon />
             <div>
               <div className="font-bold text-primary">Application: {app.name}</div>
-              <div className="text-[11px] text-muted-foreground">
+              <div className="text-xs text-muted-foreground">
                 Namespace: {app.namespace} • Cluster: {app.clusterName}
               </div>
             </div>
           </div>
-          <HealthText health={app.health} className="text-[11px]" />
+          <HealthText health={app.health} className="text-xs" />
         </button>
 
         {nodes.length === 0 ? (
@@ -142,12 +142,12 @@ function Row({
           <span className="font-bold">{node.kind}: </span>
           <span className="break-all">{node.name}</span>
           {detail.length > 0 && (
-            <span className="ml-2 text-muted-foreground">{detail.join(" · ")}</span>
+            <span className="ml-2 text-subtle-foreground">{detail.join(" · ")}</span>
           )}
         </div>
       </button>
       <div className="flex shrink-0 items-center gap-2">
-        <HealthText health={node.health} className="text-[11px]" />
+        <HealthText health={node.health} className="text-xs" />
         {actions.map((action) => (
           <Button
             key={action}

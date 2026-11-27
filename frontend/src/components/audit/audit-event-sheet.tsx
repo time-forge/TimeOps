@@ -41,7 +41,7 @@ export function AuditEventSheet({
                 <dd className="break-all">{event.actorName}</dd>
                 <dt className="text-muted-foreground">Object</dt>
                 <dd className="break-all">
-                  <span className="text-muted-foreground">{event.targetType}</span>{" "}
+                  <span className="text-subtle-foreground">{event.targetType}</span>{" "}
                   {event.targetName}
                 </dd>
                 <dt className="text-muted-foreground">Object key</dt>
@@ -64,7 +64,7 @@ export function AuditEventSheet({
                   Details (names only, never secret values)
                 </p>
                 {details ? (
-                  <pre className="overflow-x-auto rounded-md border bg-muted/40 p-3 font-mono text-[11px] whitespace-pre-wrap">
+                  <pre className="overflow-x-auto rounded-md border bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap">
                     {details}
                   </pre>
                 ) : (

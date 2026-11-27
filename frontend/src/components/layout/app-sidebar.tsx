@@ -59,10 +59,7 @@ function GlobalSidebarContent() {
           <span>{item.title}</span>
         </SidebarMenuButton>
         <SidebarMenuBadge>
-          <Badge
-            variant="outline"
-            className="h-4 px-1.5 text-[10px] font-normal text-muted-foreground"
-          >
+          <Badge variant="outline" className="h-5 px-1.5 text-xs font-normal text-muted-foreground">
             Soon
           </Badge>
         </SidebarMenuBadge>

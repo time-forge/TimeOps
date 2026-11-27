@@ -48,7 +48,7 @@ function NodesPage() {
           cell: (n) => (
             <div>
               <Mono>{n.internalIp}</Mono>
-              <div className="max-w-40 truncate text-[10px] text-muted-foreground">
+              <div className="max-w-40 truncate text-xs text-muted-foreground">
                 {n.osImage ?? "—"}
               </div>
             </div>

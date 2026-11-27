@@ -40,8 +40,8 @@ function ServerTerminalPage() {
           </Link>
           <div className="flex flex-wrap items-center gap-2.5">
             <SquareTerminal className="size-5 text-muted-foreground" />
-            <h1 className="text-xl font-bold tracking-tight">Terminal</h1>
-            <span className="flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium">
+            <h1 className="text-page-title">Terminal</h1>
+            <span className="flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium">
               <span className={cn("size-1.5 rounded-full", badge.dot)} />
               {badge.label}
             </span>

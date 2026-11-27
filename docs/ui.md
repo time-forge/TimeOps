@@ -42,6 +42,21 @@ bottom dock (Terminal/Logs/Port forwards tabs) was removed: see "No bottom dock"
   their own size and radius, on every page including ports of the KubeLens mock: no hand-written pills, segmented
   switches or chips. Variants carry the meaning (`default` = the main action, `outline` = the others, `destructive` =
   delete / uninstall); a state colour is added with token classes (e.g. Plan in `warning` while changes are pending).
+- **Control height** comes from one token (`--control-height` = 32px in `src/index.css`, utilities `h-control` /
+  `size-control`): Button default / sm / icon / icon-sm, Input, InputGroup, Select (both sizes), Combobox, TabsList.
+  Only xs (24px, buttons inside a cell or an input) and lg (36px) differ. Never set `h-7` / `h-8` on a control.
+  Fields, buttons and tabs show focus and errors with their border colour only (no 3px ring); checkboxes and sidebar
+  items keep their keyboard-only focus ring.
+- **Text colours: three tiers** (PodLens): `foreground` for names, titles and values; `subtle-foreground` for
+  secondary data in a row or line (namespace, host, version, description, URL, triggered by); `muted-foreground`
+  for labels (`dt`, column headers), times and ages, counts like "3 selected", hints, page descriptions and empty
+  states. Pick by role, never by look.
+- **Type sizes** (PodLens): page titles `text-page-title` (token in `src/index.css`: 24px bold, tight), nothing below
+  12px (`text-xs`) except mono sublines in tables (11.5px) and the glyphs inside the application graph
+  (`kind-icon.tsx`, `resource-node-card.tsx`: fixed-size canvas nodes).
+- **Tables and sidebar** (PodLens): header 12px medium muted, normal case, no fill; body 13px; rows hover `raised`;
+  healthy row icon tiles `primary-soft`, a state colour only when a row needs attention. The active sidebar item is
+  `nav-active` with `primary-text` and a 3px bar on the left.
 - **Radius** comes from one scale (`--radius` = 12px in `src/index.css`); pick by role, never by look:
 
   | Role                    | Class                                                                   | Examples                                                                                                          |

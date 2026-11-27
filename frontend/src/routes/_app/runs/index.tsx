@@ -163,8 +163,8 @@ function RunsPage() {
       <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight">Runs</h1>
-            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+            <h1 className="text-page-title">Runs</h1>
+            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
               {data ? `${data.total} ${filtering ? "matching" : "runs"}` : "…"}
             </span>
           </div>
@@ -234,7 +234,7 @@ function RunsPage() {
         )}
         <div className="ml-auto flex items-center gap-2.5">
           {isFetching && !isLoading && (
-            <span className="text-[11px] text-muted-foreground">Loading…</span>
+            <span className="text-xs text-muted-foreground">Loading…</span>
           )}
           {count > 0 && (
             <>
@@ -282,9 +282,9 @@ function RunsPage() {
           )
         }
       >
-        <Table className="text-xs" containerClassName="md:h-full md:overflow-auto">
+        <Table containerClassName="md:h-full md:overflow-auto">
           <TableHeader className={STICKY_HEADER}>
-            <TableRow className="bg-muted/50 text-[11px] hover:bg-muted/50">
+            <TableRow>
               <TableHead className="w-10 pr-0 pl-4">
                 <Checkbox
                   checked={selection.allSelected}
@@ -379,14 +379,14 @@ function RunsPage() {
                   <TableCell className="px-4 py-3">
                     <RunStatusBadge status={run.status} />
                   </TableCell>
-                  <TableCell className="px-4 py-3 font-mono text-muted-foreground">
+                  <TableCell className="px-4 py-3 font-mono text-subtle-foreground">
                     {run.countOk + run.countChanged + run.countFailed + run.countSkipped}/
                     {run.stepCount} · {run.countChanged} {stepCountLabel("changed", run.checkMode)}
                     {run.countFailed > 0 && (
                       <span className="text-destructive"> · {run.countFailed} failed</span>
                     )}
                   </TableCell>
-                  <TableCell className="px-4 py-3 text-muted-foreground">
+                  <TableCell className="px-4 py-3 text-subtle-foreground">
                     {run.triggeredBy}
                   </TableCell>
                   <TableCell className="px-4 py-3 text-right text-muted-foreground">

@@ -111,6 +111,10 @@ src/
   dark, `docs/ui.md`), and colours **people pick for their own labels** (environments): `ColorPicker`
   (`components/shared/color-picker.tsx`) offers theme tones (default) or a `#rrggbb`, and a picked hex reaches the UI
   only through `hexBadgeStyle` (`lib/color.ts`, mixed with theme tokens so it reads in both themes).
+- **Text:** three colour tiers (`docs/ui.md`): `foreground` values, `subtle-foreground` secondary data, `muted-foreground`
+  labels / times / hints only. Page `<h1>` uses `text-page-title`; no text below `text-xs` (12px) outside the application graph (`docs/ui.md`).
+- **Control height is `--control-height`** (`h-control`, `docs/ui.md` "Principles"): never set `h-7` / `h-8` on a Button,
+  Input, Select or InputGroup; change the token instead.
 - **Controls are shadcn components, radius comes from the scale** (`docs/ui.md` "Principles"): never hand-write a
   button, pill, segmented switch, chip or skeleton; use `Button` (variants for meaning, token classes for a state
   colour), `Tabs`, `InputGroup`, `Badge` / `ToneBadge`, `Skeleton`, and do not override their radius. Hand-drawn

@@ -32,7 +32,7 @@ export function WorkspaceKeyPanel({ workspaceId }: { workspaceId?: string }) {
       ) : (
         <>
           <div className="flex items-start gap-2">
-            <pre className="max-h-28 flex-1 overflow-auto rounded-md border bg-background p-2.5 font-mono text-[11px] break-all whitespace-pre-wrap text-muted-foreground">
+            <pre className="max-h-28 flex-1 overflow-auto rounded-md border bg-background p-2.5 font-mono text-xs break-all whitespace-pre-wrap text-muted-foreground">
               {key.installCommand}
             </pre>
             <IconButton
@@ -48,7 +48,7 @@ export function WorkspaceKeyPanel({ workspaceId }: { workspaceId?: string }) {
               }
             />
           </div>
-          <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
+          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
             <span>Workspace key ({key.algorithm}) — the private key never leaves TimeOps.</span>
             <Fingerprint value={key.fingerprint} />
           </div>

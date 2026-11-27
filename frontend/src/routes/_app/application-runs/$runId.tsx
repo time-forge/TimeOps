@@ -97,9 +97,9 @@ function AppRunPage() {
             {run.appName}
           </Link>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight">
+            <h1 className="text-page-title">
               {run.appName}{" "}
-              <span className="font-mono text-base text-muted-foreground">{run.namespace}</span>
+              <span className="font-mono text-base text-subtle-foreground">{run.namespace}</span>
             </h1>
             <RunModeBadge mode={run.mode} />
             <RunStatusBadge status={run.status} />
@@ -203,19 +203,17 @@ function AppRunPage() {
                 <p className="truncate font-medium">
                   {step.sequence}. {step.name}
                 </p>
-                {step.message && (
-                  <p className="text-[11px] text-muted-foreground">{step.message}</p>
-                )}
+                {step.message && <p className="text-xs text-muted-foreground">{step.message}</p>}
               </div>
               {step.durationMs !== null && step.durationMs !== undefined && (
-                <span className="font-mono text-[10px] text-muted-foreground">
+                <span className="font-mono text-xs text-muted-foreground">
                   {(step.durationMs / 1000).toFixed(1)}s
                 </span>
               )}
             </div>
           ))}
           {plan && (
-            <p className="px-1 pt-2 text-[11px] text-muted-foreground">
+            <p className="px-1 pt-2 text-xs text-muted-foreground">
               A plan is a server-side dry run: the cluster can change before you apply.
             </p>
           )}
@@ -225,11 +223,11 @@ function AppRunPage() {
           <div className="overflow-hidden rounded-xl border bg-card">
             <div className="flex h-9 items-center gap-2 border-b px-3 text-xs">
               <span className="font-semibold">Objects</span>
-              <span className="font-mono text-[10px] text-muted-foreground">{objects.length}</span>
+              <span className="font-mono text-xs text-muted-foreground">{objects.length}</span>
               {data.objectsTruncated && <span className="text-warning">truncated</span>}
             </div>
             <div className="max-h-80 overflow-auto">
-              <Table className="text-xs">
+              <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead className="px-3">Action</TableHead>
@@ -259,7 +257,7 @@ function AppRunPage() {
                         {o.namespace ? `${o.namespace}/` : ""}
                         {o.name}
                       </TableCell>
-                      <TableCell className="px-3 whitespace-normal text-muted-foreground">
+                      <TableCell className="px-3 whitespace-normal text-subtle-foreground">
                         {o.changedPaths.length > 0 && (
                           <span className="font-mono">{o.changedPaths.join(", ")}</span>
                         )}
@@ -278,7 +276,7 @@ function AppRunPage() {
               <span className="font-semibold">Log</span>
               {live && <span className="size-1.5 animate-pulse rounded-full bg-success" />}
               {run.logTruncated && <span className="text-warning">truncated</span>}
-              <span className="ml-auto font-mono text-[10px] text-muted-foreground">
+              <span className="ml-auto font-mono text-xs text-muted-foreground">
                 {lines.length} lines
               </span>
             </div>
@@ -299,7 +297,7 @@ function AppRunPage() {
                   ? `${run.sourcePath ?? "/"} @ ${run.commitSha?.slice(0, 7) ?? run.sourceRevision ?? ""}`
                   : `${snapshot.chart ?? snapshot.repoUrl} ${snapshot.version ?? ""}`}
             </SheetTitle>
-            <SheetDescription className="text-[11px]">
+            <SheetDescription className="text-xs">
               {snapshot.sourceType === "yaml"
                 ? "The YAML this run deployed."
                 : snapshot.sourceType === "git"

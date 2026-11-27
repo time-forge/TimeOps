@@ -372,7 +372,7 @@ function ServerDialogBody({
           <DialogTitle className="text-sm font-semibold tracking-tight">
             {isEdit ? "Edit server" : "Add server"}
           </DialogTitle>
-          <DialogDescription className="text-[11px]">
+          <DialogDescription className="text-xs">
             {isEdit
               ? "Update remote host connection parameters"
               : "Connect and configure a new machine over SSH"}
@@ -465,7 +465,7 @@ function ServerDialogBody({
                     <Lock className="size-3.5 text-primary" />
                     <span>Current credential retained</span>
                   </div>
-                  <p className="text-[11px]">
+                  <p className="text-xs">
                     Method: {server ? authMethodLabel[server.credential.authMethod] : ""}
                     {server?.credential.name && (
                       <span className="block truncate">Credential: {server.credential.name}</span>
@@ -525,7 +525,7 @@ function ServerDialogBody({
                           />
                         )}
                       />
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         An SSH key or password from the Credentials page. The server logs in as the
                         SSH username above.
                       </p>
@@ -552,7 +552,7 @@ function ServerDialogBody({
                             type="button"
                             variant="link"
                             size="xs"
-                            className="h-auto px-0 text-[11px]"
+                            className="h-auto px-0 text-xs"
                             onClick={() => fileInputRef.current?.click()}
                           >
                             <Upload data-icon="inline-start" />
@@ -628,7 +628,7 @@ function ServerDialogBody({
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h4 className="text-xs font-semibold">Connection Verification</h4>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Test SSH handshake and verify remote server facts before saving.
                   </p>
                 </div>
@@ -716,14 +716,14 @@ function TestResultPanel({
             {result.facts.arch}
           </span>
         </div>
-        <div className="space-y-1 rounded-lg border bg-background p-2.5 font-mono text-[11px] text-muted-foreground">
-          <p className="text-[10px] font-semibold tracking-wider text-foreground uppercase">
+        <div className="space-y-1 rounded-lg border bg-background p-2.5 font-mono text-xs text-muted-foreground">
+          <p className="text-xs font-semibold tracking-wider text-foreground uppercase">
             Host key fingerprint ({result.hostKey.algorithm})
           </p>
           <p className="break-all text-foreground">{result.hostKey.fingerprint}</p>
         </div>
         {result.hostKeyChanged && (
-          <div className="space-y-1 rounded-lg border border-warning/30 bg-warning/10 p-2.5 text-[11px] text-warning">
+          <div className="space-y-1 rounded-lg border border-warning/30 bg-warning/10 p-2.5 text-xs text-warning">
             <p className="flex items-center gap-1.5 font-semibold">
               <AlertTriangle className="size-3.5 shrink-0" />
               Host key changed
@@ -747,9 +747,9 @@ function TestResultPanel({
         <AlertTriangle className="size-4 shrink-0" />
         <span>Connection failed: {failureLabel[result.failure ?? ""] ?? result.failure}</span>
       </div>
-      <p className="text-[11px] leading-relaxed opacity-90">{result.message}</p>
+      <p className="text-xs leading-relaxed opacity-90">{result.message}</p>
       {result.failure === "host_key_changed" && (
-        <div className="mt-2 space-y-1 rounded-md bg-background p-2 font-mono text-[10px]">
+        <div className="mt-2 space-y-1 rounded-md bg-background p-2 font-mono text-xs">
           <p>Pinned: {pinnedFingerprint}</p>
           <p>Presented: {result.hostKey?.fingerprint}</p>
           <p className="pt-1 font-sans">

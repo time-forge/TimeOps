@@ -78,11 +78,12 @@ const SKELETON_ROWS = 6
 const rowKey = (item: { meta: { uid: string; name: string; namespace: string | null } }) =>
   item.meta.uid || `${item.meta.namespace}/${item.meta.name}`
 
+/** Row icon tile (PodLens): primary while healthy, a state colour only when something needs attention. */
 const iconTone: Record<Tone, string> = {
-  success: "bg-success/10 text-success",
+  success: "bg-primary-soft text-primary-text",
   warning: "bg-warning/10 text-warning",
   danger: "bg-destructive/10 text-destructive",
-  info: "bg-info/10 text-info",
+  info: "bg-primary-soft text-primary-text",
   muted: "bg-muted text-muted-foreground",
 }
 
@@ -181,7 +182,7 @@ export function ResourceListPage<K extends ResourceKind>({
         <div>
           <div className="flex items-center gap-2">
             <KindIcon className="size-6 text-primary" />
-            <h1 className="text-2xl font-extrabold tracking-tight">
+            <h1 className="text-page-title">
               {title} ({data ? visible.length : "…"})
             </h1>
           </div>
@@ -228,7 +229,7 @@ export function ResourceListPage<K extends ResourceKind>({
                 setPage(1)
               }}
               placeholder={`Filter ${noun} by name${info.namespaced ? ", namespace" : ""}…`}
-              className="h-8 pl-9 text-xs"
+              className="pl-9 text-xs"
               aria-label={`Filter ${noun}`}
             />
           </div>
@@ -296,9 +297,9 @@ export function ResourceListPage<K extends ResourceKind>({
           />
         }
       >
-        <Table className="text-xs" containerClassName="md:h-full md:overflow-auto">
+        <Table containerClassName="md:h-full md:overflow-auto">
           <TableHeader className={STICKY_HEADER}>
-            <TableRow className="bg-muted/50 text-[10px] uppercase hover:bg-muted/50">
+            <TableRow>
               {selectable && (
                 <TableHead className="w-10 pr-0">
                   <Checkbox
@@ -412,7 +413,7 @@ export function ResourceListPage<K extends ResourceKind>({
                               params={{ appId: item.meta.appId }}
                               title="Deployed by a TimeOps application"
                             >
-                              <ToneBadge tone="info" className="h-4 px-1.5 text-[10px]">
+                              <ToneBadge tone="info" className="h-5 px-1.5 text-xs">
                                 app
                               </ToneBadge>
                             </Link>
@@ -423,7 +424,7 @@ export function ResourceListPage<K extends ResourceKind>({
                     </div>
                   </TableCell>
                   {info.namespaced && (
-                    <TableCell className="px-3 font-mono text-[11px] text-primary">
+                    <TableCell className="px-3 font-mono text-xs text-subtle-foreground">
                       {item.meta.namespace}
                     </TableCell>
                   )}

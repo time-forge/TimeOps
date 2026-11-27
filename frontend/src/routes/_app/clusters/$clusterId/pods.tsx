@@ -46,7 +46,7 @@ function PodsPage() {
         }
         subline={(p) =>
           podTone(p.status) === "danger" ? (
-            <div className="mt-0.5 max-w-md truncate font-mono text-[10px] text-destructive">
+            <div className="mt-0.5 max-w-md truncate font-mono text-xs text-destructive">
               {p.status}
             </div>
           ) : null
@@ -114,7 +114,7 @@ function PodsPage() {
             cell: (p) => (
               <div>
                 <Mono>{p.podIp}</Mono>
-                <div className="max-w-32 truncate text-[10px] text-muted-foreground">
+                <div className="max-w-32 truncate text-xs text-muted-foreground">
                   {p.nodeName ?? "—"}
                 </div>
               </div>

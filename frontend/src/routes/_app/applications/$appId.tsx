@@ -165,7 +165,7 @@ function ApplicationView({ appId }: { appId: string }) {
           </Link>
           <span className="text-muted-foreground">/</span>
           <span className="font-semibold">{app.name}</span>
-          <InputGroup className="ml-2 h-8 w-56">
+          <InputGroup className="ml-2 w-56">
             <InputGroupAddon>
               <Search />
             </InputGroupAddon>

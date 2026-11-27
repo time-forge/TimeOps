@@ -29,7 +29,7 @@ export function SourceTestResultBox({ result }: { result: SourceTestResult }) {
         {result.error && errorHint(result.error.kind) && (
           <p className="text-foreground/80">{errorHint(result.error.kind)}</p>
         )}
-        <pre className="font-mono text-[11px] break-words whitespace-pre-wrap">
+        <pre className="font-mono text-xs break-words whitespace-pre-wrap">
           {result.error?.message}
         </pre>
       </div>

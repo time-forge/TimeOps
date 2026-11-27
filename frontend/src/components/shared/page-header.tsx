@@ -18,7 +18,7 @@ export function PageHeader({ title, description, meta, actions, className }: Pag
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
+          <h1 className="truncate text-page-title">{title}</h1>
           {meta}
         </div>
         {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}

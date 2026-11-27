@@ -47,7 +47,7 @@ export function AuthLayout({
         </div>
       </main>
 
-      <footer className="flex h-12 items-center border-t px-6 text-[11px] text-muted-foreground">
+      <footer className="flex h-12 items-center border-t px-6 text-xs text-muted-foreground">
         TimeOps · self-hosted
       </footer>
     </div>

@@ -84,7 +84,7 @@ export function AppDetailsSheet({
           </div>
           <div className="space-y-2 rounded-xl border bg-muted/30 p-3.5 text-xs">
             <span className="block font-semibold text-muted-foreground">Sync options</span>
-            <div className="flex flex-wrap gap-4 font-mono text-[11px]">
+            <div className="flex flex-wrap gap-4 font-mono text-xs">
               <Flag label="AutoSync" value={false} />
               <Flag label="AdoptExisting" value={app.adoptExisting} />
               <Flag label="OverwriteSecrets" value={app.overwriteSecrets} />

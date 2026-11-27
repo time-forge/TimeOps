@@ -36,12 +36,12 @@ export function StorageSection({ server }: { server: ServerDetail }) {
                       <span className="truncate font-mono font-medium" title={fs.mountPoint}>
                         {fs.mountPoint}
                       </span>
-                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                      <span className="shrink-0 font-mono text-xs text-muted-foreground">
                         {formatBytes(fs.usedBytes)} / {formatBytes(fs.totalBytes)} ({used}%)
                       </span>
                     </div>
                     <UsageTrack value={used} className="h-1.5" />
-                    <p className="font-mono text-[10px] text-muted-foreground">
+                    <p className="font-mono text-xs text-muted-foreground">
                       {fs.device} · {fs.fsType}
                     </p>
                   </li>
@@ -78,12 +78,12 @@ function MountLabel({
   fsType?: string | null
 }) {
   return mountPoint ? (
-    <span className="font-mono text-[11px]">
+    <span className="font-mono text-xs">
       {mountPoint}
       {fsType && <span className="text-muted-foreground"> ({fsType})</span>}
     </span>
   ) : (
-    <Badge variant="outline" className="text-[10px] text-warning">
+    <Badge variant="outline" className="text-xs text-warning">
       not mounted
     </Badge>
   )
@@ -96,12 +96,12 @@ function DiskItem({ disk }: { disk: Disk }) {
         <div className="flex min-w-0 items-center gap-2">
           <span className="font-mono font-semibold">{disk.name}</span>
           {kindLabel[disk.kind] && (
-            <Badge variant="secondary" className="text-[10px]">
+            <Badge variant="secondary" className="text-xs">
               {kindLabel[disk.kind]}
             </Badge>
           )}
           {disk.model && (
-            <span className="truncate text-[11px] text-muted-foreground" title={disk.model}>
+            <span className="truncate text-xs text-muted-foreground" title={disk.model}>
               {disk.model}
             </span>
           )}
@@ -109,14 +109,14 @@ function DiskItem({ disk }: { disk: Disk }) {
         <span className="shrink-0 font-mono font-medium">{formatBytes(disk.sizeBytes)}</span>
       </div>
       {disk.partitions.length === 0 ? (
-        <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
+        <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
           <span>whole disk</span>
           <MountLabel mountPoint={disk.mountPoint} fsType={disk.fsType} />
         </div>
       ) : (
         <ul className="space-y-1">
           {disk.partitions.map((p) => (
-            <li key={p.name} className="flex items-center justify-between gap-3 text-[11px]">
+            <li key={p.name} className="flex items-center justify-between gap-3 text-xs">
               <span className="font-mono text-muted-foreground">
                 {p.name} · {formatBytes(p.sizeBytes)}
               </span>

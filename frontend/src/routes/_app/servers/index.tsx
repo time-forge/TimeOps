@@ -178,12 +178,12 @@ function ServersPage() {
       <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight">Servers</h1>
-            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+            <h1 className="text-page-title">Servers</h1>
+            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
               {data && !filtering ? `${data.total} servers` : data ? `${data.total} matching` : "…"}
             </span>
             {newestSample && (
-              <span className="ml-2 text-[11px] text-muted-foreground">
+              <span className="ml-2 text-xs text-muted-foreground">
                 updated {formatAgo(newestSample)}
               </span>
             )}
@@ -278,9 +278,9 @@ function ServersPage() {
           )
         }
       >
-        <Table className="text-xs" containerClassName="md:h-full md:overflow-auto">
+        <Table containerClassName="md:h-full md:overflow-auto">
           <TableHeader className={STICKY_HEADER}>
-            <TableRow className="bg-muted/50 text-[11px] hover:bg-muted/50">
+            <TableRow>
               <TableHead className="w-10 pr-0 pl-4">
                 <Checkbox
                   checked={selection.allSelected}
@@ -420,7 +420,7 @@ function ServerRow({
 }) {
   const m = server.metrics
   const pending = (
-    <span className="font-sans text-[11px] text-muted-foreground italic">metrics pending</span>
+    <span className="font-sans text-xs text-muted-foreground italic">metrics pending</span>
   )
 
   return (
@@ -448,7 +448,7 @@ function ServerRow({
         {server.os ? (
           <div>
             <span className="font-medium">{server.os}</span>
-            <span className="block font-mono text-[10px] text-muted-foreground">
+            <span className="block font-mono text-[11.5px] text-muted-foreground">
               {server.arch ?? "—"}
             </span>
           </div>
@@ -456,7 +456,7 @@ function ServerRow({
           <span className="text-muted-foreground">—</span>
         )}
       </TableCell>
-      <TableCell className="px-4 py-3 font-mono text-muted-foreground">
+      <TableCell className="px-4 py-3 font-mono text-subtle-foreground">
         {server.port === DEFAULT_SSH_PORT ? server.host : `${server.host}:${server.port}`}
       </TableCell>
       <TableCell className="px-4 py-3">
@@ -471,7 +471,7 @@ function ServerRow({
       <TableCell className="px-4 py-3 font-mono">
         {m ? <DiskCell metrics={m} /> : pending}
       </TableCell>
-      <TableCell className="px-4 py-3 font-mono text-[11px] text-muted-foreground">
+      <TableCell className="px-4 py-3 font-mono text-xs text-muted-foreground">
         {m ? formatUptime(m.uptimeSeconds) : "—"}
       </TableCell>
       <TableCell className="px-4 py-3 text-right">
@@ -516,7 +516,9 @@ function DiskCell({ metrics }: { metrics: ServerMetrics }) {
       <TooltipTrigger render={<div className="w-24 cursor-default" />}>
         <UsageBar value={percent(fs.usedBytes, fs.totalBytes)} className="w-full" />
         {fs.mountPoint !== "/" && (
-          <span className="block truncate text-[10px] text-muted-foreground">{fs.mountPoint}</span>
+          <span className="block truncate font-mono text-[11.5px] text-muted-foreground">
+            {fs.mountPoint}
+          </span>
         )}
       </TooltipTrigger>
       <TooltipContent className="font-mono">

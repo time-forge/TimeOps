@@ -273,7 +273,7 @@ function DataSection({
                   disabled={isRemoved}
                   onClick={() => toggle(k.name)}
                 />
-                <span className="font-mono text-[11px] text-muted-foreground">
+                <span className="font-mono text-xs text-muted-foreground">
                   {formatBytes(k.bytes)}
                 </span>
                 <IconButton
@@ -325,7 +325,7 @@ function DataSection({
                 />
               )}
               {store && (
-                <p className="mt-1.5 flex items-start gap-1.5 text-[11px] text-warning">
+                <p className="mt-1.5 flex items-start gap-1.5 text-xs text-warning">
                   <Icon name="warning" className="mt-px size-3.5 shrink-0" />
                   <span>
                     Filled from workspace secret{" "}
@@ -348,7 +348,7 @@ function DataSection({
                 value={a.key}
                 placeholder="KEY_NAME"
                 aria-label="New key name"
-                className="h-8 font-mono text-xs"
+                className="font-mono text-xs"
                 onChange={(e) =>
                   setAdded((prev) =>
                     prev.map((x, j) => (j === i ? { ...x, key: e.target.value } : x))

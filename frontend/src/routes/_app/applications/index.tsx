@@ -107,8 +107,8 @@ function ApplicationsPage() {
       <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight">Applications</h1>
-            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+            <h1 className="text-page-title">Applications</h1>
+            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
               {data && !filtering
                 ? `${data.total} applications`
                 : data
@@ -212,9 +212,9 @@ function ApplicationsPage() {
           )
         }
       >
-        <Table className="text-xs" containerClassName="md:h-full md:overflow-auto">
+        <Table containerClassName="md:h-full md:overflow-auto">
           <TableHeader className={STICKY_HEADER}>
-            <TableRow className="bg-muted/50 text-[11px] hover:bg-muted/50">
+            <TableRow>
               <SortableHead field="name" sort={search} onSort={setSearch} className="px-4">
                 Application
               </SortableHead>
@@ -285,7 +285,7 @@ function ApplicationsPage() {
                     <span className="text-muted-foreground">{SOURCE_LABELS[app.sourceType]}</span>
                     {app.chart && <span className="ml-1.5 font-mono">{app.chart}</span>}
                     {app.version && (
-                      <span className="ml-1.5 font-mono text-muted-foreground">{app.version}</span>
+                      <span className="ml-1.5 font-mono text-subtle-foreground">{app.version}</span>
                     )}
                   </TableCell>
                   <TableCell className="px-4">

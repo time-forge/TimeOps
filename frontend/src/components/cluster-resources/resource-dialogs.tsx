@@ -140,7 +140,7 @@ export function BulkDeleteResourcesDialog({
       title={`Delete ${count} ${noun}`}
       description={
         <span className="flex flex-col gap-3">
-          <span className="font-mono text-[11px]">
+          <span className="font-mono text-xs">
             {shown.map((t) => (t.namespace ? `${t.namespace}/${t.name}` : t.name)).join(", ")}
             {count > shown.length && ` and ${count - shown.length} more`}
           </span>

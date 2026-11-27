@@ -95,7 +95,7 @@ function AuditPage() {
     <ListPage>
       <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Audit log</h1>
+          <h1 className="text-page-title">Audit log</h1>
           <p className="mt-1 text-xs text-muted-foreground">
             Who changed what, and when: changes, deletes, secret reveals and secrets sent to a host.
             Never secret values.
@@ -187,9 +187,9 @@ function AuditPage() {
       )}
 
       <DataListCard>
-        <Table className="text-xs" containerClassName="md:h-full md:overflow-auto">
+        <Table containerClassName="md:h-full md:overflow-auto">
           <TableHeader className={STICKY_HEADER}>
-            <TableRow className="bg-muted/50 text-[11px] hover:bg-muted/50">
+            <TableRow>
               <TableHead className="px-4">When</TableHead>
               <TableHead className="px-4">Actor</TableHead>
               <TableHead className="px-4">Action</TableHead>
@@ -248,22 +248,22 @@ function AuditPage() {
                         </ToneBadge>
                       )}
                     </div>
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-xs text-muted-foreground">
                       {categoryLabel(event.category)}
                     </div>
                   </TableCell>
                   <TableCell className="max-w-64 px-4">
                     <div className="truncate">
-                      <span className="text-muted-foreground">{event.targetType}</span>{" "}
+                      <span className="text-subtle-foreground">{event.targetType}</span>{" "}
                       {event.targetName}
                     </div>
                     {event.clusterName && (
-                      <div className="truncate text-[11px] text-muted-foreground">
+                      <div className="truncate text-xs text-muted-foreground">
                         {event.clusterName}
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="max-w-80 truncate px-4 font-mono text-muted-foreground">
+                  <TableCell className="max-w-80 truncate px-4 font-mono text-subtle-foreground">
                     {summarizeDetails(event.details)}
                   </TableCell>
                 </TableRow>

@@ -96,7 +96,7 @@ function RunPage() {
             Runs
           </Link>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight">
+            <h1 className="text-page-title">
               <span className="font-mono">{run.profile}</span> on{" "}
               <Link
                 to="/servers/$serverId"
@@ -158,24 +158,22 @@ function RunPage() {
                 <p className="truncate font-medium">
                   {step.sequence}. {step.name}
                 </p>
-                {step.message && (
-                  <p className="text-[11px] text-muted-foreground">{step.message}</p>
-                )}
+                {step.message && <p className="text-xs text-muted-foreground">{step.message}</p>}
               </div>
               {step.status === "changed" && (
-                <span className="text-[10px] text-warning">
+                <span className="text-xs text-warning">
                   {stepCountLabel("changed", run.checkMode)}
                 </span>
               )}
               {step.durationMs !== null && step.durationMs !== undefined && (
-                <span className="font-mono text-[10px] text-muted-foreground">
+                <span className="font-mono text-xs text-muted-foreground">
                   {(step.durationMs / 1000).toFixed(1)}s
                 </span>
               )}
             </div>
           ))}
           {run.checkMode && (
-            <p className="px-1 pt-2 text-[11px] text-muted-foreground">
+            <p className="px-1 pt-2 text-xs text-muted-foreground">
               Plan is not a guarantee: the server can change before you apply. “Would change” steps
               change the server when applied; “would run” steps cannot be predicted without running
               them.
@@ -198,7 +196,7 @@ function RunPage() {
             <span className="font-semibold">Log</span>
             {live && <span className="size-1.5 animate-pulse rounded-full bg-success" />}
             {run.logTruncated && <span className="text-warning">truncated</span>}
-            <span className="ml-auto font-mono text-[10px] text-muted-foreground">
+            <span className="ml-auto font-mono text-xs text-muted-foreground">
               {lines.length} lines
             </span>
           </div>
@@ -221,7 +219,7 @@ function RunPage() {
         <SheetContent side="right" className="w-full gap-3 p-4 data-[side=right]:sm:max-w-3xl">
           <div>
             <SheetTitle className="font-mono text-sm">{run.profile}</SheetTitle>
-            <SheetDescription className="text-[11px]">
+            <SheetDescription className="text-xs">
               The exact YAML this run executed.
             </SheetDescription>
           </div>

@@ -39,7 +39,7 @@ export function NamespaceFilter({ clusterId }: { clusterId: string }) {
         })
       }
     >
-      <SelectTrigger size="sm" className="w-48 font-mono text-xs" aria-label="Namespace">
+      <SelectTrigger className="w-48 font-mono text-xs" aria-label="Namespace">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

@@ -98,7 +98,7 @@ function ServerDetailPage() {
             Servers
           </Link>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight">{server.name}</h1>
+            <h1 className="text-page-title">{server.name}</h1>
             <ServerStatusBadge status={server.status} statusReason={server.statusReason} />
           </div>
           <p className="font-mono text-xs text-muted-foreground">
@@ -200,7 +200,7 @@ function MetricCards({ server }: { server: ServerDetail }) {
         <UsageTrack value={m.cpuPercent} className="h-1.5" />
       </MetricCard>
       <MetricCard label="Memory Usage" value={formatBytes(m.memoryUsedBytes)}>
-        <p className="font-mono text-[11px] text-muted-foreground">
+        <p className="font-mono text-xs text-muted-foreground">
           of {formatBytes(m.memoryTotalBytes)} ({percent(m.memoryUsedBytes, m.memoryTotalBytes)}%)
         </p>
       </MetricCard>
@@ -211,10 +211,10 @@ function MetricCards({ server }: { server: ServerDetail }) {
           <span className="text-base whitespace-nowrap">{`${m.load1} / ${m.load5} / ${m.load15}`}</span>
         }
       >
-        <p className="text-[11px] text-muted-foreground">1m / 5m / 15m intervals</p>
+        <p className="text-xs text-muted-foreground">1m / 5m / 15m intervals</p>
       </MetricCard>
       <MetricCard label="System Uptime" value={formatUptime(m.uptimeSeconds)}>
-        <p className="text-[11px] text-muted-foreground">continuous runtime</p>
+        <p className="text-xs text-muted-foreground">continuous runtime</p>
       </MetricCard>
     </div>
   )
@@ -272,7 +272,7 @@ function Fact({
 }) {
   return (
     <div className="min-w-0">
-      <span className="block text-[11px] text-muted-foreground">{label}</span>
+      <span className="block text-xs text-muted-foreground">{label}</span>
       <span className="block truncate" title={title}>
         {children}
       </span>
@@ -299,7 +299,7 @@ function SystemCard({ server }: { server: ServerDetail }) {
             </span>
           </Fact>
           <Fact label="Kernel" title={f.kernel}>
-            <span className="font-mono text-[11px]">{f.kernel}</span>
+            <span className="font-mono text-xs">{f.kernel}</span>
           </Fact>
           <Fact label="Processor" title={`${f.cpuModel} (${f.cpuCores} cores)`}>
             {f.cpuModel} ({f.cpuCores} cores)
@@ -316,7 +316,7 @@ function SystemCard({ server }: { server: ServerDetail }) {
           <Fact label="Docker Engine">
             <span className="font-mono">{f.dockerVersion ?? "not installed"}</span>
           </Fact>
-          <div className="col-span-2 border-t pt-1 text-[11px] text-muted-foreground">
+          <div className="col-span-2 border-t pt-1 text-xs text-muted-foreground">
             Facts gathered {formatAgo(f.gatheredAt)}
           </div>
         </div>
@@ -353,7 +353,7 @@ function DiskCard({ metrics }: { metrics: ServerMetrics }) {
       label={fs.mountPoint === "/" ? "Disk (/)" : `Disk (fullest: ${fs.mountPoint})`}
       value={formatBytes(fs.usedBytes)}
     >
-      <p className="font-mono text-[11px] text-muted-foreground">
+      <p className="font-mono text-xs text-muted-foreground">
         of {formatBytes(fs.totalBytes)} ({percent(fs.usedBytes, fs.totalBytes)}%)
       </p>
     </MetricCard>

@@ -234,7 +234,7 @@ function DataSection({
             <div key={v.name} className={cn(isRemoved && "opacity-50")}>
               <div className="mb-1.5 flex items-center gap-2 text-sm">
                 <span className={cn("font-medium", isRemoved && "line-through")}>{v.name}</span>
-                <span className="font-mono text-[11px] text-muted-foreground">
+                <span className="font-mono text-xs text-muted-foreground">
                   {formatBytes(v.bytes)}
                 </span>
                 <IconButton
@@ -288,7 +288,7 @@ function DataSection({
                 value={a.key}
                 placeholder="key or file.conf"
                 aria-label="New key name"
-                className="h-8 font-mono text-xs"
+                className="font-mono text-xs"
                 onChange={(e) =>
                   setAdded((prev) =>
                     prev.map((x, j) => (j === i ? { ...x, key: e.target.value } : x))

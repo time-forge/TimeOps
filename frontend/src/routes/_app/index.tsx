@@ -105,7 +105,7 @@ function OverviewPage() {
                 params={{ runId: run.id }}
                 className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted/50"
               >
-                <span className="font-mono text-xs text-muted-foreground">{run.profile}</span>
+                <span className="font-mono text-xs text-subtle-foreground">{run.profile}</span>
                 <span className="flex-1 truncate text-sm">{run.serverName}</span>
                 <RunStatusBadge status={run.status} />
                 <span className="w-16 text-right text-xs text-muted-foreground">

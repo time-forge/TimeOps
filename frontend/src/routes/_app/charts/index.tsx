@@ -98,9 +98,9 @@ function ChartsPage() {
       <div className="flex shrink-0 flex-col gap-3 border-b pb-3">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight">Charts</h1>
+            <h1 className="text-page-title">Charts</h1>
             {list.data && (
-              <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+              <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
                 {list.data.charts.length} charts
               </span>
             )}
@@ -137,7 +137,7 @@ function ChartsPage() {
                     <ComboboxItem key={url} value={url}>
                       <div className="flex min-w-0 flex-col">
                         <span className="truncate font-mono text-xs">{url}</span>
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           {[
                             labels.get(url),
                             option?.appCount
@@ -185,7 +185,7 @@ function ChartsPage() {
           )}
         </div>
         {list.data && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Read {formatAgo(list.data.fetchedAt)} from{" "}
             <span className="font-mono">{list.data.repoUrl}</span>
           </p>
@@ -199,9 +199,9 @@ function ChartsPage() {
       )}
 
       <DataListCard>
-        <Table className="text-xs" containerClassName="md:h-full md:overflow-auto">
+        <Table containerClassName="md:h-full md:overflow-auto">
           <TableHeader className={STICKY_HEADER}>
-            <TableRow className="bg-muted/50 text-[11px] hover:bg-muted/50">
+            <TableRow>
               <TableHead className="px-4">Name</TableHead>
               <TableHead className="px-4">Description</TableHead>
               <TableHead className="px-4">Version</TableHead>
@@ -289,10 +289,10 @@ function ChartRow({ chart, onOpen }: { chart: ChartSummary; onOpen: () => void }
         {chart.description}
       </TableCell>
       <TableCell className="px-4 font-mono">{chart.latestVersion}</TableCell>
-      <TableCell className="px-4 font-mono text-muted-foreground">
+      <TableCell className="px-4 font-mono text-subtle-foreground">
         {chart.latestAppVersion}
       </TableCell>
-      <TableCell className="px-4 text-right font-mono text-muted-foreground">
+      <TableCell className="px-4 text-right font-mono text-subtle-foreground">
         {chart.versionCount}
       </TableCell>
     </TableRow>

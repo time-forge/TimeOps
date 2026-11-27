@@ -186,13 +186,19 @@ export function SortableHead<F extends string>({
       <button
         type="button"
         className={cn(
-          "-mx-1 inline-flex items-center gap-1 rounded-md px-1 hover:text-foreground",
+          "group/sort -mx-1 inline-flex items-center gap-1 rounded-md px-1 hover:text-foreground",
           active && "text-foreground"
         )}
         onClick={() => onSort(next)}
       >
         {children}
-        <Icon className={cn("size-3", !active && "opacity-40")} />
+        {/* PodLens headers are plain text: the arrows show on the sorted column, the others on hover only. */}
+        <Icon
+          className={cn(
+            "size-3",
+            !active && "opacity-0 group-hover/sort:opacity-50 group-focus-visible/sort:opacity-50"
+          )}
+        />
       </button>
     </TableHead>
   )

@@ -57,7 +57,7 @@ export function MetricCard({
     <div className="flex flex-col justify-between rounded-xl border bg-card p-3.5 shadow-sm">
       <div className="mb-2 flex items-center justify-between">
         <span className="text-xs font-semibold text-foreground/80">{title}</span>
-        <Badge variant="outline" className={cn("font-mono text-[11px]", scheme.badge)}>
+        <Badge variant="outline" className={cn("font-mono text-xs", scheme.badge)}>
           {percentage.toFixed(0)}%
         </Badge>
       </div>
@@ -72,7 +72,7 @@ export function MetricCard({
               / {totalValue} {unit}
             </span>
           </div>
-          {subText && <p className="mt-0.5 text-[11px] text-muted-foreground">{subText}</p>}
+          {subText && <p className="mt-0.5 text-xs text-muted-foreground">{subText}</p>}
         </div>
 
         <Sparkline values={history} className={cn("h-10 w-28 shrink-0", scheme.text)} />

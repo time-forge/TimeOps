@@ -42,7 +42,7 @@ function NewApplicationPage() {
           <ArrowLeft className="size-3.5" />
           Applications
         </Link>
-        <h1 className="text-xl font-bold tracking-tight">New application</h1>
+        <h1 className="text-page-title">New application</h1>
         <p className="text-xs text-muted-foreground">
           A Helm chart or plain YAML installed into one namespace of a cluster. Nothing is deployed
           until you plan and apply it.

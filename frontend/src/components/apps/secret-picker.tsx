@@ -48,7 +48,7 @@ export function SecretPicker({
             <DropdownMenuItem key={s.id} onClick={() => onInsert(secretReference(s.name))}>
               <span className="font-mono text-xs">{s.name}</span>
               {s.description && (
-                <span className="ml-auto max-w-32 truncate text-[11px] text-muted-foreground">
+                <span className="ml-auto max-w-32 truncate text-xs text-muted-foreground">
                   {s.description}
                 </span>
               )}

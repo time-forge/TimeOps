@@ -90,7 +90,7 @@ function UsageLine({
 }) {
   return (
     <div>
-      <div className="flex items-center justify-between font-mono text-[10px]">
+      <div className="flex items-center justify-between font-mono text-[11.5px]">
         <span className="text-muted-foreground">{label}</span>
         <span className="font-medium text-primary">
           {value}
@@ -115,13 +115,13 @@ export function ChipList({ items, max = 3 }: { items: string[]; max?: number }) 
   return (
     <div className="flex max-w-72 flex-wrap gap-1">
       {items.slice(0, max).map((item) => (
-        <ToneBadge key={item} tone="muted" className="max-w-full text-[10px] text-foreground">
+        <ToneBadge key={item} tone="muted" className="max-w-full text-xs text-foreground">
           <span className="truncate">{item}</span>
         </ToneBadge>
       ))}
       {items.length > max && (
         <span
-          className="font-mono text-[10px] text-muted-foreground"
+          className="font-mono text-[11.5px] text-muted-foreground"
           title={items.slice(max).join(", ")}
         >
           +{items.length - max}
@@ -133,7 +133,7 @@ export function ChipList({ items, max = 3 }: { items: string[]; max?: number }) 
 
 export function Mono({ children, muted = false }: { children: React.ReactNode; muted?: boolean }) {
   return (
-    <span className={cn("font-mono text-[11px]", muted && "text-muted-foreground")}>
+    <span className={cn("font-mono text-xs", muted && "text-muted-foreground")}>
       {children ?? "—"}
     </span>
   )
@@ -178,7 +178,7 @@ export function ContainersCell({ containers }: { containers: PodContainer[] }) {
           >
             <span className={cn("block size-2.5 rounded-full", circleTone[containerTone(c)])} />
           </TooltipTrigger>
-          <TooltipContent className="font-mono text-[11px]">
+          <TooltipContent className="font-mono text-xs">
             <div className="font-semibold">{c.name}</div>
             <div>
               {c.state}

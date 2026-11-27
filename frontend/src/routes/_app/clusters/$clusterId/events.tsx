@@ -19,7 +19,7 @@ function EventsPage() {
       icon={TriangleAlert}
       tone={(e) => (e.type === "Warning" ? "warning" : "info")}
       subline={(e) => (
-        <div className="mt-0.5 max-w-xl text-[11px] whitespace-normal text-muted-foreground">
+        <div className="mt-0.5 max-w-xl text-xs whitespace-normal text-muted-foreground">
           {e.message}
         </div>
       )}

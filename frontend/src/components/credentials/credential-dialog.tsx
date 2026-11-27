@@ -329,7 +329,7 @@ export function CredentialDialog({
                         type="button"
                         variant="link"
                         size="xs"
-                        className="h-auto px-0 text-[11px]"
+                        className="h-auto px-0 text-xs"
                         onClick={() => fileInputRef.current?.click()}
                       >
                         <Icon name="upload" data-icon="inline-start" />

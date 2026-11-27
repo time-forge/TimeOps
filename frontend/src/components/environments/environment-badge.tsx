@@ -26,7 +26,7 @@ export function EnvironmentBadge({
   ) : (
     <Badge
       variant="outline"
-      className={cn("font-mono text-[11px]", className)}
+      className={cn("font-mono text-xs", className)}
       style={hexBadgeStyle(environment.color)}
     >
       {content}

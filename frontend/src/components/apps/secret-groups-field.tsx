@@ -48,7 +48,7 @@ export function SecretGroupsField({
             <span className="w-4 text-right text-muted-foreground">{index + 1}</span>
             <span className="font-mono font-semibold">{byId.get(id)?.name ?? id}</span>
             {index === value.length - 1 && value.length > 1 && (
-              <span className="text-[11px] text-muted-foreground">wins on conflicts</span>
+              <span className="text-xs text-muted-foreground">wins on conflicts</span>
             )}
             <div className="ml-auto flex gap-0.5">
               <IconButton
@@ -98,7 +98,7 @@ export function SecretGroupsField({
         </Select>
       ) : (
         groups.length <= 1 && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Create more groups (e.g. one per environment) on the{" "}
             <Link to="/secrets" className="text-info hover:underline">
               Secrets

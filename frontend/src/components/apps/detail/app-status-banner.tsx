@@ -47,7 +47,7 @@ export function AppStatusBanner({
       >
         <div className="mt-2">
           <HealthText health={health} className="text-lg" />
-          {healthNote && <p className="mt-1 text-[11px] text-muted-foreground">{healthNote}</p>}
+          {healthNote && <p className="mt-1 text-xs text-muted-foreground">{healthNote}</p>}
         </div>
       </Column>
 
@@ -83,7 +83,7 @@ export function AppStatusBanner({
             </>
           )}
         </div>
-        <div className="mt-1 space-y-0.5 text-[11px] leading-snug text-muted-foreground">
+        <div className="mt-1 space-y-0.5 text-xs leading-snug text-muted-foreground">
           <div>Auto sync is disabled: Plan, then Apply.</div>
           <div className="truncate">
             Source: <span className="font-medium text-foreground">{sourceLabel(app)}</span>
@@ -117,7 +117,7 @@ export function AppStatusBanner({
               <span className="text-xs font-normal text-muted-foreground">to</span>
               <span className="font-mono text-xs text-primary">revision {app.revision}</span>
             </div>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               Succeeded {formatAgo(app.lastAppliedAt)} (
               {new Date(app.lastAppliedAt).toLocaleString()})
             </div>
@@ -154,7 +154,7 @@ function LastApply({ run }: { run: AppRun }) {
           </>
         )}
       </div>
-      <div className="mt-1 space-y-0.5 text-[11px] leading-snug text-muted-foreground">
+      <div className="mt-1 space-y-0.5 text-xs leading-snug text-muted-foreground">
         <div>
           {active ? "Started" : ok ? "Succeeded" : "Finished"} {formatAgo(when)} (
           {new Date(when).toLocaleString()})
@@ -184,7 +184,7 @@ function Column({
   return (
     <div className={`flex min-w-0 flex-col justify-between ${className ?? ""}`}>
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1 text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+        <div className="flex items-center gap-1 text-xs font-bold tracking-wider text-muted-foreground uppercase">
           {title}
           <Tooltip>
             <TooltipTrigger

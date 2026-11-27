@@ -8,7 +8,7 @@ export function UsageBar({ value, className }: { value: number; className?: stri
   const clamped = Math.min(100, Math.max(0, value))
   return (
     <div className={cn("w-24", className)}>
-      <div className="mb-0.5 text-[10px] text-foreground">{Math.round(value * 10) / 10}%</div>
+      <div className="mb-0.5 text-xs text-foreground">{Math.round(value * 10) / 10}%</div>
       <UsageTrack value={clamped} />
     </div>
   )

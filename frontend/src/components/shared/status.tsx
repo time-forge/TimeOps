@@ -38,7 +38,7 @@ export function ToneBadge({
   className?: string
 }) {
   return (
-    <Badge variant="outline" className={cn("font-mono text-[11px]", tone[t], className)}>
+    <Badge variant="outline" className={cn("font-mono text-xs", tone[t], className)}>
       {children}
     </Badge>
   )

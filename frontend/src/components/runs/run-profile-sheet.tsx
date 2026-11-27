@@ -301,7 +301,7 @@ function SheetBody({
         </div>
         <div>
           <SheetTitle className="text-sm font-semibold">Run a profile</SheetTitle>
-          <SheetDescription className="text-[11px]">
+          <SheetDescription className="text-xs">
             On <span className="font-mono">{server.name}</span> ({server.os ?? "unknown OS"},{" "}
             {server.arch ?? "?"})
           </SheetDescription>
@@ -362,7 +362,7 @@ function SheetBody({
                     {checked?.name ??
                       (source && source.kind !== "custom" ? source.name : "profile")}
                   </span>
-                  <Badge variant="secondary" className="text-[10px]">
+                  <Badge variant="secondary" className="text-xs">
                     {source?.kind === "profile"
                       ? "workspace"
                       : source?.kind === "template"
@@ -371,7 +371,7 @@ function SheetBody({
                   </Badge>
                   {dirty && <span className="text-warning">unsaved changes</span>}
                 </div>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Do not put secrets in YAML — use a sensitive input.
                 </span>
               </div>
@@ -388,7 +388,7 @@ function SheetBody({
                 />
               </div>
               {checked && !checked.valid && upToDate && (
-                <p className="font-mono text-[11px] whitespace-pre-wrap text-destructive">
+                <p className="font-mono text-xs whitespace-pre-wrap text-destructive">
                   {checked.error}
                 </p>
               )}
@@ -505,7 +505,7 @@ function ProfileList<
 }) {
   return (
     <div className="space-y-1">
-      <h4 className="px-1 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+      <h4 className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
         {title}
       </h4>
       {items.length === 0 && <p className="px-1 text-muted-foreground">{empty}</p>}
@@ -523,7 +523,7 @@ function ProfileList<
             )}
           >
             <span className="block truncate font-mono font-medium">{item.name}</span>
-            <span className="line-clamp-2 text-[11px] text-muted-foreground">
+            <span className="line-clamp-2 text-xs text-muted-foreground">
               {"parseError" in item && item.parseError
                 ? "Needs fixing: no longer valid in this version."
                 : ok
@@ -569,7 +569,7 @@ function InputField({
         {input.name}
         {input.required && <span className="text-destructive">*</span>}
         {input.sensitive && (
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-xs">
             sensitive
           </Badge>
         )}

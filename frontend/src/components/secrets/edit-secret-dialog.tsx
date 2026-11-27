@@ -157,7 +157,7 @@ function EditSecretBody({
             <li key={r.appId} className="flex items-start justify-between gap-3 p-3">
               <div className="min-w-0 space-y-0.5">
                 <div className="font-semibold">{r.appName ?? r.appId}</div>
-                {r.reason && <div className="text-muted-foreground">{r.reason}</div>}
+                {r.reason && <div className="text-subtle-foreground">{r.reason}</div>}
                 {r.status === "pending" && (
                   <div className="text-muted-foreground">
                     Starts when the current run on its cluster ends.

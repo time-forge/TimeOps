@@ -279,7 +279,7 @@ function Canvas({ app, nodes, search, selectedId, onOpen, onAction }: Props) {
           className="gap-1.5 font-semibold text-primary"
         >
           <Icon name="autoLayout" className="size-3.5" />
-          <span className="hidden font-mono text-[11px] sm:inline">Auto layout</span>
+          <span className="hidden font-mono text-xs sm:inline">Auto layout</span>
         </ToolbarButton>
         <div className="mx-1.5 h-4 w-px bg-border" />
         <ToolbarButton label="Zoom in" onClick={() => void zoomIn({ duration: 200 })}>
@@ -322,7 +322,7 @@ function ZoomPercent({ onFit }: { onFit: () => void }) {
     <ToolbarButton
       label="Fit to view"
       onClick={onFit}
-      className="px-2 font-mono text-[11px] font-bold text-primary"
+      className="px-2 font-mono text-xs font-bold text-primary"
     >
       {Math.round(zoom * 100)}%
     </ToolbarButton>

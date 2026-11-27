@@ -158,7 +158,7 @@ function LogsBody({ clusterId, pod }: { clusterId: string; pod: PodSummary }) {
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Filter lines…"
-            className="h-7 pl-8 text-xs"
+            className="pl-8 text-xs"
             aria-label="Filter lines"
           />
         </div>
@@ -219,7 +219,7 @@ function LogsBody({ clusterId, pod }: { clusterId: string; pod: PodSummary }) {
         ) : (
           <pre
             className={cn(
-              "font-mono text-[11px] leading-relaxed text-foreground",
+              "font-mono text-xs leading-relaxed text-foreground",
               wrap ? "break-all whitespace-pre-wrap" : "whitespace-pre"
             )}
           >

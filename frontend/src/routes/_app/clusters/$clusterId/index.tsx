@@ -135,11 +135,11 @@ function ClusterOverview() {
                 <span className="flex-1 truncate text-sm font-medium">
                   {node.serverName ?? node.serverId}
                 </span>
-                <span className="font-mono text-xs text-muted-foreground">{node.serverHost}</span>
+                <span className="font-mono text-xs text-subtle-foreground">{node.serverHost}</span>
                 <ToneBadge tone="info">{node.role}</ToneBadge>
               </Link>
             ))}
-            <p className="px-2 pt-2 text-[11px] text-muted-foreground">
+            <p className="px-2 pt-2 text-xs text-muted-foreground">
               {imported
                 ? "Imported from a kubeconfig: TimeOps connects to the API directly. Node details come with cluster resources."
                 : `TimeOps read the k3s kubeconfig over SSH once and calls the API directly at ${cluster.apiServer ?? "the node's port 6443"}.`}
@@ -170,7 +170,7 @@ function ClusterOverview() {
                 className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted/50"
               >
                 <span className="flex-1 truncate text-sm font-medium">{app.name}</span>
-                <span className="font-mono text-xs text-muted-foreground">{app.namespace}</span>
+                <span className="font-mono text-xs text-subtle-foreground">{app.namespace}</span>
                 <span className="font-mono text-xs text-muted-foreground">
                   {app.chart ?? "yaml"} {app.version}
                 </span>

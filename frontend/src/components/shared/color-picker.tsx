@@ -74,9 +74,7 @@ export function ColorPicker({
           </TabsList>
           <TabsContent value="presets" className="space-y-3 pt-2">
             <div>
-              <p className="mb-1.5 text-[11px] text-muted-foreground">
-                Theme (follows light / dark)
-              </p>
+              <p className="mb-1.5 text-xs text-muted-foreground">Theme (follows light / dark)</p>
               <div className="flex flex-wrap gap-1.5">
                 {TONES.map((tone) => (
                   <SwatchButton
@@ -90,7 +88,7 @@ export function ColorPicker({
               </div>
             </div>
             <div>
-              <p className="mb-1.5 text-[11px] text-muted-foreground">Fixed</p>
+              <p className="mb-1.5 text-xs text-muted-foreground">Fixed</p>
               <div className="flex flex-wrap gap-1.5">
                 {PRESET_HEX.map((color) => (
                   <SwatchButton
@@ -117,7 +115,7 @@ export function ColorPicker({
                 onChange={(next) => HEX.test(next) && onChange(next.toLowerCase())}
                 prefixed
                 aria-label="Hex colour"
-                className="h-8 w-full min-w-0 rounded-md border bg-transparent px-2 font-mono text-xs uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-control w-full min-w-0 rounded-md border bg-transparent px-2 font-mono text-xs uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
           </TabsContent>
