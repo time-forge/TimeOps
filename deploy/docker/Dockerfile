@@ -37,6 +37,9 @@ ARG TARGETARCH
 ARG HELM_VERSION=v4.3.1
 ARG HELM_SHA256_AMD64=0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b
 ARG HELM_SHA256_ARM64=8cf8f66ecbc252ac8f7f06cca68aba88508ddfde3a6a34feb1678ad1694b4f88
+# The desktop build (deploy/desktop/build-sidecar.sh) reads the version and checksums from these lines too.
+ARG HELM_SHA256_DARWIN_ARM64=6b4e61c8cd27d99e5a801e63ff25dd5c70b36875c2cd659d3e9ce6b76fc23198
+ARG HELM_SHA256_DARWIN_AMD64=34bec4eba761ba5c16d1965ee6b8f5b0abe5993974a802274e2a4f0418893d89
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl git sqlite3 \
     && case "$TARGETARCH" in arm64) sum="$HELM_SHA256_ARM64" ;; *) sum="$HELM_SHA256_AMD64" ;; esac \

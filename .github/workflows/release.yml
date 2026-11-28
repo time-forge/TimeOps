@@ -6,10 +6,17 @@
 #   manifest  after the tests passed: one multi-arch image tagged X.Y.Z, X.Y and latest (not for pre-releases)
 #   release   updates the published release: notes kept (generated when empty), the pull command added once,
 #             pre-release / latest set from the tag
+#   desktop   after the tests passed: the desktop app per target (macOS arm64 + x64, Linux x64), ad-hoc signed on
+#             macOS unless the APPLE_* secrets exist (then Developer ID + notarization)
+#   desktop-publish  attaches installers, updater bundles, SHA256SUMS, install.sh and latest.json (not for
+#             pre-releases: the updater never offers them) to the release
 # A tag in the wrong format or off main fails in `prepare` and publishes no image; failing tests tag no image. In both
 # cases the release stays as published: delete it (and its tag) or fix and re-run.
 # Pushing a tag alone publishes nothing.
-# Secrets: DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (a Docker Hub access token with Read & Write on the repository).
+# Secrets: DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (a Docker Hub access token with Read & Write on the repository);
+# desktop: TAURI_SIGNING_PRIVATE_KEY (+ TAURI_SIGNING_PRIVATE_KEY_PASSWORD) and the variable TIMEOPS_UPDATER_PUBKEY
+# (both from `pnpm -C desktop tauri signer generate`), required; APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD,
+# APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID optional (docs/releases.md "Desktop app").
 name: Release
 
 on:
@@ -253,3 +260,160 @@ jobs:
             printf '%s\n\n%s\n' "$body" "$(cat image.md)" > notes.md
           fi
           gh release edit "$TAG" --notes-file notes.md "${state[@]}"
+
+  desktop:
+    name: Desktop (${{ matrix.triple }})
+    needs: [prepare, backend-tests, frontend-checks]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - triple: aarch64-apple-darwin
+            os: macos-15
+            bundles: app,dmg
+            platform: darwin-aarch64
+          - triple: x86_64-apple-darwin
+            os: macos-15
+            bundles: app,dmg
+            platform: darwin-x86_64
+          - triple: x86_64-unknown-linux-gnu
+            os: ubuntu-22.04
+            bundles: appimage,deb
+            platform: linux-x86_64
+    # Signing secrets are passed to the one step that bundles (never job-wide): dependency installs and the Api
+    # publish run third-party code (npm, MSBuild) and must not see them. The public key is not a secret.
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TRIPLE: ${{ matrix.triple }}
+      TIMEOPS_UPDATER_PUBKEY: ${{ vars.TIMEOPS_UPDATER_PUBKEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Updater keys present
+        env:
+          HAS_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          if [[ "$HAS_PRIVATE_KEY" != "true" || -z "$TIMEOPS_UPDATER_PUBKEY" ]]; then
+            echo "::error::Set the secret TAURI_SIGNING_PRIVATE_KEY and the variable TIMEOPS_UPDATER_PUBKEY (docs/releases.md)"; exit 1
+          fi
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libsecret-1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: backend/global.json
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Rust target
+        run: rustup target add "$TRIPLE"
+      - name: Sidecar (Api + helm)
+        run: sh deploy/desktop/build-sidecar.sh "$TRIPLE" "$VERSION"
+      - name: Tauri CLI
+        # No install scripts: the CLI ships as prebuilt optional dependencies.
+        run: pnpm -C desktop install --frozen-lockfile --ignore-scripts
+      - name: Compile the shell (no signing secrets here, crate build scripts are third-party code)
+        working-directory: desktop/src-tauri
+        run: cargo build --release --target "$TRIPLE"
+      - name: Build
+        env:
+          BUNDLES: ${{ matrix.bundles }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && secrets.APPLE_SIGNING_IDENTITY || '' }}
+          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+        run: |
+          # Developer ID only when the certificate and identity exist; otherwise ad-hoc (tauri.conf.json "-"). Empty
+          # APPLE_* variables would make the bundler try to sign or notarize, so they are removed.
+          if [[ -n "$APPLE_CERTIFICATE" && -n "$APPLE_SIGNING_IDENTITY" ]]; then
+            echo "Developer ID signing on"
+          else
+            unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
+            echo "No APPLE_* secrets: ad-hoc signature (docs/user-guide/desktop/install.md)"
+          fi
+          config="$(jq -cn --arg v "$VERSION" '{version: $v, bundle: {createUpdaterArtifacts: true}}')"
+          pnpm -C desktop tauri build --target "$TRIPLE" --bundles "$BUNDLES" --config "$config"
+      - name: Collect
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          bundle="desktop/src-tauri/target/$TRIPLE/release/bundle"
+          out="$RUNNER_TEMP/desktop"
+          mkdir -p "$out"
+          case "$TRIPLE" in
+            *apple-darwin)
+              arch=$([[ "$TRIPLE" == aarch64-* ]] && echo aarch64 || echo x64)
+              cp "$bundle"/dmg/*.dmg "$out/"
+              # One updater bundle per architecture: the default name (TimeOps.app.tar.gz) would collide.
+              update="TimeOps_${VERSION}_${arch}.app.tar.gz"
+              cp "$bundle/macos/TimeOps.app.tar.gz" "$out/$update"
+              cp "$bundle/macos/TimeOps.app.tar.gz.sig" "$out/$update.sig"
+              ;;
+            *)
+              cp "$bundle"/appimage/*.AppImage "$bundle"/appimage/*.AppImage.sig "$bundle"/deb/*.deb "$out/"
+              update="$(basename "$bundle"/appimage/*.AppImage)"
+              ;;
+          esac
+          jq -n --arg p "$PLATFORM" --arg sig "$(cat "$out/$update.sig")" \
+            --arg url "https://github.com/$REPO/releases/download/$TAG/$update" \
+            '{($p): {signature: $sig, url: $url}}' > "$out/platform-$PLATFORM.json"
+          ls -la "$out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-${{ matrix.triple }}
+          path: ${{ runner.temp }}/desktop/*
+          retention-days: 1
+          if-no-files-found: error
+
+  desktop-publish:
+    name: Desktop assets
+    needs: [prepare, desktop, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          path: ${{ runner.temp }}/desktop
+          merge-multiple: true
+      - name: Upload to the release
+        working-directory: ${{ runner.temp }}/desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          INSTALL_SH: ${{ github.workspace }}/deploy/desktop/install.sh
+        run: |
+          cp "$INSTALL_SH" install.sh
+          sha256sum TimeOps_* > SHA256SUMS
+          notes="$(gh release view "$TAG" --json body -q .body)"
+          jq -s --arg v "$VERSION" --arg notes "$notes" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{version: $v, notes: $notes, pub_date: $date, platforms: add}' platform-*.json > latest.json
+          rm platform-*.json
+          assets=(TimeOps_* SHA256SUMS install.sh)
+          # The updater reads latest.json from the latest (non-pre-release) release only; never offer a pre-release.
+          [[ "$PRERELEASE" == "true" ]] || assets+=(latest.json)
+          gh release upload "$TAG" "${assets[@]}" --clobber
+

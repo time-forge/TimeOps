@@ -3,6 +3,13 @@
 How to use TimeOps from the web UI. These pages are for people who deploy and run things with TimeOps, not for
 developers of TimeOps (see `docs/` and `AGENTS.md` for that).
 
+## Desktop app
+
+- [Install](desktop/install.md): macOS and Linux, the install script or by hand, first start, git, when it does not start
+- [Update](desktop/update.md): in-app updates, the copy taken before an update changes the database
+- [The master key](desktop/master-key.md): where it lives, keep a copy, restore it
+- [Back up](desktop/backup.md): `VACUUM INTO` while it runs, restore
+
 ## Applications
 
 An **application** is something TimeOps installs into one namespace of a cluster: a Helm chart or plain Kubernetes

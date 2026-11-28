@@ -785,8 +785,13 @@ Packages are added only when the code that needs them is written. Versions are p
 5. **React**: generated types, servers/clusters pages, Apply, realtime run log.
 6. **Profiles**: `base`, `k3s-server`; E2E on a VM.
 
-**Phase 2 – desktop app**: package Api + React (local mode, SQLite), installers, signing, auto-update.
-**Windows support** for the whole app is part of this phase: today the backend assumes Linux / macOS
+**Phase 2 – desktop app** (in progress; design `docs/superpowers/specs/2026-11-27-desktop-app-design.md`): Tauri v2
+shell with the Api as sidecar (local mode, SQLite), macOS (arm64 + x64) and Linux x64: `.dmg`, AppImage, `.deb`,
+`install.sh`, signed auto-update, master key in the OS credential store. Next in this phase: Developer ID signing and
+notarization (needs an Apple Developer account; the workflow passes the `APPLE_*` secrets, but the Api's Mach-O files in
+`Contents/Resources/api` still need signing with hardened runtime + JIT entitlements, see `docs/releases.md`), Linux
+arm64.
+**Windows support** for the whole app comes after macOS + Linux: today the backend assumes Linux / macOS
 (`TimeOps.Sources` refuses Windows: symlinks, Windows-invalid file names, long paths, file modes, read-only pack files on
 delete, bundled MinGit, a Windows CI leg; `HelmTemplateRenderer` uses `UnixCreateMode`; check SSH / provisioning too).
 

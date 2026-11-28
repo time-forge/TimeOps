@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "No IPC anywhere: the shell drives its local loading page with window.eval, and the TimeOps web UI (http://127.0.0.1:<port>, served by the sidecar) never gets IPC. Never add a \"remote\" entry.",
+  "windows": [
+    "main"
+  ],
+  "permissions": []
+}
