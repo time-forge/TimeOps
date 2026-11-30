@@ -160,7 +160,7 @@ pg_dump -Fc --no-owner -h <host> -U <user> -d timeops -f timeops-$(date -u +%Y%m
 reads. List what is in a dump without restoring it: `pg_restore -l timeops-….dump`.
 
 If the database runs on Kubernetes with **CloudNativePG**, prefer its own backups (`ScheduledBackup` to S3, with
-point-in-time recovery): [PostgreSQL walkthrough](walkthroughs/postgres-cnpg.md).
+point-in-time recovery): [PostgreSQL backups to ObjectStore](walkthroughs/postgres-cnpg-backup.md).
 
 ## Encrypt the backup
 

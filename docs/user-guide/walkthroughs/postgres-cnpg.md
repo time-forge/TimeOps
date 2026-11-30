@@ -79,6 +79,12 @@ metadata:
   name: postgres
 spec:
   instances: 1                  # 3 = primary + 2 replicas, only useful with 3 nodes
+  resources:                    # per instance; see "Good to know"
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      memory: 1Gi               # = request: evicted last when the node runs out of memory
   storage:
     size: 10Gi                  # per instance; k3s uses the local-path storage class
   bootstrap:
@@ -195,12 +201,20 @@ deleted with it (the data is gone); the namespace stays. Then create it again.
 - **Password changes.** CNPG uses the password when the database is first created (`initdb`). Changing
   `POSTGRES_PASSWORD` later updates the Secret; to be sure the database follows, also run
   `ALTER USER app PASSWORD '…';` in the pod shell.
+- **Memory.** Memory request = limit keeps the pod from being evicted first when the node runs out of memory, and
+  caps a heavy query so it cannot starve other applications on the node. No CPU limit, so PostgreSQL is never
+  throttled. 1Gi is ample for the defaults (`shared_buffers` 128MB, `work_mem` 4MB): PostgreSQL uses about
+  100–200MB idle and well under 1Gi when busy. PostgreSQL is OOM-killed when its settings allow more than the limit,
+  not because the data grows: when you raise `shared_buffers` (about 25% of the limit), `work_mem` or
+  `max_connections`, raise the limit too. Watch the pod's memory for a while and keep the limit at about twice the
+  peak; 2Gi suits larger data or heavy queries. The node needs that much free memory, or the pod stays `Pending`.
 - **More instances.** Set `instances: 3` and apply when the cluster has three nodes; the operator adds replicas and
   handles failover. On one node it only costs resources.
 - **One shared cluster** (`postgres`) keeps things simple: every application connects to `postgres-rw.postgres.svc`.
   Give each application its own database and user when they multiply (CloudNativePG `Database` objects and
   `spec.managed.roles`), and a `Cluster` of its own to the ones that need separate backups or upgrades.
 - **Uninstalling `postgres` deletes the database.** The volumes belong to the `Cluster`, which goes away with the
-  application. Back up first (CNPG `Backup` / `ScheduledBackup` to S3, or `pg_dump` from the pod shell).
+  application. Back up first ([PostgreSQL backups to ObjectStore](postgres-cnpg-backup.md), or `pg_dump` from the pod
+  shell).
 - **A web UI** (Adminer, pgAdmin) is not part of CNPG; deploy one as its own application when needed and keep it off
   the internet.

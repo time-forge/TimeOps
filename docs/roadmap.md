@@ -75,7 +75,8 @@ shown as **Soon**. The **workspace is the project**: no project level above it. 
   - **Velero** (file-system backup with kopia, or volume snapshots) for PVCs;
   - the database operator's own backups (**CloudNativePG** `Backup` / `ScheduledBackup` to S3);
   - the storage layer (Longhorn backups, cloud volume snapshots).
-- Later: user-guide walkthroughs for Velero and CNPG backups, and Velero in the **Catalog** (one-click install).
+- CNPG backups: walkthrough `docs/user-guide/walkthroughs/postgres-cnpg-backup.md` (Barman Cloud Plugin to ObjectStore;
+  backup, test restore and point-in-time restore in place verified on k3s 2026-11-30). Later: a Velero walkthrough, and Velero in the **Catalog** (one-click install).
 - A first in-house version (restic Jobs, S3 destinations, schedules, restore points; spec
   `docs/superpowers/specs/2026-11-15-backups-design.md`) is kept on the unmerged branch `feat/backups-part1` for reference.
 

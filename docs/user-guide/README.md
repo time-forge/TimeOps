@@ -43,6 +43,7 @@ YAML, with your values.
 ## Walkthroughs
 
 - [PostgreSQL with CloudNativePG](walkthroughs/postgres-cnpg.md): operator from its Helm repository → database as Plain YAML → connect (TimeOps shell, port forward, DBeaver notes)
+- [PostgreSQL backups to ObjectStore](walkthroughs/postgres-cnpg-backup.md): cert-manager → Barman Cloud Plugin → bucket with a key limited to it → a `postgres-backup` application (`ObjectStore`, nightly `ScheduledBackup`) + one `plugins` block in the `Cluster` → test restore next to the database → point-in-time restore in place
 - [MongoDB with the Percona Operator](walkthroughs/mongodb-psmdb.md): operator from its Helm repository (all namespaces) → database as Plain YAML with an application user → connect (TimeOps shell, port forward) → production checklist
 - [n8n from a private GitHub repository](walkthroughs/n8n-from-git.md): GitHub token → connect → test → prepare the chart (deploy from Git: next release)
 - [Cloudflare Tunnel](walkthroughs/cloudflare-tunnel.md): which chart → token as a secret → cloudflared from the chart or as Plain YAML (node placement) → wildcard hostnames through Traefik → move from a hand-applied cloudflared
