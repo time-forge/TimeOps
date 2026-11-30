@@ -77,6 +77,42 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
     }
 
     [Fact]
+    public async Task ListPods_StartedNativeSidecar_IsRunningNotInit()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        // CNPG with the Barman Cloud plugin: a finished init container, then the plugin as a native sidecar.
+        api.Kube.Put($"/api/v1/namespaces/{ns}/pods/postgres-1", """
+            apiVersion: v1
+            kind: Pod
+            metadata: { name: postgres-1 }
+            spec:
+              initContainers: [{ name: bootstrap-controller }, { name: plugin-barman-cloud, restartPolicy: Always }]
+              containers: [{ name: postgres }]
+            status:
+              phase: Running
+              initContainerStatuses:
+                - { name: bootstrap-controller, ready: true, restartCount: 0, state: { terminated: { reason: Completed, exitCode: 0 } } }
+                - { name: plugin-barman-cloud, ready: true, started: true, restartCount: 0, state: { running: {} } }
+              containerStatuses: [{ name: postgres, ready: true, restartCount: 0, state: { running: {} } }]
+            """);
+        api.Kube.Put($"/api/v1/namespaces/{ns}/pods/plain-1", """
+            apiVersion: v1
+            kind: Pod
+            metadata: { name: plain-1 }
+            spec: { initContainers: [{ name: wait }], containers: [{ name: app }] }
+            status:
+              phase: Pending
+              initContainerStatuses: [{ name: wait, ready: false, started: true, restartCount: 0, state: { running: {} } }]
+            """);
+
+        var list = await ApiAssert.Success<ResourceListResponse<PodSummary>>(await ws.Client.GetAsync(Url(ws, clusterId, $"pods?namespace={ns}"), Ct));
+
+        Assert.Equal("Running", Assert.Single(list.Items, p => p.Meta.Name == "postgres-1").Status);
+        Assert.Equal("Init:0/1", Assert.Single(list.Items, p => p.Meta.Name == "plain-1").Status);
+    }
+
+    [Fact]
     public async Task ListPods_CompletedJobPod_ContainerTerminatedWithExitCode()
     {
         var (ws, clusterId) = await ClusterAsync();

@@ -147,11 +147,17 @@ public static class ResourceSummaries
         if (Str(pod, F.Metadata, F.DeletionTimestamp) is not null) return F.Terminating;
         var reason = Str(pod, F.Status, F.Reason) ?? Str(pod, F.Status, F.Phase) ?? F.Unknown;
 
+        // Native sidecars (init containers with restartPolicy Always, e.g. CNPG plugins) keep running: once started
+        // they count as done, like kubectl.
+        var sidecars = (Node(pod, F.Spec, F.InitContainers) as JsonArray ?? [])
+            .Where(c => Str(c, F.RestartPolicy) == F.Always).Select(c => Str(c, F.Name)).OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
         var inits = Node(pod, F.Status, F.InitContainerStatuses) as JsonArray ?? [];
         for (var i = 0; i < inits.Count; i++)
         {
             var init = inits[i];
             if (Int(init, F.State, F.Terminated, F.ExitCode) == 0) continue;
+            if (Str(init, F.Name) is { } name && sidecars.Contains(name) && Bool(init, F.Started)) continue;
             var initReason = Str(init, F.State, F.Terminated, F.Reason) ?? Str(init, F.State, F.Waiting, F.Reason);
             return initReason is not null && initReason != F.PodInitializing
                 ? F.InitPrefix + initReason
@@ -336,6 +342,10 @@ public static class ResourceSummaries
         public const string RoleLabelPrefix = "node-role.kubernetes.io/";
         public const string ContainerStatuses = "containerStatuses";
         public const string InitContainerStatuses = "initContainerStatuses";
+        public const string InitContainers = "initContainers";
+        public const string RestartPolicy = "restartPolicy";
+        public const string Always = "Always";
+        public const string Started = "started";
         public const string RestartCount = "restartCount";
         public const string PodIp = "podIP";
         public const string NodeName = "nodeName";
