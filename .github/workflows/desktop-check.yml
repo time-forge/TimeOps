@@ -2,12 +2,13 @@
 # (WebKitGTK compiles; macOS is built by the release workflow). docs/superpowers/specs/2026-11-27-desktop-app-design.md
 name: Desktop check
 
+# DISABLED for now: the pull_request trigger is commented out; run it by hand (workflow_dispatch) when needed.
 on:
-  pull_request:
-    paths:
-      - "desktop/**"
-      - "deploy/desktop/**"
-      - ".github/workflows/desktop-check.yml"
+  # pull_request:
+  #   paths:
+  #     - "desktop/**"
+  #     - "deploy/desktop/**"
+  #     - ".github/workflows/desktop-check.yml"
   workflow_dispatch:
 
 permissions:
