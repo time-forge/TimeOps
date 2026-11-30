@@ -180,6 +180,28 @@ public sealed class ResourceTreeTests
     }
 
     [Fact]
+    public async Task Build_CustomKind_WorkloadChains_ReachThePods()
+    {
+        // Percona-like: the custom object owns a StatefulSet (and a Deployment), which own the pods.
+        var api = new StubKubernetesApi().WithDiscovery();
+        api.Objects[$"/apis/example.com/v1/namespaces/{Ns}/widgets/mongo"] = Obj("mongo", "w1");
+        api.Objects[$"/apis/apps/v1/namespaces/{Ns}/statefulsets/mongo-rs0"] = Obj("mongo-rs0", "ss1", "w1");
+        api.Objects[$"/api/v1/namespaces/{Ns}/pods/mongo-rs0-0"] = Obj("mongo-rs0-0", "sp1", "ss1");
+        api.Objects[$"/apis/apps/v1/namespaces/{Ns}/deployments/mongo-mongos"] = Obj("mongo-mongos", "d1", "w1");
+        api.Objects[$"/apis/apps/v1/namespaces/{Ns}/replicasets/mongo-mongos-7f"] = Obj("mongo-mongos-7f", "rs1", "d1");
+        api.Objects[$"/api/v1/namespaces/{Ns}/pods/mongo-mongos-7f-a"] = Obj("mongo-mongos-7f-a", "dp1", "rs1");
+
+        var tree = await BuildAsync(api, [new("example.com/v1", "Widget", Ns, "mongo")]);
+
+        TreeNode N(string name, string kind) => Assert.Single(tree.Nodes, n => n.Name == name && n.Kind == kind);
+        Assert.Equal(["w1"], N("mongo-rs0", "StatefulSet").ParentUids);
+        Assert.Equal(["ss1"], N("mongo-rs0-0", "Pod").ParentUids);
+        Assert.Equal(["w1"], N("mongo-mongos", "Deployment").ParentUids);
+        Assert.Equal(["d1"], N("mongo-mongos-7f", "ReplicaSet").ParentUids);
+        Assert.Equal(["rs1"], N("mongo-mongos-7f-a", "Pod").ParentUids);
+    }
+
+    [Fact]
     public async Task Build_CustomKind_OwnedSecretData_NeverInTheTree()
     {
         var tree = await BuildAsync(OperatorApi(), OperatorInventory);

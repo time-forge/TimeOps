@@ -70,6 +70,10 @@ public static class ResourceTreeBuilder
     // before their EndpointSlices). AnyCustomKind rows serve operators: their objects own what the operator creates.
     private static readonly ChildKind[] Children =
     [
+        // Operators that run their pods through workloads (Percona: PerconaServerMongoDB → StatefulSet → Pod). Listed
+        // first: the rows below look for children of what these find.
+        new(ResourceKinds.StatefulSet, [AnyCustomKind]),
+        new(ResourceKinds.Deployment, [AnyCustomKind]),
         new(ResourceKinds.ReplicaSet, [ResourceKinds.Deployment.Kind]),
         new(ResourceKinds.Job, [CronJob, AnyCustomKind]),
         new(ResourceKinds.Pod,

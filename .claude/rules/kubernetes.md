@@ -131,8 +131,9 @@ Spec: `docs/superpowers/specs/2026-11-12-application-resource-tree-design.md`.
   namespace of the managed objects (only the child kinds whose owner kinds are present, capped by `ChildListCap`) and
   matched by `ownerReferences` uid. Read only, nothing cached or stored; nodes carry `ResourceSanitizer` output.
   The rules are one table (`Children`): a row "child kind ← owner kinds"; the owner `*` means any **custom kind**
-  (`IsCustomKind`: group not core, apps, batch, policy, autoscaling or `*.k8s.io`), whose Pods, Services, PVCs, Secrets,
-  ConfigMaps and Jobs are listed only in namespaces holding one. Add a row, never a kind-specific branch.
+  (`IsCustomKind`: group not core, apps, batch, policy, autoscaling or `*.k8s.io`), whose StatefulSets, Deployments, Pods, Services,
+  PVCs, Secrets, ConfigMaps and Jobs are listed only in namespaces holding one (rows run in order: a workload row comes
+  before the rows of its children). Add a row, never a kind-specific branch.
 - `Tree/TreeHealthChecks` is the tree's health; it reuses `HealthChecks` but never changes it (that is what an apply
   waits for). Application health = worst **managed** node; children (pods) show their own health only.
   Operator kinds get their rule in the `CustomKinds` table by (group, kind) (today: CloudNativePG `Cluster`, ready
