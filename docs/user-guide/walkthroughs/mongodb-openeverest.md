@@ -1,0 +1,284 @@
+# Walkthrough: MongoDB with a web UI (OpenEverest)
+
+Install **OpenEverest** (formerly Percona Everest) with TimeOps, then create MongoDB databases, schedule backups, turn
+on point-in-time recovery and restore from its web UI.
+
+> **Status.** Chart `openeverest` `1.17.1` (OpenEverest 1.17.1, Percona Operator for MongoDB 1.23.1). **Step 1 tested**
+> on k3s v1.37 (2026-12-02): one apply, about 2.5 minutes, the MongoDB operator `Succeeded`, the webhook certificate
+> kept. Steps 2–6 (UI, backup storage, databases, backups) are not tested yet: when you do, update this note and fix
+> what differs.
+
+> **Example values.** OpenEverest in namespace `everest-system`, databases in namespace `everest`, backups to a
+> ObjectStore bucket in the same cluster ([ObjectStore](objectstore.md)).
+
+## What gets installed
+
+| Namespace | What |
+|---|---|
+| `everest-system` | The OpenEverest server (UI and API) and its operator |
+| `everest-olm` | OLM, which installs and upgrades the database operators |
+| `everest-monitoring` | VictoriaMetrics operator and kube-state-metrics (metrics shown in the UI) |
+| `everest` | The Percona Operator for MongoDB, and the databases you create |
+
+The databases are created and changed in the OpenEverest UI, not as TimeOps applications: do not edit them from
+TimeOps, or each side overwrites the other.
+
+## Before you start
+
+- **cert-manager** in the cluster ([cert-manager](cert-manager.md)). The values
+  below let it issue the certificate of OLM's package server; without it, every apply from TimeOps would generate a new
+  certificate that no longer matches the key kept in the cluster.
+- **No other Percona MongoDB operator watching all namespaces.** OpenEverest installs its own in `everest`; a second one
+  watching every namespace would manage the same databases. An operator installed with `watchAllNamespaces: true`
+  must be narrowed to its own namespace first (its values: `watchAllNamespaces: false`, `watchNamespace: <namespace>`).
+
+## 1. Install OpenEverest
+
+### A certificate for the operator's webhook
+
+The OpenEverest operator checks every database change through a webhook. Left alone, the chart makes a new
+certificate for it on every apply from TimeOps, while the cluster keeps the first one: from the second apply on,
+creating or changing a database fails with `x509: certificate signed by unknown authority`. Make one certificate,
+valid 10 years, and give it to the chart. On any machine with `openssl`:
+
+```bash
+S=everest-operator-webhook-service; N=everest-system
+openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -keyout webhook.key -out webhook.crt \
+  -subj "/CN=$S.$N.svc" -addext "subjectAltName=DNS:$S,DNS:$S.$N,DNS:$S.$N.svc"
+echo; echo "== Values: tls.crt and ca.crt (the same line) =="; base64 < webhook.crt | tr -d '\n'; echo
+echo; echo "== Workspace secret OPENEVEREST_WEBHOOK_TLS_KEY =="; base64 < webhook.key | tr -d '\n'; echo
+```
+
+The rows of `.` and `+` are `openssl` making the key. Each `==` heading names where its line goes.
+
+- **Workspace secrets**: add `OPENEVEREST_WEBHOOK_TLS_KEY` with the key's line.
+- Then delete `webhook.crt` / `webhook.key` from the machine. Nothing else depends on this certificate (no data is
+  encrypted with it, nothing outside the cluster trusts it): the values and the workspace secret are all you need, on
+  this cluster or another one. When lost, make a new one and apply.
+
+### The application
+
+**Applications → New application**:
+
+| Field | Value |
+|---|---|
+| Cluster | your cluster |
+| Name | `openeverest` |
+| Namespace | `everest-system` |
+| Source | **Helm repository** |
+| Repository URL | `https://openeverest.github.io/helm-charts/` |
+| Chart | `openeverest` |
+| Version | `1.17.1` (pin it) |
+| Advanced → Health timeout | `1800` (see below) |
+
+Values:
+
+```yaml
+upgrade:
+  preflightChecks: false       # see below
+olm:
+  packageserver:
+    tls:
+      type: cert-manager       # cert-manager issues the package server's certificate (see "Before you start")
+dbNamespace:                   # one operator per database engine; MongoDB's (psmdb) is always installed
+  pxc: false                   # MySQL (Percona XtraDB Cluster): remove the line to offer MySQL databases too
+  postgresql: false            # PostgreSQL (Percona's operator): remove the line to offer PostgreSQL databases too
+operator:
+  webhook:
+    certs:                     # the certificate made above; the same line twice (it is its own CA)
+      tls.crt: <certificate line>
+      ca.crt: <certificate line>
+      tls.key: ${{ secrets.OPENEVEREST_WEBHOOK_TLS_KEY }}
+```
+
+Check before **Create application** that `dbNamespace` holds both `pxc: false` and `postgresql: false` when you only
+want MongoDB: an operator's subscription, once created, is kept (`helm.sh/resource-policy: keep`) even when you add
+the line later.
+
+**Health timeout `1800`**: the apply waits for the chart's job `everest-operators-installer`, which waits up to 600
+seconds for each of three steps per operator (OLM creates the install plan, the plan completes, the operator is
+`Succeeded`). 1800 seconds lets the job reach its own limit before TimeOps stops waiting; usually it is done in a few
+minutes, and later applies skip operators already installed. A run that times out does not stop the job: it continues
+in the cluster.
+
+`upgrade.preflightChecks: false` turns off the chart's `pre-upgrade` check job, which runs on every later apply (an
+upgrade for TimeOps) and looks for an earlier OpenEverest under a name this version no longer uses. TimeOps versions
+before the install / upgrade distinction ran it on the first apply too, where it failed with
+`deployments.apps "percona-everest" not found`. Read the release notes before changing the chart version instead.
+
+**Create application** → **Plan** → **Apply**. The plan creates about 120 objects in the namespaces above plus the
+CRDs, then runs the chart's post-install jobs: one of them approves the operator installs that OLM prepares. Allow
+several minutes: OLM downloads its catalog, then installs the MongoDB operator in `everest`.
+
+Ready when, in the cluster's pods:
+
+| Namespace | Pod | |
+|---|---|---|
+| `everest-system` | `everest-server-…`, `everest-operator-…` | `Running` |
+| `everest-olm` | `olm-operator-…`, `catalog-operator-…`, `packageserver-…` | `Running` |
+| `everest` | `percona-server-mongodb-operator-…` | `Running` |
+
+```bash
+kubectl -n everest get csv        # the MongoDB operator's ClusterServiceVersion: PHASE Succeeded
+```
+
+## 2. Sign in
+
+The UI is the Service `everest` in `everest-system`, port 8080. To try it, forward it:
+
+```bash
+kubectl -n everest-system port-forward svc/everest 8080:8080
+```
+
+Open `http://127.0.0.1:8080`, user **`admin`**. The first password was generated at install:
+
+```bash
+kubectl -n everest-system get secret everest-accounts -o jsonpath='{.data.users\.yaml}' | base64 -d
+```
+
+The `passwordHash` under `admin` is the password itself (stored in plain text until you change it). Change it after
+the first sign-in, and keep the new one in your password manager.
+
+For daily use, publish the UI behind TLS: Cloudflare Tunnel to `http://everest.everest-system.svc.cluster.local:8080`
+([Cloudflare Tunnel](cloudflare-tunnel.md)), or the chart's ingress values. Anyone who signs in can create and delete
+databases: never expose it without TLS, and only to the people who run databases.
+
+## 3. Backup storage on ObjectStore
+
+1. In ObjectStore: a bucket (`everest-backups`) and an access key limited to it, with a bucket policy allowing
+   `s3:ListBucket` on the bucket and `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:AbortMultipartUpload` on
+   its objects (as in [MongoDB backups to ObjectStore, step 1](mongodb-psmdb-backup.md#1-bucket-and-key), with your
+   bucket name).
+2. OpenEverest → **Settings → Backup storages → Add backup storage**:
+
+   | Field | Value |
+   |---|---|
+   | Name | `objectstore` |
+   | Namespace | `everest` |
+   | Type | S3 compatible |
+   | Bucket name | `everest-backups` |
+   | Region | `us-east-1` |
+   | Endpoint | `http://objectstore-s3.objectstore.svc.cluster.local:9000` (ObjectStore inside the cluster) |
+   | Access key / Secret key | the key of point 1 |
+   | Verify TLS certificate | off (plain HTTP inside the cluster) |
+   | Force path-style URL access | **on** (a bucket subdomain of a Service does not resolve) |
+
+## 4. Create a database
+
+**Databases → Create database → MongoDB**:
+
+| Step | Value |
+|---|---|
+| Basic information | Namespace `everest`, a name (`mongo-ui`), the newest version, the default storage class |
+| Resources | 1 node to start (3, on 3 nodes, for production), a size preset |
+| Scheduled backups | Storage `objectstore`, a daily schedule, keep 7; **PITR on** |
+| Advanced | Exposure: internal (ClusterIP) |
+
+Create, and wait for **Up**.
+
+## 5. Connect
+
+The database page shows the **connection details**: host (`mongo-ui-rs0.everest.svc.cluster.local:27017` style),
+user and password of the database's administrative user. Use them to create a user per application rather than
+giving applications the administrator; in a shell on the database pod:
+
+```bash
+mongosh "mongodb://<admin user>@127.0.0.1:27017/admin"
+```
+
+```js
+db.getSiblingDB("yourdb").createUser({ user: "yourapp", pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "yourdb" }] })
+```
+
+The application's connection string, kept as a TimeOps workspace secret for that application:
+
+```
+mongodb://yourapp:<password>@mongo-ui-rs0.everest.svc.cluster.local:27017/yourdb?replicaSet=rs0&authSource=yourdb
+```
+
+OpenEverest does not manage these users: the password lives where you keep it. Do not change the passwords of the
+users OpenEverest set up itself (administrator, operator, monitor, backup).
+
+## 6. Backups and restores
+
+- **Backup now**: the database → **Backups → Create backup**. Its status reaches **Succeeded**; the bucket gets a
+  folder per backup.
+- **PITR**: on the database page, the latest restorable time moves forward every 10 minutes (the oplog upload).
+- **Restore**: the database → **Actions → Restore from a backup** → from a backup, or from a point in time. This
+  replaces the database's data. After a point-in-time restore, take a new full backup: PITR continues from it.
+- **A new database from a backup**: **Create database from a backup** builds a second database, for a test restore.
+
+Test one restore before you rely on it.
+
+## Good to know
+
+- **Passwords.** OpenEverest generates the databases' passwords and keeps them in the cluster. Copy one into a TimeOps
+  workspace secret when an application needs it, and into your password manager.
+- **Uninstalling.** Delete the databases in the UI first: uninstalling `openeverest` from TimeOps does not run the
+  chart's pre-delete cleanup hooks. TimeOps never deletes namespaces or CRDs; delete the `everest*` namespaces by
+  hand once nothing in them is needed. Backups stay in the bucket.
+- **Database engines.** Choose them before the first apply. OpenEverest installs every engine by default and does
+  not support removing one later ([Manage namespaces](https://openeverest.io/docs/current/administer/manage_namespaces/));
+  adding one later is supported. Further database namespaces (per environment, for example) come from the chart
+  `everest-db-namespace`, installed in each namespace
+  ([Multiple namespaces](https://openeverest.io/docs/current/use/multi-namespaces/)).
+- **Upgrading.** Read the OpenEverest release notes first; the chart refuses an upgrade until its CRDs are upgraded
+  (its own check), and OLM upgrades the database operators.
+
+## Remove OpenEverest completely
+
+To start again from step 1, or to remove it for good. This deletes every database in `everest`: back up first.
+
+1. Delete the databases in the UI.
+2. TimeOps: the application `openeverest` → **Uninstall**, then delete the application.
+3. What TimeOps leaves (namespaces, CRDs, objects OLM created):
+
+   ```bash
+   kubectl delete apiservice v1.packages.operators.coreos.com --ignore-not-found
+   kubectl delete mutatingwebhookconfiguration everest-operator-mutating-webhook-configuration --ignore-not-found
+   kubectl delete validatingwebhookconfiguration everest-operator-validating-webhook-configuration --ignore-not-found
+   kubectl delete namespace everest everest-system everest-olm everest-monitoring
+   kubectl get crd -o name | grep -E 'everest\.percona\.com|operators\.coreos\.com|victoriametrics\.com'
+   ```
+
+   Delete the listed CRDs (`kubectl delete <name> …`). Also delete the CRDs OLM installed for the database operators
+   (`kubectl get crd -o name | grep percona.com`: `psmdb.percona.com`, `pgv2.percona.com`, `pxc.percona.com`), **unless
+   another Percona operator in the cluster uses them** (for example [MongoDB (Percona)](mongodb-psmdb.md)).
+4. Check that nothing is left: `kubectl get clusterrole,clusterrolebinding -o name | grep -iE 'everest|olm'`, and
+   delete what is listed.
+
+A namespace that stays `Terminating` waits on an object with a finalizer whose operator is gone:
+`kubectl get all,perconaservermongodbs -n everest` names it.
+
+## OpenEverest's own documentation
+
+This page installs OpenEverest as a TimeOps application; the project documents `helm install` from a terminal. For
+the UI's features (databases, backups, users and roles, single sign-on) its documentation is the reference:
+
+| Topic | Page |
+|---|---|
+| Install with Helm, values | https://openeverest.io/docs/current/install/install_everest_helm_charts/ |
+| Supported operators and Kubernetes versions | https://openeverest.io/docs/current/install/supported_operators_k8s/ |
+| Create a database | https://openeverest.io/docs/current/use/db_provision/ |
+| Backup storage, backups, PITR | https://openeverest.io/docs/current/backups_and_restore/AboutBackups/ |
+| Restore | https://openeverest.io/docs/current/backups_and_restore/RestoreBackup/ |
+| Known limitations | https://openeverest.io/docs/current/reference/known_limitations/ |
+| Uninstall | https://openeverest.io/docs/current/uninstall/uninstall_everest_helm/ |
+
+## When something fails
+
+| Symptom | Likely cause |
+|---|---|
+| Plan fails: `the cluster does not serve cert-manager.io/v1 Certificate` | cert-manager is not installed ([cert-manager](cert-manager.md)) |
+| The apply fails on `everest-helm-pre-upgrade-hook`: `deployments.apps "percona-everest" not found` | `upgrade.preflightChecks: false` is missing from the values (step 1). Add it, delete the failed job (`kubectl -n everest-system delete job <name>`), apply again |
+| The UI says "no database engines available"; `kubectl -n everest get databaseengines` shows `not installed`, `kubectl -n everest get subscription` shows nothing, and pods `everest-helm-pre-delete-…` are `Completed` in `everest` | Installed with a TimeOps version that applied `pre-delete` hooks as ordinary objects: the chart's cleanup jobs ran and removed the operator subscriptions. Apply again with a current TimeOps: the subscriptions are created again, the post-upgrade job approves them and the cleanup jobs are pruned |
+| Creating or changing a database fails: `x509: certificate signed by unknown authority` (webhook `everest-operator-webhook-service`); Plan shows `update … clientConfig.caBundle` on every apply | `operator.webhook.certs` is missing from the values (step 1). Add it, delete the old certificate once (`kubectl -n everest-system delete secret webhook-server-cert`: it is kept from the cluster otherwise), apply, then `kubectl -n everest-system rollout restart deployment everest-operator` |
+| `percona-postgresql-operator` (or `percona-xtradb-cluster-operator`) is installed although you set it to `false` | The line was added after the first apply; the subscription is kept. Remove it by hand: `kubectl -n everest delete subscription <name>` and its CSV (`kubectl -n everest get csv`) |
+| `Job everest/everest-operators-installer: running after 300s` | The health timeout is too short for the first operator install. The job keeps running: follow it with `kubectl -n everest logs job/everest-operators-installer -f`. Once it is `Completed` the operator is installed; set the health timeout to `1800` (step 1) for later applies |
+| The installer job never starts a pod; `kubectl -n everest describe job everest-operators-installer`: `serviceaccount "everest-operators-installer" not found`; the install plan stays `APPROVED false` | A TimeOps version that deleted the job's ServiceAccount (a `hook-succeeded` hook) before the job ran. Apply again with a current TimeOps: the hooks are created again and deleted only after the job succeeded |
+| `PodSchedulingPolicy everest-default-mysql: still present after …s` | A TimeOps version that deleted the chart's default scheduling policies (post-install hooks kept with `helm.sh/resource-policy: keep`; a finalizer blocks their deletion) before applying them again. Release the stuck one (`kubectl patch podschedulingpolicy <name> --type merge -p '{"metadata":{"finalizers":null}}'`) and apply again with a current TimeOps |
+| The apply waits on a post-install job, then fails | OLM could not install the operator: `kubectl -n everest get subscription,installplan,csv` and the `catalog-operator` log in `everest-olm` |
+| `packages.operators.coreos.com` errors, `packageserver` not ready | Its certificate: check the `Certificate` in `everest-olm` is ready (cert-manager) |
+| A database stays initializing, two operators log about it | Another Percona operator watches all namespaces: narrow it ("Before you start") |
+| Backup fails with `AccessDenied` | The bucket policy does not allow the key (step 3) |
+| Backup fails with host errors | Endpoint or path-style setting (step 3) |
