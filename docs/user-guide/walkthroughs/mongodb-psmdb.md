@@ -251,6 +251,104 @@ Attach the secret group holding `MONGO_APP_PASSWORD` to the application. One Tim
 database's user Secret (step 3) and the application's connection string. Never write the password into the
 connection string of a committed file.
 
+## 7. Another application: its own database and user
+
+Give each application its own database and a user that can only reach it, in the same `mongo`. Example: the
+application `yourapp`, database `yourdb`, user `yourapp`.
+
+1. **Secrets → New secret**: `YOURAPP_MONGO_PASSWORD`, letters and digits only (it goes into a URI), in a group the
+   `mongo` application uses.
+2. Open the application **`mongo`** → **Manifests**. Add the user's Secret (a new document, e.g. after
+   `mongo-app-user`):
+
+   ```yaml
+   ---
+   apiVersion: v1
+   kind: Secret
+   metadata:
+     name: mongo-yourapp-user
+   type: Opaque
+   stringData:
+     password: ${{ secrets.YOURAPP_MONGO_PASSWORD }}
+   ```
+
+   and the user in the `users:` list of the `PerconaServerMongoDB`, right after `app`, its `- name:` in the same
+   column as `- name: app`. The list then reads:
+
+   ```yaml
+     users:
+       - name: app                               # already there
+         db: app
+         passwordSecretRef:
+           name: mongo-app-user
+           key: password
+         roles:
+           - name: readWrite
+             db: app
+       - name: yourapp                           # new
+         db: yourdb                              # authentication database: the connection string's authSource
+         passwordSecretRef:
+           name: mongo-yourapp-user
+           key: password
+         roles:
+           - name: readWrite
+             db: yourdb
+   ```
+
+3. **Plan**: `create` the Secret, `update` the `PerconaServerMongoDB`. **Apply**. The operator creates the user
+   within a minute, without restarting the pods. The database itself appears with the first write.
+4. Check from the pod shell (`mongo-rs0-0`, container `mongod`):
+
+   ```bash
+   mongosh "mongodb://yourapp@127.0.0.1:27017/yourdb?authSource=yourdb" \
+     --eval 'db.runCommand({ ping: 1 }); db.check.insertOne({ at: new Date() })'
+   ```
+
+   It asks for the password; `{ ok: 1 }` and an inserted id mean the user works. The same user cannot write to `app`.
+
+5. The application's connection string (a workspace secret or the application's values, in a Secret):
+
+   ```
+   mongodb://yourapp:${{ secrets.YOURAPP_MONGO_PASSWORD }}@mongo-rs0.mongo.svc.cluster.local:27017/yourdb?replicaSet=rs0&authSource=yourdb
+   ```
+
+   Attach the group holding `YOURAPP_MONGO_PASSWORD` to that application too.
+
+| Part of the URI | Value | Wrong value gives |
+|---|---|---|
+| user / password | `yourapp`, the workspace secret | `Authentication failed` |
+| path | `yourdb`: the database the application uses | Data in another database |
+| `authSource` | the user's `db` in step 2 (`yourdb`) | `Authentication failed` with the right password |
+| host | `mongo-rs0.mongo.svc.cluster.local:27017` (`<cluster>-rs0.<namespace>.svc`) with `replicaSet=rs0` | Timeouts from another namespace |
+
+- A password with `@ : / ? # %` breaks the URI: keep letters and digits, or URL-encode them (`@` → `%40`).
+- Changing `YOURAPP_MONGO_PASSWORD` later: apply `mongo` (the operator updates the user) and the application.
+- Moving data from another MongoDB into `yourdb`: `mongodump` from the old one, `mongorestore` with this user.
+
+### Quick way: create the user by hand
+
+For a temporary user (a test, a read-only login for a person), create it in the database directly. The operator
+leaves users it does not manage alone. Sign in with the operator's user administrator (from `mongo-secrets`); the
+password goes from the Secret to `mongosh` without being printed:
+
+```bash
+kubectl -n mongo exec -it mongo-rs0-0 -c mongod -- sh -c 'mongosh -u "$0" -p "$1" --authenticationDatabase admin' \
+  "$(kubectl -n mongo get secret mongo-secrets -o jsonpath='{.data.MONGODB_USER_ADMIN_USER}' | base64 -d)" \
+  "$(kubectl -n mongo get secret mongo-secrets -o jsonpath='{.data.MONGODB_USER_ADMIN_PASSWORD}' | base64 -d)"
+```
+
+```js
+db.getSiblingDB("yourdb").createUser({
+  user: "yourapp",
+  pwd: passwordPrompt(),                        // asks, so the password is not in the shell history
+  roles: [{ role: "readWrite", db: "yourdb" }]  // read-only: "read"
+})
+```
+
+The connection string is the same as above (`authSource=yourdb`). The difference from step 2: the password lives
+only where you keep it, and a database built from scratch (another cluster without a restore) does not get the user
+back. Restores do bring it back (logical backups hold the users). For an application's own user, prefer steps 1–3.
+
 ## Production checklist
 
 The operator is production grade (GA since 2019, used in production widely, commercial support from Percona). The
