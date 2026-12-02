@@ -94,10 +94,32 @@ clusters whose API port is closed, later; it is not called.
   TimeOps owns that exists, existing data keys **keep the cluster's value**; new keys are added (the object result says
   "kept from the cluster: …"). `overwriteSecrets` applies rendered values as they are. `stringData` is folded into
   `data` first.
-- **Helm hooks**: `test*` hooks are skipped. `pre-install` / `pre-upgrade` hooks are applied before the main objects
-  and waited for; `post-install` / `post-upgrade` after the main objects are healthy. An existing hook Job is deleted
-  first (Jobs are immutable). Hooks are not part of the inventory. Install and upgrade are not told apart: a
-  `pre-install`-only hook (e.g. a one-time database init Job) runs again on every apply.
+- **Helm hooks** (`HelmHooks`, `HookPhase` flags: one object can name several events). An object with `helm.sh/hook`
+  is a hook, never a normal object, and is not part of the inventory. Install and upgrade are told apart as Helm does:
+  an apply is an **upgrade** once an apply of the application succeeded and its inventory is not empty
+  (`ApplyOptions.Upgrade`; a failed first apply is retried as an install, an uninstall starts over). An install runs
+  `pre-install` hooks before the main objects (each waited for) and `post-install` hooks after they are healthy; an
+  upgrade runs `pre-upgrade` / `post-upgrade` instead. Within a phase hooks run by `helm.sh/hook-weight` (ascending,
+  ties in kind order), each waited for before the next. Hooks for other events are never applied: `test*`,
+  `pre-delete` / `post-delete` (uninstall does not run them yet), rollback and unknown values. The run log names the
+  mode ("Chart hooks: install / upgrade").
+- **`helm.sh/hook-delete-policy`**: `before-hook-creation` (Helm's default when the annotation is missing, any kind):
+  the earlier run's object is deleted before the hook is created again; `hook-failed`: only the hook that failed is
+  deleted, and the phase stops; `hook-succeeded`: deleted once **every** hook of the phase succeeded, in reverse order
+  (as Helm: a hook Job's ServiceAccount and RBAC, hooks themselves, must outlive the Job). A hook `Namespace` or CRD is never deleted. Consequences: a hook Secret or
+  ConfigMap is created afresh on every run (cluster values are not preserved, as with Helm); a hook naming the pre
+  and post event of the same mode runs in both phases (created, deleted, created again).
+- Earlier TimeOps versions deleted each `hook-succeeded` hook as soon as it was ready, so a hook Job lost its
+  ServiceAccount before its pod started (`serviceaccount … not found`, the Job never ran), and ignored the weight.
+- Earlier TimeOps versions applied hooks of other events as normal objects (a `pre-delete` cleanup job ran on every
+  apply, an unknown hook such as `crd-install` was applied and tracked); they are now skipped. A chart made only of
+  hooks keeps an empty inventory, so every apply of it is an install.
+- **`helm.sh/resource-policy: keep`**: prune and uninstall keep the object (reported `Kept`, plan included). A kept hook is
+  never deleted either (no `before-hook-creation`, no `hook-succeeded` / `hook-failed`): it is applied over. Such hooks
+  often carry a finalizer that blocks deletion (OpenEverest's default `PodSchedulingPolicy` objects), and a failed first
+  apply is retried as an install, which runs `post-install` hooks again.
+- Templates are still rendered as an install (`helm template` without `--is-upgrade`): `.Release.IsInstall` is always
+  true.
 - **Health**: Deployment (observed generation current, updated = available = desired), StatefulSet (ready = desired,
   current revision = update revision), DaemonSet (ready = desired), Job (succeeded ≥ 1; failed = degraded), PVC (Bound),
   CRD (Established); other kinds are healthy once applied. Progress is logged when it changes ("1/3 ready").

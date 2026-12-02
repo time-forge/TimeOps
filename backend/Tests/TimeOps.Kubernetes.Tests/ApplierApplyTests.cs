@@ -81,6 +81,219 @@ public sealed class ApplierApplyTests
         Assert.Equal([$"DELETE {JobPath}", $"PATCH {JobPath}"], WritePaths(api));
     }
 
+    private static string HookConfigMap(string name, string hook, string? deletePolicy = null) =>
+        $"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {name}\n  annotations:\n    helm.sh/hook: \"{hook}\"\n" +
+        (deletePolicy is null ? "" : $"    helm.sh/hook-delete-policy: \"{deletePolicy}\"\n");
+
+    [Fact]
+    public async Task Apply_FirstApply_RunsInstallHooksOnly()
+    {
+        var api = Api();
+
+        var (outcome, _) = await ApplyAsync(api, Render(ConfigMap("main"), HookConfigMap("check", "pre-upgrade"),
+            HookConfigMap("seed", "post-install"), HookConfigMap("both", "post-install,post-upgrade")));
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal([$"PATCH {CmPath("main")}", $"PATCH {CmPath("seed")}", $"PATCH {CmPath("both")}"], WritePaths(api));
+    }
+
+    [Fact]
+    public async Task Apply_Upgrade_RunsUpgradeHooksOnly()
+    {
+        var api = Api();
+
+        var (outcome, _) = await ApplyAsync(api, Render(ConfigMap("main"), HookConfigMap("check", "pre-upgrade"),
+            HookConfigMap("seed", "post-install"), HookConfigMap("both", "post-install,post-upgrade")),
+            options: Options() with { Upgrade = true });
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal([$"PATCH {CmPath("check")}", $"PATCH {CmPath("main")}", $"PATCH {CmPath("both")}"], WritePaths(api));
+    }
+
+    [Fact]
+    public async Task Apply_HookNamingPreAndPost_RunsInBothPhases()
+    {
+        var api = Api();
+
+        var (outcome, _) = await ApplyAsync(api, Render(ConfigMap("main"), HookConfigMap("both", "pre-install,post-install")));
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        // before-hook-creation: the pre-phase object is deleted before the post phase creates it again.
+        Assert.Equal([$"PATCH {CmPath("both")}", $"PATCH {CmPath("main")}", $"DELETE {CmPath("both")}", $"PATCH {CmPath("both")}"], WritePaths(api));
+    }
+
+    [Fact]
+    public async Task Plan_ReportsEveryHookOfAPhase()
+    {
+        var api = Api();
+        await using var session = api.Session();
+
+        var plan = await Applier.PlanAsync(session, Render(HookConfigMap("a", "pre-install"), HookConfigMap("b", "pre-install"), ConfigMap("main")),
+            [], Options(), new RecordingReporter(), Ct);
+
+        Assert.True(plan.Succeeded, plan.Error);
+        Assert.Contains(plan.Results, r => r.Key == "/ConfigMap/apps/a");
+        Assert.Contains(plan.Results, r => r.Key == "/ConfigMap/apps/b");
+        Assert.Contains(plan.Results, r => r.Key == "/ConfigMap/apps/main");
+    }
+
+    [Theory]
+    [InlineData("pre-delete")]
+    [InlineData("post-delete")]
+    [InlineData("pre-rollback")]
+    [InlineData("crd-install")]
+    public async Task Apply_HooksOfOtherEvents_NeverApplied(string hook)
+    {
+        // A delete hook (e.g. a job that deletes every database on uninstall) must never run on apply.
+        var api = Api();
+
+        var (outcome, _) = await ApplyAsync(api, Render(ConfigMap("main"), HookConfigMap("cleanup", hook)), options: Options() with { Upgrade = true });
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal([$"PATCH {CmPath("main")}"], WritePaths(api));
+        Assert.Equal([new InventoryItem("v1", "ConfigMap", "apps", "main")], outcome.Inventory);
+    }
+
+    [Fact]
+    public async Task Apply_HookSucceeded_DeletedAfterSuccess()
+    {
+        var api = Api();
+        var job = HookJob.Replace("annotations: { helm.sh/hook: \"pre-install,pre-upgrade\" }",
+            "annotations: { helm.sh/hook: \"pre-install\", helm.sh/hook-delete-policy: \"before-hook-creation,hook-succeeded\" }", StringComparison.Ordinal);
+
+        var (outcome, reporter) = await ApplyAsync(api, Render(job, ConfigMap("main")));
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal([$"PATCH {JobPath}", $"DELETE {JobPath}", $"PATCH {CmPath("main")}"], WritePaths(api));
+        Assert.Contains(reporter.Lines, l => l.Contains("hook-succeeded", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Apply_HookSucceeded_DeletedOnlyAfterEveryHookOfThePhase_InReverse()
+    {
+        // As Helm: a hook Job's ServiceAccount (also a hook-succeeded hook) must outlive the Job, so nothing is deleted
+        // before every hook of the phase has succeeded, then in reverse order.
+        var api = Api();
+        var job = HookJob.Replace("annotations: { helm.sh/hook: \"pre-install,pre-upgrade\" }",
+            "annotations: { helm.sh/hook: \"pre-install\", helm.sh/hook-delete-policy: \"before-hook-creation,hook-succeeded\" }", StringComparison.Ordinal);
+
+        var (outcome, _) = await ApplyAsync(api, Render(HookConfigMap("sa", "pre-install", "before-hook-creation,hook-succeeded"), job,
+            ConfigMap("main")));
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal([$"PATCH {CmPath("sa")}", $"PATCH {JobPath}", $"DELETE {JobPath}", $"DELETE {CmPath("sa")}", $"PATCH {CmPath("main")}"],
+            WritePaths(api));
+    }
+
+    [Fact]
+    public async Task Apply_KeptHook_NotDeletedBeforeCreation_AppliedOver()
+    {
+        // OpenEverest's default PodSchedulingPolicies: post-install hooks with resource-policy keep and a finalizer
+        // that blocks deletion. Deleting them first would wait forever.
+        var kept = HookConfigMap("psp", "pre-install") + "    helm.sh/resource-policy: keep\n";
+        var api = Api().Put(CmPath("psp"),
+            $"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: psp\n  " +
+            Owned.Replace("annotations: { ", "annotations: { helm.sh/resource-policy: keep, ", StringComparison.Ordinal));
+
+        var (outcome, _) = await ApplyAsync(api, Render(kept, ConfigMap("main")));
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal([$"PATCH {CmPath("psp")}", $"PATCH {CmPath("main")}"], WritePaths(api));
+    }
+
+    [Fact]
+    public async Task Apply_KeptHook_NotDeletedByHookSucceeded()
+    {
+        var api = Api();
+        var kept = HookConfigMap("psp", "pre-install", "hook-succeeded") + "    helm.sh/resource-policy: keep\n";
+
+        var (outcome, _) = await ApplyAsync(api, Render(kept, ConfigMap("main")));
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal([$"PATCH {CmPath("psp")}", $"PATCH {CmPath("main")}"], WritePaths(api));
+    }
+
+    [Fact]
+    public async Task Apply_Hooks_RunByWeightThenKindOrder()
+    {
+        var api = Api();
+        var heavy = HookConfigMap("heavy", "post-install") + "    helm.sh/hook-weight: \"5\"\n";
+        var light = HookConfigMap("light", "post-install") + "    helm.sh/hook-weight: \"-5\"\n";
+
+        var (outcome, _) = await ApplyAsync(api, Render(heavy, HookConfigMap("plain", "post-install"), light, ConfigMap("main")));
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal([$"PATCH {CmPath("main")}", $"PATCH {CmPath("light")}", $"PATCH {CmPath("plain")}", $"PATCH {CmPath("heavy")}"],
+            WritePaths(api));
+    }
+
+    [Fact]
+    public async Task Apply_HookFails_OnlyThatHookDeletedByHookFailed_EarlierHooksKept()
+    {
+        var api = Api();
+        api.StatusAfterApply[JobPath] = new JsonObject { ["conditions"] = new JsonArray(new JsonObject { ["type"] = "Failed", ["status"] = "True" }) };
+        var job = HookJob.Replace("annotations: { helm.sh/hook: \"pre-install,pre-upgrade\" }",
+            "annotations: { helm.sh/hook: \"pre-install\", helm.sh/hook-delete-policy: \"hook-succeeded,hook-failed\" }", StringComparison.Ordinal);
+
+        var (outcome, _) = await ApplyAsync(api, Render(HookConfigMap("sa", "pre-install", "hook-succeeded"), job, ConfigMap("main")));
+
+        Assert.False(outcome.Succeeded);
+        Assert.Equal([$"PATCH {CmPath("sa")}", $"PATCH {JobPath}", $"DELETE {JobPath}"], WritePaths(api));
+    }
+
+    [Fact]
+    public async Task Apply_HookFailed_DeletedAfterFailure_AndApplyStops()
+    {
+        var api = Api();
+        api.StatusAfterApply[JobPath] = new JsonObject { ["conditions"] = new JsonArray(new JsonObject { ["type"] = "Failed", ["status"] = "True" }) };
+        var job = HookJob.Replace("annotations: { helm.sh/hook: \"pre-install,pre-upgrade\" }",
+            "annotations: { helm.sh/hook: \"pre-install\", helm.sh/hook-delete-policy: \"hook-failed\" }", StringComparison.Ordinal);
+
+        var (outcome, _) = await ApplyAsync(api, Render(job, ConfigMap("main")));
+
+        Assert.False(outcome.Succeeded);
+        Assert.Equal([$"PATCH {JobPath}", $"DELETE {JobPath}"], WritePaths(api));
+    }
+
+    [Fact]
+    public async Task Apply_HookWithoutPolicy_EarlierObjectDeletedBeforeCreation()
+    {
+        // Helm's default policy is before-hook-creation, for every kind (not only Jobs).
+        var api = Api().Put(CmPath("seed"), $"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: seed\n  {Owned}");
+
+        var (outcome, _) = await ApplyAsync(api, Render(HookConfigMap("seed", "pre-install"), ConfigMap("main")));
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal([$"DELETE {CmPath("seed")}", $"PATCH {CmPath("seed")}", $"PATCH {CmPath("main")}"], WritePaths(api));
+    }
+
+    [Fact]
+    public async Task Apply_Prune_KeepsResourcePolicyKeep()
+    {
+        var api = Api().Put(CmPath("accounts"),
+            $"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: accounts\n  labels: {{ timeops.io/app: \"{AppId}\" }}\n  annotations: {{ helm.sh/resource-policy: keep }}");
+
+        var (outcome, _) = await ApplyAsync(api, Render(ConfigMap("main")), previous: [new("v1", "ConfigMap", "apps", "accounts")]);
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.DoesNotContain($"DELETE {CmPath("accounts")}", WritePaths(api));
+        Assert.Equal(ObjectAction.Kept, outcome.Results.Single(r => r.Key == "/ConfigMap/apps/accounts").Action);
+    }
+
+    [Fact]
+    public async Task Uninstall_KeepsResourcePolicyKeep()
+    {
+        var api = Api().Put(CmPath("accounts"),
+            $"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: accounts\n  labels: {{ timeops.io/app: \"{AppId}\" }}\n  annotations: {{ helm.sh/resource-policy: keep }}");
+        await using var session = api.Session();
+
+        var outcome = await Applier.UninstallAsync(session, [new("v1", "ConfigMap", "apps", "accounts")], Options(), new RecordingReporter(), Ct);
+
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Empty(WritePaths(api));
+        Assert.Equal(ObjectAction.Kept, outcome.Results.Single().Action);
+    }
+
     [Fact]
     public async Task Apply_HooksNotInInventory()
     {

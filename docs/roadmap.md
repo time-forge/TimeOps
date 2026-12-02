@@ -438,7 +438,13 @@ Next: watch (realtime), port-forward, CRDs, permissions per role, an SSH tunnel 
 API port is closed, charts from Git, releases. **Secret groups** are built (2026-11-12, `docs/superpowers/specs/2026-11-12-secret-groups-design.md`): secrets in groups, applications attach groups in order (last wins), scopes per group. **Workspace secrets** are built (2026-11-11,
 `docs/superpowers/specs/2026-11-11-workspace-secrets-design.md`): `${{ secrets.NAME }}` in values / Secret
 `stringData`, a managed Secret, store values replace cluster values, checksum rollout, leak warnings, masking, "save
-and apply" per cluster in sequence. Next for secrets: an external store (Key Vault via External Secrets Operator). The bullets above are the original sketch; where they differ (no `helm upgrade --install`,
+and apply" per cluster in sequence. Next for secrets: an external store (Key Vault via External Secrets Operator).
+**Helm hooks as Helm** (2026-12-02, `docs/kubernetes.md` "Helm hooks"): install hooks on the first successful apply,
+upgrade hooks afterwards; delete, rollback, test and unknown hooks never applied as objects (a `pre-delete` cleanup job
+used to run on every apply); `hook-delete-policy` and `helm.sh/resource-policy: keep` honored. Next for hooks, in
+order: run `pre-delete` / `post-delete` on uninstall (timeout, "uninstall without hooks" escape, the confirmation
+names the cleanup jobs); a "Run chart tests" action for `test` hooks; rendering later applies with
+`helm template --is-upgrade` (safe only with `resource-policy: keep`, which it now is). The bullets above are the original sketch; where they differ (no `helm upgrade --install`,
 no `InClusterConfig`), `docs/kubernetes.md` is the decision.
 
 ### 4.3 Step 4 checklist

@@ -37,7 +37,12 @@ Design: `docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`; referen
 - Ownership: label `timeops.io/app=<app id>`, annotation `timeops.io/revision=<n>`. An existing object without the
   label is a conflict unless the application allows adoption.
 - Prune and uninstall touch only the application's inventory; **never** a `Namespace` or a
-  `CustomResourceDefinition`.
+  `CustomResourceDefinition`, nor an object with `helm.sh/resource-policy: keep`.
+- Helm hooks follow Helm: install hooks on the first successful apply, upgrade hooks afterwards
+  (`ApplyOptions.Upgrade`); hooks for other events (test, delete, rollback, unknown) are never applied as objects;
+  hooks of a phase run by `hook-weight`; `hook-delete-policy` is honored (default `before-hook-creation`;
+  `hook-succeeded` deletes only after every hook of the phase, in reverse; a hook with `resource-policy: keep` is never
+  deleted, only applied over). Details: `docs/kubernetes.md` "Helm hooks".
 - Existing data keys of an owned Secret keep the cluster's value unless `overwriteSecrets`.
 - Logs, step messages, diffs and errors never contain values or Secret data (Secret diffs name keys only).
 - Application YAML and Helm values are stored only as `ISecretProtector` ciphertext (purposes `app-yaml` /

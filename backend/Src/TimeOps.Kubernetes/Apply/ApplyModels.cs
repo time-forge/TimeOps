@@ -31,12 +31,16 @@ public sealed record InventoryItem(string ApiVersion, string Kind, string? Names
 }
 
 /// <param name="Revision">The revision this apply writes (the application's current revision + 1).</param>
+/// <param name="Upgrade">
+/// False for the application's first successful apply (Helm's install): its <c>pre-install</c> / <c>post-install</c> hooks
+/// run. True afterwards (Helm's upgrade): its <c>pre-upgrade</c> / <c>post-upgrade</c> hooks run instead.
+/// </param>
 /// <param name="StoreValues">
 /// Values that must be applied as rendered (the run's resolved secret-store values): a Secret key holding one of them
 /// is never replaced by the cluster's value, whatever <paramref name="OverwriteSecrets"/> says. Null = none.
 /// </param>
 public sealed record ApplyOptions(Guid AppId, int Revision, string Namespace, bool AdoptExisting, bool OverwriteSecrets, TimeSpan HealthTimeout,
-    IReadOnlyCollection<string>? StoreValues = null);
+    IReadOnlyCollection<string>? StoreValues = null, bool Upgrade = false);
 
 /// <param name="Inventory">After success: what the application now owns. After a failure: previous ∪ applied.</param>
 public sealed record ApplyOutcome(IReadOnlyList<ObjectResult> Results, IReadOnlyList<InventoryItem> Inventory, bool Succeeded, string? Error);

@@ -70,7 +70,11 @@ public sealed class ManifestParserTests
         Assert.Throws<ManifestFormatException>(() => ManifestParser.Parse("kind: [unclosed"));
 
     [Theory]
-    [InlineData("pre-install,pre-upgrade", HookPhase.PreInstall)]
+    [InlineData("pre-install,pre-upgrade", HookPhase.PreInstall | HookPhase.PreUpgrade)]
+    [InlineData("post-install, post-upgrade", HookPhase.PostInstall | HookPhase.PostUpgrade)]
+    [InlineData("pre-delete", HookPhase.Delete)]
+    [InlineData("post-delete,pre-rollback", HookPhase.Delete | HookPhase.Rollback)]
+    [InlineData("crd-install", HookPhase.Other)]
     [InlineData("pre-upgrade", HookPhase.PreUpgrade)]
     [InlineData("post-install", HookPhase.PostInstall)]
     [InlineData("post-upgrade", HookPhase.PostUpgrade)]

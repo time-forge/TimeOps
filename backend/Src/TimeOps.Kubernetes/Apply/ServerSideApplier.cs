@@ -13,10 +13,11 @@ namespace TimeOps.Kubernetes.Apply;
 public sealed class ServerSideApplier(TimeProvider? time = null, TimeSpan? pollInterval = null) : IManifestApplier
 {
     private static readonly TimeSpan DefaultPollInterval = TimeSpan.FromSeconds(2);
-    private const string BatchGroup = "batch";
-    private const string JobKind = "Job";
     private const string GoneMessage = "already gone";
     private const string HookRunsOnApplyMessage = "hook, runs on apply";
+    private const string HookDeletedSucceededMessage = "deleted after it succeeded (hook-delete-policy hook-succeeded)";
+    private const string HookDeletedFailedMessage = "deleted after it failed (hook-delete-policy hook-failed)";
+    private const string KeptByPolicyMessage = "kept: helm.sh/resource-policy keep";
     private const string NotOwnedMessage = "not managed by this application any more";
 
     private readonly HealthWaiter _waiter = new(time ?? TimeProvider.System, pollInterval ?? DefaultPollInterval);
@@ -95,9 +96,12 @@ public sealed class ServerSideApplier(TimeProvider? time = null, TimeSpan? pollI
         try
         {
             var prepared = await PrepareAsync(session, manifests, options, ct).ConfigureAwait(false);
-            var preHooks = prepared.Where(p => p.Manifest.Hook is HookPhase.PreInstall or HookPhase.PreUpgrade).ToList();
+            // Hooks run on the event they name: install hooks on the first apply, upgrade hooks afterwards. Hooks for other
+            // events (test, delete, rollback) were left out by PrepareAsync.
+            var (pre, post) = HelmHooks.PhasesFor(options.Upgrade);
+            var preHooks = prepared.Where(p => p.Manifest.Hook is { } h && h.HasFlag(pre)).OrderBy(p => HelmHooks.Weight(p.Manifest.Body)).ToList();
             var main = prepared.Where(p => p.Manifest.Hook is null).ToList();
-            var postHooks = prepared.Where(p => p.Manifest.Hook is HookPhase.PostInstall or HookPhase.PostUpgrade).ToList();
+            var postHooks = prepared.Where(p => p.Manifest.Hook is { } h && h.HasFlag(post)).OrderBy(p => HelmHooks.Weight(p.Manifest.Body)).ToList();
 
             if (!dryRun) await reporter.StepAsync(ApplySteps.Apply, ct).ConfigureAwait(false);
             await EnsureNamespaceAsync(run, prepared, ct).ConfigureAwait(false);
@@ -132,6 +136,8 @@ public sealed class ServerSideApplier(TimeProvider? time = null, TimeSpan? pollI
                     var display = KnownKinds.Display(old.Kind, old.Namespace, old.Name);
                     if (KnownKinds.IsNeverDeleted(old.Group, old.Kind))
                         run.Report(old.Key, ObjectAction.Kept, display, message: NeverDeletedMessage);
+                    else if (await IsKeptByPolicyAsync(run, old, ct).ConfigureAwait(false))
+                        run.Report(old.Key, ObjectAction.Kept, display, message: KeptByPolicyMessage);
                     else
                         run.Report(old.Key, ObjectAction.Prune, display);
                 }
@@ -161,16 +167,53 @@ public sealed class ServerSideApplier(TimeProvider? time = null, TimeSpan? pollI
     private static ApplyOutcome Aborted(Run run, IReadOnlyList<InventoryItem> previous, List<InventoryItem> applied, string error) =>
         new(run.Results, previous.Concat(applied).DistinctBy(i => i.Key, StringComparer.Ordinal).ToList(), Succeeded: false, error);
 
-    /// <summary>Hooks run in order, each waited for (a hook Job must succeed); they are not part of the inventory.</summary>
+    /// <summary>
+    /// Hooks run in order, each waited for (a hook Job must succeed); they are not part of the inventory. Their
+    /// <c>helm.sh/hook-delete-policy</c> decides what is deleted afterwards, as Helm does: <c>hook-failed</c> deletes
+    /// only the hook that failed; <c>hook-succeeded</c> deletes once every hook of the phase has succeeded, in reverse
+    /// order (a hook Job's ServiceAccount and RBAC are hooks too and must outlive the Job). The earlier run's object is
+    /// deleted before the hook is created again, see <see cref="ApplyObjectAsync"/>.
+    /// </summary>
     private async Task<string?> ApplyHooksAsync(Run run, List<Prepared> hooks, CancellationToken ct)
     {
         foreach (var hook in hooks)
         {
-            var error = await ApplyObjectAsync(run, hook, hook: true, ct).ConfigureAwait(false)
-                ?? (run.DryRun ? null : await _waiter.WaitAsync(run.Session, [hook.Manifest], run.Options.HealthTimeout, run.Reporter, ct).ConfigureAwait(false));
+            var error = await ApplyObjectAsync(run, hook, hook: true, ct).ConfigureAwait(false);
             if (error is not null) return error;
+            if (run.DryRun) continue;
+            error = await _waiter.WaitAsync(run.Session, [hook.Manifest], run.Options.HealthTimeout, run.Reporter, ct).ConfigureAwait(false);
+            if (error is null) continue;
+            await DeleteHookByPolicyAsync(run, hook, HookDeletePolicy.HookFailed, HookDeletedFailedMessage, ct).ConfigureAwait(false);
+            return error;
         }
+        if (run.DryRun) return null;
+        foreach (var hook in Enumerable.Reverse(hooks))
+            await DeleteHookByPolicyAsync(run, hook, HookDeletePolicy.HookSucceeded, HookDeletedSucceededMessage, ct).ConfigureAwait(false);
         return null;
+    }
+
+    private static async Task DeleteHookByPolicyAsync(Run run, Prepared hook, HookDeletePolicy when, string message, CancellationToken ct)
+    {
+        if (!HelmHooks.DeletePolicy(hook.Manifest.Body).HasFlag(when) || KnownKinds.IsNeverDeleted(hook.Manifest.Group, hook.Manifest.Kind)
+            || ResourcePolicy.IsKept(hook.Manifest.Body))
+            return;
+        await run.Session.Rest.DeleteAsync(hook.Path, ct).ConfigureAwait(false);
+        run.Reporter.Line($"{hook.Display}: {message}");
+    }
+
+    /// <summary>The plan's view of a prune: the live object carries <c>helm.sh/resource-policy: keep</c>.</summary>
+    private static async Task<bool> IsKeptByPolicyAsync(Run run, InventoryItem item, CancellationToken ct)
+    {
+        try
+        {
+            var resource = await run.Session.Discovery.ResolveAsync(item.ApiVersion, item.Kind, ct).ConfigureAwait(false);
+            var live = await run.Session.Rest.GetAsync(KubeRest.ObjectPath(resource, item.Namespace, item.Name), ct).ConfigureAwait(false);
+            return live is not null && Ownership.OwnerOf(live) == run.Options.AppId.ToString() && ResourcePolicy.IsKept(live);
+        }
+        catch (Exception e) when (e is UnknownKindException or KubeApiException)
+        {
+            return false;   // the plan stays a plan: the apply reports what really happens
+        }
     }
 
     /// <summary>
@@ -211,6 +254,11 @@ public sealed class ServerSideApplier(TimeProvider? time = null, TimeSpan? pollI
                 run.Report(item.Key, ObjectAction.Kept, display, message: NotOwnedMessage);
                 continue;
             }
+            if (ResourcePolicy.IsKept(live))
+            {
+                run.Report(item.Key, ObjectAction.Kept, display, message: KeptByPolicyMessage);
+                continue;
+            }
             await run.Session.Rest.DeleteAsync(path, ct).ConfigureAwait(false);
             run.Report(item.Key, action, display);
             deleted.Add((display, path));
@@ -234,7 +282,8 @@ public sealed class ServerSideApplier(TimeProvider? time = null, TimeSpan? pollI
         CancellationToken ct)
     {
         var list = new List<Prepared>();
-        foreach (var manifest in ManifestOrder.Sort(manifests.Where(m => m.Hook != HookPhase.Test)))
+        var (pre, post) = HelmHooks.PhasesFor(options.Upgrade);
+        foreach (var manifest in ManifestOrder.Sort(manifests.Where(m => m.Hook is not { } hook || hook.HasFlag(pre) || hook.HasFlag(post))))
         {
             ResourceRef resource;
             var pending = false;
@@ -333,9 +382,13 @@ public sealed class ServerSideApplier(TimeProvider? time = null, TimeSpan? pollI
                 run.Report(manifest.Key, live is null ? ObjectAction.Create : ObjectAction.Update, item.Display, message: HookRunsOnApplyMessage);
                 return null;
             }
-            if (live is not null && manifest.Group == BatchGroup && manifest.Kind == JobKind)
+            if (live is not null && HelmHooks.DeletePolicy(manifest.Body).HasFlag(HookDeletePolicy.BeforeHookCreation)
+                && !KnownKinds.IsNeverDeleted(manifest.Group, manifest.Kind)
+                && !ResourcePolicy.IsKept(live) && !ResourcePolicy.IsKept(manifest.Body))
             {
-                // Jobs are immutable: a hook Job from the last run is deleted before it runs again.
+                // before-hook-creation (Helm's default): the earlier run's object goes first, so the hook runs again
+                // (a Job cannot be changed once created). A kept object (helm.sh/resource-policy: keep) is applied over
+                // instead: TimeOps never deletes it, and such objects often carry a finalizer that blocks deletion.
                 await run.Session.Rest.DeleteAsync(item.Path, ct).ConfigureAwait(false);
                 var gone = await _waiter.WaitGoneAsync(run.Session, [(item.Display, item.Path)], run.Options.HealthTimeout, ct).ConfigureAwait(false);
                 if (gone is not null) return gone;

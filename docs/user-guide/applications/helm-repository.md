@@ -73,5 +73,11 @@ Try a change: set `replicaCount: 3`, **Save**, **Plan** (the Deployment shows `u
 
 - TimeOps renders the chart with `helm template` and applies the result itself; it does not run `helm install`. The
   release does not appear in `helm ls`, and chart functions that read the cluster (`lookup`) return nothing.
-- Chart hooks (`helm.sh/hook`) are handled by TimeOps during apply.
+  A chart that generates a certificate itself (`genCA`) and uses `lookup` to keep it therefore makes a new one on every
+  apply: the Secret is kept from the cluster, but a webhook's `caBundle` changes, and the webhook stops working. Plan
+  shows it as `update … clientConfig.caBundle` on every apply. Give such charts a fixed certificate through their
+  values (most have one, e.g. `webhook.certs`), the key as `${{ secrets.NAME }}`.
+- Chart hooks (`helm.sh/hook`) run as with Helm: `pre-install` / `post-install` on the first apply, `pre-upgrade` /
+  `post-upgrade` on later ones (the run log says which). Test, delete and rollback hooks do not run; uninstall does
+  not run `pre-delete` cleanup jobs yet. `helm.sh/hook-delete-policy` and `helm.sh/resource-policy: keep` are honored.
 - Repositories that need a login are not supported yet.

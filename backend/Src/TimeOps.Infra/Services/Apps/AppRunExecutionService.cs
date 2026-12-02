@@ -49,6 +49,8 @@ public sealed class AppRunExecutionService(
 {
     private const string AppGone = "The application was deleted before the run started.";
     private const string ClusterGone = "The cluster no longer exists.";
+    private const string HooksInstallLine = "Chart hooks: install (pre-install, post-install), the first apply";
+    private const string HooksUpgradeLine = "Chart hooks: upgrade (pre-upgrade, post-upgrade)";
     private const string RepositoryGone = "The application's Git repository was deleted. Choose another repository.";
     private const string GitSourceMissing = "The application has no Git repository. Edit the application.";
     private const string AuthenticationHint =
@@ -218,9 +220,11 @@ public sealed class AppRunExecutionService(
             }
             reporter.Line($"Kubernetes {kubeVersion}");
 
-            var applyOptions = new ApplyOptions(app.Id, app.Revision + 1, run.Namespace, app.AdoptExisting, app.OverwriteSecrets,
-                TimeSpan.FromSeconds(app.TimeoutSeconds));
             var previous = AppRunRecords.ReadInventory(app.InventoryJson);
+            // Helm's install vs upgrade, for chart hooks: an upgrade once an apply succeeded and its objects are still
+            // there (a failed first apply is retried as an install; an uninstall starts over).
+            var applyOptions = new ApplyOptions(app.Id, app.Revision + 1, run.Namespace, app.AdoptExisting, app.OverwriteSecrets,
+                TimeSpan.FromSeconds(app.TimeoutSeconds), Upgrade: app.Revision > 0 && previous.Count > 0);
 
             if (run.Mode == AppRunMode.Uninstall)
             {
@@ -313,6 +317,8 @@ public sealed class AppRunExecutionService(
             reporter.Line(rendered.HelmVersion is null
                 ? $"Rendered {manifests.Count} objects"
                 : $"Rendered {manifests.Count} objects (helm {rendered.HelmVersion})");
+            if (manifests.Any(m => m.Hook is not null))
+                reporter.Line(applyOptions.Upgrade ? HooksUpgradeLine : HooksInstallLine);
             applyOptions = applyOptions with { StoreValues = [.. resolved.Values.Values] };
 
             await reporter.StepAsync(AppRunSteps.Plan, ct);

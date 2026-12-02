@@ -2,14 +2,25 @@ using System.Text.Json.Nodes;
 
 namespace TimeOps.Kubernetes.Manifests;
 
-/// <summary>Helm hook phases TimeOps understands (<c>helm.sh/hook</c>); other hooks are treated as normal objects.</summary>
+/// <summary>
+/// The events of a Helm hook (<c>helm.sh/hook</c>, comma-separated, so several at once). An object with the annotation is
+/// a hook, never a normal object: it runs only on the events TimeOps handles (install, upgrade) and is skipped otherwise
+/// (test, delete, rollback, unknown).
+/// </summary>
+[Flags]
 public enum HookPhase
 {
-    PreInstall,
-    PreUpgrade,
-    PostInstall,
-    PostUpgrade,
-    Test,
+    PreInstall = 1,
+    PreUpgrade = 2,
+    PostInstall = 4,
+    PostUpgrade = 8,
+    Test = 16,
+    /// <summary><c>pre-delete</c> / <c>post-delete</c>: Helm runs them on uninstall only.</summary>
+    Delete = 32,
+    /// <summary><c>pre-rollback</c> / <c>post-rollback</c>.</summary>
+    Rollback = 64,
+    /// <summary>A value Helm 3 does not know (e.g. Helm 2's <c>crd-install</c>): never run, as Helm does.</summary>
+    Other = 128,
 }
 
 /// <summary>
