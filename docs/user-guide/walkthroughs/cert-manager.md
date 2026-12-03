@@ -5,7 +5,7 @@ Install **cert-manager** once per cluster: it creates and renews TLS certificate
 `v1.21.3` (2026-12-02, a new cluster).
 
 > **Used by** [PostgreSQL backups to ObjectStore](postgres-cnpg-backup.md) (the Barman Cloud Plugin's certificates),
-> [MongoDB with a web UI (OpenEverest)](mongodb-openeverest.md) (OLM's package server) and, later, Let's Encrypt
+> [Databases with a web UI (OpenEverest)](openeverest.md) (OLM's package server) and, later, Let's Encrypt
 > certificates for Ingresses.
 
 ## 1. Check whether it is there

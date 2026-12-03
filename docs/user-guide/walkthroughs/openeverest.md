@@ -1,12 +1,16 @@
-# Walkthrough: MongoDB with a web UI (OpenEverest)
+# Walkthrough: Databases with a web UI (OpenEverest)
 
-Install **OpenEverest** (formerly Percona Everest) with TimeOps, then create MongoDB databases, schedule backups, turn
-on point-in-time recovery and restore from its web UI.
+Install **OpenEverest** (formerly Percona Everest) with TimeOps, then create MongoDB and PostgreSQL databases, schedule
+backups, turn on point-in-time recovery and restore from its web UI. The examples use MongoDB; PostgreSQL works the
+same way in the UI.
 
 > **Status.** Chart `openeverest` `1.17.1` (OpenEverest 1.17.1, Percona Operator for MongoDB 1.23.1). **Step 1 tested**
 > on k3s v1.37 (2026-12-02): one apply, about 2.5 minutes, the MongoDB operator `Succeeded`, the webhook certificate
-> kept. Steps 2–6 (UI, backup storage, databases, backups) are not tested yet: when you do, update this note and fix
-> what differs.
+> kept. Steps 2–6 tested with MongoDB 8.0 (2026-12-03): backup storage on ObjectStore through the in-cluster endpoint,
+> a database, a backup (`Succeeded` in seconds), a restore from it (about 30 seconds, later writes gone), PITR on (the
+> oplog lands in `pbmPitr/` every 10 minutes). PostgreSQL 18 tested the same day: a database, its first backup
+> (taken at creation), a manual backup and a restore. Not tested yet: a point-in-time restore. When you do, update this
+> note and fix what differs.
 
 > **Example values.** OpenEverest in namespace `everest-system`, databases in namespace `everest`, backups to a
 > ObjectStore bucket in the same cluster ([ObjectStore](objectstore.md)).
@@ -18,7 +22,7 @@ on point-in-time recovery and restore from its web UI.
 | `everest-system` | The OpenEverest server (UI and API) and its operator |
 | `everest-olm` | OLM, which installs and upgrades the database operators |
 | `everest-monitoring` | VictoriaMetrics operator and kube-state-metrics (metrics shown in the UI) |
-| `everest` | The Percona Operator for MongoDB, and the databases you create |
+| `everest` | The database operators (Percona Operator for MongoDB, Percona Operator for PostgreSQL), and the databases you create |
 
 The databases are created and changed in the OpenEverest UI, not as TimeOps applications: do not edit them from
 TimeOps, or each side overwrites the other.
@@ -28,9 +32,10 @@ TimeOps, or each side overwrites the other.
 - **cert-manager** in the cluster ([cert-manager](cert-manager.md)). The values
   below let it issue the certificate of OLM's package server; without it, every apply from TimeOps would generate a new
   certificate that no longer matches the key kept in the cluster.
-- **No other Percona MongoDB operator watching all namespaces.** OpenEverest installs its own in `everest`; a second one
-  watching every namespace would manage the same databases. An operator installed with `watchAllNamespaces: true`
-  must be narrowed to its own namespace first (its values: `watchAllNamespaces: false`, `watchNamespace: <namespace>`).
+- **No other Percona operator for the same engine watching all namespaces** (MongoDB or PostgreSQL). OpenEverest
+  installs its own in `everest`; a second one watching every namespace would manage the same databases. An operator
+  installed with `watchAllNamespaces: true` must be narrowed to its own namespace first (its values:
+  `watchAllNamespaces: false`, `watchNamespace: <namespace>`).
 
 ## 1. Install OpenEverest
 
@@ -82,7 +87,7 @@ olm:
       type: cert-manager       # cert-manager issues the package server's certificate (see "Before you start")
 dbNamespace:                   # one operator per database engine; MongoDB's (psmdb) is always installed
   pxc: false                   # MySQL (Percona XtraDB Cluster): remove the line to offer MySQL databases too
-  postgresql: false            # PostgreSQL (Percona's operator): remove the line to offer PostgreSQL databases too
+  # postgresql: false          # uncomment for MongoDB only (PostgreSQL is installed by default)
 operator:
   webhook:
     certs:                     # the certificate made above; the same line twice (it is its own CA)
@@ -91,9 +96,8 @@ operator:
       tls.key: ${{ secrets.OPENEVEREST_WEBHOOK_TLS_KEY }}
 ```
 
-Check before **Create application** that `dbNamespace` holds both `pxc: false` and `postgresql: false` when you only
-want MongoDB: an operator's subscription, once created, is kept (`helm.sh/resource-policy: keep`) even when you add
-the line later.
+Choose the engines before **Create application**: an operator's subscription, once created, is kept
+(`helm.sh/resource-policy: keep`) even when you turn the engine off later (see "Good to know").
 
 **Health timeout `1800`**: the apply waits for the chart's job `everest-operators-installer`, which waits up to 600
 seconds for each of three steps per operator (OLM creates the install plan, the plan completes, the operator is
@@ -108,7 +112,8 @@ before the install / upgrade distinction ran it on the first apply too, where it
 
 **Create application** → **Plan** → **Apply**. The plan creates about 120 objects in the namespaces above plus the
 CRDs, then runs the chart's post-install jobs: one of them approves the operator installs that OLM prepares. Allow
-several minutes: OLM downloads its catalog, then installs the MongoDB operator in `everest`.
+several minutes: OLM downloads its catalog, then installs the operators in `everest` (one install plan for all of
+them).
 
 Ready when, in the cluster's pods:
 
@@ -116,10 +121,11 @@ Ready when, in the cluster's pods:
 |---|---|---|
 | `everest-system` | `everest-server-…`, `everest-operator-…` | `Running` |
 | `everest-olm` | `olm-operator-…`, `catalog-operator-…`, `packageserver-…` | `Running` |
-| `everest` | `percona-server-mongodb-operator-…` | `Running` |
+| `everest` | `percona-server-mongodb-operator-…`, `percona-postgresql-operator-…` | `Running` |
 
 ```bash
-kubectl -n everest get csv        # the MongoDB operator's ClusterServiceVersion: PHASE Succeeded
+kubectl -n everest get csv                # one ClusterServiceVersion per operator: PHASE Succeeded
+kubectl -n everest get databaseengines    # psmdb and postgresql: installed
 ```
 
 ## 2. Sign in
@@ -145,10 +151,9 @@ databases: never expose it without TLS, and only to the people who run databases
 
 ## 3. Backup storage on ObjectStore
 
-1. In ObjectStore: a bucket (`everest-backups`) and an access key limited to it, with a bucket policy allowing
-   `s3:ListBucket` on the bucket and `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:AbortMultipartUpload` on
-   its objects (as in [MongoDB backups to ObjectStore, step 1](mongodb-psmdb-backup.md#1-bucket-and-key), with your
-   bucket name).
+1. In ObjectStore: a bucket `everest-backups` and a key limited to it
+   ([ObjectStore: a bucket and a key for an application](objectstore.md#a-bucket-and-a-key-for-an-application)). The
+   key goes into OpenEverest's form below; OpenEverest keeps it in the cluster, not in TimeOps.
 2. OpenEverest → **Settings → Backup storages → Add backup storage**:
 
    | Field | Value |
@@ -158,20 +163,29 @@ databases: never expose it without TLS, and only to the people who run databases
    | Type | S3 compatible |
    | Bucket name | `everest-backups` |
    | Region | `us-east-1` |
-   | Endpoint | `http://objectstore-s3.objectstore.svc.cluster.local:9000` (ObjectStore inside the cluster) |
+   | Endpoint | `http://objectstore-s3.objectstore.svc.cluster.local:9000` (ObjectStore inside the cluster). Not the public domain: behind Cloudflare, uploads are limited to 100 MB per request and leave the cluster |
    | Access key / Secret key | the key of point 1 |
-   | Verify TLS certificate | off (plain HTTP inside the cluster) |
+   | Verify TLS certificate | off (plain HTTP inside the cluster; the warning the form then shows is about HTTPS endpoints) |
    | Force path-style URL access | **on** (a bucket subdomain of a Service does not resolve) |
+
+   **Edit** on a backup storage shows the access and secret key empty: type both again before saving.
 
 ## 4. Create a database
 
-**Databases → Create database → MongoDB**:
+**Databases → Create database → MongoDB** (or **PostgreSQL**):
 
 | Step | Value |
 |---|---|
 | Basic information | Namespace `everest`, a name (`mongo-ui`), the newest version, the default storage class |
 | Resources | 1 node to start (3, on 3 nodes, for production), a size preset |
-| Scheduled backups | Storage `objectstore`, a daily schedule, keep 7; **PITR on** |
+| Scheduled backups | Backup type **Logical**, storage `objectstore`, a daily schedule (the time is your local time), **retention 7** (`0` keeps every copy forever); **PITR on** |
+| Monitoring | Leave off: it needs a PMM server ("monitoring endpoint"); backups and PITR work without it |
+
+PostgreSQL adds **PG Bouncer** (a connection pooler between the applications and PostgreSQL; the connection details
+point to it). Give it **Custom, 0.2 CPU** and the small memory preset: with "Sync requests with limits" on, every pod
+reserves its limit, and the preset's 1 CPU for a pooler can leave the database `Pending` on a small node. A
+PostgreSQL database also runs a `repo-host` pod (pgBackRest), and takes its first full backup as soon as it is
+created.
 | Advanced | Exposure: internal (ClusterIP) |
 
 Create, and wait for **Up**.
@@ -196,6 +210,13 @@ The application's connection string, kept as a TimeOps workspace secret for that
 mongodb://yourapp:<password>@mongo-ui-rs0.everest.svc.cluster.local:27017/yourdb?replicaSet=rs0&authSource=yourdb
 ```
 
+PostgreSQL: the host is PG Bouncer's Service (`<database>-pgbouncer.everest.svc:5432`), the administrative user
+`postgres`. For a shell, open the pod `<database>-instance1-…`, container **`database`** (the other containers have no
+`psql`), and run `psql`: inside the pod it signs in as `postgres` without a password. Create a role and a database per
+application (`CREATE ROLE yourapp LOGIN PASSWORD '…'; CREATE DATABASE yourdb OWNER yourapp;`), and connect with
+`postgresql://yourapp:<password>@<database>-pgbouncer.everest.svc:5432/yourdb`. In `psql`, `\c <database>` takes the
+rest of the line as its arguments: run it on a line of its own.
+
 OpenEverest does not manage these users: the password lives where you keep it. Do not change the passwords of the
 users OpenEverest set up itself (administrator, operator, monitor, backup).
 
@@ -203,9 +224,14 @@ users OpenEverest set up itself (administrator, operator, monitor, backup).
 
 - **Backup now**: the database → **Backups → Create backup**. Its status reaches **Succeeded**; the bucket gets a
   folder per backup.
-- **PITR**: on the database page, the latest restorable time moves forward every 10 minutes (the oplog upload).
+- **PITR**: the database's **Overview → Backups & PITR → Point-in-time Recovery → Edit → Enable PITR** (it uses the
+  storage of the first schedule). Turning it on takes a full backup, then the oplog lands in the bucket under
+  `<database>/<id>/pbmPitr/` every 10 minutes; the latest restorable time moves forward with it.
 - **Restore**: the database → **Actions → Restore from a backup** → from a backup, or from a point in time. This
   replaces the database's data. After a point-in-time restore, take a new full backup: PITR continues from it.
+  - **PostgreSQL** stops the database, restores its files (pgBackRest), and starts it again on a new timeline: the
+    pod is created again, and connections drop until it is up. Applications that reconnect are fine.
+  - **MongoDB** (logical backups) writes the data back into the running database: no new pod.
 - **A new database from a backup**: **Create database from a backup** builds a second database, for a test restore.
 
 Test one restore before you rely on it.
@@ -282,3 +308,4 @@ the UI's features (databases, backups, users and roles, single sign-on) its docu
 | A database stays initializing, two operators log about it | Another Percona operator watches all namespaces: narrow it ("Before you start") |
 | Backup fails with `AccessDenied` | The bucket policy does not allow the key (step 3) |
 | Backup fails with host errors | Endpoint or path-style setting (step 3) |
+| Adding the storage fails: "unable to connect to s3. Check your credentials" with the public ObjectStore hostname (behind Cloudflare); the `everest-server` log shows `HeadBucket … StatusCode: 403` | Cloudflare rewrites a header the S3 client signs ([ObjectStore behind Cloudflare Tunnel](objectstore.md#behind-cloudflare-tunnel)). Use the in-cluster endpoint (step 3) |
