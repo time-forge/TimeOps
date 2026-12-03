@@ -48,14 +48,14 @@ ready.
 
 ```bash
 kubectl -n cert-manager get pods
-# NAME                                       READY   STATUS      RESTARTS   AGE
-# cert-manager-bc8ddc9f6-t9kx9               1/1     Running     0          37s
-# cert-manager-cainjector-557444dc8d-tx6jm   1/1     Running     0          37s
-# cert-manager-startupapicheck-2p6r7         0/1     Completed   0          24s
-# cert-manager-webhook-bf7f8b575-cb4xh       1/1     Running     0          37s
+# NAME                                       READY   STATUS    RESTARTS   AGE
+# cert-manager-bc8ddc9f6-szrff               1/1     Running   0          97s
+# cert-manager-cainjector-557444dc8d-qrcv4   1/1     Running   0          98s
+# cert-manager-webhook-bf7f8b575-qrn5w       1/1     Running   0          97s
 ```
 
-Three pods `Running`; `cert-manager-startupapicheck` is the post-install job and stays `Completed`.
+Three pods `Running`. The post-install job `cert-manager-startupapicheck` is gone once it succeeded: the chart asks
+for that (`helm.sh/hook-delete-policy: hook-succeeded`), as with Helm. Its result is in the run log.
 
 ```bash
 kubectl get certificates -A
