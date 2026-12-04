@@ -2317,6 +2317,7 @@ export interface components {
             compose: string;
             /** Format: int32 */
             timeoutSeconds: null | number;
+            secretGroupIds?: null | string[];
         };
         CreateDockerHostRequest: {
             /** Format: uuid */
@@ -2480,6 +2481,8 @@ export interface components {
             createdBy: string;
             /** Format: date-time */
             updatedAt: null | string;
+            secretGroupIds: string[];
+            secretRefs: string[];
         };
         DockerAppRunDetailResponse: {
             run: components["schemas"]["DockerAppRunResponse"];
@@ -2487,6 +2490,12 @@ export interface components {
             changes: components["schemas"]["DockerPlannedChangeResponse"][];
             containers: components["schemas"]["DockerContainerResponse"][];
             compose: null | string;
+            secretVersions: {
+                [key: string]: number;
+            };
+            secretGroups: {
+                [key: string]: string;
+            };
         };
         /** @enum {unknown} */
         DockerAppRunMode: "plan" | "apply" | "uninstall";
@@ -3478,6 +3487,7 @@ export interface components {
             compose: string;
             /** Format: int32 */
             timeoutSeconds: null | number;
+            secretGroupIds?: null | string[];
         };
         UpdateEnvironmentRequest: {
             name: string;

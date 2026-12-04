@@ -42,7 +42,8 @@ public static class DockerMappings
     /// <param name="compose">The decrypted compose file; null when it does not decrypt.</param>
     public static DockerAppResponse ToResponse(this DockerApp app, string? hostName, string? compose) =>
         new(app.Id, app.Name, app.DockerHostId, hostName, compose, compose is null, app.TimeoutSeconds, app.Deployed, app.Revision,
-            app.LastAppliedAt, app.LastRunId, ReadContainers(app.ContainersJson), app.ContainersAt, app.CreatedAt, app.CreatedBy, app.UpdatedAt);
+            app.LastAppliedAt, app.LastRunId, ReadContainers(app.ContainersJson), app.ContainersAt, app.CreatedAt, app.CreatedBy, app.UpdatedAt,
+            app.SecretGroupIds(), app.SecretRefs());
 
     public static DockerAppRunResponse ToResponse(this DockerAppRun run) =>
         new(run.Id, run.AppId, run.DockerHostId, run.AppName, run.Mode.ToContract(), run.Status.ToContract(), run.Revision, run.TriggeredBy,

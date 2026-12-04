@@ -1,9 +1,12 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
+import type { EditorView } from "@uiw/react-codemirror"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { ArrowLeft } from "lucide-react"
 
 import type { DockerAppRunMode } from "@/@types/models"
+import { SecretPicker } from "@/components/apps/secret-picker"
 import { ContainerTable, DockerRunModeBadge } from "@/components/docker/docker-badges"
+import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
 import { YamlEditor } from "@/components/runs/yaml-editor"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Icon } from "@/components/shared/icons"
@@ -29,7 +32,10 @@ import {
   useStartDockerAppRun,
   useUpdateDockerApp,
 } from "@/hooks/api/use-docker"
+import { useGetSecretList } from "@/hooks/api/use-secret"
+import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
+import { resolvedSecrets } from "@/lib/secret-group"
 import { getErrorMessage } from "@/lib/api-response"
 import { formatAgo, formatDuration } from "@/lib/format"
 
@@ -55,6 +61,16 @@ function DockerAppPage() {
   const [compose, setCompose] = useState("")
   const [timeout, setTimeoutSeconds] = useState("")
   const [editError, setEditError] = useState<string | null>(null)
+  const [groupIds, setGroupIds] = useState<string[]>([])
+  const { data: allSecrets } = useGetSecretList(editing ? workspaceId : undefined)
+  const { data: groups } = useGetSecretGroupList(workspaceId)
+  const editor = useRef<EditorView | null>(null)
+  const insert = (text: string) => {
+    const view = editor.current
+    if (!view) return
+    view.dispatch(view.state.replaceSelection(text))
+    view.focus()
+  }
 
   if (isLoading || !workspaceId)
     return <div className="p-6 text-xs text-muted-foreground">Loading…</div>
@@ -83,13 +99,17 @@ function DockerAppPage() {
     )
   const openEditor = () => {
     setCompose(app.compose ?? "")
+    setGroupIds(app.secretGroupIds)
     setTimeoutSeconds(String(app.timeoutSeconds))
     setEditError(null)
     setEditing(true)
   }
   const save = () =>
     update.mutate(
-      { appId, request: { compose, timeoutSeconds: Number(timeout) || null } },
+      {
+        appId,
+        request: { compose, timeoutSeconds: Number(timeout) || null, secretGroupIds: groupIds },
+      },
       { onSuccess: () => setEditing(false), onError: (e) => setEditError(getErrorMessage(e)) }
     )
 
@@ -116,6 +136,16 @@ function DockerAppPage() {
             <span className="font-mono">{app.name}</span> · start timeout {app.timeoutSeconds}s ·{" "}
             {app.lastAppliedAt ? `applied ${formatAgo(app.lastAppliedAt)}` : "never applied"}
           </p>
+          {app.secretRefs.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Secrets: <span className="font-mono">{app.secretRefs.join(", ")}</span> from{" "}
+              <span className="font-mono">
+                {app.secretGroupIds
+                  .map((id) => groups?.find((g) => g.id === id)?.name ?? "?")
+                  .join(", ")}
+              </span>
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={app.composeUnreadable} onClick={openEditor}>
@@ -267,8 +297,28 @@ function DockerAppPage() {
               onChange={(e) => setTimeoutSeconds(e.target.value)}
             />
           </label>
+          {workspaceId && (
+            <DockerSecretGroupField
+              groups={groups ?? []}
+              workspaceId={workspaceId}
+              value={groupIds}
+              onChange={setGroupIds}
+              disabled={update.isPending}
+            />
+          )}
+          <div className="flex justify-end">
+            <SecretPicker
+              secrets={resolvedSecrets(allSecrets ?? [], groupIds)}
+              onInsert={insert}
+              disabled={update.isPending}
+            />
+          </div>
           <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
-            <YamlEditor value={compose} onChange={setCompose} />
+            <YamlEditor
+              value={compose}
+              onChange={setCompose}
+              onCreateEditor={(view) => (editor.current = view)}
+            />
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setEditing(false)}>

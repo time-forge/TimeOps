@@ -23,6 +23,8 @@ public sealed partial class DockerApp : AggregateRoot
     public const int ContainersJsonMaxLength = 32000;
     public const string EmptyList = "[]";
 
+    private readonly List<DockerAppSecretGroup> _secretGroups = [];
+
     public DockerApp(Guid workspaceId, Guid dockerHostId, string name, string composeCiphertext, int timeoutSeconds, string createdBy, DateTime now)
         : base(createdBy, now)
     {
@@ -33,7 +35,9 @@ public sealed partial class DockerApp : AggregateRoot
         DockerHostId = dockerHostId;
         Name = name;
         ContainersJson = EmptyList;
+        SecretRefsJson = EmptyList;
         Apply(composeCiphertext, timeoutSeconds);
+        _secretGroups.Add(new DockerAppSecretGroup(workspaceId, Id, workspaceId, 0)); // the default group's id is the workspace id
     }
 
     private DockerApp()
@@ -64,6 +68,38 @@ public sealed partial class DockerApp : AggregateRoot
     public string ContainersJson { get; private set; } = EmptyList;
 
     public DateTime? ContainersAt { get; private set; }
+
+    /// <summary>JSON list of the workspace secret names the compose file references (names, not values).</summary>
+    public string SecretRefsJson { get; private set; } = EmptyList;
+
+    /// <summary>The attached secret groups by position (link rows).</summary>
+    public IReadOnlyList<DockerAppSecretGroup> SecretGroups => _secretGroups;
+
+    /// <summary>The attached secret groups in resolution order (the last one wins for a name).</summary>
+    public IReadOnlyList<Guid> SecretGroupIds() => [.. _secretGroups.OrderBy(g => g.Position).Select(g => g.GroupId)];
+
+    public IReadOnlyList<string> SecretRefs() => App.ReadNames(SecretRefsJson);
+
+    /// <summary>Replaces the attached groups: 1 to <see cref="App.MaxSecretGroups"/>, no duplicates, in resolution order.</summary>
+    public void SetSecretGroups(IReadOnlyList<Guid> groupIds)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(groupIds.Count, nameof(groupIds));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(groupIds.Count, App.MaxSecretGroups, nameof(groupIds));
+        if (groupIds.Distinct().Count() != groupIds.Count) throw new ArgumentException("Secret groups must not repeat.", nameof(groupIds));
+        if (SecretGroupIds().SequenceEqual(groupIds)) return;
+        _secretGroups.Clear();
+        for (var i = 0; i < groupIds.Count; i++) _secretGroups.Add(new DockerAppSecretGroup(WorkspaceId, Id, groupIds[i], i));
+    }
+
+    /// <summary>Records the names the compose file references (at most <see cref="App.MaxSecretNames"/>, checked by the validator).</summary>
+    public void SetSecretRefs(IReadOnlyList<string> names)
+    {
+        if (!App.FitsSecretNames(names)) throw new ArgumentOutOfRangeException(nameof(names), "Too many secret names.");
+        SecretRefsJson = System.Text.Json.JsonSerializer.Serialize(names.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>The attached groups as a run snapshot (ordered JSON list of ids).</summary>
+    public string SecretGroupIdsJson() => System.Text.Json.JsonSerializer.Serialize(SecretGroupIds());
 
     public static bool IsValidName(string? name) => name is { Length: > 0 and <= NameMaxLength } && NameRegex().IsMatch(name);
 
@@ -103,4 +139,31 @@ public sealed partial class DockerApp : AggregateRoot
 
     [GeneratedRegex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?$")]
     private static partial Regex NameRegex();
+}
+
+/// <summary>A secret group attached to a Docker application, at a position (resolution order).</summary>
+public sealed class DockerAppSecretGroup
+{
+    internal DockerAppSecretGroup(Guid workspaceId, Guid dockerAppId, Guid groupId, int position)
+    {
+        Id = Guid.CreateVersion7();
+        WorkspaceId = workspaceId;
+        DockerAppId = dockerAppId;
+        GroupId = groupId;
+        Position = position;
+    }
+
+    private DockerAppSecretGroup()
+    {
+    }
+
+    public Guid Id { get; private set; }
+
+    public Guid WorkspaceId { get; private set; }
+
+    public Guid DockerAppId { get; private set; }
+
+    public Guid GroupId { get; private set; }
+
+    public int Position { get; private set; }
 }

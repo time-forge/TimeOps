@@ -46,6 +46,28 @@ Design: `docs/superpowers/specs/2026-12-04-docker-target-design.md`; API: `docs/
   decrypted in memory for the response and the script only; TimeOps never logs it. Docker's own output (run log,
   the last stderr line in a failure message) is stored as is and may quote a line of the file.
 
+## Secrets
+
+Spec: `docs/superpowers/specs/2026-12-04-docker-secrets-design.md`.
+
+- `${{ secrets.NAME }}` follows the Helm values rules (`SecretPlaceholders.ScanValues`, any string value, never keys);
+  `DockerSecrets` (Application) is the one place that collects names, builds the host compose file
+  (`${TIMEOPS_SECRET_NAME}`, other `${{` written `$${{`) and the env file.
+- Values travel only in the script's base64 `TIMEOPS_DOCKER_ENV_B64` into `.timeops.env` (600) or a temp file (plan),
+  never in the compose file, a log line or the command line. `ComposeEnvFile` is the one encoder (double quoted;
+  `\r` refused); change it only together with `RealDockerTests`.
+- Between runs `.timeops.env` holds the values in plain text (mode 600, login user only), like a compose file with
+  passwords would; uninstall removes it. The runner's script file (base64 values) is removed by traps on exit, HUP,
+  INT and TERM.
+- Masking has `ValueMask`'s limits: values shorter than `ValueMask.MinLength` are not masked, and a value echoed in
+  another encoding (compose's `$$`) is not recognised.
+- "In use" checks for Docker applications use their **current** groups only (Kubernetes applications also check the
+  groups of their last successful apply, for save and apply): a run repeated from an older run fails cleanly when a
+  secret it used was deleted. Phase 2b adds save and apply and the "used by" lists.
+- Resolution goes through `SecretResolution` / `ISecretResolutionService`; the run checks groups again (deleted,
+  scoped) and masks every value (`ValueMask`). Docker applications attach only groups without scopes until Docker host
+  scopes exist (phase 2b).
+
 ## Tests
 
 - Engine tests run the real scripts in a local `sh` with a fake `docker` (and a failing `sudo`) first on the `PATH`

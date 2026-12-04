@@ -413,8 +413,10 @@ Push each log line to the UI via SignalR to watch the build in realtime.
 - **Docker CLI over SSH** (decided 2026-12-04, `docs/superpowers/specs/2026-12-04-docker-target-design.md`): SSH.NET
   with the pinned host key, fixed scripts with values as base64-encoded variables (no Docker.DotNet: it would need the
   Docker API exposed over TCP, which has no auth). Engine `TimeOps.Docker`; Docker hosts and Docker applications in
-  tables of their own. Phase 1 (compose YAML, plan / apply / uninstall runs) built 2026-12-04; phase 2: secrets,
-  environments, Git source; phase 3: images from releases, Swarm.
+  tables of their own. Phase 1 (compose YAML, plan / apply / uninstall runs, plan = `compose up --dry-run`) built
+  2026-12-04. Phase 2: secrets (`docs/superpowers/specs/2026-12-04-docker-secrets-design.md`: 2a references and
+  attached groups, 2b Docker host scopes and save and apply), then environments, Git source; phase 3: images from
+  releases, Swarm.
 - Reverse proxy: **Traefik** or **Caddy**, configured via labels.
 - Rollback: keep the previous tag and redeploy using it.
 - **Agentless** (decided 2026-12-04, AGENTS.md "Decisions"): container state is pulled over SSH (`docker compose ps

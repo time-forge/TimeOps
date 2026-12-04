@@ -83,7 +83,7 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
             var dockerApp = new DockerApp(ws.Id, dockerHost.Id, "shop", "dp1:ciphertext", DockerApp.DefaultTimeoutSeconds, "tester", now);
             var dockerApps = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IDockerAppRepository>();
             await dockerApps.AddAsync(dockerApp, Ct);
-            var dockerRun = new DockerAppRun(dockerApp, DockerAppRunMode.Plan, dockerApp.ComposeCiphertext, "tester", now);
+            var dockerRun = new DockerAppRun(dockerApp, DockerAppRunMode.Plan, dockerApp.ComposeCiphertext, dockerApp.SecretGroupIdsJson(), "tester", now);
             Assert.True(await dockerApps.TryAddRunAsync(dockerRun, Ct));
             await dockerApps.AddRunLogAsync(new DockerAppRunLog(ws.Id, dockerRun.Id, null, 1, 1, "line", now), Ct);
             await dockerApps.SaveChangesAsync(Ct);
@@ -103,6 +103,7 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         Assert.False(await db.Set<EnvironmentRule>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<DockerHost>().AnyAsync(h => h.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<DockerApp>().AnyAsync(a => a.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<DockerAppSecretGroup>().AnyAsync(l => l.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<DockerAppRun>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<DockerAppRunLog>().AnyAsync(l => l.WorkspaceId == ws.Id, Ct));
         Assert.Equal([keep.Id], (await db.Set<ApiToken>().SingleAsync(t => t.Id == token.Id, Ct)).Workspaces.Select(w => w.WorkspaceId));

@@ -16,11 +16,18 @@ public sealed class RealDockerTests : IDisposable
         services:
           web:
             image: nginx:alpine
+            environment:
+              SECRET: ${TIMEOPS_SECRET_TRICKY}
             healthcheck:
               test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
               interval: 2s
               retries: 15
         """;
+
+    /// <summary>Quotes, $, backticks, an interpolation, a comment sign, a tab and a newline: must reach the container as is.</summary>
+    private const string Tricky = "p'q\"r$HOME `id` ${OTHER} $$ #c\tt\nline2\\end";
+
+    private static readonly string Env = ComposeEnvFile.Format(new Dictionary<string, string> { [ComposeEnvFile.Variable("TRICKY")] = Tricky });
 
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);
     private readonly string _home = Path.Combine(Path.GetTempPath(), "timeops-docker-e2e-" + Guid.NewGuid().ToString("N"));
@@ -40,25 +47,26 @@ public sealed class RealDockerTests : IDisposable
         var versions = await client.CheckAsync(Ct);
         Assert.NotEmpty(versions.DockerVersion);
 
-        var plan = await client.ValidateAsync(project, Compose, Log, Ct);
+        var plan = await client.ValidateAsync(project, Compose, Env, Log, Ct);
         Assert.Equal(["web"], plan.Services);
         Assert.Equal(["nginx:alpine"], plan.Images);
 
         await client.EnsureOwnedAsync(project, Ct);
-        var fresh = await client.DryRunAsync(project, Compose, Log, Ct);
+        var fresh = await client.DryRunAsync(project, Compose, Env, Log, Ct);
         Assert.Contains(fresh, c => c is { Kind: PlannedKind.Container, Service: "web", Action: PlannedAction.Create });
-        await client.WriteAsync(project, Compose, Ct);
+        await client.WriteAsync(project, Compose, Env, Ct);
         try
         {
             await client.PullAsync(project, Timeout, Log, Ct);
             await client.UpAsync(project, 120, Log, Ct);
             await client.EnsureOwnedAsync(project, Ct); // now running from our own file
-            var again = await client.DryRunAsync(project, Compose, Log, Ct);
+            var again = await client.DryRunAsync(project, Compose, Env, Log, Ct);
             Assert.Contains(again, c => c is { Kind: PlannedKind.Container, Service: "web", Action: PlannedAction.Unchanged });
-            var changed = await client.DryRunAsync(project, Compose.Replace("retries: 15", "retries: 16"), Log, Ct);
+            var changed = await client.DryRunAsync(project, Compose.Replace("retries: 15", "retries: 16"), Env, Log, Ct);
             Assert.Contains(changed, c => c is { Kind: PlannedKind.Container, Service: "web", Action: PlannedAction.Recreate });
 
             var running = Assert.Single(await client.PsAsync(project, Ct));
+            Assert.Contains("SECRET=" + Tricky, await ContainerEnvAsync(running.Name));
             Assert.Equal("running", running.State);
             Assert.Equal("healthy", running.Health);
         }
@@ -67,6 +75,16 @@ public sealed class RealDockerTests : IDisposable
             await client.DownAsync(project, Timeout, Log, Ct);
         }
         Assert.Empty(await client.PsAsync(project, Ct));
+    }
+
+    /// <summary>The container's environment as Docker stores it (one entry per variable).</summary>
+    private static async Task<IReadOnlyList<string>> ContainerEnvAsync(string container)
+    {
+        var start = new ProcessStartInfo("docker", ["inspect", "--format", "{{json .Config.Env}}", container]) { RedirectStandardOutput = true };
+        using var process = Process.Start(start)!;
+        var json = await process.StandardOutput.ReadToEndAsync(Ct);
+        await process.WaitForExitAsync(Ct);
+        return System.Text.Json.JsonSerializer.Deserialize<List<string>>(json) ?? [];
     }
 
     public void Dispose()

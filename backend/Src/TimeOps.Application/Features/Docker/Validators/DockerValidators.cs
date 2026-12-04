@@ -4,6 +4,7 @@ using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Docker;
 using TimeOps.Contracts.Runs;
 using TimeOps.Domains.Entities;
+using TimeOps.Kubernetes.Secrets;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 using DockerAppRunMode = TimeOps.Contracts.Docker.DockerAppRunMode;
@@ -18,6 +19,9 @@ internal static class DockerValidation
     private const string NoServicesMessage = "The compose file needs a `services` mapping with at least one service.";
     private const string ServicesKey = "services";
     private const string ComposeProperty = "Compose";
+    private const string SecretGroupIdsProperty = "SecretGroupIds";
+    private static readonly string TooManyNamesMessage =
+        $"Too many secret references: at most {App.MaxSecretNames} names and {App.SecretNamesJsonMaxLength} characters of names in all.";
 
     public static void AppName<T>(AbstractValidator<T> v, Func<T, string?> name) =>
         v.RuleFor(x => name(x)).NotEmpty().MaximumLength(DockerApp.NameMaxLength)
@@ -35,9 +39,26 @@ internal static class DockerValidation
             {
                 if (string.IsNullOrWhiteSpace(text)) return;
                 var problem = Problem(text);
-                if (problem is not null) context.AddFailure(ComposeProperty, problem);
+                if (problem is not null)
+                {
+                    context.AddFailure(ComposeProperty, problem);
+                    return;
+                }
+                // ${{ secrets.NAME }} in string values only (same rules as Helm values): wrong spellings, keys.
+                var (names, issues) = SecretPlaceholders.ScanValues(text);
+                foreach (var issue in issues) context.AddFailure(ComposeProperty, $"{issue.Path}: {issue.Message}");
+                if (!App.FitsSecretNames(names)) context.AddFailure(ComposeProperty, TooManyNamesMessage);
             }));
     }
+
+    /// <summary>Optional ordered group ids: 1 to <see cref="App.MaxSecretGroups"/>, no empty id, no repeat.</summary>
+    public static void SecretGroups<T>(AbstractValidator<T> v, Func<T, IReadOnlyList<Guid>?> groupIds) =>
+        v.RuleFor(x => groupIds(x))
+            .Must(ids => ids is null || ids.Count is > 0 and <= App.MaxSecretGroups)
+            .WithMessage($"Attach between 1 and {App.MaxSecretGroups} secret groups.")
+            .Must(ids => ids is null || (ids.All(id => id != Guid.Empty) && ids.Distinct().Count() == ids.Count))
+            .WithMessage("Attach each secret group once.")
+            .OverridePropertyName(SecretGroupIdsProperty);
 
     private static string? Problem(string text)
     {
@@ -76,6 +97,7 @@ public sealed class CreateDockerAppRequestValidator : AbstractValidator<CreateDo
         DockerValidation.AppName(this, x => x.Name);
         DockerValidation.Compose(this, x => x.Compose);
         DockerValidation.Timeout(this, x => x.TimeoutSeconds);
+        DockerValidation.SecretGroups(this, x => x.SecretGroupIds);
     }
 }
 
@@ -85,6 +107,7 @@ public sealed class UpdateDockerAppRequestValidator : AbstractValidator<UpdateDo
     {
         DockerValidation.Compose(this, x => x.Compose);
         DockerValidation.Timeout(this, x => x.TimeoutSeconds);
+        DockerValidation.SecretGroups(this, x => x.SecretGroupIds);
     }
 }
 

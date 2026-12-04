@@ -21,6 +21,7 @@ public sealed class SecretService(
     ISecretGroupRepository groups,
     ISecretResolutionService resolution,
     IAppRepository apps,
+    IDockerAppRepository dockerApps,
     IClusterRepository clusters,
     IEnvironmentRepository environments,
     IWorkspaceRepository workspaces,
@@ -81,8 +82,9 @@ public sealed class SecretService(
     {
         var secret = await secrets.FindAsync(workspaceId, secretId, ct);
         if (secret is null) return SecretErrors.NotFound(secretId);
-        var users = await ResolvingAppsAsync(secret, ct);
-        if (users.Count > 0) return SecretErrors.InUse(secret.Name, users.Select(a => a.Name));
+        var users = (await ResolvingAppsAsync(secret, ct)).Select(a => a.Name)
+            .Concat((await ResolvingDockerAppsAsync(secret, ct)).Select(a => a.Name)).ToList();
+        if (users.Count > 0) return SecretErrors.InUse(secret.Name, users);
         secrets.Delete(secret);
         await secrets.SaveChangesAsync(ct);
         return Result.Ok();
@@ -181,6 +183,18 @@ public sealed class SecretService(
                 || await apps.FindLastSuccessfulApplyAsync(secret.WorkspaceId, app.Id, ct) is { } last
                 && await resolution.ResolvesFromAsync(app, last.SecretGroupIds(), secret.Name, secret.GroupId, ct))
                 result.Add(app);
+        }
+        return result;
+    }
+
+    /// <summary>Docker applications whose compose file references the name and whose groups resolve it to this secret.</summary>
+    private async Task<IReadOnlyList<DockerApp>> ResolvingDockerAppsAsync(WorkspaceSecret secret, CancellationToken ct)
+    {
+        var result = new List<DockerApp>();
+        foreach (var app in await dockerApps.ListUsingSecretAsync(secret.WorkspaceId, secret.Name, ct))
+        {
+            var found = (await resolution.ResolveAsync(secret.WorkspaceId, app.SecretGroupIds(), [secret.Name], ct)).Found;
+            if (found.TryGetValue(secret.Name, out var resolved) && resolved.Id == secret.Id) result.Add(app);
         }
         return result;
     }

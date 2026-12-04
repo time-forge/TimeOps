@@ -34,9 +34,13 @@ public sealed record DockerHostResponse(
 /// <param name="Name">The compose project name on the host: a lowercase DNS label (≤ 63), unique per host; never changes.</param>
 /// <param name="Compose">The compose file (YAML), ≤ 64,000 UTF-8 bytes. Encrypted at rest, never logged.</param>
 /// <param name="TimeoutSeconds">How long <c>compose up --wait</c> waits for the services, 30–3600; null = 300.</param>
-public sealed record CreateDockerAppRequest(Guid DockerHostId, string Name, string Compose, int? TimeoutSeconds);
+/// <param name="SecretGroupIds">Secret groups <c>${{ secrets.NAME }}</c> resolves from, in order (the last holding a name wins);
+/// null = the workspace's default group. Only groups without scopes (phase 2a).</param>
+public sealed record CreateDockerAppRequest(Guid DockerHostId, string Name, string Compose, int? TimeoutSeconds,
+    IReadOnlyList<Guid>? SecretGroupIds = null);
 
-public sealed record UpdateDockerAppRequest(string Compose, int? TimeoutSeconds);
+/// <param name="SecretGroupIds">null = keep the attached groups.</param>
+public sealed record UpdateDockerAppRequest(string Compose, int? TimeoutSeconds, IReadOnlyList<Guid>? SecretGroupIds = null);
 
 /// <param name="Health">Empty when the service has no health check.</param>
 public sealed record DockerContainerResponse(string Service, string Name, string Image, string State, string Health, string Status);
@@ -55,6 +59,8 @@ public sealed record DockerAppSummaryResponse(
     DateTime CreatedAt);
 
 /// <param name="Compose">Null when it cannot be decrypted (<paramref name="ComposeUnreadable"/>).</param>
+/// <param name="SecretGroupIds">Attached secret groups in resolution order.</param>
+/// <param name="SecretRefs">Workspace secret names the compose file references.</param>
 /// <param name="Containers">The containers seen last (after a run, or a refresh) at <paramref name="ContainersAt"/>.</param>
 public sealed record DockerAppResponse(
     Guid Id,
@@ -72,7 +78,9 @@ public sealed record DockerAppResponse(
     DateTime? ContainersAt,
     DateTime CreatedAt,
     string CreatedBy,
-    DateTime? UpdatedAt);
+    DateTime? UpdatedAt,
+    IReadOnlyList<Guid> SecretGroupIds,
+    IReadOnlyList<string> SecretRefs);
 
 /// <summary>Docker applications list. <see cref="Search"/> matches the name.</summary>
 public sealed record DockerAppListRequest(int? Page, int? PageSize, Guid? DockerHostId, string? Search, string? SortBy = null, bool? SortDesc = null);
@@ -135,8 +143,11 @@ public sealed record DockerPlannedChangeResponse(DockerPlannedKind Kind, string 
 /// <summary>Steps use the provisioning step shape (status "running" | "ok" | "failed").</summary>
 /// <param name="Changes">What the apply would do (plan) or did (apply), from <c>compose up --dry-run</c>; empty for uninstall.</param>
 /// <param name="Compose">The compose file this run used; null when it cannot be decrypted.</param>
+/// <param name="SecretVersions">Workspace secret name → version the run resolved; empty when it used none.</param>
+/// <param name="SecretGroups">Workspace secret name → name of the group it came from (empty for a deleted group).</param>
 public sealed record DockerAppRunDetailResponse(DockerAppRunResponse Run, IReadOnlyList<RunStepResponse> Steps,
-    IReadOnlyList<DockerPlannedChangeResponse> Changes, IReadOnlyList<DockerContainerResponse> Containers, string? Compose);
+    IReadOnlyList<DockerPlannedChangeResponse> Changes, IReadOnlyList<DockerContainerResponse> Containers, string? Compose,
+    IReadOnlyDictionary<string, int> SecretVersions, IReadOnlyDictionary<string, string> SecretGroups);
 
 /// <summary>Docker application runs list (newest first). <see cref="Status"/> / <see cref="Mode"/> as the API writes them.</summary>
 public sealed record DockerAppRunListRequest(int? Page, int? PageSize, Guid? AppId, string? Status, string? Mode, string? SortBy = null,

@@ -43,6 +43,9 @@ public static class DockerAppErrors
         public const string HostBusy = "DOCKER_APP_HOST_BUSY";
         public const string ServerBusy = "DOCKER_APP_SERVER_BUSY";
         public const string NothingToUninstall = "DOCKER_APP_NOTHING_TO_UNINSTALL";
+        public const string SecretUnknown = "DOCKER_APP_SECRET_UNKNOWN";
+        public const string SecretGroupUnknown = "DOCKER_APP_SECRET_GROUP_UNKNOWN";
+        public const string SecretGroupScoped = "DOCKER_APP_SECRET_GROUP_SCOPED";
     }
 
     public static AppError NotFound(Guid appId) =>
@@ -64,6 +67,20 @@ public static class DockerAppErrors
 
     public static AppError ServerBusy =>
         AppError.Conflict(Codes.ServerBusy, "A provisioning run is queued or running on the Docker host's server. Wait for it or cancel it.");
+
+    /// <summary>References to secrets no attached group holds; each with the closest name of those groups when one is near.</summary>
+    public static AppError SecretUnknown(IEnumerable<(string Name, string? Suggestion)> missing) =>
+        AppError.BadRequest(Codes.SecretUnknown, string.Join(" ", missing.Select(m => m.Suggestion is null
+            ? $"Secret {m.Name} is not in the application's secret groups."
+            : $"Secret {m.Name} is not in the application's secret groups. Did you mean {m.Suggestion}?")));
+
+    public static AppError SecretGroupUnknown(IEnumerable<Guid> ids) =>
+        AppError.BadRequest(Codes.SecretGroupUnknown, $"Secret group(s) {string.Join(", ", ids)} do not exist in this workspace.");
+
+    /// <summary>Groups with scopes name clusters and namespaces; Docker applications may attach unrestricted groups only (for now).</summary>
+    public static AppError SecretGroupScoped(IEnumerable<string> groups) =>
+        AppError.BadRequest(Codes.SecretGroupScoped,
+            $"Secret group(s) {string.Join(", ", groups)} have scopes (clusters, namespaces, environments): Docker applications can attach only groups without scopes for now.");
 
     public static AppError NothingToUninstall(string name) =>
         AppError.BadRequest(Codes.NothingToUninstall, $"Docker application '{name}' has nothing deployed to uninstall.");

@@ -1300,6 +1300,14 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 
+                    b.Property<string>("SecretRefsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("secret_refs_json");
+
                     b.Property<int>("TimeoutSeconds")
                         .HasColumnType("integer")
                         .HasColumnName("timeout_seconds");
@@ -1423,6 +1431,19 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("revision");
 
+                    b.Property<string>("SecretGroupIdsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("secret_group_ids_json");
+
+                    b.Property<string>("SecretVersionsJson")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("secret_versions_json");
+
                     b.Property<DateTime?>("StartedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");
@@ -1528,6 +1549,41 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasDatabaseName("ix_docker_application_run_logs_workspace_id_run_id_seq_from");
 
                     b.ToTable("docker_application_run_logs", (string)null);
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.DockerAppSecretGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DockerAppId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("docker_app_id");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_docker_app_secret_groups");
+
+                    b.HasIndex("WorkspaceId", "GroupId")
+                        .HasDatabaseName("ix_docker_app_secret_groups_workspace_id_group_id");
+
+                    b.HasIndex("WorkspaceId", "DockerAppId", "GroupId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_docker_app_secret_groups_workspace_id_docker_app_id_group_id");
+
+                    b.ToTable("docker_app_secret_groups", (string)null);
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.DockerHost", b =>
@@ -2972,6 +3028,25 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasConstraintName("fk_docker_application_run_logs_docker_application_runs_workspa");
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.DockerAppSecretGroup", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.DockerApp", null)
+                        .WithMany("SecretGroups")
+                        .HasForeignKey("WorkspaceId", "DockerAppId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_docker_app_secret_groups_docker_applications_workspace_id_d");
+
+                    b.HasOne("TimeOps.Domains.Entities.SecretGroup", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "GroupId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_docker_app_secret_groups_secret_group_workspace_id_group_id");
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.DockerHost", b =>
                 {
                     b.HasOne("TimeOps.Domains.Entities.Workspace", null)
@@ -3178,6 +3253,11 @@ namespace TimeOps.Migrations.Postgres.Migrations
             modelBuilder.Entity("TimeOps.Domains.Entities.Cluster", b =>
                 {
                     b.Navigation("Nodes");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.DockerApp", b =>
+                {
+                    b.Navigation("SecretGroups");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.SecretGroup", b =>

@@ -35,9 +35,9 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
     }
 
     /// <summary><c>compose config</c> on <paramref name="compose"/> without writing anything on the host.</summary>
-    public async Task<ComposePlan> ValidateAsync(ComposeProject project, string compose, Action<string, bool> onError, CancellationToken ct)
+    public async Task<ComposePlan> ValidateAsync(ComposeProject project, string compose, string? envFile, Action<string, bool> onError, CancellationToken ct)
     {
-        var output = await RunCollectingAsync(Operations.Validate, DockerScripts.Validate, Variables(project, compose), project: true, commandTimeout, ct,
+        var output = await RunCollectingAsync(Operations.Validate, DockerScripts.Validate, Variables(project, compose, envFile), project: true, commandTimeout, ct,
             onError);
         var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return new ComposePlan(Values(lines, DockerScripts.ServiceKey), Values(lines, DockerScripts.ImageKey).Distinct(StringComparer.Ordinal).ToList());
@@ -48,11 +48,12 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
     /// recreated, started or removed, and which images pulled. Writes nothing on the host; every line also goes to
     /// <paramref name="onLine"/>.
     /// </summary>
-    public async Task<IReadOnlyList<PlannedChange>> DryRunAsync(ComposeProject project, string compose, Action<string, bool> onLine, CancellationToken ct)
+    public async Task<IReadOnlyList<PlannedChange>> DryRunAsync(ComposeProject project, string compose, string? envFile, Action<string, bool> onLine,
+        CancellationToken ct)
     {
         var lines = new List<string>();
         string? lastError = null;
-        var script = DockerScripts.Build(DockerScripts.DryRun, Variables(project, compose), project: true);
+        var script = DockerScripts.Build(DockerScripts.DryRun, Variables(project, compose, envFile), project: true);
         var exit = await shell.RunAsync(DockerScripts.Runner, script, commandTimeout, (line, isError) =>
         {
             lock (lines) lines.Add(line);
@@ -149,9 +150,12 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         throw new DockerCommandException(DockerFailure.ForeignProject, string.Format(CultureInfo.InvariantCulture, ForeignMessage, project.Name, existing.ConfigFiles));
     }
 
-    /// <summary>Writes the compose file (private directory, mode 600, atomic rename).</summary>
-    public Task WriteAsync(ComposeProject project, string compose, CancellationToken ct) =>
-        RunCollectingAsync(Operations.Write, DockerScripts.Write, Variables(project, compose), project: true, commandTimeout, ct);
+    /// <summary>
+    /// Writes the compose file and the env file (<see cref="ComposeEnvFile"/>; null removes it) in the private project
+    /// directory, mode 600, atomic renames.
+    /// </summary>
+    public Task WriteAsync(ComposeProject project, string compose, string? envFile, CancellationToken ct) =>
+        RunCollectingAsync(Operations.Write, DockerScripts.Write, Variables(project, compose, envFile), project: true, commandTimeout, ct);
 
     public Task PullAsync(ComposeProject project, TimeSpan timeout, Action<string, bool> onLine, CancellationToken ct) =>
         RunStreamingAsync(Operations.Pull, DockerScripts.Pull, Variables(project), timeout, onLine, ct);
@@ -257,11 +261,12 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         if (exit != 0) throw Failed(operation, exit, lastError);
     }
 
-    private static Dictionary<string, string> Variables(ComposeProject? project = null, string? compose = null)
+    private static Dictionary<string, string> Variables(ComposeProject? project = null, string? compose = null, string? envFile = null)
     {
         var variables = new Dictionary<string, string>(StringComparer.Ordinal);
         if (project is not null) variables[DockerScripts.ProjectVariable] = project.Name;
         if (compose is not null) variables[DockerScripts.ComposeVariable] = compose;
+        if (!string.IsNullOrEmpty(envFile)) variables[DockerScripts.EnvVariable] = envFile;
         return variables;
     }
 

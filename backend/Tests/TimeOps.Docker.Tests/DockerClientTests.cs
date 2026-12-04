@@ -39,7 +39,7 @@ public sealed class DockerClientTests : IDisposable
     [Fact]
     public async Task Write_StoresExactBytes_Mode600_AndNoValueOnTheCommandLine()
     {
-        await Client.WriteAsync(_project, Compose, Ct);
+        await Client.WriteAsync(_project, Compose, null, Ct);
 
         var file = Path.Combine(_host.ProjectDirectory("shop"), ComposeProject.ComposeFileName);
         Assert.Equal(Compose, await File.ReadAllTextAsync(file, Ct));
@@ -51,9 +51,49 @@ public sealed class DockerClientTests : IDisposable
     }
 
     [Fact]
+    public async Task Write_WithEnvFile_StoresItPrivate_AndWithoutRemovesIt()
+    {
+        const string env = "TIMEOPS_SECRET_DB=\"p$$ss\"\n";
+        var file = Path.Combine(_host.ProjectDirectory("shop"), ".timeops.env");
+
+        await Client.WriteAsync(_project, Compose, env, Ct);
+
+        Assert.Equal(env, await File.ReadAllTextAsync(file, Ct));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
+        Assert.DoesNotContain("p$$ss", _host.Scripts.Last());
+
+        await Client.UpAsync(_project, 60, (_, _) => { }, Ct);
+        Assert.Contains(_host.DockerCalls, c => c.StartsWith($"compose --env-file {file} -p shop -f compose.yaml up", StringComparison.Ordinal));
+
+        await Client.WriteAsync(_project, Compose, null, Ct);
+        Assert.False(File.Exists(file));
+    }
+
+    [Fact]
+    public async Task Validate_WithEnvFile_UsesATemporaryFile_NotTheProject()
+    {
+        await Client.ValidateAsync(_project, Compose, "TIMEOPS_SECRET_DB=\"x\"\n", (_, _) => { }, Ct);
+
+        var call = Assert.Single(_host.DockerCalls, c => c.Contains("config --services", StringComparison.Ordinal));
+        Assert.Matches("^compose --env-file /\\S+ -p shop ", call);
+        Assert.False(Directory.Exists(_host.ProjectDirectory("shop")));
+    }
+
+    [Fact]
+    public async Task Down_RemovesTheEnvFile()
+    {
+        await Client.WriteAsync(_project, Compose, "TIMEOPS_SECRET_DB=\"x\"\n", Ct);
+
+        await Client.DownAsync(_project, Timeout, (_, _) => { }, Ct);
+
+        Assert.False(File.Exists(Path.Combine(_host.ProjectDirectory("shop"), ".timeops.env")));
+        Assert.True(File.Exists(Path.Combine(_host.ProjectDirectory("shop"), ComposeProject.ComposeFileName)));
+    }
+
+    [Fact]
     public async Task Validate_ReturnsServicesAndDistinctImages()
     {
-        var plan = await Client.ValidateAsync(_project, Compose, (_, _) => { }, Ct);
+        var plan = await Client.ValidateAsync(_project, Compose, null, (_, _) => { }, Ct);
 
         Assert.Equal(["web", "db"], plan.Services);
         Assert.Equal(["nginx:1.27", "postgres:17"], plan.Images);
@@ -65,7 +105,7 @@ public sealed class DockerClientTests : IDisposable
     {
         var lines = new List<string>();
 
-        var plan = await Client.DryRunAsync(_project, Compose, (line, _) => lines.Add(line), Ct);
+        var plan = await Client.DryRunAsync(_project, Compose, null, (line, _) => lines.Add(line), Ct);
 
         Assert.Equal([new PlannedChange(PlannedKind.Container, "shop-web-1", "web", PlannedAction.Create)], plan);
         Assert.Equal(2, lines.Count);
@@ -77,7 +117,7 @@ public sealed class DockerClientTests : IDisposable
     [Fact]
     public async Task Up_RunsComposeUpInTheProjectDirectory_AndStreamsLines()
     {
-        await Client.WriteAsync(_project, Compose, Ct);
+        await Client.WriteAsync(_project, Compose, null, Ct);
         var lines = new List<string>();
 
         await Client.UpAsync(_project, 120, (line, _) => lines.Add(line), Ct);
@@ -89,7 +129,7 @@ public sealed class DockerClientTests : IDisposable
     [Fact]
     public async Task Pull_WhenComposeFails_ThrowsWithLastErrorLine()
     {
-        await Client.WriteAsync(_project, Compose, Ct);
+        await Client.WriteAsync(_project, Compose, null, Ct);
         _host.Environment["FAKE_DOCKER_FAIL"] = "pull";
 
         var error = await Assert.ThrowsAsync<DockerCommandException>(() => Client.PullAsync(_project, Timeout, (_, _) => { }, Ct));

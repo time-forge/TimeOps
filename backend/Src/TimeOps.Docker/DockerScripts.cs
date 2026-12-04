@@ -9,13 +9,19 @@ namespace TimeOps.Docker;
 /// </summary>
 internal static class DockerScripts
 {
-    /// <summary>Same runner as the provisioning engine: wrapped in <c>sh -c</c> so any login shell runs it the same.</summary>
+    /// <summary>
+    /// The provisioning engine's runner, wrapped in <c>sh -c</c> so any login shell runs it the same, plus traps: the
+    /// script file (it may carry secret values, base64) is removed on exit, also when the SSH session drops (HUP) or the
+    /// run is stopped (INT, TERM).
+    /// </summary>
     public const string Runner =
-        "sh -c 'umask 077; f=$(mktemp) || exit 125; cat > \"$f\"; sh \"$f\" < /dev/null; rc=$?; rm -f \"$f\"; exit $rc'";
+        "sh -c 'umask 077; f=$(mktemp) || exit 125; trap \"rm -f \\\"$f\\\"\" EXIT; trap \"exit 129\" HUP INT TERM; cat > \"$f\"; sh \"$f\" < /dev/null'";
 
     public const string ProjectVariable = "TIMEOPS_DOCKER_PROJECT";
     public const string ComposeVariable = "TIMEOPS_DOCKER_COMPOSE_B64";
     public const string WaitVariable = "TIMEOPS_DOCKER_WAIT";
+    /// <summary>The env file of the run (secret values, <see cref="ComposeEnvFile"/>), base64 like the compose file.</summary>
+    public const string EnvVariable = "TIMEOPS_DOCKER_ENV_B64";
 
     public const int DockerMissingExit = 91;
     public const int NoDaemonAccessExit = 90;
@@ -42,9 +48,32 @@ internal static class DockerScripts
 
         """;
 
+    /// <summary>
+    /// <c>"$@"</c> = the env files of every compose command: the project's own <c>.env</c> (passing <c>--env-file</c> turns
+    /// off compose's default lookup) then TimeOps' file with the secret values.
+    /// </summary>
     private const string ProjectPrelude = """
         DIR="$HOME/.timeops/docker/$TIMEOPS_DOCKER_PROJECT"
         P="$TIMEOPS_DOCKER_PROJECT"
+        set --
+        if [ -f "$DIR/.env" ]; then set -- "$@" --env-file "$DIR/.env"; fi
+
+        """;
+
+    /// <summary>The env file the last apply wrote (pull, up, down, ps).</summary>
+    private const string StoredEnv = """
+        if [ -f "$DIR/.timeops.env" ]; then set -- "$@" --env-file "$DIR/.timeops.env"; fi
+
+        """;
+
+    /// <summary>The run's own values in a private temp file, removed on exit (validate, dry run: nothing written in the project).</summary>
+    private const string RunEnv = """
+        if [ -n "${TIMEOPS_DOCKER_ENV_B64:-}" ]; then
+          T=$(mktemp) || exit 94
+          trap 'rm -f "$T"' EXIT
+          printf '%s' "$TIMEOPS_DOCKER_ENV_B64" | base64 -d > "$T" || exit 94
+          set -- "$@" --env-file "$T"
+        fi
 
         """;
 
@@ -55,9 +84,9 @@ internal static class DockerScripts
         """;
 
     /// <summary>Services and images only: the resolved config may show values.</summary>
-    public const string Validate = """
-        SV=$(printf '%s' "$TIMEOPS_DOCKER_COMPOSE_B64" | base64 -d | $D compose -p "$P" --project-directory "$DIR" -f - config --services) || exit $?
-        IM=$(printf '%s' "$TIMEOPS_DOCKER_COMPOSE_B64" | base64 -d | $D compose -p "$P" --project-directory "$DIR" -f - config --images) || exit $?
+    public const string Validate = RunEnv + """
+        SV=$(printf '%s' "$TIMEOPS_DOCKER_COMPOSE_B64" | base64 -d | $D compose "$@" -p "$P" --project-directory "$DIR" -f - config --services) || exit $?
+        IM=$(printf '%s' "$TIMEOPS_DOCKER_COMPOSE_B64" | base64 -d | $D compose "$@" -p "$P" --project-directory "$DIR" -f - config --images) || exit $?
         printf '%s\n' "$SV" | sed 's/^/service=/'
         printf '%s\n' "$IM" | sed 's/^/image=/'
         """;
@@ -66,8 +95,8 @@ internal static class DockerScripts
     /// What <c>up</c> would do to the running project, without doing it (<c>--dry-run</c>, Compose 2.18+): the file comes
     /// from stdin, nothing is written on the host. Compose prints its progress lines on stderr.
     /// </summary>
-    public const string DryRun = """
-        printf '%s' "$TIMEOPS_DOCKER_COMPOSE_B64" | base64 -d | $D compose --dry-run -p "$P" --project-directory "$DIR" -f - up -d --remove-orphans
+    public const string DryRun = RunEnv + """
+        printf '%s' "$TIMEOPS_DOCKER_COMPOSE_B64" | base64 -d | $D compose --dry-run "$@" -p "$P" --project-directory "$DIR" -f - up -d --remove-orphans
         """;
 
     /// <summary>The compose file TimeOps writes, then every project of the daemon (ownership check).</summary>
@@ -77,36 +106,46 @@ internal static class DockerScripts
         """;
 
     /// <summary>Private directory and file; written to a temp file, then renamed.</summary>
+    /// <summary>
+    /// Private directory and files, each written to a temp file then renamed: the compose file, and <c>.timeops.env</c>
+    /// with the run's secret values (removed when the run has none).
+    /// </summary>
     public const string Write = """
         mkdir -p "$DIR" || exit 94
         chmod 700 "$DIR" 2>/dev/null
         t=$(mktemp "$DIR/.compose.XXXXXX") || exit 94
-        if printf '%s' "$TIMEOPS_DOCKER_COMPOSE_B64" | base64 -d > "$t" && chmod 600 "$t" && mv -f "$t" "$DIR/compose.yaml"; then exit 0; fi
-        rm -f "$t"
-        exit 94
-        """;
-
-    public const string Pull = """
-        cd "$DIR" || exit 94
-        $D compose -p "$P" -f compose.yaml pull --ignore-buildable
-        """;
-
-    public const string Up = """
-        cd "$DIR" || exit 94
-        $D compose -p "$P" -f compose.yaml up -d --remove-orphans --wait --wait-timeout "$TIMEOPS_DOCKER_WAIT"
-        """;
-
-    /// <summary>Volumes and the project directory are kept (relative bind mounts hold data).</summary>
-    public const string Down = """
-        if [ -f "$DIR/compose.yaml" ]; then
-          cd "$DIR" && $D compose -p "$P" -f compose.yaml down --remove-orphans
+        if ! { printf '%s' "$TIMEOPS_DOCKER_COMPOSE_B64" | base64 -d > "$t" && chmod 600 "$t" && mv -f "$t" "$DIR/compose.yaml"; }; then rm -f "$t"; exit 94; fi
+        if [ -n "${TIMEOPS_DOCKER_ENV_B64:-}" ]; then
+          e=$(mktemp "$DIR/.env.XXXXXX") || exit 94
+          if ! { printf '%s' "$TIMEOPS_DOCKER_ENV_B64" | base64 -d > "$e" && chmod 600 "$e" && mv -f "$e" "$DIR/.timeops.env"; }; then rm -f "$e"; exit 94; fi
         else
-          $D compose -p "$P" down --remove-orphans
+          rm -f "$DIR/.timeops.env"
         fi
+        exit 0
         """;
 
-    public const string Ps = """
-        $D compose -p "$P" ps --all --format json
+    public const string Pull = StoredEnv + """
+        cd "$DIR" || exit 94
+        $D compose "$@" -p "$P" -f compose.yaml pull --ignore-buildable
+        """;
+
+    public const string Up = StoredEnv + """
+        cd "$DIR" || exit 94
+        $D compose "$@" -p "$P" -f compose.yaml up -d --remove-orphans --wait --wait-timeout "$TIMEOPS_DOCKER_WAIT"
+        """;
+
+    /// <summary>Volumes and the project directory are kept (relative bind mounts hold data); the secret values file goes.</summary>
+    public const string Down = StoredEnv + """
+        if [ -f "$DIR/compose.yaml" ]; then
+          cd "$DIR" && $D compose "$@" -p "$P" -f compose.yaml down --remove-orphans || exit $?
+        else
+          $D compose -p "$P" down --remove-orphans || exit $?
+        fi
+        rm -f "$DIR/.timeops.env"
+        """;
+
+    public const string Ps = StoredEnv + """
+        $D compose "$@" -p "$P" ps --all --format json
         """;
 
     /// <summary>The whole script: variables, prelude, then <paramref name="body"/>.</summary>
@@ -117,7 +156,7 @@ internal static class DockerScripts
         {
             // Base64 is [A-Za-z0-9+/=]: safe inside single quotes; decoded by the remote side, never parsed as shell.
             var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(value));
-            if (name == ComposeVariable)
+            if (name is ComposeVariable or EnvVariable)
                 script.Append(name).Append("='").Append(encoded).Append("'\n");
             else
                 script.Append(name).Append("=\"$(printf '%s' '").Append(encoded).Append("' | base64 -d)\"\n");

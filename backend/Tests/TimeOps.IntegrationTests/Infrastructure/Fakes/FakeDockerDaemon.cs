@@ -25,6 +25,9 @@ public sealed partial class FakeDockerDaemon
     /// <summary>host → project → compose file written by TimeOps.</summary>
     public ConcurrentDictionary<string, ConcurrentDictionary<string, string>> Files { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>host → project → env file (<c>.timeops.env</c>) written by TimeOps.</summary>
+    public ConcurrentDictionary<string, ConcurrentDictionary<string, string>> EnvFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>host → projects with running containers.</summary>
     public ConcurrentDictionary<string, ConcurrentDictionary<string, bool>> Running { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -37,6 +40,9 @@ public sealed partial class FakeDockerDaemon
     [GeneratedRegex("^TIMEOPS_DOCKER_COMPOSE_B64='([A-Za-z0-9+/=]*)'$", RegexOptions.Multiline)]
     private static partial Regex ComposeLine();
 
+    [GeneratedRegex("^TIMEOPS_DOCKER_ENV_B64='([A-Za-z0-9+/=]*)'$", RegexOptions.Multiline)]
+    private static partial Regex EnvLine();
+
     public static bool IsDockerScript(string script) => script.Contains("command -v docker", StringComparison.Ordinal);
 
     public (int Exit, string Output) Run(string host, string script)
@@ -46,6 +52,8 @@ public sealed partial class FakeDockerDaemon
         if (Prefix(host) == NoDockerPrefix) return (DockerMissingExit, "");
         var project = Decode(ProjectLine(), script);
         var compose = Decode(ComposeLine(), script);
+        var env = Decode(EnvLine(), script);
+        var envs = EnvFiles.GetOrAdd(host, _ => new ConcurrentDictionary<string, string>());
         var files = Files.GetOrAdd(host, _ => new ConcurrentDictionary<string, string>());
         var running = Running.GetOrAdd(host, _ => new ConcurrentDictionary<string, bool>());
         var ours = $"{Home}/.timeops/docker/{project}/compose.yaml";
@@ -68,15 +76,19 @@ public sealed partial class FakeDockerDaemon
                 return (0, $"timeops_file={ours}\n{projects}");
             case "write":
                 files[project!] = compose!;
+                if (env is null) envs.TryRemove(project!, out _);
+                else envs[project!] = env;
                 return (0, "");
             case "pull":
                 return (0, "web Pulled");
             case "up":
                 if (files.TryGetValue(project!, out var file) && file.Contains(FailUpMarker, StringComparison.Ordinal)) return (1, "container shop-web-1 exited (1)");
                 running[project!] = true;
-                return (0, "Container " + project + "-web-1  Healthy");
+                // Echo the env file like a container log would: the run must mask the values.
+                return (0, "Container " + project + "-web-1  Healthy" + (envs.TryGetValue(project!, out var stored) ? "\nenv: " + EnvValues(stored) : ""));
             case "down":
                 running.TryRemove(project!, out _);
+                envs.TryRemove(project!, out _);
                 return (0, "Container " + project + "-web-1  Removed");
             case "ps":
                 return running.ContainsKey(project!)
@@ -86,6 +98,10 @@ public sealed partial class FakeDockerDaemon
                 return (2, "unknown docker script");
         }
     }
+
+    /// <summary>The values of an env file as a container sees them (the file's double-quoted escapes undone).</summary>
+    private static string EnvValues(string envFile) => string.Join(' ', envFile.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        .Select(line => line[(line.IndexOf('=') + 2)..^1].Replace("\\n", "\n").Replace("$$", "$").Replace("\\\"", "\"").Replace("\\\\", "\\")));
 
     private static string Operation(string script) =>
         script.Contains("printf 'docker_version", StringComparison.Ordinal) ? "check"

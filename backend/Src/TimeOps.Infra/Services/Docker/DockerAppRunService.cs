@@ -4,6 +4,7 @@ using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.Runs;
+using TimeOps.Application.Features.Secrets;
 using TimeOps.Application.Features.Workspaces;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Docker;
@@ -26,6 +27,7 @@ public sealed class DockerAppRunService(
     IRunLogBuffer buffer,
     IRunEvents events,
     ISecretProtector secrets,
+    ISecretGroupRepository secretGroups,
     IValidator<StartDockerAppRunRequest> startValidator,
     IValidator<DockerAppRunListRequest> listValidator,
     TimeProvider time) : IDockerAppRunService
@@ -45,19 +47,21 @@ public sealed class DockerAppRunService(
         if (mode == DomainMode.Uninstall && !app.Deployed) return DockerAppErrors.NothingToUninstall(app.Name);
 
         var compose = app.ComposeCiphertext;
+        var groupIds = app.SecretGroupIdsJson();
         if (request.FromRunId is { } fromRunId)
         {
             var from = await apps.FindRunAsync(workspaceId, fromRunId, ct);
             if (from is null) return DockerAppRunErrors.NotFound(fromRunId);
             if (from.AppId != app.Id) return DockerAppRunErrors.OtherApplication(fromRunId);
             compose = from.ComposeCiphertext;
+            groupIds = from.SecretGroupIdsJson;
         }
 
         if (await apps.FindActiveRunOnHostAsync(workspaceId, host.Id, ct) is { } active)
             return DockerAppErrors.HostBusy(active.AppName, ModeName(active.Mode));
         if (await provisioningRuns.HasActiveRunOnServersAsync(workspaceId, [host.ServerId], ct)) return DockerAppErrors.ServerBusy;
 
-        var run = new DockerAppRun(app, mode, compose, triggeredBy, Now);
+        var run = new DockerAppRun(app, mode, compose, groupIds, triggeredBy, Now);
         if (!await apps.TryAddRunAsync(run, ct))
         {
             var winner = await apps.FindActiveRunOnHostAsync(workspaceId, host.Id, ct);
@@ -89,9 +93,14 @@ public sealed class DockerAppRunService(
     {
         var run = await apps.FindRunAsync(workspaceId, runId, ct);
         if (run is null) return DockerAppRunErrors.NotFound(runId);
+        var applied = SecretVersions.Read(run.SecretVersionsJson, run.WorkspaceId);
+        var groupNames = (await secretGroups.ListByIdsAsync(workspaceId, [.. applied.Values.Select(a => a.GroupId).Distinct()], ct))
+            .ToDictionary(g => g.Id, g => g.Name);
         return new DockerAppRunDetailResponse(run.ToResponse(), AppRunRecords.ReadSteps(run.StepsJson), DockerMappings.ReadChanges(run.ChangesJson),
             DockerMappings.ReadContainers(run.ContainersJson),
-            secrets.RevealCompose(run.WorkspaceId, run.ComposeCiphertext));
+            secrets.RevealCompose(run.WorkspaceId, run.ComposeCiphertext),
+            applied.ToDictionary(p => p.Key, p => p.Value.Version, StringComparer.Ordinal),
+            applied.ToDictionary(p => p.Key, p => groupNames.GetValueOrDefault(p.Value.GroupId, string.Empty), StringComparer.Ordinal));
     }
 
     public async Task<Result<IReadOnlyList<RunLogLine>>> GetLogsAsync(Guid workspaceId, Guid runId, long afterSeq, CancellationToken ct)

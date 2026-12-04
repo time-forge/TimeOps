@@ -4,6 +4,9 @@ using Microsoft.Extensions.Options;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.Runs;
+using TimeOps.Application.Features.Secrets;
+using TimeOps.Application.Services;
+using TimeOps.Kubernetes.Secrets;
 using TimeOps.Docker;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
@@ -24,6 +27,8 @@ public sealed class DockerAppRunExecutionService(
     IRunLogBuffer buffer,
     IRunCancellation cancellation,
     ISecretProtector secrets,
+    ISecretGroupRepository secretGroups,
+    ISecretResolutionService resolution,
     IOptions<ProvisioningOptions> options,
     TimeProvider time,
     ILogger<DockerAppRunExecutionService> logger) : IDockerAppRunExecutionService
@@ -38,6 +43,17 @@ public sealed class DockerAppRunExecutionService(
     private const string ConnectionLost = "The connection to the Docker host was lost: ";
     private const string RecordFailed = "The run finished but its result could not be recorded. See the Api log for details.";
     private const string ErrorPrefix = "! ";
+    private const string SecretsLineFormat = "Workspace secrets: {0}";
+    private const string SecretEntryFormat = "{0} (v{1}) from {2}";
+    private const string GroupGone =
+        "A secret group of this application no longer exists. Attach existing groups and save the application, then start a new run. Nothing was applied.";
+    private const string GroupScopedFormat =
+        "Secret group(s) {0} have scopes now: Docker applications can use only groups without scopes. Attach other groups, then start a new run. Nothing was applied.";
+    private const string MissingFormat = "Secret(s) {0} no longer exist in the application's secret groups. Nothing was applied.";
+    private const string UnreadableFormat =
+        "Secret `{0}` could not be decrypted (the encryption keys of this installation changed). Set its value again on the Secrets page, then start a new run.";
+    private const string CarriageReturnFormat =
+        "Secret `{0}` holds a carriage return, which a Docker env file cannot carry. Change its value, then start a new run. Nothing was applied.";
     private const string ConnectedFormat = "Connected to {0} ({1}) as {2}";
     private const string VersionsFormat = "Docker {0}, Compose {1}{2}";
     private const string ThroughSudo = " (through sudo -n)";
@@ -63,6 +79,9 @@ public sealed class DockerAppRunExecutionService(
 
         /// <summary>What <c>compose up --dry-run</c> reported (plan and apply).</summary>
         public IReadOnlyList<PlannedChange>? Changes { get; set; }
+
+        /// <summary>name → group and version of every secret the run resolved (JSON, recorded on the run).</summary>
+        public string? SecretVersions { get; set; }
     }
 
     public async Task ExecuteAsync(Guid runId, CancellationToken ct)
@@ -116,6 +135,7 @@ public sealed class DockerAppRunExecutionService(
     private void Record(DockerAppRun run, DockerApp? app, Outcome outcome, RunStatus status)
     {
         if (outcome.Changes is { } changes) run.RecordChanges(DockerMappings.WriteChanges(changes));
+        if (outcome.SecretVersions is { } versions) run.RecordSecrets(versions);
         if (outcome.Containers is { } containers)
         {
             var json = DockerMappings.WriteContainers(containers);
@@ -142,11 +162,25 @@ public sealed class DockerAppRunExecutionService(
         var host = await hosts.FindAsync(run.WorkspaceId, run.DockerHostId, ct);
         if (host is null) return (RunStatus.Failed, HostGone);
         string? compose = null;
+        string? envFile = null;
         if (run.Mode != DockerAppRunMode.Uninstall)
         {
             // Decrypted in memory for the script only; never logged.
-            compose = secrets.RevealCompose(run.WorkspaceId, run.ComposeCiphertext);
-            if (compose is null) return (RunStatus.Failed, ComposeUnreadable);
+            var source = secrets.RevealCompose(run.WorkspaceId, run.ComposeCiphertext);
+            if (source is null) return (RunStatus.Failed, ComposeUnreadable);
+            // Before connecting: a deleted or unreadable secret fails the run without touching the host.
+            var names = DockerSecrets.Collect(source);
+            var (resolved, error) = await ResolveAsync(run, names, ct);
+            if (resolved is null) return (RunStatus.Failed, error);
+            reporter.Mask = new ValueMask(resolved.Values.Values);
+            if (resolved.Versions.Count > 0)
+            {
+                outcome.SecretVersions = SecretVersions.Write(resolved.Versions);
+                reporter.Line(Format(SecretsLineFormat, string.Join(ListSeparator, resolved.Versions.OrderBy(v => v.Key, StringComparer.Ordinal)
+                    .Select(v => Format(SecretEntryFormat, v.Key, v.Value.Version, resolved.GroupNames.GetValueOrDefault(v.Value.GroupId) ?? "")))));
+            }
+            compose = DockerSecrets.HostCompose(source, names);
+            envFile = DockerSecrets.EnvFile(resolved.Values);
         }
 
         await using var session = await sessions.OpenAsync(host, ct);
@@ -164,21 +198,21 @@ public sealed class DockerAppRunExecutionService(
         {
             case DockerAppRunMode.Plan:
                 await reporter.StepAsync(DockerAppRunSteps.Validate, ct);
-                var plan = await client.ValidateAsync(project, compose!, Log, ct);
+                var plan = await client.ValidateAsync(project, compose!, envFile, Log, ct);
                 reporter.Line(Format(ServicesFormat, string.Join(ListSeparator, plan.Services)));
                 reporter.Line(Format(ImagesFormat, string.Join(ListSeparator, plan.Images)));
                 await client.EnsureOwnedAsync(project, ct);
                 reporter.Line(Format(ProjectFreeFormat, project.Name));
-                await PlanChangesAsync(client, project, compose!, reporter, outcome, ct);
+                await PlanChangesAsync(client, project, compose!, envFile, reporter, outcome, ct);
                 break;
 
             case DockerAppRunMode.Apply:
                 await reporter.StepAsync(DockerAppRunSteps.Validate, ct);
-                await client.ValidateAsync(project, compose!, Log, ct);
+                await client.ValidateAsync(project, compose!, envFile, Log, ct);
                 await client.EnsureOwnedAsync(project, ct);
-                await PlanChangesAsync(client, project, compose!, reporter, outcome, ct);
+                await PlanChangesAsync(client, project, compose!, envFile, reporter, outcome, ct);
                 await reporter.StepAsync(DockerAppRunSteps.Write, ct);
-                await client.WriteAsync(project, compose!, ct);
+                await client.WriteAsync(project, compose!, envFile, ct);
                 reporter.Line(Format(WrittenFormat, ComposeProject.BaseDirectory, project.Name, ComposeProject.ComposeFileName));
                 await reporter.StepAsync(DockerAppRunSteps.Pull, ct);
                 await client.PullAsync(project, longTimeout, Log, ct);
@@ -204,14 +238,52 @@ public sealed class DockerAppRunExecutionService(
     }
 
     /// <summary>The "Plan changes" step: <c>compose up --dry-run</c>, one log line per change (compose's own lines are not logged).</summary>
-    private static async Task PlanChangesAsync(DockerClient client, ComposeProject project, string compose, DockerAppRunReporter reporter, Outcome outcome,
-        CancellationToken ct)
+    private static async Task PlanChangesAsync(DockerClient client, ComposeProject project, string compose, string? envFile, DockerAppRunReporter reporter,
+        Outcome outcome, CancellationToken ct)
     {
         await reporter.StepAsync(DockerAppRunSteps.Plan, ct);
-        var changes = await client.DryRunAsync(project, compose, (_, _) => { }, ct);
+        var changes = await client.DryRunAsync(project, compose, envFile, (_, _) => { }, ct);
         outcome.Changes = changes;
         foreach (var change in changes)
             reporter.Line(Format(ChangeFormat, change.Action.ToString().ToLowerInvariant(), change.Kind.ToString().ToLowerInvariant(), change.Name));
         if (changes.Count == 0) reporter.Line(NoChangesLine);
+    }
+
+    /// <summary>Workspace secrets the run uses: name → value (in memory only), name → group and version, group names.</summary>
+    private sealed record Resolved(IReadOnlyDictionary<string, string> Values, IReadOnlyDictionary<string, AppliedSecret> Versions,
+        IReadOnlyDictionary<Guid, string> GroupNames);
+
+    /// <summary>
+    /// Values and versions of <paramref name="names"/> from the run's snapshot groups, checked again (a group may have
+    /// been deleted or scoped since the save); an error when a group or a name is missing, a value unreadable or not
+    /// writable to an env file.
+    /// </summary>
+    private async Task<(Resolved?, string?)> ResolveAsync(DockerAppRun run, IReadOnlyList<string> names, CancellationToken ct)
+    {
+        if (names.Count == 0)
+            return (new Resolved(new Dictionary<string, string>(), new Dictionary<string, AppliedSecret>(), new Dictionary<Guid, string>()), null);
+        var groupIds = run.SecretGroupIds();
+        var groups = await secretGroups.ListByIdsAsync(run.WorkspaceId, groupIds, ct);
+        if (groupIds.Count != groups.Count) return (null, GroupGone);
+        var scoped = groups.Where(g => g.Scopes.Count > 0).Select(g => $"`{g.Name}`").ToList();
+        if (scoped.Count > 0) return (null, Format(GroupScopedFormat, string.Join(ListSeparator, scoped)));
+
+        var lookup = await resolution.ResolveAsync(run.WorkspaceId, groupIds, names, ct);
+        if (lookup.Missing.Count > 0) return (null, Format(MissingFormat, string.Join(ListSeparator, lookup.Missing.Select(m => $"`{m}`"))));
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var secret in lookup.Found.Values)
+        {
+            try
+            {
+                values[secret.Name] = secrets.Decrypt(secret.ValueCiphertext, new SecretScope(run.WorkspaceId, SecretPurposes.WorkspaceSecret));
+            }
+            catch (Exception)
+            {
+                // The exception says nothing useful to a user and could name internals.
+                return (null, Format(UnreadableFormat, secret.Name));
+            }
+            if (!ComposeEnvFile.CanHold(values[secret.Name])) return (null, Format(CarriageReturnFormat, secret.Name));
+        }
+        return (new Resolved(values, lookup.AppliedAll(), groups.ToDictionary(g => g.Id, g => g.Name)), null);
     }
 }

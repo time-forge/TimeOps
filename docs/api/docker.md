@@ -24,8 +24,8 @@ provisioning run on it while a Docker application run is active answers 409 `RUN
 |---|---|---|---|
 | GET | `/api/v1/workspaces/{ws}/docker-apps?page=&pageSize=&dockerHostId=&search=&sortBy=&sortDesc=` | `PagedResponse<DockerAppSummaryResponse>`; `search` matches the name; `sortBy` a field of the summary (`name` default) | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/docker-apps/{id}` | `DockerAppResponse` (compose file decrypted; `composeUnreadable` when the keys changed) | 404 `DOCKER_APP_NOT_FOUND` |
-| POST | `/api/v1/workspaces/{ws}/docker-apps` | `CreateDockerAppRequest { dockerHostId, name, compose, timeoutSeconds? }` → `DockerAppResponse` | 400 `VALIDATION_FAILED` (name not a DNS label; compose empty, > 64,000 bytes, not YAML, or without a `services` mapping), 404 `DOCKER_HOST_NOT_FOUND`, 409 `DOCKER_APP_NAME_TAKEN` |
-| PUT | `/api/v1/workspaces/{ws}/docker-apps/{id}` | `UpdateDockerAppRequest { compose, timeoutSeconds? }` → `DockerAppResponse`; takes effect on the next run | 400 `VALIDATION_FAILED`, 404 `DOCKER_APP_NOT_FOUND` |
+| POST | `/api/v1/workspaces/{ws}/docker-apps` | `CreateDockerAppRequest { dockerHostId, name, compose, timeoutSeconds?, secretGroupIds? }` → `DockerAppResponse` (`secretGroupIds`, `secretRefs`). `secretGroupIds` null = the default group | 400 `VALIDATION_FAILED` (name not a DNS label; compose empty, > 64,000 bytes, not YAML, without a `services` mapping, or a malformed / misplaced secret reference) / `DOCKER_APP_SECRET_UNKNOWN` (a referenced secret is in none of the attached groups; the closest name is suggested) / `DOCKER_APP_SECRET_GROUP_UNKNOWN` / `DOCKER_APP_SECRET_GROUP_SCOPED` (a group with scopes), 404 `DOCKER_HOST_NOT_FOUND`, 409 `DOCKER_APP_NAME_TAKEN` |
+| PUT | `/api/v1/workspaces/{ws}/docker-apps/{id}` | `UpdateDockerAppRequest { compose, timeoutSeconds?, secretGroupIds? }` → `DockerAppResponse`; null groups = keep; takes effect on the next run | 400 as POST, 404 `DOCKER_APP_NOT_FOUND` |
 | POST | `/api/v1/workspaces/{ws}/docker-apps/{id}/refresh` | → `DockerAppResponse`: reads the project's containers on the host now (`compose ps --all` over SSH) and stores them | 404 `DOCKER_APP_NOT_FOUND` / `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
 | DELETE | `/api/v1/workspaces/{ws}/docker-apps/{id}?forget=` | 204. Allowed when not deployed; deployed only with `forget=true` (removes it from TimeOps, leaves the containers). Run history stays | 404 `DOCKER_APP_NOT_FOUND`, 409 `DOCKER_APP_DEPLOYED` / `DOCKER_APP_RUN_ACTIVE` |
 
@@ -33,13 +33,21 @@ provisioning run on it while a Docker application run is active answers 409 `RUN
 inside the run's script and is written to `~/.timeops/docker/<name>/compose.yaml` (mode 600). Relative paths and
 bind mounts in it resolve in that directory.
 
+**Secrets** (`docs/superpowers/specs/2026-12-04-docker-secrets-design.md`): `${{ secrets.NAME }}` in any string value of
+the compose file (not keys; `$${{` = literal `${{`) resolves from the attached groups (the last holding a name wins;
+only groups without scopes for now). Each run resolves the values, writes them to `~/.timeops/docker/<name>/.timeops.env`
+(mode 600; a temporary file for plans) and sends the compose file with each reference replaced by
+`${TIMEOPS_SECRET_NAME}`; uninstall deletes `.timeops.env`. Values are masked in the run's lines and errors and never
+stored; a value with a carriage return fails the run. A secret or group a Docker application uses cannot be deleted
+(`SECRET_IN_USE`, `SECRET_GROUP_IN_USE`), and a group it attaches cannot get scopes (`SECRET_GROUP_SCOPE_EXCLUDES_APPS`).
+
 ## Runs
 
 | Method | Route | Body → success | Errors |
 |---|---|---|---|
 | POST | `/api/v1/workspaces/{ws}/docker-apps/{id}/runs` | `StartDockerAppRunRequest { mode: plan \| apply \| uninstall, fromRunId? }` → `DockerAppRunResponse` (queued). `fromRunId` runs that run's compose file again | 400 `VALIDATION_FAILED` / `DOCKER_APP_NOTHING_TO_UNINSTALL` / `DOCKER_APP_RUN_OTHER_APPLICATION`, 404 `DOCKER_APP_NOT_FOUND` / `DOCKER_HOST_NOT_FOUND` / `DOCKER_APP_RUN_NOT_FOUND`, 409 `DOCKER_APP_HOST_BUSY` (one active run per host) / `DOCKER_APP_SERVER_BUSY` (a provisioning run on the host's server) |
 | GET | `/api/v1/workspaces/{ws}/docker-app-runs?page=&pageSize=&appId=&status=&mode=&sortBy=&sortDesc=` | `PagedResponse<DockerAppRunResponse>`, newest first | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` |
-| GET | `/api/v1/workspaces/{ws}/docker-app-runs/{id}` | `DockerAppRunDetailResponse { run, steps, changes, containers, compose }`; `changes`: `{ kind: container \| network \| volume \| image, name, service, action: unchanged \| start \| pull \| create \| recreate \| remove }` from `compose up --dry-run` (plan and apply; empty for uninstall) | 404 `DOCKER_APP_RUN_NOT_FOUND` |
+| GET | `/api/v1/workspaces/{ws}/docker-app-runs/{id}` | `DockerAppRunDetailResponse { run, steps, changes, containers, compose, secretVersions, secretGroups }` (secret name → version / group name the run resolved); `changes`: `{ kind: container \| network \| volume \| image, name, service, action: unchanged \| start \| pull \| create \| recreate \| remove }` from `compose up --dry-run` (plan and apply; empty for uninstall) | 404 `DOCKER_APP_RUN_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/docker-app-runs/{id}/logs?afterSeq=` | `RunLogLine[]` stored after `afterSeq` | 404 `DOCKER_APP_RUN_NOT_FOUND` |
 | POST | `/api/v1/workspaces/{ws}/docker-app-runs/{id}/cancel` | `DockerAppRunResponse`; a running run stops its current docker command | 404 `DOCKER_APP_RUN_NOT_FOUND`, 409 `DOCKER_APP_RUN_NOT_CANCELLABLE` |
 

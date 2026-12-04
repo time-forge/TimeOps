@@ -57,6 +57,8 @@ erDiagram
     workspaces ||--o{ docker_application_runs : owns
     docker_applications |o--o{ docker_application_runs : "run history (no FK)"
     docker_application_runs ||--o{ docker_application_run_logs : "log chunks"
+    docker_applications ||--o{ docker_app_secret_groups : "attaches, ordered"
+    secret_groups ||--o{ docker_app_secret_groups : "attached to (service refuses delete)"
     workspaces ||--o{ secret_groups : "owns (default group id = workspace id)"
     secret_groups ||--o{ secret_group_scopes : "where it can be used"
     clusters |o--o{ secret_group_scopes : "named by (service refuses the delete)"
@@ -286,6 +288,15 @@ erDiagram
         datetime last_applied_at "nullable"
         string containers_json "last seen containers"
         datetime containers_at "nullable"
+        string secret_refs_json "names the compose file references"
+    }
+
+    docker_app_secret_groups {
+        uuid id PK
+        uuid workspace_id FK
+        uuid docker_app_id FK
+        uuid group_id FK
+        int position "0 = first; the last wins"
     }
 
     docker_application_runs {
@@ -304,6 +315,8 @@ erDiagram
         string steps_json "nullable"
         string containers_json "nullable"
         string changes_json "nullable; dry-run result"
+        string secret_group_ids_json "snapshot"
+        string secret_versions_json "nullable; names and versions"
     }
 
     docker_application_run_logs {
@@ -717,6 +730,7 @@ A Docker Compose project on a Docker host (C# `DockerApp`).
 | `last_applied_at` | datetime | yes | |
 | `containers_json` | string(32000) | no | Containers seen last (after a run or a refresh): service, name, image, state, health, status; default `[]` |
 | `containers_at` | datetime | yes | When they were read |
+| `secret_refs_json` | string(4000) | no | JSON list of the workspace secret names the compose file references (`${{ secrets.NAME }}`; names, not values); default `[]` |
 | audit columns | | | |
 
 ### `docker_application_runs`
@@ -729,8 +743,17 @@ Other columns: `workspace_id` (FK, cascade), `app_id`, `docker_host_id` (lock sc
 (`plan | apply | uninstall`), `status`, `triggered_by` (500), `owner_id` (200), `lease_expires_at`, `queued_at`,
 `started_at`, `finished_at`, `revision` (written by a successful apply), `error_message` (4000), `steps_json` (32000:
 Connect, Check Docker, Validate, Write compose file, Pull images, Start services / Stop services, Status),
-`containers_json` (32000: the project's containers when the run ended), `changes_json` (32000, nullable: what `compose up --dry-run` reported, plan and apply: kind, name, service, action), `log_bytes`, `log_truncated`, `last_seq`,
+`containers_json` (32000: the project's containers when the run ended), `changes_json` (32000, nullable: what `compose up --dry-run` reported, plan and apply: kind, name, service, action), `secret_group_ids_json` (1000: ordered attached groups, snapshot; `[]` = the default group), `secret_versions_json` (20000, nullable: secret name → `{ group, version }` the run resolved; values are never stored), `log_bytes`, `log_truncated`, `last_seq`,
 audit columns.
+
+### `docker_app_secret_groups`
+
+A Docker application's attached secret groups in resolution order (the last group holding a name wins), like
+`app_secret_groups` (`docs/superpowers/specs/2026-12-04-docker-secrets-design.md`). `id` (a new row per change; the
+migration `AddDockerSecrets` backfilled the default group for existing applications, reusing the application id),
+`workspace_id` + `docker_app_id` (composite FK → `docker_applications`, cascade), `workspace_id` + `group_id`
+(composite FK → `secret_groups`, cascade for workspace deletion; the service refuses to delete a group a Docker
+application attaches, and to add scopes to it: only groups without scopes for now), `position` (0-based).
 
 ### `docker_application_run_logs`
 
@@ -1123,6 +1146,9 @@ needed; global roles stay as they are.
 | `docker_application_runs` | `(status, lease_expires_at)` (now) | Worker: queued backlog, expired leases |
 | `docker_application_runs` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `docker_application_run_logs` |
 | `docker_application_run_logs` | unique `(workspace_id, run_id, seq_from)` (now) | Ordered replay and `afterSeq` paging; FK index |
+| `docker_app_secret_groups` | unique `(workspace_id, docker_app_id, group_id)` (now) | A group once per Docker application; its links (loaded with it); FK index |
+| `docker_app_secret_groups` | `(workspace_id, group_id)` (now) | Docker applications attaching a group (group delete and scope checks); FK index |
+| `docker_applications` | (none: `secret_refs_json LIKE '%"NAME"%'`) | `ListUsingSecretAsync` (secret delete check): scans the workspace's Docker applications |
 | `application_runs` | (served by `(workspace_id, app_id, queued_at)`) | `FindLastSuccessfulApplyAsync`: an application's runs, filtered to succeeded applies and ordered by `finished_at` in the scan (one application's history) |
 | `applications` | (none: `secret_refs_json` or `rendered_secret_refs_json LIKE '%"NAME"%'`) | `ListUsingSecretAsync` (candidates for "used by" / delete check / save and apply, then resolved per application): scans the workspace's applications; tens to hundreds of rows |
 | `workspace_secrets` | unique `(workspace_id, group_id, name)` (now) | Name uniqueness per group (409 `SECRET_NAME_TAKEN`); `FindByNameAsync`; `ListInGroupsAsync` (resolution: names in the attached groups), `ListByGroupsAsync`, `CountByGroupAsync`; group FK index |

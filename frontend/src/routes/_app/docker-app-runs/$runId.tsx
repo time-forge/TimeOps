@@ -51,7 +51,8 @@ function DockerAppRunPage() {
     )
   }
 
-  const { run, steps, changes, containers, compose } = data
+  const { run, steps, changes, containers, compose, secretVersions, secretGroups } = data
+  const usedSecrets = Object.entries(secretVersions)
   const recreated = changes.filter((c) => c.action === "recreate").length
   const applyThisPlan = () =>
     start.mutate(
@@ -87,6 +88,20 @@ function DockerAppRunPage() {
             {run.startedAt && ` · ${formatDuration(run.startedAt, run.finishedAt)}`}
             {run.revision !== null && ` · revision ${run.revision}`}
           </p>
+          {usedSecrets.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Secrets:{" "}
+              <span className="font-mono">
+                {usedSecrets
+                  .map(([name, version]) =>
+                    secretGroups[name]
+                      ? `${name} v${version} (${secretGroups[name]})`
+                      : `${name} v${version}`
+                  )
+                  .join(", ")}
+              </span>
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button

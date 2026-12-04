@@ -38,6 +38,19 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
     public Task<bool> HasAppsOnHostAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct) =>
         Set.AnyAsync(a => a.WorkspaceId == workspaceId && a.DockerHostId == dockerHostId, ct);
 
+    public async Task<IReadOnlyList<DockerApp>> ListAttachingGroupAsync(Guid workspaceId, Guid groupId, CancellationToken ct) =>
+        await Set.AsNoTracking()
+            .Where(a => a.WorkspaceId == workspaceId && a.SecretGroups.Any(l => l.GroupId == groupId))
+            .OrderBy(a => a.Name).ThenBy(a => a.Id).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<DockerApp>> ListUsingSecretAsync(Guid workspaceId, string name, CancellationToken ct)
+    {
+        // Names are UPPER_SNAKE_CASE and stored quoted in a JSON list: the quoted name matches exactly one entry.
+        var quoted = $"\"{name}\"";
+        return await Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId && a.SecretRefsJson.Contains(quoted))
+            .OrderBy(a => a.Name).ThenBy(a => a.Id).ToListAsync(ct);
+    }
+
     public async Task<bool> TryAddRunAsync(DockerAppRun run, CancellationToken ct)
     {
         await Runs.AddAsync(run, ct);

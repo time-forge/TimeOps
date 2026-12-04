@@ -1,9 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useState } from "react"
-import { Controller, useForm } from "react-hook-form"
+import { useRef, useState } from "react"
+import type { EditorView } from "@uiw/react-codemirror"
+import { Controller, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
 import type { DockerHost } from "@/@types/models"
+import { SecretPicker } from "@/components/apps/secret-picker"
+import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
 import { YamlEditor } from "@/components/runs/yaml-editor"
 import { Button } from "@/components/ui/button"
 import {
@@ -23,7 +26,11 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
+import { useGetSecretList } from "@/hooks/api/use-secret"
+import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
+import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { applyApiErrors } from "@/lib/form-errors"
+import { defaultGroupId, resolvedSecrets } from "@/lib/secret-group"
 
 const NAME_MAX = 63
 const TIMEOUT_MIN = 30
@@ -51,9 +58,10 @@ const schema = z.object({
     ),
   timeoutSeconds: z.coerce.number().int().min(TIMEOUT_MIN).max(TIMEOUT_MAX),
   compose: z.string().trim().min(1, "Paste a compose file."),
+  secretGroupIds: z.array(z.string()).min(1),
 })
 export type DockerAppFormValues = z.infer<typeof schema>
-const FIELDS = ["dockerHostId", "name", "timeoutSeconds", "compose"] as const
+const FIELDS = ["dockerHostId", "name", "timeoutSeconds", "compose", "secretGroupIds"] as const
 
 /** Create form of a Docker application: target, compose project name, compose file. */
 export function DockerAppForm({
@@ -69,16 +77,31 @@ export function DockerAppForm({
   onSave: (values: DockerAppFormValues, plan: boolean) => Promise<void>
 }) {
   const [apiError, setApiError] = useState<string | null>(null)
+  const workspaceId = useWorkspaceId()
+  const { data: allSecrets } = useGetSecretList(workspaceId)
+  const { data: groups } = useGetSecretGroupList(workspaceId)
+  const editor = useRef<EditorView | null>(null)
+  /** Inserts a reference at the cursor of the compose editor, replacing a selection. */
+  const insert = (text: string) => {
+    const view = editor.current
+    if (!view) return
+    view.dispatch(view.state.replaceSelection(text))
+    view.focus()
+  }
   const form = useForm<z.input<typeof schema>, unknown, DockerAppFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       dockerHostId: initialHostId ?? "",
+      secretGroupIds: workspaceId ? [defaultGroupId(workspaceId)] : [],
       name: "",
       timeoutSeconds: DEFAULT_TIMEOUT,
       compose: COMPOSE_EXAMPLE,
     },
   })
   const { errors } = form.formState
+  const groupIds = useWatch({ control: form.control, name: "secretGroupIds" })
+  /** What the compose file can reference: one secret per name, from the last attached group holding it. */
+  const secrets = resolvedSecrets(allSecrets ?? [], groupIds)
   const items = hosts.map((h) => ({ value: h.id, label: h.name }))
 
   const submit = (plan: boolean) =>
@@ -89,7 +112,13 @@ export function DockerAppForm({
       } catch (error) {
         setApiError(
           applyApiErrors(error, FIELDS, form.setError, {
-            codeFields: { DOCKER_APP_NAME_TAKEN: "name", DOCKER_HOST_NOT_FOUND: "dockerHostId" },
+            codeFields: {
+              DOCKER_APP_NAME_TAKEN: "name",
+              DOCKER_HOST_NOT_FOUND: "dockerHostId",
+              DOCKER_APP_SECRET_UNKNOWN: "compose",
+              DOCKER_APP_SECRET_GROUP_UNKNOWN: "secretGroupIds",
+              DOCKER_APP_SECRET_GROUP_SCOPED: "secretGroupIds",
+            },
           })
         )
       }
@@ -164,13 +193,41 @@ export function DockerAppForm({
               <FieldError errors={[errors.timeoutSeconds]} />
             </Field>
           </div>
+          {workspaceId && (
+            <Field data-invalid={Boolean(errors.secretGroupIds)}>
+              <FieldLabel>Secret group</FieldLabel>
+              <Controller
+                control={form.control}
+                name="secretGroupIds"
+                render={({ field }) => (
+                  <DockerSecretGroupField
+                    groups={groups ?? []}
+                    workspaceId={workspaceId}
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={isPending}
+                  />
+                )}
+              />
+              <FieldError errors={[errors.secretGroupIds]} />
+            </Field>
+          )}
           <Field data-invalid={Boolean(errors.compose)}>
-            <FieldLabel>Compose file</FieldLabel>
+            <div className="flex items-end justify-between gap-2">
+              <FieldLabel>Compose file</FieldLabel>
+              <SecretPicker secrets={secrets} onInsert={insert} disabled={isPending} />
+            </div>
             <div className="h-96 overflow-hidden rounded-lg border">
               <Controller
                 control={form.control}
                 name="compose"
-                render={({ field }) => <YamlEditor value={field.value} onChange={field.onChange} />}
+                render={({ field }) => (
+                  <YamlEditor
+                    value={field.value}
+                    onChange={field.onChange}
+                    onCreateEditor={(view) => (editor.current = view)}
+                  />
+                )}
               />
             </div>
             <FieldDescription className="text-xs">

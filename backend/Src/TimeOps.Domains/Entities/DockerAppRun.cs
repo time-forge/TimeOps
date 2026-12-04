@@ -26,7 +26,8 @@ public sealed class DockerAppRun : AggregateRoot
     /// <summary>JSON list of the changes <c>compose up --dry-run</c> reported (kind, name, service, action).</summary>
     public const int ChangesJsonMaxLength = 32000;
 
-    public DockerAppRun(DockerApp app, DockerAppRunMode mode, string composeCiphertext, string triggeredBy, DateTime now)
+    /// <param name="secretGroupIdsJson">Ordered JSON list of the secret groups the run resolves from (the application's, or the run it repeats).</param>
+    public DockerAppRun(DockerApp app, DockerAppRunMode mode, string composeCiphertext, string secretGroupIdsJson, string triggeredBy, DateTime now)
         : base(createdBy: triggeredBy, createdAt: now)
     {
         WorkspaceId = app.WorkspaceId;
@@ -38,6 +39,8 @@ public sealed class DockerAppRun : AggregateRoot
         ArgumentOutOfRangeException.ThrowIfGreaterThan(composeCiphertext.Length, DockerApp.ComposeCiphertextMaxLength, nameof(composeCiphertext));
         ComposeCiphertext = composeCiphertext;
         TimeoutSeconds = app.TimeoutSeconds;
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(secretGroupIdsJson.Length, App.SecretGroupIdsJsonMaxLength, nameof(secretGroupIdsJson));
+        SecretGroupIdsJson = secretGroupIdsJson;
         ArgumentException.ThrowIfNullOrWhiteSpace(triggeredBy);
         TriggeredBy = triggeredBy.Length <= TriggeredByMaxLength ? triggeredBy : triggeredBy[..TriggeredByMaxLength];
         Status = RunStatus.Queued;
@@ -88,6 +91,20 @@ public sealed class DockerAppRun : AggregateRoot
 
     /// <summary>JSON: the project's containers when the run ended (plan: before any change).</summary>
     public string? ContainersJson { get; private set; }
+
+    /// <summary>Ordered JSON list of the secret groups when the run was queued.</summary>
+    public string SecretGroupIdsJson { get; private set; } = App.EmptyList;
+
+    /// <summary>JSON object: secret name → group and version this run applied; null until the run resolved its secrets.</summary>
+    public string? SecretVersionsJson { get; private set; }
+
+    public IReadOnlyList<Guid> SecretGroupIds() => App.ReadSecretGroupIds(SecretGroupIdsJson, WorkspaceId);
+
+    public void RecordSecrets(string versionsJson)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(versionsJson.Length, AppRun.SecretVersionsJsonMaxLength, nameof(versionsJson));
+        SecretVersionsJson = versionsJson;
+    }
 
     /// <summary>JSON: what the apply would do (plan) or did (apply), from <c>compose up --dry-run</c>; null before that step.</summary>
     public string? ChangesJson { get; private set; }

@@ -35,9 +35,9 @@ agent (AGENTS.md "Agentless").
 1. **This change.** Docker hosts (create from a server, check Docker, delete), Docker applications (compose YAML,
    create / edit / delete), runs (plan, apply, uninstall; cancel; logs live and stored), containers (after each run and
    on refresh). Api, worker, UI pages, docs.
-2. Workspace secrets (`${{ secrets.NAME }}` → `.env` 600 in the project directory, `docker_app_secret_groups`, scopes
-   and `secret_apply_items` gain a Docker host), environments (placement rules gain a Docker host), Git source (compose
-   file path in a connected repository), MCP tools.
+2. Workspace secrets: `docs/superpowers/specs/2026-12-04-docker-secrets-design.md` (2a: references, attached groups,
+   `.timeops.env`, records; 2b: Docker host scopes, save and apply, "used by" lists). Then environments (placement rules
+   gain a Docker host), Git source (compose file path in a connected repository), MCP tools.
 3. Images from Releases (build → push → deploy), Swarm (`kind = swarm`, `docker stack deploy`), container logs and
    restart actions.
 

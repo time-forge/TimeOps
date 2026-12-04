@@ -50,6 +50,7 @@ public sealed class DockerAppConfiguration : IEntityTypeConfiguration<DockerApp>
         builder.Property(a => a.Name).HasMaxLength(DockerApp.NameMaxLength);
         builder.Property(a => a.ComposeCiphertext).HasMaxLength(DockerApp.ComposeCiphertextMaxLength);
         builder.Property(a => a.ContainersJson).HasMaxLength(DockerApp.ContainersJsonMaxLength).HasDefaultValue(DockerApp.EmptyList);
+        builder.Property(a => a.SecretRefsJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(DockerApp.EmptyList);
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(a => a.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
         // A host with applications cannot be deleted: the service answers 409 (DOCKER_HOST_HAS_APPLICATIONS); the cascade is
@@ -58,6 +59,13 @@ public sealed class DockerAppConfiguration : IEntityTypeConfiguration<DockerApp>
             .HasForeignKey(a => new { a.WorkspaceId, a.DockerHostId })
             .HasPrincipalKey(h => new { h.WorkspaceId, h.Id })
             .OnDelete(DeleteBehavior.Cascade);
+
+        // Attached secret groups, always loaded with the application (resolution order); replaced as a whole.
+        builder.HasMany(a => a.SecretGroups).WithOne()
+            .HasForeignKey(l => new { l.WorkspaceId, l.DockerAppId })
+            .HasPrincipalKey(a => new { a.WorkspaceId, a.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(a => a.SecretGroups).UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
 
         // One compose project per name on a host; also the host filter, the FK index and the host delete check.
         builder.HasIndex(a => new { a.WorkspaceId, a.DockerHostId, a.Name }).IsUnique();
@@ -89,6 +97,8 @@ public sealed class DockerAppRunConfiguration : IEntityTypeConfiguration<DockerA
         builder.Property(r => r.StepsJson).HasMaxLength(DockerAppRun.StepsJsonMaxLength);
         builder.Property(r => r.ContainersJson).HasMaxLength(DockerAppRun.ContainersJsonMaxLength);
         builder.Property(r => r.ChangesJson).HasMaxLength(DockerAppRun.ChangesJsonMaxLength);
+        builder.Property(r => r.SecretGroupIdsJson).HasMaxLength(App.SecretGroupIdsJsonMaxLength).HasDefaultValue(App.EmptyList);
+        builder.Property(r => r.SecretVersionsJson).HasMaxLength(AppRun.SecretVersionsJsonMaxLength);
 
         // No FK to the application or the host: run history survives their deletion (the name is a snapshot).
         builder.HasOne<Workspace>().WithMany().HasForeignKey(r => r.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
@@ -121,5 +131,29 @@ public sealed class DockerAppRunLogConfiguration : IEntityTypeConfiguration<Dock
             .OnDelete(DeleteBehavior.Cascade);
         // Ordered replay and afterSeq paging (and the FK index).
         builder.HasIndex(l => new { l.WorkspaceId, l.RunId, l.SeqFrom }).IsUnique();
+    }
+}
+
+public sealed class DockerAppSecretGroupConfiguration : IEntityTypeConfiguration<DockerAppSecretGroup>
+{
+    public const string TableName = "docker_app_secret_groups";
+
+    public void Configure(EntityTypeBuilder<DockerAppSecretGroup> builder)
+    {
+        builder.ToTable(TableName);
+        builder.HasKey(l => l.Id);
+        builder.Property(l => l.Id).ValueGeneratedNever();
+
+        // A group attached to a Docker application cannot be deleted: SecretGroupService answers 409 SECRET_GROUP_IN_USE.
+        // The database cascades only for workspace deletion (Postgres checks NO ACTION before the link's own cascade).
+        builder.HasOne<SecretGroup>().WithMany()
+            .HasForeignKey(l => new { l.WorkspaceId, l.GroupId })
+            .HasPrincipalKey(g => new { g.WorkspaceId, g.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // A group once per application; also the application's links (FK).
+        builder.HasIndex(l => new { l.WorkspaceId, l.DockerAppId, l.GroupId }).IsUnique();
+        // "Docker applications attaching this group" and the group FK.
+        builder.HasIndex(l => new { l.WorkspaceId, l.GroupId });
     }
 }

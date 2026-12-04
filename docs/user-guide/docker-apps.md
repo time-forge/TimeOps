@@ -57,7 +57,31 @@ read them again (for example after a container crashed or was stopped by hand).
 Uninstall first, then delete. Deleting a deployed app is possible ("Forget"): TimeOps forgets it and the containers
 keep running on the server.
 
+## Secrets
+
+Keep passwords out of the compose file: put them in **Secrets** and reference them as `${{ secrets.NAME }}` in any
+value (**Insert secret** above the editor writes the reference):
+
+```yaml
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${{ secrets.DB_PASSWORD }}
+```
+
+- In a one-line mapping (`environment: { … }`) quote the reference: `{ DB_PASSWORD: "${{ secrets.DB_PASSWORD }}" }`.
+  Unquoted, its `{` and `}` end the mapping and the file is not valid YAML.
+- **Secret group**: references resolve from `default` (shared by every application), or from a group you pick, then
+  `default`. Groups with scopes (cluster, namespace, environment) cannot be used by Docker apps yet.
+- On every plan and apply TimeOps reads the current values. Apply writes them to
+  `~/.timeops/docker/<name>/.timeops.env` on the server, in plain text that only the login user (and root) can read;
+  the compose file there holds `${TIMEOPS_SECRET_DB_PASSWORD}`, never the value. Uninstall deletes that file.
+- The run page lists the secrets and versions a run used; values never appear in the log.
+- A value cannot contain a carriage return (Windows line ending): the run stops and says which secret.
+- After changing a secret, apply the app again to use the new value.
+
 ## Not yet
 
-Secrets (`${{ secrets.NAME }}`), environments, compose files from a Git repository, Docker Swarm and image builds come
-later.
+Secret groups with scopes for Docker hosts, "save and apply" from the Secrets page, environments, compose files from a
+Git repository, Docker Swarm and image builds come later.

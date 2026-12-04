@@ -15,6 +15,7 @@ public sealed class SecretGroupService(
     ISecretGroupRepository groups,
     IWorkspaceSecretRepository secrets,
     IAppRepository apps,
+    IDockerAppRepository dockerApps,
     IClusterRepository clusters,
     IEnvironmentRepository environments,
     IWorkspaceRepository workspaces,
@@ -79,6 +80,8 @@ public sealed class SecretGroupService(
             : request.Scopes.ToScopes().ToList();
         var attached = await apps.ListAttachingGroupAsync(workspaceId, groupId, ct);
         var excluded = attached.Where(a => !SecretGroup.ScopesAllow(scopes, a.ClusterId, a.Namespace, a.EnvironmentId)).Select(a => a.Name).ToList();
+        // Docker applications attach only groups without scopes (Docker host scopes come later): any scope excludes them.
+        if (scopes.Count > 0) excluded.AddRange((await dockerApps.ListAttachingGroupAsync(workspaceId, groupId, ct)).Select(a => a.Name));
         if (excluded.Count > 0) return SecretGroupErrors.ScopeExcludesApps(group.Name, excluded);
 
         var descriptionChanged = group.Description != (string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim());
@@ -98,8 +101,9 @@ public sealed class SecretGroupService(
         if (group.IsDefault) return SecretGroupErrors.Default;
         if ((await secrets.CountByGroupAsync(workspaceId, ct)).GetValueOrDefault(groupId) is > 0 and var count)
             return SecretGroupErrors.NotEmpty(group.Name, count);
-        if (await apps.ListAttachingGroupAsync(workspaceId, groupId, ct) is { Count: > 0 } attached)
-            return SecretGroupErrors.InUse(group.Name, attached.Select(a => a.Name));
+        var attachedBy = (await apps.ListAttachingGroupAsync(workspaceId, groupId, ct)).Select(a => a.Name)
+            .Concat((await dockerApps.ListAttachingGroupAsync(workspaceId, groupId, ct)).Select(a => a.Name)).ToList();
+        if (attachedBy.Count > 0) return SecretGroupErrors.InUse(group.Name, attachedBy);
         groups.Delete(group);
         await groups.SaveChangesAsync(ct);
         await RecordAsync(group, AuditActions.SecretGroupDelete, null, ct);

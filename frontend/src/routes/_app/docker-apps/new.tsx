@@ -65,6 +65,7 @@ function NewDockerAppPage() {
               name: values.name,
               compose: values.compose,
               timeoutSeconds: values.timeoutSeconds,
+              secretGroupIds: values.secretGroupIds,
             })
             if (plan) {
               try {
