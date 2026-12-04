@@ -1,0 +1,58 @@
+# Removes Docker Engine installed by the docker profile (or the distribution's docker.io), with Docker's apt repository.
+# Images, containers and volumes in /var/lib/docker stay unless delete_data is true (DESTRUCTIVE, not undoable).
+# Leaves Docker's iptables chains until the next reboot. k3s is not touched: it ships its own containerd
+# (/var/lib/rancher/k3s). Safe to re-run: a machine without Docker reports ok.
+apiVersion: timeops/v1
+kind: Profile
+metadata:
+  name: docker-uninstall
+  description: Removes Docker Engine and its apt repository. Keeps /var/lib/docker unless delete_data is true.
+spec:
+  supports:
+    os: [ubuntu, debian]
+  inputs:
+    delete_data:
+      type: bool
+      default: false
+      description: "DESTRUCTIVE: also delete every image, container and volume (/var/lib/docker, /var/lib/containerd)"
+  steps:
+    - name: Stop Docker
+      module:
+        shell: { cmd: systemctl disable --now docker.service docker.socket, removes: /usr/bin/dockerd }
+      become: true
+    - name: Release the version pin
+      module:
+        shell: { cmd: apt-mark unhold docker-ce docker-ce-cli >/dev/null, removes: /usr/bin/dockerd }
+      become: true
+    - name: Remove Docker packages
+      module:
+        package:
+          name:
+            - docker-ce
+            - docker-ce-cli
+            - docker-ce-rootless-extras
+            - docker-buildx-plugin
+            - docker-compose-plugin
+            - containerd.io
+            - docker.io
+          state: absent
+      become: true
+      timeoutSeconds: 600
+    - name: Remove Docker's apt repository
+      module:
+        shell: { cmd: rm -f /etc/apt/sources.list.d/docker.list, removes: /etc/apt/sources.list.d/docker.list }
+      become: true
+    - name: Remove Docker's signing key
+      module:
+        shell: { cmd: rm -f /etc/apt/keyrings/docker.asc, removes: /etc/apt/keyrings/docker.asc }
+      become: true
+    - name: Delete images, containers and volumes
+      check: '[ "$TIMEOPS_INPUT_DELETE_DATA" != "true" ] || { [ ! -e /var/lib/docker ] && [ ! -e /var/lib/containerd ]; }'
+      run: rm -rf /var/lib/docker /var/lib/containerd
+      become: true
+      timeoutSeconds: 600
+    - name: Verify Docker is gone
+      module:
+        shell: { cmd: 'if command -v dockerd >/dev/null; then echo "dockerd still found at $(command -v dockerd)" >&2; exit 1; fi' }
+      changedWhen: false
+      become: true

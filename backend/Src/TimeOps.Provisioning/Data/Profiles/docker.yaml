@@ -1,0 +1,95 @@
+# Installs Docker Engine (pinned, from Docker's apt repository, its signing key checked) and starts it. On a machine that
+# is also a Kubernetes node (k3s, kubeadm, rke2, k0s, microk8s: /var/lib/kubelet or their binaries), Docker is configured
+# with "ip-forward-no-drop" (Docker 28+) so it does not set the FORWARD policy to DROP, which would cut pod traffic;
+# Docker still drops traffic to its unpublished ports with its own rules. Elsewhere Docker keeps its defaults. Safe to
+# re-run: a machine with that version running reports ok.
+apiVersion: timeops/v1
+kind: Profile
+metadata:
+  name: docker
+  description: Installs a pinned Docker Engine (docker-ce, CLI, containerd, buildx, compose) from Docker's apt repository.
+spec:
+  supports:
+    os: [ubuntu, debian]
+    arch: [amd64, arm64]
+  inputs:
+    version:
+      type: string
+      default: 29.10.1
+      description: Docker Engine version, e.g. 29.10.1 (the upstream version, without the apt suffix)
+  steps:
+    - name: Install repository tools
+      module:
+        package: { name: [ca-certificates, curl, gnupg, python3] }
+      become: true
+    # Before Docker is installed: the package starts the daemon, which reads daemon.json once.
+    - name: Keep Kubernetes pod traffic forwarded
+      check: |
+        node=false
+        [ -d /var/lib/kubelet ] && node=true
+        for b in kubelet k3s rke2 k0s microk8s; do command -v "$b" >/dev/null && node=true; done
+        [ "$node" = false ] || python3 -c '
+        import json, sys
+        try: cfg = json.load(open("/etc/docker/daemon.json"))
+        except FileNotFoundError: sys.exit(1)
+        sys.exit(0 if cfg.get("ip-forward-no-drop") is True else 1)'
+      run: |
+        set -e
+        install -m 0755 -d /etc/docker
+        python3 -c '
+        import json, os
+        path = "/etc/docker/daemon.json"
+        cfg = json.load(open(path)) if os.path.exists(path) else {}
+        cfg["ip-forward-no-drop"] = True
+        tmp = path + ".timeops"
+        with open(tmp, "w") as f: json.dump(cfg, f, indent=2); f.write("\n")
+        os.replace(tmp, path)'
+        if systemctl is-active --quiet docker; then systemctl restart docker; fi
+      become: true
+    - name: Add Docker's apt repository
+      check: test -s /etc/apt/keyrings/docker.asc && test -s /etc/apt/sources.list.d/docker.list
+      run: |
+        set -e
+        . /etc/os-release
+        install -m 0755 -d /etc/apt/keyrings
+        tmp=$(mktemp)
+        trap 'rm -f "$tmp"' EXIT
+        curl -fsSL "https://download.docker.com/linux/$ID/gpg" -o "$tmp"
+        fpr=$(gpg --show-keys --with-colons "$tmp" | awk -F: '/^fpr/ {print $10; exit}')
+        if [ "$fpr" != "9DC858229FC7DD38854AE2D88D81803C0EBFCD88" ]; then
+          echo "unexpected Docker signing key: $fpr" >&2
+          exit 1
+        fi
+        install -m 0644 "$tmp" /etc/apt/keyrings/docker.asc
+        echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/$ID ${VERSION_CODENAME} stable" \
+          > /etc/apt/sources.list.d/docker.list
+        apt-get update -qq
+      become: true
+      timeoutSeconds: 300
+    - name: Install Docker Engine
+      check: |
+        dpkg-query -W -f '${Version}' docker-ce 2>/dev/null | grep -q "^5:$TIMEOPS_INPUT_VERSION-"
+      run: |
+        set -e
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get update -qq
+        v=$(apt-cache madison docker-ce | awk -v want="5:$TIMEOPS_INPUT_VERSION-" 'index($3, want) == 1 {print $3; exit}')
+        if [ -z "$v" ]; then
+          echo "docker-ce $TIMEOPS_INPUT_VERSION is not in Docker's repository for this OS" >&2
+          exit 1
+        fi
+        apt-mark unhold docker-ce docker-ce-cli >/dev/null 2>&1 || true
+        apt-get install -y -qq --allow-downgrades "docker-ce=$v" "docker-ce-cli=$v" containerd.io docker-buildx-plugin docker-compose-plugin
+        apt-mark hold docker-ce docker-ce-cli >/dev/null
+      become: true
+      timeoutSeconds: 900
+    - name: Start Docker
+      check: systemctl is-enabled --quiet docker && systemctl is-active --quiet docker
+      run: systemctl enable --now docker
+      become: true
+    - name: Verify Docker answers
+      module:
+        shell:
+          cmd: docker version --format '{{.Server.Version}}'
+      changedWhen: false
+      become: true

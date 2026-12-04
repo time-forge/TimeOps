@@ -70,6 +70,39 @@ public sealed class BuiltInProfileTests
     }
 
     [Fact]
+    public void Docker_PinsAVersion_ChecksTheKey_KeepsPodTrafficOnKubernetesNodes()
+    {
+        var profile = Catalog.Find("docker")!;
+        var steps = profile.Steps;
+
+        Assert.Equal("29.10.1", profile.Inputs.Single(i => i.Name == "version").Default);
+        Assert.Equal([PackageModule.ModuleName, null, null, null, null, ShellModule.ModuleName], steps.Select(ModuleOf));
+        Assert.Contains("ip-forward-no-drop", steps[1].Run, StringComparison.Ordinal);
+        Assert.Contains("/var/lib/kubelet", steps[1].Check, StringComparison.Ordinal);
+        Assert.Contains("9DC858229FC7DD38854AE2D88D81803C0EBFCD88", steps[2].Run, StringComparison.Ordinal);
+        Assert.Contains("apt-mark hold", steps[3].Run, StringComparison.Ordinal);
+        Assert.All(steps.Skip(1).Take(4), s => Assert.NotNull(s.Check));
+        Assert.True(steps[^1].ChangedWhenFalse);
+        Assert.All(steps, s => Assert.True(s.Become));
+    }
+
+    [Fact]
+    public void DockerUninstall_IsIdempotent_KeepsDataByDefault_AndVerifies()
+    {
+        var profile = Catalog.Find("docker-uninstall")!;
+        var steps = profile.Steps;
+
+        Assert.Equal("false", profile.Inputs.Single(i => i.Name == "delete_data").Default);
+        var packages = steps.Single(s => ModuleOf(s) == PackageModule.ModuleName);
+        Assert.False(((PackageModule.Args)packages.Module!.Args).Present);
+        var wipe = steps.Single(s => s.Run?.Contains("/var/lib/docker", StringComparison.Ordinal) == true);
+        Assert.Contains("TIMEOPS_INPUT_DELETE_DATA", wipe.Check, StringComparison.Ordinal);
+        Assert.DoesNotContain(steps, s => (s.Run ?? string.Empty).Contains("rancher", StringComparison.Ordinal));
+        Assert.True(steps[^1].ChangedWhenFalse);
+        Assert.All(steps, s => Assert.True(s.Become));
+    }
+
+    [Fact]
     public void HelmCliUninstall_IsIdempotent_KeepsReleases_AndVerifies()
     {
         var steps = Catalog.Find("helm-cli-uninstall")!.Steps;
