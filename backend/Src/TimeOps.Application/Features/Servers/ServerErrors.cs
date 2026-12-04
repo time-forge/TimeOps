@@ -16,6 +16,7 @@ public static class ServerErrors
         public const string InvalidKey = "SERVER_INVALID_KEY";
         public const string CredentialNeeded = "SERVER_CREDENTIAL_NEEDED";
         public const string InCluster = "SERVER_IN_CLUSTER";
+        public const string HasDockerHost = "SERVER_HAS_DOCKER_HOST";
     }
 
     /// <summary>Field the invalid-key error is attached to (UI shows it under the key textarea).</summary>
@@ -31,6 +32,9 @@ public static class ServerErrors
 
     public static AppError InCluster(string name) =>
         AppError.Conflict(Codes.InCluster, $"Server '{name}' is a node of a cluster. Delete the cluster first.");
+
+    public static AppError HasDockerHost(string name) =>
+        AppError.Conflict(Codes.HasDockerHost, $"Server '{name}' is a Docker host. Delete the Docker host first.");
 
     public static AppError NotFound(Guid serverId) =>
         AppError.NotFound(Codes.NotFound, $"Server '{serverId}' was not found.");

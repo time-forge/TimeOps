@@ -86,12 +86,14 @@ Rules:
   `IRunRepository.ListQueuedIdsAsync` / `InterruptExpiredAsync` / `TryClaimAsync` / `RenewLeaseAsync` /
   `FindForExecutionAsync` (by run id, after a claim), and the same worker methods of `IAppRepository`
   (`ListQueuedRunIdsAsync`, `InterruptExpiredRunsAsync`, `TryClaimRunAsync`, `RenewRunLeaseAsync`,
-  `FindRunForExecutionAsync`, `IsRunActiveAsync`: the source cache's owner check), and the secret-apply sequencer's `IWorkspaceSecretRepository.ListPendingApplyClusterIdsAsync` /
+  `FindRunForExecutionAsync`, `IsRunActiveAsync`: the source cache's owner check), the same worker methods of
+  `IDockerAppRepository` (`ListQueuedRunIdsAsync`, `InterruptExpiredRunsAsync`, `TryClaimRunAsync`, `RenewRunLeaseAsync`,
+  `FindRunForExecutionAsync`), and the secret-apply sequencer's `IWorkspaceSecretRepository.ListPendingApplyClusterIdsAsync` /
   `FindNextPendingApplyItemAsync` (all workspaces; each item carries its workspace id, used for every later call).
   The startup credential move's `ISourceRepositoryRepository.ListWithLegacyTokenAsync` (all workspaces, startup only;
   each repository's own workspace id scopes the credential it gets).
-  `IRunRepository.TryAddAsync` saves itself to turn the one-active-run index violation
-  into a result.
+  `IRunRepository.TryAddAsync`, `IAppRepository.TryAddRunAsync` and `IDockerAppRepository.TryAddRunAsync` save
+  themselves to turn the one-active-run index violation into a result.
 - **Services use named methods only.** They never call `Query()` / `QueryNoTracking()` or compose LINQ on an
   `IQueryable`, and never inject the generic `IRepository<T>`: a missing query becomes a new, named repository
   method. (Inherited members services may use: `AddAsync`, `Delete`, `SaveChangesAsync`.)

@@ -25,6 +25,16 @@ public sealed class InMemoryAppRunQueue : IAppRunQueue
     public IAsyncEnumerable<Guid> ReadAllAsync(CancellationToken ct) => _channel.Reader.ReadAllAsync(ct);
 }
 
+/// <summary>Docker application runs' wake-up queue (same behaviour as <see cref="InMemoryRunQueue"/>).</summary>
+public sealed class InMemoryDockerAppRunQueue : IDockerAppRunQueue
+{
+    private readonly Channel<Guid> _channel = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true });
+
+    public void Enqueue(Guid runId) => _channel.Writer.TryWrite(runId);
+
+    public IAsyncEnumerable<Guid> ReadAllAsync(CancellationToken ct) => _channel.Reader.ReadAllAsync(ct);
+}
+
 public sealed class InMemoryRunLogBuffer : IRunLogBuffer
 {
     private readonly ConcurrentDictionary<Guid, List<RunLogLine>> _lines = new();

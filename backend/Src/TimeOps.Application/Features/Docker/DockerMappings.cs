@@ -1,0 +1,130 @@
+using System.Text.Json;
+using TimeOps.Application.Abstractions;
+using TimeOps.Application.Features.Runs;
+using TimeOps.Contracts.Docker;
+using TimeOps.Docker;
+using TimeOps.Domains.Entities;
+using ContractKind = TimeOps.Contracts.Docker.DockerHostKind;
+using ContractMode = TimeOps.Contracts.Docker.DockerAppRunMode;
+using DomainMode = TimeOps.Domains.Entities.DockerAppRunMode;
+
+namespace TimeOps.Application.Features.Docker;
+
+public static class DockerMappings
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public static ContractMode ToContract(this DomainMode mode) => mode switch
+    {
+        DomainMode.Apply => ContractMode.Apply,
+        DomainMode.Uninstall => ContractMode.Uninstall,
+        _ => ContractMode.Plan,
+    };
+
+    public static DomainMode ToDomain(this ContractMode mode) => mode switch
+    {
+        ContractMode.Apply => DomainMode.Apply,
+        ContractMode.Uninstall => DomainMode.Uninstall,
+        _ => DomainMode.Plan,
+    };
+
+    public static DockerHostResponse ToResponse(this DockerHost host, Server? server, int applicationCount) =>
+        new(host.Id, host.Name, ContractKind.Standalone, host.ServerId, server?.Name, server?.Host, host.DockerVersion, host.ComposeVersion,
+            host.UsesSudo, host.CheckedAt, host.CheckError, applicationCount, host.CreatedAt);
+
+    public static DockerAppSummaryResponse ToSummary(this DockerApp app, string? hostName)
+    {
+        var containers = ReadContainers(app.ContainersJson);
+        return new DockerAppSummaryResponse(app.Id, app.Name, app.DockerHostId, hostName, app.Deployed, app.Revision, app.LastAppliedAt,
+            app.LastRunId, containers.Count, containers.Count(c => c.State == ContainerStates.Running), app.CreatedAt);
+    }
+
+    /// <param name="compose">The decrypted compose file; null when it does not decrypt.</param>
+    public static DockerAppResponse ToResponse(this DockerApp app, string? hostName, string? compose) =>
+        new(app.Id, app.Name, app.DockerHostId, hostName, compose, compose is null, app.TimeoutSeconds, app.Deployed, app.Revision,
+            app.LastAppliedAt, app.LastRunId, ReadContainers(app.ContainersJson), app.ContainersAt, app.CreatedAt, app.CreatedBy, app.UpdatedAt);
+
+    public static DockerAppRunResponse ToResponse(this DockerAppRun run) =>
+        new(run.Id, run.AppId, run.DockerHostId, run.AppName, run.Mode.ToContract(), run.Status.ToContract(), run.Revision, run.TriggeredBy,
+            run.QueuedAt, run.StartedAt, run.FinishedAt, run.ErrorMessage, run.LastSeq, run.LogTruncated);
+
+    public static IReadOnlyList<DockerContainerResponse> ReadContainers(string? json) =>
+        json is null ? [] : JsonSerializer.Deserialize<List<DockerContainerResponse>>(json, Json) ?? [];
+
+    /// <summary>
+    /// JSON of the containers for a <see cref="DockerApp.ContainersJsonMaxLength"/> column: keeps the first ones that fit
+    /// (a project with hundreds of containers is not expected).
+    /// </summary>
+    public static string WriteContainers(IReadOnlyList<ContainerInfo> containers)
+    {
+        var kept = containers.Select(c => new DockerContainerResponse(c.Service, c.Name, c.Image, c.State, c.Health, c.Status)).ToList();
+        var json = JsonSerializer.Serialize(kept, Json);
+        while (json.Length > DockerApp.ContainersJsonMaxLength && kept.Count > 0)
+        {
+            kept.RemoveAt(kept.Count - 1);
+            json = JsonSerializer.Serialize(kept, Json);
+        }
+        return json;
+    }
+
+    public static IReadOnlyList<DockerPlannedChangeResponse> ReadChanges(string? json) =>
+        json is null ? [] : JsonSerializer.Deserialize<List<DockerPlannedChangeResponse>>(json, ChangesJson) ?? [];
+
+    /// <summary>JSON of the changes for <see cref="DockerAppRun.ChangesJsonMaxLength"/>: keeps the first ones that fit.</summary>
+    public static string WriteChanges(IReadOnlyList<PlannedChange> changes)
+    {
+        var kept = changes.Select(c => new DockerPlannedChangeResponse(Enum.Parse<DockerPlannedKind>(c.Kind.ToString()), c.Name, c.Service,
+            Enum.Parse<DockerPlannedAction>(c.Action.ToString()))).ToList();
+        var json = JsonSerializer.Serialize(kept, ChangesJson);
+        while (json.Length > DockerAppRun.ChangesJsonMaxLength && kept.Count > 0)
+        {
+            kept.RemoveAt(kept.Count - 1);
+            json = JsonSerializer.Serialize(kept, ChangesJson);
+        }
+        return json;
+    }
+
+    /// <summary>Enums as snake_case names (like the API), so stored rows read the same after a rename of the C# member.</summary>
+    private static readonly JsonSerializerOptions ChangesJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
+    };
+
+    /// <summary>The compose file, or null when it does not decrypt (the encryption keys changed).</summary>
+    public static string? RevealCompose(this ISecretProtector secrets, Guid workspaceId, string ciphertext)
+    {
+        try
+        {
+            return secrets.Decrypt(ciphertext, new SecretScope(workspaceId, SecretPurposes.DockerCompose));
+        }
+        catch (Exception)
+        {
+            // The exception says nothing useful to a user and could name internals: null is enough.
+            return null;
+        }
+    }
+
+    /// <summary>Byte for byte: no trimming, no newline changes.</summary>
+    public static string ProtectCompose(this ISecretProtector secrets, Guid workspaceId, string compose) =>
+        secrets.Encrypt(compose, new SecretScope(workspaceId, SecretPurposes.DockerCompose));
+}
+
+/// <summary>Container states as <c>docker compose ps</c> writes them.</summary>
+public static class ContainerStates
+{
+    public const string Running = "running";
+}
+
+/// <summary>Steps of a Docker application run (names shown in the UI and the log).</summary>
+public static class DockerAppRunSteps
+{
+    public const string Connect = "Connect";
+    public const string CheckDocker = "Check Docker";
+    public const string Validate = "Validate";
+    public const string Plan = "Plan changes";
+    public const string Write = "Write compose file";
+    public const string Pull = "Pull images";
+    public const string Up = "Start services";
+    public const string Down = "Stop services";
+    public const string Status = "Status";
+}

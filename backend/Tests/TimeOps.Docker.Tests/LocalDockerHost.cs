@@ -1,0 +1,112 @@
+using System.Diagnostics;
+
+namespace TimeOps.Docker.Tests;
+
+/// <summary>
+/// Runs the engine's scripts in a local <c>sh</c>, with a temp <c>HOME</c> and a fake <c>docker</c> first on the
+/// <c>PATH</c>. The fake records its arguments (one call per line) and answers like Docker Compose 2.30.
+/// </summary>
+internal sealed class LocalDockerHost : IDockerShell, IDisposable
+{
+    /// <summary>
+    /// <c>FAKE_DOCKER_DENY=1</c>: <c>docker info</c> fails (no daemon access) and so does sudo (no sudo on the PATH);
+    /// <c>FAKE_DOCKER_LS</c>: what <c>compose ls</c> prints; <c>FAKE_DOCKER_FAIL</c>: a compose subcommand that fails.
+    /// </summary>
+    private const string FakeDocker = """
+        #!/bin/sh
+        echo "$*" >> "$FAKE_DOCKER_LOG"
+        case "$1" in
+          info) [ "${FAKE_DOCKER_DENY:-0}" = 1 ] && exit 1; exit 0 ;;
+          version) echo "27.5.1"; exit 0 ;;
+        esac
+        if [ "$1" = compose ]; then
+          for a in "$@"; do
+            if [ -n "${FAKE_DOCKER_FAIL:-}" ] && [ "$a" = "$FAKE_DOCKER_FAIL" ]; then echo "boom: $a failed" >&2; exit 3; fi
+          done
+          case "$*" in
+            *"--dry-run"*) cat > /dev/null; echo " DRY-RUN MODE -  Container shop-web-1  Creating" >&2; echo " DRY-RUN MODE -  Container shop-web-1  Created" >&2 ;;
+            "compose version --short") echo "2.30.0" ;;
+            "compose version") echo "Docker Compose version v2.30.0" ;;
+            *" config --services") cat > /dev/null; echo web; echo db ;;
+            *" config --images") cat > /dev/null; echo nginx:1.27; echo postgres:17; echo nginx:1.27 ;;
+            "compose ls --all --format json") printf '%s\n' "${FAKE_DOCKER_LS:-[]}" ;;
+            *" ps --all --format json") echo '{"Service":"web","Name":"shop-web-1","Image":"nginx:1.27","State":"running","Health":"","Status":"Up 2 minutes"}' ;;
+            *) echo "ran: $*" ;;
+          esac
+          exit 0
+        fi
+        exit 0
+        """;
+
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "timeops-docker-tests-" + Guid.NewGuid().ToString("N"));
+
+    public LocalDockerHost()
+    {
+        Directory.CreateDirectory(Bin);
+        Directory.CreateDirectory(Home);
+        var docker = Path.Combine(Bin, "docker");
+        File.WriteAllText(docker, FakeDocker.ReplaceLineEndings("\n") + "\n");
+        File.SetUnixFileMode(docker, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        // Never the machine's sudo: it could reach a real daemon.
+        var sudo = Path.Combine(Bin, "sudo");
+        File.WriteAllText(sudo, "#!/bin/sh\nexit 1\n");
+        File.SetUnixFileMode(sudo, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
+    public string Home => Path.Combine(_root, "home");
+
+    private string Bin => Path.Combine(_root, "bin");
+
+    public string LogPath => Path.Combine(_root, "docker.log");
+
+    public Dictionary<string, string> Environment { get; } = new();
+
+    public List<string> Commands { get; } = [];
+
+    public List<string> Scripts { get; } = [];
+
+    public IReadOnlyList<string> DockerCalls => File.Exists(LogPath) ? File.ReadAllLines(LogPath) : [];
+
+    public string ProjectDirectory(string project) => Path.Combine(Home, ".timeops", "docker", project);
+
+    public async Task<int> RunAsync(string command, string stdin, TimeSpan timeout, Action<string, bool> onLine, CancellationToken ct)
+    {
+        Commands.Add(command);
+        Scripts.Add(stdin);
+        var start = new ProcessStartInfo("/bin/sh", ["-c", command])
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        // Only the fake bin and the system tools: no real docker or sudo.
+        start.Environment["PATH"] = $"{Bin}:/usr/bin:/bin";
+        start.Environment["HOME"] = Home;
+        start.Environment["FAKE_DOCKER_LOG"] = LogPath;
+        foreach (var (name, value) in Environment) start.Environment[name] = value;
+
+        using var process = Process.Start(start)!;
+        process.OutputDataReceived += (_, e) => { if (e.Data is not null) onLine(e.Data, false); };
+        process.ErrorDataReceived += (_, e) => { if (e.Data is not null) onLine(e.Data, true); };
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+        await process.StandardInput.WriteAsync(stdin);
+        process.StandardInput.Close();
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(timeout);
+        await process.WaitForExitAsync(limit.Token);
+        process.WaitForExit(); // flush the async readers
+        return process.ExitCode;
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+}

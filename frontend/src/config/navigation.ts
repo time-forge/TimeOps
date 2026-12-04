@@ -42,6 +42,8 @@ export type GlobalRoute =
   | "/"
   | "/servers"
   | "/clusters"
+  | "/docker-hosts"
+  | "/docker-apps"
   | "/applications"
   | "/secrets"
   | "/credentials"
@@ -69,12 +71,14 @@ export const globalNav: { label?: string; items: GlobalNavItem[] }[] = [
     items: [
       { title: "Servers", to: "/servers", icon: Server },
       { title: "Clusters", to: "/clusters", icon: Boxes },
+      { title: "Docker hosts", to: "/docker-hosts", icon: Container },
     ],
   },
   {
     label: "Applications",
     items: [
       { title: "Applications", to: "/applications", icon: LayoutGrid },
+      { title: "Docker apps", to: "/docker-apps", icon: Container },
       { title: "Environments", to: "/environments", icon: SquareStack },
       { title: "Charts", to: "/charts", icon: Package },
       { title: "Catalog", icon: Store, soon: "Ready-made applications installed in one click" },

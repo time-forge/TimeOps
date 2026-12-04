@@ -2,12 +2,20 @@
 # is also a Kubernetes node (k3s, kubeadm, rke2, k0s, microk8s: /var/lib/kubelet or their binaries), Docker is configured
 # with "ip-forward-no-drop" (Docker 28+) so it does not set the FORWARD policy to DROP, which would cut pod traffic;
 # Docker still drops traffic to its unpublished ports with its own rules. Elsewhere Docker keeps its defaults. Safe to
-# re-run: a machine with that version running reports ok.
+# re-run: a machine with these versions installed reports ok; run it again with other inputs to upgrade or downgrade.
+#
+# Container logs: Docker's default json-file log driver keeps every line, with no size limit, and a chatty container
+# can fill the disk. This profile leaves /etc/docker/daemon.json's log settings alone; limit logs per service in the
+# compose file instead:
+#   logging:
+#     driver: json-file
+#     options: { max-size: "10m", max-file: "3" }
+# (or set "log-opts" in daemon.json yourself; it applies to containers created afterwards).
 apiVersion: timeops/v1
 kind: Profile
 metadata:
   name: docker
-  description: Installs a pinned Docker Engine (docker-ce, CLI, containerd, buildx, compose) from Docker's apt repository.
+  description: Installs a pinned Docker Engine (docker-ce, CLI, containerd, buildx) and Compose plugin from Docker's apt repository.
 spec:
   supports:
     os: [ubuntu, debian]
@@ -17,6 +25,10 @@ spec:
       type: string
       default: 29.10.1
       description: Docker Engine version, e.g. 29.10.1 (the upstream version, without the apt suffix)
+    compose_version:
+      type: string
+      default: 5.8.1
+      description: Docker Compose plugin version, e.g. 5.8.1 (the upstream version, without the apt suffix)
   steps:
     - name: Install repository tools
       module:
@@ -67,8 +79,10 @@ spec:
       become: true
       timeoutSeconds: 300
     - name: Install Docker Engine
+      # Engine and Compose plugin are pinned and held together: re-running with other inputs upgrades or downgrades them.
       check: |
-        dpkg-query -W -f '${Version}' docker-ce 2>/dev/null | grep -q "^5:$TIMEOPS_INPUT_VERSION-"
+        dpkg-query -W -f '${Version}' docker-ce 2>/dev/null | grep -q "^5:$TIMEOPS_INPUT_VERSION-" &&
+          dpkg-query -W -f '${Version}' docker-compose-plugin 2>/dev/null | grep -q "^$TIMEOPS_INPUT_COMPOSE_VERSION-"
       run: |
         set -e
         export DEBIAN_FRONTEND=noninteractive
@@ -78,9 +92,14 @@ spec:
           echo "docker-ce $TIMEOPS_INPUT_VERSION is not in Docker's repository for this OS" >&2
           exit 1
         fi
-        apt-mark unhold docker-ce docker-ce-cli >/dev/null 2>&1 || true
-        apt-get install -y -qq --allow-downgrades "docker-ce=$v" "docker-ce-cli=$v" containerd.io docker-buildx-plugin docker-compose-plugin
-        apt-mark hold docker-ce docker-ce-cli >/dev/null
+        c=$(apt-cache madison docker-compose-plugin | awk -v want="$TIMEOPS_INPUT_COMPOSE_VERSION-" 'index($3, want) == 1 {print $3; exit}')
+        if [ -z "$c" ]; then
+          echo "docker-compose-plugin $TIMEOPS_INPUT_COMPOSE_VERSION is not in Docker's repository for this OS" >&2
+          exit 1
+        fi
+        apt-mark unhold docker-ce docker-ce-cli docker-compose-plugin >/dev/null 2>&1 || true
+        apt-get install -y -qq --allow-downgrades "docker-ce=$v" "docker-ce-cli=$v" containerd.io docker-buildx-plugin "docker-compose-plugin=$c"
+        apt-mark hold docker-ce docker-ce-cli docker-compose-plugin >/dev/null
       become: true
       timeoutSeconds: 900
     - name: Start Docker
@@ -90,6 +109,6 @@ spec:
     - name: Verify Docker answers
       module:
         shell:
-          cmd: docker version --format '{{.Server.Version}}'
+          cmd: docker version --format '{{.Server.Version}}' && docker compose version --short
       changedWhen: false
       become: true

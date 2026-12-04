@@ -4,6 +4,7 @@ using TimeOps.Kubernetes.Rendering;
 using TimeOps.Kubernetes.Apply;
 using Microsoft.Extensions.Options;
 using TimeOps.Infra.Kubernetes;
+using TimeOps.Infra.Docker;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.EntityFrameworkCore;
@@ -113,6 +114,8 @@ public static class InfraSetup
         services.AddSingleton<IManifestRenderer>(sp => new HelmTemplateRenderer(sp.GetRequiredService<IOptions<HelmOptions>>().Value));
         services.AddSingleton<IManifestApplier>(sp => new ServerSideApplier(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IAppRunQueue, InMemoryAppRunQueue>();
+        services.AddSingleton<IDockerAppRunQueue, InMemoryDockerAppRunQueue>();
+        services.AddScoped<DockerHostSessions>();
         // Source engine (SourcesOptions bound by the host): one instance for fetching and for cache cleanup.
         services.AddSingleton(sp => new TimeOps.Sources.GitSources(sp.GetRequiredService<IOptions<TimeOps.Sources.SourcesOptions>>().Value,
             sp.GetRequiredService<TimeProvider>()));

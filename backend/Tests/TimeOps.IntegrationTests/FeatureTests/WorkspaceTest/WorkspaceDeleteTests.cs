@@ -74,6 +74,19 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
             var tokens = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IApiTokenRepository>();
             await tokens.AddAsync(token, Ct);
             await tokens.SaveChangesAsync(Ct);
+
+            // A Docker host on the server, an application on it, a run with a log chunk (FKs from four tables).
+            var dockerHost = new DockerHost(ws.Id, "docker", server.Id, "tester", now);
+            var dockerHosts = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IDockerHostRepository>();
+            await dockerHosts.AddAsync(dockerHost, Ct);
+            await dockerHosts.SaveChangesAsync(Ct);
+            var dockerApp = new DockerApp(ws.Id, dockerHost.Id, "shop", "dp1:ciphertext", DockerApp.DefaultTimeoutSeconds, "tester", now);
+            var dockerApps = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IDockerAppRepository>();
+            await dockerApps.AddAsync(dockerApp, Ct);
+            var dockerRun = new DockerAppRun(dockerApp, DockerAppRunMode.Plan, dockerApp.ComposeCiphertext, "tester", now);
+            Assert.True(await dockerApps.TryAddRunAsync(dockerRun, Ct));
+            await dockerApps.AddRunLogAsync(new DockerAppRunLog(ws.Id, dockerRun.Id, null, 1, 1, "line", now), Ct);
+            await dockerApps.SaveChangesAsync(Ct);
         }
 
         Assert.Equal(HttpStatusCode.NoContent, (await keep.Client.DeleteAsync($"/api/v1/workspaces/{ws.Id}", Ct)).StatusCode);
@@ -88,6 +101,10 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         Assert.False(await db.Set<SourceRepository>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<AppEnvironment>().AnyAsync(e => e.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<EnvironmentRule>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<DockerHost>().AnyAsync(h => h.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<DockerApp>().AnyAsync(a => a.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<DockerAppRun>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<DockerAppRunLog>().AnyAsync(l => l.WorkspaceId == ws.Id, Ct));
         Assert.Equal([keep.Id], (await db.Set<ApiToken>().SingleAsync(t => t.Id == token.Id, Ct)).Workspaces.Select(w => w.WorkspaceId));
     }
 }

@@ -1,0 +1,120 @@
+using FluentValidation;
+using TimeOps.Application.Common;
+using TimeOps.Contracts.Common;
+using TimeOps.Contracts.Docker;
+using TimeOps.Contracts.Runs;
+using TimeOps.Domains.Entities;
+using YamlDotNet.Core;
+using YamlDotNet.RepresentationModel;
+using DockerAppRunMode = TimeOps.Contracts.Docker.DockerAppRunMode;
+using RunStatus = TimeOps.Contracts.Runs.RunStatus;
+
+namespace TimeOps.Application.Features.Docker.Validators;
+
+internal static class DockerValidation
+{
+    private const string NameMessage = "Use lowercase letters, digits and '-', starting and ending with a letter or digit (the compose project name).";
+    private const string NotYamlMessage = "The compose file is not valid YAML: {0}";
+    private const string NoServicesMessage = "The compose file needs a `services` mapping with at least one service.";
+    private const string ServicesKey = "services";
+    private const string ComposeProperty = "Compose";
+
+    public static void AppName<T>(AbstractValidator<T> v, Func<T, string?> name) =>
+        v.RuleFor(x => name(x)).NotEmpty().MaximumLength(DockerApp.NameMaxLength)
+            .Must(DockerApp.IsValidName).WithMessage(NameMessage).OverridePropertyName(nameof(CreateDockerAppRequest.Name));
+
+    public static void Timeout<T>(AbstractValidator<T> v, Func<T, int?> timeout) =>
+        v.RuleFor(x => timeout(x)).InclusiveBetween(DockerApp.MinTimeoutSeconds, DockerApp.MaxTimeoutSeconds)
+            .OverridePropertyName(nameof(CreateDockerAppRequest.TimeoutSeconds));
+
+    /// <summary>Size first, then a YAML mapping with a non-empty <c>services</c> mapping; <c>compose config</c> checks the rest in a plan.</summary>
+    public static void Compose<T>(AbstractValidator<T> v, Func<T, string?> compose)
+    {
+        v.RuleFor(x => compose(x)).NotEmpty().MaxUtf8Bytes(DockerApp.ComposeMaxBytes).OverridePropertyName(ComposeProperty)
+            .DependentRules(() => v.RuleFor(x => compose(x)).Custom((text, context) =>
+            {
+                if (string.IsNullOrWhiteSpace(text)) return;
+                var problem = Problem(text);
+                if (problem is not null) context.AddFailure(ComposeProperty, problem);
+            }));
+    }
+
+    private static string? Problem(string text)
+    {
+        try
+        {
+            var stream = new YamlStream();
+            stream.Load(new StringReader(text));
+            if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not YamlMappingNode root) return NoServicesMessage;
+            return root.Children.TryGetValue(new YamlScalarNode(ServicesKey), out var services) && services is YamlMappingNode { Children.Count: > 0 }
+                ? null
+                : NoServicesMessage;
+        }
+        catch (YamlException error)
+        {
+            // Position only: the parser's message may quote the text.
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture, NotYamlMessage,
+                $"line {error.Start.Line}, column {error.Start.Column}");
+        }
+    }
+}
+
+public sealed class CreateDockerHostRequestValidator : AbstractValidator<CreateDockerHostRequest>
+{
+    public CreateDockerHostRequestValidator()
+    {
+        RuleFor(x => x.ServerId).NotEmpty();
+        RuleFor(x => x.Name).MaximumLength(DockerHost.NameMaxLength);
+    }
+}
+
+public sealed class CreateDockerAppRequestValidator : AbstractValidator<CreateDockerAppRequest>
+{
+    public CreateDockerAppRequestValidator()
+    {
+        RuleFor(x => x.DockerHostId).NotEmpty();
+        DockerValidation.AppName(this, x => x.Name);
+        DockerValidation.Compose(this, x => x.Compose);
+        DockerValidation.Timeout(this, x => x.TimeoutSeconds);
+    }
+}
+
+public sealed class UpdateDockerAppRequestValidator : AbstractValidator<UpdateDockerAppRequest>
+{
+    public UpdateDockerAppRequestValidator()
+    {
+        DockerValidation.Compose(this, x => x.Compose);
+        DockerValidation.Timeout(this, x => x.TimeoutSeconds);
+    }
+}
+
+public sealed class DockerAppListRequestValidator : AbstractValidator<DockerAppListRequest>
+{
+    public DockerAppListRequestValidator()
+    {
+        RuleFor(x => x.Page).InclusiveBetween(1, Paging.MaxPage);
+        RuleFor(x => x.PageSize).InclusiveBetween(1, Paging.MaxPageSize);
+        RuleFor(x => x.Search).MaximumLength(Paging.SearchMaxLength);
+    }
+}
+
+public sealed class StartDockerAppRunRequestValidator : AbstractValidator<StartDockerAppRunRequest>
+{
+    public StartDockerAppRunRequestValidator() => RuleFor(x => x.Mode).IsInEnum();
+}
+
+public sealed class DockerAppRunListRequestValidator : AbstractValidator<DockerAppRunListRequest>
+{
+    private static readonly string InvalidStatusMessage =
+        $"Status must be one of: {string.Join(", ", Enum.GetNames<RunStatus>().Select(n => n.ToLowerInvariant()))}.";
+    private static readonly string InvalidModeMessage =
+        $"Mode must be one of: {string.Join(", ", Enum.GetNames<DockerAppRunMode>().Select(n => n.ToLowerInvariant()))}.";
+
+    public DockerAppRunListRequestValidator()
+    {
+        RuleFor(x => x.Page).InclusiveBetween(1, Paging.MaxPage);
+        RuleFor(x => x.PageSize).InclusiveBetween(1, Paging.MaxPageSize);
+        RuleFor(x => x.Status).Must((r, _) => r.ParsedStatus is not null).When(x => !string.IsNullOrEmpty(x.Status)).WithMessage(InvalidStatusMessage);
+        RuleFor(x => x.Mode).Must((r, _) => r.ParsedMode is not null).When(x => !string.IsNullOrEmpty(x.Mode)).WithMessage(InvalidModeMessage);
+    }
+}

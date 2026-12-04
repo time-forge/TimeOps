@@ -1,0 +1,137 @@
+using FluentResults;
+using FluentValidation;
+using TimeOps.Application.Abstractions;
+using TimeOps.Application.Common;
+using TimeOps.Application.Features.Docker;
+using TimeOps.Application.Features.Runs;
+using TimeOps.Application.Features.Workspaces;
+using TimeOps.Contracts.Common;
+using TimeOps.Contracts.Docker;
+using TimeOps.Contracts.Runs;
+using TimeOps.Domains.Entities;
+using TimeOps.Domains.Repositories;
+using TimeOps.Infra.Services.Apps;
+using DomainMode = TimeOps.Domains.Entities.DockerAppRunMode;
+using DomainStatus = TimeOps.Domains.Entities.RunStatus;
+
+namespace TimeOps.Infra.Services.Docker;
+
+public sealed class DockerAppRunService(
+    IDockerAppRepository apps,
+    IDockerHostRepository hosts,
+    IRunRepository provisioningRuns,
+    IWorkspaceRepository workspaces,
+    IDockerAppRunQueue queue,
+    IRunCancellation cancellation,
+    IRunLogBuffer buffer,
+    IRunEvents events,
+    ISecretProtector secrets,
+    IValidator<StartDockerAppRunRequest> startValidator,
+    IValidator<DockerAppRunListRequest> listValidator,
+    TimeProvider time) : IDockerAppRunService
+{
+    private DateTime Now => time.GetUtcNow().UtcDateTime;
+
+    public async Task<Result<DockerAppRunResponse>> StartAsync(Guid workspaceId, Guid appId, StartDockerAppRunRequest request, string triggeredBy,
+        CancellationToken ct)
+    {
+        var validation = await startValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid) return AppError.Validation(validation);
+        var app = await apps.FindAsync(workspaceId, appId, ct);
+        if (app is null) return DockerAppErrors.NotFound(appId);
+        var host = await hosts.FindAsync(workspaceId, app.DockerHostId, ct);
+        if (host is null) return DockerHostErrors.NotFound(app.DockerHostId);
+        var mode = request.Mode.ToDomain();
+        if (mode == DomainMode.Uninstall && !app.Deployed) return DockerAppErrors.NothingToUninstall(app.Name);
+
+        var compose = app.ComposeCiphertext;
+        if (request.FromRunId is { } fromRunId)
+        {
+            var from = await apps.FindRunAsync(workspaceId, fromRunId, ct);
+            if (from is null) return DockerAppRunErrors.NotFound(fromRunId);
+            if (from.AppId != app.Id) return DockerAppRunErrors.OtherApplication(fromRunId);
+            compose = from.ComposeCiphertext;
+        }
+
+        if (await apps.FindActiveRunOnHostAsync(workspaceId, host.Id, ct) is { } active)
+            return DockerAppErrors.HostBusy(active.AppName, ModeName(active.Mode));
+        if (await provisioningRuns.HasActiveRunOnServersAsync(workspaceId, [host.ServerId], ct)) return DockerAppErrors.ServerBusy;
+
+        var run = new DockerAppRun(app, mode, compose, triggeredBy, Now);
+        if (!await apps.TryAddRunAsync(run, ct))
+        {
+            var winner = await apps.FindActiveRunOnHostAsync(workspaceId, host.Id, ct);
+            return DockerAppErrors.HostBusy(winner?.AppName ?? app.Name, ModeName(winner?.Mode ?? mode));
+        }
+        // TryAddRunAsync cleared the tracker only on failure: the application is still tracked here.
+        app.StartedRun(run.Id);
+        await apps.SaveChangesAsync(ct);
+        queue.Enqueue(run.Id);
+        return run.ToResponse();
+    }
+
+    public async Task<Result<PagedResponse<DockerAppRunResponse>>> ListAsync(Guid workspaceId, DockerAppRunListRequest request, CancellationToken ct)
+    {
+        var validation = await listValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid) return AppError.Validation(validation);
+        if (await workspaces.FindAsync(workspaceId, ct) is null) return WorkspaceErrors.NotFound(workspaceId);
+
+        var page = request.Page ?? 1;
+        var pageSize = request.PageSize ?? Paging.DefaultPageSize;
+        var sortBy = string.IsNullOrWhiteSpace(request.SortBy) ? null : request.SortBy;
+        var filter = new DockerAppRunFilter(request.AppId, request.ParsedStatus?.ToDomain(), request.ParsedMode?.ToDomain(), sortBy,
+            request.SortDesc ?? sortBy is null);
+        var (items, total) = await apps.ListRunsAsync(workspaceId, filter, (page - 1) * pageSize, pageSize, ct);
+        return new PagedResponse<DockerAppRunResponse>(items.Select(r => r.ToResponse()).ToList(), total, page, pageSize);
+    }
+
+    public async Task<Result<DockerAppRunDetailResponse>> GetAsync(Guid workspaceId, Guid runId, CancellationToken ct)
+    {
+        var run = await apps.FindRunAsync(workspaceId, runId, ct);
+        if (run is null) return DockerAppRunErrors.NotFound(runId);
+        return new DockerAppRunDetailResponse(run.ToResponse(), AppRunRecords.ReadSteps(run.StepsJson), DockerMappings.ReadChanges(run.ChangesJson),
+            DockerMappings.ReadContainers(run.ContainersJson),
+            secrets.RevealCompose(run.WorkspaceId, run.ComposeCiphertext));
+    }
+
+    public async Task<Result<IReadOnlyList<RunLogLine>>> GetLogsAsync(Guid workspaceId, Guid runId, long afterSeq, CancellationToken ct)
+    {
+        if (await apps.FindRunAsync(workspaceId, runId, ct) is null) return DockerAppRunErrors.NotFound(runId);
+        var chunks = await apps.ListRunLogsAsync(workspaceId, runId, afterSeq, ct);
+        var lines = new List<RunLogLine>();
+        foreach (var chunk in chunks)
+        {
+            var seq = chunk.SeqFrom;
+            foreach (var text in chunk.Content.Split('\n'))
+            {
+                if (seq > afterSeq) lines.Add(new RunLogLine(seq, chunk.StepId, text));
+                seq++;
+            }
+        }
+        return lines;
+    }
+
+    public async Task<Result<IReadOnlyList<RunLogLine>>> GetLiveLinesAsync(Guid workspaceId, Guid runId, long afterSeq, CancellationToken ct)
+    {
+        if (await apps.FindRunAsync(workspaceId, runId, ct) is null) return DockerAppRunErrors.NotFound(runId);
+        return Result.Ok(buffer.After(runId, afterSeq));
+    }
+
+    public async Task<Result<DockerAppRunResponse>> CancelAsync(Guid workspaceId, Guid runId, CancellationToken ct)
+    {
+        if (await apps.TryCancelQueuedRunAsync(workspaceId, runId, Now, ct))
+        {
+            var cancelled = (await apps.FindRunAsync(workspaceId, runId, ct))!.ToResponse();
+            await events.DockerAppStatusAsync(runId, cancelled);
+            return cancelled;
+        }
+
+        var run = await apps.FindRunAsync(workspaceId, runId, ct);
+        if (run is null) return DockerAppRunErrors.NotFound(runId);
+        // Running here: the worker stops the current command and records "cancelled".
+        if (run.Status == DomainStatus.Running && cancellation.Cancel(runId)) return run.ToResponse();
+        return DockerAppRunErrors.NotCancellable(run.Status.ToContract().ToString().ToLowerInvariant());
+    }
+
+    private static string ModeName(DomainMode mode) => mode.ToContract().ToString().ToLowerInvariant();
+}

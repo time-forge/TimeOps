@@ -1,0 +1,78 @@
+namespace TimeOps.Docker;
+
+/// <summary>What a check found on the host. <see cref="UsesSudo"/>: the login user reaches the daemon only through <c>sudo -n</c>.</summary>
+public sealed record DockerVersions(string DockerVersion, string ComposeVersion, bool UsesSudo);
+
+/// <summary>What <c>compose config</c> accepted: the service names and the images (never the resolved config).</summary>
+public sealed record ComposePlan(IReadOnlyList<string> Services, IReadOnlyList<string> Images);
+
+/// <summary>One container of a project (<c>compose ps --all</c>). <see cref="Health"/> is empty without a health check.</summary>
+public sealed record ContainerInfo(string Service, string Name, string Image, string State, string Health, string Status);
+
+public enum PlannedKind
+{
+    Container,
+    Network,
+    Volume,
+
+    /// <summary>A service's image to pull (the name is the service).</summary>
+    Image,
+}
+
+/// <summary>What an apply would do to one object, as <c>compose up --dry-run</c> reports it (strongest action wins).</summary>
+public enum PlannedAction
+{
+    /// <summary>Running already with the same configuration.</summary>
+    Unchanged,
+
+    /// <summary>Exists but stopped: started again.</summary>
+    Start,
+
+    Pull,
+    Create,
+
+    /// <summary>Removed and created again (the service is interrupted).</summary>
+    Recreate,
+
+    /// <summary>No longer in the file: stopped and removed (<c>--remove-orphans</c>).</summary>
+    Remove,
+}
+
+/// <summary>One object a plan would touch; <see cref="Service"/> is derived from the container name when compose named it.</summary>
+public sealed record PlannedChange(PlannedKind Kind, string Name, string? Service, PlannedAction Action);
+
+/// <summary>A compose project on the daemon (<c>compose ls --all</c>): its status and config files as compose reports them.</summary>
+public sealed record ComposeProjectInfo(string Name, string Status, string ConfigFiles);
+
+public enum DockerFailure
+{
+    /// <summary>No <c>docker</c> command on the host.</summary>
+    DockerMissing,
+
+    /// <summary>The login user cannot reach the daemon, neither directly nor with <c>sudo -n</c>.</summary>
+    NoDaemonAccess,
+
+    /// <summary>No <c>docker compose</c> plugin.</summary>
+    ComposeMissing,
+
+    /// <summary>Writing the compose file into the project directory failed.</summary>
+    WriteFailed,
+
+    /// <summary>A project of that name exists on the host and was not started from TimeOps' file.</summary>
+    ForeignProject,
+
+    /// <summary>A docker command failed (its exit code and last error line in the message).</summary>
+    CommandFailed,
+
+    /// <summary>The output could not be read (an unexpected docker version).</summary>
+    UnreadableOutput,
+}
+
+/// <summary>
+/// A docker operation failed. The engine never puts the compose file in the message; a failing command's last stderr line
+/// is quoted (docker's own text, which may echo a line of the file, as the run log does).
+/// </summary>
+public sealed class DockerCommandException(DockerFailure failure, string message) : Exception(message)
+{
+    public DockerFailure Failure { get; } = failure;
+}

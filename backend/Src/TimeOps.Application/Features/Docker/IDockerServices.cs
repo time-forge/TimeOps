@@ -1,0 +1,67 @@
+using FluentResults;
+using TimeOps.Contracts.Common;
+using TimeOps.Contracts.Docker;
+using TimeOps.Contracts.Runs;
+
+namespace TimeOps.Application.Features.Docker;
+
+/// <summary>Docker hosts: a server running Docker, checked over SSH.</summary>
+public interface IDockerHostService
+{
+    Task<Result<IReadOnlyList<DockerHostResponse>>> ListAsync(Guid workspaceId, CancellationToken ct);
+
+    Task<Result<DockerHostResponse>> GetAsync(Guid workspaceId, Guid hostId, CancellationToken ct);
+
+    /// <summary>Creates the host and checks it once (a failed check is recorded on the host, not an error).</summary>
+    Task<Result<DockerHostResponse>> CreateAsync(Guid workspaceId, CreateDockerHostRequest request, string actor, CancellationToken ct);
+
+    /// <summary>Connects (pinned host key) and reads the Docker and compose versions.</summary>
+    Task<Result<DockerHostResponse>> CheckAsync(Guid workspaceId, Guid hostId, CancellationToken ct);
+
+    /// <summary>Only without applications (409 otherwise).</summary>
+    Task<Result> DeleteAsync(Guid workspaceId, Guid hostId, CancellationToken ct);
+}
+
+public interface IDockerAppService
+{
+    Task<Result<PagedResponse<DockerAppSummaryResponse>>> ListAsync(Guid workspaceId, DockerAppListRequest request, CancellationToken ct);
+
+    Task<Result<DockerAppResponse>> GetAsync(Guid workspaceId, Guid appId, CancellationToken ct);
+
+    Task<Result<DockerAppResponse>> CreateAsync(Guid workspaceId, CreateDockerAppRequest request, string actor, CancellationToken ct);
+
+    Task<Result<DockerAppResponse>> UpdateAsync(Guid workspaceId, Guid appId, UpdateDockerAppRequest request, string actor, CancellationToken ct);
+
+    /// <summary>Reads the project's containers on the host now (no run) and stores them on the application.</summary>
+    Task<Result<DockerAppResponse>> RefreshAsync(Guid workspaceId, Guid appId, CancellationToken ct);
+
+    /// <summary>
+    /// Allowed when nothing is deployed (never applied, or uninstalled). Otherwise only with <paramref name="forget"/>,
+    /// which removes it from TimeOps without touching the host. Run history stays.
+    /// </summary>
+    Task<Result> DeleteAsync(Guid workspaceId, Guid appId, bool forget, CancellationToken ct);
+}
+
+public interface IDockerAppRunService
+{
+    Task<Result<DockerAppRunResponse>> StartAsync(Guid workspaceId, Guid appId, StartDockerAppRunRequest request, string triggeredBy,
+        CancellationToken ct);
+
+    Task<Result<PagedResponse<DockerAppRunResponse>>> ListAsync(Guid workspaceId, DockerAppRunListRequest request, CancellationToken ct);
+
+    Task<Result<DockerAppRunDetailResponse>> GetAsync(Guid workspaceId, Guid runId, CancellationToken ct);
+
+    /// <summary>Stored lines after <paramref name="afterSeq"/>.</summary>
+    Task<Result<IReadOnlyList<RunLogLine>>> GetLogsAsync(Guid workspaceId, Guid runId, long afterSeq, CancellationToken ct);
+
+    /// <summary>Lines not yet stored (live viewers joining mid-run).</summary>
+    Task<Result<IReadOnlyList<RunLogLine>>> GetLiveLinesAsync(Guid workspaceId, Guid runId, long afterSeq, CancellationToken ct);
+
+    Task<Result<DockerAppRunResponse>> CancelAsync(Guid workspaceId, Guid runId, CancellationToken ct);
+}
+
+/// <summary>Executes one claimed Docker application run (worker side).</summary>
+public interface IDockerAppRunExecutionService
+{
+    Task ExecuteAsync(Guid runId, CancellationToken ct);
+}

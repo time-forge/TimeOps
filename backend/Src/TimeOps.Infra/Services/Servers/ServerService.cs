@@ -19,6 +19,7 @@ public sealed class ServerService(
     IServerRepository servers,
     ICredentialRepository credentials,
     IClusterRepository clusters,
+    IDockerHostRepository dockerHosts,
     IWorkspaceRepository workspaces,
     IWorkspaceKeyService workspaceKeys,
     ServerSsh ssh,
@@ -206,6 +207,7 @@ public sealed class ServerService(
         var server = await servers.FindAsync(workspaceId, serverId, ct);
         if (server is null) return ServerErrors.NotFound(serverId);
         if (await clusters.IsServerInClusterAsync(workspaceId, serverId, ct)) return ServerErrors.InCluster(server.Name);
+        if (await dockerHosts.IsServerUsedAsync(workspaceId, serverId, ct)) return ServerErrors.HasDockerHost(server.Name);
         await DeleteServersAsync(workspaceId, [server], ct);
         return Result.Ok();
     }
@@ -221,6 +223,7 @@ public sealed class ServerService(
             var server = await servers.FindAsync(workspaceId, serverId, ct);
             if (server is null) return ServerErrors.NotFound(serverId);
             if (await clusters.IsServerInClusterAsync(workspaceId, serverId, ct)) return ServerErrors.InCluster(server.Name);
+            if (await dockerHosts.IsServerUsedAsync(workspaceId, serverId, ct)) return ServerErrors.HasDockerHost(server.Name);
             found.Add(server);
         }
         await DeleteServersAsync(workspaceId, found, ct);

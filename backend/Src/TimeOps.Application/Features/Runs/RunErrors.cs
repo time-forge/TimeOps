@@ -13,6 +13,7 @@ public static class RunErrors
         public const string NotCancellable = "RUN_NOT_CANCELLABLE";
         public const string Active = "RUN_ACTIVE";
         public const string ClusterBusy = "RUN_CLUSTER_BUSY";
+        public const string DockerBusy = "RUN_DOCKER_BUSY";
     }
 
     private const int BadRequest = 400;
@@ -23,6 +24,11 @@ public static class RunErrors
 
     public static AppError ServerBusy(string server) =>
         AppError.Conflict(Codes.ServerBusy, $"Server '{server}' already has a queued or running run. Wait for it or cancel it.");
+
+    /// <summary>Best-effort check across tables: a Docker application run is deploying to this server.</summary>
+    public static AppError DockerBusy(string server) =>
+        AppError.Conflict(Codes.DockerBusy,
+            $"Server '{server}' is a Docker host with a queued or running Docker application run. Wait for it or cancel it.");
 
     /// <summary>Best-effort check across tables: an application run is deploying to a cluster this server is a node of.</summary>
     public static AppError ClusterBusy(string server) =>

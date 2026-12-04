@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- Engine boundary (.claude/rules/docker.md): no TimeOps project, no EF Core, no ASP.NET, no database.
+         The server is reached through IDockerShell, which Infra implements over the server's SSH session. -->
+    <ItemGroup>
+        <InternalsVisibleTo Include="TimeOps.Docker.Tests" />
+    </ItemGroup>
+
+</Project>

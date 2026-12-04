@@ -51,6 +51,12 @@ erDiagram
     workspaces ||--o{ application_runs : owns
     applications |o--o{ application_runs : "run history (no FK)"
     application_runs ||--o{ application_run_logs : "log chunks"
+    workspaces ||--o{ docker_hosts : owns
+    servers ||--o| docker_hosts : "runs Docker for (delete refused by the service)"
+    docker_hosts ||--o{ docker_applications : "runs (delete refused by the service)"
+    workspaces ||--o{ docker_application_runs : owns
+    docker_applications |o--o{ docker_application_runs : "run history (no FK)"
+    docker_application_runs ||--o{ docker_application_run_logs : "log chunks"
     workspaces ||--o{ secret_groups : "owns (default group id = workspace id)"
     secret_groups ||--o{ secret_group_scopes : "where it can be used"
     clusters |o--o{ secret_group_scopes : "named by (service refuses the delete)"
@@ -245,6 +251,62 @@ erDiagram
     }
 
     application_run_logs {
+        uuid id PK
+        uuid workspace_id FK
+        uuid run_id FK
+        uuid step_id "nullable; id in steps_json"
+        bigint seq_from
+        bigint seq_to
+        string content
+    }
+
+    docker_hosts {
+        uuid id PK
+        uuid workspace_id FK
+        string name "<= 100; UK per workspace"
+        uuid server_id FK "UK per workspace (one host per server)"
+        string kind "standalone"
+        string docker_version "nullable; last check"
+        string compose_version "nullable; last check"
+        bool uses_sudo
+        datetime checked_at "nullable"
+        string check_error "nullable"
+    }
+
+    docker_applications {
+        uuid id PK
+        uuid workspace_id FK
+        uuid docker_host_id FK
+        string name "DNS label <= 63 = compose project; UK per host"
+        string compose_ciphertext "encrypted compose file"
+        int timeout_seconds
+        int revision
+        bool deployed
+        uuid last_run_id "nullable, no FK"
+        datetime last_applied_at "nullable"
+        string containers_json "last seen containers"
+        datetime containers_at "nullable"
+    }
+
+    docker_application_runs {
+        uuid id PK
+        uuid workspace_id FK
+        uuid app_id "no FK"
+        uuid docker_host_id "lock scope, no FK"
+        string app_name
+        string mode "plan | apply | uninstall"
+        string compose_ciphertext "snapshot"
+        int timeout_seconds
+        string status
+        string owner_id "nullable"
+        datetime lease_expires_at "nullable"
+        int revision "nullable"
+        string steps_json "nullable"
+        string containers_json "nullable"
+        string changes_json "nullable; dry-run result"
+    }
+
+    docker_application_run_logs {
         uuid id PK
         uuid workspace_id FK
         uuid run_id FK
@@ -617,6 +679,63 @@ the pinned commit for a rollback to an older run. "Source changed" compares the 
 the last successful apply's `configured_revision` (`AppSourceChanges`), so a pinned commit alone never marks a Git
 application out of sync. Null for other sources and for runs from before the column (then a pinned commit counts as
 the application's revision).
+
+### `docker_hosts`
+
+A deploy target for Docker applications: a server running Docker
+(`docs/superpowers/specs/2026-12-04-docker-target-design.md`). Reached over the server's SSH session; nothing is
+installed on it (agentless).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
+| `name` | string(100) | no | Unique per workspace (default: the server's name) |
+| `server_id` | uuid | no | Composite FK → `servers`, cascade in the database only (workspace delete on Postgres); the server delete answers 409 `SERVER_HAS_DOCKER_HOST` first. One host per server |
+| `kind` | string | no | `standalone` (`swarm` later) |
+| `docker_version`, `compose_version` | string(100) | yes | From the last successful check |
+| `uses_sudo` | bool | no | The login user reaches the daemon only through `sudo -n` |
+| `checked_at` | datetime | yes | Last check (create, "Check") |
+| `check_error` | string(1000) | yes | Why the last check failed; null after a success |
+| audit columns | | | |
+
+### `docker_applications`
+
+A Docker Compose project on a Docker host (C# `DockerApp`).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
+| `docker_host_id` | uuid | no | Composite FK → `docker_hosts`, cascade in the database only; the host delete answers 409 `DOCKER_HOST_HAS_APPLICATIONS` first |
+| `name` | string(63) | no | DNS label = compose project name on the host; unique per host; never changes |
+| `compose_ciphertext` | string(90000) | no | The compose file (≤ 64000 UTF-8 bytes) through `ISecretProtector` (purpose `docker-compose`); decrypted for the UI and the run's script only |
+| `timeout_seconds` | int | no | `compose up --wait` timeout, 30–3600 (default 300) |
+| `revision` | int | no | Increments on each successful apply |
+| `deployed` | bool | no | True after a successful apply, false after a successful uninstall; delete needs false or `?forget=true` |
+| `last_run_id` | uuid | yes | Plain column (no FK) |
+| `last_applied_at` | datetime | yes | |
+| `containers_json` | string(32000) | no | Containers seen last (after a run or a refresh): service, name, image, state, health, status; default `[]` |
+| `containers_at` | datetime | yes | When they were read |
+| audit columns | | | |
+
+### `docker_application_runs`
+
+One plan / apply / uninstall of a Docker application. Same lease/owner/interrupted rules as `application_runs`. No FK
+to the application or the host: history survives their deletion (`app_name` is a snapshot). The run executes its
+snapshot `compose_ciphertext` (the application's ciphertext copied as is) and `timeout_seconds`.
+
+Other columns: `workspace_id` (FK, cascade), `app_id`, `docker_host_id` (lock scope), `app_name` (63), `mode`
+(`plan | apply | uninstall`), `status`, `triggered_by` (500), `owner_id` (200), `lease_expires_at`, `queued_at`,
+`started_at`, `finished_at`, `revision` (written by a successful apply), `error_message` (4000), `steps_json` (32000:
+Connect, Check Docker, Validate, Write compose file, Pull images, Start services / Stop services, Status),
+`containers_json` (32000: the project's containers when the run ended), `changes_json` (32000, nullable: what `compose up --dry-run` reported, plan and apply: kind, name, service, action), `log_bytes`, `log_truncated`, `last_seq`,
+audit columns.
+
+### `docker_application_run_logs`
+
+As `application_run_logs`: chunks of numbered lines (`seq_from`..`seq_to`) of one run, `step_id` naming the step in
+`steps_json`; composite FK `(workspace_id, run_id)` → `docker_application_runs`, cascade.
 
 ### `secret_groups`
 
@@ -993,6 +1112,17 @@ needed; global roles stay as they are.
 | `application_runs` | `(status, lease_expires_at)` (now) | Worker: queued backlog, expired leases |
 | `application_runs` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `application_run_logs` |
 | `application_run_logs` | unique `(workspace_id, run_id, seq_from)` (now) | Ordered replay and `afterSeq` paging; FK index |
+| `docker_hosts` | unique `(workspace_id, name)` (now) | Name uniqueness; hosts list in name order |
+| `docker_hosts` | unique `(workspace_id, server_id)` (now) | One host per server; "is this server a Docker host?" (server delete 409, provisioning lock); FK index |
+| `docker_hosts` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `docker_applications` |
+| `docker_applications` | unique `(workspace_id, docker_host_id, name)` (now) | Name uniqueness per host; host filter of the list; "host has applications"; per-host counts; FK index |
+| `docker_applications` | `(workspace_id, name)` (now) | Docker apps page in name order (default), paged |
+| `docker_application_runs` | `(workspace_id, queued_at)` (now) | Docker runs list, newest first |
+| `docker_application_runs` | `(workspace_id, app_id, queued_at)` (now) | Run history of one application; "has an active run" (delete check) |
+| `docker_application_runs` | unique `(docker_host_id)` **where** `status IN ('queued','running')` (now, `ux_docker_application_runs_active_host`) | One active run per Docker host; `TryAddRunAsync` maps its violation to 409 `DOCKER_APP_HOST_BUSY`; also "active run on this server's host" (provisioning lock) |
+| `docker_application_runs` | `(status, lease_expires_at)` (now) | Worker: queued backlog, expired leases |
+| `docker_application_runs` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `docker_application_run_logs` |
+| `docker_application_run_logs` | unique `(workspace_id, run_id, seq_from)` (now) | Ordered replay and `afterSeq` paging; FK index |
 | `application_runs` | (served by `(workspace_id, app_id, queued_at)`) | `FindLastSuccessfulApplyAsync`: an application's runs, filtered to succeeded applies and ordered by `finished_at` in the scan (one application's history) |
 | `applications` | (none: `secret_refs_json` or `rendered_secret_refs_json LIKE '%"NAME"%'`) | `ListUsingSecretAsync` (candidates for "used by" / delete check / save and apply, then resolved per application): scans the workspace's applications; tens to hundreds of rows |
 | `workspace_secrets` | unique `(workspace_id, group_id, name)` (now) | Name uniqueness per group (409 `SECRET_NAME_TAKEN`); `FindByNameAsync`; `ListInGroupsAsync` (resolution: names in the attached groups), `ListByGroupsAsync`, `CountByGroupAsync`; group FK index |

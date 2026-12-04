@@ -24,6 +24,9 @@ public static class SecretPurposes
 
     /// <summary>Token of a source repository (<c>source_repositories</c>).</summary>
     public const string SourceToken = "source-token";
+
+    /// <summary>Compose file of a Docker application and of its runs (may hold passwords).</summary>
+    public const string DockerCompose = "docker-compose";
 }
 
 /// <summary>

@@ -6,6 +6,7 @@
     <Project Path="Src/TimeOps.Provisioning/TimeOps.Provisioning.csproj" />
     <Project Path="Src/TimeOps.Kubernetes/TimeOps.Kubernetes.csproj" />
     <Project Path="Src/TimeOps.Sources/TimeOps.Sources.csproj" />
+    <Project Path="Src/TimeOps.Docker/TimeOps.Docker.csproj" />
     <Project Path="Src/TimeOps.Domains/TimeOps.Domains.csproj" />
     <Project Path="Src/TimeOps.Contracts/TimeOps.Contracts.csproj" />
     <Project Path="Src/TimeOps.Application/TimeOps.Application.csproj" />
@@ -21,5 +22,6 @@
     <Project Path="Tests/TimeOps.Provisioning.Tests/TimeOps.Provisioning.Tests.csproj" />
     <Project Path="Tests/TimeOps.Kubernetes.Tests/TimeOps.Kubernetes.Tests.csproj" />
     <Project Path="Tests/TimeOps.Sources.Tests/TimeOps.Sources.Tests.csproj" />
+    <Project Path="Tests/TimeOps.Docker.Tests/TimeOps.Docker.Tests.csproj" />
   </Folder>
 </Solution>

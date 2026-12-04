@@ -60,6 +60,14 @@ every application run (`LeasedRunWorker.AfterRunAsync`) and on start and every s
 restart resumes the sequence. One advance at a time per process (`SecretApplyGate`); across replicas an item can at
 worst start twice (the same snapshot applied again).
 
+## Docker application runs (implemented)
+
+`DockerAppRunWorker` (Api) + `IDockerAppRunExecutionService` (Infra), same `LeasedRunWorker` base and options. Tables
+`docker_application_runs` / `docker_application_run_logs`; `DockerAppRunReporter` shares `RunLogChunker`. One active run
+per Docker host (filtered unique index); a provisioning run on the host's server and a Docker run exclude each other.
+Live events reuse `RunLog`/`RunStep` (`SubscribeDocker`) plus `DockerAppRunStatus`. Spec:
+`docs/superpowers/specs/2026-12-04-docker-target-design.md`.
+
 ## Scaling
 
 The Api design assumes a single instance. With several replicas (Postgres only), replace `IBuildQueue` with a

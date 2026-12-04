@@ -1,4 +1,5 @@
 using TimeOps.Contracts.Apps;
+using TimeOps.Contracts.Docker;
 using TimeOps.Contracts.Runs;
 
 namespace TimeOps.Application.Abstractions;
@@ -22,10 +23,21 @@ public interface IRunEvents
 
     /// <summary>Status of an application run (lines and steps use <see cref="LineAsync"/> / <see cref="StepAsync"/>).</summary>
     Task AppStatusAsync(Guid runId, AppRunResponse run);
+
+    /// <summary>Status of a Docker application run (lines and steps use <see cref="LineAsync"/> / <see cref="StepAsync"/>).</summary>
+    Task DockerAppStatusAsync(Guid runId, DockerAppRunResponse run);
 }
 
 /// <summary>Wakes the application run worker (same rules as <see cref="IRunQueue"/>).</summary>
 public interface IAppRunQueue
+{
+    void Enqueue(Guid runId);
+
+    IAsyncEnumerable<Guid> ReadAllAsync(CancellationToken ct);
+}
+
+/// <summary>Wakes the Docker application run worker (same rules as <see cref="IRunQueue"/>).</summary>
+public interface IDockerAppRunQueue
 {
     void Enqueue(Guid runId);
 

@@ -1,0 +1,161 @@
+using System.Text;
+using Xunit;
+
+namespace TimeOps.Docker.Tests;
+
+public sealed class DockerClientTests : IDisposable
+{
+    /// <summary>Quotes, $ and a trailing blank line: a value the remote shell must never parse.</summary>
+    private const string Compose = "services:\n  web:\n    image: nginx:1.27\n    command: [\"sh\", \"-c\", \"echo '$HOME' `id` $(whoami)\"]\n\n";
+
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    private readonly LocalDockerHost _host = new();
+    private readonly ComposeProject _project = new("shop");
+
+    private DockerClient Client => new(_host, Timeout);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Check_ReportsVersions()
+    {
+        var versions = await Client.CheckAsync(Ct);
+
+        Assert.Equal("27.5.1", versions.DockerVersion);
+        Assert.Equal("2.30.0", versions.ComposeVersion);
+        Assert.False(versions.UsesSudo);
+    }
+
+    [Fact]
+    public async Task Check_WithoutDaemonAccess_FailsWithNoDaemonAccess()
+    {
+        _host.Environment["FAKE_DOCKER_DENY"] = "1";
+
+        var error = await Assert.ThrowsAsync<DockerCommandException>(() => Client.CheckAsync(Ct));
+
+        Assert.Equal(DockerFailure.NoDaemonAccess, error.Failure);
+    }
+
+    [Fact]
+    public async Task Write_StoresExactBytes_Mode600_AndNoValueOnTheCommandLine()
+    {
+        await Client.WriteAsync(_project, Compose, Ct);
+
+        var file = Path.Combine(_host.ProjectDirectory("shop"), ComposeProject.ComposeFileName);
+        Assert.Equal(Compose, await File.ReadAllTextAsync(file, Ct));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
+        Assert.All(_host.Commands, c => Assert.Equal(DockerScripts.Runner, c));
+        // The script carries the file base64-encoded only.
+        Assert.DoesNotContain("echo '$HOME'", _host.Scripts.Single());
+        Assert.Contains(Convert.ToBase64String(Encoding.UTF8.GetBytes(Compose)), _host.Scripts.Single());
+    }
+
+    [Fact]
+    public async Task Validate_ReturnsServicesAndDistinctImages()
+    {
+        var plan = await Client.ValidateAsync(_project, Compose, (_, _) => { }, Ct);
+
+        Assert.Equal(["web", "db"], plan.Services);
+        Assert.Equal(["nginx:1.27", "postgres:17"], plan.Images);
+        Assert.False(Directory.Exists(_host.ProjectDirectory("shop"))); // plan writes nothing
+    }
+
+    [Fact]
+    public async Task DryRun_ReturnsChangesFromStderr_AndWritesNothing()
+    {
+        var lines = new List<string>();
+
+        var plan = await Client.DryRunAsync(_project, Compose, (line, _) => lines.Add(line), Ct);
+
+        Assert.Equal([new PlannedChange(PlannedKind.Container, "shop-web-1", "web", PlannedAction.Create)], plan);
+        Assert.Equal(2, lines.Count);
+        Assert.Contains(_host.DockerCalls, c => c.StartsWith("compose --dry-run -p shop --project-directory ", StringComparison.Ordinal)
+                                                && c.EndsWith(" -f - up -d --remove-orphans", StringComparison.Ordinal));
+        Assert.False(Directory.Exists(_host.ProjectDirectory("shop")));
+    }
+
+    [Fact]
+    public async Task Up_RunsComposeUpInTheProjectDirectory_AndStreamsLines()
+    {
+        await Client.WriteAsync(_project, Compose, Ct);
+        var lines = new List<string>();
+
+        await Client.UpAsync(_project, 120, (line, _) => lines.Add(line), Ct);
+
+        Assert.Contains(_host.DockerCalls, c => c == "compose -p shop -f compose.yaml up -d --remove-orphans --wait --wait-timeout 120");
+        Assert.Contains(lines, l => l.StartsWith("ran: compose -p shop", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Pull_WhenComposeFails_ThrowsWithLastErrorLine()
+    {
+        await Client.WriteAsync(_project, Compose, Ct);
+        _host.Environment["FAKE_DOCKER_FAIL"] = "pull";
+
+        var error = await Assert.ThrowsAsync<DockerCommandException>(() => Client.PullAsync(_project, Timeout, (_, _) => { }, Ct));
+
+        Assert.Equal(DockerFailure.CommandFailed, error.Failure);
+        Assert.Contains("boom: pull failed", error.Message);
+        Assert.Contains(DockerClient.Operations.Pull, error.Message);
+    }
+
+    [Fact]
+    public async Task Down_WithoutComposeFile_UsesTheProjectName()
+    {
+        await Client.DownAsync(_project, Timeout, (_, _) => { }, Ct);
+
+        Assert.Contains(_host.DockerCalls, c => c == "compose -p shop down --remove-orphans");
+    }
+
+    [Fact]
+    public async Task Ps_ReadsContainers()
+    {
+        var containers = await Client.PsAsync(_project, Ct);
+
+        var web = Assert.Single(containers);
+        Assert.Equal(new ContainerInfo("web", "shop-web-1", "nginx:1.27", "running", "", "Up 2 minutes"), web);
+    }
+
+    [Fact]
+    public async Task EnsureOwned_WithProjectFromAnotherFile_Throws()
+    {
+        _host.Environment["FAKE_DOCKER_LS"] = """[{"Name":"shop","Status":"running(1)","ConfigFiles":"/srv/shop/docker-compose.yml"}]""";
+
+        var error = await Assert.ThrowsAsync<DockerCommandException>(() => Client.EnsureOwnedAsync(_project, Ct));
+
+        Assert.Equal(DockerFailure.ForeignProject, error.Failure);
+    }
+
+    [Fact]
+    public async Task EnsureOwned_WithOwnFileOrNoProject_Passes()
+    {
+        await Client.EnsureOwnedAsync(_project, Ct);
+        var own = Path.Combine(_host.ProjectDirectory("shop"), ComposeProject.ComposeFileName);
+        _host.Environment["FAKE_DOCKER_LS"] = $$"""[{"Name":"shop","Status":"running(1)","ConfigFiles":"{{own}}"},{"Name":"other","Status":"exited(1)","ConfigFiles":"/x.yml"}]""";
+
+        await Client.EnsureOwnedAsync(_project, Ct);
+    }
+
+    [Fact]
+    public void ParseContainers_ReadsArrayAndLines()
+    {
+        const string array = """[{"Service":"db","Name":"a-db-1","Image":"postgres:17","State":"exited","Status":"Exited (0)"}]""";
+        const string lines = "{\"Service\":\"web\",\"Name\":\"a-web-1\",\"State\":\"running\",\"Health\":\"healthy\"}\n{\"Service\":\"db\",\"Name\":\"a-db-1\"}\n";
+
+        Assert.Equal("exited", Assert.Single(DockerClient.ParseContainers(array)).State);
+        Assert.Equal(["db", "web"], DockerClient.ParseContainers(lines).Select(c => c.Service));
+        Assert.Empty(DockerClient.ParseContainers(" \n"));
+    }
+
+    [Theory]
+    [InlineData("shop", true)]
+    [InlineData("my-app-2", true)]
+    [InlineData("-shop", false)]
+    [InlineData("Shop", false)]
+    [InlineData("shop_1", false)]
+    [InlineData("shop;rm", false)]
+    [InlineData("", false)]
+    public void ProjectName_IsADnsLabel(string name, bool valid) => Assert.Equal(valid, ComposeProject.IsValidName(name));
+
+    public void Dispose() => _host.Dispose();
+}

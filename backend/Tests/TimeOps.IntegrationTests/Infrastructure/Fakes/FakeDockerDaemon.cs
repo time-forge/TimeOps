@@ -1,0 +1,106 @@
+using System.Collections.Concurrent;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace TimeOps.IntegrationTests.Infrastructure.Fakes;
+
+/// <summary>
+/// Answers the Docker engine's scripts (<c>TimeOps.Docker</c>) for <see cref="FakeSshConnector.ProfileRunner"/>: decodes the
+/// script's variables, recognizes the operation by its fixed body and keeps per-host projects in memory. Host prefixes:
+/// <see cref="NoDockerPrefix"/> (no docker command), <see cref="ForeignPrefix"/> (a project "shop" started from another file).
+/// </summary>
+public sealed partial class FakeDockerDaemon
+{
+    public const string NoDockerPrefix = "nodocker";
+    public const string ForeignPrefix = "foreign";
+    public const string ForeignProject = "shop";
+    public const string DockerVersion = "27.5.1";
+    public const string ComposeVersion = "2.30.0";
+    /// <summary>A compose file containing it makes <c>compose up</c> fail.</summary>
+    public const string FailUpMarker = "x-fail-up";
+
+    private const int DockerMissingExit = 91;
+    private const string Home = "/home/deploy";
+
+    /// <summary>host → project → compose file written by TimeOps.</summary>
+    public ConcurrentDictionary<string, ConcurrentDictionary<string, string>> Files { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>host → projects with running containers.</summary>
+    public ConcurrentDictionary<string, ConcurrentDictionary<string, bool>> Running { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Every script the daemon saw (host, operation).</summary>
+    public ConcurrentQueue<(string Host, string Operation, string Script)> Calls { get; } = new();
+
+    [GeneratedRegex("^TIMEOPS_DOCKER_PROJECT=\"\\$\\(printf '%s' '([A-Za-z0-9+/=]*)' \\| base64 -d\\)\"$", RegexOptions.Multiline)]
+    private static partial Regex ProjectLine();
+
+    [GeneratedRegex("^TIMEOPS_DOCKER_COMPOSE_B64='([A-Za-z0-9+/=]*)'$", RegexOptions.Multiline)]
+    private static partial Regex ComposeLine();
+
+    public static bool IsDockerScript(string script) => script.Contains("command -v docker", StringComparison.Ordinal);
+
+    public (int Exit, string Output) Run(string host, string script)
+    {
+        var operation = Operation(script);
+        Calls.Enqueue((host, operation, script));
+        if (Prefix(host) == NoDockerPrefix) return (DockerMissingExit, "");
+        var project = Decode(ProjectLine(), script);
+        var compose = Decode(ComposeLine(), script);
+        var files = Files.GetOrAdd(host, _ => new ConcurrentDictionary<string, string>());
+        var running = Running.GetOrAdd(host, _ => new ConcurrentDictionary<string, bool>());
+        var ours = $"{Home}/.timeops/docker/{project}/compose.yaml";
+
+        switch (operation)
+        {
+            case "check":
+                return (0, $"docker_version={DockerVersion}\ncompose_version={ComposeVersion}\nsudo=0");
+            case "dryrun":
+                return running.ContainsKey(project!)
+                    ? (0, $" DRY-RUN MODE -  Container {project}-web-1  Running")
+                    : (0, $" DRY-RUN MODE -  Container {project}-web-1  Creating\n DRY-RUN MODE -  Container {project}-web-1  Created");
+            case "validate":
+                return (0, "service=web\nimage=nginx:1.27");
+            case "ls":
+                var projects = Prefix(host) == ForeignPrefix
+                    ? $$"""[{"Name":"{{ForeignProject}}","Status":"running(1)","ConfigFiles":"/srv/shop/docker-compose.yml"}]"""
+                    : "[" + string.Join(',', files.Keys.Select(p =>
+                        $$"""{"Name":"{{p}}","Status":"running(1)","ConfigFiles":"{{Home}}/.timeops/docker/{{p}}/compose.yaml"}""")) + "]";
+                return (0, $"timeops_file={ours}\n{projects}");
+            case "write":
+                files[project!] = compose!;
+                return (0, "");
+            case "pull":
+                return (0, "web Pulled");
+            case "up":
+                if (files.TryGetValue(project!, out var file) && file.Contains(FailUpMarker, StringComparison.Ordinal)) return (1, "container shop-web-1 exited (1)");
+                running[project!] = true;
+                return (0, "Container " + project + "-web-1  Healthy");
+            case "down":
+                running.TryRemove(project!, out _);
+                return (0, "Container " + project + "-web-1  Removed");
+            case "ps":
+                return running.ContainsKey(project!)
+                    ? (0, $$"""{"Service":"web","Name":"{{project}}-web-1","Image":"nginx:1.27","State":"running","Health":"","Status":"Up 1 second"}""")
+                    : (0, "");
+            default:
+                return (2, "unknown docker script");
+        }
+    }
+
+    private static string Operation(string script) =>
+        script.Contains("printf 'docker_version", StringComparison.Ordinal) ? "check"
+        : script.Contains("compose --dry-run", StringComparison.Ordinal) ? "dryrun"
+        : script.Contains("config --services", StringComparison.Ordinal) ? "validate"
+        : script.Contains("compose ls --all", StringComparison.Ordinal) ? "ls"
+        : script.Contains("mktemp \"$DIR/.compose", StringComparison.Ordinal) ? "write"
+        : script.Contains("pull --ignore-buildable", StringComparison.Ordinal) ? "pull"
+        : script.Contains(" up -d ", StringComparison.Ordinal) ? "up"
+        : script.Contains("down --remove-orphans", StringComparison.Ordinal) ? "down"
+        : script.Contains("ps --all --format json", StringComparison.Ordinal) ? "ps"
+        : "unknown";
+
+    private static string? Decode(Regex line, string script) =>
+        line.Match(script) is { Success: true } match ? Encoding.UTF8.GetString(Convert.FromBase64String(match.Groups[1].Value)) : null;
+
+    private static string Prefix(string host) => host.Split('.')[0].ToLowerInvariant();
+}

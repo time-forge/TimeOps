@@ -11,6 +11,7 @@
         <ProjectReference Include="..\TimeOps.Provisioning\TimeOps.Provisioning.csproj" />
         <ProjectReference Include="..\TimeOps.Kubernetes\TimeOps.Kubernetes.csproj" />
         <ProjectReference Include="..\TimeOps.Sources\TimeOps.Sources.csproj" />
+        <ProjectReference Include="..\TimeOps.Docker\TimeOps.Docker.csproj" />
     </ItemGroup>
 
 </Project>

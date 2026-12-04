@@ -146,7 +146,7 @@ TimeOps/
 | **TimeOps.Domains** | Class library | Entities and repository interfaces (`Server`, `Cluster`, `ClusterNode`, `ProvisionRun`; later `App`, `BuildJob`, `Deployment`) | – |
 | **TimeOps.Contracts** | Class library | Request/response records, command/query messages | – |
 | **TimeOps.Application** | Class library | Service interfaces per feature (one method per use case), validators, error catalogs, mappings; ports (`IGitSourceProvider`, `IImageBuilder`, `IDeploymentTarget`, `IProxyProvider`, `IBuildQueue`). **No ASP.NET** | FluentResults, FluentValidation |
-| **TimeOps.Infra** | Class library | Service implementations (`Services/{Feature}`, through Domain repositories only), repositories, `AppDbContext`, EF configurations, `AddTimeOpsData(...)`, adapters `Git/` (GitHub App tokens, webhooks; cloning is `TimeOps.Sources`), `Build/`, `Deploy/`, `Proxy/`, host key store. **No ASP.NET** | EF Core, Scrutor, Octokit, CliWrap, Docker.DotNet, KubernetesClient |
+| **TimeOps.Infra** | Class library | Service implementations (`Services/{Feature}`, through Domain repositories only), repositories, `AppDbContext`, EF configurations, `AddTimeOpsData(...)`, adapters `Git/` (GitHub App tokens, webhooks; cloning is `TimeOps.Sources`), `Build/`, `Deploy/`, `Proxy/`, host key store. **No ASP.NET** | EF Core, Scrutor, Octokit, CliWrap, KubernetesClient |
 | **TimeOps.Migrations.Sqlite / .Postgres** | Class library | EF migrations, one project per provider | EF Core provider |
 | **TimeOps.Cli** | Console | `timeops` binary: commands → services, terminal reporter, SQLite at `~/.timeops/timeops.db` | System.CommandLine, Spectre.Console |
 | **TimeOps.Api** | ASP.NET Core | Minimal API endpoints, SignalR, job worker, provider switch, serves the React build | SignalR, DataProtection |
@@ -298,7 +298,7 @@ Every request to the GitHub API must include a `User-Agent` header (Octokit adds
 | Server with Docker | `docker buildx build`, i.e. the BuildKit built into Docker | CLI via CliWrap |
 | k3s / k8s (no Docker) | `buildkitd` (rootless) + the `buildctl` client | `buildctl` CLI, or create a Kubernetes Job |
 
-**Do not use `Docker.DotNet.ImageBuildAsync` for building.** That API goes through the legacy builder and does not fully support BuildKit (cache mounts, secrets, multi-platform). Docker.DotNet should only be used for **container management** (step 4).
+**Do not use `Docker.DotNet.ImageBuildAsync` for building.** That API goes through the legacy builder and does not fully support BuildKit (cache mounts, secrets, multi-platform). Container management uses the docker CLI over SSH (step 4.1), not Docker.DotNet either.
 
 ### 2.2 Build command – Docker mode
 
@@ -410,10 +410,16 @@ Push each log line to the UI via SignalR to watch the build in realtime.
 
 ### 4.1 Docker target
 
-- Generate `docker-compose.yml` from `AppSpec`, then run `docker compose up -d` (CLI via CliWrap).
-- Or use **Docker.DotNet** to create and remove containers, view logs and status.
+- **Docker CLI over SSH** (decided 2026-12-04, `docs/superpowers/specs/2026-12-04-docker-target-design.md`): SSH.NET
+  with the pinned host key, fixed scripts with values as base64-encoded variables (no Docker.DotNet: it would need the
+  Docker API exposed over TCP, which has no auth). Engine `TimeOps.Docker`; Docker hosts and Docker applications in
+  tables of their own. Phase 1 (compose YAML, plan / apply / uninstall runs) built 2026-12-04; phase 2: secrets,
+  environments, Git source; phase 3: images from releases, Swarm.
 - Reverse proxy: **Traefik** or **Caddy**, configured via labels.
 - Rollback: keep the previous tag and redeploy using it.
+- **Agentless** (decided 2026-12-04, AGENTS.md "Decisions"): container state is pulled over SSH (`docker compose ps
+  --format json`, `docker events` while a detail page is open), never pushed by an agent on the server (Coolify runs
+  its Sentinel container on every server for this; TimeOps does not).
 
 ### 4.2 Kubernetes target
 
@@ -766,7 +772,7 @@ k3s uses **containerd** and has no Docker, so **buildkitd must be run separately
 | Webhook signature | `System.Security.Cryptography` (built-in) | `HMACSHA256` + `FixedTimeEquals` |
 | Git clone | **git CLI** via CliWrap in `TimeOps.Sources` (decided 2026-11-12) | LibGit2Sharp rejected: no SSH in its builds, no shallow fetch by SHA. Isolated environment (no machine config, no prompts, no helpers); token only as a host-scoped `http.extraHeader` in env. SSH deploy keys later with pinned known hosts (never `accept-new`) |
 | Running CLIs (docker, buildctl, git, kubectl, helm) | **CliWrap** | Stream stdout/stderr, cancellation, exit code validation |
-| Docker container management | **Docker.DotNet** | Containers, logs, status. **Not for building** |
+| Docker container management | **docker CLI over SSH** (`TimeOps.Docker`) | Containers, status (decided 2026-12-04; not Docker.DotNet) |
 | Kubernetes API | **KubernetesClient** | Official library, supports watch, logs, patch |
 | SSH to other servers | **SSH.NET** | Server provisioning (`IRemoteShell`) and deploying to remote Docker servers |
 | Realtime logs to the UI | **Microsoft.AspNetCore.SignalR** | Built into ASP.NET Core |
@@ -811,7 +817,7 @@ delete, bundled MinGit, a Windows CI leg; `HelmTemplateRenderer` uses `UnixCreat
 8. **Build in Docker mode**: `docker buildx build --load`, able to run the image locally.
 9. **Push to registry**: `docker login`, `--push`, registry cache, tag by SHA or version.
 10. **BuildKit in k3s**: rootless buildkitd, `BuildKitImageBuilder`.
-11. **Docker deploy target**: docker compose / Docker.DotNet, on the local host or provisioned servers.
+11. **Docker deploy target**: docker compose over SSH on provisioned servers (`TimeOps.Docker`, phase 1 built 2026-12-04).
 12. **Kubernetes deploy target**: KubernetesClient, rollout, rollback.
 13. **Security**: server-mode login, minimal RBAC, NetworkPolicy for buildkitd, workspace cleanup.
 

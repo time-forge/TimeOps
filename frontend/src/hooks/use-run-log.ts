@@ -4,16 +4,18 @@ import { useQueryClient } from "@tanstack/react-query"
 
 import type { RunLogLine, RunStep } from "@/@types/models"
 import { APP_QUERY_KEYS } from "@/hooks/api/use-app"
+import { DOCKER_QUERY_KEYS } from "@/hooks/api/use-docker"
 import { RUN_QUERY_KEYS } from "@/hooks/api/use-run"
 import { createHubConnection } from "@/lib/signalr"
 import { appRunService } from "@/services/api/app-service"
+import { dockerAppRunService } from "@/services/api/docker-service"
 import { runService } from "@/services/api/run-service"
 
 const HUB = "/hubs/runs"
 const EVENTS = { log: "RunLog", step: "RunStep" } as const
 
 /** Provisioning runs and application runs share the hub, line and step events; status and REST differ. */
-export type RunKind = "provisioning" | "application"
+export type RunKind = "provisioning" | "application" | "docker"
 
 const KINDS = {
   provisioning: {
@@ -32,6 +34,15 @@ const KINDS = {
     listKey: APP_QUERY_KEYS.UseGetAppRunList,
     // The application's revision and inventory change when a run ends.
     alsoInvalidate: [["UseGetAppById"], ["UseGetAppList"]],
+  },
+  docker: {
+    subscribe: "SubscribeDocker",
+    status: "DockerAppRunStatus",
+    getLogs: dockerAppRunService.getLogs,
+    detailKey: DOCKER_QUERY_KEYS.UseGetDockerAppRunById,
+    listKey: DOCKER_QUERY_KEYS.UseGetDockerAppRunList,
+    // The application's revision and containers change when a run ends.
+    alsoInvalidate: [["UseGetDockerAppById"], ["UseGetDockerAppList"]],
   },
 } as const
 

@@ -1,0 +1,307 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using TimeOps.Api.Endpoints;
+using TimeOps.Application.Common;
+using TimeOps.Application.Features.Docker;
+using TimeOps.Application.Features.Servers;
+using TimeOps.Contracts.Common;
+using TimeOps.Contracts.Docker;
+using TimeOps.Contracts.Runs;
+using TimeOps.IntegrationTests.FeatureTests.ServerTest;
+using TimeOps.IntegrationTests.Infrastructure;
+using TimeOps.IntegrationTests.Infrastructure.Fakes;
+using Xunit;
+
+namespace TimeOps.IntegrationTests.FeatureTests.DockerTest;
+
+/// <summary>Docker hosts, Docker applications and their runs end to end: real worker, scripted SSH and Docker daemon.</summary>
+public sealed class DockerTests(DockerApiFactory api) : IClassFixture<DockerApiFactory>
+{
+    /// <summary>A password the remote shell must only ever see base64-encoded.</summary>
+    private const string Password = "s3cr3t-'$(rm -rf /)'";
+    private static readonly string Compose = $"services:\n  web:\n    image: nginx:1.27\n    environment:\n      DB_PASSWORD: \"{Password}\"\n";
+    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(20);
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static string HostsUrl(TestWorkspace ws) => ws.Url(DockerHostEndpoints.Group);
+    private static string AppsUrl(TestWorkspace ws) => ws.Url(DockerAppEndpoints.Group);
+    private static string AppUrl(TestWorkspace ws, Guid appId) => ws.Url($"{DockerAppEndpoints.Group}/{appId}");
+    private static string RunUrl(TestWorkspace ws, Guid runId) => ws.Url($"{DockerAppRunEndpoints.Group}/{runId}");
+
+    private async Task<(TestWorkspace Ws, DockerHostResponse Host)> HostAsync(string prefix = "docker")
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var server = await ServerRequests.CreateAsync(ws, ServerRequests.Create(ServerRequests.NewHost(prefix)));
+        var host = await ApiAssert.Success<DockerHostResponse>(
+            await ws.Client.PostAsJsonAsync(HostsUrl(ws), new CreateDockerHostRequest(server.Id, null), TestJson.Options, Ct));
+        return (ws, host);
+    }
+
+    private static Task<HttpResponseMessage> PostAppAsync(TestWorkspace ws, Guid hostId, string name, string? compose = null) =>
+        ws.Client.PostAsJsonAsync(AppsUrl(ws), new CreateDockerAppRequest(hostId, name, compose ?? Compose, null), TestJson.Options, Ct);
+
+    private static async Task<DockerAppResponse> AppAsync(TestWorkspace ws, Guid hostId, string name = "shop", string? compose = null) =>
+        await ApiAssert.Success<DockerAppResponse>(await PostAppAsync(ws, hostId, name, compose));
+
+    private static Task<HttpResponseMessage> StartAsync(TestWorkspace ws, Guid appId, DockerAppRunMode mode) =>
+        ws.Client.PostAsJsonAsync($"{AppUrl(ws, appId)}{DockerAppRunEndpoints.AppRuns}", new StartDockerAppRunRequest(mode), TestJson.Options, Ct);
+
+    private static async Task<DockerAppRunDetailResponse> RunToEndAsync(TestWorkspace ws, Guid appId, DockerAppRunMode mode)
+    {
+        var started = await ApiAssert.Success<DockerAppRunResponse>(await StartAsync(ws, appId, mode));
+        var deadline = DateTime.UtcNow + WaitLimit;
+        while (true)
+        {
+            var detail = await ApiAssert.Success<DockerAppRunDetailResponse>(await ws.Client.GetAsync(RunUrl(ws, started.Id), Ct));
+            if (detail.Run.Status is not (RunStatus.Queued or RunStatus.Running)) return detail;
+            if (DateTime.UtcNow > deadline) throw new TimeoutException($"Run {started.Id} still {detail.Run.Status}.");
+            await Task.Delay(50, Ct); // polling for completion, not a timing assertion
+        }
+    }
+
+    [Fact]
+    public async Task CreateHost_ChecksDocker_ReportsVersions()
+    {
+        var (ws, host) = await HostAsync();
+
+        Assert.Equal(FakeDockerDaemon.DockerVersion, host.DockerVersion);
+        Assert.Equal(FakeDockerDaemon.ComposeVersion, host.ComposeVersion);
+        Assert.Null(host.CheckError);
+        Assert.NotNull(host.CheckedAt);
+        var list = await ApiAssert.Success<List<DockerHostResponse>>(await ws.Client.GetAsync(HostsUrl(ws), Ct));
+        Assert.Equal(host.Id, Assert.Single(list).Id);
+    }
+
+    [Fact]
+    public async Task CreateHost_WithoutDocker_RecordsCheckError()
+    {
+        var (_, host) = await HostAsync(FakeDockerDaemon.NoDockerPrefix);
+
+        Assert.Null(host.DockerVersion);
+        Assert.Contains("Docker is not installed", host.CheckError);
+    }
+
+    [Fact]
+    public async Task CreateHost_ServerAlreadyHost_ReturnsConflict_AndUnknownServer_ReturnsNotFound()
+    {
+        var (ws, host) = await HostAsync();
+
+        await ApiAssert.Error(await ws.Client.PostAsJsonAsync(HostsUrl(ws), new CreateDockerHostRequest(host.ServerId, "again"), TestJson.Options, Ct),
+            HttpStatusCode.Conflict, DockerHostErrors.Codes.ServerTaken);
+        await ApiAssert.Error(await ws.Client.PostAsJsonAsync(HostsUrl(ws), new CreateDockerHostRequest(Guid.NewGuid(), null), TestJson.Options, Ct),
+            HttpStatusCode.NotFound, ServerErrors.Codes.NotFound);
+    }
+
+    [Fact]
+    public async Task CreateApp_InvalidInput_ReturnsValidationErrors()
+    {
+        var (ws, host) = await HostAsync();
+
+        await ApiAssert.Error(await PostAppAsync(ws, host.Id, "Bad_Name"), HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+        await ApiAssert.Error(await PostAppAsync(ws, host.Id, "shop", "version: '3'\n"), HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+        await ApiAssert.Error(await PostAppAsync(ws, host.Id, "shop", "services: [\n"), HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+        await ApiAssert.Error(await PostAppAsync(ws, Guid.NewGuid(), "shop"), HttpStatusCode.NotFound, DockerHostErrors.Codes.NotFound);
+        await AppAsync(ws, host.Id);
+        await ApiAssert.Error(await PostAppAsync(ws, host.Id, "shop"), HttpStatusCode.Conflict, DockerAppErrors.Codes.NameTaken);
+    }
+
+    [Fact]
+    public async Task CreateApp_RoundTripsComposeByteForByte()
+    {
+        var (ws, host) = await HostAsync();
+        const string compose = "services:\r\n  web:\r\n    image: nginx\r\n\r\n";
+
+        var app = await AppAsync(ws, host.Id, compose: compose);
+        var read = await ApiAssert.Success<DockerAppResponse>(await ws.Client.GetAsync(AppUrl(ws, app.Id), Ct));
+
+        Assert.Equal(compose, read.Compose);
+        Assert.False(read.Deployed);
+    }
+
+    [Fact]
+    public async Task Apply_WritesComposeStartsServices_AndRecordsRevisionAndContainers()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id);
+
+        var done = await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
+
+        Assert.Equal(RunStatus.Succeeded, done.Run.Status);
+        Assert.Equal(1, done.Run.Revision);
+        Assert.Equal([DockerAppRunSteps.Connect, DockerAppRunSteps.CheckDocker, DockerAppRunSteps.Validate, DockerAppRunSteps.Plan,
+            DockerAppRunSteps.Write, DockerAppRunSteps.Pull, DockerAppRunSteps.Up, DockerAppRunSteps.Status], done.Steps.Select(s => s.Name));
+        Assert.Equal(new DockerPlannedChangeResponse(DockerPlannedKind.Container, "shop-web-1", "web", DockerPlannedAction.Create),
+            Assert.Single(done.Changes));
+        Assert.All(done.Steps, s => Assert.Equal("ok", s.Status));
+        Assert.Equal("running", Assert.Single(done.Containers).State);
+        var hostName = (await ServerHostAsync(ws, host.ServerId))!;
+        Assert.Equal(Compose, api.Docker.Files[hostName]["shop"]);
+        // The compose file (and its password) only ever travels base64-encoded inside the script.
+        Assert.All(api.Docker.Calls.Where(c => c.Host == hostName), c => Assert.DoesNotContain(Password, c.Script));
+        Assert.Contains(api.Docker.Calls, c => c.Host == hostName && c.Script.Contains(Convert.ToBase64String(Encoding.UTF8.GetBytes(Compose))));
+        var logs = await ApiAssert.Success<List<RunLogLine>>(await ws.Client.GetAsync($"{RunUrl(ws, done.Run.Id)}/logs", Ct));
+        Assert.Contains(logs, l => l.Text.Contains("web: running", StringComparison.Ordinal));
+        Assert.DoesNotContain(logs, l => l.Text.Contains(Password, StringComparison.Ordinal));
+
+        var read = await ApiAssert.Success<DockerAppResponse>(await ws.Client.GetAsync(AppUrl(ws, app.Id), Ct));
+        Assert.True(read.Deployed);
+        Assert.Equal(1, read.Revision);
+        Assert.Single(read.Containers);
+    }
+
+    [Fact]
+    public async Task Plan_AfterApply_ReportsUnchanged_AndApplyThisPlanRunsItsCompose()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id);
+        await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
+
+        var plan = await RunToEndAsync(ws, app.Id, DockerAppRunMode.Plan);
+
+        Assert.Equal(DockerPlannedAction.Unchanged, Assert.Single(plan.Changes).Action);
+        Assert.Contains(plan.Steps, s => s.Name == DockerAppRunSteps.Plan && s.Status == "ok");
+
+        var applied = await ApiAssert.Success<DockerAppRunResponse>(await ws.Client.PostAsJsonAsync($"{AppUrl(ws, app.Id)}{DockerAppRunEndpoints.AppRuns}",
+            new StartDockerAppRunRequest(DockerAppRunMode.Apply, plan.Run.Id), TestJson.Options, Ct));
+        Assert.Equal(DockerAppRunMode.Apply, applied.Mode);
+    }
+
+    [Fact]
+    public async Task Plan_ValidatesWithoutWriting()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id);
+
+        var done = await RunToEndAsync(ws, app.Id, DockerAppRunMode.Plan);
+
+        Assert.Equal(RunStatus.Succeeded, done.Run.Status);
+        Assert.Null(done.Run.Revision);
+        Assert.Equal(DockerPlannedAction.Create, Assert.Single(done.Changes).Action);
+        var hostName = (await ServerHostAsync(ws, host.ServerId))!;
+        Assert.DoesNotContain(api.Docker.Calls, c => c.Host == hostName && c.Operation is "write" or "up");
+        Assert.False((await ApiAssert.Success<DockerAppResponse>(await ws.Client.GetAsync(AppUrl(ws, app.Id), Ct))).Deployed);
+    }
+
+    [Fact]
+    public async Task Uninstall_NothingDeployed_ReturnsBadRequest_AfterApply_StopsServices()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id);
+        await ApiAssert.Error(await StartAsync(ws, app.Id, DockerAppRunMode.Uninstall), HttpStatusCode.BadRequest,
+            DockerAppErrors.Codes.NothingToUninstall);
+
+        await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
+        var done = await RunToEndAsync(ws, app.Id, DockerAppRunMode.Uninstall);
+
+        Assert.Equal(RunStatus.Succeeded, done.Run.Status);
+        Assert.Empty(done.Containers);
+        var read = await ApiAssert.Success<DockerAppResponse>(await ws.Client.GetAsync(AppUrl(ws, app.Id), Ct));
+        Assert.False(read.Deployed);
+        Assert.Equal(HttpStatusCode.NoContent, (await ws.Client.DeleteAsync(AppUrl(ws, app.Id), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Apply_ProjectStartedFromAnotherFile_Fails()
+    {
+        var (ws, host) = await HostAsync(FakeDockerDaemon.ForeignPrefix);
+        var app = await AppAsync(ws, host.Id, FakeDockerDaemon.ForeignProject);
+
+        var done = await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
+
+        Assert.Equal(RunStatus.Failed, done.Run.Status);
+        Assert.Contains("does not take over", done.Run.ErrorMessage);
+        Assert.DoesNotContain(done.Steps, s => s.Name == DockerAppRunSteps.Up);
+    }
+
+    [Fact]
+    public async Task Apply_WhenUpFails_FailsTheRun_AndKeepsTheAppUndeployed()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id, compose: $"services:\n  web:\n    image: nginx\n{FakeDockerDaemon.FailUpMarker}: true\n");
+
+        var done = await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
+
+        Assert.Equal(RunStatus.Failed, done.Run.Status);
+        Assert.Equal("failed", done.Steps.Single(s => s.Name == DockerAppRunSteps.Up).Status);
+        Assert.False((await ApiAssert.Success<DockerAppResponse>(await ws.Client.GetAsync(AppUrl(ws, app.Id), Ct))).Deployed);
+    }
+
+    [Fact]
+    public async Task Start_WhileHostBusy_ReturnsConflict()
+    {
+        var (ws, host) = await HostAsync();
+        var first = await AppAsync(ws, host.Id, "first");
+        var second = await AppAsync(ws, host.Id, "second");
+        var hostName = (await ServerHostAsync(ws, host.ServerId))!;
+        var release = new TaskCompletionSource();
+        api.Ssh.DuringNextRun(hostName, () => release.Task);
+
+        var running = await ApiAssert.Success<DockerAppRunResponse>(await StartAsync(ws, first.Id, DockerAppRunMode.Apply));
+        await ApiAssert.Error(await StartAsync(ws, second.Id, DockerAppRunMode.Plan), HttpStatusCode.Conflict, DockerAppErrors.Codes.HostBusy);
+        release.SetResult();
+
+        var deadline = DateTime.UtcNow + WaitLimit;
+        while ((await ApiAssert.Success<DockerAppRunDetailResponse>(await ws.Client.GetAsync(RunUrl(ws, running.Id), Ct))).Run.Status
+               is RunStatus.Queued or RunStatus.Running)
+        {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException();
+            await Task.Delay(50, Ct); // polling for completion, not a timing assertion
+        }
+    }
+
+    [Fact]
+    public async Task Delete_DeployedApp_Conflicts_UnlessForgotten_AndHostAndServerDeletesAreGuarded()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id);
+        await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
+
+        await ApiAssert.Error(await ws.Client.DeleteAsync(AppUrl(ws, app.Id), Ct), HttpStatusCode.Conflict, DockerAppErrors.Codes.Deployed);
+        await ApiAssert.Error(await ws.Client.DeleteAsync($"{HostsUrl(ws)}/{host.Id}", Ct), HttpStatusCode.Conflict,
+            DockerHostErrors.Codes.HasApplications);
+        await ApiAssert.Error(await ws.Client.DeleteAsync(ServerRequests.ById(ws, host.ServerId), Ct), HttpStatusCode.Conflict,
+            ServerErrors.Codes.HasDockerHost);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await ws.Client.DeleteAsync($"{AppUrl(ws, app.Id)}?forget=true", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await ws.Client.DeleteAsync($"{HostsUrl(ws)}/{host.Id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await ws.Client.DeleteAsync(ServerRequests.ById(ws, host.ServerId), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Refresh_ReadsContainersFromTheHost()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id);
+        var fresh = await ApiAssert.Success<DockerAppResponse>(await ws.Client.PostAsync($"{AppUrl(ws, app.Id)}/refresh", null, Ct));
+        Assert.Empty(fresh.Containers);
+        Assert.NotNull(fresh.ContainersAt);
+
+        await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
+        var hostName = (await ServerHostAsync(ws, host.ServerId))!;
+        api.Docker.Running[hostName].Clear(); // stopped outside TimeOps
+
+        var refreshed = await ApiAssert.Success<DockerAppResponse>(await ws.Client.PostAsync($"{AppUrl(ws, app.Id)}/refresh", null, Ct));
+        Assert.Empty(refreshed.Containers);
+    }
+
+    [Fact]
+    public async Task ListRuns_FiltersByApplication()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id);
+        await RunToEndAsync(ws, app.Id, DockerAppRunMode.Plan);
+        await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
+
+        var page = await ApiAssert.Success<PagedResponse<DockerAppRunResponse>>(
+            await ws.Client.GetAsync($"{ws.Url(DockerAppRunEndpoints.Group)}?appId={app.Id}", Ct));
+
+        Assert.Equal(2, page.Total);
+        Assert.Equal([DockerAppRunMode.Apply, DockerAppRunMode.Plan], page.Items.Select(r => r.Mode)); // newest first
+        await ApiAssert.Error(await ws.Client.GetAsync($"{ws.Url(DockerAppRunEndpoints.Group)}?mode=deploy", Ct), HttpStatusCode.BadRequest,
+            CommonErrors.Codes.ValidationFailed);
+    }
+
+    private static async Task<string?> ServerHostAsync(TestWorkspace ws, Guid serverId) =>
+        (await ApiAssert.Success<TimeOps.Contracts.Servers.ServerDetailResponse>(await ws.Client.GetAsync(ServerRequests.ById(ws, serverId), Ct))).Host;
+}
