@@ -64,7 +64,9 @@ internal sealed class RunReporter : IProvisionReporter, IAsyncDisposable
             _currentStep = entity.Id;
             _openStep = entity;
         }
-        Publish(() => _events.StepAsync(_run.Id, entity.ToResponse()));
+        // Snapshot now: the entity changes when the step finishes, maybe before the sender reaches this event.
+        var started = entity.ToResponse();
+        Publish(() => _events.StepAsync(_run.Id, started));
     }
 
     public void Line(int index, string text, bool isError)
@@ -107,7 +109,8 @@ internal sealed class RunReporter : IProvisionReporter, IAsyncDisposable
             _run.Finish(status, error, Now);
             await _runs.SaveChangesAsync(CancellationToken.None);
         });
-        Publish(() => _events.StatusAsync(_run.Id, _run.ToResponse()));
+        var finished = _run.ToResponse();
+        Publish(() => _events.StatusAsync(_run.Id, finished));
     }
 
     private async Task CloseStepAsync(ProvisionRunStep entity, string status, string? message, int durationMs, CancellationToken ct)
@@ -123,7 +126,8 @@ internal sealed class RunReporter : IProvisionReporter, IAsyncDisposable
         {
             if (_openStep == entity) _openStep = null;
         }
-        Publish(() => _events.StepAsync(_run.Id, entity.ToResponse()));
+        var finished = entity.ToResponse();
+        Publish(() => _events.StepAsync(_run.Id, finished));
     }
 
     /// <summary>Caller holds the DB lock: the snapshot and its write happen in order, so chunks and LastSeq never go back.</summary>
@@ -166,6 +170,7 @@ internal sealed class RunReporter : IProvisionReporter, IAsyncDisposable
         }
     }
 
+    /// <summary>Queues a live event in order. Pass a snapshot taken by the caller, never a mutable entity read in the lambda.</summary>
     private void Publish(Func<Task> send) => _live.Writer.TryWrite(send);
 
     private async Task SendLiveAsync()
