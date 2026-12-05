@@ -48,7 +48,11 @@ public sealed class DockerAppService(
         var (items, total) = await apps.ListAsync(workspaceId, new DockerAppFilter(request.DockerHostId, search, sortBy, request.SortDesc ?? false),
             (page - 1) * pageSize, pageSize, ct);
         var names = (await hosts.ListAsync(workspaceId, ct)).ToDictionary(h => h.Id, h => h.Name);
-        return new PagedResponse<DockerAppSummaryResponse>(items.Select(a => a.ToSummary(names.GetValueOrDefault(a.DockerHostId))).ToList(),
+        var lastRuns = (await apps.ListRunsByIdsAsync(workspaceId, [.. items.Where(a => a.LastRunId is not null).Select(a => a.LastRunId!.Value)], ct))
+            .ToDictionary(r => r.Id);
+        return new PagedResponse<DockerAppSummaryResponse>(
+            items.Select(a => a.ToSummary(names.GetValueOrDefault(a.DockerHostId), a.LastRunId is { } id ? lastRuns.GetValueOrDefault(id) : null))
+                .ToList(),
             total, page, pageSize);
     }
 
@@ -255,6 +259,7 @@ public sealed class DockerAppService(
         var template = app.Template is { } name ? templates.Find(name) : null;
         // The server's address is only needed for a connection block.
         var server = template?.Connection is not null && host is not null ? await servers.FindAsync(app.WorkspaceId, host.ServerId, ct) : null;
-        return app.ToResponse(host?.Name, compose, template, server?.Host);
+        var lastRun = app.LastRunId is { } runId ? await apps.FindRunAsync(app.WorkspaceId, runId, ct) : null;
+        return app.ToResponse(host?.Name, compose, template, server?.Host, lastRun);
     }
 }

@@ -302,6 +302,75 @@ public sealed class DockerTests(DockerApiFactory api) : IClassFixture<DockerApiF
             CommonErrors.Codes.ValidationFailed);
     }
 
+    [Fact]
+    public async Task ListRuns_FiltersByDockerHost()
+    {
+        var (ws, host) = await HostAsync();
+        var server = await ServerRequests.CreateAsync(ws, ServerRequests.Create(ServerRequests.NewHost("docker")));
+        var other = await ApiAssert.Success<DockerHostResponse>(
+            await ws.Client.PostAsJsonAsync(HostsUrl(ws), new CreateDockerHostRequest(server.Id, null), TestJson.Options, Ct));
+        var app = await AppAsync(ws, host.Id);
+        await RunToEndAsync(ws, app.Id, DockerAppRunMode.Plan);
+        await RunToEndAsync(ws, (await AppAsync(ws, other.Id, "other")).Id, DockerAppRunMode.Plan);
+
+        var page = await ApiAssert.Success<PagedResponse<DockerAppRunResponse>>(
+            await ws.Client.GetAsync($"{ws.Url(DockerAppRunEndpoints.Group)}?dockerHostId={host.Id}", Ct));
+
+        Assert.Equal(app.Id, Assert.Single(page.Items).AppId);
+    }
+
+    [Fact]
+    public async Task NeedsApply_FollowsSavedChanges_AndLastRunIsReported()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id);
+        Assert.Equal((false, (DockerLastRunResponse?)null), (app.NeedsApply, app.LastRun));
+
+        var first = await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
+        var applied = await GetAppAsync(ws, app.Id);
+        Assert.False(applied.NeedsApply);
+        Assert.Equal((first.Run.Id, DockerAppRunMode.Apply, RunStatus.Succeeded), (applied.LastRun!.Id, applied.LastRun.Mode, applied.LastRun.Status));
+
+        await ApiAssert.Success<DockerAppResponse>(await ws.Client.PutAsJsonAsync(AppUrl(ws, app.Id),
+            new UpdateDockerAppRequest(Compose.Replace("nginx:1.27", "nginx:1.28"), null), TestJson.Options, Ct));
+        Assert.True((await GetAppAsync(ws, app.Id)).NeedsApply);
+        var summary = Assert.Single((await ApiAssert.Success<PagedResponse<DockerAppSummaryResponse>>(await ws.Client.GetAsync(AppsUrl(ws), Ct))).Items);
+        Assert.True(summary.NeedsApply);
+        Assert.Equal(first.Run.Id, summary.LastRun!.Id);
+
+        // A plan changes nothing on the host: still pending, and it is the last run now.
+        var plan = await RunToEndAsync(ws, app.Id, DockerAppRunMode.Plan);
+        var planned = await GetAppAsync(ws, app.Id);
+        Assert.True(planned.NeedsApply);
+        Assert.Equal((plan.Run.Id, DockerAppRunMode.Plan), (planned.LastRun!.Id, planned.LastRun.Mode));
+
+        await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
+        Assert.False((await GetAppAsync(ws, app.Id)).NeedsApply);
+
+        // Applying the first run again puts the old configuration on the host.
+        var again = await ApiAssert.Success<DockerAppRunResponse>(await ws.Client.PostAsJsonAsync($"{AppUrl(ws, app.Id)}{DockerAppRunEndpoints.AppRuns}",
+            new StartDockerAppRunRequest(DockerAppRunMode.Apply, first.Run.Id), TestJson.Options, Ct));
+        await WaitAsync(ws, again.Id);
+        Assert.True((await GetAppAsync(ws, app.Id)).NeedsApply);
+
+        await RunToEndAsync(ws, app.Id, DockerAppRunMode.Uninstall);
+        Assert.False((await GetAppAsync(ws, app.Id)).NeedsApply);
+    }
+
+    private static async Task<DockerAppResponse> GetAppAsync(TestWorkspace ws, Guid appId) =>
+        await ApiAssert.Success<DockerAppResponse>(await ws.Client.GetAsync(AppUrl(ws, appId), Ct));
+
+    private static async Task WaitAsync(TestWorkspace ws, Guid runId)
+    {
+        var deadline = DateTime.UtcNow + WaitLimit;
+        while ((await ApiAssert.Success<DockerAppRunDetailResponse>(await ws.Client.GetAsync(RunUrl(ws, runId), Ct))).Run.Status
+               is RunStatus.Queued or RunStatus.Running)
+        {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException();
+            await Task.Delay(50, Ct); // polling for completion, not a timing assertion
+        }
+    }
+
     private static async Task<string?> ServerHostAsync(TestWorkspace ws, Guid serverId) =>
         (await ApiAssert.Success<TimeOps.Contracts.Servers.ServerDetailResponse>(await ws.Client.GetAsync(ServerRequests.ById(ws, serverId), Ct))).Host;
 }

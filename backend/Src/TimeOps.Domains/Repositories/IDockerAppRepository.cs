@@ -7,7 +7,8 @@ namespace TimeOps.Domains.Repositories;
 public sealed record DockerAppFilter(Guid? DockerHostId, string? Search, string? SortBy = null, bool Descending = false);
 
 /// <summary>Docker application runs filter. Default order: queued at, newest first.</summary>
-public sealed record DockerAppRunFilter(Guid? AppId, RunStatus? Status, DockerAppRunMode? Mode, string? SortBy = null, bool Descending = true);
+public sealed record DockerAppRunFilter(Guid? AppId, RunStatus? Status, DockerAppRunMode? Mode, string? SortBy = null, bool Descending = true,
+    Guid? DockerHostId = null);
 
 /// <summary>Docker applications with their runs and run logs (runs are children for repository purposes).</summary>
 public interface IDockerAppRepository : IRepository<DockerApp>
@@ -37,6 +38,9 @@ public interface IDockerAppRepository : IRepository<DockerApp>
 
     /// <summary>Tracked; null when missing or in another workspace.</summary>
     Task<DockerAppRun?> FindRunAsync(Guid workspaceId, Guid runId, CancellationToken ct);
+
+    /// <summary>The runs with these ids (no tracking): the last run of each application in a list.</summary>
+    Task<IReadOnlyList<DockerAppRun>> ListRunsByIdsAsync(Guid workspaceId, IReadOnlyCollection<Guid> runIds, CancellationToken ct);
 
     Task<(IReadOnlyList<DockerAppRun> Items, int Total)> ListRunsAsync(Guid workspaceId, DockerAppRunFilter filter, int skip, int take, CancellationToken ct);
 

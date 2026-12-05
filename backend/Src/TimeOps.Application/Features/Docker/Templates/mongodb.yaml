@@ -1,0 +1,79 @@
+# MongoDB in one container: data in a named volume, a root user created on the first start, health checked with mongosh
+# (ping needs no login), logs capped. The password is stored encrypted on the application (generated unless entered) or
+# a workspace secret. The port input publishes it on the host; empty = reachable only from containers on the same Docker
+# network.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: mongodb
+  title: MongoDB
+  description: Document database (official mongo image) with a root user and a persistent volume.
+  version: 1
+  category: database
+  icon: mongodb
+spec:
+  inputs:
+    version:
+      label: Version
+      type: select
+      options: ["8.0", "7.0"]
+      default: "8.0"
+      description: Image tag of mongo.
+    user:
+      label: User
+      type: text
+      default: admin
+      pattern: "^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$"
+      description: The root user created on the first start (authenticates against the admin database).
+    database:
+      label: Database
+      type: text
+      default: app
+      pattern: "^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$"
+      description: The database of the connection URL.
+    password:
+      label: Password
+      type: secret
+      generate: 32
+      description: "Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }} to use a workspace secret."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes MongoDB on this port of the server; empty = not published.
+  compose: |
+    services:
+      mongo:
+        image: "mongo:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          MONGO_INITDB_ROOT_USERNAME: "{{ inputs.user }}"
+          MONGO_INITDB_ROOT_PASSWORD: "{{ inputs.password }}"
+          MONGO_INITDB_DATABASE: "{{ inputs.database }}"
+        ports:
+          - "{{ inputs.port }}:27017"
+        volumes:
+          - data:/data/db
+        healthcheck:
+          test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand('ping').ok ? 0 : 1)"]
+          interval: 5s
+          timeout: 5s
+          retries: 20
+          start_period: 20s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  connection:
+    scheme: mongodb
+    service: mongo
+    port: 27017
+    user: user
+    database: database
+    password: password
+    url: "mongodb://{user}:{password}@{host}:{port}/{database}?authSource=admin"

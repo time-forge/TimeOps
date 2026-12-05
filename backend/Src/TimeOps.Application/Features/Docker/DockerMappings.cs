@@ -36,18 +36,24 @@ public static class DockerMappings
         new(host.Id, host.Name, ContractKind.Standalone, host.ServerId, server?.Name, server?.Host, host.DockerVersion, host.ComposeVersion,
             host.UsesSudo, host.CheckedAt, host.CheckError, applicationCount, host.CreatedAt);
 
-    public static DockerAppSummaryResponse ToSummary(this DockerApp app, string? hostName)
+    public static DockerLastRunResponse ToLastRun(this DockerAppRun run) =>
+        new(run.Id, run.Mode.ToContract(), run.Status.ToContract(), run.FinishedAt ?? run.StartedAt ?? run.QueuedAt);
+
+    /// <param name="lastRun">The run of <see cref="DockerApp.LastRunId"/>; null when none.</param>
+    public static DockerAppSummaryResponse ToSummary(this DockerApp app, string? hostName, DockerAppRun? lastRun)
     {
         var containers = ReadContainers(app.ContainersJson);
         return new DockerAppSummaryResponse(app.Id, app.Name, app.DockerHostId, hostName, app.Deployed, app.Revision, app.LastAppliedAt,
-            app.LastRunId, containers.Count, containers.Count(c => c.State == ContainerStates.Running), app.CreatedAt, app.Template);
+            app.LastRunId, containers.Count, containers.Count(c => c.State == ContainerStates.Running), app.CreatedAt, app.Template,
+            lastRun?.ToLastRun(), app.NeedsApply);
     }
 
     /// <param name="compose">The decrypted compose file; null when it does not decrypt.</param>
     /// <param name="template">The application's template (from the catalog); null for a pasted compose file.</param>
     /// <param name="serverHost">The address of the Docker host's server; null when it is gone.</param>
+    /// <param name="lastRun">The run of <see cref="DockerApp.LastRunId"/>; null when none.</param>
     public static DockerAppResponse ToResponse(this DockerApp app, string? hostName, string? compose, Templates.DockerTemplate? template,
-        string? serverHost)
+        string? serverHost, DockerAppRun? lastRun)
     {
         var containers = ReadContainers(app.ContainersJson);
         var inputs = ReadMap(app.InputsJson);
@@ -55,7 +61,8 @@ public static class DockerMappings
         var connection = template?.Connection is { } c ? Connection(c, containers, inputs, templateSecrets, serverHost) : null;
         return new DockerAppResponse(app.Id, app.Name, app.DockerHostId, hostName, compose, compose is null, app.TimeoutSeconds, app.Deployed,
             app.Revision, app.LastAppliedAt, app.LastRunId, containers, app.ContainersAt, app.CreatedAt, app.CreatedBy, app.UpdatedAt,
-            app.SecretGroupIds(), app.SecretRefs(), app.Template, app.TemplateVersion, inputs, templateSecrets, connection);
+            app.SecretGroupIds(), app.SecretRefs(), app.Template, app.TemplateVersion, inputs, templateSecrets, connection,
+            lastRun?.ToLastRun(), app.NeedsApply);
     }
 
     /// <summary>

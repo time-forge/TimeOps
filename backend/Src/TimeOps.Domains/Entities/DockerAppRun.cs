@@ -28,8 +28,9 @@ public sealed class DockerAppRun : AggregateRoot
 
     /// <param name="secretGroupIdsJson">Ordered JSON list of the secret groups the run resolves from (the application's, or the run it repeats).</param>
     /// <param name="templateValuesCiphertext">The template's secret input values (the application's, or the run it repeats); null = none.</param>
+    /// <param name="configVersion">The application's <see cref="DockerApp.ConfigVersion"/> (or the repeated run's).</param>
     public DockerAppRun(DockerApp app, DockerAppRunMode mode, string composeCiphertext, string secretGroupIdsJson, string? templateValuesCiphertext,
-        string triggeredBy, DateTime now)
+        int configVersion, string triggeredBy, DateTime now)
         : base(createdBy: triggeredBy, createdAt: now)
     {
         WorkspaceId = app.WorkspaceId;
@@ -46,6 +47,7 @@ public sealed class DockerAppRun : AggregateRoot
         ArgumentOutOfRangeException.ThrowIfGreaterThan(templateValuesCiphertext?.Length ?? 0, DockerApp.TemplateValuesCiphertextMaxLength,
             nameof(templateValuesCiphertext));
         TemplateValuesCiphertext = templateValuesCiphertext;
+        ConfigVersion = configVersion;
         ArgumentException.ThrowIfNullOrWhiteSpace(triggeredBy);
         TriggeredBy = triggeredBy.Length <= TriggeredByMaxLength ? triggeredBy : triggeredBy[..TriggeredByMaxLength];
         Status = RunStatus.Queued;
@@ -71,6 +73,9 @@ public sealed class DockerAppRun : AggregateRoot
     public string ComposeCiphertext { get; private set; } = null!;
 
     public int TimeoutSeconds { get; private set; }
+
+    /// <summary>The application's configuration version this run executes; 1 for runs queued before versions existed.</summary>
+    public int ConfigVersion { get; private set; }
 
     public RunStatus Status { get; private set; }
 

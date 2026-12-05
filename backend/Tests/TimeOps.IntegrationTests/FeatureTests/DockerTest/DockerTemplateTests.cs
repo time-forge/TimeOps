@@ -280,29 +280,41 @@ public sealed class DockerTemplateTests(DockerApiFactory api) : IClassFixture<Do
             DockerAppErrors.Codes.TemplateValueNotFound);
     }
 
+    /// <summary>A password with every character a shell, compose, YAML or a config file could misread.</summary>
+    private const string HardPassword = "pa$$-\"w o\\rd'`$(x)";
+
+    /// <summary>The same without ' and \ for templates whose secret inputs refuse them (pattern: the mysql image does not escape them).</summary>
+    private const string PatternPassword = "pa$$-\"w o`$(x)";
+
     /// <summary>
-    /// The rendered PostgreSQL compose file on this machine's Docker (opt-in: TIMEOPS_DOCKER_E2E=1): it starts, becomes
-    /// healthy with the password from the env file, and accepts a login.
+    /// Each built-in template rendered with its defaults on this machine's Docker (opt-in: TIMEOPS_DOCKER_E2E=1): it starts,
+    /// becomes healthy with the passwords from the env file, and its client logs in with them.
     /// </summary>
-    [Fact]
-    public async Task PostgresTemplate_StartsHealthy_OnRealDocker()
+    [Theory]
+    [InlineData("postgres", "db", "PGPASSWORD", "psql -h 127.0.0.1 -U postgres -d app -c 'select 1'")]
+    [InlineData("mysql", "db", "MYSQL_PWD", "mysql -h 127.0.0.1 -uapp app -e 'select 1'")]
+    [InlineData("redis", "redis", "REDISCLI_AUTH", "redis-cli ping | grep -q PONG")]
+    [InlineData("mongodb", "mongo", "PASS", "mongosh --quiet -u admin -p \"$PASS\" --authenticationDatabase admin app --eval 'quit(db.runCommand({ ping: 1 }).ok ? 0 : 1)'")]
+    public async Task Template_StartsHealthy_AndLogsIn_OnRealDocker(string name, string service, string passwordVariable, string login)
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("TIMEOPS_DOCKER_E2E") == "1", "Set TIMEOPS_DOCKER_E2E=1 to run against the local Docker.");
-        var dir = Directory.CreateTempSubdirectory("timeops-pg-template-").FullName;
-        const string project = "timeops-e2e-pg";
+        var dir = Directory.CreateTempSubdirectory($"timeops-{name}-template-").FullName;
+        var project = $"timeops-e2e-{name}";
         try
         {
-            var postgres = DockerTemplateCatalog.BuiltIn.Find(Postgres)!;
-            var compose = DockerTemplateRenderer.Render(postgres,
-                new Dictionary<string, string> { ["version"] = "18-alpine", ["user"] = "postgres", ["database"] = "app" },
-                new Dictionary<string, string>(), ["password"]);
+            var template = DockerTemplateCatalog.BuiltIn.Find(name)!;
+            var values = template.Inputs.Where(i => i.Type != TemplateInputType.Secret && i.Default is not null).ToDictionary(i => i.Name, i => i.Default!);
+            var secretInputs = template.Inputs.Where(i => i.Type == TemplateInputType.Secret).Select(i => i.Name).ToList();
+            var password = template.Inputs.Any(i => i.Type == TemplateInputType.Secret && i.Pattern is not null) ? PatternPassword : HardPassword;
+            Assert.All(template.Inputs.Where(i => i.Type == TemplateInputType.Secret), i => Assert.Null(DockerTemplateRenderer.Problem(i, password)));
+            var compose = DockerTemplateRenderer.Render(template, values, new Dictionary<string, string>(), secretInputs);
             await File.WriteAllTextAsync(Path.Combine(dir, "compose.yaml"), DockerSecrets.HostCompose(compose, []), Ct);
             await File.WriteAllTextAsync(Path.Combine(dir, ".timeops.env"), DockerSecrets.EnvFile(new Dictionary<string, string>(),
-                new Dictionary<string, string> { ["password"] = "pa$$-\"word" })!, Ct);
+                secretInputs.ToDictionary(i => i, _ => password))!, Ct);
 
-            Assert.Equal(0, await DockerAsync(dir, "compose", "--env-file", ".timeops.env", "-p", project, "up", "-d", "--wait", "--wait-timeout", "120"));
-            Assert.Equal(0, await DockerAsync(dir, "compose", "--env-file", ".timeops.env", "-p", project, "exec", "-T", "-e", "PGPASSWORD=pa$$-\"word",
-                "db", "psql", "-h", "127.0.0.1", "-U", "postgres", "-d", "app", "-c", "select 1"));
+            Assert.Equal(0, await DockerAsync(dir, "compose", "--env-file", ".timeops.env", "-p", project, "up", "-d", "--wait", "--wait-timeout", "180"));
+            Assert.Equal(0, await DockerAsync(dir, "compose", "--env-file", ".timeops.env", "-p", project, "exec", "-T", "-e",
+                $"{passwordVariable}={password}", service, "sh", "-c", login));
         }
         finally
         {

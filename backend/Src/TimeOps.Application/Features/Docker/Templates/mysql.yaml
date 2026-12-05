@@ -1,0 +1,89 @@
+# MySQL in one container: data in a named volume, an application user and database created on the first start, health
+# checked with mysqladmin ping (the root password through MYSQL_PWD, never on a command line), logs capped. Both
+# passwords are stored encrypted on the application (generated unless entered) or workspace secrets. The image's
+# entrypoint writes them into SQL without escaping: a typed value may not contain ' or \ (pattern); a workspace secret
+# holding one makes the first start fail. The port input
+# publishes it on the host; empty = reachable only from containers on the same Docker network.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: mysql
+  title: MySQL
+  description: Relational database (official mysql image) with an application user and a persistent volume.
+  version: 1
+  category: database
+  icon: mysql
+spec:
+  inputs:
+    version:
+      label: Version
+      type: select
+      options: ["8.4", "9"]
+      default: "8.4"
+      description: Image tag of mysql (8.4 = LTS).
+    database:
+      label: Database
+      type: text
+      default: app
+      pattern: "^[a-z_][a-z0-9_]{0,63}$"
+      description: The database created on the first start.
+    user:
+      label: User
+      type: text
+      default: app
+      pattern: "^(?!root$)[a-z_][a-z0-9_]{0,31}$"
+      description: The application user created on the first start (owner of the database; not root).
+    password:
+      label: Password
+      type: secret
+      generate: 32
+      pattern: "^[^'\\\\]*$"
+      description: "The user's password, without ' or \\ (the mysql image does not escape them). Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }}."
+    root_password:
+      label: Root password
+      type: secret
+      generate: 32
+      pattern: "^[^'\\\\]*$"
+      description: "Without ' or \\ (the mysql image does not escape them). Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }}."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes MySQL on this port of the server; empty = not published.
+  compose: |
+    services:
+      db:
+        image: "mysql:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          MYSQL_DATABASE: "{{ inputs.database }}"
+          MYSQL_USER: "{{ inputs.user }}"
+          MYSQL_PASSWORD: "{{ inputs.password }}"
+          MYSQL_ROOT_PASSWORD: "{{ inputs.root_password }}"
+        ports:
+          - "{{ inputs.port }}:3306"
+        volumes:
+          - data:/var/lib/mysql
+        healthcheck:
+          test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+          interval: 5s
+          timeout: 5s
+          retries: 30
+          start_period: 30s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  connection:
+    scheme: mysql
+    service: db
+    port: 3306
+    user: user
+    database: database
+    password: password
+    url: "mysql://{user}:{password}@{host}:{port}/{database}"

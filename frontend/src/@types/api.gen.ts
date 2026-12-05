@@ -2542,6 +2542,8 @@ export interface components {
                 [key: string]: string;
             };
             connection: null | components["schemas"]["DockerConnectionResponse"];
+            lastRun: null | components["schemas"]["DockerLastRunResponse"];
+            needsApply: boolean;
         };
         DockerAppRunDetailResponse: {
             run: components["schemas"]["DockerAppRunResponse"];
@@ -2603,6 +2605,8 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             template: null | string;
+            lastRun: null | components["schemas"]["DockerLastRunResponse"];
+            needsApply: boolean;
         };
         DockerConnectionResponse: {
             scheme: string;
@@ -2649,6 +2653,14 @@ export interface components {
             applicationCount: number;
             /** Format: date-time */
             createdAt: string;
+        };
+        DockerLastRunResponse: {
+            /** Format: uuid */
+            id: string;
+            mode: components["schemas"]["DockerAppRunMode"];
+            status: components["schemas"]["RunStatus"];
+            /** Format: date-time */
+            at: string;
         };
         /** @enum {unknown} */
         DockerPlannedAction: "unchanged" | "start" | "pull" | "create" | "recreate" | "remove";
@@ -7007,6 +7019,7 @@ export interface operations {
                 mode?: string;
                 sortBy?: string;
                 sortDesc?: boolean;
+                dockerHostId?: string;
             };
             header?: never;
             path: {

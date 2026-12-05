@@ -210,9 +210,9 @@ public sealed class DockerAppRunEndpoints : IEndpoint
             .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
 
         runs.MapGet(Root, async (Guid workspaceId, int? page, int? pageSize, Guid? appId, string? status, string? mode, string? sortBy, bool? sortDesc,
-                    HttpContext http, IDockerAppRunService service, CancellationToken ct) =>
+                    Guid? dockerHostId, HttpContext http, IDockerAppRunService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.ListAsync(workspaceId,
-                    new DockerAppRunListRequest(page, pageSize, appId, status, mode, sortBy, sortDesc), ct)))
+                    new DockerAppRunListRequest(page, pageSize, appId, status, mode, sortBy, sortDesc, dockerHostId), ct)))
             .WithName(Operations.List)
             .Produces<ApiResponse<PagedResponse<DockerAppRunResponse>>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)

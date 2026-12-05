@@ -417,7 +417,9 @@ Push each log line to the UI via SignalR to watch the build in realtime.
   2026-12-04. Phase 2: secrets (`docs/superpowers/specs/2026-12-04-docker-secrets-design.md`: 2a references and
   attached groups, 2b Docker host scopes and save and apply), then environments, Git source; phase 3: images from
   releases, Swarm. Templates (form instead of a compose file, PostgreSQL first:
-  `docs/superpowers/specs/2026-12-04-docker-templates-design.md`) built 2026-12-04.
+  `docs/superpowers/specs/2026-12-04-docker-templates-design.md`) built 2026-12-04; container ports, the connection
+  block, MySQL / Redis / MongoDB templates, last run and "needs apply" (configuration versions), and the Dockyard-style
+  pages built 2026-12-05.
 - Reverse proxy: **Traefik** or **Caddy**, configured via labels.
 - Rollback: keep the previous tag and redeploy using it.
 - **Agentless** (decided 2026-12-04, AGENTS.md "Decisions"): container state is pulled over SSH (`docker compose ps

@@ -49,6 +49,14 @@ eye shows it and the copy button copies it (each is recorded in the audit log). 
 from the app's secret group on every apply. Anything else that contains `${{` is refused, so a mistyped reference never
 becomes the password.
 
+The other templates work the same way (empty password = generated; the port is optional):
+
+| Template | Fields | Connection |
+|---|---|---|
+| **MySQL** | version `8.4` (LTS) or `9`; database and user (default `app`, not `root`); password and root password (without `'` or `\`: the MySQL image cannot take them) | `mysql://app:…@host:3306/app` |
+| **Redis** | version `8-alpine` or `7-alpine`; password (required by Redis); append-only persistence | `redis://:…@host:6379` |
+| **MongoDB** | version `8.0` or `7.0`; user (root, default `admin`), database (default `app`), password | `mongodb://admin:…@host:27017/app?authSource=admin` |
+
 The data lives in the Docker volume `<name>_data` and survives an uninstall.
 
 A template app is changed on its **Configuration** tab (the same form; a password left empty is kept, a new value replaces
@@ -75,8 +83,10 @@ server from another file, the run fails. Rename the app, or stop that project fi
 
 ## The app page
 
-The header shows the app's state, derived from its containers: **Running** (all up), **Degraded** (some up),
-**Stopped** (none up) or **Not deployed**, with **Apply**, **Plan**, **Uninstall** and **Delete**. Below it, three tabs:
+The header shows the app's state: **Error** when its last run failed, else from its containers **Running** (all up),
+**Degraded** (some up), **Stopped** (none up) or **Not deployed**; **changes not applied** when the configuration was
+saved after the last apply (apply to put it on the server). Then **Apply**, **Plan**, **Uninstall** and **Delete**. When
+the Docker host is busy with another run, **Inspect active run** shows that run (and lets you cancel it). Below it, three tabs:
 
 - **Containers**: the containers seen after the last run, with their image, state, ports (`5433→5432` = published on
   the server's port 5433; `5432` alone = only reachable from containers of the same app) and status. TimeOps does not

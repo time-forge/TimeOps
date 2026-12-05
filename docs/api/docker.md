@@ -29,6 +29,12 @@ provisioning run on it while a Docker application run is active answers 409 `RUN
 | POST | `/api/v1/workspaces/{ws}/docker-apps/{id}/refresh` | → `DockerAppResponse`: reads the project's containers on the host now (`compose ps --all` over SSH) and stores them | 404 `DOCKER_APP_NOT_FOUND` / `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
 | DELETE | `/api/v1/workspaces/{ws}/docker-apps/{id}?forget=` | 204. Allowed when not deployed; deployed only with `forget=true` (removes it from TimeOps, leaves the containers). Run history stays | 404 `DOCKER_APP_NOT_FOUND`, 409 `DOCKER_APP_DEPLOYED` / `DOCKER_APP_RUN_ACTIVE` |
 
+**Last run and pending changes** (list and detail): `lastRun` = `{ id, mode, status, at }` of the latest run of any
+mode (`at` = finished, else started, else queued; null before the first run). `needsApply` = deployed, but the saved
+configuration is not the one the host runs: it was saved after the last successful apply, or an older run was applied
+again (`fromRunId`). A plan or a failed apply leaves it as it was; an uninstall clears it (not deployed). Changed values
+of workspace secrets are not tracked.
+
 **Containers and ports.** `containers[]` = `{ service, name, image, state, health, status, ports[] }` as `compose ps --all`
 showed them after the last run or refresh. `ports[]` = `{ hostIp, hostPort, containerPort, protocol: tcp | udp }` from
 compose's `Publishers`: `hostPort` null and `hostIp` empty when the port is only exposed to the project network; a port
@@ -58,7 +64,7 @@ stored; a value with a carriage return fails the run. A secret or group a Docker
 
 ## Templates
 
-Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`. Built in: `postgres`.
+Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`. Built in: `postgres`, `mysql`, `redis`, `mongodb` (each with a `connection` section).
 
 | Method | Route | Body → success | Errors |
 |---|---|---|---|
@@ -77,6 +83,8 @@ Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`. Built in: 
     (`template_values_ciphertext`, never returned except by the reveal endpoint). The compose file gets
     `${TIMEOPS_INPUT_<INPUT>}`; each run writes the value to `.timeops.env` and masks it in its lines.
   - A value containing `${{` that is not exactly one reference is refused (`DOCKER_APP_TEMPLATE_INPUT_INVALID`).
+  - A secret input's `pattern` applies to typed values only (MySQL: no `'` or `\`, which its image does not escape);
+    a referenced workspace secret is not checked.
 - Update with `inputs` re-renders the compose file from the current template version. `secretInputs`: empty keeps what
   the input had (reference or stored value), a reference switches to it, a value replaces the stored one. When the
   stored values no longer decrypt (encryption keys changed), an empty stored input is refused instead of regenerated.
@@ -87,7 +95,7 @@ Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`. Built in: 
 | Method | Route | Body → success | Errors |
 |---|---|---|---|
 | POST | `/api/v1/workspaces/{ws}/docker-apps/{id}/runs` | `StartDockerAppRunRequest { mode: plan \| apply \| uninstall, fromRunId? }` → `DockerAppRunResponse` (queued). `fromRunId` runs that run's compose file again | 400 `VALIDATION_FAILED` / `DOCKER_APP_NOTHING_TO_UNINSTALL` / `DOCKER_APP_RUN_OTHER_APPLICATION`, 404 `DOCKER_APP_NOT_FOUND` / `DOCKER_HOST_NOT_FOUND` / `DOCKER_APP_RUN_NOT_FOUND`, 409 `DOCKER_APP_HOST_BUSY` (one active run per host) / `DOCKER_APP_SERVER_BUSY` (a provisioning run on the host's server) |
-| GET | `/api/v1/workspaces/{ws}/docker-app-runs?page=&pageSize=&appId=&status=&mode=&sortBy=&sortDesc=` | `PagedResponse<DockerAppRunResponse>`, newest first | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` |
+| GET | `/api/v1/workspaces/{ws}/docker-app-runs?page=&pageSize=&appId=&dockerHostId=&status=&mode=&sortBy=&sortDesc=` | `PagedResponse<DockerAppRunResponse>`, newest first; `dockerHostId`: runs on that host (the one keeping it busy after `DOCKER_APP_HOST_BUSY`) | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/docker-app-runs/{id}` | `DockerAppRunDetailResponse { run, steps, changes, containers, compose, secretVersions, secretGroups }` (secret name → version / group name the run resolved); `changes`: `{ kind: container \| network \| volume \| image, name, service, action: unchanged \| start \| pull \| create \| recreate \| remove }` from `compose up --dry-run` (plan and apply; empty for uninstall) | 404 `DOCKER_APP_RUN_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/docker-app-runs/{id}/logs?afterSeq=` | `RunLogLine[]` stored after `afterSeq` | 404 `DOCKER_APP_RUN_NOT_FOUND` |
 | POST | `/api/v1/workspaces/{ws}/docker-app-runs/{id}/cancel` | `DockerAppRunResponse`; a running run stops its current docker command | 404 `DOCKER_APP_RUN_NOT_FOUND`, 409 `DOCKER_APP_RUN_NOT_CANCELLABLE` |

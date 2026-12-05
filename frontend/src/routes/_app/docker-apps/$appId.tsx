@@ -5,7 +5,12 @@ import { z } from "zod"
 
 import type { DockerApp, DockerAppRunMode, DockerTemplate } from "@/@types/models"
 import { SecretPicker } from "@/components/apps/secret-picker"
-import { AppStateText, ContainerStateText } from "@/components/docker/docker-app-status"
+import {
+  AppStateText,
+  ContainerStateText,
+  LastRunText,
+  NeedsApplyBadge,
+} from "@/components/docker/docker-app-status"
 import { dockerAppState, formatPorts } from "@/lib/docker-app"
 import { DockerRunModeBadge } from "@/components/docker/docker-badges"
 import { DockerConnectionCard } from "@/components/docker/docker-connection-card"
@@ -21,6 +26,7 @@ import { RunStatusBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import {
@@ -66,6 +72,8 @@ export const Route = createFileRoute("/_app/docker-apps/$appId")({
 })
 
 const RUN_PAGE = 20
+/** Runs read to find the one keeping a host busy (newest first; one at most is active). */
+const BUSY_LOOKUP = 5
 const CONTAINER_COLUMNS = 5
 
 type Failure = { code: string | null; message: string }
@@ -91,6 +99,7 @@ function DockerAppPage() {
   const [deleting, setDeleting] = useState(false)
   const [runError, setRunError] = useState<Failure | null>(null)
   const [refreshError, setRefreshError] = useState<Failure | null>(null)
+  const [inspectBusy, setInspectBusy] = useState(false)
 
   // The containers are read at the end of a run: reload the app when the last active run of the page finishes.
   const active = runs?.items.some(isActive) ?? false
@@ -132,6 +141,7 @@ function DockerAppPage() {
     deployed: app.deployed,
     containerCount: app.containers.length,
     runningCount: app.containers.filter((c) => c.state === "running").length,
+    lastRun: app.lastRun,
   })
   const running = app.containers.filter((c) => c.state === "running").length
   const selectedRun = search.run ?? runs?.items[0]?.id
@@ -173,6 +183,7 @@ function DockerAppPage() {
               </Button>
               <h1 className="truncate text-page-title">{app.name}</h1>
               <AppStateText state={state} />
+              {app.needsApply && <NeedsApplyBadge />}
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-muted-foreground tabular-nums">
               <span>
@@ -199,6 +210,10 @@ function DockerAppPage() {
                 {app.lastAppliedAt
                   ? `Rev ${app.revision} applied ${formatAgo(app.lastAppliedAt)}`
                   : "Never applied"}
+              </span>
+              <span aria-hidden>·</span>
+              <span>
+                Last run: <LastRunText run={app.lastRun} />
               </span>
             </div>
           </div>
@@ -260,8 +275,22 @@ function DockerAppPage() {
           code={runError.code}
           message={runError.message}
           onDismiss={() => setRunError(null)}
+          action={
+            runError.code === "DOCKER_APP_HOST_BUSY" && (
+              <Button variant="outline" size="sm" onClick={() => setInspectBusy(true)}>
+                <Icon name="logs" data-icon="inline-start" />
+                Inspect active run
+              </Button>
+            )
+          }
         />
       )}
+      <BusyRunSheet
+        open={inspectBusy}
+        onOpenChange={setInspectBusy}
+        workspaceId={workspaceId}
+        dockerHostId={app.dockerHostId}
+      />
 
       <Tabs value={tab} onValueChange={(next) => setSearch({ tab: next as Tab })}>
         <TabsList variant="line" className="w-full justify-start gap-4 border-b">
@@ -704,5 +733,53 @@ function ConfigurationForm({
         </div>
       </fieldset>
     </form>
+  )
+}
+
+/**
+ * The run keeping the Docker host busy (`DOCKER_APP_HOST_BUSY`, Dockyard "Inspect active run"): the newest queued or
+ * running run on the host, shown with its log and Cancel.
+ */
+function BusyRunSheet({
+  open,
+  onOpenChange,
+  workspaceId,
+  dockerHostId,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  workspaceId: string
+  dockerHostId: string
+}) {
+  const { data, isLoading } = useGetDockerAppRunList(open ? workspaceId : undefined, {
+    dockerHostId,
+    pageSize: BUSY_LOOKUP,
+  })
+  const active = data?.items.find(isActive)
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        className="w-full gap-0 overflow-y-auto p-0 data-[side=right]:sm:max-w-3xl"
+      >
+        <div className="border-b p-4">
+          <SheetTitle className="text-sm">
+            Active run on this host{active ? `: ${active.appName}` : ""}
+          </SheetTitle>
+          <SheetDescription className="text-xs">
+            Inspect or cancel the run that keeps this Docker host busy.
+          </SheetDescription>
+        </div>
+        {active ? (
+          <DockerRunInspector workspaceId={workspaceId} runId={active.id} />
+        ) : (
+          <p className="p-6 text-xs text-muted-foreground">
+            {isLoading
+              ? "Looking for the run…"
+              : "No run is active on this host any more: start yours again."}
+          </p>
+        )}
+      </SheetContent>
+    </Sheet>
   )
 }

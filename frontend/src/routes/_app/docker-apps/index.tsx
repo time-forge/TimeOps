@@ -10,7 +10,7 @@ import {
   TablePagination,
 } from "@/components/shared/data-list"
 import { Icon } from "@/components/shared/icons"
-import { AppStateText } from "@/components/docker/docker-app-status"
+import { AppStateText, LastRunText, NeedsApplyBadge } from "@/components/docker/docker-app-status"
 import { dockerAppState } from "@/lib/docker-app"
 import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
@@ -42,7 +42,7 @@ import { formatAgo } from "@/lib/format"
 
 const ALL = "all"
 /** `sortBy` values are response field names (the Api sorts by that property). */
-const SORT_FIELDS = ["name", "lastAppliedAt", "createdAt"] as const
+const SORT_FIELDS = ["name", "createdAt"] as const
 
 const searchSchema = z.object({
   q: z.string().optional().catch(undefined),
@@ -194,9 +194,7 @@ function DockerAppsPage() {
               <TableHead className="px-4">Host</TableHead>
               <TableHead className="px-4">State</TableHead>
               <TableHead className="px-4 text-right">Containers</TableHead>
-              <SortableHead field="lastAppliedAt" sort={search} onSort={setSearch} className="px-4">
-                Last applied
-              </SortableHead>
+              <TableHead className="px-4">Last run</TableHead>
               <SortableHead
                 field="createdAt"
                 sort={search}
@@ -268,22 +266,16 @@ function DockerAppsPage() {
                     {app.dockerHostName ?? "—"}
                   </TableCell>
                   <TableCell className="px-4">
-                    <AppStateText state={dockerAppState(app)} />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <AppStateText state={dockerAppState(app)} />
+                      {app.needsApply && <NeedsApplyBadge />}
+                    </div>
                   </TableCell>
                   <TableCell className="px-4 text-right font-mono text-xs whitespace-nowrap tabular-nums">
                     {app.runningCount}/{app.containerCount} up
                   </TableCell>
                   <TableCell className="px-4 text-xs whitespace-nowrap">
-                    {app.lastAppliedAt ? (
-                      <span>
-                        Rev {app.revision}{" "}
-                        <span className="text-muted-foreground">
-                          · {formatAgo(app.lastAppliedAt)}
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">Not deployed</span>
-                    )}
+                    <LastRunText run={app.lastRun} />
                   </TableCell>
                   <TableCell className="px-4 text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                     {formatAgo(app.createdAt)}

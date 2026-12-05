@@ -77,6 +77,15 @@ public sealed partial class DockerApp : AggregateRoot
 
     public Guid? LastRunId { get; private set; }
 
+    /// <summary>Increments on every save of the configuration (compose, inputs, timeout, secret groups; even an unchanged one); a run copies it.</summary>
+    public int ConfigVersion { get; private set; } = 1;
+
+    /// <summary>The <see cref="ConfigVersion"/> the last successful apply ran with; null before one.</summary>
+    public int? AppliedConfigVersion { get; private set; }
+
+    /// <summary>Deployed, but the host runs another configuration than the saved one (saved after the last apply, or an older run applied).</summary>
+    public bool NeedsApply => Deployed && AppliedConfigVersion != ConfigVersion;
+
     public string ContainersJson { get; private set; } = EmptyList;
 
     public DateTime? ContainersAt { get; private set; }
@@ -155,16 +164,19 @@ public sealed partial class DockerApp : AggregateRoot
     public void Update(string composeCiphertext, int timeoutSeconds, string actor, DateTime now)
     {
         Apply(composeCiphertext, timeoutSeconds);
+        ConfigVersion++;
         SetUpdatedBy(actor, now);
     }
 
     public void StartedRun(Guid runId) => LastRunId = runId;
 
-    public void RecordApply(int revision, DateTime now)
+    /// <param name="configVersion">The <see cref="ConfigVersion"/> the run was queued with.</param>
+    public void RecordApply(int revision, int configVersion, DateTime now)
     {
         Revision = revision;
         Deployed = true;
         LastAppliedAt = now;
+        AppliedConfigVersion = configVersion;
     }
 
     public void RecordUninstall() => Deployed = false;

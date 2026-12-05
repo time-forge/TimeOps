@@ -74,6 +74,7 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
     {
         var query = Runs.AsNoTracking().Where(r => r.WorkspaceId == workspaceId);
         if (filter.AppId is { } appId) query = query.Where(r => r.AppId == appId);
+        if (filter.DockerHostId is { } hostId) query = query.Where(r => r.DockerHostId == hostId);
         if (filter.Status is { } status) query = query.Where(r => r.Status == status);
         if (filter.Mode is { } mode) query = query.Where(r => r.Mode == mode);
         var total = await query.CountAsync(ct);
@@ -81,6 +82,9 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
             .Skip(skip).Take(take).ToListAsync(ct);
         return (items, total);
     }
+
+    public async Task<IReadOnlyList<DockerAppRun>> ListRunsByIdsAsync(Guid workspaceId, IReadOnlyCollection<Guid> runIds, CancellationToken ct) =>
+        runIds.Count == 0 ? [] : await Runs.AsNoTracking().Where(r => r.WorkspaceId == workspaceId && runIds.Contains(r.Id)).ToListAsync(ct);
 
     public Task<DockerAppRun?> FindActiveRunOnHostAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct) =>
         Runs.AsNoTracking().FirstOrDefaultAsync(r => r.WorkspaceId == workspaceId && r.DockerHostId == dockerHostId

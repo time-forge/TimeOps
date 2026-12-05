@@ -54,6 +54,29 @@ public sealed class DockerConnectionTests
             postgres.Connection);
     }
 
+    [Theory]
+    [InlineData("postgres", "db", 5432, "database", "postgresql")]
+    [InlineData("mysql", "db", 3306, "database", "mysql")]
+    [InlineData("redis", "redis", 6379, "cache", "redis")]
+    [InlineData("mongodb", "mongo", 27017, "database", "mongodb")]
+    public void BuiltInTemplates_RenderWithDefaults_AndDescribeAConnection(string name, string service, int port, string category, string icon)
+    {
+        var template = DockerTemplateCatalog.BuiltIn.Find(name)!;
+        var values = template.Inputs.Where(i => i.Type != TemplateInputType.Secret && i.Default is not null).ToDictionary(i => i.Name, i => i.Default!);
+        var secrets = template.Inputs.Where(i => i.Type == TemplateInputType.Secret).Select(i => i.Name).ToList();
+
+        var compose = DockerTemplateRenderer.Render(template, values, new Dictionary<string, string>(), secrets);
+
+        Assert.DoesNotContain("{{", compose, StringComparison.Ordinal);
+        Assert.All(secrets, s => Assert.Contains($"${{TIMEOPS_INPUT_{s.ToUpperInvariant()}}}", compose, StringComparison.Ordinal));
+        Assert.DoesNotContain("ports:", compose, StringComparison.Ordinal); // the optional port input is empty
+        Assert.Equal((service, port, category, icon), (template.Connection!.Service, template.Connection.Port, template.Category, template.Icon));
+        Assert.NotNull(template.Connection.Password);
+        // A generated value must pass the input's own checks (a secret pattern included).
+        Assert.All(template.Inputs.Where(i => i.Type == TemplateInputType.Secret),
+            i => Assert.Null(DockerTemplateRenderer.Problem(i, DockerTemplateRenderer.Generate(i))));
+    }
+
     [Fact]
     public void Parse_WithoutConnection_HasNone()
     {

@@ -1246,11 +1246,19 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int?>("AppliedConfigVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("applied_config_version");
+
                     b.Property<string>("ComposeCiphertext")
                         .IsRequired()
                         .HasMaxLength(90000)
                         .HasColumnType("character varying(90000)")
                         .HasColumnName("compose_ciphertext");
+
+                    b.Property<int>("ConfigVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("config_version");
 
                     b.Property<DateTime?>("ContainersAt")
                         .HasColumnType("timestamp with time zone")
@@ -1398,6 +1406,10 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("character varying(90000)")
                         .HasColumnName("compose_ciphertext");
 
+                    b.Property<int>("ConfigVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("config_version");
+
                     b.Property<string>("ContainersJson")
                         .HasMaxLength(32000)
                         .HasColumnType("character varying(32000)")
@@ -1536,6 +1548,9 @@ namespace TimeOps.Migrations.Postgres.Migrations
 
                     b.HasIndex("WorkspaceId", "AppId", "QueuedAt")
                         .HasDatabaseName("ix_docker_application_runs_workspace_id_app_id_queued_at");
+
+                    b.HasIndex("WorkspaceId", "DockerHostId", "QueuedAt")
+                        .HasDatabaseName("ix_docker_application_runs_workspace_id_docker_host_id_queued_");
 
                     b.ToTable("docker_application_runs", (string)null);
                 });

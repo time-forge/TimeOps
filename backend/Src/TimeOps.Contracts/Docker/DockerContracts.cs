@@ -111,7 +111,12 @@ public sealed record DockerAppSummaryResponse(
     int ContainerCount,
     int RunningCount,
     DateTime CreatedAt,
-    string? Template);
+    string? Template,
+    DockerLastRunResponse? LastRun,
+    bool NeedsApply);
+
+/// <summary>The application's latest run (any mode); <paramref name="At"/> = finished, else started, else queued.</summary>
+public sealed record DockerLastRunResponse(Guid Id, DockerAppRunMode Mode, RunStatus Status, DateTime At);
 
 /// <summary>A template secret input's stored value (reveal / copy).</summary>
 public sealed record DockerTemplateValueResponse(string Input, string Value);
@@ -124,6 +129,8 @@ public sealed record DockerTemplateValueResponse(string Input, string Value);
 /// <param name="TemplateSecrets">Template applications: the secret inputs given as a reference → workspace secret name (the others are stored on the application; never a value).</param>
 /// <param name="Containers">The containers seen last (after a run, or a refresh) at <paramref name="ContainersAt"/>.</param>
 /// <param name="Connection">Template applications whose template describes one; null otherwise.</param>
+/// <param name="LastRun">The latest run (any mode); null before the first.</param>
+/// <param name="NeedsApply">Deployed, but the saved configuration is not the one the host runs (saved after the last successful apply, or an older run was applied). Workspace secret values are not tracked.</param>
 public sealed record DockerAppResponse(
     Guid Id,
     string Name,
@@ -147,7 +154,9 @@ public sealed record DockerAppResponse(
     int? TemplateVersion,
     IReadOnlyDictionary<string, string> Inputs,
     IReadOnlyDictionary<string, string> TemplateSecrets,
-    DockerConnectionResponse? Connection);
+    DockerConnectionResponse? Connection,
+    DockerLastRunResponse? LastRun,
+    bool NeedsApply);
 
 /// <summary>Docker applications list. <see cref="Search"/> matches the name.</summary>
 public sealed record DockerAppListRequest(int? Page, int? PageSize, Guid? DockerHostId, string? Search, string? SortBy = null, bool? SortDesc = null);
@@ -216,9 +225,12 @@ public sealed record DockerAppRunDetailResponse(DockerAppRunResponse Run, IReadO
     IReadOnlyList<DockerPlannedChangeResponse> Changes, IReadOnlyList<DockerContainerResponse> Containers, string? Compose,
     IReadOnlyDictionary<string, int> SecretVersions, IReadOnlyDictionary<string, string> SecretGroups);
 
-/// <summary>Docker application runs list (newest first). <see cref="Status"/> / <see cref="Mode"/> as the API writes them.</summary>
+/// <summary>
+/// Docker application runs list (newest first). <see cref="Status"/> / <see cref="Mode"/> as the API writes them;
+/// <see cref="DockerHostId"/>: runs on that Docker host (e.g. the run that keeps it busy).
+/// </summary>
 public sealed record DockerAppRunListRequest(int? Page, int? PageSize, Guid? AppId, string? Status, string? Mode, string? SortBy = null,
-    bool? SortDesc = null)
+    bool? SortDesc = null, Guid? DockerHostId = null)
 {
     public RunStatus? ParsedStatus => Paging.ParseName<RunStatus>(Status);
 

@@ -83,7 +83,7 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
             var dockerApp = new DockerApp(ws.Id, dockerHost.Id, "shop", "dp1:ciphertext", DockerApp.DefaultTimeoutSeconds, "tester", now);
             var dockerApps = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IDockerAppRepository>();
             await dockerApps.AddAsync(dockerApp, Ct);
-            var dockerRun = new DockerAppRun(dockerApp, DockerAppRunMode.Plan, dockerApp.ComposeCiphertext, dockerApp.SecretGroupIdsJson(), null, "tester", now);
+            var dockerRun = new DockerAppRun(dockerApp, DockerAppRunMode.Plan, dockerApp.ComposeCiphertext, dockerApp.SecretGroupIdsJson(), null, dockerApp.ConfigVersion, "tester", now);
             Assert.True(await dockerApps.TryAddRunAsync(dockerRun, Ct));
             await dockerApps.AddRunLogAsync(new DockerAppRunLog(ws.Id, dockerRun.Id, null, 1, 1, "line", now), Ct);
             await dockerApps.SaveChangesAsync(Ct);

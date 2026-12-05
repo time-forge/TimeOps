@@ -8,7 +8,10 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-import type { DockerAppState } from "@/lib/docker-app"
+import type { DockerLastRun } from "@/@types/models"
+import { ToneBadge } from "@/components/shared/status"
+import { runModeLabel, type DockerAppState } from "@/lib/docker-app"
+import { formatAgo } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 type Look = { icon: LucideIcon; label: string; text: string; iconClass: string }
@@ -31,6 +34,12 @@ const APP_LOOKS: Record<DockerAppState, Look> = {
     label: "Stopped",
     text: "text-subtle-foreground",
     iconClass: "text-muted-foreground",
+  },
+  error: {
+    icon: OctagonAlert,
+    label: "Error",
+    text: "text-destructive",
+    iconClass: "text-destructive",
   },
   draft: {
     icon: CircleDashed,
@@ -95,4 +104,29 @@ export function ContainerStateText({ state, health }: { state: string; health: s
       />
     )
   return <StatusText look={APP_LOOKS.stopped} label={name} />
+}
+
+/** The saved configuration is not what the host runs: apply to change it (`needsApply`). */
+export function NeedsApplyBadge() {
+  return <ToneBadge tone="warning">changes not applied</ToneBadge>
+}
+
+const RUN_TEXT: Partial<Record<DockerLastRun["status"], { suffix: string; className: string }>> = {
+  queued: { suffix: " queued", className: "text-info" },
+  running: { suffix: " running", className: "text-info" },
+  failed: { suffix: " failed", className: "text-destructive" },
+  interrupted: { suffix: " interrupted", className: "text-warning" },
+  cancelled: { suffix: " cancelled", className: "text-muted-foreground" },
+}
+
+/** The last run as "Apply · 3h ago" (Dockyard "Last run"); a run that did not succeed says so. */
+export function LastRunText({ run }: { run: DockerLastRun | null }) {
+  if (!run) return <span className="text-muted-foreground">No runs yet</span>
+  const extra = RUN_TEXT[run.status]
+  return (
+    <span className={extra?.className}>
+      {runModeLabel(run.mode)}
+      {extra?.suffix} <span className="text-muted-foreground">· {formatAgo(run.at)}</span>
+    </span>
+  )
 }

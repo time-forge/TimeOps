@@ -1,0 +1,70 @@
+# Redis in one container: append-only persistence in a named volume, password required, health checked with
+# redis-cli ping, logs capped. The password reaches redis-server through a config file the container writes at start
+# (printf is a shell builtin), never on its command line. The port input publishes it on the host; empty = reachable only
+# from containers on the same Docker network.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: redis
+  title: Redis
+  description: In-memory key-value store (official redis image) with append-only persistence.
+  version: 1
+  category: cache
+  icon: redis
+spec:
+  inputs:
+    version:
+      label: Version
+      type: select
+      options: ["8-alpine", "7-alpine"]
+      default: 8-alpine
+      description: Image tag of redis.
+    password:
+      label: Password
+      type: secret
+      generate: 32
+      description: "Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }} to use a workspace secret."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes Redis on this port of the server; empty = not published.
+  compose: |
+    services:
+      redis:
+        image: "redis:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          REDIS_PASSWORD: "{{ inputs.password }}"
+        # requirepass is written double quoted with \ and " escaped (redis config quoting), so any password works.
+        command:
+          - sh
+          - -c
+          - |
+            pw=$$(printf '%s' "$$REDIS_PASSWORD" | sed 's/[\\"]/\\&/g')
+            printf 'requirepass "%s"\nappendonly yes\ndir /data\n' "$$pw" > /tmp/redis.conf
+            exec redis-server /tmp/redis.conf
+        ports:
+          - "{{ inputs.port }}:6379"
+        volumes:
+          - data:/data
+        healthcheck:
+          test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+          interval: 5s
+          timeout: 5s
+          retries: 10
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  connection:
+    scheme: redis
+    service: redis
+    port: 6379
+    password: password
+    url: "redis://:{password}@{host}:{port}"

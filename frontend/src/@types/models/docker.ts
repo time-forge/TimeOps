@@ -13,6 +13,7 @@ export type DockerAppListQuery = NonNullable<operations["GetDockerApps"]["parame
 export type DockerContainer = Schemas["DockerContainerResponse"]
 export type DockerPort = Schemas["DockerPortResponse"]
 export type DockerConnection = Schemas["DockerConnectionResponse"]
+export type DockerLastRun = Schemas["DockerLastRunResponse"]
 export type CreateDockerAppRequest = Schemas["CreateDockerAppRequest"]
 export type UpdateDockerAppRequest = Schemas["UpdateDockerAppRequest"]
 

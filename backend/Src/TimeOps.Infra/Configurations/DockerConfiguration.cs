@@ -112,6 +112,8 @@ public sealed class DockerAppRunConfiguration : IEntityTypeConfiguration<DockerA
         builder.HasIndex(r => new { r.WorkspaceId, r.QueuedAt });
         // Run history of one application.
         builder.HasIndex(r => new { r.WorkspaceId, r.AppId, r.QueuedAt });
+        // Runs of one Docker host (the run holding a busy host).
+        builder.HasIndex(r => new { r.WorkspaceId, r.DockerHostId, r.QueuedAt });
         // One active run per host (partial unique index; same SQL on SQLite and Postgres).
         builder.HasIndex(r => r.DockerHostId).IsUnique().HasFilter(ActiveFilter).HasDatabaseName(ActiveHostIndex);
         // Worker: expired leases, queued backlog.

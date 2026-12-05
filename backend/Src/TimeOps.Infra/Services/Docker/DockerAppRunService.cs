@@ -49,6 +49,7 @@ public sealed class DockerAppRunService(
         var compose = app.ComposeCiphertext;
         var groupIds = app.SecretGroupIdsJson();
         var templateValues = app.TemplateValuesCiphertext;
+        var configVersion = app.ConfigVersion;
         if (request.FromRunId is { } fromRunId)
         {
             var from = await apps.FindRunAsync(workspaceId, fromRunId, ct);
@@ -57,13 +58,14 @@ public sealed class DockerAppRunService(
             compose = from.ComposeCiphertext;
             groupIds = from.SecretGroupIdsJson;
             templateValues = from.TemplateValuesCiphertext;
+            configVersion = from.ConfigVersion;
         }
 
         if (await apps.FindActiveRunOnHostAsync(workspaceId, host.Id, ct) is { } active)
             return DockerAppErrors.HostBusy(active.AppName, ModeName(active.Mode));
         if (await provisioningRuns.HasActiveRunOnServersAsync(workspaceId, [host.ServerId], ct)) return DockerAppErrors.ServerBusy;
 
-        var run = new DockerAppRun(app, mode, compose, groupIds, templateValues, triggeredBy, Now);
+        var run = new DockerAppRun(app, mode, compose, groupIds, templateValues, configVersion, triggeredBy, Now);
         if (!await apps.TryAddRunAsync(run, ct))
         {
             var winner = await apps.FindActiveRunOnHostAsync(workspaceId, host.Id, ct);
@@ -86,7 +88,7 @@ public sealed class DockerAppRunService(
         var pageSize = request.PageSize ?? Paging.DefaultPageSize;
         var sortBy = string.IsNullOrWhiteSpace(request.SortBy) ? null : request.SortBy;
         var filter = new DockerAppRunFilter(request.AppId, request.ParsedStatus?.ToDomain(), request.ParsedMode?.ToDomain(), sortBy,
-            request.SortDesc ?? sortBy is null);
+            request.SortDesc ?? sortBy is null, request.DockerHostId);
         var (items, total) = await apps.ListRunsAsync(workspaceId, filter, (page - 1) * pageSize, pageSize, ct);
         return new PagedResponse<DockerAppRunResponse>(items.Select(r => r.ToResponse()).ToList(), total, page, pageSize);
     }

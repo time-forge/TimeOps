@@ -286,6 +286,8 @@ erDiagram
         bool deployed
         uuid last_run_id "nullable, no FK"
         datetime last_applied_at "nullable"
+        int config_version "increments on save"
+        int applied_config_version "nullable: version of the last apply"
         string containers_json "last seen containers"
         datetime containers_at "nullable"
         string secret_refs_json "names the compose file references"
@@ -733,6 +735,8 @@ A Docker Compose project on a Docker host (C# `DockerApp`).
 | `deployed` | bool | no | True after a successful apply, false after a successful uninstall; delete needs false or `?forget=true` |
 | `last_run_id` | uuid | yes | Plain column (no FK) |
 | `last_applied_at` | datetime | yes | |
+| `config_version` | int | no | Increments on every save (compose, inputs, timeout, secret groups; an unchanged save counts too); each run copies it. Default 1 (existing rows) |
+| `applied_config_version` | int | yes | The `config_version` of the last successful apply (a repeated run brings its own). `needsApply` = deployed and it differs from `config_version`. Set to 1 for applications deployed before the column existed |
 | `containers_json` | string(32000) | no | Containers seen last (after a run or a refresh): service, name, image, state, health, status, ports (`hostIp`, `hostPort`, `containerPort`, `protocol`; missing in rows written before 2026-12-05 = none); default `[]` |
 | `containers_at` | datetime | yes | When they were read |
 | `secret_refs_json` | string(4000) | no | JSON list of the workspace secret names the compose file references (`${{ secrets.NAME }}`; names, not values); default `[]` |
@@ -751,7 +755,8 @@ snapshot `compose_ciphertext` (the application's ciphertext copied as is) and `t
 
 Other columns: `workspace_id` (FK, cascade), `app_id`, `docker_host_id` (lock scope), `app_name` (63), `mode`
 (`plan | apply | uninstall`), `status`, `triggered_by` (500), `owner_id` (200), `lease_expires_at`, `queued_at`,
-`started_at`, `finished_at`, `revision` (written by a successful apply), `error_message` (4000), `steps_json` (32000:
+`started_at`, `finished_at`, `revision` (written by a successful apply), `config_version` (the application's, or the
+repeated run's; default 1 for older runs), `error_message` (4000), `steps_json` (32000:
 Connect, Check Docker, Validate, Write compose file, Pull images, Start services / Stop services, Status),
 `containers_json` (32000: the project's containers when the run ended), `changes_json` (32000, nullable: what `compose up --dry-run` reported, plan and apply: kind, name, service, action), `secret_group_ids_json` (1000: ordered attached groups, snapshot; `[]` = the default group), `secret_versions_json` (20000, nullable: secret name → `{ group, version }` the run resolved; values are never stored), `template_values_ciphertext` (40000, nullable: the application's stored secret inputs, copied as is), `log_bytes`, `log_truncated`, `last_seq`,
 audit columns.
@@ -1152,6 +1157,7 @@ needed; global roles stay as they are.
 | `docker_applications` | `(workspace_id, name)` (now) | Docker apps page in name order (default), paged |
 | `docker_application_runs` | `(workspace_id, queued_at)` (now) | Docker runs list, newest first |
 | `docker_application_runs` | `(workspace_id, app_id, queued_at)` (now) | Run history of one application; "has an active run" (delete check) |
+| `docker_application_runs` | `(workspace_id, docker_host_id, queued_at)` (now) | Runs of one Docker host (`?dockerHostId=`: the run keeping a host busy) |
 | `docker_application_runs` | unique `(docker_host_id)` **where** `status IN ('queued','running')` (now, `ux_docker_application_runs_active_host`) | One active run per Docker host; `TryAddRunAsync` maps its violation to 409 `DOCKER_APP_HOST_BUSY`; also "active run on this server's host" (provisioning lock) |
 | `docker_application_runs` | `(status, lease_expires_at)` (now) | Worker: queued backlog, expired leases |
 | `docker_application_runs` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `docker_application_run_logs` |

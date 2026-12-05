@@ -1235,11 +1235,19 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<int?>("AppliedConfigVersion")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("applied_config_version");
+
                     b.Property<string>("ComposeCiphertext")
                         .IsRequired()
                         .HasMaxLength(90000)
                         .HasColumnType("TEXT")
                         .HasColumnName("compose_ciphertext");
+
+                    b.Property<int>("ConfigVersion")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("config_version");
 
                     b.Property<DateTime?>("ContainersAt")
                         .HasColumnType("TEXT")
@@ -1387,6 +1395,10 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("compose_ciphertext");
 
+                    b.Property<int>("ConfigVersion")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("config_version");
+
                     b.Property<string>("ContainersJson")
                         .HasMaxLength(32000)
                         .HasColumnType("TEXT")
@@ -1525,6 +1537,9 @@ namespace TimeOps.Migrations.Sqlite.Migrations
 
                     b.HasIndex("WorkspaceId", "AppId", "QueuedAt")
                         .HasDatabaseName("ix_docker_application_runs_workspace_id_app_id_queued_at");
+
+                    b.HasIndex("WorkspaceId", "DockerHostId", "QueuedAt")
+                        .HasDatabaseName("ix_docker_application_runs_workspace_id_docker_host_id_queued_at");
 
                     b.ToTable("docker_application_runs", (string)null);
                 });

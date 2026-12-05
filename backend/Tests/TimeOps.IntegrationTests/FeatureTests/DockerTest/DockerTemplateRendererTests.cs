@@ -126,4 +126,16 @@ public sealed class DockerTemplateRendererTests
         Assert.Equal("TIMEOPS_INPUT_PASSWORD=\"p\"\nTIMEOPS_SECRET_DB_PASS=\"s\"\n", env);
         Assert.Null(DockerSecrets.EnvFile(new Dictionary<string, string>(), new Dictionary<string, string>()));
     }
+
+    [Theory]
+    [InlineData("it's", false)]
+    [InlineData("back\\slash", false)]
+    [InlineData("pa$$-\"w o`$(x)", true)]
+    [InlineData("${{ secrets.DB_PASS }}", true)]
+    public void SecretPattern_AppliesToTypedValues_NotToReferences(string value, bool valid)
+    {
+        var mysqlPassword = DockerTemplateCatalog.BuiltIn.Find("mysql")!.Inputs.Single(i => i.Name == "password");
+
+        Assert.Equal(valid, DockerTemplateRenderer.Problem(mysqlPassword, value) is null);
+    }
 }

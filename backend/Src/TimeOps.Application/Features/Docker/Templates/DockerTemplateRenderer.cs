@@ -70,9 +70,10 @@ public static partial class DockerTemplateRenderer
                 // A typo in a reference must not become the password.
                 if (value.Contains(SecretPlaceholders.Open, StringComparison.Ordinal)) return ReferenceMessage;
                 if (!ComposeEnvFile.CanHold(value)) return CarriageReturnMessage;
-                return System.Text.Encoding.UTF8.GetByteCount(value) > DockerTemplateParser.SecretMaxBytes
-                    ? Format(SecretTooLongMessage, DockerTemplateParser.SecretMaxBytes)
-                    : null;
+                if (System.Text.Encoding.UTF8.GetByteCount(value) > DockerTemplateParser.SecretMaxBytes)
+                    return Format(SecretTooLongMessage, DockerTemplateParser.SecretMaxBytes);
+                // A typed value only (an image that cannot take some characters); a workspace secret is not read here.
+                return input.Pattern is { } secretPattern && !Regex.IsMatch(value, secretPattern) ? Format(PatternMessage, secretPattern) : null;
             default:
                 if (value.Length > DockerTemplateParser.TextMaxLength) return Format(TooLongMessage, DockerTemplateParser.TextMaxLength);
                 return input.Pattern is { } pattern && !Regex.IsMatch(value, pattern) ? Format(PatternMessage, pattern) : null;

@@ -151,7 +151,7 @@ public sealed class DockerAppRunExecutionService(
         {
             case DockerAppRunMode.Apply:
                 var revision = app.Revision + 1;
-                app.RecordApply(revision, Now);
+                app.RecordApply(revision, run.ConfigVersion, Now);
                 run.RecordRevision(revision);
                 break;
             case DockerAppRunMode.Uninstall:
