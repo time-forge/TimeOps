@@ -10,7 +10,7 @@ import {
   SortableHead,
   TablePagination,
 } from "@/components/shared/data-list"
-import { AppHealthBadge } from "@/components/apps/app-health-badge"
+import { AppHealthBadge } from "@/components/health/app-health-badge"
 import { ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"

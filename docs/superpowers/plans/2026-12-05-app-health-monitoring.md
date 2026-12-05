@@ -55,7 +55,7 @@ Rules: AGENTS.md (agents never commit), no new table in this round.
 | Tests | create | Classification per case (healthy, pod failing, missing, unreachable, forbidden, not deployed), health service change detection, worker round with a fake service, config defaults |
 | Docs | update | `docs/api/app-health.md` (new), `docs/api/applications.md`, `.claude/rules/backend.md` (worker repository exception), `.claude/rules/jobs.md` (the worker), AGENTS.md "Decisions" (stored health, background checks), roadmap "Monitoring plan" |
 
-## Phase 2: Docker applications (later)
+## Phase 2: Docker applications (built 2026-12-05)
 
 | File | Create / update | What |
 |---|---|---|

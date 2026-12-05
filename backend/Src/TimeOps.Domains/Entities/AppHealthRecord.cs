@@ -17,6 +17,8 @@ public enum AppHealthState
     Degraded,
     Missing,
     NotDeployed,
+    /// <summary>Docker application: deployed, but no container runs.</summary>
+    Stopped,
     Unknown,
 }
 
@@ -32,6 +34,9 @@ public enum AppHealthReason
     ClusterUnreachable,
     Forbidden,
     CheckFailed,
+    ContainerFailing,
+    ContainersStopped,
+    HostUnreachable,
 }
 
 /// <summary>
@@ -81,7 +86,7 @@ public sealed class AppHealthRecord : AggregateRoot
     /// <summary>When <see cref="State"/> last changed.</summary>
     public DateTime ChangedAt { get; private set; }
 
-    /// <summary>Checks in a row that were not fine (degraded, missing, unknown); 0 after a fine one.</summary>
+    /// <summary>Checks in a row that were not fine (degraded, missing, stopped, unknown); 0 after a fine one.</summary>
     public int ConsecutiveFailures { get; private set; }
 
     /// <summary>Records a check; returns whether the state changed. Values must already respect the max lengths.</summary>
@@ -96,7 +101,9 @@ public sealed class AppHealthRecord : AggregateRoot
         MetadataJson = metadataJson;
         CheckedAt = now;
         if (changed) ChangedAt = now;
-        ConsecutiveFailures = state is AppHealthState.Degraded or AppHealthState.Missing or AppHealthState.Unknown ? ConsecutiveFailures + 1 : 0;
+        ConsecutiveFailures = state is AppHealthState.Degraded or AppHealthState.Missing or AppHealthState.Stopped or AppHealthState.Unknown
+            ? ConsecutiveFailures + 1
+            : 0;
         return changed;
     }
 }

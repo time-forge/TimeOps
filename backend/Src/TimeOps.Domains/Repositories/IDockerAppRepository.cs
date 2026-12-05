@@ -16,6 +16,9 @@ public interface IDockerAppRepository : IRepository<DockerApp>
     /// <summary>Tracked; null when missing or in another workspace.</summary>
     Task<DockerApp?> FindAsync(Guid workspaceId, Guid appId, CancellationToken ct);
 
+    /// <summary>(workspace id, app id, deployed) of every Docker application, all workspaces: the health worker.</summary>
+    Task<IReadOnlyList<(Guid WorkspaceId, Guid AppId, bool Deployed)>> ListHealthTargetsAsync(CancellationToken ct);
+
     /// <summary>In <see cref="DockerAppFilter.SortBy"/> order (then id): the page after <paramref name="skip"/> and the total.</summary>
     Task<(IReadOnlyList<DockerApp> Items, int Total)> ListAsync(Guid workspaceId, DockerAppFilter filter, int skip, int take, CancellationToken ct);
 

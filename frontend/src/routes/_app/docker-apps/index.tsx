@@ -11,6 +11,7 @@ import {
 } from "@/components/shared/data-list"
 import { Icon } from "@/components/shared/icons"
 import { AppStateText, LastRunText, NeedsApplyBadge } from "@/components/docker/docker-app-status"
+import { AppHealthBadge, HealthCheckedAt } from "@/components/health/app-health-badge"
 import { dockerAppState } from "@/lib/docker-app"
 import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
@@ -34,6 +35,7 @@ import {
   useGetDockerHostList,
   useGetDockerTemplateList,
 } from "@/hooks/api/use-docker"
+import { useGetAppHealth } from "@/hooks/api/use-app-health"
 import { useDebouncedSearch } from "@/hooks/use-debounced"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
@@ -79,6 +81,13 @@ function DockerAppsPage() {
     sortDesc: search.sortDesc,
   })
   const visible = data?.items ?? []
+  // Stored health (background Refresh every few minutes, runs, Refresh): the age of the check, and an unreachable host.
+  const { data: health } = useGetAppHealth(
+    workspaceId,
+    "docker_application",
+    visible.map((app) => app.id)
+  )
+  const healthById = new Map((health ?? []).map((h) => [h.appId, h]))
   const filtering = Boolean(search.q || search.dockerHostId)
   const hostItems = [
     { value: ALL, label: "All Docker hosts" },
@@ -267,9 +276,15 @@ function DockerAppsPage() {
                   </TableCell>
                   <TableCell className="px-4">
                     <div className="flex flex-wrap items-center gap-2">
-                      <AppStateText state={dockerAppState(app)} />
+                      {healthById.get(app.id)?.state === "unknown" ? (
+                        // The host could not be read: the stored containers may be old, say so.
+                        <AppHealthBadge health={healthById.get(app.id)} />
+                      ) : (
+                        <AppStateText state={dockerAppState(app)} />
+                      )}
                       {app.needsApply && <NeedsApplyBadge />}
                     </div>
+                    <HealthCheckedAt health={healthById.get(app.id)} />
                   </TableCell>
                   <TableCell className="px-4 text-right font-mono text-xs whitespace-nowrap tabular-nums">
                     {app.runningCount}/{app.containerCount} up

@@ -89,9 +89,9 @@ saved after the last apply (apply to put it on the server). Then **Apply**, **Pl
 the Docker host is busy with another run, **Inspect active run** shows that run (and lets you cancel it). Below it, three tabs:
 
 - **Containers**: the containers seen after the last run, with their image, state, ports (`5433→5432` = published on
-  the server's port 5433; `5432` alone = only reachable from containers of the same app) and status. TimeOps does not
-  watch the server: press **Refresh** to read them again (for example after a container crashed or was stopped by
-  hand). **Logs** on a container row opens the Logs tab on it. Template apps also show a **Connection** card: the address inside the app (`db:5432`), the address from
+  the server's port 5433; `5432` alone = only reachable from containers of the same app) and status. TimeOps reads them again
+  every 5 minutes in the background (and after every run); press **Refresh** to read them now. The list shows how old
+  the last read is, and **unknown** when the server could not be reached. **Logs** on a container row opens the Logs tab on it. Template apps also show a **Connection** card: the address inside the app (`db:5432`), the address from
   outside when the port is published (the server's address and the host port), the user and database, the password
   (eye / copy, recorded in the audit log; a workspace secret is only named) and a ready-made URL.
 - **Logs**: pick a container (service) in the list to read its last lines: stdout and stderr together, refreshed every 10

@@ -68,14 +68,22 @@ per Docker host (filtered unique index); a provisioning run on the host's server
 Live events reuse `RunLog`/`RunStep` (`SubscribeDocker`) plus `DockerAppRunStatus`. Spec:
 `docs/superpowers/specs/2026-12-04-docker-target-design.md`.
 
-## Application health checks (implemented, cluster applications)
+## Application health checks (implemented)
 
-`ClusterAppHealthWorker` (Api): every `ISettingsService.GetHealthCheck().Interval` (default 5 minutes, read every round;
-first round one interval after start) lists applications (`IAppRepository.ListHealthTargetsAsync`), prunes
-`app_health` rows of deleted ones, and calls `IAppResourceService.GetTreeAsync` per deployed application in its own scope
-(`MaxParallelism`, per-application timeout). The service records the health itself (`IAppHealthService`), the same as
-a page check. Observation only; no lease (a missed or repeated round is harmless). Off in tests (`HealthCheck:Enabled`);
-tests call `RunRoundAsync`. Spec: `docs/superpowers/specs/2026-12-05-app-health-monitoring-design.md`.
+Spec: `docs/superpowers/specs/2026-12-05-app-health-monitoring-design.md`. Observation only: no lease, no run status (a
+missed or repeated round is harmless).
+
+- **Base loop** (`AppHealthWorker`, kind-agnostic): sleep the kind's interval (read from `ISettingsService` every round;
+  the first round one interval after start), list every application of the kind (all workspaces), prune `app_health`
+  rows of deleted ones, then check each deployed one in its own scope (`MaxParallelism`, per-application timeout). The
+  kind's existing service records the health itself (`IAppHealthService`), exactly as a page check. A failing application
+  or round is logged and skipped. Off in tests (`HealthCheck:Enabled`, `DockerHealthCheck:Enabled`); tests call
+  `RunRoundAsync`.
+- **Cluster** (`ClusterAppHealthWorker`): `GetHealthCheck()` (5 minutes, 4 at a time, 30 s), `IAppRepository.ListHealthTargetsAsync`,
+  `IAppResourceService.GetTreeAsync`.
+- **Docker** (`DockerAppHealthWorker`): `GetDockerHealthCheck()` (5 minutes, 4 at a time, 60 s: SSH),
+  `IDockerAppRepository.ListHealthTargetsAsync`, `IDockerAppService.RefreshAsync` (stores the containers and records the
+  health); an application with an active run is skipped (the run records the health at its end).
 
 ## Scaling
 

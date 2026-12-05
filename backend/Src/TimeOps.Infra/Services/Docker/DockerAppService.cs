@@ -5,6 +5,7 @@ using TimeOps.Application.Common;
 using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.Docker.Templates;
+using TimeOps.Application.Features.Health;
 using TimeOps.Application.Services;
 using TimeOps.Application.Features.Workspaces;
 using TimeOps.Contracts.Common;
@@ -27,12 +28,15 @@ public sealed class DockerAppService(
     IWorkspaceSecretRepository workspaceSecrets,
     ISecretResolutionService resolution,
     IAuditService audit,
+    IAppHealthService health,
     DockerTemplateCatalog templates,
     IValidator<CreateDockerAppRequest> createValidator,
     IValidator<UpdateDockerAppRequest> updateValidator,
     IValidator<DockerAppListRequest> listValidator,
     TimeProvider time) : IDockerAppService
 {
+    private static readonly TimeSpan HealthReportTimeout = TimeSpan.FromSeconds(10);
+
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
     public async Task<Result<PagedResponse<DockerAppSummaryResponse>>> ListAsync(Guid workspaceId, DockerAppListRequest request, CancellationToken ct)
@@ -182,20 +186,32 @@ public sealed class DockerAppService(
     public async Task<Result<DockerAppResponse>> RefreshAsync(Guid workspaceId, Guid appId, CancellationToken ct)
     {
         var app = await apps.FindAsync(workspaceId, appId, ct);
-        if (app is null) return DockerAppErrors.NotFound(appId);
+        if (app is null)
+        {
+            await health.RemoveAsync(workspaceId, AppHealthKind.DockerApplication, appId, ct); // deleted: nothing left to watch
+            return DockerAppErrors.NotFound(appId);
+        }
         var host = await hosts.FindAsync(workspaceId, app.DockerHostId, ct);
-        if (host is null) return DockerHostErrors.NotFound(app.DockerHostId);
+        if (host is null)
+        {
+            await ReportAsync(DockerAppHealth.FromError(workspaceId, app.Id, app.DockerHostId, DockerHostErrors.NotFound(app.DockerHostId)));
+            return DockerHostErrors.NotFound(app.DockerHostId);
+        }
+        IReadOnlyList<ContainerInfo> containers;
         try
         {
             await using var session = await sessions.OpenAsync(host, ct);
-            var containers = await session.Client.PsAsync(new ComposeProject(app.Name), ct);
+            containers = await session.Client.PsAsync(new ComposeProject(app.Name), ct);
             app.RecordContainers(DockerMappings.WriteContainers(containers), Now);
         }
         catch (Exception error) when (error is DockerHostConnectException or DockerCommandException or TimeoutException or IOException)
         {
-            return DockerHostErrors.Unreachable(host.Name, error.Message);
+            var unreachable = DockerHostErrors.Unreachable(host.Name, error.Message);
+            await ReportAsync(DockerAppHealth.FromError(workspaceId, app.Id, app.DockerHostId, unreachable));
+            return unreachable;
         }
         await apps.SaveChangesAsync(ct);
+        await ReportAsync(DockerAppHealth.FromContainers(workspaceId, app.Id, app.DockerHostId, app.Deployed, containers));
         return await ResponseAsync(app, host, secrets.RevealCompose(workspaceId, app.ComposeCiphertext), ct);
     }
 
@@ -224,7 +240,27 @@ public sealed class DockerAppService(
         if (app.Deployed && !forget) return DockerAppErrors.Deployed(app.Name);
         apps.Delete(app);
         await apps.SaveChangesAsync(ct);
+        // app_health has no foreign key to the application: its row goes here (the delete is done, not cancelled).
+        await health.RemoveAsync(workspaceId, AppHealthKind.DockerApplication, appId, CancellationToken.None);
         return Result.Ok();
+    }
+
+    /// <summary>
+    /// Every Refresh (page, background worker) records the application's health (spec 2026-12-05-app-health-monitoring-design,
+    /// phase 2). Bounded and independent of the caller's token: it never fails a Refresh that already read the host.
+    /// </summary>
+    private async Task ReportAsync(AppHealthReport? report)
+    {
+        if (report is null) return;
+        using var timeout = new CancellationTokenSource(HealthReportTimeout);
+        try
+        {
+            await health.ReportAsync(report, timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Too slow to record: the next check records it.
+        }
     }
 
     /// <summary>

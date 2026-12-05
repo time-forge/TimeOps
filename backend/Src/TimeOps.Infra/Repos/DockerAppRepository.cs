@@ -51,6 +51,10 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
             .OrderBy(a => a.Name).ThenBy(a => a.Id).ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<(Guid WorkspaceId, Guid AppId, bool Deployed)>> ListHealthTargetsAsync(CancellationToken ct) =>
+        (await Set.AsNoTracking().OrderBy(a => a.Id).Select(a => new { a.WorkspaceId, a.Id, a.Deployed }).ToListAsync(ct))
+        .Select(a => (a.WorkspaceId, a.Id, a.Deployed)).ToList();
+
     public async Task<bool> TryAddRunAsync(DockerAppRun run, CancellationToken ct)
     {
         await Runs.AddAsync(run, ct);

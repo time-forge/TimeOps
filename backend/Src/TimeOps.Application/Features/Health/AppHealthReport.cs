@@ -25,8 +25,8 @@ public sealed record AppHealthReport(
 
     /// <param name="objects">Failing / missing objects (<c>Kind/namespace/name: message</c>); the first ones are kept.</param>
     public static AppHealthReport Create(DomainKind kind, Guid workspaceId, Guid appId, DomainState state, DomainReason reason, string? message,
-        Guid? clusterId = null, string? ns = null, IEnumerable<string>? objects = null) =>
-        new(kind, workspaceId, appId, state, reason, Bound(message, AppHealthRecord.MessageMaxLength), Metadata(clusterId, ns, objects));
+        Guid? clusterId = null, string? ns = null, IEnumerable<string>? objects = null, Guid? dockerHostId = null) =>
+        new(kind, workspaceId, appId, state, reason, Bound(message, AppHealthRecord.MessageMaxLength), Metadata(clusterId, ns, objects, dockerHostId));
 
     /// <summary>Control characters removed (a message may quote remote text), cut with an ellipsis; null when empty.</summary>
     public static string? Bound(string? text, int maxLength)
@@ -40,15 +40,15 @@ public sealed record AppHealthReport(
     }
 
     /// <summary>The metadata JSON within <see cref="AppHealthRecord.MetadataJsonMaxLength"/>: objects dropped from the end until it fits.</summary>
-    private static string? Metadata(Guid? clusterId, string? ns, IEnumerable<string>? objects)
+    private static string? Metadata(Guid? clusterId, string? ns, IEnumerable<string>? objects, Guid? dockerHostId)
     {
         var kept = (objects ?? []).Select(o => Bound(o, AppHealthRecord.ObjectTextMaxLength)).OfType<string>()
             .Take(AppHealthRecord.MaxMetadataObjects).ToList();
-        if (clusterId is null && ns is null && kept.Count == 0) return null;
+        if (clusterId is null && ns is null && dockerHostId is null && kept.Count == 0) return null;
         var bounded = Bound(ns, AppHealthRecord.ObjectTextMaxLength);
         while (true)
         {
-            var json = JsonSerializer.Serialize(new AppHealthMetadata(clusterId, bounded, kept), Json);
+            var json = JsonSerializer.Serialize(new AppHealthMetadata(clusterId, bounded, kept, dockerHostId), Json);
             if (json.Length <= AppHealthRecord.MetadataJsonMaxLength) return json;
             if (kept.Count == 0) return null;
             kept.RemoveAt(kept.Count - 1);

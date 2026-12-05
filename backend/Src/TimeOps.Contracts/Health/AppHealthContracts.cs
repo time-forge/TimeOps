@@ -15,6 +15,8 @@ public enum AppHealthState
     Degraded,
     Missing,
     NotDeployed,
+    /// <summary>Docker application: deployed, but no container runs.</summary>
+    Stopped,
     Unknown,
 }
 
@@ -30,10 +32,16 @@ public enum AppHealthReason
     ClusterUnreachable,
     Forbidden,
     CheckFailed,
+    ContainerFailing,
+    ContainersStopped,
+    HostUnreachable,
 }
 
-/// <summary>Names only: where the application runs and up to 10 failing / missing objects (<c>Kind/namespace/name: message</c>).</summary>
-public sealed record AppHealthMetadata(Guid? ClusterId, string? Namespace, IReadOnlyList<string> Objects);
+/// <summary>
+/// Names only: where the application runs (a cluster and namespace, or a Docker host) and up to 10 failing / missing
+/// objects (<c>Kind/namespace/name: message</c>, or <c>service (container): state</c>).
+/// </summary>
+public sealed record AppHealthMetadata(Guid? ClusterId, string? Namespace, IReadOnlyList<string> Objects, Guid? DockerHostId = null);
 
 /// <summary>The last health check of one application (spec 2026-12-05-app-health-monitoring-design).</summary>
 /// <param name="ChangedAt">When <paramref name="State"/> last changed.</param>

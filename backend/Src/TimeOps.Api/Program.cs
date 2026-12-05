@@ -22,6 +22,7 @@ if (commandArgs is not null) builder.Logging.ClearProviders();
 builder.Services.AddHostedService<DatabaseInitializer>();
 builder.Services.AddHostedService<ServerMonitorWorker>();
 builder.Services.AddHostedService<ClusterAppHealthWorker>();
+builder.Services.AddHostedService<DockerAppHealthWorker>();
 builder.Services.AddHostedService<RunWorker>();
 builder.Services.AddHostedService<AppRunWorker>();
 builder.Services.AddHostedService<DockerAppRunWorker>();

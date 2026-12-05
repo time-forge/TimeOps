@@ -10,6 +10,7 @@ const TONES: Record<AppHealthState, Tone> = {
   degraded: "danger",
   missing: "warning",
   not_deployed: "muted",
+  stopped: "muted",
   unknown: "warning",
 }
 
@@ -20,11 +21,20 @@ const LABELS: Record<AppHealthState, string> = {
   degraded: "degraded",
   missing: "missing",
   not_deployed: "not deployed",
+  stopped: "stopped",
   unknown: "unknown",
 }
 
+/** How old an application's last health check is ("checked 3m ago"); nothing before the first check. */
+export function HealthCheckedAt({ health }: { health: AppHealthRecord | undefined }) {
+  if (!health) return null
+  return (
+    <span className="text-xs text-muted-foreground">checked {formatAgo(health.checkedAt)}</span>
+  )
+}
+
 /**
- * The stored health of an application (background checks and page checks): a state badge, the message and failing
+ * The stored health of an application, any kind (background checks and page checks): a state badge, the message and failing
  * objects as tooltip, and how old the check is. `undefined` = never checked yet.
  */
 export function AppHealthBadge({ health }: { health: AppHealthRecord | undefined }) {

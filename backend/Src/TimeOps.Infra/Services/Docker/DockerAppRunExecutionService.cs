@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Features.Docker;
+using TimeOps.Application.Features.Health;
 using TimeOps.Application.Features.Runs;
 using TimeOps.Application.Features.Secrets;
 using TimeOps.Application.Services;
@@ -29,6 +30,7 @@ public sealed class DockerAppRunExecutionService(
     ISecretProtector secrets,
     ISecretGroupRepository secretGroups,
     ISecretResolutionService resolution,
+    IAppHealthService health,
     IOptions<ProvisioningOptions> options,
     TimeProvider time,
     ILogger<DockerAppRunExecutionService> logger) : IDockerAppRunExecutionService
@@ -41,6 +43,7 @@ public sealed class DockerAppRunExecutionService(
     private const string Stopped = "TimeOps stopped while the run was executing. Check the host, then start the run again.";
     private const string Unexpected = "The run failed unexpectedly. See the Api log for details.";
     private const string ConnectionLost = "The connection to the Docker host was lost: ";
+    private static readonly TimeSpan HealthReportTimeout = TimeSpan.FromSeconds(10);
     private const string RecordFailed = "The run finished but its result could not be recorded. See the Api log for details.";
     private const string ErrorPrefix = "! ";
     private const string SecretsLineFormat = "Workspace secrets: {0}";
@@ -132,6 +135,19 @@ public sealed class DockerAppRunExecutionService(
             if (status != RunStatus.Succeeded) await reporter.EndStepAsync(StepStatuses.Failed, error, CancellationToken.None);
             else await reporter.EndStepAsync(StepStatuses.Ok, null, CancellationToken.None);
             await reporter.FinishAsync(status, status == RunStatus.Cancelled ? null : error, () => Record(run, app, outcome, status), RecordFailed);
+            // The run read the containers at its end: the same health record as a Refresh (the list stays current).
+            if (app is not null && outcome.Containers is { } read)
+            {
+                using var timeout = new CancellationTokenSource(HealthReportTimeout);
+                try
+                {
+                    await health.ReportAsync(DockerAppHealth.FromContainers(app.WorkspaceId, app.Id, app.DockerHostId, app.Deployed, read), timeout.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Too slow to record: the next check records it.
+                }
+            }
         }
         buffer.Clear(run.Id);
     }

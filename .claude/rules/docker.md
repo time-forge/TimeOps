@@ -23,8 +23,11 @@ Design: `docs/superpowers/specs/2026-12-04-docker-target-design.md`; API: `docs/
   scripts. Container shells are their own service, `IDockerContainerShellService` (host lookup, `ContainerRef`, audit), which
   opens through `IContainerShellOpener` (Application) / `DockerApiContainerShellOpener` (Infra: replace that class to
   change the transport) and hands the session to `ITerminalService.AttachAsync` (generic: limits, events, close).
-- **Agentless** (AGENTS.md "Decisions"): nothing is installed on the host; state is pulled (`compose ps`) after a run
-  and on "Refresh", never pushed by an agent and never polled by a worker.
+- **Agentless** (AGENTS.md "Decisions"): nothing is installed on the host; state is pulled (`compose ps`) after a run,
+  on "Refresh", and by `DockerAppHealthWorker` (every `ISettingsService.GetDockerHealthCheck().Interval`, default 5
+  minutes, calling `IDockerAppService.RefreshAsync` for deployed applications; decided 2026-12-05), never pushed by an
+  agent. Refresh and runs record the health in `app_health` (`DockerAppHealth`, spec
+  `2026-12-05-app-health-monitoring-design.md` phase 2).
 
 ## Remote commands
 

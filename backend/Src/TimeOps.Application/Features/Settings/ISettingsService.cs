@@ -12,4 +12,7 @@ public interface ISettingsService
 
     /// <summary>Background health checks of applications (spec 2026-12-05-app-health-monitoring-design).</summary>
     HealthCheckSettings GetHealthCheck();
+
+    /// <summary>Background health checks of Docker applications (phase 2 of the same spec).</summary>
+    HealthCheckSettings GetDockerHealthCheck();
 }

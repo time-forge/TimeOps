@@ -61,7 +61,7 @@ shown as **Soon**. The **workspace is the project**: no project level above it. 
   applications, and an "needs attention" list (unreachable servers, full disks, failing pods, degraded applications).
 - **Step 2 (2026-12-05)**: background health checks of applications, the current health stored per application in
   `app_health` (one shared table for every kind, no history yet), read by `GET …/app-health` and the applications list.
-  Cluster applications first; Docker applications next. Spec `docs/superpowers/specs/2026-12-05-app-health-monitoring-design.md`.
+  Cluster applications and Docker applications (phase 2: their worker calls Refresh; runs record it too). Spec `docs/superpowers/specs/2026-12-05-app-health-monitoring-design.md`.
 - **Later (option B)**: a port `IMetricsSource` in `TimeOps.Application/Abstractions/` with today's sources as the
   first adapter and Prometheus / VictoriaMetrics (installable from the Catalog) as a second, chosen by configuration
   like `Platform:Mode`. The contract only gains fields (time ranges, long history); the UI keeps working.

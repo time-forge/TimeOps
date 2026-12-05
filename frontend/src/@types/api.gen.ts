@@ -2021,9 +2021,11 @@ export interface components {
             clusterId: null | string;
             namespace: null | string;
             objects: string[];
+            /** Format: uuid */
+            dockerHostId?: null | string;
         };
         /** @enum {unknown} */
-        AppHealthReason: "ok" | "progressing" | "suspended" | "pod_failing" | "object_failing" | "object_missing" | "not_deployed" | "cluster_unreachable" | "forbidden" | "check_failed";
+        AppHealthReason: "ok" | "progressing" | "suspended" | "pod_failing" | "object_failing" | "object_missing" | "not_deployed" | "cluster_unreachable" | "forbidden" | "check_failed" | "container_failing" | "containers_stopped" | "host_unreachable";
         AppHealthResponse: {
             kind: components["schemas"]["AppHealthKind"];
             /** Format: uuid */
@@ -2040,7 +2042,7 @@ export interface components {
             consecutiveFailures: number;
         };
         /** @enum {unknown} */
-        AppHealthState: "healthy" | "progressing" | "suspended" | "degraded" | "missing" | "not_deployed" | "unknown";
+        AppHealthState: "healthy" | "progressing" | "suspended" | "degraded" | "missing" | "not_deployed" | "stopped" | "unknown";
         ApplySecretRequest: {
             appIds: string[];
         };

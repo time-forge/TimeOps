@@ -92,7 +92,8 @@ Rules:
   `FindNextPendingApplyItemAsync` (all workspaces; each item carries its workspace id, used for every later call).
   The startup credential move's `ISourceRepositoryRepository.ListWithLegacyTokenAsync` (all workspaces, startup only;
   each repository's own workspace id scopes the credential it gets). The health worker's
-  `IAppRepository.ListHealthTargetsAsync` (workspace id, app id, deployed; each check then uses its workspace id) and
+  `IAppRepository.ListHealthTargetsAsync` / `IDockerAppRepository.ListHealthTargetsAsync` (workspace id, app id, deployed;
+  each check then uses its workspace id) and
   `IAppHealthRepository.ListKeysAsync` / `DeleteByIdsAsync` (the prune).
   `IRunRepository.TryAddAsync`, `IAppRepository.TryAddRunAsync` and `IDockerAppRepository.TryAddRunAsync` save
   themselves to turn the one-active-run index violation into a result.

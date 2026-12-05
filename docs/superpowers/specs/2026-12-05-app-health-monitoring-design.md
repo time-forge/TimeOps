@@ -1,6 +1,6 @@
 # Application health monitoring (background checks, shared health)
 
-Status: built (2026-12-05), phase 1 (cluster applications). Plan: `docs/superpowers/plans/2026-12-05-app-health-monitoring.md`.
+Status: built (2026-12-05), phase 1 (cluster applications) and phase 2 (Docker applications). Plan: `docs/superpowers/plans/2026-12-05-app-health-monitoring.md`.
 
 ## Goal
 
@@ -106,10 +106,13 @@ Applications list: a **Health** column merged by `appId` from `useGetAppHealth("
 state badge (tones like the tree's), the message as tooltip, "checked 3m ago"; "not checked yet" when absent. The
 detail page keeps its live 5-second view.
 
-## Phase 2 (Docker applications, later)
+## Phase 2 (Docker applications, built 2026-12-05)
 
-`DockerAppService.RefreshAsync` gets the same private `ReportAsync` (kind `docker_application`; running / degraded /
-stopped / not deployed from the containers, `cluster_unreachable`-like `host_unreachable` for SSH failures),
+`DockerAppService.RefreshAsync` and the end of every Docker run report through `DockerAppHealth` (kind
+`docker_application`): all containers running → `healthy`; one exited / dead next to running ones, restarting or
+unhealthy → `degraded` / `container_failing`; none running → `stopped` / `containers_stopped`; starting / created →
+`progressing`; not deployed → `not_deployed`; SSH or docker failures → `unknown` / `host_unreachable`. Metadata carries
+`dockerHostId`. The workers share `AppHealthWorker` (loop, prune, parallelism); `DockerHealthCheck` settings (timeout 60 s),
 `IDockerAppRepository.ListHealthTargetsAsync`, `DockerAppHealthWorker` with its own settings, and
 `.claude/rules/docker.md` drops "never polled by a worker". The Docker apps list may then read `/app-health`.
 
