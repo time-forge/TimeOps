@@ -117,10 +117,9 @@ src/
   Input, Select or InputGroup; change the token instead.
 - **Controls are shadcn components, radius comes from the scale** (`docs/ui.md` "Principles"): never hand-write a
   button, pill, segmented switch, chip or skeleton; use `Button` (variants for meaning, token classes for a state
-  colour), `Tabs`, `InputGroup`, `Badge` / `ToneBadge`, `Skeleton`, and do not override their radius (controls share
-  `--radius-control`, `rounded-control`, 6px). Hand-drawn
-  shapes pick the radius by role: surfaces (cards, panels, canvases) `rounded-xl`, blocks inside a surface (alerts,
-  bordered lists, events) `rounded-lg`, rows and code `rounded-md`, dots / avatars `rounded-full`. Outside
+  colour), `Tabs`, `InputGroup`, `Badge` / `ToneBadge`, `Skeleton`, and do not override their radius. **Every
+  component has the same 6px radius** (`--radius`; `rounded-md` / `-lg` / `-xl` / `-control` are aliases): hand-drawn
+  shapes use `rounded-lg`, dots / avatars / pills `rounded-full`. Outside
   `components/ui/` never use `rounded` (4px), `rounded-sm`, `rounded-2xl`+ or `rounded-[…]`. Ports of a mockup follow
   this too; name the difference in `docs/ui.md`.
 - URLs are always relative (`/api/...`, `/hubs/...`). The same build runs behind the Vite proxy, the Api and the

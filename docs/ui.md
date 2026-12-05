@@ -25,7 +25,7 @@ bottom dock" below.
     amber, slate (`--palette-*` carries the same five).
   - Surfaces: `--page` (behind the shell), `--background` (shell, sidebar, header), `--main` (centre column),
     `--surface` / `--surface-hover` (cards, toolbars, lists), `--raised` (a row or panel on a surface), `--field`
-    (inputs, segmented controls), `--nav-active` (selected menu item). `tint` / `tint-strong` mix a `--tint-color`
+    (inputs, segmented controls). `tint` / `tint-strong` mix a `--tint-color`
     into the shell colour.
   - Light: white shell on lavender `#f3f2fa`; dark (default): deep navy `#13161f` on `#0b0d14`. No ambient glow, no
     glass: surfaces are opaque.
@@ -44,10 +44,7 @@ bottom dock" below.
   Only xs (24px, buttons inside a cell or an input) and lg (36px) differ. Never set `h-7` / `h-8` on a control.
 - **Button metrics** (2026-12-05; `components/ui/button.tsx`): default and sm are the same, 12px text
   (`text-xs`), 14px side padding (12px on the icon side), 14px icons, 6px gap. Change them there only, never per page.
-- **Control radius** is one token, `--radius-control` = 6px (`rounded-control`, `src/index.css`): Button, Input,
-  Textarea, Select trigger, InputGroup, Combobox, TabsList and the ⌘K input; parts inside a control (tab triggers,
-  buttons in an input group) use `rounded-[calc(var(--radius-control)-2px)]`. Fields keep 14px text and 12px side
-  padding. Menus and popovers keep `rounded-lg`, cards `rounded-xl`.
+- **Fields** keep 14px text and 12px side padding.
   Fields, buttons and tabs show focus and errors with their border colour only (no 3px ring); checkboxes and sidebar
   items keep their keyboard-only focus ring.
 - **Text colours: three tiers**: `foreground` for names, titles and values; `subtle-foreground` for
@@ -59,19 +56,14 @@ bottom dock" below.
   (`kind-icon.tsx`, `resource-node-card.tsx`: fixed-size canvas nodes).
 - **Tables and sidebar**: header 12px medium muted, normal case, no fill; body 13px; rows hover `raised`;
   healthy row icon tiles `primary-soft`, a state colour only when a row needs attention. The active sidebar item is
-  `nav-active` with `primary-text` and a 3px bar on the left.
-- **Radius** comes from one scale (`--radius` = 12px in `src/index.css`); pick by role, never by look:
-
-  | Role                    | Class                                                                   | Examples                                                                                                          |
-  | ----------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-  | Controls                | the shadcn component's own (`lg`, `md` for `sm`/`xs`), never overridden | buttons, inputs, tabs, menus                                                                                      |
-  | Surfaces                | `rounded-xl` (16.8px)                                                   | cards, `border bg-card` panels, metric cards, graph / tree canvas, graph cards, floating toolbars, terminal frame |
-  | Blocks inside a surface | `rounded-lg` (12px)                                                     | alerts and callouts, bordered lists and list items, event entries, icon tiles, empty / error states               |
-  | Rows and code           | `rounded-md` (9.6px)                                                    | hover rows, step rows, code / editor frames, `pre`, inline `code`, skeleton bars                                  |
-  | Chips                   | `Badge` / `ToneBadge` (pill)                                            | statuses, labels `key=value`, images, ports, `rev:N`, ages, percentages                                           |
-  | Round things            | `rounded-full`                                                          | status dots, avatars, icon discs, the graph's collapse tag                                                        |
-
-  Not used outside `components/ui/`: `rounded` (4px), `rounded-sm`, `rounded-2xl` and larger, `rounded-[…]`.
+  solid `primary` with white text (`primary-hover` on hover), its count in white.
+- **Radius is one value, 6px** (`--radius` in `src/index.css`, 2026-12-05) for every component: buttons, inputs,
+  selects, tabs, cards, panels, dialogs, menus, popovers, sidebar items, menu items, alerts, rows, code frames,
+  skeletons. `rounded-md`, `rounded-lg`, `rounded-xl` and `rounded-control` all resolve to it (kept so shadcn
+  components need no edits); hand-drawn shapes use `rounded-lg`. Exceptions: `rounded-sm` (4px) only for small parts
+  nested inside a control (tab triggers, input-group buttons, kbd, combobox chips); `rounded-full` for pills
+  (`Badge` / `ToneBadge`), status dots, avatars and icon discs. Not used outside `components/ui/`: `rounded` (4px),
+  `rounded-sm`, `rounded-2xl` and larger, `rounded-[…]`.
 
 - **Planned features are shown as "Soon"** in the global navigation (dimmed, no link; see "Navigation"), so the menu
   shows the whole product. Inside a page, unbuilt actions stay hidden.
@@ -252,7 +244,7 @@ Modelled on Argo CD's application view; components in
   no "Sync Resource" per node (selective sync comes later); the reference's "Sync status" pill is the status column;
   the collapse tag works (hides children); ReplicaSet opens read-only. Controls follow the app's shadcn style instead
   of the mock's: uppercase pills → `Button`s, view switch → `Tabs`, filter → `InputGroup`, card chips → `ToneBadge`,
-  canvas `rounded-xl` (the "Radius" table above). Cards keep the name on its own line and put health and chips on the
+  one 6px radius ("Radius" above). Cards keep the name on its own line and put health and chips on the
   second line, so badge-sized chips never hide the name.
 
 ## List pages (Servers, Runs, cluster resources)
