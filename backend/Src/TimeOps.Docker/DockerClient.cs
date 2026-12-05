@@ -246,11 +246,11 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
     private sealed record LsEntry(string? Name, string? Status, string? ConfigFiles);
 
     private async Task<string> RunCollectingAsync(string operation, string body, Dictionary<string, string> variables, bool project, TimeSpan timeout,
-        CancellationToken ct, Action<string, bool>? onError = null)
+        CancellationToken ct, Action<string, bool>? onError = null, bool compose = true)
     {
         var stdout = new List<string>();
         string? lastError = null;
-        var script = DockerScripts.Build(body, variables, project);
+        var script = DockerScripts.Build(body, variables, project, compose);
         var exit = await shell.RunAsync(DockerScripts.Runner, script, timeout, (line, isError) =>
         {
             if (isError)
@@ -295,6 +295,7 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         DockerScripts.NoDaemonAccessExit => new DockerCommandException(DockerFailure.NoDaemonAccess, NoDaemonAccessMessage),
         DockerScripts.ComposeMissingExit => new DockerCommandException(DockerFailure.ComposeMissing, ComposeMissingMessage),
         DockerScripts.WriteFailedExit => new DockerCommandException(DockerFailure.WriteFailed, WriteFailedMessage),
+        DockerScripts.ContainerMissingExit => new DockerCommandException(DockerFailure.ContainerMissing, NoSuchContainerMessage),
         _ => new DockerCommandException(DockerFailure.CommandFailed, lastError is null
             ? $"`{operation}` failed (exit {exit})."
             : $"`{operation}` failed (exit {exit}): {Bound(lastError.Trim())}"),
@@ -334,5 +335,6 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         public const string Up = "docker compose up";
         public const string Down = "docker compose down";
         public const string Ps = "docker compose ps";
+        public const string ContainerLogs = "docker logs";
     }
 }

@@ -69,6 +69,14 @@ public sealed class RealDockerTests : IDisposable
             Assert.Contains("SECRET=" + Tricky, await ContainerEnvAsync(running.Name));
             Assert.Equal("running", running.State);
             Assert.Equal("healthy", running.Health);
+
+            // nginx logs every health check request: the last lines, with timestamps, of a container by its name.
+            var log = await client.ContainerLogsAsync(running.Name, new ContainerLogOptions(5, 600, Timestamps: true), Ct);
+            Assert.False(log.Truncated);
+            Assert.InRange(log.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length, 1, 5);
+            var missing = await Assert.ThrowsAsync<DockerCommandException>(() =>
+                client.ContainerLogsAsync("timeops-e2e-no-such-container", new ContainerLogOptions(5, null, false), Ct));
+            Assert.Equal(DockerFailure.ContainerMissing, missing.Failure);
         }
         finally
         {

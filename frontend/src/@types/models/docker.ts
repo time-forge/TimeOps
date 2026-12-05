@@ -14,6 +14,10 @@ export type DockerContainer = Schemas["DockerContainerResponse"]
 export type DockerPort = Schemas["DockerPortResponse"]
 export type DockerConnection = Schemas["DockerConnectionResponse"]
 export type DockerLastRun = Schemas["DockerLastRunResponse"]
+export type DockerContainerLog = Schemas["DockerContainerLogResponse"]
+export type DockerContainerLogQuery = NonNullable<
+  operations["GetDockerContainerLogs"]["parameters"]["query"]
+>
 export type CreateDockerAppRequest = Schemas["CreateDockerAppRequest"]
 export type UpdateDockerAppRequest = Schemas["UpdateDockerAppRequest"]
 

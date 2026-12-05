@@ -357,6 +357,40 @@ public sealed class DockerTests(DockerApiFactory api) : IClassFixture<DockerApiF
         Assert.False((await GetAppAsync(ws, app.Id)).NeedsApply);
     }
 
+    private static string LogsUrl(TestWorkspace ws, Guid hostId, string container, string query = "") =>
+        ws.Url($"{DockerContainerEndpoints.Group.Replace("{hostId:guid}", hostId.ToString())}/{container}/logs{query}");
+
+    [Fact]
+    public async Task ContainerLogs_OfARunningContainer_ReturnsItsLastLines()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id);
+        await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
+        var container = Assert.Single((await GetAppAsync(ws, app.Id)).Containers).Name;
+
+        var log = await ApiAssert.Success<DockerContainerLogResponse>(await ws.Client.GetAsync(LogsUrl(ws, host.Id, container, "?tailLines=50"), Ct));
+
+        Assert.False(log.Truncated);
+        Assert.Contains($"{container} log line 2", log.Text);
+        Assert.Contains("tail=50", log.Text);
+    }
+
+    [Fact]
+    public async Task ContainerLogs_Errors_NotFound_Invalid_Unreachable()
+    {
+        var (ws, host) = await HostAsync();
+        var (noDockerWs, noDocker) = await HostAsync(FakeDockerDaemon.NoDockerPrefix);
+
+        await ApiAssert.Error(await ws.Client.GetAsync(LogsUrl(ws, host.Id, "nothing-here"), Ct), HttpStatusCode.NotFound,
+            DockerContainerErrors.Codes.NotFound);
+        await ApiAssert.Error(await ws.Client.GetAsync(LogsUrl(ws, Guid.NewGuid(), "web"), Ct), HttpStatusCode.NotFound,
+            DockerHostErrors.Codes.NotFound);
+        await ApiAssert.Error(await ws.Client.GetAsync(LogsUrl(ws, host.Id, "-web", "?tailLines=0&sinceSeconds=-1"), Ct), HttpStatusCode.BadRequest,
+            CommonErrors.Codes.ValidationFailed);
+        await ApiAssert.Error(await noDockerWs.Client.GetAsync(LogsUrl(noDockerWs, noDocker.Id, "web"), Ct), HttpStatusCode.BadGateway,
+            DockerHostErrors.Codes.Unreachable);
+    }
+
     private static async Task<DockerAppResponse> GetAppAsync(TestWorkspace ws, Guid appId) =>
         await ApiAssert.Success<DockerAppResponse>(await ws.Client.GetAsync(AppUrl(ws, appId), Ct));
 

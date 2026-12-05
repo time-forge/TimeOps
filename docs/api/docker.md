@@ -18,6 +18,15 @@ Enums are snake_case strings.
 Deleting a server that is a Docker host answers 409 `SERVER_HAS_DOCKER_HOST` (`docs/api/servers.md`); starting a
 provisioning run on it while a Docker application run is active answers 409 `RUN_DOCKER_BUSY`.
 
+## Containers of a Docker host
+
+Any container the host's daemon runs (by name or id), not only Docker applications' (the base of later host pages:
+containers, images). Reads only; nothing is stored. Service: `IDockerContainerService`.
+
+| Method | Route | Body → success | Errors |
+|---|---|---|---|
+| GET | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/containers/{container}/logs?tailLines=&sinceSeconds=&timestamps=` | `DockerContainerLogResponse { text, truncated }`: the last `tailLines` (1–5000, default 500) lines of `docker logs`, stdout and stderr merged as they came; `sinceSeconds` (1–2592000) = only that recent; `timestamps` prefixes each line. At most 1 MiB: `truncated` = the start was cut. No follow: the page reads again while Live (every 10 s, one SSH session per read). Shown only, never logged or stored by TimeOps | 400 `VALIDATION_FAILED` (`container` not a docker name or id: letters, digits, `_ . -`, starting with a letter or digit; ranges), 404 `DOCKER_HOST_NOT_FOUND` / `DOCKER_CONTAINER_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
+
 ## Docker applications
 
 | Method | Route | Body → success | Errors |

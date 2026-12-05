@@ -14,6 +14,7 @@ import {
 import { dockerAppState, formatPorts } from "@/lib/docker-app"
 import { DockerRunModeBadge } from "@/components/docker/docker-badges"
 import { DockerConnectionCard } from "@/components/docker/docker-connection-card"
+import { DockerContainerLogs } from "@/components/docker/docker-container-logs"
 import { DockerRunInspector } from "@/components/docker/docker-run-inspector"
 import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
 import { TemplateInputsForm } from "@/components/docker/template-inputs-form"
@@ -27,6 +28,13 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import {
@@ -58,12 +66,14 @@ import { formatAgo, formatDuration } from "@/lib/format"
 import { resolvedSecrets } from "@/lib/secret-group"
 import { secretReference } from "@/lib/secret-name"
 
-const TABS = ["containers", "configuration", "runs"] as const
+const TABS = ["containers", "logs", "configuration", "runs"] as const
 type Tab = (typeof TABS)[number]
 
 const searchSchema = z.object({
   tab: z.enum(TABS).optional().catch(undefined),
   run: z.string().optional().catch(undefined),
+  /** Logs tab: the container shown (name); default the first. */
+  container: z.string().optional().catch(undefined),
 })
 
 export const Route = createFileRoute("/_app/docker-apps/$appId")({
@@ -74,7 +84,7 @@ export const Route = createFileRoute("/_app/docker-apps/$appId")({
 const RUN_PAGE = 20
 /** Runs read to find the one keeping a host busy (newest first; one at most is active). */
 const BUSY_LOOKUP = 5
-const CONTAINER_COLUMNS = 5
+const CONTAINER_COLUMNS = 6
 
 type Failure = { code: string | null; message: string }
 const failure = (error: unknown): Failure => ({
@@ -297,6 +307,9 @@ function DockerAppPage() {
           <TabsTrigger value="containers" className="flex-none">
             Containers ({app.containers.length})
           </TabsTrigger>
+          <TabsTrigger value="logs" className="flex-none">
+            Logs
+          </TabsTrigger>
           <TabsTrigger value="configuration" className="flex-none">
             Configuration
           </TabsTrigger>
@@ -359,6 +372,9 @@ function DockerAppPage() {
                   <TableHead className="px-4">State</TableHead>
                   <TableHead className="px-4">Ports</TableHead>
                   <TableHead className="px-4 text-right">Status</TableHead>
+                  <TableHead className="w-16 px-2">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -396,6 +412,15 @@ function DockerAppPage() {
                         <TableCell className="px-4 text-right text-xs whitespace-nowrap text-muted-foreground">
                           {c.status || "—"}
                         </TableCell>
+                        <TableCell className="px-2 text-right">
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            onClick={() => setSearch({ tab: "logs", container: c.name })}
+                          >
+                            Logs
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     )
                   })
@@ -404,6 +429,15 @@ function DockerAppPage() {
             </Table>
           </div>
         </div>
+      )}
+
+      {tab === "logs" && (
+        <LogsTab
+          dockerHostId={app.dockerHostId}
+          containers={app.containers}
+          selected={search.container}
+          onSelect={(container) => setSearch({ container })}
+        />
       )}
 
       {tab === "configuration" && (
@@ -781,5 +815,61 @@ function BusyRunSheet({
         )}
       </SheetContent>
     </Sheet>
+  )
+}
+
+/**
+ * The Logs tab (Dockyard): a select of the app's containers (service, container name, state), then the container's log.
+ * The selected container is in the URL (`?container=`), so the containers table opens it.
+ */
+function LogsTab({
+  dockerHostId,
+  containers,
+  selected,
+  onSelect,
+}: {
+  dockerHostId: string
+  containers: DockerApp["containers"]
+  selected: string | undefined
+  onSelect: (container: string) => void
+}) {
+  if (containers.length === 0)
+    return (
+      <div className="space-y-1 rounded-xl border bg-card p-12 text-center">
+        <p className="text-sm font-medium">No containers</p>
+        <p className="text-xs text-muted-foreground">
+          Apply this app to start its containers, then read their logs here.
+        </p>
+      </div>
+    )
+  const active = containers.find((c) => c.name === selected) ?? containers[0]
+  const items = containers.map((c) => ({ value: c.name, label: `${c.service} (${c.name})` }))
+  return (
+    <div className="flex h-[560px] flex-col overflow-hidden rounded-xl border bg-card">
+      <DockerContainerLogs
+        // A new viewer per container: its options and Live start fresh.
+        key={active.name}
+        dockerHostId={dockerHostId}
+        container={active.name}
+        running={active.state === "running"}
+        leading={
+          <>
+            <Select items={items} value={active.name} onValueChange={(v) => v && onSelect(v)}>
+              <SelectTrigger size="sm" className="w-64 font-mono text-xs" aria-label="Container">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {containers.map((c) => (
+                  <SelectItem key={c.name} value={c.name} className="font-mono text-xs">
+                    {c.service} ({c.name}) · {c.state}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <ContainerStateText state={active.state} health={active.health} />
+          </>
+        }
+      />
+    </div>
   )
 }

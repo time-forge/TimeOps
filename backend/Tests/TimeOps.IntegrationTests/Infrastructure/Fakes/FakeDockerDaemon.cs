@@ -20,6 +20,7 @@ public sealed partial class FakeDockerDaemon
     public const string FailUpMarker = "x-fail-up";
 
     private const int DockerMissingExit = 91;
+    private const int ContainerMissingExit = 93;
     private const string Home = "/home/deploy";
 
     /// <summary>host → project → compose file written by TimeOps.</summary>
@@ -36,6 +37,12 @@ public sealed partial class FakeDockerDaemon
 
     [GeneratedRegex("^TIMEOPS_DOCKER_PROJECT=\"\\$\\(printf '%s' '([A-Za-z0-9+/=]*)' \\| base64 -d\\)\"$", RegexOptions.Multiline)]
     private static partial Regex ProjectLine();
+
+    [GeneratedRegex("^TIMEOPS_DOCKER_CONTAINER=\"\\$\\(printf '%s' '([A-Za-z0-9+/=]*)' \\| base64 -d\\)\"$", RegexOptions.Multiline)]
+    private static partial Regex ContainerLine();
+
+    [GeneratedRegex("^TIMEOPS_DOCKER_TAIL=\"\\$\\(printf '%s' '([A-Za-z0-9+/=]*)' \\| base64 -d\\)\"$", RegexOptions.Multiline)]
+    private static partial Regex TailLine();
 
     [GeneratedRegex("^TIMEOPS_DOCKER_COMPOSE_B64='([A-Za-z0-9+/=]*)'$", RegexOptions.Multiline)]
     private static partial Regex ComposeLine();
@@ -90,6 +97,12 @@ public sealed partial class FakeDockerDaemon
                 running.TryRemove(project!, out _);
                 envs.TryRemove(project!, out _);
                 return (0, "Container " + project + "-web-1  Removed");
+            case "logs":
+                // A container of a running project (<project>-<service>-1) has a log; any other is missing (exit 93).
+                var container = Decode(ContainerLine(), script)!;
+                return running.Keys.Any(p => container.StartsWith(p + "-", StringComparison.Ordinal))
+                    ? (0, $"{container} log line 1\n{container} log line 2\ntail={Decode(TailLine(), script)}")
+                    : (ContainerMissingExit, "");
             case "ps":
                 return running.ContainsKey(project!) ? (0, Ps(project!, files.GetValueOrDefault(project!) ?? "")) : (0, "");
             default:
@@ -129,6 +142,7 @@ public sealed partial class FakeDockerDaemon
         : script.Contains(" up -d ", StringComparison.Ordinal) ? "up"
         : script.Contains("down --remove-orphans", StringComparison.Ordinal) ? "down"
         : script.Contains("ps --all --format json", StringComparison.Ordinal) ? "ps"
+        : script.Contains("$D logs \"$@\"", StringComparison.Ordinal) ? "logs"
         : "unknown";
 
     private static string? Decode(Regex line, string script) =>

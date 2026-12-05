@@ -186,7 +186,3 @@ export function podTone(status: string): Tone {
 /** Ready count like "2/3", green when all are ready. */
 export const readyTone = (ready: number, total: number): Tone =>
   total > 0 && ready >= total ? "success" : ready === 0 && total > 0 ? "danger" : "warning"
-
-/** Removes ANSI colour / cursor sequences from log text (shown as plain text). */
-// eslint-disable-next-line no-control-regex
-export const stripAnsi = (text: string) => text.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, "")

@@ -27,7 +27,12 @@ Design: `docs/superpowers/specs/2026-12-04-docker-target-design.md`; API: `docs/
   script (`DockerScripts.Build`); the compose file stays base64 until `printf … | base64 -d` writes or pipes it, so the
   remote shell never parses it. Scripts are constants; never interpolate a value into one.
 - The daemon is reached as `docker`, else `sudo -n docker` (never a password prompt). Missing docker / daemon access /
-  compose plugin map to fixed exit codes and messages (`DockerFailure`).
+  compose plugin / container map to fixed exit codes and messages (`DockerFailure`). Container scripts
+  (`DockerClient.Containers.cs`: logs, later list / inspect / images) run without the compose check
+  (`DockerScripts.Build(compose: false)`) and take a container only as a validated `ContainerRef`.
+- Two levels of services: host level (`IDockerContainerService`: any container of a host, by name or id; later images
+  in their own service) and application level (`IDockerAppService`). Application pages call the host-level services
+  with their containers' names; never duplicate a host-level read in an application service.
 - Project files live in `$HOME/.timeops/docker/<project>/compose.yaml` (directory 700, file 600, temp file + rename).
   Uninstall is `compose down --remove-orphans`: volumes and the directory are kept (they may hold data).
 - A project of the same name not started from TimeOps' file is never taken over (`EnsureOwnedAsync`).

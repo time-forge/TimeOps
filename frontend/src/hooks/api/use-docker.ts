@@ -5,6 +5,7 @@ import type {
   CreateDockerHostRequest,
   DockerAppListQuery,
   DockerAppRunListQuery,
+  DockerContainerLogQuery,
   StartDockerAppRunRequest,
   UpdateDockerAppRequest,
 } from "@/@types/models"
@@ -13,6 +14,7 @@ import type { ActionOptions } from "@/lib/action"
 import {
   dockerAppRunService,
   dockerAppService,
+  dockerContainerService,
   dockerHostService,
   dockerTemplateService,
 } from "@/services/api/docker-service"
@@ -20,6 +22,12 @@ import {
 export const DOCKER_QUERY_KEYS = {
   UseGetDockerHostList: (workspaceId?: string) => ["UseGetDockerHostList", workspaceId],
   UseGetDockerTemplateList: (workspaceId?: string) => ["UseGetDockerTemplateList", workspaceId],
+  UseGetDockerContainerLogs: (
+    workspaceId?: string,
+    hostId?: string,
+    container?: string,
+    query?: DockerContainerLogQuery
+  ) => ["UseGetDockerContainerLogs", workspaceId, hostId, container, query],
   UseGetDockerAppList: (workspaceId?: string, query?: DockerAppListQuery) =>
     query ? ["UseGetDockerAppList", workspaceId, query] : ["UseGetDockerAppList", workspaceId],
   UseGetDockerAppById: (workspaceId?: string, appId?: string) => [
@@ -207,4 +215,26 @@ export const useGetDockerTemplateList = (workspaceId?: string) =>
     queryFn: () => dockerTemplateService.getList(workspaceId!),
     enabled: Boolean(workspaceId),
     staleTime: Infinity,
+  })
+
+/** Every read opens an SSH session to the host: slower than the cluster pages' 5 seconds. */
+export const DOCKER_LOG_POLL_MS = 10_000
+
+/** A container's log; reads again while `live`. Shown only: dropped from the cache when the sheet closes. */
+export const useGetDockerContainerLogs = (
+  workspaceId: string | undefined,
+  hostId: string | undefined,
+  container: string | undefined,
+  query: DockerContainerLogQuery,
+  live: boolean
+) =>
+  useQuery({
+    queryKey: DOCKER_QUERY_KEYS.UseGetDockerContainerLogs(workspaceId, hostId, container, query),
+    queryFn: () => dockerContainerService.getLogs(workspaceId!, hostId!, container!, query),
+    enabled: Boolean(workspaceId && hostId && container),
+    refetchInterval: live ? DOCKER_LOG_POLL_MS : false,
+    refetchIntervalInBackground: false,
+    retry: false,
+    placeholderData: (previous) => previous,
+    gcTime: 0,
   })

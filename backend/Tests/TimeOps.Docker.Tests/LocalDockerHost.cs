@@ -18,6 +18,8 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
         case "$1" in
           info) [ "${FAKE_DOCKER_DENY:-0}" = 1 ] && exit 1; exit 0 ;;
           version) echo "27.5.1"; exit 0 ;;
+          container) [ "$2" = inspect ] && [ "$5" = missing ] && exit 1; echo 0123456789ab; exit 0 ;;
+          logs) echo "line one"; echo "line two" >&2; echo "args: $*"; exit 0 ;;
         esac
         if [ "$1" = compose ]; then
           for a in "$@"; do

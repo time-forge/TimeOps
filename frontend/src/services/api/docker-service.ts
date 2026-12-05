@@ -9,6 +9,8 @@ import type {
   DockerAppRunDetail,
   DockerAppRunListQuery,
   DockerAppRunPage,
+  DockerContainerLog,
+  DockerContainerLogQuery,
   DockerHost,
   DockerTemplate,
   DockerTemplateValue,
@@ -101,6 +103,22 @@ export const dockerAppRunService = {
   cancel: (workspaceId: string, runId: string) =>
     api
       .post<ApiResponse<DockerAppRun>>(`${runsUrl(workspaceId)}/${runId}/cancel`)
+      .then((res) => unwrapApiResponse(res.data)),
+}
+
+/** Containers of a Docker host (any container of the daemon), by name or id. */
+export const dockerContainerService = {
+  getLogs: (
+    workspaceId: string,
+    hostId: string,
+    container: string,
+    query: DockerContainerLogQuery
+  ) =>
+    api
+      .get<ApiResponse<DockerContainerLog>>(
+        `${hostsUrl(workspaceId)}/${hostId}/containers/${encodeURIComponent(container)}/logs`,
+        { params: query }
+      )
       .then((res) => unwrapApiResponse(res.data)),
 }
 

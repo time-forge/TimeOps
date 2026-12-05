@@ -199,6 +199,57 @@ public sealed class DockerClientTests : IDisposable
         Assert.Equal([new PortInfo("127.0.0.1", 5353, 53, "udp"), new PortInfo("::", 5353, 53, "tcp"), new PortInfo("", null, 9153, "tcp")], ports);
     }
 
+    [Fact]
+    public async Task ContainerLogs_PassesTheOptions_AndMergesStderr()
+    {
+        var log = await Client.ContainerLogsAsync("shop-web-1", new ContainerLogOptions(50, 300, Timestamps: true), Ct);
+
+        Assert.False(log.Truncated);
+        Assert.Contains("line one", log.Text);
+        Assert.Contains("line two", log.Text); // stderr of the container, same stream
+        Assert.Contains("args: logs --tail 50 --since 300s --timestamps shop-web-1", log.Text);
+    }
+
+    [Fact]
+    public async Task ContainerLogs_DefaultOptions_OnlyTail()
+    {
+        var log = await Client.ContainerLogsAsync("shop-web-1", new ContainerLogOptions(500, null, Timestamps: false), Ct);
+
+        Assert.Contains("args: logs --tail 500 shop-web-1", log.Text);
+    }
+
+    [Fact]
+    public async Task ContainerLogs_MissingContainer_Throws()
+    {
+        var error = await Assert.ThrowsAsync<DockerCommandException>(() =>
+            Client.ContainerLogsAsync("missing", new ContainerLogOptions(10, null, false), Ct));
+
+        Assert.Equal(DockerFailure.ContainerMissing, error.Failure);
+        Assert.Contains("missing", error.Message);
+    }
+
+    [Theory]
+    [InlineData("shop-web-1", true)]
+    [InlineData("0123456789abcdef", true)]
+    [InlineData("a.b_c-d", true)]
+    [InlineData("-x", false)]
+    [InlineData("x;rm", false)]
+    [InlineData("x y", false)]
+    [InlineData("", false)]
+    public void ContainerRef_IsADockerName(string reference, bool valid) => Assert.Equal(valid, ContainerRef.IsValid(reference));
+
+    [Fact]
+    public void CutLog_KeepsTheEnd_AndDropsThePartialFirstLine()
+    {
+        var full = new string('a', 10) + "\n" + new string('b', DockerClient.MaxLogBytes);
+
+        var cut = DockerClient.CutLog(full);
+
+        Assert.True(cut.Truncated);
+        Assert.Equal(new string('b', DockerClient.MaxLogBytes), cut.Text);
+        Assert.False(DockerClient.CutLog("short\n").Truncated);
+    }
+
     [Theory]
     [InlineData("shop", true)]
     [InlineData("my-app-2", true)]

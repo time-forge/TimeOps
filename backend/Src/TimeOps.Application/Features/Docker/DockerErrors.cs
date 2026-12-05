@@ -140,3 +140,14 @@ public static class DockerAppRunErrors
     public static AppError OtherApplication(Guid runId) =>
         AppError.BadRequest(Codes.OtherApplication, $"Run '{runId}' belongs to another Docker application.");
 }
+
+public static class DockerContainerErrors
+{
+    public static class Codes
+    {
+        public const string NotFound = "DOCKER_CONTAINER_NOT_FOUND";
+    }
+
+    public static AppError NotFound(string container, string host) =>
+        AppError.NotFound(Codes.NotFound, $"No container '{container}' on Docker host '{host}'.");
+}

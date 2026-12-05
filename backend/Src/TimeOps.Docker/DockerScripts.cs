@@ -22,11 +22,21 @@ internal static class DockerScripts
     public const string WaitVariable = "TIMEOPS_DOCKER_WAIT";
     /// <summary>The env file of the run (secret values, <see cref="ComposeEnvFile"/>), base64 like the compose file.</summary>
     public const string EnvVariable = "TIMEOPS_DOCKER_ENV_B64";
+    /// <summary>A container name or id (<see cref="ContainerRef"/>).</summary>
+    public const string ContainerVariable = "TIMEOPS_DOCKER_CONTAINER";
+    public const string TailVariable = "TIMEOPS_DOCKER_TAIL";
+    /// <summary>Seconds; empty = from the start of the kept log.</summary>
+    public const string SinceVariable = "TIMEOPS_DOCKER_SINCE";
+    /// <summary><c>1</c> = prefix each line with its timestamp.</summary>
+    public const string TimestampsVariable = "TIMEOPS_DOCKER_TIMESTAMPS";
+    /// <summary>Bytes of log text read at most (+1 to tell a cut log from a full one).</summary>
+    public const string MaxBytesVariable = "TIMEOPS_DOCKER_MAX_BYTES";
 
     public const int DockerMissingExit = 91;
     public const int NoDaemonAccessExit = 90;
     public const int ComposeMissingExit = 92;
     public const int WriteFailedExit = 94;
+    public const int ContainerMissingExit = 93;
 
     public const string DockerVersionKey = "docker_version";
     public const string ComposeVersionKey = "compose_version";
@@ -37,13 +47,18 @@ internal static class DockerScripts
 
     /// <summary>
     /// Finds docker and how to reach the daemon (<c>$D</c>: <c>docker</c>, or <c>sudo -n docker</c> when the login user is
-    /// not in the <c>docker</c> group), and the compose plugin. The project directory is derived from the project name.
+    /// not in the <c>docker</c> group).
     /// </summary>
     private const string Prelude = """
         command -v docker >/dev/null 2>&1 || exit 91
         if docker info >/dev/null 2>&1; then D="docker"; S=0
         elif sudo -n docker info >/dev/null 2>&1; then D="sudo -n docker"; S=1
         else exit 90; fi
+
+        """;
+
+    /// <summary>Compose scripts only: the compose plugin must be there (container scripts work without it).</summary>
+    private const string ComposePrelude = """
         $D compose version >/dev/null 2>&1 || exit 92
 
         """;
@@ -148,8 +163,21 @@ internal static class DockerScripts
         $D compose "$@" -p "$P" ps --all --format json
         """;
 
+    /// <summary>
+    /// The last lines of one container's log, stdout and stderr merged as they came, cut to the last
+    /// <c>$TIMEOPS_DOCKER_MAX_BYTES</c> bytes. A missing container exits 93.
+    /// </summary>
+    public const string ContainerLogs = """
+        $D container inspect --format '{{.Id}}' "$TIMEOPS_DOCKER_CONTAINER" >/dev/null 2>&1 || exit 93
+        set -- --tail "$TIMEOPS_DOCKER_TAIL"
+        if [ -n "${TIMEOPS_DOCKER_SINCE:-}" ]; then set -- "$@" --since "${TIMEOPS_DOCKER_SINCE}s"; fi
+        if [ "${TIMEOPS_DOCKER_TIMESTAMPS:-}" = 1 ]; then set -- "$@" --timestamps; fi
+        $D logs "$@" "$TIMEOPS_DOCKER_CONTAINER" 2>&1 | tail -c "$TIMEOPS_DOCKER_MAX_BYTES"
+        """;
+
     /// <summary>The whole script: variables, prelude, then <paramref name="body"/>.</summary>
-    public static string Build(string body, IReadOnlyDictionary<string, string> variables, bool project)
+    /// <param name="compose">The body runs compose (checks the plugin); false for container scripts.</param>
+    public static string Build(string body, IReadOnlyDictionary<string, string> variables, bool project, bool compose = true)
     {
         var script = new StringBuilder();
         foreach (var (name, value) in variables)
@@ -162,6 +190,7 @@ internal static class DockerScripts
                 script.Append(name).Append("=\"$(printf '%s' '").Append(encoded).Append("' | base64 -d)\"\n");
         }
         script.Append(Prelude);
+        if (compose) script.Append(ComposePrelude);
         if (project) script.Append(ProjectPrelude);
         script.Append(body.ReplaceLineEndings("\n")).Append('\n');
         return script.ToString();

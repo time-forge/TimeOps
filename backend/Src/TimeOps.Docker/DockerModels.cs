@@ -76,6 +76,9 @@ public enum DockerFailure
     /// <summary>A docker command failed (its exit code and last error line in the message).</summary>
     CommandFailed,
 
+    /// <summary>No container of that name or id on the host.</summary>
+    ContainerMissing,
+
     /// <summary>The output could not be read (an unexpected docker version).</summary>
     UnreadableOutput,
 }
@@ -88,3 +91,9 @@ public sealed class DockerCommandException(DockerFailure failure, string message
 {
     public DockerFailure Failure { get; } = failure;
 }
+
+/// <summary>What to read of a container's log: the last <see cref="TailLines"/>, optionally since <see cref="SinceSeconds"/> ago.</summary>
+public sealed record ContainerLogOptions(int TailLines, int? SinceSeconds, bool Timestamps);
+
+/// <summary>A container's log text; <see cref="Truncated"/> = longer than <see cref="DockerClient.MaxLogBytes"/>, the start was cut.</summary>
+public sealed record ContainerLog(string Text, bool Truncated);
