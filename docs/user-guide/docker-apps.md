@@ -97,6 +97,9 @@ the Docker host is busy with another run, **Inspect active run** shows that run 
 - **Logs**: pick a container (service) in the list to read its last lines: stdout and stderr together, refreshed every 10
   seconds while Live (a stopped container's log can still be read). Filter, timestamps, wrap and download are in the
   toolbar. Nothing is stored.
+- **Exec**: pick a running container and press **Connect** for a shell in it (bash when the image has it, else sh): vim,
+  top and Ctrl+C work like in a terminal. Disconnect, changing the container or leaving the page closes it, and anything
+  still running in that shell is stopped. Opening a shell is recorded in the audit log; what you type is not.
 - **Configuration**: the template form or the compose file, the start timeout and the secret group. **Save
   configuration** stores them; apply to change the server.
 - **Runs**: the run history; select a run to see its steps, changes and live log next to it (**Open** shows the full run

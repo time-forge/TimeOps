@@ -15,14 +15,26 @@ Design: `docs/superpowers/specs/2026-12-04-docker-target-design.md`; API: `docs/
 
 - `TimeOps.Docker` references **no** TimeOps project (not Provisioning), no EF Core, no ASP.NET, no NuGet package.
 - It persists nothing and reaches a host only through `IDockerShell`; Infra implements it over the server's SSH.NET
-  session with the pinned host key (`Infra/Docker/DockerHostSessions`).
+  session with the pinned host key (`Infra/Docker/DockerHostSessions`): `RunAsync` (scripts) and `OpenStreamAsync` (a
+  byte stream, exec channel without a PTY, for `docker system dial-stdio`).
+- **Docker API only over SSH** (spec `2026-12-05-docker-container-exec-design.md`): `DockerApiConnection` (a minimal
+  HTTP/1.1 client, no NuGet) talks to the daemon's unix socket through `dial-stdio`; never over TCP (no daemon setting,
+  no port). Used for container shells (`DockerClient.Exec.cs`); later stats / events / inspect / images. Compose stays on
+  scripts. Container shells are their own service, `IDockerContainerShellService` (host lookup, `ContainerRef`, audit), which
+  opens through `IContainerShellOpener` (Application) / `DockerApiContainerShellOpener` (Infra: replace that class to
+  change the transport) and hands the session to `ITerminalService.AttachAsync` (generic: limits, events, close).
 - **Agentless** (AGENTS.md "Decisions"): nothing is installed on the host; state is pulled (`compose ps`) after a run
   and on "Refresh", never pushed by an agent and never polled by a worker.
 
 ## Remote commands
 
-- The command line is always `DockerScripts.Runner` (no value in it). The script travels on stdin into a private temp
-  file, like the provisioning engine's.
+- The command line is always `DockerScripts.Runner` or the constant `DockerScripts.DialStdio` (no value in either). The
+  script travels on stdin into a private temp file, like the provisioning engine's; Docker API values travel in HTTP
+  requests over the `dial-stdio` stream (a validated `ContainerRef` URL-encoded in the path, JSON bodies), never in a
+  command line.
+- Container shells: Docker does not stop an exec whose client left, so each shell carries `TIMEOPS_EXEC=<marker>` and
+  closing the session runs a fixed cleanup exec (`HUP` to the marked processes). Shell input and output are never logged
+  or stored; opening is audited (`docker.exec`) before any output.
 - Every value (project name, compose file, wait seconds) is a base64-encoded variable assignment at the top of the
   script (`DockerScripts.Build`); the compose file stays base64 until `printf … | base64 -d` writes or pipes it, so the
   remote shell never parses it. Scripts are constants; never interpolate a value into one.

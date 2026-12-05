@@ -76,5 +76,9 @@ public sealed class TerminalHubClient(HubConnection hub) : IAsyncDisposable
         int columns = 80, int rows = 24) =>
         Hub.InvokeAsync<TerminalOpenResponse>(nameof(TerminalHub.OpenPod), ws.Id, clusterId, ns, pod, container, columns, rows, Ct);
 
+    public Task<TerminalOpenResponse> OpenDockerContainerAsync(TestWorkspace ws, Guid dockerHostId, string container, int columns = 80,
+        int rows = 24) =>
+        Hub.InvokeAsync<TerminalOpenResponse>(nameof(TerminalHub.OpenDockerContainer), ws.Id, dockerHostId, container, columns, rows, Ct);
+
     public ValueTask DisposeAsync() => Hub.DisposeAsync();
 }

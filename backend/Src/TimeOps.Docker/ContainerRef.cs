@@ -12,6 +12,6 @@ public static partial class ContainerRef
 
     public static bool IsValid(string? reference) => reference is { Length: > 0 and <= MaxLength } && Pattern().IsMatch(reference);
 
-    [GeneratedRegex("^[a-zA-Z0-9][a-zA-Z0-9_.-]*$")]
+    [GeneratedRegex(@"^[a-zA-Z0-9][a-zA-Z0-9_.-]*\z")]
     private static partial Regex Pattern();
 }

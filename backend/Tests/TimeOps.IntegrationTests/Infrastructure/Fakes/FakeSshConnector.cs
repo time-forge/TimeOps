@@ -38,6 +38,9 @@ public sealed class FakeSshConnector : ISshConnector
     /// <summary>Hosts whose k3s kubeconfig was read (one entry per read).</summary>
     public ConcurrentQueue<string> KubeconfigReads { get; } = new();
 
+    /// <summary>Byte streams (<c>OpenStreamAsync</c>): host, command → stream; null = not supported.</summary>
+    public Func<string, string, IRemoteStream>? StreamOpener { get; set; }
+
     /// <summary>
     /// How profile commands answer: by default every command succeeds and echoes its last line, so `check`-less steps
     /// change and `check` steps are ok. Tests replace it to script failures or slow steps.
@@ -180,6 +183,9 @@ public sealed class FakeSshConnector : ISshConnector
             owner.Forwards.Enqueue(forward);
             return Task.FromResult<ILocalForward>(forward);
         }
+
+        public Task<IRemoteStream> OpenStreamAsync(string command, CancellationToken ct) =>
+            Task.FromResult(owner.StreamOpener?.Invoke(host, command) ?? throw new NotSupportedException("No stream opener set."));
 
         public async Task<ITerminalSession> OpenTerminalAsync(TerminalSize size, CancellationToken ct)
         {

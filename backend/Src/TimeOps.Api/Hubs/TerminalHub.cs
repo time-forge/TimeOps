@@ -2,6 +2,7 @@ using FluentResults;
 using Microsoft.AspNetCore.SignalR;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
+using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.Terminal;
 using TimeOps.Contracts.Terminal;
 using TimeOps.Provisioning.Ssh;
@@ -13,7 +14,7 @@ namespace TimeOps.Api.Hubs;
 /// cookie as the Api (fallback policy). A session belongs to the connection that opened it; it ends with the connection, on <c>Close</c>, when the shell exits, when idle, on
 /// logout, and when the sign-in cookie expires (<c>CloseOnAuthenticationExpiration</c>).
 /// </summary>
-public sealed class TerminalHub(ITerminalService terminals) : Hub
+public sealed class TerminalHub(ITerminalService terminals, IDockerContainerShellService dockerShells) : Hub
 {
     public const string Route = ApiRoutes.HubsPrefix + "/terminal";
 
@@ -42,6 +43,16 @@ public sealed class TerminalHub(ITerminalService terminals) : Hub
         if (!TerminalSize.IsValid(columns, rows)) return Failed(TerminalErrors.InvalidSize);
         var owner = new TerminalOwner(Context.ConnectionId, UserId());
         var opened = await terminals.OpenPodAsync(workspaceId, clusterId, ns, pod, container, new TerminalSize(columns, rows), owner,
+            Context.ConnectionAborted);
+        return opened.IsSuccess ? new TerminalOpenResponse(opened.Value, null, null) : Failed(opened.Errors[0]);
+    }
+
+    /// <summary>A shell in a running container of a Docker host (name or id), through the Docker API over SSH.</summary>
+    public async Task<TerminalOpenResponse> OpenDockerContainer(Guid workspaceId, Guid dockerHostId, string container, int columns, int rows)
+    {
+        if (!TerminalSize.IsValid(columns, rows)) return Failed(TerminalErrors.InvalidSize);
+        var owner = new TerminalOwner(Context.ConnectionId, UserId());
+        var opened = await dockerShells.OpenAsync(workspaceId, dockerHostId, container, new TerminalSize(columns, rows), owner,
             Context.ConnectionAborted);
         return opened.IsSuccess ? new TerminalOpenResponse(opened.Value, null, null) : Failed(opened.Errors[0]);
     }

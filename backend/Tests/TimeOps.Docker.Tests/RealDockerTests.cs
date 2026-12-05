@@ -85,6 +85,71 @@ public sealed class RealDockerTests : IDisposable
         Assert.Empty(await client.PsAsync(project, Ct));
     }
 
+    /// <summary>
+    /// A shell in a running container through the Docker API over <c>dial-stdio</c>: TTY, size, quotes, Ctrl+C, exit code,
+    /// and the cleanup of processes left when the client leaves.
+    /// </summary>
+    [Fact]
+    public async Task ContainerShell_OnRealDocker_Works()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable(EnableVariable) == "1", $"Set {EnableVariable}=1 to run against the local Docker.");
+        Directory.CreateDirectory(_home);
+        var client = new DockerClient(new LocalShell(_home), Timeout);
+        var project = new ComposeProject(ProjectName + "-exec");
+        void Log(string line, bool _) { }
+        await client.WriteAsync(project, Compose, Env, Ct);
+        try
+        {
+            await client.UpAsync(project, 120, Log, Ct);
+            var container = Assert.Single(await client.PsAsync(project, Ct)).Name;
+
+            var missing = await Assert.ThrowsAsync<DockerCommandException>(() => client.OpenContainerShellAsync("timeops-e2e-no-such", 80, 24, Ct));
+            Assert.Equal(DockerFailure.ContainerMissing, missing.Failure);
+
+            // A session that exits by itself: output, TTY size, quotes intact, exit code.
+            await using (var shell = await client.OpenContainerShellAsync(container, 120, 40, Ct))
+            {
+                await shell.WriteAsync("tty; stty size; printf 'p\\x27q\"r$HOME\\n'; exit 3\n"u8.ToArray(), Ct);
+                var output = await ReadAllAsync(shell);
+                Assert.Contains("/dev/pts/", output);
+                Assert.Contains("40 120", output);
+                Assert.Contains("p'q\"r$HOME", output);
+                Assert.Equal(3, await shell.ExitCodeAsync(Ct));
+            }
+
+            // A session left while a command runs: the cleanup stops its processes.
+            var left = await client.OpenContainerShellAsync(container, 80, 24, Ct);
+            await left.WriteAsync("sleep 300\n"u8.ToArray(), Ct);
+            await Task.Delay(500, Ct);
+            await left.DisposeAsync();
+            await Task.Delay(1500, Ct);
+            Assert.DoesNotContain("sleep 300", await ContainerProcessesAsync(container));
+        }
+        finally
+        {
+            await client.DownAsync(project, Timeout, Log, Ct);
+        }
+    }
+
+    private static async Task<string> ReadAllAsync(ContainerShell shell)
+    {
+        var text = new System.Text.StringBuilder();
+        var buffer = new byte[4096];
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(20));
+        int n;
+        while ((n = await shell.ReadAsync(buffer, limit.Token)) > 0) text.Append(System.Text.Encoding.UTF8.GetString(buffer, 0, n));
+        return text.ToString();
+    }
+
+    private static async Task<string> ContainerProcessesAsync(string container)
+    {
+        using var process = Process.Start(new ProcessStartInfo("docker", ["top", container]) { RedirectStandardOutput = true })!;
+        var text = await process.StandardOutput.ReadToEndAsync(Ct);
+        await process.WaitForExitAsync(Ct);
+        return text;
+    }
+
     /// <summary>The container's environment as Docker stores it (one entry per variable).</summary>
     private static async Task<IReadOnlyList<string>> ContainerEnvAsync(string container)
     {
@@ -133,6 +198,51 @@ public sealed class RealDockerTests : IDisposable
             await process.WaitForExitAsync(limit.Token);
             process.WaitForExit();
             return process.ExitCode;
+        }
+
+        /// <summary>The command (<c>dial-stdio</c>) as a local process: its stdin / stdout as the byte stream, like an SSH channel.</summary>
+        public Task<IDockerStream> OpenStreamAsync(string command, CancellationToken ct)
+        {
+            var start = new ProcessStartInfo("/bin/sh", ["-c", command])
+            {
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            start.Environment["HOME"] = home;
+            if (!start.Environment.ContainsKey("DOCKER_CONFIG"))
+                start.Environment["DOCKER_CONFIG"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".docker");
+            var process = Process.Start(start)!;
+            process.ErrorDataReceived += (_, _) => { };
+            process.BeginErrorReadLine();
+            return Task.FromResult<IDockerStream>(new ProcessStream(process));
+        }
+    }
+
+    private sealed class ProcessStream(Process process) : IDockerStream
+    {
+        public int? ExitStatus => process.HasExited ? process.ExitCode : null;
+
+        public async ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken ct)
+        {
+            await process.StandardInput.BaseStream.WriteAsync(data, ct);
+            await process.StandardInput.BaseStream.FlushAsync(ct);
+        }
+
+        public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct) => process.StandardOutput.BaseStream.ReadAsync(buffer, ct);
+
+        public ValueTask DisposeAsync()
+        {
+            try
+            {
+                process.StandardInput.Close();
+                if (!process.WaitForExit(2000)) process.Kill();
+            }
+            catch (InvalidOperationException)
+            {
+            }
+            process.Dispose();
+            return ValueTask.CompletedTask;
         }
     }
 }

@@ -67,6 +67,26 @@ public interface IRemoteShell : IAsyncDisposable
     /// belongs to this shell: dispose it (or the shell) to close it.
     /// </summary>
     Task<ILocalForward> ForwardLocalAsync(string remoteHost, int remotePort, CancellationToken ct);
+
+    /// <summary>
+    /// Runs a fixed command without a PTY and returns its stdin / stdout as a byte stream (several may share this
+    /// connection). For relays such as <c>docker system dial-stdio</c>; stderr is discarded. Disposing the stream ends the
+    /// channel. Shells that cannot do it (test doubles) keep this default.
+    /// </summary>
+    Task<IRemoteStream> OpenStreamAsync(string command, CancellationToken ct) =>
+        throw new NotSupportedException("This shell does not open byte streams.");
+}
+
+/// <summary>A running command's stdin and stdout as raw bytes (<see cref="IRemoteShell.OpenStreamAsync"/>).</summary>
+public interface IRemoteStream : IAsyncDisposable
+{
+    ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken ct);
+
+    /// <summary>Reads the next output; 0 once the command ended or the connection closed.</summary>
+    ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct);
+
+    /// <summary>The command's exit status once it ended; null while it runs.</summary>
+    int? ExitStatus { get; }
 }
 
 /// <summary>An open local port forward; disposing closes the listening port.</summary>

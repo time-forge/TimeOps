@@ -86,6 +86,11 @@ public sealed class SshNetConnector : ISshConnector
                 await cmd.ExecuteAsync(ct);
                 return new CommandResult(cmd.ExitStatus ?? -1, cmd.Result, cmd.Error);
             }
+            catch (Exception error) when (ct.IsCancellationRequested && error is not OperationCanceledException)
+            {
+                // The caller gave up (e.g. the browser left): SSH.NET fails in its own ways on a cancelled command; say so plainly.
+                throw new OperationCanceledException(ct);
+            }
             catch (Exception error) when (!ct.IsCancellationRequested && error is not SshConnectException)
             {
                 // After login, every failure is "timed out" or "connection lost" for callers (no library types leak).
@@ -125,6 +130,12 @@ public sealed class SshNetConnector : ISshConnector
             {
                 throw new SshConnectException(SshFailure.Timeout, CommandTimeoutMessage, HostKey);
             }
+            catch (Exception error) when (ct.IsCancellationRequested && error is not OperationCanceledException)
+            {
+                // The caller gave up (e.g. the browser left): a cancelled command closes its channel at once, so
+                // CreateInputStream throws InvalidOperationException; report the cancellation, not that.
+                throw new OperationCanceledException(ct);
+            }
             catch (Exception error) when (!ct.IsCancellationRequested && error is not SshConnectException)
             {
                 throw error is SshOperationTimeoutException or TimeoutException or OperationCanceledException
@@ -157,6 +168,19 @@ public sealed class SshNetConnector : ISshConnector
                 throw;
             }
             return Task.FromResult<ILocalForward>(new SshNetLocalForward(client, port));
+        }
+
+        public Task<IRemoteStream> OpenStreamAsync(string command, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                return Task.FromResult<IRemoteStream>(SshNetStream.Open(client, command, HostKey));
+            }
+            catch (Exception error) when (error is not SshConnectException)
+            {
+                throw new SshConnectException(SshFailure.Unreachable, ConnectionLostMessage, HostKey, error);
+            }
         }
 
         private bool _handedOver;

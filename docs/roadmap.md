@@ -420,6 +420,10 @@ Push each log line to the UI via SignalR to watch the build in realtime.
   `docs/superpowers/specs/2026-12-04-docker-templates-design.md`) built 2026-12-04; container ports, the connection
   block, MySQL / Redis / MongoDB templates, last run and "needs apply" (configuration versions), and the Dockyard-style
   pages built 2026-12-05.
+- **Docker API over SSH** (decided 2026-12-05, `docs/superpowers/specs/2026-12-05-docker-container-exec-design.md`): the
+  Docker API is used through `docker system dial-stdio` on the host's SSH session (the daemon's unix socket, never TCP:
+  the reason against Docker.DotNet stays). First for container shells (Docker app Exec tab, built 2026-12-05); later
+  container stats / events / inspect and images for Docker host pages. Compose (plan, apply, uninstall) stays on scripts.
 - Reverse proxy: **Traefik** or **Caddy**, configured via labels.
 - Rollback: keep the previous tag and redeploy using it.
 - **Agentless** (decided 2026-12-04, AGENTS.md "Decisions"): container state is pulled over SSH (`docker compose ps

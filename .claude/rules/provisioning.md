@@ -78,6 +78,10 @@ update it when the profile format or step semantics change.
   `ForwardedPortLocal` on 127.0.0.1, random port). **Loopback only on both ends** (`LocalForward.Validate`: remote
   `127.0.0.1`/`localhost`), used to reach the k3s API (127.0.0.1:6443) without opening it. The forward belongs to the
   shell; dispose it (or the shell) to close it.
+- Byte stream: `IRemoteShell.OpenStreamAsync(command)` → `IRemoteStream` (`SshNetStream`: an exec channel **without a
+  PTY**, stdin / stdout as bytes, stderr discarded; several share the connection; disposing ends the channel only). For
+  fixed relay commands only (`docker system dial-stdio`); no value in the command. The interface's default throws
+  `NotSupportedException` so test doubles need not implement it.
 - The CLI reads keys from the path in `cluster.yaml` / `CredentialRef`; it never copies key material into the DB.
 
 ## Tests

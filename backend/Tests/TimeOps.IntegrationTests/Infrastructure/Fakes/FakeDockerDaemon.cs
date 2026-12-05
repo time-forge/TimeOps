@@ -50,6 +50,10 @@ public sealed partial class FakeDockerDaemon
     [GeneratedRegex("^TIMEOPS_DOCKER_ENV_B64='([A-Za-z0-9+/=]*)'$", RegexOptions.Multiline)]
     private static partial Regex EnvLine();
 
+    /// <summary>The host's projects written by TimeOps and whether each runs (for <see cref="FakeDockerApi"/>).</summary>
+    public IEnumerable<(string Project, bool Running)> Projects(string host) =>
+        Files.GetValueOrDefault(host)?.Keys.Select(p => (p, Running.GetValueOrDefault(host)?.ContainsKey(p) == true)) ?? [];
+
     public static bool IsDockerScript(string script) => script.Contains("command -v docker", StringComparison.Ordinal);
 
     public (int Exit, string Output) Run(string host, string script)

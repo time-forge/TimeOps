@@ -38,6 +38,15 @@ internal static class DockerScripts
     public const int WriteFailedExit = 94;
     public const int ContainerMissingExit = 93;
 
+    /// <summary>
+    /// The one command of the Docker API transport (spec 2026-12-05-docker-container-exec-design): the host's CLI relays
+    /// its stdin / stdout to the daemon's unix socket (nothing listens on TCP). Same daemon access rule as the scripts;
+    /// no docker = 91, no daemon access = 90. No value is ever part of it.
+    /// </summary>
+    public const string DialStdio =
+        "sh -c 'command -v docker >/dev/null 2>&1 || exit 91; if docker info >/dev/null 2>&1; then exec docker system dial-stdio; " +
+        "elif sudo -n docker info >/dev/null 2>&1; then exec sudo -n docker system dial-stdio; else exit 90; fi'";
+
     public const string DockerVersionKey = "docker_version";
     public const string ComposeVersionKey = "compose_version";
     public const string SudoKey = "sudo";

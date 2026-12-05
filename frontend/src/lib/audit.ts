@@ -6,6 +6,7 @@ export const AUDIT_CATEGORIES: { value: string; label: string }[] = [
   { value: "workspace_secret", label: "Secrets" },
   { value: "credential", label: "Credentials" },
   { value: "environment", label: "Environments" },
+  { value: "docker", label: "Docker" },
   { value: "server", label: "Servers" },
   { value: "cluster", label: "Clusters" },
   { value: "application", label: "Applications" },

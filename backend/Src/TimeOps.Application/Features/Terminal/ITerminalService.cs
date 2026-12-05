@@ -22,6 +22,16 @@ public interface ITerminalService
     Task<Result<Guid>> OpenPodAsync(Guid workspaceId, Guid clusterId, string ns, string pod, string? container, TerminalSize size,
         TerminalOwner owner, CancellationToken ct);
 
+    /// <summary>
+    /// Registers a session another service opened (e.g. a Docker container shell): the same limits, events, idle timeout
+    /// and close handling as the sessions opened here. <paramref name="beforeOutput"/> runs once it is registered and
+    /// before any output (the audit entry). A refused session (limit) is disposed.
+    /// </summary>
+    Task<Result<Guid>> AttachAsync(ITerminalSession session, string target, TerminalOwner owner, Func<Task>? beforeOutput, CancellationToken ct);
+
+    /// <summary>False when the connection already holds its maximum of sessions (check before connecting anywhere).</summary>
+    bool HasRoom(string connectionId);
+
     Task<Result> WriteAsync(Guid sessionId, string connectionId, string input, CancellationToken ct);
 
     Task<Result> ResizeAsync(Guid sessionId, string connectionId, TerminalSize size);

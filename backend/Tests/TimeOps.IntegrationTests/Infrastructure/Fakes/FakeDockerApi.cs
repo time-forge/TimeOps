@@ -1,0 +1,222 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Channels;
+using TimeOps.Provisioning.Ssh;
+
+namespace TimeOps.IntegrationTests.Infrastructure.Fakes;
+
+/// <summary>
+/// The Docker API behind <c>docker system dial-stdio</c> for <see cref="FakeSshConnector"/> streams: ping, container
+/// inspect, exec create / start (hijacked into an echo shell) / resize / inspect. Containers come from
+/// <see cref="FakeDockerDaemon"/> (a running project's <c>&lt;project&gt;-web-1</c> / <c>-db-1</c>). Host prefixes:
+/// <see cref="FakeDockerDaemon.NoDockerPrefix"/> (the relay exits 91), <see cref="OldApiPrefix"/> (API 1.40).
+/// The echo shell prints <see cref="Prompt"/>, echoes input, and <c>exit N</c> ends it with code N.
+/// </summary>
+public sealed class FakeDockerApi(FakeDockerDaemon daemon)
+{
+    public const string OldApiPrefix = "oldapi";
+    public const string Prompt = "/ # ";
+    private const int DockerMissingExit = 91;
+
+    private int _execs;
+
+    /// <summary>Execs created: id → (host, container id, marker, is the cleanup).</summary>
+    public ConcurrentDictionary<string, (string Host, string ContainerId, string Marker, bool Cleanup)> Execs { get; } = new();
+
+    /// <summary>Resizes received (exec id, columns, rows).</summary>
+    public ConcurrentQueue<(string ExecId, int Columns, int Rows)> Resizes { get; } = new();
+
+    /// <summary>Markers of the sessions a cleanup ran for.</summary>
+    public ConcurrentQueue<string> CleanedMarkers { get; } = new();
+
+    public ConcurrentDictionary<string, int?> ExitCodes { get; } = new();
+
+    /// <summary>Everything the shells received (to check what reached the container).</summary>
+    public ConcurrentQueue<string> Input { get; } = new();
+
+    public IRemoteStream Open(string host) => new ApiStream(this, host);
+
+    private static string Prefix(string host) => host.Split('.')[0].ToLowerInvariant();
+
+    private static string IdOf(string container) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(container))).ToLowerInvariant();
+
+    private sealed class ApiStream : IRemoteStream
+    {
+        private readonly FakeDockerApi _api;
+        private readonly string _host;
+        private readonly Channel<byte[]> _output = Channel.CreateUnbounded<byte[]>();
+        private readonly List<byte> _input = [];
+        private byte[]? _current;
+        private int _offset;
+        private string? _hijackedExec;
+        private readonly StringBuilder _line = new();
+
+        public ApiStream(FakeDockerApi api, string host)
+        {
+            _api = api;
+            _host = host;
+            if (Prefix(host) == FakeDockerDaemon.NoDockerPrefix)
+            {
+                ExitStatus = DockerMissingExit;
+                _output.Writer.TryComplete();
+            }
+        }
+
+        public int? ExitStatus { get; private set; }
+
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken ct)
+        {
+            lock (_input)
+            {
+                if (_hijackedExec is not null) Shell(Encoding.UTF8.GetString(data.Span));
+                else
+                {
+                    _input.AddRange(data.ToArray());
+                    while (TryRequest()) { }
+                }
+            }
+            return ValueTask.CompletedTask;
+        }
+
+        public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct)
+        {
+            if (_current is null || _offset >= _current.Length)
+            {
+                try
+                {
+                    _current = await _output.Reader.ReadAsync(ct);
+                }
+                catch (ChannelClosedException)
+                {
+                    return 0;
+                }
+                _offset = 0;
+            }
+            var n = Math.Min(buffer.Length, _current.Length - _offset);
+            _current.AsMemory(_offset, n).CopyTo(buffer);
+            _offset += n;
+            return n;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            _output.Writer.TryComplete();
+            ExitStatus ??= 0;
+            return ValueTask.CompletedTask;
+        }
+
+        private void Send(string text) => _output.Writer.TryWrite(Encoding.UTF8.GetBytes(text));
+
+        private void Respond(int status, string? json = null, string? extraHeaders = null)
+        {
+            var body = json ?? "";
+            Send($"HTTP/1.1 {status} X\r\n{extraHeaders}Content-Length: {Encoding.UTF8.GetByteCount(body)}\r\n\r\n{body}");
+        }
+
+        /// <summary>One complete request (head + Content-Length body) from the input, if there is one.</summary>
+        private bool TryRequest()
+        {
+            var text = Encoding.UTF8.GetString(_input.ToArray());
+            var end = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+            if (end < 0) return false;
+            var head = text[..end].Split("\r\n");
+            var length = head.Where(h => h.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
+                .Select(h => int.Parse(h[(h.IndexOf(':') + 1)..].Trim(), CultureInfo.InvariantCulture)).FirstOrDefault();
+            var headBytes = Encoding.UTF8.GetByteCount(text[..(end + 4)]);
+            if (_input.Count < headBytes + length) return false;
+            var body = Encoding.UTF8.GetString(_input.GetRange(headBytes, length).ToArray());
+            _input.RemoveRange(0, headBytes + length);
+            var parts = head[0].Split(' ');
+            Handle(parts[0], parts[1], body);
+            return _hijackedExec is null;
+        }
+
+        private void Handle(string method, string path, string body)
+        {
+            var oldApi = Prefix(_host) == OldApiPrefix;
+            if (path == "/_ping")
+            {
+                Respond(200, "OK", $"Api-Version: {(oldApi ? "1.40" : "1.47")}\r\n");
+                return;
+            }
+            var route = path.StartsWith("/v1.41/", StringComparison.Ordinal) ? path["/v1.41".Length..] : path;
+            var segments = route.Split('?')[0].Split('/', StringSplitOptions.RemoveEmptyEntries);
+            switch (segments)
+            {
+                case ["containers", var name, "json"]:
+                    var running = _api.ContainerRunning(_host, Uri.UnescapeDataString(name));
+                    if (running is null) Respond(404, """{"message":"No such container"}""");
+                    else Respond(200, $$$"""{"Id":"{{{IdOf(Uri.UnescapeDataString(name))}}}","State":{"Running":{{{(running.Value ? "true" : "false")}}}}}""");
+                    return;
+                case ["containers", var id, "exec"]:
+                    var request = JsonDocument.Parse(body).RootElement;
+                    var env = request.GetProperty("Env").EnumerateArray().Select(e => e.GetString()!).ToList();
+                    var cmd = string.Join(' ', request.GetProperty("Cmd").EnumerateArray().Select(e => e.GetString()));
+                    var cleanup = cmd.Contains("kill -HUP", StringComparison.Ordinal);
+                    var marker = env.Select(e => e.Split('=', 2)).FirstOrDefault(e => e[0] is "TIMEOPS_EXEC" or "TIMEOPS_EXEC_TARGET")?[1] ?? "";
+                    var execId = "exec" + Interlocked.Increment(ref _api._execs).ToString(CultureInfo.InvariantCulture);
+                    _api.Execs[execId] = (_host, id, marker, cleanup);
+                    Respond(201, $$"""{"Id":"{{execId}}"}""");
+                    return;
+                case ["exec", var exec, "start"]:
+                    if (JsonDocument.Parse(body).RootElement.GetProperty("Detach").GetBoolean())
+                    {
+                        if (_api.Execs.TryGetValue(exec, out var started) && started.Cleanup) _api.CleanedMarkers.Enqueue(started.Marker);
+                        Respond(200);
+                        return;
+                    }
+                    _hijackedExec = exec;
+                    _api.ExitCodes[exec] = null;
+                    Send("HTTP/1.1 101 UPGRADED\r\nConnection: Upgrade\r\nUpgrade: tcp\r\n\r\n" + Prompt);
+                    return;
+                case ["exec", var resized, "resize"]:
+                    var query = System.Web.HttpUtility.ParseQueryString(path[(path.IndexOf('?') + 1)..]);
+                    _api.Resizes.Enqueue((resized, int.Parse(query["w"]!, CultureInfo.InvariantCulture), int.Parse(query["h"]!, CultureInfo.InvariantCulture)));
+                    Respond(200);
+                    return;
+                case ["exec", var inspected, "json"]:
+                    var code = _api.ExitCodes.GetValueOrDefault(inspected);
+                    Respond(200, code is { } c ? $$"""{"Running":false,"ExitCode":{{c}}}""" : """{"Running":true,"ExitCode":null}""");
+                    return;
+                default:
+                    Respond(404, """{"message":"page not found"}""");
+                    return;
+            }
+        }
+
+        /// <summary>The echo shell: input comes back; a line <c>exit N</c> ends the stream with code N.</summary>
+        private void Shell(string text)
+        {
+            _api.Input.Enqueue(text);
+            Send(text);
+            foreach (var ch in text)
+            {
+                if (ch is not ('\r' or '\n'))
+                {
+                    _line.Append(ch);
+                    continue;
+                }
+                var line = _line.ToString().Trim();
+                _line.Clear();
+                if (line == "exit" || line.StartsWith("exit ", StringComparison.Ordinal))
+                {
+                    _api.ExitCodes[_hijackedExec!] = int.TryParse(line[4..].Trim(), CultureInfo.InvariantCulture, out var code) ? code : 0;
+                    _output.Writer.TryComplete();
+                    return;
+                }
+                Send(Prompt);
+            }
+        }
+    }
+
+    /// <summary>true = runs, false = exists (written, not running), null = no such container.</summary>
+    private bool? ContainerRunning(string host, string container)
+    {
+        foreach (var (project, running) in daemon.Projects(host))
+            if (container.StartsWith(project + "-", StringComparison.Ordinal))
+                return running;
+        return null;
+    }
+}

@@ -79,6 +79,12 @@ public enum DockerFailure
     /// <summary>No container of that name or id on the host.</summary>
     ContainerMissing,
 
+    /// <summary>The container exists but does not run (exec needs a running container).</summary>
+    ContainerNotRunning,
+
+    /// <summary>The daemon's API is older than <see cref="DockerApiConnection.MinApiVersion"/>.</summary>
+    ApiTooOld,
+
     /// <summary>The output could not be read (an unexpected docker version).</summary>
     UnreadableOutput,
 }

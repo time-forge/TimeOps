@@ -336,5 +336,10 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         public const string Down = "docker compose down";
         public const string Ps = "docker compose ps";
         public const string ContainerLogs = "docker logs";
+        public const string DialStdio = "docker system dial-stdio";
+        public const string Ping = "Docker API ping";
+        public const string ContainerInspect = "Docker API container inspect";
+        public const string ExecCreate = "Docker API exec create";
+        public const string ExecStart = "Docker API exec start";
     }
 }

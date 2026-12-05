@@ -53,4 +53,19 @@ internal sealed class SshDockerShell(IRemoteShell shell) : IDockerShell
 {
     public Task<int> RunAsync(string command, string stdin, TimeSpan timeout, Action<string, bool> onLine, CancellationToken ct) =>
         shell.RunStreamingAsync(command, stdin, timeout, onLine, ct);
+
+    public async Task<IDockerStream> OpenStreamAsync(string command, CancellationToken ct) =>
+        new SshDockerStream(await shell.OpenStreamAsync(command, ct));
+}
+
+/// <summary>An SSH byte stream as the engine's <see cref="IDockerStream"/>.</summary>
+internal sealed class SshDockerStream(IRemoteStream stream) : IDockerStream
+{
+    public int? ExitStatus => stream.ExitStatus;
+
+    public ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken ct) => stream.WriteAsync(data, ct);
+
+    public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct) => stream.ReadAsync(buffer, ct);
+
+    public ValueTask DisposeAsync() => stream.DisposeAsync();
 }

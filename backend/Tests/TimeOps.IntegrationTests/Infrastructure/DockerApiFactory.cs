@@ -12,7 +12,13 @@ public sealed class DockerApiFactory : TimeOpsApiFactory
     {
         var profiles = Ssh.ProfileRunner;
         Ssh.ProfileRunner = (host, script) => FakeDockerDaemon.IsDockerScript(script) ? Docker.Run(host, script) : profiles(host, script);
+        DockerApi = new FakeDockerApi(Docker);
+        Ssh.StreamOpener = (host, command) => command.Contains("docker system dial-stdio", StringComparison.Ordinal)
+            ? DockerApi.Open(host)
+            : throw new NotSupportedException(command);
     }
+
+    public FakeDockerApi DockerApi { get; }
 
     public FakeSshConnector Ssh { get; } = new();
 

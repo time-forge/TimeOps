@@ -118,6 +118,8 @@ public static class InfraSetup
         // Built-in Docker templates, parsed here: a broken one stops the start (bad config fails at startup).
         services.AddSingleton(TimeOps.Application.Features.Docker.Templates.DockerTemplateCatalog.BuiltIn);
         services.AddScoped<DockerHostSessions>();
+        // Container shells: Docker API over SSH (dial-stdio); replace this registration to change the transport.
+        services.AddScoped<TimeOps.Application.Features.Terminal.IContainerShellOpener, TimeOps.Infra.Docker.DockerApiContainerShellOpener>();
         // Source engine (SourcesOptions bound by the host): one instance for fetching and for cache cleanup.
         services.AddSingleton(sp => new TimeOps.Sources.GitSources(sp.GetRequiredService<IOptions<TimeOps.Sources.SourcesOptions>>().Value,
             sp.GetRequiredService<TimeProvider>()));

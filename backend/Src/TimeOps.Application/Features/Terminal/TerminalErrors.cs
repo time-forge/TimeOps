@@ -28,6 +28,10 @@ public static class TerminalErrors
     public static AppError ContainerNotRunning(string pod, string container) =>
         AppError.Conflict(Codes.ContainerNotRunning, $"Container '{container}' of pod '{pod}' is not running.");
 
+    /// <summary>A Docker container (exec needs it running).</summary>
+    public static AppError DockerContainerNotRunning(string container) =>
+        AppError.Conflict(Codes.ContainerNotRunning, $"Container '{container}' is not running.");
+
     public static AppError ContainerNotFound(string pod, string? container) =>
         AppError.NotFound(Codes.ContainerNotFound, container is null
             ? $"Pod '{pod}' has no container."

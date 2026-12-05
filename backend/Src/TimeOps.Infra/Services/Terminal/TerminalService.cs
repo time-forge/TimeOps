@@ -104,6 +104,12 @@ public sealed class TerminalService(
                 new Dictionary<string, object?> { [ResourceAudit.ContainerDetail] = selected }), ct));
     }
 
+    public Task<Result<Guid>> AttachAsync(ITerminalSession session, string target, TerminalOwner owner, Func<Task>? beforeOutput,
+        CancellationToken ct) =>
+        StartAsync(session, target, owner, ct, beforeOutput);
+
+    public bool HasRoom(string connectionId) => sessions.ForConnection(connectionId).Count < Options.MaxSessionsPerConnection;
+
     /// <summary>
     /// Registers an open session (or disposes it when a limit is reached), runs <paramref name="beforeOutput"/> (audit)
     /// and starts its output pump.

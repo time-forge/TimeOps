@@ -235,6 +235,7 @@ public sealed class DockerClientTests : IDisposable
     [InlineData("-x", false)]
     [InlineData("x;rm", false)]
     [InlineData("x y", false)]
+    [InlineData("a\n", false)]
     [InlineData("", false)]
     public void ContainerRef_IsADockerName(string reference, bool valid) => Assert.Equal(valid, ContainerRef.IsValid(reference));
 

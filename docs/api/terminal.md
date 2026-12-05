@@ -1,7 +1,8 @@
 # Terminal API (SignalR `/hubs/terminal`)
 
-An interactive shell (PTY, `xterm-256color`) in the browser: SSH on a server (`Open`), or exec in a pod's container
-(`OpenPod`, see "Pod shells"). Design:
+An interactive shell (PTY, `xterm-256color`) in the browser: SSH on a server (`Open`), exec in a pod's container
+(`OpenPod`, see "Pod shells"), or exec in a Docker host's container (`OpenDockerContainer`, see "Docker container
+shells"). Design:
 `docs/superpowers/specs/2026-11-10-server-terminal-design.md`. There is no REST endpoint: everything goes through the
 hub, authenticated by the same session cookie as the Api. Every signed-in user may open a terminal (permissions come
 later).
@@ -38,6 +39,24 @@ Close reasons: `exited` (the shell exited, `exit`/Ctrl+D), `closed` (`Close` was
 `Terminal:IdleTimeoutMinutes`), `signed_out` (`POST /api/v1/auth/logout` closes all the user's sessions),
 `connection_lost` (the SSH connection failed). `disconnected` is never sent: when the browser connection drops, its
 sessions are closed and nobody is listening.
+
+## Docker container shells
+
+- `OpenDockerContainer(workspaceId: Guid, dockerHostId: Guid, container: string, columns: int, rows: int)` →
+  `TerminalOpenResponse`: a shell in a running container of a Docker host (name or id, letters, digits, `_ . -`; any
+  container of the host). Errors (returned): `DOCKER_HOST_NOT_FOUND`, `DOCKER_CONTAINER_NOT_FOUND` (also for a malformed
+  name), `TERMINAL_CONTAINER_NOT_RUNNING`, `DOCKER_HOST_UNREACHABLE` (SSH failed or a changed host key, no docker, no
+  daemon access, a daemon older than Docker 20.10 / API 1.41), `TERMINAL_SESSION_LIMIT`, `TERMINAL_INVALID_SIZE`.
+- Transport: the Docker API through `docker system dial-stdio` on the host's SSH session (pinned host key; the only
+  remote command is that constant, the daemon's unix socket, never TCP). Two relays per session: control (inspect,
+  exec create, resize) and the hijacked exec stream (TTY: raw bytes, stderr merged). The command is fixed: bash, else sh
+  (the pod shell's text). Spec: `docs/superpowers/specs/2026-12-05-docker-container-exec-design.md`.
+- Docker keeps an exec running when its client leaves, so the shell carries `TIMEOPS_EXEC=<random marker>` and every
+  close (any reason) starts a fixed cleanup exec that sends `HUP` to the processes holding it; a failed cleanup is logged
+  (no values) and the session closes anyway.
+- Opening is audited (`docker.exec`, category `docker`, target `DockerContainer/<hostId>/<container>`, details: the
+  container id) once the session is registered and before any output. Input and output are never recorded.
+- Same methods, events, limits, idle timeout and close reasons as the other sessions.
 
 ## Pod shells
 

@@ -15,6 +15,7 @@ import { dockerAppState, formatPorts } from "@/lib/docker-app"
 import { DockerRunModeBadge } from "@/components/docker/docker-badges"
 import { DockerConnectionCard } from "@/components/docker/docker-connection-card"
 import { DockerContainerLogs } from "@/components/docker/docker-container-logs"
+import { DockerContainerShell } from "@/components/docker/docker-container-shell"
 import { DockerRunInspector } from "@/components/docker/docker-run-inspector"
 import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
 import { TemplateInputsForm } from "@/components/docker/template-inputs-form"
@@ -66,13 +67,13 @@ import { formatAgo, formatDuration } from "@/lib/format"
 import { resolvedSecrets } from "@/lib/secret-group"
 import { secretReference } from "@/lib/secret-name"
 
-const TABS = ["containers", "logs", "configuration", "runs"] as const
+const TABS = ["containers", "logs", "exec", "configuration", "runs"] as const
 type Tab = (typeof TABS)[number]
 
 const searchSchema = z.object({
   tab: z.enum(TABS).optional().catch(undefined),
   run: z.string().optional().catch(undefined),
-  /** Logs tab: the container shown (name); default the first. */
+  /** Logs and Exec tabs: the container shown (name); default the first. */
   container: z.string().optional().catch(undefined),
 })
 
@@ -310,6 +311,9 @@ function DockerAppPage() {
           <TabsTrigger value="logs" className="flex-none">
             Logs
           </TabsTrigger>
+          <TabsTrigger value="exec" className="flex-none">
+            Exec
+          </TabsTrigger>
           <TabsTrigger value="configuration" className="flex-none">
             Configuration
           </TabsTrigger>
@@ -372,7 +376,7 @@ function DockerAppPage() {
                   <TableHead className="px-4">State</TableHead>
                   <TableHead className="px-4">Ports</TableHead>
                   <TableHead className="px-4 text-right">Status</TableHead>
-                  <TableHead className="w-16 px-2">
+                  <TableHead className="w-32 px-2">
                     <span className="sr-only">Actions</span>
                   </TableHead>
                 </TableRow>
@@ -420,6 +424,15 @@ function DockerAppPage() {
                           >
                             Logs
                           </Button>
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            className="ml-1.5"
+                            disabled={c.state !== "running"}
+                            onClick={() => setSearch({ tab: "exec", container: c.name })}
+                          >
+                            Exec
+                          </Button>
                         </TableCell>
                       </TableRow>
                     )
@@ -433,6 +446,15 @@ function DockerAppPage() {
 
       {tab === "logs" && (
         <LogsTab
+          dockerHostId={app.dockerHostId}
+          containers={app.containers}
+          selected={search.container}
+          onSelect={(container) => setSearch({ container })}
+        />
+      )}
+
+      {tab === "exec" && (
+        <ExecTab
           dockerHostId={app.dockerHostId}
           containers={app.containers}
           selected={search.container}
@@ -870,6 +892,96 @@ function LogsTab({
           </>
         }
       />
+    </div>
+  )
+}
+
+/**
+ * The Exec tab (Dockyard): a select of the app's containers, then a shell in the chosen one. The shell opens on
+ * Connect (switching to the tab opens nothing and records nothing in the audit log) and closes on Disconnect, when the
+ * container changes, or when the page is left.
+ */
+function ExecTab({
+  dockerHostId,
+  containers,
+  selected,
+  onSelect,
+}: {
+  dockerHostId: string
+  containers: DockerApp["containers"]
+  selected: string | undefined
+  onSelect: (container: string) => void
+}) {
+  const [connected, setConnected] = useState<string | null>(null)
+  if (containers.length === 0)
+    return (
+      <div className="space-y-1 rounded-xl border bg-card p-12 text-center">
+        <p className="text-sm font-medium">No containers</p>
+        <p className="text-xs text-muted-foreground">
+          Apply this app to start its containers, then open a shell in one here.
+        </p>
+      </div>
+    )
+  const active = containers.find((c) => c.name === selected) ?? containers[0]
+  const running = active.state === "running"
+  const items = containers.map((c) => ({ value: c.name, label: `${c.service} (${c.name})` }))
+  const open = connected === active.name
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border bg-card p-3">
+        <Select
+          items={items}
+          value={active.name}
+          onValueChange={(v) => {
+            if (!v) return
+            setConnected(null)
+            onSelect(v)
+          }}
+        >
+          <SelectTrigger size="sm" className="w-64 font-mono text-xs" aria-label="Container">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {containers.map((c) => (
+              <SelectItem key={c.name} value={c.name} className="font-mono text-xs">
+                {c.service} ({c.name}) · {c.state}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <ContainerStateText state={active.state} health={active.health} />
+        <span className="text-xs text-muted-foreground">
+          bash, else sh · opening a shell is recorded in the audit log
+        </span>
+        <div className="ml-auto">
+          {open ? (
+            <Button variant="outline" size="sm" onClick={() => setConnected(null)}>
+              <Icon name="close" data-icon="inline-start" />
+              Disconnect
+            </Button>
+          ) : (
+            <Button size="sm" disabled={!running} onClick={() => setConnected(active.name)}>
+              <Icon name="shell" data-icon="inline-start" />
+              Connect
+            </Button>
+          )}
+        </div>
+      </div>
+      {open ? (
+        <div className="h-[480px]">
+          <DockerContainerShell
+            key={active.name}
+            dockerHostId={dockerHostId}
+            container={active.name}
+          />
+        </div>
+      ) : (
+        <div className="rounded-xl border bg-card p-12 text-center text-xs text-muted-foreground">
+          {running
+            ? "Connect to open a shell in this container."
+            : "The container is not running: start it (apply the app) to open a shell."}
+        </div>
+      )}
     </div>
   )
 }

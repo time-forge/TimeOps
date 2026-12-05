@@ -8,6 +8,7 @@ const HUB = "/hubs/terminal"
 const METHODS = {
   open: "Open",
   openPod: "OpenPod",
+  openDockerContainer: "OpenDockerContainer",
   input: "Input",
   resize: "Resize",
   close: "Close",
@@ -31,15 +32,64 @@ function chunks(text: string, size: number): string[] {
   return parts
 }
 
-/** What the shell runs on: a server over SSH, or a pod's container (exec). `container` null = the pod's default. */
+/**
+ * What the shell runs on: a server over SSH, a pod's container (exec; `container` null = the pod's default), or a
+ * container of a Docker host (name or id).
+ */
 export type TerminalTarget =
   | { kind: "server"; serverId: string }
   | { kind: "pod"; clusterId: string; namespace: string; pod: string; container: string | null }
+  | { kind: "docker-container"; dockerHostId: string; container: string }
 
 function targetKey(target: TerminalTarget): string {
-  return target.kind === "server"
-    ? `server:${target.serverId}`
-    : `pod:${target.clusterId}:${target.namespace}:${target.pod}:${target.container ?? ""}`
+  switch (target.kind) {
+    case "server":
+      return `server:${target.serverId}`
+    case "pod":
+      return `pod:${target.clusterId}:${target.namespace}:${target.pod}:${target.container ?? ""}`
+    case "docker-container":
+      return `docker:${target.dockerHostId}:${target.container}`
+  }
+}
+
+/** Opens the session of `target` on the hub. */
+function openSession(
+  hub: ReturnType<typeof createHubConnection>,
+  workspaceId: string,
+  target: TerminalTarget,
+  cols: number,
+  rows: number
+) {
+  switch (target.kind) {
+    case "server":
+      return hub.invoke<TerminalOpenResponse>(
+        METHODS.open,
+        workspaceId,
+        target.serverId,
+        cols,
+        rows
+      )
+    case "pod":
+      return hub.invoke<TerminalOpenResponse>(
+        METHODS.openPod,
+        workspaceId,
+        target.clusterId,
+        target.namespace,
+        target.pod,
+        target.container,
+        cols,
+        rows
+      )
+    case "docker-container":
+      return hub.invoke<TerminalOpenResponse>(
+        METHODS.openDockerContainer,
+        workspaceId,
+        target.dockerHostId,
+        target.container,
+        cols,
+        rows
+      )
+  }
 }
 
 export type TerminalState =
@@ -110,25 +160,7 @@ export function useTerminal(
     const open = async () => {
       await hub.start()
       fit.fit()
-      const opened =
-        current.kind === "server"
-          ? await hub.invoke<TerminalOpenResponse>(
-              METHODS.open,
-              workspaceId,
-              current.serverId,
-              term.cols,
-              term.rows
-            )
-          : await hub.invoke<TerminalOpenResponse>(
-              METHODS.openPod,
-              workspaceId,
-              current.clusterId,
-              current.namespace,
-              current.pod,
-              current.container,
-              term.cols,
-              term.rows
-            )
+      const opened = await openSession(hub, workspaceId, current, term.cols, term.rows)
       if (disposed) {
         if (opened.sessionId)
           await hub.invoke(METHODS.close, opened.sessionId).catch(() => undefined)
