@@ -23,6 +23,7 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         "A compose project named '{0}' already runs on the host from another file ({1}). TimeOps does not take over projects it did not start: rename the application or remove that project.";
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
+    private const string DefaultProtocol = "tcp";
 
     /// <summary>Docker and compose versions, and whether the daemon is reached through sudo.</summary>
     public async Task<DockerVersions> CheckAsync(CancellationToken ct)
@@ -200,9 +201,24 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
                 .Where(l => l.StartsWith('{'))
                 .Select(l => JsonSerializer.Deserialize<PsEntry>(l, Json)!)
                 .ToList();
-        return items.Select(e => new ContainerInfo(e.Service ?? "", e.Name ?? "", e.Image ?? "", e.State ?? "", e.Health ?? "", e.Status ?? ""))
+        return items.Select(e => new ContainerInfo(e.Service ?? "", e.Name ?? "", e.Image ?? "", e.State ?? "", e.Health ?? "", e.Status ?? "")
+            {
+                Ports = ParsePorts(e.Publishers),
+            })
             .OrderBy(c => c.Service, StringComparer.Ordinal).ThenBy(c => c.Name, StringComparer.Ordinal).ToList();
     }
+
+    /// <summary>
+    /// Compose lists a port once per host address (<c>0.0.0.0</c> and <c>::</c>); duplicates are kept, the caller picks.
+    /// A port without a target (never printed by compose) is skipped.
+    /// </summary>
+    private static IReadOnlyList<PortInfo> ParsePorts(List<PsPublisher>? publishers) =>
+        publishers is null
+            ? []
+            : publishers.Where(p => p.TargetPort > 0)
+                .Select(p => new PortInfo(p.PublishedPort > 0 ? p.Url ?? "" : "", p.PublishedPort > 0 ? p.PublishedPort : null, p.TargetPort,
+                    string.IsNullOrEmpty(p.Protocol) ? DefaultProtocol : p.Protocol))
+                .ToList();
 
     internal static IReadOnlyList<ComposeProjectInfo> ParseProjects(string output)
     {
@@ -222,7 +238,10 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         }
     }
 
-    private sealed record PsEntry(string? Service, string? Name, string? Image, string? State, string? Health, string? Status);
+    private sealed record PsEntry(string? Service, string? Name, string? Image, string? State, string? Health, string? Status,
+        List<PsPublisher>? Publishers);
+
+    private sealed record PsPublisher(string? Url, int TargetPort, int PublishedPort, string? Protocol);
 
     private sealed record LsEntry(string? Name, string? Status, string? ConfigFiles);
 

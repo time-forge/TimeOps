@@ -70,11 +70,34 @@ public sealed record DockerTemplateInputResponse(string Name, string Label, Dock
     bool Required, string? Pattern, int? Min, int? Max, IReadOnlyList<string> Options, int? Generate);
 
 /// <summary>A built-in template: the form (<paramref name="Inputs"/>, in order) of a Docker application.</summary>
-public sealed record DockerTemplateResponse(string Name, string Title, string Description, int Version,
+/// <param name="Category">Picker group (e.g. <c>database</c>); null = none.</param>
+/// <param name="Icon">Icon slug for the picker (e.g. <c>postgresql</c>); null = a generic icon.</param>
+public sealed record DockerTemplateResponse(string Name, string Title, string Description, int Version, string? Category, string? Icon,
     IReadOnlyList<DockerTemplateInputResponse> Inputs);
 
+/// <summary>A container port (compose <c>Publishers</c>).</summary>
+/// <param name="HostIp">The host address it is published on (<c>0.0.0.0</c>, <c>::</c>, <c>127.0.0.1</c>); empty when not published.</param>
+/// <param name="HostPort">Null when the port is only exposed to the project network.</param>
+/// <param name="Protocol"><c>tcp</c> or <c>udp</c>.</param>
+public sealed record DockerPortResponse(string HostIp, int? HostPort, int ContainerPort, string Protocol);
+
 /// <param name="Health">Empty when the service has no health check.</param>
-public sealed record DockerContainerResponse(string Service, string Name, string Image, string State, string Health, string Status);
+/// <param name="Ports">Published and exposed ports; a port published on several host addresses is listed once per address.</param>
+public sealed record DockerContainerResponse(string Service, string Name, string Image, string State, string Health, string Status,
+    IReadOnlyList<DockerPortResponse> Ports);
+
+/// <summary>
+/// How to reach a template application's main service; never holds a password. Inside the project network:
+/// <paramref name="InternalHost"/>:<paramref name="InternalPort"/>. From outside: <paramref name="ExternalHost"/>:<paramref name="ExternalPort"/>,
+/// both null until the last container state shows the port published.
+/// </summary>
+/// <param name="ExternalHost">The Docker host's server address; null when the port is not published (or the server is gone).</param>
+/// <param name="ExternalPort">The published host port of <paramref name="Service"/>'s <paramref name="InternalPort"/>.</param>
+/// <param name="PasswordInput">The secret input whose value is stored on the application (reveal with <c>POST …/template-values/{input}/reveal</c>).</param>
+/// <param name="PasswordSecret">The workspace secret holding the password, when the input references one.</param>
+/// <param name="UrlTemplate">Pattern with <c>{user}</c>, <c>{password}</c>, <c>{host}</c>, <c>{port}</c>, <c>{database}</c>.</param>
+public sealed record DockerConnectionResponse(string Scheme, string Service, string InternalHost, int InternalPort, string? ExternalHost,
+    int? ExternalPort, string? Database, string? User, string? PasswordInput, string? PasswordSecret, string UrlTemplate);
 
 public sealed record DockerAppSummaryResponse(
     Guid Id,
@@ -87,7 +110,8 @@ public sealed record DockerAppSummaryResponse(
     Guid? LastRunId,
     int ContainerCount,
     int RunningCount,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    string? Template);
 
 /// <summary>A template secret input's stored value (reveal / copy).</summary>
 public sealed record DockerTemplateValueResponse(string Input, string Value);
@@ -99,6 +123,7 @@ public sealed record DockerTemplateValueResponse(string Input, string Value);
 /// <param name="Inputs">Template applications: input → value (non-secret inputs).</param>
 /// <param name="TemplateSecrets">Template applications: the secret inputs given as a reference → workspace secret name (the others are stored on the application; never a value).</param>
 /// <param name="Containers">The containers seen last (after a run, or a refresh) at <paramref name="ContainersAt"/>.</param>
+/// <param name="Connection">Template applications whose template describes one; null otherwise.</param>
 public sealed record DockerAppResponse(
     Guid Id,
     string Name,
@@ -121,7 +146,8 @@ public sealed record DockerAppResponse(
     string? Template,
     int? TemplateVersion,
     IReadOnlyDictionary<string, string> Inputs,
-    IReadOnlyDictionary<string, string> TemplateSecrets);
+    IReadOnlyDictionary<string, string> TemplateSecrets,
+    DockerConnectionResponse? Connection);
 
 /// <summary>Docker applications list. <see cref="Search"/> matches the name.</summary>
 public sealed record DockerAppListRequest(int? Page, int? PageSize, Guid? DockerHostId, string? Search, string? SortBy = null, bool? SortDesc = null);

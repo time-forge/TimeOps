@@ -1,12 +1,13 @@
 import { useState } from "react"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
-import { ArrowLeft } from "lucide-react"
+import { Code2, Layers, type LucideIcon } from "lucide-react"
+
+import { Icon } from "@/components/shared/icons"
 import { z } from "zod"
 
 import { DockerAppForm } from "@/components/docker/docker-app-form"
 import { DockerTemplateForm } from "@/components/docker/docker-template-form"
 import { Button } from "@/components/ui/button"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   useCreateDockerApp,
   useGetDockerHostList,
@@ -20,6 +21,21 @@ const searchSchema = z.object({
 })
 
 type Source = "compose" | "template"
+
+const SOURCES: { value: Source; title: string; description: string; icon: LucideIcon }[] = [
+  {
+    value: "template",
+    title: "From a template",
+    description: "A ready-made app with a form and checked inputs",
+    icon: Layers,
+  },
+  {
+    value: "compose",
+    title: "Compose file",
+    description: "Your own docker-compose.yml, with secret references",
+    icon: Code2,
+  },
+]
 
 export const Route = createFileRoute("/_app/docker-apps/new")({
   validateSearch: searchSchema,
@@ -35,7 +51,7 @@ function NewDockerAppPage() {
   // A failed plan start toasts (the app exists by then; its page offers Plan again).
   const start = useStartDockerAppRun(workspaceId)
   const { data: templates } = useGetDockerTemplateList(workspaceId)
-  const [source, setSource] = useState<Source>("compose")
+  const [source, setSource] = useState<Source>("template")
   const initialHost = dockerHostId ?? (hosts?.length === 1 ? hosts[0].id : undefined)
 
   /** After creating: plan right away (its run page) or open the app. */
@@ -53,13 +69,13 @@ function NewDockerAppPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-6">
+    <div className="mx-auto max-w-3xl space-y-6 p-6">
       <div className="space-y-1.5 border-b pb-4">
         <Link
           to="/docker-apps"
           className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="size-3.5" />
+          <Icon name="back" className="size-3.5" />
           Docker apps
         </Link>
         <h1 className="text-page-title">New Docker app</h1>
@@ -77,16 +93,42 @@ function NewDockerAppPage() {
         </div>
       )}
       {hosts && hosts.length > 0 && (
-        <Tabs value={source} onValueChange={(next) => setSource(next as Source)}>
-          <TabsList>
-            <TabsTrigger value="compose" className="text-xs">
-              Compose
-            </TabsTrigger>
-            <TabsTrigger value="template" className="text-xs">
-              Template
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="space-y-2">
+          <p className="text-xs font-semibold">Configuration source</p>
+          <div
+            className="grid gap-3 sm:grid-cols-2"
+            role="radiogroup"
+            aria-label="Configuration source"
+          >
+            {SOURCES.map((s) => {
+              const selected = s.value === source
+              const SourceIcon = s.icon
+              return (
+                <Button
+                  key={s.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  variant="outline"
+                  className="h-auto! items-start justify-start gap-3 p-3.5 text-left whitespace-normal aria-checked:border-primary aria-checked:bg-primary-soft"
+                  onClick={() => setSource(s.value)}
+                >
+                  <SourceIcon
+                    className={
+                      selected ? "mt-0.5 text-primary-text" : "mt-0.5 text-muted-foreground"
+                    }
+                  />
+                  <span>
+                    <span className="block text-sm font-medium">{s.title}</span>
+                    <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                      {s.description}
+                    </span>
+                  </span>
+                </Button>
+              )
+            })}
+          </div>
+        </div>
       )}
       {hosts && hosts.length > 0 && source === "compose" && (
         <DockerAppForm

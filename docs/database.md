@@ -733,7 +733,7 @@ A Docker Compose project on a Docker host (C# `DockerApp`).
 | `deployed` | bool | no | True after a successful apply, false after a successful uninstall; delete needs false or `?forget=true` |
 | `last_run_id` | uuid | yes | Plain column (no FK) |
 | `last_applied_at` | datetime | yes | |
-| `containers_json` | string(32000) | no | Containers seen last (after a run or a refresh): service, name, image, state, health, status; default `[]` |
+| `containers_json` | string(32000) | no | Containers seen last (after a run or a refresh): service, name, image, state, health, status, ports (`hostIp`, `hostPort`, `containerPort`, `protocol`; missing in rows written before 2026-12-05 = none); default `[]` |
 | `containers_at` | datetime | yes | When they were read |
 | `secret_refs_json` | string(4000) | no | JSON list of the workspace secret names the compose file references (`${{ secrets.NAME }}`; names, not values); default `[]` |
 | `template` | string(63) | yes | Built-in Docker template the application was created from (`docs/superpowers/specs/2026-12-04-docker-templates-design.md`); null = a pasted compose file. Template applications are edited through their inputs; `compose_ciphertext` holds the compose file rendered at the last save |

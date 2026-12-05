@@ -13,6 +13,10 @@ namespace TimeOps.Application.Features.Docker;
 public static class DockerMappings
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private const string TcpProtocol = "tcp";
+
+    /// <summary>Host addresses compose prints for a port published on every interface (empty: older versions).</summary>
+    private static readonly string[] AnyAddresses = ["0.0.0.0", "::", ""];
 
     public static ContractMode ToContract(this DomainMode mode) => mode switch
     {
@@ -36,14 +40,46 @@ public static class DockerMappings
     {
         var containers = ReadContainers(app.ContainersJson);
         return new DockerAppSummaryResponse(app.Id, app.Name, app.DockerHostId, hostName, app.Deployed, app.Revision, app.LastAppliedAt,
-            app.LastRunId, containers.Count, containers.Count(c => c.State == ContainerStates.Running), app.CreatedAt);
+            app.LastRunId, containers.Count, containers.Count(c => c.State == ContainerStates.Running), app.CreatedAt, app.Template);
     }
 
     /// <param name="compose">The decrypted compose file; null when it does not decrypt.</param>
-    public static DockerAppResponse ToResponse(this DockerApp app, string? hostName, string? compose) =>
-        new(app.Id, app.Name, app.DockerHostId, hostName, compose, compose is null, app.TimeoutSeconds, app.Deployed, app.Revision,
-            app.LastAppliedAt, app.LastRunId, ReadContainers(app.ContainersJson), app.ContainersAt, app.CreatedAt, app.CreatedBy, app.UpdatedAt,
-            app.SecretGroupIds(), app.SecretRefs(), app.Template, app.TemplateVersion, ReadMap(app.InputsJson), ReadMap(app.TemplateSecretsJson));
+    /// <param name="template">The application's template (from the catalog); null for a pasted compose file.</param>
+    /// <param name="serverHost">The address of the Docker host's server; null when it is gone.</param>
+    public static DockerAppResponse ToResponse(this DockerApp app, string? hostName, string? compose, Templates.DockerTemplate? template,
+        string? serverHost)
+    {
+        var containers = ReadContainers(app.ContainersJson);
+        var inputs = ReadMap(app.InputsJson);
+        var templateSecrets = ReadMap(app.TemplateSecretsJson);
+        var connection = template?.Connection is { } c ? Connection(c, containers, inputs, templateSecrets, serverHost) : null;
+        return new DockerAppResponse(app.Id, app.Name, app.DockerHostId, hostName, compose, compose is null, app.TimeoutSeconds, app.Deployed,
+            app.Revision, app.LastAppliedAt, app.LastRunId, containers, app.ContainersAt, app.CreatedAt, app.CreatedBy, app.UpdatedAt,
+            app.SecretGroupIds(), app.SecretRefs(), app.Template, app.TemplateVersion, inputs, templateSecrets, connection);
+    }
+
+    /// <summary>
+    /// The connection block of a template application. Inside the project network the service name resolves (compose DNS).
+    /// From outside: the published host port of the service's port in the last container state; a port published on every
+    /// address (<c>0.0.0.0</c>, <c>::</c>) is reached at the server's address, one bound to a single address at that address.
+    /// The password is named (stored input or workspace secret), never included.
+    /// </summary>
+    public static DockerConnectionResponse Connection(Templates.TemplateConnection connection, IReadOnlyList<DockerContainerResponse> containers,
+        IReadOnlyDictionary<string, string> inputs, IReadOnlyDictionary<string, string> templateSecrets, string? serverHost)
+    {
+        var published = containers.Where(c => c.Service == connection.Service)
+            .SelectMany(c => c.Ports)
+            .Where(p => p.ContainerPort == connection.Port && p.HostPort is not null && p.Protocol == TcpProtocol)
+            .OrderBy(p => AnyAddresses.Contains(p.HostIp) ? 0 : 1)
+            .FirstOrDefault();
+        var externalHost = published is null ? null : AnyAddresses.Contains(published.HostIp) ? serverHost : published.HostIp;
+        string? Input(string? name) => name is not null && inputs.TryGetValue(name, out var value) && value.Length > 0 ? value : null;
+        var password = connection.Password;
+        var secret = password is not null ? templateSecrets.GetValueOrDefault(password) : null;
+        return new DockerConnectionResponse(connection.Scheme, connection.Service, connection.Service, connection.Port, externalHost,
+            externalHost is null ? null : published!.HostPort, Input(connection.Database), Input(connection.User),
+            password is not null && secret is null ? password : null, secret, connection.Url);
+    }
 
     public static IReadOnlyDictionary<string, string> ReadMap(string json) =>
         JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new Dictionary<string, string>();
@@ -52,7 +88,7 @@ public static class DockerMappings
         JsonSerializer.Serialize(map.OrderBy(p => p.Key, StringComparer.Ordinal).ToDictionary(p => p.Key, p => p.Value));
 
     public static DockerTemplateResponse ToResponse(this Templates.DockerTemplate template) =>
-        new(template.Name, template.Title, template.Description, template.Version,
+        new(template.Name, template.Title, template.Description, template.Version, template.Category, template.Icon,
             [.. template.Inputs.Select(i => new DockerTemplateInputResponse(i.Name, i.Label, Enum.Parse<DockerTemplateInputType>(i.Type.ToString()),
                 i.Description, i.Default, i.Required, i.Pattern, i.Min, i.Max, i.Options, i.Generate))]);
 
@@ -60,8 +96,11 @@ public static class DockerMappings
         new(run.Id, run.AppId, run.DockerHostId, run.AppName, run.Mode.ToContract(), run.Status.ToContract(), run.Revision, run.TriggeredBy,
             run.QueuedAt, run.StartedAt, run.FinishedAt, run.ErrorMessage, run.LastSeq, run.LogTruncated);
 
+    /// <summary>Containers recorded before ports were stored have none.</summary>
     public static IReadOnlyList<DockerContainerResponse> ReadContainers(string? json) =>
-        json is null ? [] : JsonSerializer.Deserialize<List<DockerContainerResponse>>(json, Json) ?? [];
+        json is null
+            ? []
+            : (JsonSerializer.Deserialize<List<DockerContainerResponse>>(json, Json) ?? []).Select(c => c with { Ports = c.Ports ?? [] }).ToList();
 
     /// <summary>
     /// JSON of the containers for a <see cref="DockerApp.ContainersJsonMaxLength"/> column: keeps the first ones that fit
@@ -69,7 +108,8 @@ public static class DockerMappings
     /// </summary>
     public static string WriteContainers(IReadOnlyList<ContainerInfo> containers)
     {
-        var kept = containers.Select(c => new DockerContainerResponse(c.Service, c.Name, c.Image, c.State, c.Health, c.Status)).ToList();
+        var kept = containers.Select(c => new DockerContainerResponse(c.Service, c.Name, c.Image, c.State, c.Health, c.Status,
+            [.. c.Ports.Select(p => new DockerPortResponse(p.HostIp, p.HostPort, p.ContainerPort, p.Protocol))])).ToList();
         var json = JsonSerializer.Serialize(kept, Json);
         while (json.Length > DockerApp.ContainersJsonMaxLength && kept.Count > 0)
         {

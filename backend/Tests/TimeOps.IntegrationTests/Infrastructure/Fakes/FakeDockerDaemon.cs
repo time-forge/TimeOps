@@ -91,13 +91,29 @@ public sealed partial class FakeDockerDaemon
                 envs.TryRemove(project!, out _);
                 return (0, "Container " + project + "-web-1  Removed");
             case "ps":
-                return running.ContainsKey(project!)
-                    ? (0, $$"""{"Service":"web","Name":"{{project}}-web-1","Image":"nginx:1.27","State":"running","Health":"","Status":"Up 1 second"}""")
-                    : (0, "");
+                return running.ContainsKey(project!) ? (0, Ps(project!, files.GetValueOrDefault(project!) ?? "")) : (0, "");
             default:
                 return (2, "unknown docker script");
         }
     }
+
+    /// <summary>
+    /// <c>compose ps</c> of a running project: a PostgreSQL template's <c>db</c> (5432, published when the file maps it) or
+    /// a <c>web</c> container published on 8080 (IPv4 and IPv6, as compose lists it).
+    /// </summary>
+    private static string Ps(string project, string compose)
+    {
+        if (!compose.Contains("postgres:", StringComparison.Ordinal))
+            return $$"""{"Service":"web","Name":"{{project}}-web-1","Image":"nginx:1.27","State":"running","Health":"","Status":"Up 1 second","Publishers":[{"URL":"0.0.0.0","TargetPort":80,"PublishedPort":8080,"Protocol":"tcp"},{"URL":"::","TargetPort":80,"PublishedPort":8080,"Protocol":"tcp"}]}""";
+        var published = PostgresPort().Match(compose);
+        var publisher = published.Success
+            ? $$"""{"URL":"0.0.0.0","TargetPort":5432,"PublishedPort":{{published.Groups[1].Value}},"Protocol":"tcp"}"""
+            : """{"URL":"","TargetPort":5432,"PublishedPort":0,"Protocol":"tcp"}""";
+        return $$"""{"Service":"db","Name":"{{project}}-db-1","Image":"postgres:18-alpine","State":"running","Health":"healthy","Status":"Up 1 second","Publishers":[{{publisher}}]}""";
+    }
+
+    [GeneratedRegex("\"(\\d+):5432\"")]
+    private static partial Regex PostgresPort();
 
     /// <summary>The values of an env file as a container sees them (the file's double-quoted escapes undone).</summary>
     private static string EnvValues(string envFile) => string.Join(' ', envFile.Split('\n', StringSplitOptions.RemoveEmptyEntries)

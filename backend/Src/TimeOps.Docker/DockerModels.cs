@@ -6,8 +6,20 @@ public sealed record DockerVersions(string DockerVersion, string ComposeVersion,
 /// <summary>What <c>compose config</c> accepted: the service names and the images (never the resolved config).</summary>
 public sealed record ComposePlan(IReadOnlyList<string> Services, IReadOnlyList<string> Images);
 
-/// <summary>One container of a project (<c>compose ps --all</c>). <see cref="Health"/> is empty without a health check.</summary>
-public sealed record ContainerInfo(string Service, string Name, string Image, string State, string Health, string Status);
+/// <summary>
+/// One container of a project (<c>compose ps --all</c>). <see cref="Health"/> is empty without a health check.
+/// <see cref="Ports"/>: compose's <c>Publishers</c>, published and exposed ones.
+/// </summary>
+public sealed record ContainerInfo(string Service, string Name, string Image, string State, string Health, string Status)
+{
+    public IReadOnlyList<PortInfo> Ports { get; init; } = [];
+}
+
+/// <summary>
+/// A container port. <see cref="HostPort"/> is null when the port is only exposed (compose prints 0);
+/// <see cref="HostIp"/> is empty then.
+/// </summary>
+public sealed record PortInfo(string HostIp, int? HostPort, int ContainerPort, string Protocol);
 
 public enum PlannedKind
 {

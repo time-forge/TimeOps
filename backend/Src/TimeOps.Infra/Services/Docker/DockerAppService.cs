@@ -19,6 +19,7 @@ namespace TimeOps.Infra.Services.Docker;
 public sealed class DockerAppService(
     IDockerAppRepository apps,
     IDockerHostRepository hosts,
+    IServerRepository servers,
     IWorkspaceRepository workspaces,
     DockerHostSessions sessions,
     ISecretProtector secrets,
@@ -89,7 +90,7 @@ public sealed class DockerAppService(
         rendered?.Apply(app);
         await apps.AddAsync(app, ct);
         await apps.SaveChangesAsync(ct);
-        return app.ToResponse(host.Name, compose);
+        return await ResponseAsync(app, host, compose, ct);
     }
 
     public async Task<Result<DockerAppResponse>> UpdateAsync(Guid workspaceId, Guid appId, UpdateDockerAppRequest request, string actor,
@@ -191,7 +192,7 @@ public sealed class DockerAppService(
             return DockerHostErrors.Unreachable(host.Name, error.Message);
         }
         await apps.SaveChangesAsync(ct);
-        return app.ToResponse(host.Name, secrets.RevealCompose(workspaceId, app.ComposeCiphertext));
+        return await ResponseAsync(app, host, secrets.RevealCompose(workspaceId, app.ComposeCiphertext), ct);
     }
 
     public async Task<Result<DockerTemplateValueResponse>> RevealTemplateValueAsync(Guid workspaceId, Guid appId, string input, CancellationToken ct)
@@ -245,5 +246,15 @@ public sealed class DockerAppService(
     }
 
     private async Task<DockerAppResponse> ResponseAsync(DockerApp app, CancellationToken ct) =>
-        app.ToResponse((await hosts.FindAsync(app.WorkspaceId, app.DockerHostId, ct))?.Name, secrets.RevealCompose(app.WorkspaceId, app.ComposeCiphertext));
+        await ResponseAsync(app, await hosts.FindAsync(app.WorkspaceId, app.DockerHostId, ct), secrets.RevealCompose(app.WorkspaceId, app.ComposeCiphertext),
+            ct);
+
+    /// <param name="compose">The decrypted compose file; null when it does not decrypt.</param>
+    private async Task<DockerAppResponse> ResponseAsync(DockerApp app, DockerHost? host, string? compose, CancellationToken ct)
+    {
+        var template = app.Template is { } name ? templates.Find(name) : null;
+        // The server's address is only needed for a connection block.
+        var server = template?.Connection is not null && host is not null ? await servers.FindAsync(app.WorkspaceId, host.ServerId, ct) : null;
+        return app.ToResponse(host?.Name, compose, template, server?.Host);
+    }
 }

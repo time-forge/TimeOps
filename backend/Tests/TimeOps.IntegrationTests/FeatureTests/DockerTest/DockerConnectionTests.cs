@@ -1,0 +1,136 @@
+using TimeOps.Application.Features.Docker;
+using TimeOps.Application.Features.Docker.Templates;
+using TimeOps.Contracts.Docker;
+using Xunit;
+
+namespace TimeOps.IntegrationTests.FeatureTests.DockerTest;
+
+/// <summary>A template's <c>connection:</c> section (strict parsing) and the connection block built from the last container state.</summary>
+public sealed class DockerConnectionTests
+{
+    private const string File = "test.yaml";
+    private static readonly TemplateConnection Postgres = DockerTemplateCatalog.BuiltIn.Find("postgres")!.Connection!;
+    private static readonly Dictionary<string, string> Inputs = new() { ["user"] = "postgres", ["database"] = "app", ["version"] = "18-alpine" };
+    private static readonly Dictionary<string, string> NoSecrets = [];
+
+    private static string Template(string connection) => $$$"""
+        apiVersion: timeops/v1
+        kind: DockerTemplate
+        metadata:
+          name: t
+          title: T
+          description: d
+          version: 1
+        spec:
+          inputs:
+            user:
+              label: User
+              type: text
+            password:
+              label: Password
+              type: secret
+              generate: 16
+          compose: |
+            services:
+              db:
+                image: "x:1"
+                environment:
+                  U: "{{ inputs.user }}"
+                  P: "{{ inputs.password }}"
+          connection:
+        {{{connection}}}
+        """;
+
+    private static DockerContainerResponse Container(string service, params DockerPortResponse[] ports) =>
+        new(service, $"p-{service}-1", "postgres:18-alpine", "running", "", "Up", ports);
+
+    [Fact]
+    public void BuiltInPostgres_DescribesItsConnection()
+    {
+        var postgres = DockerTemplateCatalog.BuiltIn.Find("postgres")!;
+
+        Assert.Equal(("database", "postgresql"), (postgres.Category, postgres.Icon));
+        Assert.Equal(new TemplateConnection("postgres", "db", 5432, "user", "database", "password", "postgres://{user}:{password}@{host}:{port}/{database}"),
+            postgres.Connection);
+    }
+
+    [Fact]
+    public void Parse_WithoutConnection_HasNone()
+    {
+        var yaml = Template("").Replace("  connection:\n", "", StringComparison.Ordinal);
+
+        Assert.Null(DockerTemplateParser.Parse(yaml, File).Connection);
+    }
+
+    [Theory]
+    [InlineData("    scheme: pg\n    service: db\n    port: 5432\n    url: \"pg://{host}\"\n    extra: 1", "extra is not a known key")]
+    [InlineData("    scheme: PG\n    service: db\n    port: 5432\n    url: \"pg://{host}\"", "scheme must be a URL scheme")]
+    [InlineData("    scheme: pg\n    service: web\n    port: 5432\n    url: \"pg://{host}\"", "service must be a service of the compose file")]
+    [InlineData("    scheme: pg\n    service: db\n    port: 70000\n    url: \"pg://{host}\"", "port is required")]
+    [InlineData("    scheme: pg\n    service: db\n    url: \"pg://{host}\"", "port is required")]
+    [InlineData("    scheme: pg\n    service: db\n    port: 5432\n    user: password\n    url: \"pg://{host}\"", "user must name an input that is not a secret")]
+    [InlineData("    scheme: pg\n    service: db\n    port: 5432\n    password: user\n    url: \"pg://{host}\"", "password must name a secret input")]
+    [InlineData("    scheme: pg\n    service: db\n    port: 5432\n    database: missing\n    url: \"pg://{host}\"", "database must name an input")]
+    [InlineData("    scheme: pg\n    service: db\n    port: 5432\n    url: \"pg://{host}/{db}\"", "unknown placeholder {db}")]
+    [InlineData("    scheme: pg\n    service: db\n    port: 5432", "url is required")]
+    public void Parse_BadConnection_Throws(string connection, string message)
+    {
+        var error = Assert.Throws<DockerTemplateException>(() => DockerTemplateParser.Parse(Template(connection), File));
+
+        Assert.Contains(message, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Connection_PublishedOnEveryAddress_IsReachedAtTheServer()
+    {
+        var containers = new[] { Container("db", new DockerPortResponse("127.0.0.1", 6000, 5432, "tcp"), new DockerPortResponse("::", 5433, 5432, "tcp")) };
+
+        var connection = DockerMappings.Connection(Postgres, containers, Inputs, NoSecrets, "10.0.0.5");
+
+        Assert.Equal(new DockerConnectionResponse("postgres", "db", "db", 5432, "10.0.0.5", 5433, "app", "postgres", "password", null, Postgres.Url),
+            connection);
+    }
+
+    [Fact]
+    public void Connection_PublishedOnOneAddress_IsReachedAtThatAddress()
+    {
+        var containers = new[] { Container("db", new DockerPortResponse("127.0.0.1", 6000, 5432, "tcp")) };
+
+        var connection = DockerMappings.Connection(Postgres, containers, Inputs, NoSecrets, "10.0.0.5");
+
+        Assert.Equal(("127.0.0.1", (int?)6000), (connection.ExternalHost, connection.ExternalPort));
+    }
+
+    [Fact]
+    public void Connection_NotPublished_OtherServiceOrUdp_HasNoExternalAddress()
+    {
+        var containers = new[]
+        {
+            Container("db", new DockerPortResponse("", null, 5432, "tcp"), new DockerPortResponse("0.0.0.0", 5432, 5432, "udp")),
+            Container("web", new DockerPortResponse("0.0.0.0", 5432, 5432, "tcp")),
+        };
+
+        var connection = DockerMappings.Connection(Postgres, containers, Inputs, NoSecrets, "10.0.0.5");
+
+        Assert.Equal(((string?)null, (int?)null), (connection.ExternalHost, connection.ExternalPort));
+        Assert.Equal(("db", 5432), (connection.InternalHost, connection.InternalPort));
+    }
+
+    [Fact]
+    public void Connection_ServerGone_HasNoExternalPortEither()
+    {
+        var containers = new[] { Container("db", new DockerPortResponse("0.0.0.0", 5433, 5432, "tcp")) };
+
+        var connection = DockerMappings.Connection(Postgres, containers, Inputs, NoSecrets, serverHost: null);
+
+        Assert.Equal(((string?)null, (int?)null), (connection.ExternalHost, connection.ExternalPort));
+    }
+
+    [Fact]
+    public void Connection_PasswordFromAWorkspaceSecret_NamesTheSecret_NotTheInput()
+    {
+        var connection = DockerMappings.Connection(Postgres, [], Inputs, new Dictionary<string, string> { ["password"] = "DB_PASS" }, "10.0.0.5");
+
+        Assert.Equal(((string?)null, "DB_PASS"), (connection.PasswordInput, connection.PasswordSecret));
+    }
+}

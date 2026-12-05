@@ -7,6 +7,7 @@ using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.Docker.Templates;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Docker;
 using TimeOps.Contracts.Runs;
 using TimeOps.Contracts.Secrets;
@@ -58,6 +59,7 @@ public sealed class DockerTemplateTests(DockerApiFactory api) : IClassFixture<Do
         var postgres = Assert.Single(list, t => t.Name == Postgres);
         Assert.Equal(["version", "user", "database", "password", "port"], postgres.Inputs.Select(i => i.Name));
         Assert.Equal(DockerTemplateInputType.Secret, postgres.Inputs.Single(i => i.Name == "password").Type);
+        Assert.Equal(("database", "postgresql"), (postgres.Category, postgres.Icon));
     }
 
     private static string RevealUrl(TestWorkspace ws, Guid id, string input) => $"{AppUrl(ws, id)}/template-values/{input}/reveal";
@@ -109,6 +111,57 @@ public sealed class DockerTemplateTests(DockerApiFactory api) : IClassFixture<Do
         var logs = await ApiAssert.Success<List<RunLogLine>>(await ws.Client.GetAsync(ws.Url($"{DockerAppRunEndpoints.Group}/{runId}/logs"), Ct));
         Assert.Contains(logs, l => l.Text.StartsWith("env:", StringComparison.Ordinal) && l.Text.Contains("****", StringComparison.Ordinal));
         Assert.DoesNotContain(logs, l => l.Text.Contains(password, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Connection_BeforeApply_HasNoExternalAddress_AfterApply_UsesThePublishedPortAndTheServer()
+    {
+        var (ws, host, hostName) = await HostAsync();
+        var app = await ApiAssert.Success<DockerAppResponse>(await PostAsync(ws, host.Id, new() { ["port"] = "5433", ["database"] = "shop" }));
+
+        Assert.Equal(new DockerConnectionResponse("postgres", "db", "db", 5432, null, null, "shop", "postgres", "password", null,
+            "postgres://{user}:{password}@{host}:{port}/{database}"), app.Connection);
+
+        await ApplyAsync(ws, app.Id);
+
+        var applied = await ApiAssert.Success<DockerAppResponse>(await ws.Client.GetAsync(AppUrl(ws, app.Id), Ct));
+        var db = Assert.Single(applied.Containers);
+        Assert.Equal([new DockerPortResponse("0.0.0.0", 5433, 5432, "tcp")], db.Ports);
+        Assert.Equal((hostName, (int?)5433), (applied.Connection!.ExternalHost, applied.Connection.ExternalPort));
+        var list = await ApiAssert.Success<PagedResponse<DockerAppSummaryResponse>>(await ws.Client.GetAsync(AppsUrl(ws), Ct));
+        Assert.Equal(Postgres, Assert.Single(list.Items).Template);
+    }
+
+    [Fact]
+    public async Task Connection_PortNotPublished_IsInternalOnly_AndNamesAReferencedSecret()
+    {
+        var (ws, host, _) = await HostAsync();
+        await SecretRequests.CreateAsync(ws, "DB_PASS", "from-the-store-pa55");
+        var app = await ApiAssert.Success<DockerAppResponse>(await PostAsync(ws, host.Id, secrets: new() { ["password"] = "${{ secrets.DB_PASS }}" }));
+
+        await ApplyAsync(ws, app.Id);
+
+        var applied = await ApiAssert.Success<DockerAppResponse>(await ws.Client.GetAsync(AppUrl(ws, app.Id), Ct));
+        Assert.Equal([new DockerPortResponse("", null, 5432, "tcp")], Assert.Single(applied.Containers).Ports);
+        Assert.Equal(((string?)null, (int?)null, (string?)null, "DB_PASS"),
+            (applied.Connection!.ExternalHost, applied.Connection.ExternalPort, applied.Connection.PasswordInput, applied.Connection.PasswordSecret));
+    }
+
+    [Fact]
+    public async Task ComposeApp_HasNoConnection_ButItsPorts()
+    {
+        var (ws, host, _) = await HostAsync();
+        var app = await ApiAssert.Success<DockerAppResponse>(await ws.Client.PostAsJsonAsync(AppsUrl(ws),
+            new CreateDockerAppRequest(host.Id, "web", "services:\n  web:\n    image: nginx:1.27\n    ports: [\"8080:80\"]\n", null), TestJson.Options, Ct));
+
+        await ApplyAsync(ws, app.Id);
+
+        var applied = await ApiAssert.Success<DockerAppResponse>(await ws.Client.GetAsync(AppUrl(ws, app.Id), Ct));
+        Assert.Null(applied.Connection);
+        Assert.Equal([new DockerPortResponse("0.0.0.0", 8080, 80, "tcp"), new DockerPortResponse("::", 8080, 80, "tcp")],
+            Assert.Single(applied.Containers).Ports);
+        var list = await ApiAssert.Success<PagedResponse<DockerAppSummaryResponse>>(await ws.Client.GetAsync(AppsUrl(ws), Ct));
+        Assert.Null(Assert.Single(list.Items).Template);
     }
 
     [Fact]

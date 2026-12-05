@@ -49,14 +49,26 @@ below `/var/lib/postgresql/18`), healthcheck `pg_isready`, `restart: unless-stop
 
 ## UI
 
-New Docker app: **Compose** | **Template** tabs; Template shows the template cards, then the form rendered from the
+New Docker app (since 2026-12-05 the Dockyard layout, `docs/ui.md`): **From a template** | **Compose file** source cards; a
+template is picked from a select, then the form rendered from the
 inputs. A secret field is masked while it holds a value and plain text while it holds a reference; **Insert secret**
-writes `${{ secrets.NAME }}` from the app's groups. Template applications show "Edit settings" (the form; a referenced
+writes `${{ secrets.NAME }}` from the app's groups. Template applications show the form on the app's Configuration tab (a referenced
 input shows its reference, a stored one is empty = keep, with show / copy buttons that call the reveal endpoint) and
 the generated compose file read-only.
 
 ## Later
 
-More templates (MySQL / MariaDB, Redis, MongoDB, MinIO, n8n…), connection details on the application page (host, port,
-database, user; the password through the reveal), "detach from template" (keep the compose file, drop the
+More templates (MySQL / MariaDB, Redis, MongoDB, MinIO, n8n…), "detach from template" (keep the compose file, drop the
 form), backups.
+
+## Connection and ports (2026-12-05)
+
+- `compose ps` `Publishers` are parsed into each container's `ports` (stored in `containers_json`, no schema change).
+- `metadata.category` / `metadata.icon` (optional) are picker hints.
+- `spec.connection` (optional, strict): `scheme`, `service` (a service of the template's compose file), `port`
+  (1–65535), `user` / `database` (names of non-secret inputs), `password` (name of a secret input), `url` (pattern with
+  `{user}`, `{password}`, `{host}`, `{port}`, `{database}` only). Adding it does not change the compose file, so the
+  template version stays.
+- The response's `connection` is computed on every read from the template, the inputs and the last container state;
+  it names the password's source (stored input or workspace secret), never the value. The client asks the reveal
+  endpoint for a stored value.

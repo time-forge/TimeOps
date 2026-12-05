@@ -107,6 +107,10 @@ export function DockerTemplateForm({
   }
 
   const hostItems = hosts.map((h) => ({ value: h.id, label: h.name }))
+  const templateItems = templates.map((t) => ({
+    value: t.name,
+    label: `${t.title}${t.category ? ` · ${t.category}` : ""} (v${t.version})`,
+  }))
 
   return (
     <div className="space-y-5">
@@ -119,28 +123,11 @@ export function DockerTemplateForm({
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        {templates.map((t) => (
-          <Button
-            key={t.name}
-            type="button"
-            variant={t.name === template?.name ? "secondary" : "outline"}
-            className="h-auto! flex-col items-start gap-1 p-3 text-left whitespace-normal"
-            aria-pressed={t.name === template?.name}
-            onClick={() => pick(t)}
-            disabled={isPending}
-          >
-            <span className="text-sm font-semibold">{t.title}</span>
-            <span className="text-xs font-normal text-muted-foreground">{t.description}</span>
-          </Button>
-        ))}
-      </div>
-
       {template && (
         <fieldset disabled={isPending} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field data-invalid={Boolean(hostError)}>
-              <FieldLabel>Docker host</FieldLabel>
+              <FieldLabel>Target Docker host</FieldLabel>
               <Select
                 items={hostItems}
                 value={hostId || null}
@@ -177,6 +164,31 @@ export function DockerTemplateForm({
               {nameError && <FieldError>{nameError}</FieldError>}
             </Field>
           </div>
+
+          <Field>
+            <FieldLabel>Template</FieldLabel>
+            <Select
+              items={templateItems}
+              value={template?.name ?? null}
+              onValueChange={(v) => {
+                const next = templates.find((t) => t.name === v)
+                if (next) pick(next)
+              }}
+              disabled={isPending}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Choose a template" />
+              </SelectTrigger>
+              <SelectContent>
+                {templateItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FieldDescription className="text-xs">{template.description}</FieldDescription>
+          </Field>
 
           <TemplateInputsForm
             template={template}

@@ -1,6 +1,6 @@
-# PostgreSQL in one container: data in a named volume, health checked with pg_isready, logs capped. The password is a
-# workspace secret (<APP>_PASSWORD), generated unless entered. The port input publishes it on the host; empty = reachable
-# only from containers on the same Docker network.
+# PostgreSQL in one container: data in a named volume, health checked with pg_isready, logs capped. The password is
+# stored encrypted on the application (generated unless entered) or a workspace secret. The port input publishes it on
+# the host; empty = reachable only from containers on the same Docker network.
 apiVersion: timeops/v1
 kind: DockerTemplate
 metadata:
@@ -8,6 +8,8 @@ metadata:
   title: PostgreSQL
   description: Relational database (official postgres image) with a persistent volume.
   version: 1
+  category: database
+  icon: postgresql
 spec:
   inputs:
     version:
@@ -65,3 +67,11 @@ spec:
             max-file: "3"
     volumes:
       data:
+  connection:
+    scheme: postgres
+    service: db
+    port: 5432
+    user: user
+    database: database
+    password: password
+    url: "postgres://{user}:{password}@{host}:{port}/{database}"

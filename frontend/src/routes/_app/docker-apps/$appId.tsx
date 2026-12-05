@@ -1,21 +1,27 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { EditorView } from "@uiw/react-codemirror"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
-import { ArrowLeft } from "lucide-react"
+import { z } from "zod"
 
-import type { DockerAppRunMode, DockerTemplate } from "@/@types/models"
+import type { DockerApp, DockerAppRunMode, DockerTemplate } from "@/@types/models"
 import { SecretPicker } from "@/components/apps/secret-picker"
-import { ContainerTable, DockerRunModeBadge } from "@/components/docker/docker-badges"
+import { AppStateText, ContainerStateText } from "@/components/docker/docker-app-status"
+import { dockerAppState, formatPorts } from "@/lib/docker-app"
+import { DockerRunModeBadge } from "@/components/docker/docker-badges"
+import { DockerConnectionCard } from "@/components/docker/docker-connection-card"
+import { DockerRunInspector } from "@/components/docker/docker-run-inspector"
 import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
+import { TemplateInputsForm } from "@/components/docker/template-inputs-form"
 import { YamlEditor } from "@/components/runs/yaml-editor"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
+import { ErrorBanner } from "@/components/shared/error-banner"
 import { Icon } from "@/components/shared/icons"
 import { IconButton } from "@/components/shared/icon-button"
-import { RunStatusBadge, ToneBadge } from "@/components/shared/status"
-import { TemplateInputsForm } from "@/components/docker/template-inputs-form"
+import { RunStatusBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import {
   Table,
@@ -25,394 +31,416 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   useDeleteDockerApp,
   useGetDockerAppById,
   useGetDockerAppRunList,
   useGetDockerTemplateList,
-  useRevealDockerTemplateValue,
   useRefreshDockerApp,
+  useRevealDockerTemplateValue,
   useStartDockerAppRun,
   useUpdateDockerApp,
 } from "@/hooks/api/use-docker"
+import { isActive } from "@/hooks/api/use-run"
 import { useGetSecretList } from "@/hooks/api/use-secret"
 import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
+import { getErrorCode, getErrorDetails, getErrorMessage } from "@/lib/api-response"
+import { templateProblems, type TemplateValues } from "@/lib/docker-template"
+import { formatAgo, formatDuration } from "@/lib/format"
 import { resolvedSecrets } from "@/lib/secret-group"
 import { secretReference } from "@/lib/secret-name"
-import { templateProblems, type TemplateValues } from "@/lib/docker-template"
-import { getErrorCode, getErrorDetails, getErrorMessage } from "@/lib/api-response"
-import { formatAgo, formatDuration } from "@/lib/format"
+
+const TABS = ["containers", "configuration", "runs"] as const
+type Tab = (typeof TABS)[number]
+
+const searchSchema = z.object({
+  tab: z.enum(TABS).optional().catch(undefined),
+  run: z.string().optional().catch(undefined),
+})
 
 export const Route = createFileRoute("/_app/docker-apps/$appId")({
+  validateSearch: searchSchema,
   component: DockerAppPage,
 })
 
-const RUN_PAGE = 10
+const RUN_PAGE = 20
+const CONTAINER_COLUMNS = 5
+
+type Failure = { code: string | null; message: string }
+const failure = (error: unknown): Failure => ({
+  code: getErrorCode(error) ?? null,
+  message: getErrorMessage(error),
+})
 
 function DockerAppPage() {
   const { appId } = Route.useParams()
+  const search = Route.useSearch()
+  const tab: Tab = search.tab ?? "containers"
   const workspaceId = useWorkspaceId()
   const navigate = useNavigate()
-  const { data: app, isLoading, error } = useGetDockerAppById(workspaceId, appId)
+  const { data: app, isLoading, error, refetch } = useGetDockerAppById(workspaceId, appId)
   const { data: runs } = useGetDockerAppRunList(workspaceId, { appId, pageSize: RUN_PAGE })
-  const start = useStartDockerAppRun(workspaceId)
-  const refresh = useRefreshDockerApp(workspaceId)
-  const update = useUpdateDockerApp(workspaceId, { meta: { skipErrorToast: true } })
+  const { data: templates } = useGetDockerTemplateList(workspaceId)
+  const start = useStartDockerAppRun(workspaceId, { meta: { skipErrorToast: true } })
+  const refresh = useRefreshDockerApp(workspaceId, { meta: { skipErrorToast: true } })
   const remove = useDeleteDockerApp(workspaceId)
+  const revealValue = useRevealDockerTemplateValue(workspaceId)
   const [confirmMode, setConfirmMode] = useState<DockerAppRunMode | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const [editing, setEditing] = useState(false)
-  const [compose, setCompose] = useState("")
-  const [timeout, setTimeoutSeconds] = useState("")
-  const [editError, setEditError] = useState<string | null>(null)
-  const [groupIds, setGroupIds] = useState<string[]>([])
-  const [values, setValues] = useState<TemplateValues>({})
-  const [secrets, setSecrets] = useState<TemplateValues>({})
-  const [problems, setProblems] = useState<Record<string, string>>({})
-  const { data: templates } = useGetDockerTemplateList(workspaceId)
-  const revealValue = useRevealDockerTemplateValue(workspaceId)
-  const { data: allSecrets } = useGetSecretList(editing ? workspaceId : undefined)
-  const { data: groups } = useGetSecretGroupList(workspaceId)
-  const editor = useRef<EditorView | null>(null)
-  const insert = (text: string) => {
-    const view = editor.current
-    if (!view) return
-    view.dispatch(view.state.replaceSelection(text))
-    view.focus()
-  }
+  const [runError, setRunError] = useState<Failure | null>(null)
+  const [refreshError, setRefreshError] = useState<Failure | null>(null)
+
+  // The containers are read at the end of a run: reload the app when the last active run of the page finishes.
+  const active = runs?.items.some(isActive) ?? false
+  const wasActive = useRef(active)
+  useEffect(() => {
+    if (wasActive.current && !active) void refetch()
+    wasActive.current = active
+  }, [active, refetch])
+
+  const setSearch = (next: z.infer<typeof searchSchema>) =>
+    void navigate({ to: ".", search: (prev) => ({ ...prev, ...next }), replace: true })
 
   if (isLoading || !workspaceId)
-    return <div className="p-6 text-xs text-muted-foreground">Loading…</div>
+    return (
+      <div className="space-y-6 p-6">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-40 w-full rounded-xl" />
+      </div>
+    )
   if (!app) {
     return (
-      <div className="space-y-3 p-6">
-        <p className="text-sm font-semibold">Docker app not found</p>
-        {error && <p className="text-xs text-muted-foreground">{getErrorMessage(error)}</p>}
+      <div className="space-y-4 p-6">
         <Button variant="outline" render={<Link to="/docker-apps" />}>
-          <ArrowLeft data-icon="inline-start" />
+          <Icon name="back" data-icon="inline-start" />
           Back to Docker apps
         </Button>
+        <ErrorBanner
+          code={error ? getErrorCode(error) : null}
+          message={error ? getErrorMessage(error) : "The Docker app was not found."}
+        />
       </div>
     )
   }
 
-  const run = (mode: DockerAppRunMode) =>
+  const template = app.template
+    ? templates?.find((t: DockerTemplate) => t.name === app.template)
+    : undefined
+  const state = dockerAppState({
+    deployed: app.deployed,
+    containerCount: app.containers.length,
+    runningCount: app.containers.filter((c) => c.state === "running").length,
+  })
+  const running = app.containers.filter((c) => c.state === "running").length
+  const selectedRun = search.run ?? runs?.items[0]?.id
+
+  const run = (mode: DockerAppRunMode) => {
+    setRunError(null)
     start.mutate(
       { appId, request: { mode, fromRunId: null } },
       {
         onSuccess: (started) => {
           setConfirmMode(null)
-          void navigate({ to: "/docker-app-runs/$runId", params: { runId: started.id } })
+          setSearch({ tab: "runs", run: started.id })
+        },
+        onError: (e) => {
+          setConfirmMode(null)
+          setRunError(failure(e))
         },
       }
     )
-  const template = app.template
-    ? templates?.find((t: DockerTemplate) => t.name === app.template)
-    : undefined
-  const openEditor = () => {
-    setCompose(app.compose ?? "")
-    setValues(app.inputs)
-    // Inputs referencing a workspace secret show their reference (not a secret); stored values stay empty = keep.
-    setSecrets(
-      Object.fromEntries(
-        Object.entries(app.templateSecrets).map(([input, name]) => [input, secretReference(name)])
-      )
-    )
-    setProblems({})
-    setGroupIds(app.secretGroupIds)
-    setTimeoutSeconds(String(app.timeoutSeconds))
-    setEditError(null)
-    setEditing(true)
   }
-  const save = () => {
-    setEditError(null)
-    setProblems({})
-    update.mutate(
-      {
-        appId,
-        // A template app is edited through its inputs; an empty secret field keeps the stored value.
-        request: app.template
-          ? {
-              compose: null,
-              timeoutSeconds: Number(timeout) || null,
-              secretGroupIds: groupIds,
-              inputs: values,
-              secretInputs: Object.fromEntries(
-                Object.entries(secrets).filter(
-                  ([input, v]) => v && v !== secretReference(app.templateSecrets[input] ?? "")
-                )
-              ),
-            }
-          : { compose, timeoutSeconds: Number(timeout) || null, secretGroupIds: groupIds },
-      },
-      {
-        onSuccess: () => setEditing(false),
-        onError: (e) =>
-          getErrorCode(e) === "DOCKER_APP_TEMPLATE_INPUT_INVALID"
-            ? setProblems(templateProblems(getErrorDetails(e)))
-            : setEditError(getErrorMessage(e)),
-      }
-    )
+  const readContainers = () => {
+    setRefreshError(null)
+    refresh.mutate(appId, { onError: (e) => setRefreshError(failure(e)) })
   }
 
   return (
-    <div className="flex h-full flex-col gap-4 p-6">
-      <div className="flex flex-col justify-between gap-3 border-b pb-4 sm:flex-row sm:items-center">
-        <div className="space-y-1.5">
-          <Link
-            to="/docker-apps"
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" />
-            Docker apps
-          </Link>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-page-title">{app.name}</h1>
-            <ToneBadge tone={app.deployed ? "success" : "muted"}>
-              {app.deployed ? "deployed" : "not deployed"}
-            </ToneBadge>
-            <ToneBadge tone="muted">rev {app.revision}</ToneBadge>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            on {app.dockerHostName ?? "a deleted host"} · project{" "}
-            <span className="font-mono">{app.name}</span>
-            {app.template && (
-              <>
-                {" "}
-                · template {template?.title ?? app.template} v{app.templateVersion}
-              </>
-            )}{" "}
-            · start timeout {app.timeoutSeconds}s ·{" "}
-            {app.lastAppliedAt ? `applied ${formatAgo(app.lastAppliedAt)}` : "never applied"}
-          </p>
-          {app.secretRefs.length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              Secrets: <span className="font-mono">{app.secretRefs.join(", ")}</span> from{" "}
-              <span className="font-mono">
-                {app.secretGroupIds
-                  .map((id) => groups?.find((g) => g.id === id)?.name ?? "?")
-                  .join(", ")}
+    <div className="flex flex-col gap-6 p-6">
+      <div className="rounded-xl border bg-card p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Back to Docker apps"
+                render={<Link to="/docker-apps" />}
+              >
+                <Icon name="back" />
+              </Button>
+              <h1 className="truncate text-page-title">{app.name}</h1>
+              <AppStateText state={state} />
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-muted-foreground tabular-nums">
+              <span>
+                Host:{" "}
+                <span className="font-mono text-subtle-foreground">
+                  {app.dockerHostName ?? "deleted host"}
+                </span>
               </span>
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            disabled={app.composeUnreadable || (Boolean(app.template) && !template)}
-            onClick={openEditor}
-          >
-            <Icon name="edit" data-icon="inline-start" />
-            {app.template ? "Edit settings" : "Edit compose"}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={start.isPending || app.composeUnreadable}
-            onClick={() => run("plan")}
-          >
-            <Icon name="plan" data-icon="inline-start" />
-            Plan
-          </Button>
-          <Button
-            disabled={start.isPending || app.composeUnreadable}
-            onClick={() => setConfirmMode("apply")}
-          >
-            <Icon name="apply" data-icon="inline-start" />
-            Apply
-          </Button>
-          {app.deployed && (
+              <span aria-hidden>·</span>
+              <span className="text-subtle-foreground">
+                {app.template
+                  ? `Template: ${template?.title ?? app.template} v${app.templateVersion}`
+                  : "Compose file"}
+              </span>
+              <span aria-hidden>·</span>
+              <span>
+                Containers:{" "}
+                <span className="font-mono text-subtle-foreground">
+                  {running}/{app.containers.length} up
+                </span>
+              </span>
+              <span aria-hidden>·</span>
+              <span>
+                {app.lastAppliedAt
+                  ? `Rev ${app.revision} applied ${formatAgo(app.lastAppliedAt)}`
+                  : "Never applied"}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button
+              disabled={start.isPending || app.composeUnreadable}
+              onClick={() => setConfirmMode("apply")}
+            >
+              <Icon name="apply" data-icon="inline-start" />
+              Apply
+            </Button>
             <Button
               variant="outline"
-              disabled={start.isPending}
-              onClick={() => setConfirmMode("uninstall")}
+              disabled={start.isPending || app.composeUnreadable}
+              onClick={() => run("plan")}
             >
-              Uninstall
+              <Icon name="plan" data-icon="inline-start" />
+              Plan
             </Button>
-          )}
-          <IconButton
-            icon="delete"
-            label={`Delete ${app.name}`}
-            tone="danger"
-            onClick={() => setDeleting(true)}
-          />
+            {app.deployed && (
+              <Button
+                variant="outline"
+                disabled={start.isPending}
+                onClick={() => setConfirmMode("uninstall")}
+              >
+                <Icon name="pause" data-icon="inline-start" />
+                Uninstall
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              className="text-destructive hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => setDeleting(true)}
+            >
+              <Icon name="delete" data-icon="inline-start" />
+              Delete
+            </Button>
+          </div>
         </div>
       </div>
 
       {app.composeUnreadable && (
-        <div
-          role="alert"
-          className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive"
-        >
-          The compose file cannot be decrypted (the encryption keys of this installation changed).
-          {app.template ? " Save its settings again." : " Paste it again with Edit compose."}
+        <ErrorBanner
+          title="Compose file unreadable"
+          message={`The compose file cannot be decrypted (the encryption keys of this installation changed).${
+            app.template ? " Save its configuration again." : " Paste it again in Configuration."
+          }`}
+        />
+      )}
+
+      {runError && (
+        <ErrorBanner
+          title={
+            runError.code === "DOCKER_APP_HOST_BUSY" || runError.code === "DOCKER_APP_SERVER_BUSY"
+              ? "Docker host busy"
+              : "The run did not start"
+          }
+          code={runError.code}
+          message={runError.message}
+          onDismiss={() => setRunError(null)}
+        />
+      )}
+
+      <Tabs value={tab} onValueChange={(next) => setSearch({ tab: next as Tab })}>
+        <TabsList variant="line" className="w-full justify-start gap-4 border-b">
+          <TabsTrigger value="containers" className="flex-none">
+            Containers ({app.containers.length})
+          </TabsTrigger>
+          <TabsTrigger value="configuration" className="flex-none">
+            Configuration
+          </TabsTrigger>
+          <TabsTrigger value="runs" className="flex-none">
+            Runs ({runs?.total ?? "…"})
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {tab === "containers" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-xs text-muted-foreground">
+              Container state read from{" "}
+              <span className="font-mono text-subtle-foreground">{app.dockerHostName ?? "—"}</span>{" "}
+              {app.containersAt ? formatAgo(app.containersAt) : "(not read yet)"}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={refresh.isPending}
+              onClick={readContainers}
+            >
+              <Icon
+                name="refresh"
+                data-icon="inline-start"
+                className={refresh.isPending ? "animate-spin" : undefined}
+              />
+              {refresh.isPending ? "Reading the host…" : "Refresh"}
+            </Button>
+          </div>
+
+          {refreshError && (
+            <ErrorBanner
+              tone="warning"
+              title="Docker host unreachable"
+              code={refreshError.code}
+              message={refreshError.message}
+              action={
+                <Button variant="outline" size="sm" onClick={readContainers}>
+                  Retry
+                </Button>
+              }
+            />
+          )}
+
+          {app.connection && (
+            <DockerConnectionCard
+              connection={app.connection}
+              onReveal={async (input) => (await revealValue.mutateAsync({ appId, input })).value}
+            />
+          )}
+
+          <div className="overflow-hidden rounded-xl border bg-card">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="px-4">Service</TableHead>
+                  <TableHead className="px-4">Image</TableHead>
+                  <TableHead className="px-4">State</TableHead>
+                  <TableHead className="px-4">Ports</TableHead>
+                  <TableHead className="px-4 text-right">Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {app.containers.length === 0 ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell
+                      colSpan={CONTAINER_COLUMNS}
+                      className="px-4 py-10 text-center text-xs text-muted-foreground"
+                    >
+                      {app.deployed
+                        ? "No containers: refresh to read them from the host."
+                        : "No containers yet. Apply this app to start them."}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  app.containers.map((c) => {
+                    const ports = formatPorts(c.ports)
+                    return (
+                      <TableRow key={c.name}>
+                        <TableCell className="px-4 py-3">
+                          <div className="font-medium">{c.service}</div>
+                          <div className="font-mono text-[11.5px] text-muted-foreground">
+                            {c.name}
+                          </div>
+                        </TableCell>
+                        <TableCell className="max-w-60 truncate px-4 font-mono text-xs text-subtle-foreground">
+                          {c.image}
+                        </TableCell>
+                        <TableCell className="px-4">
+                          <ContainerStateText state={c.state} health={c.health} />
+                        </TableCell>
+                        <TableCell className="px-4 font-mono text-xs text-subtle-foreground">
+                          {ports.length > 0 ? ports.join(", ") : "—"}
+                        </TableCell>
+                        <TableCell className="px-4 text-right text-xs whitespace-nowrap text-muted-foreground">
+                          {c.status || "—"}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border bg-card">
-        <div className="flex h-9 items-center gap-2 border-b px-3 text-xs">
-          <span className="font-semibold">Containers</span>
-          <span className="font-mono text-muted-foreground">{app.containers.length}</span>
-          <span className="text-muted-foreground">
-            {app.containersAt ? `read ${formatAgo(app.containersAt)}` : "not read yet"}
-          </span>
-          <IconButton
-            className="ml-auto"
-            icon="refresh"
-            label="Read the containers on the host now"
-            loading={refresh.isPending}
-            onClick={() => refresh.mutate(appId)}
-          />
-        </div>
-        <ContainerTable
-          containers={app.containers}
-          empty={
-            app.deployed
-              ? "No containers: refresh to read them from the host."
-              : "Nothing deployed."
-          }
+      {tab === "configuration" && (
+        <ConfigurationForm
+          // A new form after each save (or a change elsewhere) starts from the stored values.
+          key={`${app.id}:${app.updatedAt ?? app.createdAt}`}
+          app={app}
+          template={template}
+          workspaceId={workspaceId}
+          onReveal={async (input) => (await revealValue.mutateAsync({ appId, input })).value}
         />
-      </div>
+      )}
 
-      <div className="overflow-hidden rounded-xl border bg-card">
-        <div className="flex h-9 items-center gap-2 border-b px-3 text-xs">
-          <span className="font-semibold">Runs</span>
-          <span className="font-mono text-muted-foreground">{runs?.total ?? "…"}</span>
-        </div>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="px-3">Mode</TableHead>
-              <TableHead className="px-3">Status</TableHead>
-              <TableHead className="px-3">Revision</TableHead>
-              <TableHead className="px-3">By</TableHead>
-              <TableHead className="px-3">Queued</TableHead>
-              <TableHead className="px-3">Duration</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {(runs?.items.length ?? 0) === 0 && (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={6} className="px-3 py-4 text-center text-muted-foreground">
-                  No runs yet: plan to check the compose file on the host.
-                </TableCell>
-              </TableRow>
-            )}
-            {runs?.items.map((r) => (
-              <TableRow
-                key={r.id}
-                className="cursor-pointer"
-                onClick={() =>
-                  void navigate({ to: "/docker-app-runs/$runId", params: { runId: r.id } })
-                }
-              >
-                <TableCell className="px-3">
-                  <DockerRunModeBadge mode={r.mode} />
-                </TableCell>
-                <TableCell className="px-3">
-                  <RunStatusBadge status={r.status} />
-                </TableCell>
-                <TableCell className="px-3 font-mono">{r.revision ?? "—"}</TableCell>
-                <TableCell className="px-3 text-subtle-foreground">{r.triggeredBy}</TableCell>
-                <TableCell className="px-3 text-muted-foreground">
-                  {formatAgo(r.queuedAt)}
-                </TableCell>
-                <TableCell className="px-3 text-muted-foreground">
-                  {r.startedAt ? formatDuration(r.startedAt, r.finishedAt) : "—"}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-
-      <Sheet open={editing} onOpenChange={setEditing}>
-        <SheetContent side="right" className="w-full gap-3 p-4 data-[side=right]:sm:max-w-3xl">
-          <div>
-            <SheetTitle className="text-sm">Edit {app.name}</SheetTitle>
-            <SheetDescription className="text-xs">
-              Saved changes take effect on the next apply.
-            </SheetDescription>
-          </div>
-          {editError && (
-            <div
-              role="alert"
-              className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive"
-            >
-              {editError}
+      {tab === "runs" && (
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+          <div className="overflow-hidden rounded-xl border bg-card xl:col-span-4">
+            <div className="flex h-10 items-center justify-between border-b px-4">
+              <h3 className="text-xs font-semibold">Run history</h3>
+              <span className="font-mono text-xs text-muted-foreground">{runs?.total ?? "…"}</span>
             </div>
-          )}
-          <label className="flex items-center gap-2 text-xs">
-            Start timeout (seconds)
-            <Input
-              className="w-28"
-              type="number"
-              value={timeout}
-              onChange={(e) => setTimeoutSeconds(e.target.value)}
-            />
-          </label>
-          {workspaceId && (
-            <DockerSecretGroupField
-              groups={groups ?? []}
-              workspaceId={workspaceId}
-              value={groupIds}
-              onChange={setGroupIds}
-              disabled={update.isPending}
-            />
-          )}
-          {template ? (
-            <>
-              <TemplateInputsForm
-                template={template}
-                values={values}
-                secrets={secrets}
-                onValuesChange={setValues}
-                onSecretsChange={setSecrets}
-                problems={problems}
-                editing
-                disabled={update.isPending}
-                workspaceSecrets={resolvedSecrets(allSecrets ?? [], groupIds)}
-                storedInputs={template.inputs
-                  .filter((i) => i.type === "secret" && !(i.name in app.templateSecrets))
-                  .map((i) => i.name)}
-                onReveal={async (input) => (await revealValue.mutateAsync({ appId, input })).value}
-              />
-              <p className="text-xs text-muted-foreground">
-                Compose file generated from the template (read-only; saving renders it again).
-              </p>
-              <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
-                <YamlEditor value={app.compose ?? ""} readOnly />
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="flex justify-end">
-                <SecretPicker
-                  secrets={resolvedSecrets(allSecrets ?? [], groupIds)}
-                  onInsert={insert}
-                  disabled={update.isPending}
-                />
-              </div>
-              <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
-                <YamlEditor
-                  value={compose}
-                  onChange={setCompose}
-                  onCreateEditor={(view) => (editor.current = view)}
-                />
-              </div>
-            </>
-          )}
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
-            <Button disabled={update.isPending} onClick={save}>
-              {update.isPending && <Spinner data-icon="inline-start" />}
-              Save
-            </Button>
+            <div className="max-h-[540px] divide-y overflow-y-auto">
+              {(runs?.items.length ?? 0) === 0 ? (
+                <p className="p-6 text-center text-xs text-muted-foreground">
+                  No runs yet. Plan to check the compose file on the host.
+                </p>
+              ) : (
+                runs?.items.map((r) => (
+                  <Button
+                    key={r.id}
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setSearch({ run: r.id })}
+                    aria-current={r.id === selectedRun}
+                    className="block h-auto! w-full rounded-none px-4 py-3 text-left font-normal whitespace-normal hover:bg-raised aria-[current=true]:bg-primary-soft"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <RunStatusBadge status={r.status} />
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {formatAgo(r.queuedAt)}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
+                      <span className="flex items-center gap-2">
+                        <DockerRunModeBadge mode={r.mode} />
+                        <span className="text-subtle-foreground">{r.triggeredBy}</span>
+                      </span>
+                      <span className="font-mono text-muted-foreground tabular-nums">
+                        {r.startedAt ? formatDuration(r.startedAt, r.finishedAt) : "—"}
+                      </span>
+                    </div>
+                  </Button>
+                ))
+              )}
+            </div>
           </div>
-        </SheetContent>
-      </Sheet>
+          <div className="overflow-hidden rounded-xl border bg-card xl:col-span-8">
+            {selectedRun ? (
+              <DockerRunInspector key={selectedRun} workspaceId={workspaceId} runId={selectedRun} />
+            ) : (
+              <p className="p-12 text-center text-sm text-muted-foreground">
+                Select a run, or start a plan to see its log here.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmMode !== null}
@@ -451,5 +479,230 @@ function DockerAppPage() {
         }
       />
     </div>
+  )
+}
+
+/**
+ * The Configuration tab (Dockyard "Configuration & Compose"): template inputs (or the compose file), start timeout and
+ * secret group. Saving changes the stored app only; the next apply changes the host.
+ */
+function ConfigurationForm({
+  app,
+  template,
+  workspaceId,
+  onReveal,
+}: {
+  app: DockerApp
+  template: DockerTemplate | undefined
+  workspaceId: string
+  onReveal: (input: string) => Promise<string>
+}) {
+  const update = useUpdateDockerApp(workspaceId, { meta: { skipErrorToast: true } })
+  const { data: allSecrets } = useGetSecretList(workspaceId)
+  const { data: groups } = useGetSecretGroupList(workspaceId)
+  const [compose, setCompose] = useState(app.compose ?? "")
+  const [timeout, setTimeoutSeconds] = useState(String(app.timeoutSeconds))
+  const [groupIds, setGroupIds] = useState<string[]>(app.secretGroupIds)
+  const [values, setValues] = useState<TemplateValues>(app.inputs)
+  // Inputs referencing a workspace secret show their reference; stored values stay empty = keep.
+  const [secrets, setSecrets] = useState<TemplateValues>(() =>
+    Object.fromEntries(
+      Object.entries(app.templateSecrets).map(([input, name]) => [input, secretReference(name)])
+    )
+  )
+  const [problems, setProblems] = useState<Record<string, string>>({})
+  const [saveError, setSaveError] = useState<Failure | null>(null)
+  const [saved, setSaved] = useState(false)
+  const editor = useRef<EditorView | null>(null)
+  const workspaceSecrets = resolvedSecrets(allSecrets ?? [], groupIds)
+  const insert = (text: string) => {
+    const view = editor.current
+    if (!view) return
+    view.dispatch(view.state.replaceSelection(text))
+    view.focus()
+  }
+
+  if (app.template && !template)
+    return (
+      <ErrorBanner
+        message={`The template "${app.template}" is not available in this TimeOps version.`}
+      />
+    )
+
+  const save = (e: React.FormEvent) => {
+    e.preventDefault()
+    setSaveError(null)
+    setProblems({})
+    setSaved(false)
+    update.mutate(
+      {
+        appId: app.id,
+        // A template app is edited through its inputs; an empty secret field keeps the stored value.
+        request: app.template
+          ? {
+              compose: null,
+              timeoutSeconds: Number(timeout) || null,
+              secretGroupIds: groupIds,
+              inputs: values,
+              secretInputs: Object.fromEntries(
+                Object.entries(secrets).filter(
+                  ([input, v]) => v && v !== secretReference(app.templateSecrets[input] ?? "")
+                )
+              ),
+            }
+          : { compose, timeoutSeconds: Number(timeout) || null, secretGroupIds: groupIds },
+      },
+      {
+        onSuccess: () => setSaved(true),
+        onError: (error) =>
+          getErrorCode(error) === "DOCKER_APP_TEMPLATE_INPUT_INVALID"
+            ? setProblems(templateProblems(getErrorDetails(error)))
+            : setSaveError(failure(error)),
+      }
+    )
+  }
+
+  return (
+    <form onSubmit={save} className="space-y-6">
+      {saveError && (
+        <ErrorBanner
+          code={saveError.code}
+          message={saveError.message}
+          onDismiss={() => setSaveError(null)}
+        />
+      )}
+      {saved && (
+        <div
+          role="status"
+          className="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm"
+        >
+          Configuration saved. Apply to change the host.
+        </div>
+      )}
+
+      <fieldset disabled={update.isPending} className="space-y-5 rounded-xl border bg-card p-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="docker-app-timeout">Start timeout (seconds)</FieldLabel>
+            <Input
+              id="docker-app-timeout"
+              type="number"
+              className="max-w-40"
+              value={timeout}
+              onChange={(e) => setTimeoutSeconds(e.target.value)}
+            />
+            <FieldDescription className="text-xs">
+              How long an apply waits for the services to become healthy.
+            </FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel>Secret group</FieldLabel>
+            <DockerSecretGroupField
+              groups={groups ?? []}
+              workspaceId={workspaceId}
+              value={groupIds}
+              onChange={setGroupIds}
+              disabled={update.isPending}
+            />
+          </Field>
+        </div>
+
+        {template ? (
+          <>
+            <div className="space-y-4 border-t pt-4">
+              <div>
+                <h3 className="text-sm font-semibold">
+                  Template inputs · {template.title} v{app.templateVersion}
+                </h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  A shown or copied password is fetched from the Api (recorded in the audit log) and
+                  never cached.
+                </p>
+              </div>
+              <TemplateInputsForm
+                template={template}
+                values={values}
+                secrets={secrets}
+                onValuesChange={setValues}
+                onSecretsChange={setSecrets}
+                problems={problems}
+                editing
+                disabled={update.isPending}
+                workspaceSecrets={workspaceSecrets}
+                storedInputs={template.inputs
+                  .filter((i) => i.type === "secret" && !(i.name in app.templateSecrets))
+                  .map((i) => i.name)}
+                onReveal={onReveal}
+              />
+            </div>
+            <div className="space-y-2 border-t pt-4">
+              <div>
+                <h3 className="text-sm font-semibold">Compose file</h3>
+                <p className="text-xs text-muted-foreground">
+                  Generated from the template (read-only; saving renders it again).
+                </p>
+              </div>
+              <div className="h-96 overflow-hidden rounded-lg border">
+                <YamlEditor value={app.compose ?? ""} readOnly />
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="space-y-2 border-t pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold">Compose file</h3>
+                <p className="text-xs text-muted-foreground">
+                  Reference workspace secrets with{" "}
+                  <span className="font-mono">{"${{ secrets.NAME }}"}</span>.
+                </p>
+              </div>
+              <SecretPicker
+                secrets={workspaceSecrets}
+                onInsert={insert}
+                disabled={update.isPending}
+              />
+            </div>
+            <div className="h-[28rem] overflow-hidden rounded-lg border">
+              <YamlEditor
+                value={compose}
+                onChange={setCompose}
+                onCreateEditor={(view) => (editor.current = view)}
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center justify-end gap-2 border-t pt-4">
+          <IconButton
+            icon="undo"
+            label="Discard changes"
+            onClick={() => {
+              setCompose(app.compose ?? "")
+              setValues(app.inputs)
+              setSecrets(
+                Object.fromEntries(
+                  Object.entries(app.templateSecrets).map(([input, name]) => [
+                    input,
+                    secretReference(name),
+                  ])
+                )
+              )
+              setTimeoutSeconds(String(app.timeoutSeconds))
+              setGroupIds(app.secretGroupIds)
+              setProblems({})
+            }}
+          />
+          <Button type="submit" disabled={update.isPending}>
+            {update.isPending ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <Icon name="upload" data-icon="inline-start" />
+            )}
+            {update.isPending ? "Saving…" : "Save configuration"}
+          </Button>
+        </div>
+      </fieldset>
+    </form>
   )
 }

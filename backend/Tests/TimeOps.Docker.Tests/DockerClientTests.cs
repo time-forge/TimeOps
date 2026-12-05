@@ -153,7 +153,8 @@ public sealed class DockerClientTests : IDisposable
         var containers = await Client.PsAsync(_project, Ct);
 
         var web = Assert.Single(containers);
-        Assert.Equal(new ContainerInfo("web", "shop-web-1", "nginx:1.27", "running", "", "Up 2 minutes"), web);
+        Assert.Equal(("web", "shop-web-1", "nginx:1.27", "running", "", "Up 2 minutes"), (web.Service, web.Name, web.Image, web.State, web.Health, web.Status));
+        Assert.Equal([new PortInfo("0.0.0.0", 8080, 80, "tcp"), new PortInfo("", null, 443, "tcp")], web.Ports);
     }
 
     [Fact]
@@ -185,6 +186,17 @@ public sealed class DockerClientTests : IDisposable
         Assert.Equal("exited", Assert.Single(DockerClient.ParseContainers(array)).State);
         Assert.Equal(["db", "web"], DockerClient.ParseContainers(lines).Select(c => c.Service));
         Assert.Empty(DockerClient.ParseContainers(" \n"));
+        Assert.All(DockerClient.ParseContainers(lines), c => Assert.Empty(c.Ports));
+    }
+
+    [Fact]
+    public void ParseContainers_ReadsPublishers_PublishedExposedAndUdp()
+    {
+        const string line = """{"Service":"dns","Name":"a-dns-1","Publishers":[{"URL":"127.0.0.1","TargetPort":53,"PublishedPort":5353,"Protocol":"udp"},{"URL":"::","TargetPort":53,"PublishedPort":5353,"Protocol":"tcp"},{"URL":"","TargetPort":9153,"PublishedPort":0,"Protocol":""},{"URL":"","TargetPort":0,"PublishedPort":0,"Protocol":"tcp"}]}""";
+
+        var ports = Assert.Single(DockerClient.ParseContainers(line)).Ports;
+
+        Assert.Equal([new PortInfo("127.0.0.1", 5353, 53, "udp"), new PortInfo("::", 5353, 53, "tcp"), new PortInfo("", null, 9153, "tcp")], ports);
     }
 
     [Theory]

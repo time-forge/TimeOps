@@ -2541,6 +2541,7 @@ export interface components {
             templateSecrets: {
                 [key: string]: string;
             };
+            connection: null | components["schemas"]["DockerConnectionResponse"];
         };
         DockerAppRunDetailResponse: {
             run: components["schemas"]["DockerAppRunResponse"];
@@ -2601,6 +2602,22 @@ export interface components {
             runningCount: number;
             /** Format: date-time */
             createdAt: string;
+            template: null | string;
+        };
+        DockerConnectionResponse: {
+            scheme: string;
+            service: string;
+            internalHost: string;
+            /** Format: int32 */
+            internalPort: number;
+            externalHost: null | string;
+            /** Format: int32 */
+            externalPort: null | number;
+            database: null | string;
+            user: null | string;
+            passwordInput: null | string;
+            passwordSecret: null | string;
+            urlTemplate: string;
         };
         DockerContainerResponse: {
             service: string;
@@ -2609,6 +2626,7 @@ export interface components {
             state: string;
             health: string;
             status: string;
+            ports: components["schemas"]["DockerPortResponse"][];
         };
         /** @enum {unknown} */
         DockerHostKind: "standalone";
@@ -2642,6 +2660,14 @@ export interface components {
         };
         /** @enum {unknown} */
         DockerPlannedKind: "container" | "network" | "volume" | "image";
+        DockerPortResponse: {
+            hostIp: string;
+            /** Format: int32 */
+            hostPort: null | number;
+            /** Format: int32 */
+            containerPort: number;
+            protocol: string;
+        };
         DockerTemplateInputResponse: {
             name: string;
             label: string;
@@ -2666,6 +2692,8 @@ export interface components {
             description: string;
             /** Format: int32 */
             version: number;
+            category: null | string;
+            icon: null | string;
             inputs: components["schemas"]["DockerTemplateInputResponse"][];
         };
         DockerTemplateValueResponse: {

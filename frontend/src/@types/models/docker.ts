@@ -11,6 +11,8 @@ export type DockerAppSummary = Schemas["DockerAppSummaryResponse"]
 export type DockerAppPage = Schemas["PagedResponseOfDockerAppSummaryResponse"]
 export type DockerAppListQuery = NonNullable<operations["GetDockerApps"]["parameters"]["query"]>
 export type DockerContainer = Schemas["DockerContainerResponse"]
+export type DockerPort = Schemas["DockerPortResponse"]
+export type DockerConnection = Schemas["DockerConnectionResponse"]
 export type CreateDockerAppRequest = Schemas["CreateDockerAppRequest"]
 export type UpdateDockerAppRequest = Schemas["UpdateDockerAppRequest"]
 

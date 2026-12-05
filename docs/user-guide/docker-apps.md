@@ -18,7 +18,8 @@ versions, or why the check failed (no Docker, no access). **Check** again after 
 
 ## 3. Create a Docker app
 
-**Docker apps → New Docker app**:
+**Docker apps → New Docker app**, then pick the **Configuration source**: **From a template** (below) or
+**Compose file**:
 
 | Field | Value |
 |---|---|
@@ -32,7 +33,8 @@ the login user can read it): relative paths and bind mounts (`./data:/data`) are
 
 ### From a template
 
-The **Template** tab creates a ready-made app from a form instead of a compose file. **PostgreSQL**:
+**From a template** creates a ready-made app from a form instead of a compose file: choose the template in the
+**Template** list, then fill its form. **PostgreSQL**:
 
 | Field | Value |
 |---|---|
@@ -41,7 +43,7 @@ The **Template** tab creates a ready-made app from a form instead of a compose f
 | Password | leave empty to generate 32 letters and digits, type one, or use a workspace secret: `${{ secrets.NAME }}` (**Insert secret** writes it) |
 | Port | optional: publishes PostgreSQL on this port of the server (empty = reachable only from containers of the same app) |
 
-A generated or typed password is stored **encrypted on the app** (not on the Secrets page): in **Edit settings** the
+A generated or typed password is stored **encrypted on the app** (not on the Secrets page): on the app's **Configuration** tab the
 eye shows it and the copy button copies it (each is recorded in the audit log). A password written as
 `${{ secrets.NAME }}` (the whole value; spaces inside the braces are fine) is that workspace secret instead, resolved
 from the app's secret group on every apply. Anything else that contains `${{` is refused, so a mistyped reference never
@@ -49,7 +51,7 @@ becomes the password.
 
 The data lives in the Docker volume `<name>_data` and survives an uninstall.
 
-A template app is changed with **Edit settings** (the same form; a password left empty is kept, a new value replaces
+A template app is changed on its **Configuration** tab (the same form; a password left empty is kept, a new value replaces
 it, `${{ secrets.NAME }}` switches to that secret), never by editing its compose file, which is shown read-only. Apply
 after saving. PostgreSQL sets the password only when it creates the data directory: changing it later needs
 `ALTER USER` in the database too. Deleting the app deletes a stored password; a workspace secret stays.
@@ -71,10 +73,21 @@ a provisioning run is working on the same server.
 TimeOps never takes over a compose project it did not start: if a project with the same name already runs on the
 server from another file, the run fails. Rename the app, or stop that project first.
 
-## Containers
+## The app page
 
-The app page shows the containers seen after the last run. TimeOps does not watch the server: press **Refresh** to
-read them again (for example after a container crashed or was stopped by hand).
+The header shows the app's state, derived from its containers: **Running** (all up), **Degraded** (some up),
+**Stopped** (none up) or **Not deployed**, with **Apply**, **Plan**, **Uninstall** and **Delete**. Below it, three tabs:
+
+- **Containers**: the containers seen after the last run, with their image, state, ports (`5433→5432` = published on
+  the server's port 5433; `5432` alone = only reachable from containers of the same app) and status. TimeOps does not
+  watch the server: press **Refresh** to read them again (for example after a container crashed or was stopped by
+  hand). Template apps also show a **Connection** card: the address inside the app (`db:5432`), the address from
+  outside when the port is published (the server's address and the host port), the user and database, the password
+  (eye / copy, recorded in the audit log; a workspace secret is only named) and a ready-made URL.
+- **Configuration**: the template form or the compose file, the start timeout and the secret group. **Save
+  configuration** stores them; apply to change the server.
+- **Runs**: the run history; select a run to see its steps, changes and live log next to it (**Open** shows the full run
+  page). Starting a plan or an apply opens this tab on the new run.
 
 ## Delete
 

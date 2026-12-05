@@ -1,5 +1,6 @@
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   Check,
   CircleAlert,
@@ -11,6 +12,7 @@ import {
   ChevronsRight,
   Copy,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   FileCode,
@@ -34,6 +36,7 @@ import {
   Scaling,
   ScrollText,
   Search,
+  Square,
   SquareTerminal,
   Sun,
   Trash2,
@@ -94,6 +97,9 @@ export const ICONS = {
   lock: Lock,
   moveUp: ArrowUp,
   moveDown: ArrowDown,
+  back: ArrowLeft,
+  stop: Square,
+  external: ExternalLink,
 } satisfies Record<string, LucideIcon>
 
 export type IconName = keyof typeof ICONS

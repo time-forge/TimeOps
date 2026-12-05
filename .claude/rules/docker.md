@@ -83,6 +83,9 @@ Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`.
   env file by each run (snapshot on the run, masked). A value with any other `${{` is refused. The template code never
   writes a secret value into the compose file. Revealing a stored value is audited before it is returned.
 - The rendered compose file is stored like a pasted one; runs and the engine do not know about templates.
+- A template's optional `connection` section (strictly parsed) drives the response's `connection` block
+  (`DockerMappings.Connection`, the one place): host and port from the last `compose ps` ports, the password only named
+  (stored input or workspace secret), never included. Ports come from compose's `Publishers` (`DockerClient.ParseContainers`).
 
 ## Tests
 

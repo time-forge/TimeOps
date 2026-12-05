@@ -30,7 +30,7 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
             *" config --services") cat > /dev/null; echo web; echo db ;;
             *" config --images") cat > /dev/null; echo nginx:1.27; echo postgres:17; echo nginx:1.27 ;;
             "compose ls --all --format json") printf '%s\n' "${FAKE_DOCKER_LS:-[]}" ;;
-            *" ps --all --format json") echo '{"Service":"web","Name":"shop-web-1","Image":"nginx:1.27","State":"running","Health":"","Status":"Up 2 minutes"}' ;;
+            *" ps --all --format json") echo '{"Service":"web","Name":"shop-web-1","Image":"nginx:1.27","State":"running","Health":"","Status":"Up 2 minutes","Publishers":[{"URL":"0.0.0.0","TargetPort":80,"PublishedPort":8080,"Protocol":"tcp"},{"URL":"","TargetPort":443,"PublishedPort":0,"Protocol":"tcp"}]}' ;;
             *) echo "ran: $*" ;;
           esac
           exit 0

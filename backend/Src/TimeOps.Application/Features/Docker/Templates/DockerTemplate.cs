@@ -11,7 +11,7 @@ public enum TemplateInputType
     Number,
     Select,
 
-    /// <summary>Stored as a workspace secret; the compose file gets its <c>${{ secrets.NAME }}</c> reference.</summary>
+    /// <summary>Stored encrypted on the application, or a <c>${{ secrets.NAME }}</c> reference; never written into the compose file.</summary>
     Secret,
 }
 
@@ -29,9 +29,20 @@ public sealed record TemplateInput(
     IReadOnlyList<string> Options,
     int? Generate);
 
-/// <summary>A built-in Docker application template: its form (inputs, in order) and the compose YAML they fill.</summary>
-public sealed record DockerTemplate(string Name, string Title, string Description, int Version, IReadOnlyList<TemplateInput> Inputs,
-    string Compose);
+/// <summary>
+/// How a client reaches the application's main service: <see cref="Service"/> (a compose service) on <see cref="Port"/>
+/// inside the project network. <see cref="User"/> and <see cref="Database"/> name text inputs, <see cref="Password"/> a
+/// secret input (never a value). <see cref="Url"/> is a pattern with <c>{user}</c>, <c>{password}</c>, <c>{host}</c>,
+/// <c>{port}</c> and <c>{database}</c>, filled by the client.
+/// </summary>
+public sealed record TemplateConnection(string Scheme, string Service, int Port, string? User, string? Database, string? Password, string Url);
+
+/// <summary>
+/// A built-in Docker application template: its form (inputs, in order) and the compose YAML they fill. <see cref="Category"/>
+/// and <see cref="Icon"/> are hints for the template picker.
+/// </summary>
+public sealed record DockerTemplate(string Name, string Title, string Description, int Version, string? Category, string? Icon,
+    IReadOnlyList<TemplateInput> Inputs, string Compose, TemplateConnection? Connection);
 
 /// <summary>A broken template file: the file and path in the message. Built-in templates never throw it (tests).</summary>
 public sealed class DockerTemplateException(string message) : Exception(message);
@@ -69,10 +80,26 @@ public static partial class DockerTemplateParser
     private const string MaxKey = "max";
     private const string OptionsKey = "options";
     private const string GenerateKey = "generate";
+    private const string CategoryKey = "category";
+    private const string IconKey = "icon";
+    private const string ConnectionKey = "connection";
+    private const string SchemeKey = "scheme";
+    private const string ServiceKey = "service";
+    private const string PortKey = "port";
+    private const string UserKey = "user";
+    private const string DatabaseKey = "database";
+    private const string PasswordKey = "password";
+    private const string UrlKey = "url";
+    private const string ServicesKey = "services";
+    private const int MaxPort = 65535;
+
+    /// <summary>The placeholders a connection URL may use.</summary>
+    public static readonly IReadOnlyList<string> UrlPlaceholders = ["user", "password", "host", "port", "database"];
 
     private static readonly string[] RootKeys = [ApiVersionKey, KindKey, MetadataKey, SpecKey];
-    private static readonly string[] MetadataKeys = [NameKey, TitleKey, DescriptionKey, VersionKey];
-    private static readonly string[] SpecKeys = [InputsKey, ComposeKey];
+    private static readonly string[] MetadataKeys = [NameKey, TitleKey, DescriptionKey, VersionKey, CategoryKey, IconKey];
+    private static readonly string[] SpecKeys = [InputsKey, ComposeKey, ConnectionKey];
+    private static readonly string[] ConnectionKeys = [SchemeKey, ServiceKey, PortKey, UserKey, DatabaseKey, PasswordKey, UrlKey];
     private static readonly string[] InputKeys = [LabelKey, TypeKey, DescriptionKey, DefaultKey, RequiredKey, PatternKey, MinKey, MaxKey, OptionsKey, GenerateKey];
 
     [GeneratedRegex("^[a-z][a-z0-9_]*$")]
@@ -80,6 +107,12 @@ public static partial class DockerTemplateParser
 
     [GeneratedRegex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?$")]
     private static partial Regex TemplateName();
+
+    [GeneratedRegex("^[a-z][a-z0-9+.-]*$")]
+    private static partial Regex Scheme();
+
+    [GeneratedRegex(@"\{([^{}]*)\}")]
+    private static partial Regex UrlPlaceholder();
 
     public static DockerTemplate Parse(string yaml, string file)
     {
@@ -130,8 +163,12 @@ public static partial class DockerTemplateParser
             throw Error(file, $"{SpecKey}.{ComposeKey}", $"is not valid YAML (line {error.Start.Line})");
         }
 
+        var connection = spec.Children.ContainsKey(new YamlScalarNode(ConnectionKey))
+            ? ParseConnection(Map(spec, ConnectionKey, file, SpecKey), inputs, compose, file)
+            : null;
+
         return new DockerTemplate(name, Text(metadata, TitleKey, file, MetadataKey), Text(metadata, DescriptionKey, file, MetadataKey), version,
-            inputs, compose);
+            OptionalText(metadata, CategoryKey), OptionalText(metadata, IconKey), inputs, compose, connection);
     }
 
     private static TemplateInput ParseInput(string name, YamlMappingNode node, string file, string path)
@@ -174,6 +211,45 @@ public static partial class DockerTemplateParser
         var problem = input.Default is { } value ? DockerTemplateRenderer.Problem(input, value) : null;
         if (problem is not null) throw Error(file, $"{path}.{DefaultKey}", problem);
         return input;
+    }
+
+    private static TemplateConnection ParseConnection(YamlMappingNode node, IReadOnlyList<TemplateInput> inputs, string compose, string file)
+    {
+        var path = $"{SpecKey}.{ConnectionKey}";
+        Keys(node, ConnectionKeys, file, path);
+        var scheme = Text(node, SchemeKey, file, path);
+        if (!Scheme().IsMatch(scheme)) throw Error(file, $"{path}.{SchemeKey}", "must be a URL scheme (lowercase)");
+        var service = Text(node, ServiceKey, file, path);
+        if (!ComposeServices(compose).Contains(service)) throw Error(file, $"{path}.{ServiceKey}", "must be a service of the compose file");
+        var port = Int(node, PortKey, file, path);
+        if (port is not (>= 1 and <= MaxPort)) throw Error(file, $"{path}.{PortKey}", $"is required, 1–{MaxPort}");
+
+        string? InputOf(string key, bool secret)
+        {
+            if (OptionalText(node, key) is not { } input) return null;
+            var found = inputs.FirstOrDefault(i => i.Name == input);
+            if (found is null || (found.Type == TemplateInputType.Secret) != secret)
+                throw Error(file, $"{path}.{key}", secret ? "must name a secret input" : "must name an input that is not a secret");
+            return input;
+        }
+
+        var url = Text(node, UrlKey, file, path);
+        foreach (Match match in UrlPlaceholder().Matches(url))
+            if (!UrlPlaceholders.Contains(match.Groups[1].Value))
+                throw Error(file, $"{path}.{UrlKey}", $"uses unknown placeholder {match.Value} ({string.Join(", ", UrlPlaceholders)})");
+        return new TemplateConnection(scheme, service, port.Value, InputOf(UserKey, secret: false), InputOf(DatabaseKey, secret: false),
+            InputOf(PasswordKey, secret: true), url);
+    }
+
+    /// <summary>The service names of a template's compose YAML (already checked to be YAML).</summary>
+    private static HashSet<string> ComposeServices(string compose)
+    {
+        var stream = new YamlStream();
+        stream.Load(new StringReader(compose));
+        return stream.Documents.FirstOrDefault()?.RootNode is YamlMappingNode root
+               && root.Children.TryGetValue(new YamlScalarNode(ServicesKey), out var services) && services is YamlMappingNode map
+            ? map.Children.Keys.OfType<YamlScalarNode>().Select(k => k.Value ?? "").ToHashSet(StringComparer.Ordinal)
+            : [];
     }
 
     private static void Keys(YamlMappingNode node, string[] allowed, string file, string path)

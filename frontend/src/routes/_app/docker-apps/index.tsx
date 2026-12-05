@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
-import { Container, Plus, Search, X } from "lucide-react"
+import { Container } from "lucide-react"
 import { z } from "zod"
 
 import {
@@ -9,7 +9,9 @@ import {
   SortableHead,
   TablePagination,
 } from "@/components/shared/data-list"
-import { ToneBadge } from "@/components/shared/status"
+import { Icon } from "@/components/shared/icons"
+import { AppStateText } from "@/components/docker/docker-app-status"
+import { dockerAppState } from "@/lib/docker-app"
 import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import {
@@ -27,7 +29,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { useGetDockerAppList, useGetDockerHostList } from "@/hooks/api/use-docker"
+import {
+  useGetDockerAppList,
+  useGetDockerHostList,
+  useGetDockerTemplateList,
+} from "@/hooks/api/use-docker"
 import { useDebouncedSearch } from "@/hooks/use-debounced"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
@@ -36,7 +42,7 @@ import { formatAgo } from "@/lib/format"
 
 const ALL = "all"
 /** `sortBy` values are response field names (the Api sorts by that property). */
-const SORT_FIELDS = ["name", "revision", "lastAppliedAt", "createdAt"] as const
+const SORT_FIELDS = ["name", "lastAppliedAt", "createdAt"] as const
 
 const searchSchema = z.object({
   q: z.string().optional().catch(undefined),
@@ -62,6 +68,8 @@ function DockerAppsPage() {
   const pageSize = search.pageSize ?? DEFAULT_PAGE_SIZE
   const page = search.page ?? 1
   const { data: hosts } = useGetDockerHostList(workspaceId)
+  const { data: templates } = useGetDockerTemplateList(workspaceId)
+  const templateTitle = (name: string) => templates?.find((t) => t.name === name)?.title ?? name
   const { data, isLoading, error } = useGetDockerAppList(workspaceId, {
     page,
     pageSize,
@@ -95,12 +103,7 @@ function DockerAppsPage() {
     <ListPage>
       <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-page-title">Docker apps</h1>
-            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-              {data && !filtering ? `${data.total} apps` : data ? `${data.total} matching` : "…"}
-            </span>
-          </div>
+          <h1 className="text-page-title">Docker apps</h1>
           <p className="mt-1 text-xs text-muted-foreground">
             Docker Compose projects that TimeOps deploys to your Docker hosts.
           </p>
@@ -108,7 +111,7 @@ function DockerAppsPage() {
         <Button
           render={<Link to="/docker-apps/new" search={{ dockerHostId: search.dockerHostId }} />}
         >
-          <Plus data-icon="inline-start" />
+          <Icon name="add" data-icon="inline-start" />
           New Docker app
         </Button>
       </div>
@@ -116,10 +119,10 @@ function DockerAppsPage() {
       <div className="flex shrink-0 flex-wrap items-center gap-2.5">
         <InputGroup className="w-full sm:w-72">
           <InputGroupAddon>
-            <Search />
+            <Icon name="search" />
           </InputGroupAddon>
           <InputGroupInput
-            placeholder="Search name..."
+            placeholder="Search apps..."
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
@@ -147,9 +150,14 @@ function DockerAppsPage() {
             variant="ghost"
             onClick={() => setSearch({ q: undefined, dockerHostId: undefined })}
           >
-            <X data-icon="inline-start" />
+            <Icon name="close" data-icon="inline-start" />
             Reset
           </Button>
+        )}
+        {data && (
+          <span className="ml-auto font-mono text-xs text-muted-foreground tabular-nums">
+            {data.total} {data.total === 1 ? "application" : "applications"}
+          </span>
         )}
       </div>
 
@@ -181,17 +189,22 @@ function DockerAppsPage() {
           <TableHeader className={STICKY_HEADER}>
             <TableRow>
               <SortableHead field="name" sort={search} onSort={setSearch} className="px-4">
-                Docker app
+                Application
               </SortableHead>
-              <TableHead className="px-4">Docker host</TableHead>
+              <TableHead className="px-4">Host</TableHead>
               <TableHead className="px-4">State</TableHead>
-              <SortableHead field="revision" sort={search} onSort={setSearch} className="px-4">
-                Revision
-              </SortableHead>
+              <TableHead className="px-4 text-right">Containers</TableHead>
               <SortableHead field="lastAppliedAt" sort={search} onSort={setSearch} className="px-4">
                 Last applied
               </SortableHead>
-              <TableHead className="px-4 text-right">Containers</TableHead>
+              <SortableHead
+                field="createdAt"
+                sort={search}
+                onSort={setSearch}
+                className="px-4 text-right"
+              >
+                Created
+              </SortableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -213,13 +226,26 @@ function DockerAppsPage() {
                       <Container className="size-5" />
                     </div>
                     <p className="text-sm font-semibold text-foreground">
-                      {filtering ? "No matching Docker apps" : "No Docker apps yet"}
+                      {filtering ? "No Docker apps match your filters" : "No Docker apps yet"}
                     </p>
                     <p className="text-xs">
                       {filtering
-                        ? "No Docker apps match your search or host filter."
-                        : "Paste a compose file and deploy it to one of your Docker hosts."}
+                        ? "Clear the filters or change your search."
+                        : "Create your first Compose app from a template or your own compose file."}
                     </p>
+                    {filtering ? (
+                      <Button
+                        variant="outline"
+                        onClick={() => setSearch({ q: undefined, dockerHostId: undefined })}
+                      >
+                        Clear filters
+                      </Button>
+                    ) : (
+                      <Button render={<Link to="/docker-apps/new" />}>
+                        <Icon name="add" data-icon="inline-start" />
+                        New Docker app
+                      </Button>
+                    )}
                   </div>
                 </TableCell>
               </TableRow>
@@ -232,23 +258,35 @@ function DockerAppsPage() {
                     void navigate({ to: "/docker-apps/$appId", params: { appId: app.id } })
                   }
                 >
-                  <TableCell className="px-4 py-3 font-semibold">{app.name}</TableCell>
-                  <TableCell className="px-4">{app.dockerHostName ?? "—"}</TableCell>
-                  <TableCell className="px-4">
-                    <ToneBadge tone={app.deployed ? "success" : "muted"}>
-                      {app.deployed ? "deployed" : "not deployed"}
-                    </ToneBadge>
+                  <TableCell className="px-4 py-3">
+                    <div className="font-semibold">{app.name}</div>
+                    <div className="max-w-md truncate text-xs text-subtle-foreground">
+                      {app.template ? templateTitle(app.template) : "Compose file"}
+                    </div>
+                  </TableCell>
+                  <TableCell className="px-4 font-mono text-xs whitespace-nowrap text-subtle-foreground">
+                    {app.dockerHostName ?? "—"}
                   </TableCell>
                   <TableCell className="px-4">
-                    <ToneBadge tone={app.revision > 0 ? "success" : "muted"}>
-                      rev {app.revision}
-                    </ToneBadge>
+                    <AppStateText state={dockerAppState(app)} />
                   </TableCell>
-                  <TableCell className="px-4 text-muted-foreground">
-                    {app.lastAppliedAt ? formatAgo(app.lastAppliedAt) : "never"}
+                  <TableCell className="px-4 text-right font-mono text-xs whitespace-nowrap tabular-nums">
+                    {app.runningCount}/{app.containerCount} up
                   </TableCell>
-                  <TableCell className="px-4 text-right font-mono">
-                    {app.runningCount}/{app.containerCount}
+                  <TableCell className="px-4 text-xs whitespace-nowrap">
+                    {app.lastAppliedAt ? (
+                      <span>
+                        Rev {app.revision}{" "}
+                        <span className="text-muted-foreground">
+                          · {formatAgo(app.lastAppliedAt)}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">Not deployed</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="px-4 text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                    {formatAgo(app.createdAt)}
                   </TableCell>
                 </TableRow>
               ))
