@@ -10,6 +10,7 @@ import {
   SortableHead,
   TablePagination,
 } from "@/components/shared/data-list"
+import { AppHealthBadge } from "@/components/apps/app-health-badge"
 import { ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
@@ -30,6 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useGetAppList } from "@/hooks/api/use-app"
+import { useGetAppHealth } from "@/hooks/api/use-app-health"
 import { useGetClusterList } from "@/hooks/api/use-cluster"
 import { useGetEnvironmentList } from "@/hooks/api/use-environment"
 import { useDebouncedSearch } from "@/hooks/use-debounced"
@@ -58,7 +60,7 @@ export const Route = createFileRoute("/_app/applications/")({
 })
 
 const SKELETON_ROWS = 4
-const COLUMNS = 8
+const COLUMNS = 9
 
 function ApplicationsPage() {
   const workspaceId = useWorkspaceId()
@@ -78,6 +80,13 @@ function ApplicationsPage() {
     sortDesc: search.sortDesc,
   })
   const visible = data?.items ?? []
+  // Stored health of the rows shown (background checks every few minutes, and every page check).
+  const { data: health } = useGetAppHealth(
+    workspaceId,
+    "cluster_application",
+    visible.map((app) => app.id)
+  )
+  const healthById = new Map((health ?? []).map((h) => [h.appId, h]))
   const filtering = Boolean(search.q || search.clusterId || search.environmentId)
   const clusterItems = [
     { value: ALL, label: "All clusters" },
@@ -218,6 +227,7 @@ function ApplicationsPage() {
               <SortableHead field="name" sort={search} onSort={setSearch} className="px-4">
                 Application
               </SortableHead>
+              <TableHead className="px-4">Health</TableHead>
               <TableHead className="px-4">Environment</TableHead>
               <TableHead className="px-4">Cluster</TableHead>
               <SortableHead field="namespace" sort={search} onSort={setSearch} className="px-4">
@@ -272,6 +282,9 @@ function ApplicationsPage() {
                   }
                 >
                   <TableCell className="px-4 py-3 font-semibold">{app.name}</TableCell>
+                  <TableCell className="px-4">
+                    <AppHealthBadge health={healthById.get(app.id)} />
+                  </TableCell>
                   <TableCell className="px-4">
                     {app.environment ? (
                       <EnvironmentBadge environment={app.environment} />

@@ -134,6 +134,14 @@ Only one application run per cluster can be active: starting another one while i
 busy"); start it again when the first one has finished. The same holds while the cluster's servers are being
 provisioned.
 
+## Health on the list
+
+The **Applications** list shows each application's health: TimeOps checks every deployed application in the background
+(every 5 minutes by default) and whenever its page is open. **degraded** means something is failing (a pod crash-loops
+or cannot pull its image, a Job failed); hover the badge for the reason and the failing objects. **missing** means an
+object TimeOps applied is gone from the cluster, **unknown** that the cluster could not be read (it is down, or its
+credentials changed). The time next to the badge is the age of the last check.
+
 ## The application page
 
 - **Status** (three columns): **App health** (the worst health of the application's objects, read live: Healthy,

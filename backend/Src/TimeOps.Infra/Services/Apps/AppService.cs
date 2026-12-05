@@ -3,6 +3,7 @@ using FluentValidation;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Apps;
+using TimeOps.Application.Features.Health;
 using TimeOps.Application.Features.Clusters;
 using TimeOps.Application.Features.Environments;
 using TimeOps.Application.Features.Secrets;
@@ -12,6 +13,7 @@ using TimeOps.Contracts.Apps;
 using TimeOps.Contracts.Common;
 using TimeOps.Domains.Repositories;
 using App = TimeOps.Domains.Entities.App;
+using AppHealthKind = TimeOps.Domains.Entities.AppHealthKind;
 
 namespace TimeOps.Infra.Services.Apps;
 
@@ -25,6 +27,7 @@ public sealed class AppService(
     ISourceRepositoryRepository sourceRepositories,
     ISecretResolutionService resolution,
     ISecretProtector secrets,
+    IAppHealthService health,
     TimeProvider time,
     IValidator<CreateAppRequest> createValidator,
     IValidator<UpdateAppRequest> updateValidator,
@@ -144,6 +147,8 @@ public sealed class AppService(
         if (app.InventoryCount > 0 && !forget) return AppErrors.NotUninstalled(app.Name);
         apps.Delete(app);
         await apps.SaveChangesAsync(ct);
+        // app_health has no foreign key to the application: its row goes here.
+        await health.RemoveAsync(workspaceId, AppHealthKind.ClusterApplication, appId, CancellationToken.None); // the delete is done
         return Result.Ok();
     }
 

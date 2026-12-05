@@ -12,6 +12,10 @@ public sealed class AppRepository(AppDbContext db) : Repository<App>(db), IAppRe
     private DbSet<AppRun> Runs => DbContext.Set<AppRun>();
     private DbSet<AppRunLog> Logs => DbContext.Set<AppRunLog>();
 
+    public async Task<IReadOnlyList<(Guid WorkspaceId, Guid AppId, bool Deployed)>> ListHealthTargetsAsync(CancellationToken ct) =>
+        (await Set.AsNoTracking().OrderBy(a => a.Id).Select(a => new { a.WorkspaceId, a.Id, Deployed = a.InventoryCount > 0 }).ToListAsync(ct))
+        .Select(a => (a.WorkspaceId, a.Id, a.Deployed)).ToList();
+
     public Task<App?> FindAsync(Guid workspaceId, Guid appId, CancellationToken ct) =>
         Set.FirstOrDefaultAsync(a => a.WorkspaceId == workspaceId && a.Id == appId, ct);
 

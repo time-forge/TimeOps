@@ -2,7 +2,14 @@ using TimeOps.Contracts.Servers;
 
 namespace TimeOps.Application.Features.Settings;
 
+/// <summary>
+/// The one place runtime settings are read (`.claude/rules/backend.md` "Settings"): one method per area. Today from
+/// appsettings sections, else defaults; later from the database first, without changing callers.
+/// </summary>
 public interface ISettingsService
 {
     UiSettingsResponse GetUiSettings();
+
+    /// <summary>Background health checks of applications (spec 2026-12-05-app-health-monitoring-design).</summary>
+    HealthCheckSettings GetHealthCheck();
 }

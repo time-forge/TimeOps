@@ -18,6 +18,12 @@ public sealed record AppRunFilter(Guid? AppId, RunStatus? Status, AppRunMode? Mo
 /// <summary>Applications with their runs and run logs (runs are children for repository purposes).</summary>
 public interface IAppRepository : IRepository<App>
 {
+    /// <summary>
+    /// (workspace id, app id, deployed = has an inventory) of every application, all workspaces: the health worker checks
+    /// the deployed ones and keeps the records of all (a "not deployed" record from a page check stays).
+    /// </summary>
+    Task<IReadOnlyList<(Guid WorkspaceId, Guid AppId, bool Deployed)>> ListHealthTargetsAsync(CancellationToken ct);
+
     /// <summary>Tracked; null when missing or in another workspace.</summary>
     Task<App?> FindAsync(Guid workspaceId, Guid appId, CancellationToken ct);
 

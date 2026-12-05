@@ -40,6 +40,7 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
     public const string PostgresServerKey = "Test:Database:PostgresServer";
     private const string TestEnvironment = "Development";
     private const string MonitoringEnabledKey = "Monitoring:Enabled";
+    private const string HealthCheckEnabledKey = "HealthCheck:Enabled";
 
     /// <summary>The master key every test Api runs with (32 fixed bytes, Base64): never a real one.</summary>
     public const string TestMasterKey = "VGltZU9wcyB0ZXN0IG1hc3RlciBrZXkgLSAzMiBieXQ=";
@@ -139,6 +140,8 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
         builder.UseSetting(DatabaseConfig.ProviderKey, _provider);
         // Tests drive monitoring explicitly (IServerMonitoringService); the background worker stays off.
         builder.UseSetting(MonitoringEnabledKey, bool.FalseString);
+        // Same for the application health worker (tests call ClusterAppHealthWorker.RunRoundAsync).
+        builder.UseSetting(HealthCheckEnabledKey, bool.FalseString);
         // Short leases so the worker's periodic sweep is observable in tests.
         builder.UseSetting("Provisioning:LeaseRenewSeconds", "5");
         builder.UseSetting("Provisioning:LeaseSeconds", "15");

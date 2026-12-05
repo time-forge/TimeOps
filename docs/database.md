@@ -489,6 +489,20 @@ erDiagram
         datetime joined_at
     }
 
+    app_health {
+        uuid id PK
+        uuid workspace_id FK
+        string kind "cluster_application | docker_application"
+        uuid app_id "no FK: id in the table kind names"
+        string state
+        string reason
+        string message "nullable"
+        string metadata_json "nullable; names only"
+        datetime checked_at
+        datetime changed_at
+        int consecutive_failures
+    }
+
     audit_events {
         uuid id PK
         uuid workspace_id "nullable; no FK"
@@ -1046,6 +1060,28 @@ Installation-level key ring of ASP.NET Data Protection (`PersistKeysToDbContext`
 configured on the framework entity). Each key's secret in `xml` is an `encryptedSecret` element holding TimeOps'
 `encryptedKey` (Base64 of version, master key id, nonce, tag, ciphertext). See the **Key ring** decision.
 
+### `app_health`
+
+The last health check of each application, any kind (spec `docs/superpowers/specs/2026-12-05-app-health-monitoring-design.md`):
+one row per (workspace, kind, app), written by every check (background worker every 5 minutes, the application page,
+Refresh, MCP) through `IAppHealthService`.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade |
+| `kind` | string(20) | no | `cluster_application` \| `docker_application` |
+| `app_id` | uuid | no | Plain column (no FK, like `last_run_id`): the id in `applications` or `docker_applications`. Deleting an application removes its row in the service; the worker prunes rows of applications no longer deployed |
+| `state` | string(20) | no | `healthy` \| `progressing` \| `suspended` \| `degraded` \| `missing` \| `not_deployed` \| `unknown` |
+| `reason` | string(20) | no | `ok` \| `progressing` \| `suspended` \| `pod_failing` \| `object_failing` \| `object_missing` \| `not_deployed` \| `cluster_unreachable` \| `forbidden` \| `check_failed` |
+| `message` | string(1000) | yes | One line for people, control characters removed, cut by `AppHealthReport.Create`; never a secret value |
+| `metadata_json` | string(4000) | yes | `{ clusterId, namespace, objects }`: names only, at most 10 objects of 300 characters, cut to fit |
+| `checked_at` | datetime | no | The last check |
+| `changed_at` | datetime | no | When `state` last changed |
+| `consecutive_failures` | int | no | Checks in a row that were degraded, missing or unknown; 0 after a fine one |
+
+Audit columns (`created_by`, `created_at`, `updated_by`, `updated_at`).
+
 ### `api_tokens`
 
 Personal access tokens (`ApiToken`, added 2026-11-26; design `docs/superpowers/specs/2026-11-26-api-tokens-design.md`).
@@ -1123,6 +1159,9 @@ needed; global roles stay as they are.
 
 | Table | Index | Serves |
 |---|---|---|
+| `app_health` | unique `(workspace_id, kind, app_id)` | One row per application; find before an upsert, `GET …/app-health` by kind / ids; the workspace FK |
+| `app_health` | `(workspace_id, kind, state)` | Applications in a state (degraded ones; later alerts) |
+| `applications` | (none: full scan) | `ListHealthTargetsAsync`: every application with its "deployed" flag, all workspaces, once per health round (5 minutes); a full scan of a small table, so no index (a partial one on `inventory_count > 0` would not serve the prune, which needs every application) |
 | `workspaces` | unique `slug` | Lookup by slug; default-workspace seed |
 | `users` | unique `normalized_user_name` | Login lookup (`FindByNameAsync`) |
 | `users` | `normalized_email` (unique enforced by Identity `RequireUniqueEmail`) | Login by email (`FindByEmailAsync`); "any user exists" for setup |

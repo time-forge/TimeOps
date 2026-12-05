@@ -106,6 +106,8 @@ Application, Contracts ◀── Mcp ◀── Api
   `IProxyProvider`, `IBuildQueue` in `TimeOps.Application/Abstractions/`; adapters in
   `TimeOps.Infra/{Git,Build,Deploy,Proxy}/`, registered by hand by `Platform:Mode = docker | kubernetes`.
 - **Options**: `AddOptions<T>().Bind(...).Validate(...).ValidateOnStart()`. Bad config must fail at startup.
+- **Runtime settings only through `ISettingsService`** (2026-12-05; appsettings / defaults now, database later; host
+  config excluded): `.claude/rules/backend.md` "Settings".
 
 ## Domain conventions
 

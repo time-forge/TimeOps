@@ -87,6 +87,8 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
             Assert.True(await dockerApps.TryAddRunAsync(dockerRun, Ct));
             await dockerApps.AddRunLogAsync(new DockerAppRunLog(ws.Id, dockerRun.Id, null, 1, 1, "line", now), Ct);
             await dockerApps.SaveChangesAsync(Ct);
+            var health = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IAppHealthRepository>();
+            Assert.True(await health.TryAddAsync(new AppHealthRecord(ws.Id, AppHealthKind.DockerApplication, dockerApp.Id, now), Ct));
         }
 
         Assert.Equal(HttpStatusCode.NoContent, (await keep.Client.DeleteAsync($"/api/v1/workspaces/{ws.Id}", Ct)).StatusCode);
@@ -106,6 +108,7 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         Assert.False(await db.Set<DockerAppSecretGroup>().AnyAsync(l => l.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<DockerAppRun>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<DockerAppRunLog>().AnyAsync(l => l.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<AppHealthRecord>().AnyAsync(h => h.WorkspaceId == ws.Id, Ct));
         Assert.Equal([keep.Id], (await db.Set<ApiToken>().SingleAsync(t => t.Id == token.Id, Ct)).Workspaces.Select(w => w.WorkspaceId));
     }
 }

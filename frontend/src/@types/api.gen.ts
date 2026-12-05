@@ -116,6 +116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/app-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAppHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/applications/{appId}/runs": {
         parameters: {
             query?: never;
@@ -1682,6 +1698,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["ApiTokenResponse"][];
         };
+        ApiResponseOfIReadOnlyListOfAppHealthResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["AppHealthResponse"][];
+        };
         ApiResponseOfIReadOnlyListOfClusterResponse: {
             success: boolean;
             traceId: string;
@@ -1993,6 +2014,33 @@ export interface components {
         };
         /** @enum {unknown} */
         AppHealth: "healthy" | "suspended" | "progressing" | "unknown" | "missing" | "degraded";
+        /** @enum {unknown} */
+        AppHealthKind: "cluster_application" | "docker_application";
+        AppHealthMetadata: {
+            /** Format: uuid */
+            clusterId: null | string;
+            namespace: null | string;
+            objects: string[];
+        };
+        /** @enum {unknown} */
+        AppHealthReason: "ok" | "progressing" | "suspended" | "pod_failing" | "object_failing" | "object_missing" | "not_deployed" | "cluster_unreachable" | "forbidden" | "check_failed";
+        AppHealthResponse: {
+            kind: components["schemas"]["AppHealthKind"];
+            /** Format: uuid */
+            appId: string;
+            state: components["schemas"]["AppHealthState"];
+            reason: components["schemas"]["AppHealthReason"];
+            message: null | string;
+            metadata: null | components["schemas"]["AppHealthMetadata"];
+            /** Format: date-time */
+            checkedAt: string;
+            /** Format: date-time */
+            changedAt: string;
+            /** Format: int32 */
+            consecutiveFailures: number;
+        };
+        /** @enum {unknown} */
+        AppHealthState: "healthy" | "progressing" | "suspended" | "degraded" | "missing" | "not_deployed" | "unknown";
         ApplySecretRequest: {
             appIds: string[];
         };
@@ -4180,6 +4228,49 @@ export interface operations {
             };
             /** @description Bad Gateway */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetAppHealth: {
+        parameters: {
+            query?: {
+                kind?: string;
+                appIds?: string[];
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfAppHealthResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

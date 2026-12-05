@@ -91,7 +91,9 @@ Rules:
   `FindRunForExecutionAsync`), and the secret-apply sequencer's `IWorkspaceSecretRepository.ListPendingApplyClusterIdsAsync` /
   `FindNextPendingApplyItemAsync` (all workspaces; each item carries its workspace id, used for every later call).
   The startup credential move's `ISourceRepositoryRepository.ListWithLegacyTokenAsync` (all workspaces, startup only;
-  each repository's own workspace id scopes the credential it gets).
+  each repository's own workspace id scopes the credential it gets). The health worker's
+  `IAppRepository.ListHealthTargetsAsync` (workspace id, app id, deployed; each check then uses its workspace id) and
+  `IAppHealthRepository.ListKeysAsync` / `DeleteByIdsAsync` (the prune).
   `IRunRepository.TryAddAsync`, `IAppRepository.TryAddRunAsync` and `IDockerAppRepository.TryAddRunAsync` save
   themselves to turn the one-active-run index violation into a result.
 - **Services use named methods only.** They never call `Query()` / `QueryNoTracking()` or compose LINQ on an
@@ -275,6 +277,22 @@ public readonly record struct SecretScope(Guid WorkspaceId, string Purpose); // 
   alternate keys `(workspace_id, id)`, an index for each foreign key (Postgres does not create them), and one for
   each list/filter query. Document each index with the query it serves in `docs/database.md`; drop indexes no query
   needs.
+
+## Settings (`ISettingsService`)
+
+- One service for runtime settings: `ISettingsService` (`Application/Features/Settings`), `SettingsService` (Infra). One
+  method per area returning a record with the values (`GetUiSettings()`, `GetHealthCheck()`, …). Services, workers and
+  endpoints read settings **only** through it: no `IOptions<T>` of a runtime setting and no tuning constant in a service.
+- Today it reads an appsettings section (bound and validated with `AddOptions<T>().Validate(...).ValidateOnStart()`),
+  else the defaults declared next to the record. Later it reads the database first (admin-editable, validated with the
+  same rules, audited `settings.update`); callers do not change. So read it when needed (per call, per worker round),
+  never copy a value into a constructor field.
+- Not settings: host config (`Database:*`, `Encryption:*`, URLs / `AllowedHosts`, auth cookie) stays in config /
+  environment, read at startup, never stored in the database nor editable in the UI.
+- Engines (`TimeOps.Provisioning`, `Kubernetes`, `Sources`, `Docker`) cannot reference Application: Infra reads the
+  values from `ISettingsService` and passes them in (parameters or the engine's own options object).
+- Existing options (`MonitoringOptions`, `TerminalOptions`, `ProvisioningOptions`, `SourcesOptions`, `HelmOptions`,
+  `McpOptions`) move behind it gradually; new settings start there.
 
 ## Endpoints (minimal API)
 

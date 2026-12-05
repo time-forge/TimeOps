@@ -16,6 +16,9 @@ Enums are snake_case strings. Runs (plan / apply / uninstall): see "Runs" below.
 | GET | `/api/v1/workspaces/{ws}/applications/{id}/resources` | `AppResourceTreeResponse`: the application's objects read live (its inventory) with their children (Deployment → ReplicaSet → Pod; StatefulSet / DaemonSet / Job → Pod; CronJob → Job → Pod; Service → EndpointSlice) and the health of each; nothing stored, polled by the page. Nothing deployed → `health: missing`, no nodes, no cluster call. Spec: `docs/superpowers/specs/2026-11-12-application-resource-tree-design.md` | 404 `APP_NOT_FOUND` / `CLUSTER_NOT_FOUND`, 403 `CLUSTER_RESOURCE_FORBIDDEN`, 502 `CLUSTER_UNREACHABLE` / `CLUSTER_KUBECONFIG_UNREADABLE` |
 | DELETE | `/api/v1/workspaces/{ws}/applications/{id}?forget=` | 204. Allowed when nothing is deployed (never applied, or uninstalled). With objects in the cluster only with `forget=true`: removes it from TimeOps **without touching the cluster** (the UI confirms). Run history stays | 404 `APP_NOT_FOUND`, 409 `APP_NOT_UNINSTALLED` / `APP_RUN_ACTIVE` (a run is queued or running: wait or cancel it) |
 
+Health: the list does not carry it; the page reads `GET …/app-health?kind=cluster_application&appIds=…`
+(`docs/api/app-health.md`). Every `GET …/applications/{id}/resources` records the application's health there.
+
 ## Bodies
 
 - **Secret references** (`docs/api/secrets.md`): `${{ secrets.NAME }}` (inner spaces ignored, `$${{` = literal `${{`).

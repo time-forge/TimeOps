@@ -68,6 +68,15 @@ per Docker host (filtered unique index); a provisioning run on the host's server
 Live events reuse `RunLog`/`RunStep` (`SubscribeDocker`) plus `DockerAppRunStatus`. Spec:
 `docs/superpowers/specs/2026-12-04-docker-target-design.md`.
 
+## Application health checks (implemented, cluster applications)
+
+`ClusterAppHealthWorker` (Api): every `ISettingsService.GetHealthCheck().Interval` (default 5 minutes, read every round;
+first round one interval after start) lists applications (`IAppRepository.ListHealthTargetsAsync`), prunes
+`app_health` rows of deleted ones, and calls `IAppResourceService.GetTreeAsync` per deployed application in its own scope
+(`MaxParallelism`, per-application timeout). The service records the health itself (`IAppHealthService`), the same as
+a page check. Observation only; no lease (a missed or repeated round is harmless). Off in tests (`HealthCheck:Enabled`);
+tests call `RunRoundAsync`. Spec: `docs/superpowers/specs/2026-12-05-app-health-monitoring-design.md`.
+
 ## Scaling
 
 The Api design assumes a single instance. With several replicas (Postgres only), replace `IBuildQueue` with a

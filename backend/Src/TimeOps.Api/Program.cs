@@ -21,6 +21,7 @@ if (commandArgs is not null) builder.Logging.ClearProviders();
 // reads the key ring from the database, so this stays the first registration.
 builder.Services.AddHostedService<DatabaseInitializer>();
 builder.Services.AddHostedService<ServerMonitorWorker>();
+builder.Services.AddHostedService<ClusterAppHealthWorker>();
 builder.Services.AddHostedService<RunWorker>();
 builder.Services.AddHostedService<AppRunWorker>();
 builder.Services.AddHostedService<DockerAppRunWorker>();
@@ -32,6 +33,7 @@ builder.Services.AddTimeOpsServices();
 builder.Services.AddTimeOpsAuth(builder.Services.AddTimeOpsIdentity());
 builder.Services.AddTimeOpsApplication();
 builder.Services.AddTimeOpsMonitoring(builder.Configuration);
+builder.Services.AddTimeOpsHealthCheck(builder.Configuration);
 builder.Services.AddTimeOpsProvisioningRuns(builder.Configuration);
 builder.Services.AddTimeOpsTerminal(builder.Configuration);
 builder.Services.AddTimeOpsSources(builder.Configuration);
