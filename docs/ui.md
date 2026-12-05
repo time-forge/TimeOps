@@ -45,6 +45,12 @@ bottom dock (Terminal/Logs/Port forwards tabs) was removed: see "No bottom dock"
 - **Control height** comes from one token (`--control-height` = 32px in `src/index.css`, utilities `h-control` /
   `size-control`): Button default / sm / icon / icon-sm, Input, InputGroup, Select (both sizes), Combobox, TabsList.
   Only xs (24px, buttons inside a cell or an input) and lg (36px) differ. Never set `h-7` / `h-8` on a control.
+- **Button metrics** (Dockyard mockup, 2026-12-05; `components/ui/button.tsx`): default and sm are the same, 12px text
+  (`text-xs`), 14px side padding (12px on the icon side), 14px icons, 6px gap. Change them there only, never per page.
+- **Control radius** is one token, `--radius-control` = 6px (`rounded-control`, `src/index.css`): Button, Input,
+  Textarea, Select trigger, InputGroup, Combobox, TabsList and the ⌘K input; parts inside a control (tab triggers,
+  buttons in an input group) use `rounded-[calc(var(--radius-control)-2px)]`. Fields keep 14px text and 12px side
+  padding. Menus and popovers keep `rounded-lg`, cards `rounded-xl`.
   Fields, buttons and tabs show focus and errors with their border colour only (no 3px ring); checkboxes and sidebar
   items keep their keyboard-only focus ring.
 - **Text colours: three tiers** (PodLens): `foreground` for names, titles and values; `subtle-foreground` for

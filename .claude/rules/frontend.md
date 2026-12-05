@@ -117,7 +117,8 @@ src/
   Input, Select or InputGroup; change the token instead.
 - **Controls are shadcn components, radius comes from the scale** (`docs/ui.md` "Principles"): never hand-write a
   button, pill, segmented switch, chip or skeleton; use `Button` (variants for meaning, token classes for a state
-  colour), `Tabs`, `InputGroup`, `Badge` / `ToneBadge`, `Skeleton`, and do not override their radius. Hand-drawn
+  colour), `Tabs`, `InputGroup`, `Badge` / `ToneBadge`, `Skeleton`, and do not override their radius (controls share
+  `--radius-control`, `rounded-control`, 6px). Hand-drawn
   shapes pick the radius by role: surfaces (cards, panels, canvases) `rounded-xl`, blocks inside a surface (alerts,
   bordered lists, events) `rounded-lg`, rows and code `rounded-md`, dots / avatars `rounded-full`. Outside
   `components/ui/` never use `rounded` (4px), `rounded-sm`, `rounded-2xl`+ or `rounded-[…]`. Ports of a mockup follow
