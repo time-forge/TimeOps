@@ -1,0 +1,282 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Json;
+using TimeOps.Api.Endpoints;
+using TimeOps.Application.Common;
+using TimeOps.Application.Features.Docker;
+using TimeOps.Application.Features.Docker.Templates;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TimeOps.Contracts.Docker;
+using TimeOps.Contracts.Runs;
+using TimeOps.Contracts.Secrets;
+using AuditActions = TimeOps.Domains.Entities.AuditActions;
+using AuditCategory = TimeOps.Domains.Entities.AuditCategory;
+using AuditEvent = TimeOps.Domains.Entities.AuditEvent;
+using TimeOps.IntegrationTests.FeatureTests.SecretStoreTest;
+using TimeOps.IntegrationTests.FeatureTests.ServerTest;
+using TimeOps.IntegrationTests.Infrastructure;
+using Xunit;
+
+namespace TimeOps.IntegrationTests.FeatureTests.DockerTest;
+
+/// <summary>Docker applications from templates (spec 2026-12-04-docker-templates-design).</summary>
+public sealed class DockerTemplateTests(DockerApiFactory api) : IClassFixture<DockerApiFactory>
+{
+    private const string Postgres = "postgres";
+    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(20);
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static string AppsUrl(TestWorkspace ws) => ws.Url(DockerAppEndpoints.Group);
+    private static string AppUrl(TestWorkspace ws, Guid id) => ws.Url($"{DockerAppEndpoints.Group}/{id}");
+
+    private async Task<(TestWorkspace Ws, DockerHostResponse Host, string HostName)> HostAsync()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var hostName = ServerRequests.NewHost("docker");
+        var server = await ServerRequests.CreateAsync(ws, ServerRequests.Create(hostName));
+        var host = await ApiAssert.Success<DockerHostResponse>(
+            await ws.Client.PostAsJsonAsync(ws.Url(DockerHostEndpoints.Group), new CreateDockerHostRequest(server.Id, null), TestJson.Options, Ct));
+        return (ws, host, hostName);
+    }
+
+    private static Task<HttpResponseMessage> PostAsync(TestWorkspace ws, Guid hostId, Dictionary<string, string?>? inputs = null,
+        Dictionary<string, string?>? secrets = null, IReadOnlyList<Guid>? groups = null, string template = Postgres, string name = "shop") =>
+        ws.Client.PostAsJsonAsync(AppsUrl(ws), new CreateDockerAppRequest(hostId, name, null, null, groups, template, inputs ?? [], secrets),
+            TestJson.Options, Ct);
+
+    private static async Task<List<WorkspaceSecretResponse>> SecretsAsync(TestWorkspace ws) =>
+        await ApiAssert.Success<List<WorkspaceSecretResponse>>(await ws.Client.GetAsync(SecretRequests.Url(ws), Ct));
+
+    [Fact]
+    public async Task ListTemplates_ReturnsPostgresWithItsInputs()
+    {
+        var (ws, _, _) = await HostAsync();
+
+        var list = await ApiAssert.Success<List<DockerTemplateResponse>>(await ws.Client.GetAsync(ws.Url(DockerTemplateEndpoints.Group), Ct));
+
+        var postgres = Assert.Single(list, t => t.Name == Postgres);
+        Assert.Equal(["version", "user", "database", "password", "port"], postgres.Inputs.Select(i => i.Name));
+        Assert.Equal(DockerTemplateInputType.Secret, postgres.Inputs.Single(i => i.Name == "password").Type);
+    }
+
+    private static string RevealUrl(TestWorkspace ws, Guid id, string input) => $"{AppUrl(ws, id)}/template-values/{input}/reveal";
+
+    private static async Task<string> RevealAsync(TestWorkspace ws, Guid id, string input = "password") =>
+        (await ApiAssert.Success<DockerTemplateValueResponse>(await ws.Client.PostAsync(RevealUrl(ws, id, input), null, Ct))).Value;
+
+    private static Task<HttpResponseMessage> PutAsync(TestWorkspace ws, Guid id, Dictionary<string, string?>? secrets, string version = "18-alpine") =>
+        ws.Client.PutAsJsonAsync(AppUrl(ws, id), new UpdateDockerAppRequest(null, null, null, Map(("version", version)), secrets), TestJson.Options, Ct);
+
+    private async Task<Guid> ApplyAsync(TestWorkspace ws, Guid appId, Guid? fromRunId = null)
+    {
+        var run = await ApiAssert.Success<DockerAppRunResponse>(await ws.Client.PostAsJsonAsync($"{AppUrl(ws, appId)}{DockerAppRunEndpoints.AppRuns}",
+            new StartDockerAppRunRequest(DockerAppRunMode.Apply, fromRunId), TestJson.Options, Ct));
+        await WaitAsync(ws, run.Id);
+        return run.Id;
+    }
+
+    private async Task<List<AuditEvent>> AuditAsync(Guid workspaceId, Guid appId)
+    {
+        using var scope = api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TimeOps.Infra.Contexts.AppDbContext>();
+        var key = appId.ToString();
+        return await db.Set<AuditEvent>().AsNoTracking().Where(e => e.WorkspaceId == workspaceId && e.TargetKey == key).ToListAsync(Ct);
+    }
+
+    [Fact]
+    public async Task Create_EmptyPassword_IsGeneratedAndStoredOnTheApp_NotAsAWorkspaceSecret()
+    {
+        var (ws, host, hostName) = await HostAsync();
+
+        var app = await ApiAssert.Success<DockerAppResponse>(await PostAsync(ws, host.Id, new() { ["port"] = "5433" }));
+
+        Assert.Equal(Postgres, app.Template);
+        Assert.Equal(1, app.TemplateVersion);
+        Assert.Equal("18-alpine", app.Inputs["version"]);
+        Assert.Equal("5433", app.Inputs["port"]);
+        Assert.Empty(app.TemplateSecrets);
+        Assert.Empty(app.SecretRefs);
+        Assert.Contains("\"${TIMEOPS_INPUT_PASSWORD}\"", app.Compose);
+        Assert.Empty(await SecretsAsync(ws));
+        var password = await RevealAsync(ws, app.Id);
+        Assert.Matches("^[A-Za-z0-9]{32}$", password);
+        Assert.DoesNotContain(password, app.Compose);
+
+        var runId = await ApplyAsync(ws, app.Id);
+        Assert.Equal($"TIMEOPS_INPUT_PASSWORD=\"{password}\"\n", api.Docker.EnvFiles[hostName]["shop"]);
+        Assert.All(api.Docker.Calls.Where(c => c.Host == hostName), c => Assert.DoesNotContain(password, c.Script));
+        var logs = await ApiAssert.Success<List<RunLogLine>>(await ws.Client.GetAsync(ws.Url($"{DockerAppRunEndpoints.Group}/{runId}/logs"), Ct));
+        Assert.Contains(logs, l => l.Text.StartsWith("env:", StringComparison.Ordinal) && l.Text.Contains("****", StringComparison.Ordinal));
+        Assert.DoesNotContain(logs, l => l.Text.Contains(password, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Reveal_IsAudited_WithTheInputName_NeverTheValue()
+    {
+        var (ws, host, _) = await HostAsync();
+        var app = await ApiAssert.Success<DockerAppResponse>(await PostAsync(ws, host.Id, secrets: new() { ["password"] = "audit-me-pa55" }));
+
+        await RevealAsync(ws, app.Id);
+
+        var reveal = Assert.Single(await AuditAsync(ws.Id, app.Id));
+        Assert.Equal((AuditActions.SecretReveal, AuditCategory.Application, TimeOpsApiFactory.AdminEmail), (reveal.Action, reveal.Category, reveal.ActorName));
+        Assert.Contains("password", reveal.Details, StringComparison.Ordinal);
+        Assert.DoesNotContain("audit-me-pa55", reveal.Details ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RepeatedRun_UsesTheStoredValueOfItsSnapshot_NotTheCurrentOne()
+    {
+        var (ws, host, hostName) = await HostAsync();
+        var app = await ApiAssert.Success<DockerAppResponse>(await PostAsync(ws, host.Id, secrets: new() { ["password"] = "first-pa55" }));
+        var first = await ApplyAsync(ws, app.Id);
+        await ApiAssert.Success<DockerAppResponse>(await PutAsync(ws, app.Id, Map(("password", "second-pa55"))));
+
+        await ApplyAsync(ws, app.Id, fromRunId: first);
+
+        Assert.Equal("TIMEOPS_INPUT_PASSWORD=\"first-pa55\"\n", api.Docker.EnvFiles[hostName]["shop"]);
+        await ApplyAsync(ws, app.Id);
+        Assert.Equal("TIMEOPS_INPUT_PASSWORD=\"second-pa55\"\n", api.Docker.EnvFiles[hostName]["shop"]);
+    }
+
+    [Fact]
+    public async Task Create_TypedPassword_IsStoredOnTheApp_AndRevealed()
+    {
+        var (ws, host, _) = await HostAsync();
+
+        var app = await ApiAssert.Success<DockerAppResponse>(await PostAsync(ws, host.Id, secrets: new() { ["password"] = "chosen pa$$ \"x\"" }));
+
+        Assert.Equal("chosen pa$$ \"x\"", await RevealAsync(ws, app.Id));
+        Assert.Empty(await SecretsAsync(ws));
+    }
+
+    [Theory]
+    [InlineData("${{ secrets.DB_PASS }}")]
+    [InlineData("${{secrets.DB_PASS}}")]
+    [InlineData("  ${{   secrets.DB_PASS   }}  ")]
+    public async Task Create_PasswordAsSecretReference_UsesTheWorkspaceSecret(string reference)
+    {
+        var (ws, host, hostName) = await HostAsync();
+        await SecretRequests.CreateAsync(ws, "DB_PASS", "from-the-store");
+
+        var app = await ApiAssert.Success<DockerAppResponse>(await PostAsync(ws, host.Id, secrets: new() { ["password"] = reference }));
+
+        Assert.Equal("DB_PASS", app.TemplateSecrets["password"]);
+        Assert.Equal(["DB_PASS"], app.SecretRefs);
+        Assert.Contains("\"${{ secrets.DB_PASS }}\"", app.Compose);
+        await ApiAssert.Error(await ws.Client.PostAsync(RevealUrl(ws, app.Id, "password"), null, Ct), HttpStatusCode.NotFound,
+            DockerAppErrors.Codes.TemplateValueNotFound);
+
+        await ApplyAsync(ws, app.Id);
+        Assert.Equal("TIMEOPS_SECRET_DB_PASS=\"from-the-store\"\n", api.Docker.EnvFiles[hostName]["shop"]);
+    }
+
+    [Fact]
+    public async Task Create_InvalidInputs_BadOrUnknownReference_UnknownTemplate_AndComposeWithTemplate_AreRefused()
+    {
+        var (ws, host, _) = await HostAsync();
+
+        var invalid = await ApiAssert.Error(await PostAsync(ws, host.Id, new() { ["user"] = "Bad User", ["version"] = "9", ["nope"] = "x" },
+                new() { ["password"] = "${{ secret.db_pass }}" }),
+            HttpStatusCode.BadRequest, DockerAppErrors.Codes.TemplateInputInvalid);
+        Assert.Equal(["inputs.nope", "inputs.password", "inputs.user", "inputs.version"], invalid.Details!.Keys.Order());
+        await ApiAssert.Error(await PostAsync(ws, host.Id, secrets: new() { ["password"] = "${{ secrets.MISSING }}" }),
+            HttpStatusCode.BadRequest, DockerAppErrors.Codes.SecretUnknown);
+        await ApiAssert.Error(await PostAsync(ws, host.Id, template: "nosuch"), HttpStatusCode.BadRequest, DockerAppErrors.Codes.TemplateUnknown);
+        await ApiAssert.Error(await ws.Client.PostAsJsonAsync(AppsUrl(ws),
+                new CreateDockerAppRequest(host.Id, "shop", "services:\n  a:\n    image: x\n", null, null, Postgres), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+        // A digit-leading name is fine: nothing is named after it any more.
+        await ApiAssert.Success<DockerAppResponse>(await PostAsync(ws, host.Id, name: "1db"));
+    }
+
+    [Fact]
+    public async Task Update_EmptyKeeps_ValueReplaces_ReferenceSwitches_AndComposeIsRefused()
+    {
+        var (ws, host, _) = await HostAsync();
+        await SecretRequests.CreateAsync(ws, "DB_PASS");
+        var app = await ApiAssert.Success<DockerAppResponse>(await PostAsync(ws, host.Id));
+        var generated = await RevealAsync(ws, app.Id);
+
+        var updated = await ApiAssert.Success<DockerAppResponse>(await PutAsync(ws, app.Id, Map(("password", "")), "16-alpine"));
+        Assert.Contains("postgres:16-alpine", updated.Compose);
+        Assert.Equal(generated, await RevealAsync(ws, app.Id));
+
+        await ApiAssert.Success<DockerAppResponse>(await PutAsync(ws, app.Id, Map(("password", "rotated-pa55"))));
+        Assert.Equal("rotated-pa55", await RevealAsync(ws, app.Id));
+
+        var referenced = await ApiAssert.Success<DockerAppResponse>(await PutAsync(ws, app.Id, Map(("password", "${{ secrets.DB_PASS }}"))));
+        Assert.Equal("DB_PASS", referenced.TemplateSecrets["password"]);
+        await ApiAssert.Error(await ws.Client.PostAsync(RevealUrl(ws, app.Id, "password"), null, Ct), HttpStatusCode.NotFound,
+            DockerAppErrors.Codes.TemplateValueNotFound);
+        var kept = await ApiAssert.Success<DockerAppResponse>(await PutAsync(ws, app.Id, null));
+        Assert.Equal("DB_PASS", kept.TemplateSecrets["password"]);
+
+        var back = await ApiAssert.Success<DockerAppResponse>(await PutAsync(ws, app.Id, Map(("password", "typed-again"))));
+        Assert.Empty(back.TemplateSecrets);
+        Assert.Equal("typed-again", await RevealAsync(ws, app.Id));
+
+        await ApiAssert.Error(await ws.Client.PutAsJsonAsync(AppUrl(ws, app.Id),
+                new UpdateDockerAppRequest("services:\n  a:\n    image: x\n", null), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, DockerAppErrors.Codes.TemplateMismatch);
+        var plain = await ApiAssert.Success<DockerAppResponse>(await ws.Client.PostAsJsonAsync(AppsUrl(ws),
+            new CreateDockerAppRequest(host.Id, "plain", "services:\n  a:\n    image: x\n", null), TestJson.Options, Ct));
+        await ApiAssert.Error(await PutAsync(ws, plain.Id, null), HttpStatusCode.BadRequest, DockerAppErrors.Codes.TemplateMismatch);
+        await ApiAssert.Error(await ws.Client.PostAsync(RevealUrl(ws, plain.Id, "password"), null, Ct), HttpStatusCode.NotFound,
+            DockerAppErrors.Codes.TemplateValueNotFound);
+    }
+
+    /// <summary>
+    /// The rendered PostgreSQL compose file on this machine's Docker (opt-in: TIMEOPS_DOCKER_E2E=1): it starts, becomes
+    /// healthy with the password from the env file, and accepts a login.
+    /// </summary>
+    [Fact]
+    public async Task PostgresTemplate_StartsHealthy_OnRealDocker()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("TIMEOPS_DOCKER_E2E") == "1", "Set TIMEOPS_DOCKER_E2E=1 to run against the local Docker.");
+        var dir = Directory.CreateTempSubdirectory("timeops-pg-template-").FullName;
+        const string project = "timeops-e2e-pg";
+        try
+        {
+            var postgres = DockerTemplateCatalog.BuiltIn.Find(Postgres)!;
+            var compose = DockerTemplateRenderer.Render(postgres,
+                new Dictionary<string, string> { ["version"] = "18-alpine", ["user"] = "postgres", ["database"] = "app" },
+                new Dictionary<string, string>(), ["password"]);
+            await File.WriteAllTextAsync(Path.Combine(dir, "compose.yaml"), DockerSecrets.HostCompose(compose, []), Ct);
+            await File.WriteAllTextAsync(Path.Combine(dir, ".timeops.env"), DockerSecrets.EnvFile(new Dictionary<string, string>(),
+                new Dictionary<string, string> { ["password"] = "pa$$-\"word" })!, Ct);
+
+            Assert.Equal(0, await DockerAsync(dir, "compose", "--env-file", ".timeops.env", "-p", project, "up", "-d", "--wait", "--wait-timeout", "120"));
+            Assert.Equal(0, await DockerAsync(dir, "compose", "--env-file", ".timeops.env", "-p", project, "exec", "-T", "-e", "PGPASSWORD=pa$$-\"word",
+                "db", "psql", "-h", "127.0.0.1", "-U", "postgres", "-d", "app", "-c", "select 1"));
+        }
+        finally
+        {
+            await DockerAsync(dir, "compose", "--env-file", ".timeops.env", "-p", project, "down", "-v");
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private static Dictionary<string, string?> Map(params (string Key, string? Value)[] pairs) => pairs.ToDictionary(p => p.Key, p => p.Value);
+
+    private static async Task<int> DockerAsync(string dir, params string[] args)
+    {
+        using var process = Process.Start(new ProcessStartInfo("docker", args) { WorkingDirectory = dir, RedirectStandardOutput = true, RedirectStandardError = true })!;
+        await process.StandardOutput.ReadToEndAsync(Ct);
+        await process.StandardError.ReadToEndAsync(Ct);
+        await process.WaitForExitAsync(Ct);
+        return process.ExitCode;
+    }
+
+    private static async Task WaitAsync(TestWorkspace ws, Guid runId)
+    {
+        var deadline = DateTime.UtcNow + WaitLimit;
+        while ((await ApiAssert.Success<DockerAppRunDetailResponse>(await ws.Client.GetAsync(ws.Url($"{DockerAppRunEndpoints.Group}/{runId}"), Ct)))
+               .Run.Status is RunStatus.Queued or RunStatus.Running)
+        {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException();
+            await Task.Delay(50, Ct); // polling for completion, not a timing assertion
+        }
+    }
+}

@@ -14,10 +14,12 @@ import {
   dockerAppRunService,
   dockerAppService,
   dockerHostService,
+  dockerTemplateService,
 } from "@/services/api/docker-service"
 
 export const DOCKER_QUERY_KEYS = {
   UseGetDockerHostList: (workspaceId?: string) => ["UseGetDockerHostList", workspaceId],
+  UseGetDockerTemplateList: (workspaceId?: string) => ["UseGetDockerTemplateList", workspaceId],
   UseGetDockerAppList: (workspaceId?: string, query?: DockerAppListQuery) =>
     query ? ["UseGetDockerAppList", workspaceId, query] : ["UseGetDockerAppList", workspaceId],
   UseGetDockerAppById: (workspaceId?: string, appId?: string) => [
@@ -136,6 +138,14 @@ export const useRefreshDockerApp = (workspaceId?: string, options?: ActionOption
   })
 }
 
+/** Reveals a stored template secret input; the value is never put in the query cache. */
+export const useRevealDockerTemplateValue = (workspaceId?: string, options?: ActionOptions) =>
+  useMutation({
+    mutationFn: ({ appId, input }: { appId: string; input: string }) =>
+      dockerAppService.revealTemplateValue(workspaceId!, appId, input),
+    meta: options?.meta,
+  })
+
 export const useDeleteDockerApp = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateApps()
   return useMutation({
@@ -189,3 +199,12 @@ export const useCancelDockerAppRun = (workspaceId?: string, options?: ActionOpti
     meta: options?.meta,
   })
 }
+
+/** Built-in templates; they change only with a TimeOps release. */
+export const useGetDockerTemplateList = (workspaceId?: string) =>
+  useQuery({
+    queryKey: DOCKER_QUERY_KEYS.UseGetDockerTemplateList(workspaceId),
+    queryFn: () => dockerTemplateService.getList(workspaceId!),
+    enabled: Boolean(workspaceId),
+    staleTime: Infinity,
+  })

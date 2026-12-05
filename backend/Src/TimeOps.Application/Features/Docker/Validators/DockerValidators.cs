@@ -95,7 +95,10 @@ public sealed class CreateDockerAppRequestValidator : AbstractValidator<CreateDo
     {
         RuleFor(x => x.DockerHostId).NotEmpty();
         DockerValidation.AppName(this, x => x.Name);
-        DockerValidation.Compose(this, x => x.Compose);
+        RuleFor(x => x.Compose).Must((r, compose) => (compose is null) != (r.Template is null))
+            .WithMessage("Send either a compose file or a template, not both.");
+        RuleFor(x => x.Template).MaximumLength(DockerApp.TemplateMaxLength);
+        When(x => x.Compose is not null, () => DockerValidation.Compose(this, x => x.Compose));
         DockerValidation.Timeout(this, x => x.TimeoutSeconds);
         DockerValidation.SecretGroups(this, x => x.SecretGroupIds);
     }
@@ -105,7 +108,9 @@ public sealed class UpdateDockerAppRequestValidator : AbstractValidator<UpdateDo
 {
     public UpdateDockerAppRequestValidator()
     {
-        DockerValidation.Compose(this, x => x.Compose);
+        RuleFor(x => x.Compose).Must((r, compose) => compose is not null || r.Inputs is not null)
+            .WithMessage("Send the compose file (compose applications) or the inputs (template applications).");
+        When(x => x.Compose is not null, () => DockerValidation.Compose(this, x => x.Compose));
         DockerValidation.Timeout(this, x => x.TimeoutSeconds);
         DockerValidation.SecretGroups(this, x => x.SecretGroupIds);
     }

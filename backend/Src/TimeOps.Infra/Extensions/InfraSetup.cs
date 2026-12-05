@@ -115,6 +115,8 @@ public static class InfraSetup
         services.AddSingleton<IManifestApplier>(sp => new ServerSideApplier(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IAppRunQueue, InMemoryAppRunQueue>();
         services.AddSingleton<IDockerAppRunQueue, InMemoryDockerAppRunQueue>();
+        // Built-in Docker templates, parsed here: a broken one stops the start (bad config fails at startup).
+        services.AddSingleton(TimeOps.Application.Features.Docker.Templates.DockerTemplateCatalog.BuiltIn);
         services.AddScoped<DockerHostSessions>();
         // Source engine (SourcesOptions bound by the host): one instance for fetching and for cache cleanup.
         services.AddSingleton(sp => new TimeOps.Sources.GitSources(sp.GetRequiredService<IOptions<TimeOps.Sources.SourcesOptions>>().Value,

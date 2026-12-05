@@ -43,7 +43,18 @@ public static class DockerMappings
     public static DockerAppResponse ToResponse(this DockerApp app, string? hostName, string? compose) =>
         new(app.Id, app.Name, app.DockerHostId, hostName, compose, compose is null, app.TimeoutSeconds, app.Deployed, app.Revision,
             app.LastAppliedAt, app.LastRunId, ReadContainers(app.ContainersJson), app.ContainersAt, app.CreatedAt, app.CreatedBy, app.UpdatedAt,
-            app.SecretGroupIds(), app.SecretRefs());
+            app.SecretGroupIds(), app.SecretRefs(), app.Template, app.TemplateVersion, ReadMap(app.InputsJson), ReadMap(app.TemplateSecretsJson));
+
+    public static IReadOnlyDictionary<string, string> ReadMap(string json) =>
+        JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new Dictionary<string, string>();
+
+    public static string WriteMap(IReadOnlyDictionary<string, string> map) =>
+        JsonSerializer.Serialize(map.OrderBy(p => p.Key, StringComparer.Ordinal).ToDictionary(p => p.Key, p => p.Value));
+
+    public static DockerTemplateResponse ToResponse(this Templates.DockerTemplate template) =>
+        new(template.Name, template.Title, template.Description, template.Version,
+            [.. template.Inputs.Select(i => new DockerTemplateInputResponse(i.Name, i.Label, Enum.Parse<DockerTemplateInputType>(i.Type.ToString()),
+                i.Description, i.Default, i.Required, i.Pattern, i.Min, i.Max, i.Options, i.Generate))]);
 
     public static DockerAppRunResponse ToResponse(this DockerAppRun run) =>
         new(run.Id, run.AppId, run.DockerHostId, run.AppName, run.Mode.ToContract(), run.Status.ToContract(), run.Revision, run.TriggeredBy,
@@ -101,6 +112,23 @@ public static class DockerMappings
         catch (Exception)
         {
             // The exception says nothing useful to a user and could name internals: null is enough.
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// A template application's (or run's) stored secret input values: empty when there are none, null when they do not
+    /// decrypt (the encryption keys changed).
+    /// </summary>
+    public static IReadOnlyDictionary<string, string>? RevealTemplateValues(this ISecretProtector secrets, Guid workspaceId, string? ciphertext)
+    {
+        if (ciphertext is null) return new Dictionary<string, string>(StringComparer.Ordinal);
+        try
+        {
+            return secrets.DecryptJson<Dictionary<string, string>>(ciphertext, new SecretScope(workspaceId, SecretPurposes.DockerTemplateValues));
+        }
+        catch (Exception)
+        {
             return null;
         }
     }

@@ -14,4 +14,9 @@
         <ProjectReference Include="..\TimeOps.Docker\TimeOps.Docker.csproj" />
     </ItemGroup>
 
+    <!-- Built-in Docker application templates (Features/Docker/Templates), parsed strictly by DockerTemplateCatalog. -->
+    <ItemGroup>
+        <EmbeddedResource Include="Features/Docker/Templates/*.yaml" LogicalName="DockerTemplates/%(Filename)%(Extension)" />
+    </ItemGroup>
+
 </Project>

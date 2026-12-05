@@ -46,6 +46,11 @@ public static class DockerAppErrors
         public const string SecretUnknown = "DOCKER_APP_SECRET_UNKNOWN";
         public const string SecretGroupUnknown = "DOCKER_APP_SECRET_GROUP_UNKNOWN";
         public const string SecretGroupScoped = "DOCKER_APP_SECRET_GROUP_SCOPED";
+        public const string TemplateUnknown = "DOCKER_APP_TEMPLATE_UNKNOWN";
+        public const string TemplateInputInvalid = "DOCKER_APP_TEMPLATE_INPUT_INVALID";
+        public const string TemplateMismatch = "DOCKER_APP_TEMPLATE_MISMATCH";
+        public const string TemplateValueNotFound = "DOCKER_APP_TEMPLATE_VALUE_NOT_FOUND";
+        public const string TemplateValuesUnreadable = "DOCKER_APP_TEMPLATE_VALUES_UNREADABLE";
     }
 
     public static AppError NotFound(Guid appId) =>
@@ -81,6 +86,36 @@ public static class DockerAppErrors
     public static AppError SecretGroupScoped(IEnumerable<string> groups) =>
         AppError.BadRequest(Codes.SecretGroupScoped,
             $"Secret group(s) {string.Join(", ", groups)} have scopes (clusters, namespaces, environments): Docker applications can attach only groups without scopes for now.");
+
+    public static AppError TemplateUnknown(string template) =>
+        AppError.BadRequest(Codes.TemplateUnknown, $"There is no Docker template named '{template}'.");
+
+    private const string InputsField = "inputs.";
+    private const int BadRequest = 400;
+
+    /// <summary>Problems by input name, in <c>details["inputs.&lt;name&gt;"]</c>.</summary>
+    public static AppError TemplateInputInvalid(IReadOnlyDictionary<string, string> problems) =>
+        AppError.WithDetails(BadRequest, Codes.TemplateInputInvalid, "Some template inputs are not valid.",
+            problems.ToDictionary(p => InputsField + p.Key, p => new[] { $"'{p.Key}' {p.Value}." }));
+
+    private const string UnreadableProblem = "cannot be decrypted (the encryption keys of this installation changed): enter it again";
+
+    /// <summary>A stored secret input left empty on edit while the stored values do not decrypt: never replaced silently.</summary>
+    public static AppError TemplateInputUnreadable(string input) =>
+        TemplateInputInvalid(new Dictionary<string, string> { [input] = UnreadableProblem });
+
+    /// <summary>The input is not a secret input of the application's template stored on the application (it may reference a workspace secret).</summary>
+    public static AppError TemplateValueNotFound(string name, string input) =>
+        AppError.NotFound(Codes.TemplateValueNotFound, $"Docker application '{name}' stores no value for input '{input}'.");
+
+    public static AppError TemplateValuesUnreadable(string name) =>
+        AppError.Conflict(Codes.TemplateValuesUnreadable,
+            $"The stored secret inputs of Docker application '{name}' cannot be decrypted (the encryption keys of this installation changed). Enter them again with Edit settings.");
+
+    public static AppError TemplateMismatch(bool template) =>
+        AppError.BadRequest(Codes.TemplateMismatch, template
+            ? "This Docker application comes from a template: change its inputs, not its compose file."
+            : "This Docker application has no template: change its compose file, not template inputs.");
 
     public static AppError NothingToUninstall(string name) =>
         AppError.BadRequest(Codes.NothingToUninstall, $"Docker application '{name}' has nothing deployed to uninstall.");

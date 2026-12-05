@@ -48,6 +48,7 @@ public sealed class DockerAppRunService(
 
         var compose = app.ComposeCiphertext;
         var groupIds = app.SecretGroupIdsJson();
+        var templateValues = app.TemplateValuesCiphertext;
         if (request.FromRunId is { } fromRunId)
         {
             var from = await apps.FindRunAsync(workspaceId, fromRunId, ct);
@@ -55,13 +56,14 @@ public sealed class DockerAppRunService(
             if (from.AppId != app.Id) return DockerAppRunErrors.OtherApplication(fromRunId);
             compose = from.ComposeCiphertext;
             groupIds = from.SecretGroupIdsJson;
+            templateValues = from.TemplateValuesCiphertext;
         }
 
         if (await apps.FindActiveRunOnHostAsync(workspaceId, host.Id, ct) is { } active)
             return DockerAppErrors.HostBusy(active.AppName, ModeName(active.Mode));
         if (await provisioningRuns.HasActiveRunOnServersAsync(workspaceId, [host.ServerId], ct)) return DockerAppErrors.ServerBusy;
 
-        var run = new DockerAppRun(app, mode, compose, groupIds, triggeredBy, Now);
+        var run = new DockerAppRun(app, mode, compose, groupIds, templateValues, triggeredBy, Now);
         if (!await apps.TryAddRunAsync(run, ct))
         {
             var winner = await apps.FindActiveRunOnHostAsync(workspaceId, host.Id, ct);

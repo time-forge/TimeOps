@@ -4,6 +4,7 @@ using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.Docker;
+using TimeOps.Application.Features.Docker.Templates;
 using TimeOps.Application.Services;
 using TimeOps.Application.Features.Workspaces;
 using TimeOps.Contracts.Common;
@@ -24,6 +25,8 @@ public sealed class DockerAppService(
     ISecretGroupRepository secretGroups,
     IWorkspaceSecretRepository workspaceSecrets,
     ISecretResolutionService resolution,
+    IAuditService audit,
+    DockerTemplateCatalog templates,
     IValidator<CreateDockerAppRequest> createValidator,
     IValidator<UpdateDockerAppRequest> updateValidator,
     IValidator<DockerAppListRequest> listValidator,
@@ -65,16 +68,28 @@ public sealed class DockerAppService(
 
         // No groups = the default group, whose id is the workspace id.
         var groupIds = request.SecretGroupIds ?? [workspaceId];
-        var refs = await SecretRefsAsync(workspaceId, groupIds, request.Compose, ct);
+        Rendered? rendered = null;
+        if (request.Template is { } templateName)
+        {
+            var template = templates.Find(templateName);
+            if (template is null) return DockerAppErrors.TemplateUnknown(templateName);
+            var render = Render(workspaceId, template, request.Inputs, request.SecretInputs, new Dictionary<string, string>(),
+                new Dictionary<string, string>());
+            if (render.IsFailed) return render.ToResult<DockerAppResponse>();
+            rendered = render.Value;
+        }
+        var compose = rendered?.Compose ?? request.Compose!;
+        var refs = await SecretRefsAsync(workspaceId, groupIds, compose, ct);
         if (refs.IsFailed) return refs.ToResult<DockerAppResponse>();
 
-        var app = new DockerApp(workspaceId, host.Id, request.Name, secrets.ProtectCompose(workspaceId, request.Compose),
+        var app = new DockerApp(workspaceId, host.Id, request.Name, secrets.ProtectCompose(workspaceId, compose),
             request.TimeoutSeconds ?? DockerApp.DefaultTimeoutSeconds, actor, Now);
         app.SetSecretGroups(groupIds);
         app.SetSecretRefs(refs.Value);
+        rendered?.Apply(app);
         await apps.AddAsync(app, ct);
         await apps.SaveChangesAsync(ct);
-        return app.ToResponse(host.Name, request.Compose);
+        return app.ToResponse(host.Name, compose);
     }
 
     public async Task<Result<DockerAppResponse>> UpdateAsync(Guid workspaceId, Guid appId, UpdateDockerAppRequest request, string actor,
@@ -84,15 +99,80 @@ public sealed class DockerAppService(
         if (!validation.IsValid) return AppError.Validation(validation);
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return DockerAppErrors.NotFound(appId);
+        // Form and compose file never disagree: a template application changes its inputs, a compose one its file.
+        if (app.Template is not null != (request.Inputs is not null) || app.Template is not null && request.Compose is not null)
+            return DockerAppErrors.TemplateMismatch(app.Template is not null);
+
         var groupIds = request.SecretGroupIds ?? app.SecretGroupIds();
-        var refs = await SecretRefsAsync(workspaceId, groupIds, request.Compose, ct);
+        Rendered? rendered = null;
+        if (app.Template is { } templateName)
+        {
+            var template = templates.Find(templateName);
+            if (template is null) return DockerAppErrors.TemplateUnknown(templateName);
+            var stored = RevealTemplateValues(workspaceId, app.TemplateValuesCiphertext);
+            var render = Render(workspaceId, template, request.Inputs, request.SecretInputs, DockerMappings.ReadMap(app.TemplateSecretsJson),
+                stored);
+            if (render.IsFailed) return render.ToResult<DockerAppResponse>();
+            rendered = render.Value;
+        }
+        var compose = rendered?.Compose ?? request.Compose!;
+        var refs = await SecretRefsAsync(workspaceId, groupIds, compose, ct);
         if (refs.IsFailed) return refs.ToResult<DockerAppResponse>();
-        app.Update(secrets.ProtectCompose(workspaceId, request.Compose), request.TimeoutSeconds ?? app.TimeoutSeconds, actor, Now);
+        app.Update(secrets.ProtectCompose(workspaceId, compose), request.TimeoutSeconds ?? app.TimeoutSeconds, actor, Now);
         app.SetSecretGroups(groupIds);
         app.SetSecretRefs(refs.Value);
+        rendered?.Apply(app);
         await apps.SaveChangesAsync(ct);
         return await ResponseAsync(app, ct);
     }
+
+    /// <summary>A template's compose file and what the application stores of its inputs.</summary>
+    private sealed record Rendered(DockerTemplate Template, string Compose, string InputsJson, string SecretsJson, string? ValuesCiphertext)
+    {
+        public void Apply(DockerApp app) => app.SetTemplate(Template.Name, Template.Version, InputsJson, SecretsJson, ValuesCiphertext);
+    }
+
+    /// <summary>
+    /// Checks the inputs and renders the compose file. Each secret input is either a reference (<c>${{ secrets.NAME }}</c>,
+    /// a workspace secret resolved by every run) or a value stored encrypted on the application (typed, or generated when
+    /// empty on create); empty on edit keeps what the input had.
+    /// </summary>
+    /// <param name="references">The application's secret inputs that reference a workspace secret (input → secret name).</param>
+    /// <param name="stored">The application's stored secret input values (input → value); null when they do not decrypt.</param>
+    private Result<Rendered> Render(Guid workspaceId, DockerTemplate template, IReadOnlyDictionary<string, string?>? inputs,
+        IReadOnlyDictionary<string, string?>? secretInputs, IReadOnlyDictionary<string, string> references, IReadOnlyDictionary<string, string>? stored)
+    {
+        var (values, problems) = DockerTemplateRenderer.Check(template, inputs ?? new Dictionary<string, string?>());
+        var given = secretInputs ?? new Dictionary<string, string?>();
+        var all = problems.Concat(DockerTemplateRenderer.SecretProblems(template, given)).DistinctBy(p => p.Key)
+            .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+        if (all.Count > 0) return DockerAppErrors.TemplateInputInvalid(all);
+
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        var secretValues = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var input in template.Inputs.Where(i => i.Type == TemplateInputType.Secret))
+        {
+            var value = given.GetValueOrDefault(input.Name);
+            if (string.IsNullOrEmpty(value))
+            {
+                if (references.TryGetValue(input.Name, out var kept)) names[input.Name] = kept;
+                // Unreadable stored values are never replaced silently (a new password would lock the data out).
+                else if (stored is null) return DockerAppErrors.TemplateInputUnreadable(input.Name);
+                else secretValues[input.Name] = stored.GetValueOrDefault(input.Name) ?? DockerTemplateRenderer.Generate(input);
+            }
+            else if (DockerTemplateRenderer.ReferencedSecret(value) is { } secret) names[input.Name] = secret;
+            else secretValues[input.Name] = value;
+        }
+        var ciphertext = secretValues.Count == 0
+            ? null
+            : secrets.EncryptJson(secretValues, new SecretScope(workspaceId, SecretPurposes.DockerTemplateValues));
+        return new Rendered(template, DockerTemplateRenderer.Render(template, values, names, secretValues.Keys), DockerMappings.WriteMap(values),
+            DockerMappings.WriteMap(names), ciphertext);
+    }
+
+    /// <summary>The stored secret input values; null when they do not decrypt (the encryption keys changed), empty when none.</summary>
+    private IReadOnlyDictionary<string, string>? RevealTemplateValues(Guid workspaceId, string? ciphertext) =>
+        secrets.RevealTemplateValues(workspaceId, ciphertext);
 
     public async Task<Result<DockerAppResponse>> RefreshAsync(Guid workspaceId, Guid appId, CancellationToken ct)
     {
@@ -113,6 +193,22 @@ public sealed class DockerAppService(
         await apps.SaveChangesAsync(ct);
         return app.ToResponse(host.Name, secrets.RevealCompose(workspaceId, app.ComposeCiphertext));
     }
+
+    public async Task<Result<DockerTemplateValueResponse>> RevealTemplateValueAsync(Guid workspaceId, Guid appId, string input, CancellationToken ct)
+    {
+        var app = await apps.FindAsync(workspaceId, appId, ct);
+        if (app is null) return DockerAppErrors.NotFound(appId);
+        var values = secrets.RevealTemplateValues(workspaceId, app.TemplateValuesCiphertext);
+        if (values is null) return DockerAppErrors.TemplateValuesUnreadable(app.Name);
+        if (!values.TryGetValue(input, out var value)) return DockerAppErrors.TemplateValueNotFound(app.Name, input);
+        // Recorded before the value leaves the Api (.claude/rules/backend.md "Audit log").
+        await audit.RecordAsync(new AuditEntry(workspaceId, AuditCategory.Application, AuditActions.SecretReveal, AuditOutcome.Succeeded,
+            AuditTargetType, app.Id.ToString(), app.Name, null, new Dictionary<string, object?> { [InputDetail] = input }), ct);
+        return new DockerTemplateValueResponse(input, value);
+    }
+
+    private const string AuditTargetType = "DockerApplication";
+    private const string InputDetail = "input";
 
     public async Task<Result> DeleteAsync(Guid workspaceId, Guid appId, bool forget, CancellationToken ct)
     {
@@ -142,9 +238,10 @@ public sealed class DockerAppService(
         var refs = DockerSecrets.Collect(compose);
         if (refs.Count == 0) return Result.Ok(refs);
         var resolved = await resolution.ResolveAsync(workspaceId, groupIds, refs, ct);
-        if (resolved.Missing.Count == 0) return Result.Ok(refs);
+        var missing = resolved.Missing.ToList();
+        if (missing.Count == 0) return Result.Ok(refs);
         var available = (await workspaceSecrets.ListByGroupsAsync(workspaceId, groupIds, ct)).Select(s => s.Name).Distinct().ToList();
-        return DockerAppErrors.SecretUnknown(resolved.Missing.Select(m => (m, AppSecretReferences.Suggest(m, available))));
+        return DockerAppErrors.SecretUnknown(missing.Select(m => (m, AppSecretReferences.Suggest(m, available))));
     }
 
     private async Task<DockerAppResponse> ResponseAsync(DockerApp app, CancellationToken ct) =>

@@ -49,6 +49,10 @@ public sealed class DockerAppRunExecutionService(
         "A secret group of this application no longer exists. Attach existing groups and save the application, then start a new run. Nothing was applied.";
     private const string GroupScopedFormat =
         "Secret group(s) {0} have scopes now: Docker applications can use only groups without scopes. Attach other groups, then start a new run. Nothing was applied.";
+    private const string TemplateValuesUnreadable =
+        "The stored secret inputs of this run cannot be decrypted (the encryption keys of this installation changed). Enter them again with Edit settings, then start a new run. Nothing was applied.";
+    private const string InputCarriageReturnFormat =
+        "Template input `{0}` holds a carriage return, which a Docker env file cannot carry. Change it with Edit settings, then start a new run. Nothing was applied.";
     private const string MissingFormat = "Secret(s) {0} no longer exist in the application's secret groups. Nothing was applied.";
     private const string UnreadableFormat =
         "Secret `{0}` could not be decrypted (the encryption keys of this installation changed). Set its value again on the Secrets page, then start a new run.";
@@ -172,7 +176,12 @@ public sealed class DockerAppRunExecutionService(
             var names = DockerSecrets.Collect(source);
             var (resolved, error) = await ResolveAsync(run, names, ct);
             if (resolved is null) return (RunStatus.Failed, error);
-            reporter.Mask = new ValueMask(resolved.Values.Values);
+            // A template application's secret inputs stored on it (typed or generated): decrypted for the env file only.
+            var inputs = secrets.RevealTemplateValues(run.WorkspaceId, run.TemplateValuesCiphertext);
+            if (inputs is null) return (RunStatus.Failed, TemplateValuesUnreadable);
+            if (inputs.FirstOrDefault(i => !ComposeEnvFile.CanHold(i.Value)).Key is { } badInput)
+                return (RunStatus.Failed, Format(InputCarriageReturnFormat, badInput));
+            reporter.Mask = new ValueMask([.. resolved.Values.Values, .. inputs.Values]);
             if (resolved.Versions.Count > 0)
             {
                 outcome.SecretVersions = SecretVersions.Write(resolved.Versions);
@@ -180,7 +189,7 @@ public sealed class DockerAppRunExecutionService(
                     .Select(v => Format(SecretEntryFormat, v.Key, v.Value.Version, resolved.GroupNames.GetValueOrDefault(v.Value.GroupId) ?? "")))));
             }
             compose = DockerSecrets.HostCompose(source, names);
-            envFile = DockerSecrets.EnvFile(resolved.Values);
+            envFile = DockerSecrets.EnvFile(resolved.Values, inputs);
         }
 
         await using var session = await sessions.OpenAsync(host, ct);

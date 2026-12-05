@@ -16,6 +16,12 @@ public static class ComposeEnvFile
     /// <summary>The name of a secret's variable (names are UPPER_SNAKE_CASE already).</summary>
     public static string Variable(string secretName) => SecretPrefix + secretName;
 
+    /// <summary>Prefix of the variables a template's stored secret inputs become (<c>password</c> → <c>${TIMEOPS_INPUT_PASSWORD}</c>).</summary>
+    public const string InputPrefix = "TIMEOPS_INPUT_";
+
+    /// <summary>The name of a template input's variable (input names are lower snake case).</summary>
+    public static string InputVariable(string inputName) => InputPrefix + inputName.ToUpperInvariant();
+
     /// <summary>True when compose's env file can hold <paramref name="value"/> (no carriage return).</summary>
     public static bool CanHold(string value) => !value.Contains('\r');
 

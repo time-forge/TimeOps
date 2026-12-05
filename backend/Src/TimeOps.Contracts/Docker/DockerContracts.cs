@@ -36,11 +36,42 @@ public sealed record DockerHostResponse(
 /// <param name="TimeoutSeconds">How long <c>compose up --wait</c> waits for the services, 30–3600; null = 300.</param>
 /// <param name="SecretGroupIds">Secret groups <c>${{ secrets.NAME }}</c> resolves from, in order (the last holding a name wins);
 /// null = the workspace's default group. Only groups without scopes (phase 2a).</param>
-public sealed record CreateDockerAppRequest(Guid DockerHostId, string Name, string Compose, int? TimeoutSeconds,
-    IReadOnlyList<Guid>? SecretGroupIds = null);
+/// <param name="Compose">The compose file; null when <paramref name="Template"/> is set (one of the two).</param>
+/// <param name="Template">A template name (<c>GET docker-templates</c>): the compose file is rendered from <paramref name="Inputs"/>.</param>
+/// <param name="Inputs">Template inputs: name → value (empty = the default); secret inputs go in <paramref name="SecretInputs"/>.</param>
+/// <param name="SecretInputs">
+/// Template secret inputs: name → value. Exactly <c>${{ secrets.NAME }}</c> = that workspace secret; any other value is
+/// stored encrypted on the application; empty or missing = generated.
+/// </param>
+public sealed record CreateDockerAppRequest(Guid DockerHostId, string Name, string? Compose, int? TimeoutSeconds,
+    IReadOnlyList<Guid>? SecretGroupIds = null, string? Template = null, IReadOnlyDictionary<string, string?>? Inputs = null,
+    IReadOnlyDictionary<string, string?>? SecretInputs = null);
 
+/// <param name="Compose">Compose applications only.</param>
 /// <param name="SecretGroupIds">null = keep the attached groups.</param>
-public sealed record UpdateDockerAppRequest(string Compose, int? TimeoutSeconds, IReadOnlyList<Guid>? SecretGroupIds = null);
+/// <param name="Inputs">Template applications only (all inputs; empty = the default).</param>
+/// <param name="SecretInputs">
+/// Template applications only: <c>${{ secrets.NAME }}</c> = reference that workspace secret, another value = replace the
+/// stored value, empty or missing = keep.
+/// </param>
+public sealed record UpdateDockerAppRequest(string? Compose, int? TimeoutSeconds, IReadOnlyList<Guid>? SecretGroupIds = null,
+    IReadOnlyDictionary<string, string?>? Inputs = null, IReadOnlyDictionary<string, string?>? SecretInputs = null);
+
+public enum DockerTemplateInputType
+{
+    Text,
+    Number,
+    Select,
+    /// <summary>A value stored encrypted on the application, or <c>${{ secrets.NAME }}</c>; empty = generated (create) or kept (edit).</summary>
+    Secret,
+}
+
+public sealed record DockerTemplateInputResponse(string Name, string Label, DockerTemplateInputType Type, string? Description, string? Default,
+    bool Required, string? Pattern, int? Min, int? Max, IReadOnlyList<string> Options, int? Generate);
+
+/// <summary>A built-in template: the form (<paramref name="Inputs"/>, in order) of a Docker application.</summary>
+public sealed record DockerTemplateResponse(string Name, string Title, string Description, int Version,
+    IReadOnlyList<DockerTemplateInputResponse> Inputs);
 
 /// <param name="Health">Empty when the service has no health check.</param>
 public sealed record DockerContainerResponse(string Service, string Name, string Image, string State, string Health, string Status);
@@ -58,9 +89,15 @@ public sealed record DockerAppSummaryResponse(
     int RunningCount,
     DateTime CreatedAt);
 
+/// <summary>A template secret input's stored value (reveal / copy).</summary>
+public sealed record DockerTemplateValueResponse(string Input, string Value);
+
 /// <param name="Compose">Null when it cannot be decrypted (<paramref name="ComposeUnreadable"/>).</param>
 /// <param name="SecretGroupIds">Attached secret groups in resolution order.</param>
 /// <param name="SecretRefs">Workspace secret names the compose file references.</param>
+/// <param name="Template">The template it was created from; null = a pasted compose file.</param>
+/// <param name="Inputs">Template applications: input → value (non-secret inputs).</param>
+/// <param name="TemplateSecrets">Template applications: the secret inputs given as a reference → workspace secret name (the others are stored on the application; never a value).</param>
 /// <param name="Containers">The containers seen last (after a run, or a refresh) at <paramref name="ContainersAt"/>.</param>
 public sealed record DockerAppResponse(
     Guid Id,
@@ -80,7 +117,11 @@ public sealed record DockerAppResponse(
     string CreatedBy,
     DateTime? UpdatedAt,
     IReadOnlyList<Guid> SecretGroupIds,
-    IReadOnlyList<string> SecretRefs);
+    IReadOnlyList<string> SecretRefs,
+    string? Template,
+    int? TemplateVersion,
+    IReadOnlyDictionary<string, string> Inputs,
+    IReadOnlyDictionary<string, string> TemplateSecrets);
 
 /// <summary>Docker applications list. <see cref="Search"/> matches the name.</summary>
 public sealed record DockerAppListRequest(int? Page, int? PageSize, Guid? DockerHostId, string? Search, string? SortBy = null, bool? SortDesc = null);

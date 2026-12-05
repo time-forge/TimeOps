@@ -51,6 +51,10 @@ public sealed class DockerAppConfiguration : IEntityTypeConfiguration<DockerApp>
         builder.Property(a => a.ComposeCiphertext).HasMaxLength(DockerApp.ComposeCiphertextMaxLength);
         builder.Property(a => a.ContainersJson).HasMaxLength(DockerApp.ContainersJsonMaxLength).HasDefaultValue(DockerApp.EmptyList);
         builder.Property(a => a.SecretRefsJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(DockerApp.EmptyList);
+        builder.Property(a => a.Template).HasMaxLength(DockerApp.TemplateMaxLength);
+        builder.Property(a => a.InputsJson).HasMaxLength(DockerApp.InputsJsonMaxLength).HasDefaultValue(DockerApp.EmptyObject);
+        builder.Property(a => a.TemplateSecretsJson).HasMaxLength(DockerApp.TemplateSecretsJsonMaxLength).HasDefaultValue(DockerApp.EmptyObject);
+        builder.Property(a => a.TemplateValuesCiphertext).HasMaxLength(DockerApp.TemplateValuesCiphertextMaxLength);
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(a => a.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
         // A host with applications cannot be deleted: the service answers 409 (DOCKER_HOST_HAS_APPLICATIONS); the cascade is
@@ -98,6 +102,7 @@ public sealed class DockerAppRunConfiguration : IEntityTypeConfiguration<DockerA
         builder.Property(r => r.ContainersJson).HasMaxLength(DockerAppRun.ContainersJsonMaxLength);
         builder.Property(r => r.ChangesJson).HasMaxLength(DockerAppRun.ChangesJsonMaxLength);
         builder.Property(r => r.SecretGroupIdsJson).HasMaxLength(App.SecretGroupIdsJsonMaxLength).HasDefaultValue(App.EmptyList);
+        builder.Property(r => r.TemplateValuesCiphertext).HasMaxLength(DockerApp.TemplateValuesCiphertextMaxLength);
         builder.Property(r => r.SecretVersionsJson).HasMaxLength(AppRun.SecretVersionsJsonMaxLength);
 
         // No FK to the application or the host: run history survives their deletion (the name is a snapshot).

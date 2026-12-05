@@ -10,6 +10,8 @@ import type {
   DockerAppRunListQuery,
   DockerAppRunPage,
   DockerHost,
+  DockerTemplate,
+  DockerTemplateValue,
   RunLogLine,
   StartDockerAppRunRequest,
   UpdateDockerAppRequest,
@@ -62,6 +64,13 @@ export const dockerAppService = {
     api
       .post<ApiResponse<DockerApp>>(`${appsUrl(workspaceId)}/${appId}/refresh`)
       .then((res) => unwrapApiResponse(res.data)),
+  /** A template secret input stored on the app (audited by the Api). */
+  revealTemplateValue: (workspaceId: string, appId: string, input: string) =>
+    api
+      .post<ApiResponse<DockerTemplateValue>>(
+        `${appsUrl(workspaceId)}/${appId}/template-values/${encodeURIComponent(input)}/reveal`
+      )
+      .then((res) => unwrapApiResponse(res.data)),
   /** `forget`: remove it from TimeOps without touching the host. */
   remove: async (workspaceId: string, appId: string, forget: boolean): Promise<void> => {
     await api.delete(`${appsUrl(workspaceId)}/${appId}`, {
@@ -92,5 +101,12 @@ export const dockerAppRunService = {
   cancel: (workspaceId: string, runId: string) =>
     api
       .post<ApiResponse<DockerAppRun>>(`${runsUrl(workspaceId)}/${runId}/cancel`)
+      .then((res) => unwrapApiResponse(res.data)),
+}
+
+export const dockerTemplateService = {
+  getList: (workspaceId: string) =>
+    api
+      .get<ApiResponse<DockerTemplate[]>>(`/v1/workspaces/${workspaceId}/docker-templates`)
       .then((res) => unwrapApiResponse(res.data)),
 }

@@ -22,6 +22,18 @@ public sealed partial class DockerApp : AggregateRoot
     /// <summary>JSON list of the containers seen last (service, name, image, state, health, status).</summary>
     public const int ContainersJsonMaxLength = 32000;
     public const string EmptyList = "[]";
+    public const string EmptyObject = "{}";
+    /// <summary>A template name (DNS label).</summary>
+    public const int TemplateMaxLength = 63;
+    /// <summary>JSON object input name → value of a template application (non-secret inputs).</summary>
+    public const int InputsJsonMaxLength = 8000;
+    /// <summary>JSON object input name → workspace secret name of the secret inputs that reference one.</summary>
+    public const int TemplateSecretsJsonMaxLength = 4000;
+    /// <summary>
+    /// Ciphertext of the JSON object input name → value of the secret inputs stored on the application: about seven inputs
+    /// of the largest size (<c>DockerTemplateParser.SecretMaxBytes</c>); raise it with a template that needs more.
+    /// </summary>
+    public const int TemplateValuesCiphertextMaxLength = 40000;
 
     private readonly List<DockerAppSecretGroup> _secretGroups = [];
 
@@ -68,6 +80,43 @@ public sealed partial class DockerApp : AggregateRoot
     public string ContainersJson { get; private set; } = EmptyList;
 
     public DateTime? ContainersAt { get; private set; }
+
+    /// <summary>The template the application was created from; null = a compose file pasted by the user.</summary>
+    public string? Template { get; private set; }
+
+    /// <summary>The template's version at the last save (the compose file was rendered with it).</summary>
+    public int? TemplateVersion { get; private set; }
+
+    /// <summary>Template applications: JSON object input name → value (non-secret inputs).</summary>
+    public string InputsJson { get; private set; } = EmptyObject;
+
+    /// <summary>
+    /// Template applications: JSON object input name → workspace secret name, for the secret inputs given as
+    /// <c>${{ secrets.NAME }}</c>. The other secret inputs are in <see cref="TemplateValuesCiphertext"/>.
+    /// </summary>
+    public string TemplateSecretsJson { get; private set; } = EmptyObject;
+
+    /// <summary>
+    /// Template applications: <c>ISecretProtector</c> ciphertext (purpose <c>docker-template-values</c>) of the JSON object
+    /// input name → value of the secret inputs typed or generated (no workspace secret); null when there are none.
+    /// </summary>
+    public string? TemplateValuesCiphertext { get; private set; }
+
+    /// <summary>Records the template, its version and the inputs a save rendered the compose file from.</summary>
+    public void SetTemplate(string template, int version, string inputsJson, string templateSecretsJson, string? templateValuesCiphertext)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(template);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(template.Length, TemplateMaxLength, nameof(template));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(inputsJson.Length, InputsJsonMaxLength, nameof(inputsJson));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(templateSecretsJson.Length, TemplateSecretsJsonMaxLength, nameof(templateSecretsJson));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(templateValuesCiphertext?.Length ?? 0, TemplateValuesCiphertextMaxLength,
+            nameof(templateValuesCiphertext));
+        TemplateValuesCiphertext = templateValuesCiphertext;
+        Template = template;
+        TemplateVersion = version;
+        InputsJson = inputsJson;
+        TemplateSecretsJson = templateSecretsJson;
+    }
 
     /// <summary>JSON list of the workspace secret names the compose file references (names, not values).</summary>
     public string SecretRefsJson { get; private set; } = EmptyList;

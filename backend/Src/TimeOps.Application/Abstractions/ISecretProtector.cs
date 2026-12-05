@@ -27,6 +27,9 @@ public static class SecretPurposes
 
     /// <summary>Compose file of a Docker application and of its runs (may hold passwords).</summary>
     public const string DockerCompose = "docker-compose";
+
+    /// <summary>Secret input values of a Docker template application and of its runs (typed or generated, no workspace secret).</summary>
+    public const string DockerTemplateValues = "docker-template-values";
 }
 
 /// <summary>

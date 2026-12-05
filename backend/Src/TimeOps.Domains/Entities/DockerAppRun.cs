@@ -27,7 +27,9 @@ public sealed class DockerAppRun : AggregateRoot
     public const int ChangesJsonMaxLength = 32000;
 
     /// <param name="secretGroupIdsJson">Ordered JSON list of the secret groups the run resolves from (the application's, or the run it repeats).</param>
-    public DockerAppRun(DockerApp app, DockerAppRunMode mode, string composeCiphertext, string secretGroupIdsJson, string triggeredBy, DateTime now)
+    /// <param name="templateValuesCiphertext">The template's secret input values (the application's, or the run it repeats); null = none.</param>
+    public DockerAppRun(DockerApp app, DockerAppRunMode mode, string composeCiphertext, string secretGroupIdsJson, string? templateValuesCiphertext,
+        string triggeredBy, DateTime now)
         : base(createdBy: triggeredBy, createdAt: now)
     {
         WorkspaceId = app.WorkspaceId;
@@ -41,6 +43,9 @@ public sealed class DockerAppRun : AggregateRoot
         TimeoutSeconds = app.TimeoutSeconds;
         ArgumentOutOfRangeException.ThrowIfGreaterThan(secretGroupIdsJson.Length, App.SecretGroupIdsJsonMaxLength, nameof(secretGroupIdsJson));
         SecretGroupIdsJson = secretGroupIdsJson;
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(templateValuesCiphertext?.Length ?? 0, DockerApp.TemplateValuesCiphertextMaxLength,
+            nameof(templateValuesCiphertext));
+        TemplateValuesCiphertext = templateValuesCiphertext;
         ArgumentException.ThrowIfNullOrWhiteSpace(triggeredBy);
         TriggeredBy = triggeredBy.Length <= TriggeredByMaxLength ? triggeredBy : triggeredBy[..TriggeredByMaxLength];
         Status = RunStatus.Queued;
@@ -94,6 +99,9 @@ public sealed class DockerAppRun : AggregateRoot
 
     /// <summary>Ordered JSON list of the secret groups when the run was queued.</summary>
     public string SecretGroupIdsJson { get; private set; } = App.EmptyList;
+
+    /// <summary>Snapshot of the application's <see cref="DockerApp.TemplateValuesCiphertext"/> (copied as is); null = none.</summary>
+    public string? TemplateValuesCiphertext { get; private set; }
 
     /// <summary>JSON object: secret name → group and version this run applied; null until the run resolved its secrets.</summary>
     public string? SecretVersionsJson { get; private set; }

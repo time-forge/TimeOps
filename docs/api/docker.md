@@ -24,8 +24,8 @@ provisioning run on it while a Docker application run is active answers 409 `RUN
 |---|---|---|---|
 | GET | `/api/v1/workspaces/{ws}/docker-apps?page=&pageSize=&dockerHostId=&search=&sortBy=&sortDesc=` | `PagedResponse<DockerAppSummaryResponse>`; `search` matches the name; `sortBy` a field of the summary (`name` default) | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/docker-apps/{id}` | `DockerAppResponse` (compose file decrypted; `composeUnreadable` when the keys changed) | 404 `DOCKER_APP_NOT_FOUND` |
-| POST | `/api/v1/workspaces/{ws}/docker-apps` | `CreateDockerAppRequest { dockerHostId, name, compose, timeoutSeconds?, secretGroupIds? }` → `DockerAppResponse` (`secretGroupIds`, `secretRefs`). `secretGroupIds` null = the default group | 400 `VALIDATION_FAILED` (name not a DNS label; compose empty, > 64,000 bytes, not YAML, without a `services` mapping, or a malformed / misplaced secret reference) / `DOCKER_APP_SECRET_UNKNOWN` (a referenced secret is in none of the attached groups; the closest name is suggested) / `DOCKER_APP_SECRET_GROUP_UNKNOWN` / `DOCKER_APP_SECRET_GROUP_SCOPED` (a group with scopes), 404 `DOCKER_HOST_NOT_FOUND`, 409 `DOCKER_APP_NAME_TAKEN` |
-| PUT | `/api/v1/workspaces/{ws}/docker-apps/{id}` | `UpdateDockerAppRequest { compose, timeoutSeconds?, secretGroupIds? }` → `DockerAppResponse`; null groups = keep; takes effect on the next run | 400 as POST, 404 `DOCKER_APP_NOT_FOUND` |
+| POST | `/api/v1/workspaces/{ws}/docker-apps` | `CreateDockerAppRequest { dockerHostId, name, compose, timeoutSeconds?, secretGroupIds?, template?, inputs?, secretInputs? }` → `DockerAppResponse` (`secretGroupIds`, `secretRefs`, `template`, `templateVersion`, `inputs`, `templateSecrets`). Exactly one of `compose` / `template` (see "Templates"). `secretGroupIds` null = the default group | 400 `VALIDATION_FAILED` (name not a DNS label; neither or both of `compose` / `template`; compose empty, > 64,000 bytes, not YAML, without a `services` mapping, or a malformed / misplaced secret reference) / `DOCKER_APP_SECRET_UNKNOWN` (a referenced secret is in none of the attached groups; the closest name is suggested) / `DOCKER_APP_SECRET_GROUP_UNKNOWN` / `DOCKER_APP_SECRET_GROUP_SCOPED` (a group with scopes) / `DOCKER_APP_TEMPLATE_UNKNOWN` / `DOCKER_APP_TEMPLATE_INPUT_INVALID` (`details`: `inputs.<name>` → messages), 404 `DOCKER_HOST_NOT_FOUND`, 409 `DOCKER_APP_NAME_TAKEN` |
+| PUT | `/api/v1/workspaces/{ws}/docker-apps/{id}` | `UpdateDockerAppRequest { compose, timeoutSeconds?, secretGroupIds?, inputs?, secretInputs? }` → `DockerAppResponse`; `compose` for compose applications, `inputs` for template applications; null groups = keep; takes effect on the next run | 400 as POST (secret and template codes included) / `DOCKER_APP_TEMPLATE_MISMATCH` (`compose` for a template application or `inputs` for a compose one), 404 `DOCKER_APP_NOT_FOUND` |
 | POST | `/api/v1/workspaces/{ws}/docker-apps/{id}/refresh` | → `DockerAppResponse`: reads the project's containers on the host now (`compose ps --all` over SSH) and stores them | 404 `DOCKER_APP_NOT_FOUND` / `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
 | DELETE | `/api/v1/workspaces/{ws}/docker-apps/{id}?forget=` | 204. Allowed when not deployed; deployed only with `forget=true` (removes it from TimeOps, leaves the containers). Run history stays | 404 `DOCKER_APP_NOT_FOUND`, 409 `DOCKER_APP_DEPLOYED` / `DOCKER_APP_RUN_ACTIVE` |
 
@@ -40,6 +40,32 @@ only groups without scopes for now). Each run resolves the values, writes them t
 `${TIMEOPS_SECRET_NAME}`; uninstall deletes `.timeops.env`. Values are masked in the run's lines and errors and never
 stored; a value with a carriage return fails the run. A secret or group a Docker application uses cannot be deleted
 (`SECRET_IN_USE`, `SECRET_GROUP_IN_USE`), and a group it attaches cannot get scopes (`SECRET_GROUP_SCOPE_EXCLUDES_APPS`).
+
+## Templates
+
+Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`. Built in: `postgres`.
+
+| Method | Route | Body → success | Errors |
+|---|---|---|---|
+| POST | `/api/v1/workspaces/{ws}/docker-apps/{id}/template-values/{input}/reveal` | → `DockerTemplateValueResponse { input, value }`: a secret input stored on the application; recorded in the audit log (`secret.reveal`, category `application`, details `input`) before it is returned | 404 `DOCKER_APP_NOT_FOUND` / `DOCKER_APP_TEMPLATE_VALUE_NOT_FOUND` (no stored value: not a secret input, or it references a workspace secret), 409 `DOCKER_APP_TEMPLATE_VALUES_UNREADABLE` |
+| GET | `/api/v1/workspaces/{ws}/docker-templates` | `DockerTemplateResponse[] { name, title, description, version, inputs[] { name, label, type: text \| number \| select \| secret, description, default, required, pattern, min, max, options, generate } }`, by title (the same built-in list for every workspace) | — |
+
+- Create with `template` (and `compose` null): `inputs` = name → value of the non-secret inputs (missing or empty =
+  the default; an empty optional input leaves out the compose entries that use it); `secretInputs` = name → value
+  (missing or empty = generated, letters and digits, the input's `generate` length). Every problem comes back at once
+  in `DOCKER_APP_TEMPLATE_INPUT_INVALID` `details` (`inputs.<name>`).
+- A secret input's value is either a **reference** or a **stored value**:
+  - exactly `${{ secrets.NAME }}` (the whole value, any spacing inside and around the braces, `NAME` in
+    UPPER_SNAKE_CASE): the workspace secret, resolved from the attached groups like a compose file's reference
+    (`DOCKER_APP_SECRET_UNKNOWN` when none holds it). The response's `templateSecrets` lists these (input → name);
+  - anything else (typed or generated, ≤ 4000 bytes): stored encrypted on the application
+    (`template_values_ciphertext`, never returned except by the reveal endpoint). The compose file gets
+    `${TIMEOPS_INPUT_<INPUT>}`; each run writes the value to `.timeops.env` and masks it in its lines.
+  - A value containing `${{` that is not exactly one reference is refused (`DOCKER_APP_TEMPLATE_INPUT_INVALID`).
+- Update with `inputs` re-renders the compose file from the current template version. `secretInputs`: empty keeps what
+  the input had (reference or stored value), a reference switches to it, a value replaces the stored one. When the
+  stored values no longer decrypt (encryption keys changed), an empty stored input is refused instead of regenerated.
+- Deleting the application deletes its stored values; referenced workspace secrets stay.
 
 ## Runs
 

@@ -1,0 +1,224 @@
+import { useState } from "react"
+
+import type { DockerHost, DockerTemplate } from "@/@types/models"
+import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
+import { TemplateInputsForm } from "@/components/docker/template-inputs-form"
+import { Button } from "@/components/ui/button"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
+import { useGetSecretList } from "@/hooks/api/use-secret"
+import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
+import { useWorkspaceId } from "@/hooks/use-workspace-id"
+import { templateDefaults, templateProblems, type TemplateValues } from "@/lib/docker-template"
+import { getErrorCode, getErrorDetails, getErrorMessage } from "@/lib/api-response"
+import { defaultGroupId, resolvedSecrets } from "@/lib/secret-group"
+
+const NAME_MAX = 63
+const DNS_LABEL = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/
+const NAME_TAKEN = "DOCKER_APP_NAME_TAKEN"
+
+export type DockerTemplateFormValues = {
+  dockerHostId: string
+  name: string
+  template: string
+  inputs: TemplateValues
+  secretInputs: TemplateValues
+  secretGroupIds: string[]
+}
+
+/** A new Docker application from a template: target, name, then the template's own form. */
+export function DockerTemplateForm({
+  hosts,
+  templates,
+  initialHostId,
+  isPending,
+  onSave,
+}: {
+  hosts: DockerHost[]
+  templates: DockerTemplate[]
+  initialHostId?: string
+  isPending: boolean
+  /** `plan`: start a plan right after creating. Throws the Api error to show it on the form. */
+  onSave: (values: DockerTemplateFormValues, plan: boolean) => Promise<void>
+}) {
+  const workspaceId = useWorkspaceId()
+  const { data: groups } = useGetSecretGroupList(workspaceId)
+  const { data: allSecrets } = useGetSecretList(workspaceId)
+  const [template, setTemplate] = useState<DockerTemplate | undefined>(templates[0])
+  const [hostId, setHostId] = useState(initialHostId ?? "")
+  const [name, setName] = useState(templates[0]?.name ?? "")
+  const [values, setValues] = useState<TemplateValues>(() =>
+    templates[0] ? templateDefaults(templates[0]) : {}
+  )
+  const [secrets, setSecrets] = useState<TemplateValues>({})
+  const [groupIds, setGroupIds] = useState<string[]>(
+    workspaceId ? [defaultGroupId(workspaceId)] : []
+  )
+  const [problems, setProblems] = useState<Record<string, string>>({})
+  const [nameError, setNameError] = useState<string | null>(null)
+  const [hostError, setHostError] = useState<string | null>(null)
+  const [apiError, setApiError] = useState<string | null>(null)
+
+  const pick = (next: DockerTemplate) => {
+    setTemplate(next)
+    setValues(templateDefaults(next))
+    setSecrets({})
+    setProblems({})
+    if (!name || templates.some((t) => t.name === name)) setName(next.name)
+  }
+
+  const submit = async (plan: boolean) => {
+    if (!template) return
+    setApiError(null)
+    setProblems({})
+    const badName = !DNS_LABEL.test(name)
+      ? "Lowercase letters, digits and '-', starting and ending with a letter or digit."
+      : null
+    setNameError(badName)
+    setHostError(hostId ? null : "Choose a Docker host.")
+    if (badName || !hostId) return
+    try {
+      await onSave(
+        {
+          dockerHostId: hostId,
+          name,
+          template: template.name,
+          inputs: values,
+          secretInputs: secrets,
+          secretGroupIds: groupIds,
+        },
+        plan
+      )
+    } catch (error) {
+      const code = getErrorCode(error)
+      if (code === NAME_TAKEN) setNameError(getErrorMessage(error))
+      else if (code === "DOCKER_APP_TEMPLATE_INPUT_INVALID")
+        setProblems(templateProblems(getErrorDetails(error)))
+      else setApiError(getErrorMessage(error))
+    }
+  }
+
+  const hostItems = hosts.map((h) => ({ value: h.id, label: h.name }))
+
+  return (
+    <div className="space-y-5">
+      {apiError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive"
+        >
+          {apiError}
+        </div>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        {templates.map((t) => (
+          <Button
+            key={t.name}
+            type="button"
+            variant={t.name === template?.name ? "secondary" : "outline"}
+            className="h-auto! flex-col items-start gap-1 p-3 text-left whitespace-normal"
+            aria-pressed={t.name === template?.name}
+            onClick={() => pick(t)}
+            disabled={isPending}
+          >
+            <span className="text-sm font-semibold">{t.title}</span>
+            <span className="text-xs font-normal text-muted-foreground">{t.description}</span>
+          </Button>
+        ))}
+      </div>
+
+      {template && (
+        <fieldset disabled={isPending} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field data-invalid={Boolean(hostError)}>
+              <FieldLabel>Docker host</FieldLabel>
+              <Select
+                items={hostItems}
+                value={hostId || null}
+                onValueChange={(v) => setHostId(v ?? "")}
+              >
+                <SelectTrigger className="w-full" aria-invalid={Boolean(hostError)}>
+                  <SelectValue placeholder="Choose a Docker host" />
+                </SelectTrigger>
+                <SelectContent>
+                  {hostItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {hostError && <FieldError>{hostError}</FieldError>}
+            </Field>
+            <Field data-invalid={Boolean(nameError)}>
+              <FieldLabel htmlFor="docker-template-name">Name</FieldLabel>
+              <Input
+                id="docker-template-name"
+                maxLength={NAME_MAX}
+                value={name}
+                aria-invalid={Boolean(nameError)}
+                onChange={(e) => {
+                  setName(e.target.value)
+                  setNameError(null)
+                }}
+              />
+              <FieldDescription className="text-xs">
+                The compose project name on the host; it never changes.
+              </FieldDescription>
+              {nameError && <FieldError>{nameError}</FieldError>}
+            </Field>
+          </div>
+
+          <TemplateInputsForm
+            template={template}
+            values={values}
+            secrets={secrets}
+            onValuesChange={setValues}
+            onSecretsChange={setSecrets}
+            problems={problems}
+            editing={false}
+            disabled={isPending}
+            workspaceSecrets={resolvedSecrets(allSecrets ?? [], groupIds)}
+          />
+
+          {workspaceId && (
+            <Field>
+              <FieldLabel>Secret group</FieldLabel>
+              <DockerSecretGroupField
+                groups={groups ?? []}
+                workspaceId={workspaceId}
+                value={groupIds}
+                onChange={setGroupIds}
+                disabled={isPending}
+              />
+            </Field>
+          )}
+        </fieldset>
+      )}
+
+      <div className="flex justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={isPending || !template}
+          onClick={() => void submit(true)}
+        >
+          Create & plan
+        </Button>
+        <Button type="button" disabled={isPending || !template} onClick={() => void submit(false)}>
+          {isPending && <Spinner data-icon="inline-start" />}
+          Create Docker app
+        </Button>
+      </div>
+    </div>
+  )
+}

@@ -30,6 +30,30 @@ versions, or why the check failed (no Docker, no access). **Check** again after 
 The compose file is stored encrypted. On the server it is written to `~/.timeops/docker/<name>/compose.yaml` (only
 the login user can read it): relative paths and bind mounts (`./data:/data`) are inside that directory.
 
+### From a template
+
+The **Template** tab creates a ready-made app from a form instead of a compose file. **PostgreSQL**:
+
+| Field | Value |
+|---|---|
+| Version | `18-alpine`, `17-alpine` or `16-alpine` |
+| User, Database | defaults `postgres` and `app` |
+| Password | leave empty to generate 32 letters and digits, type one, or use a workspace secret: `${{ secrets.NAME }}` (**Insert secret** writes it) |
+| Port | optional: publishes PostgreSQL on this port of the server (empty = reachable only from containers of the same app) |
+
+A generated or typed password is stored **encrypted on the app** (not on the Secrets page): in **Edit settings** the
+eye shows it and the copy button copies it (each is recorded in the audit log). A password written as
+`${{ secrets.NAME }}` (the whole value; spaces inside the braces are fine) is that workspace secret instead, resolved
+from the app's secret group on every apply. Anything else that contains `${{` is refused, so a mistyped reference never
+becomes the password.
+
+The data lives in the Docker volume `<name>_data` and survives an uninstall.
+
+A template app is changed with **Edit settings** (the same form; a password left empty is kept, a new value replaces
+it, `${{ secrets.NAME }}` switches to that secret), never by editing its compose file, which is shown read-only. Apply
+after saving. PostgreSQL sets the password only when it creates the data directory: changing it later needs
+`ALTER USER` in the database too. Deleting the app deletes a stored password; a workspace secret stays.
+
 ## 4. Plan, apply, uninstall
 
 - **Plan** checks the file on the server and shows what an apply would do, container by container: **create**,
@@ -83,5 +107,5 @@ services:
 
 ## Not yet
 
-Secret groups with scopes for Docker hosts, "save and apply" from the Secrets page, environments, compose files from a
-Git repository, Docker Swarm and image builds come later.
+Secret groups with scopes for Docker hosts, "save and apply" from the Secrets page, more templates (MySQL, Redis,
+MongoDB…), environments, compose files from a Git repository, Docker Swarm and image builds come later.

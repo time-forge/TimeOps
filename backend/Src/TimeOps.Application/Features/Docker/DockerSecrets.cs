@@ -27,8 +27,15 @@ public static class DockerSecrets
                 names.ToDictionary(n => n, n => VariableOpen + ComposeEnvFile.Variable(n) + VariableClose, StringComparer.Ordinal), keepEscaped: true)
             : compose;
 
-    /// <summary>The env file with the resolved values; null when the run uses none (the host's file is then removed).</summary>
+    /// <summary>
+    /// The env file with the resolved secret values and a template's stored secret inputs; null when the run uses none (the
+    /// host's file is then removed).
+    /// </summary>
     /// <exception cref="ArgumentException">A value holds a carriage return (<see cref="ComposeEnvFile.CanHold"/>).</exception>
-    public static string? EnvFile(IReadOnlyDictionary<string, string> values) =>
-        values.Count == 0 ? null : ComposeEnvFile.Format(values.ToDictionary(v => ComposeEnvFile.Variable(v.Key), v => v.Value, StringComparer.Ordinal));
+    public static string? EnvFile(IReadOnlyDictionary<string, string> secrets, IReadOnlyDictionary<string, string> inputs) =>
+        secrets.Count + inputs.Count == 0
+            ? null
+            : ComposeEnvFile.Format(secrets.Select(v => KeyValuePair.Create(ComposeEnvFile.Variable(v.Key), v.Value))
+                .Concat(inputs.Select(v => KeyValuePair.Create(ComposeEnvFile.InputVariable(v.Key), v.Value)))
+                .ToDictionary(StringComparer.Ordinal));
 }

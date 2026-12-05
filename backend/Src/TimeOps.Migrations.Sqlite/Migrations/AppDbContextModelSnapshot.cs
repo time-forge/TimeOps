@@ -1271,6 +1271,14 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("docker_host_id");
 
+                    b.Property<string>("InputsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8000)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("inputs_json");
+
                     b.Property<DateTime?>("LastAppliedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("last_applied_at");
@@ -1296,6 +1304,28 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasDefaultValue("[]")
                         .HasColumnName("secret_refs_json");
+
+                    b.Property<string>("Template")
+                        .HasMaxLength(63)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("template");
+
+                    b.Property<string>("TemplateSecretsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("template_secrets_json");
+
+                    b.Property<string>("TemplateValuesCiphertext")
+                        .HasMaxLength(40000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("template_values_ciphertext");
+
+                    b.Property<int?>("TemplateVersion")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("template_version");
 
                     b.Property<int>("TimeoutSeconds")
                         .HasColumnType("INTEGER")
@@ -1447,6 +1477,11 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasMaxLength(32000)
                         .HasColumnType("TEXT")
                         .HasColumnName("steps_json");
+
+                    b.Property<string>("TemplateValuesCiphertext")
+                        .HasMaxLength(40000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("template_values_ciphertext");
 
                     b.Property<int>("TimeoutSeconds")
                         .HasColumnType("INTEGER")

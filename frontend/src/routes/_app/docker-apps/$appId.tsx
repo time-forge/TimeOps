@@ -3,7 +3,7 @@ import type { EditorView } from "@uiw/react-codemirror"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { ArrowLeft } from "lucide-react"
 
-import type { DockerAppRunMode } from "@/@types/models"
+import type { DockerAppRunMode, DockerTemplate } from "@/@types/models"
 import { SecretPicker } from "@/components/apps/secret-picker"
 import { ContainerTable, DockerRunModeBadge } from "@/components/docker/docker-badges"
 import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
@@ -12,6 +12,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Icon } from "@/components/shared/icons"
 import { IconButton } from "@/components/shared/icon-button"
 import { RunStatusBadge, ToneBadge } from "@/components/shared/status"
+import { TemplateInputsForm } from "@/components/docker/template-inputs-form"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
@@ -28,6 +29,8 @@ import {
   useDeleteDockerApp,
   useGetDockerAppById,
   useGetDockerAppRunList,
+  useGetDockerTemplateList,
+  useRevealDockerTemplateValue,
   useRefreshDockerApp,
   useStartDockerAppRun,
   useUpdateDockerApp,
@@ -36,7 +39,9 @@ import { useGetSecretList } from "@/hooks/api/use-secret"
 import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { resolvedSecrets } from "@/lib/secret-group"
-import { getErrorMessage } from "@/lib/api-response"
+import { secretReference } from "@/lib/secret-name"
+import { templateProblems, type TemplateValues } from "@/lib/docker-template"
+import { getErrorCode, getErrorDetails, getErrorMessage } from "@/lib/api-response"
 import { formatAgo, formatDuration } from "@/lib/format"
 
 export const Route = createFileRoute("/_app/docker-apps/$appId")({
@@ -62,6 +67,11 @@ function DockerAppPage() {
   const [timeout, setTimeoutSeconds] = useState("")
   const [editError, setEditError] = useState<string | null>(null)
   const [groupIds, setGroupIds] = useState<string[]>([])
+  const [values, setValues] = useState<TemplateValues>({})
+  const [secrets, setSecrets] = useState<TemplateValues>({})
+  const [problems, setProblems] = useState<Record<string, string>>({})
+  const { data: templates } = useGetDockerTemplateList(workspaceId)
+  const revealValue = useRevealDockerTemplateValue(workspaceId)
   const { data: allSecrets } = useGetSecretList(editing ? workspaceId : undefined)
   const { data: groups } = useGetSecretGroupList(workspaceId)
   const editor = useRef<EditorView | null>(null)
@@ -97,21 +107,54 @@ function DockerAppPage() {
         },
       }
     )
+  const template = app.template
+    ? templates?.find((t: DockerTemplate) => t.name === app.template)
+    : undefined
   const openEditor = () => {
     setCompose(app.compose ?? "")
+    setValues(app.inputs)
+    // Inputs referencing a workspace secret show their reference (not a secret); stored values stay empty = keep.
+    setSecrets(
+      Object.fromEntries(
+        Object.entries(app.templateSecrets).map(([input, name]) => [input, secretReference(name)])
+      )
+    )
+    setProblems({})
     setGroupIds(app.secretGroupIds)
     setTimeoutSeconds(String(app.timeoutSeconds))
     setEditError(null)
     setEditing(true)
   }
-  const save = () =>
+  const save = () => {
+    setEditError(null)
+    setProblems({})
     update.mutate(
       {
         appId,
-        request: { compose, timeoutSeconds: Number(timeout) || null, secretGroupIds: groupIds },
+        // A template app is edited through its inputs; an empty secret field keeps the stored value.
+        request: app.template
+          ? {
+              compose: null,
+              timeoutSeconds: Number(timeout) || null,
+              secretGroupIds: groupIds,
+              inputs: values,
+              secretInputs: Object.fromEntries(
+                Object.entries(secrets).filter(
+                  ([input, v]) => v && v !== secretReference(app.templateSecrets[input] ?? "")
+                )
+              ),
+            }
+          : { compose, timeoutSeconds: Number(timeout) || null, secretGroupIds: groupIds },
       },
-      { onSuccess: () => setEditing(false), onError: (e) => setEditError(getErrorMessage(e)) }
+      {
+        onSuccess: () => setEditing(false),
+        onError: (e) =>
+          getErrorCode(e) === "DOCKER_APP_TEMPLATE_INPUT_INVALID"
+            ? setProblems(templateProblems(getErrorDetails(e)))
+            : setEditError(getErrorMessage(e)),
+      }
     )
+  }
 
   return (
     <div className="flex h-full flex-col gap-4 p-6">
@@ -133,7 +176,14 @@ function DockerAppPage() {
           </div>
           <p className="text-xs text-muted-foreground">
             on {app.dockerHostName ?? "a deleted host"} · project{" "}
-            <span className="font-mono">{app.name}</span> · start timeout {app.timeoutSeconds}s ·{" "}
+            <span className="font-mono">{app.name}</span>
+            {app.template && (
+              <>
+                {" "}
+                · template {template?.title ?? app.template} v{app.templateVersion}
+              </>
+            )}{" "}
+            · start timeout {app.timeoutSeconds}s ·{" "}
             {app.lastAppliedAt ? `applied ${formatAgo(app.lastAppliedAt)}` : "never applied"}
           </p>
           {app.secretRefs.length > 0 && (
@@ -148,9 +198,13 @@ function DockerAppPage() {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={app.composeUnreadable} onClick={openEditor}>
+          <Button
+            variant="outline"
+            disabled={app.composeUnreadable || (Boolean(app.template) && !template)}
+            onClick={openEditor}
+          >
             <Icon name="edit" data-icon="inline-start" />
-            Edit compose
+            {app.template ? "Edit settings" : "Edit compose"}
           </Button>
           <Button
             variant="outline"
@@ -191,7 +245,7 @@ function DockerAppPage() {
           className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive"
         >
           The compose file cannot be decrypted (the encryption keys of this installation changed).
-          Paste it again with Edit compose.
+          {app.template ? " Save its settings again." : " Paste it again with Edit compose."}
         </div>
       )}
 
@@ -306,20 +360,48 @@ function DockerAppPage() {
               disabled={update.isPending}
             />
           )}
-          <div className="flex justify-end">
-            <SecretPicker
-              secrets={resolvedSecrets(allSecrets ?? [], groupIds)}
-              onInsert={insert}
-              disabled={update.isPending}
-            />
-          </div>
-          <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
-            <YamlEditor
-              value={compose}
-              onChange={setCompose}
-              onCreateEditor={(view) => (editor.current = view)}
-            />
-          </div>
+          {template ? (
+            <>
+              <TemplateInputsForm
+                template={template}
+                values={values}
+                secrets={secrets}
+                onValuesChange={setValues}
+                onSecretsChange={setSecrets}
+                problems={problems}
+                editing
+                disabled={update.isPending}
+                workspaceSecrets={resolvedSecrets(allSecrets ?? [], groupIds)}
+                storedInputs={template.inputs
+                  .filter((i) => i.type === "secret" && !(i.name in app.templateSecrets))
+                  .map((i) => i.name)}
+                onReveal={async (input) => (await revealValue.mutateAsync({ appId, input })).value}
+              />
+              <p className="text-xs text-muted-foreground">
+                Compose file generated from the template (read-only; saving renders it again).
+              </p>
+              <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
+                <YamlEditor value={app.compose ?? ""} readOnly />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex justify-end">
+                <SecretPicker
+                  secrets={resolvedSecrets(allSecrets ?? [], groupIds)}
+                  onInsert={insert}
+                  disabled={update.isPending}
+                />
+              </div>
+              <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
+                <YamlEditor
+                  value={compose}
+                  onChange={setCompose}
+                  onCreateEditor={(view) => (editor.current = view)}
+                />
+              </div>
+            </>
+          )}
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setEditing(false)}>
               Cancel

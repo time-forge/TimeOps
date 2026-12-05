@@ -36,6 +36,12 @@ public interface IDockerAppService
     Task<Result<DockerAppResponse>> RefreshAsync(Guid workspaceId, Guid appId, CancellationToken ct);
 
     /// <summary>
+    /// The value of a template secret input stored on the application (not one referencing a workspace secret); audited
+    /// before it is returned.
+    /// </summary>
+    Task<Result<DockerTemplateValueResponse>> RevealTemplateValueAsync(Guid workspaceId, Guid appId, string input, CancellationToken ct);
+
+    /// <summary>
     /// Allowed when nothing is deployed (never applied, or uninstalled). Otherwise only with <paramref name="forget"/>,
     /// which removes it from TimeOps without touching the host. Run history stays.
     /// </summary>
@@ -58,6 +64,12 @@ public interface IDockerAppRunService
     Task<Result<IReadOnlyList<RunLogLine>>> GetLiveLinesAsync(Guid workspaceId, Guid runId, long afterSeq, CancellationToken ct);
 
     Task<Result<DockerAppRunResponse>> CancelAsync(Guid workspaceId, Guid runId, CancellationToken ct);
+}
+
+/// <summary>The built-in Docker application templates (the "Template" option of a new Docker app).</summary>
+public interface IDockerTemplateService
+{
+    IReadOnlyList<DockerTemplateResponse> List();
 }
 
 /// <summary>Executes one claimed Docker application run (worker side).</summary>

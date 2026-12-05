@@ -1,0 +1,205 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using TimeOps.Docker;
+using TimeOps.Kubernetes.Secrets;
+using YamlDotNet.Core;
+using YamlDotNet.RepresentationModel;
+
+namespace TimeOps.Application.Features.Docker.Templates;
+
+/// <summary>
+/// Checks input values and renders a template's compose YAML: <c>{{ inputs.NAME }}</c> is replaced inside parsed string
+/// scalars only (a value can never change the document's structure). A secret input given as <c>${{ secrets.NAME }}</c>
+/// stays that reference (a workspace secret); any other secret input becomes the compose variable
+/// <c>${TIMEOPS_INPUT_NAME}</c>, its value stored encrypted on the application and written to the env file by each run. An
+/// entry (mapping value or list item) referencing an empty optional input is dropped, and a mapping or list it leaves
+/// empty goes with it.
+/// </summary>
+public static partial class DockerTemplateRenderer
+{
+    private const string NotANumberMessage = "must be a whole number";
+    private const string RequiredMessage = "is required";
+    private const string NotAnOptionMessage = "must be one of: {0}";
+    private const string PatternMessage = "does not have the expected format ({0})";
+    private const string TooLongMessage = "must be at most {0} characters";
+    private const string MinMessage = "must be at least {0}";
+    private const string MaxMessage = "must be at most {0}";
+    private const string CarriageReturnMessage = "must not contain a carriage return";
+    private const string SecretTooLongMessage = "must be at most {0} bytes";
+    private const string ReferenceMessage = "must be a value or exactly one ${{ secrets.NAME }} reference (NAME in UPPER_SNAKE_CASE)";
+    private const string VariableOpen = "${";
+    private const string Dollar = "$";
+    private const string EscapedDollar = "$$";
+    private const string VariableClose = "}";
+    private const string UnknownMessage = "is not an input of this template";
+    private const string GeneratedAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+    [GeneratedRegex(@"\{\{\s*inputs\.([a-z][a-z0-9_]*)\s*\}\}")]
+    private static partial Regex Reference();
+
+    [GeneratedRegex(@"^\s*\$\{\{\s*secrets\.([A-Z][A-Z0-9_]{0,99})\s*\}\}\s*$")]
+    private static partial Regex SecretReference();
+
+    /// <summary>The workspace secret a secret input's value names (<c>${{ secrets.NAME }}</c>, the whole value), or null.</summary>
+    public static string? ReferencedSecret(string? value) =>
+        value is not null && SecretReference().Match(value) is { Success: true } match ? match.Groups[1].Value : null;
+
+    /// <summary>The inputs the compose YAML references (string scalars only).</summary>
+    /// <exception cref="YamlException">Not valid YAML.</exception>
+    public static IReadOnlySet<string> References(string compose)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var document in Load(compose).Documents) Collect(document.RootNode, names);
+        return names;
+    }
+
+    /// <summary>Why <paramref name="value"/> does not fit the input (a user-facing message), or null.</summary>
+    public static string? Problem(TemplateInput input, string value)
+    {
+        switch (input.Type)
+        {
+            case TemplateInputType.Number:
+                if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number)) return NotANumberMessage;
+                if (input.Min is { } min && number < min) return Format(MinMessage, min);
+                if (input.Max is { } max && number > max) return Format(MaxMessage, max);
+                return null;
+            case TemplateInputType.Select:
+                return input.Options.Contains(value) ? null : Format(NotAnOptionMessage, string.Join(", ", input.Options));
+            case TemplateInputType.Secret:
+                if (ReferencedSecret(value) is not null) return null;
+                // A typo in a reference must not become the password.
+                if (value.Contains(SecretPlaceholders.Open, StringComparison.Ordinal)) return ReferenceMessage;
+                if (!ComposeEnvFile.CanHold(value)) return CarriageReturnMessage;
+                return System.Text.Encoding.UTF8.GetByteCount(value) > DockerTemplateParser.SecretMaxBytes
+                    ? Format(SecretTooLongMessage, DockerTemplateParser.SecretMaxBytes)
+                    : null;
+            default:
+                if (value.Length > DockerTemplateParser.TextMaxLength) return Format(TooLongMessage, DockerTemplateParser.TextMaxLength);
+                return input.Pattern is { } pattern && !Regex.IsMatch(value, pattern) ? Format(PatternMessage, pattern) : null;
+        }
+    }
+
+    /// <summary>
+    /// The non-secret values to store (defaults applied, empty optional inputs left out) and the problems by input name.
+    /// Secret inputs are not part of <paramref name="inputs"/>: they come separately (<see cref="SecretProblems"/>).
+    /// </summary>
+    public static (IReadOnlyDictionary<string, string> Values, IReadOnlyDictionary<string, string> Problems) Check(DockerTemplate template,
+        IReadOnlyDictionary<string, string?> inputs)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        var problems = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var name in inputs.Keys.Where(k => template.Inputs.All(i => i.Name != k || i.Type == TemplateInputType.Secret)))
+            problems[name] = UnknownMessage;
+        foreach (var input in template.Inputs.Where(i => i.Type != TemplateInputType.Secret))
+        {
+            var given = inputs.GetValueOrDefault(input.Name);
+            var value = string.IsNullOrWhiteSpace(given) ? input.Default : given.Trim();
+            if (string.IsNullOrEmpty(value))
+            {
+                if (input.Required) problems[input.Name] = RequiredMessage;
+                continue;
+            }
+            if (Problem(input, value) is { } problem) problems[input.Name] = problem;
+            else values[input.Name] = value;
+        }
+        return (values, problems);
+    }
+
+    /// <summary>Problems of the given secret values (empty values are fine: generated on create, kept on edit).</summary>
+    public static IReadOnlyDictionary<string, string> SecretProblems(DockerTemplate template, IReadOnlyDictionary<string, string?> secrets)
+    {
+        var problems = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (name, value) in secrets)
+        {
+            var input = template.Inputs.FirstOrDefault(i => i.Name == name && i.Type == TemplateInputType.Secret);
+            if (input is null) problems[name] = UnknownMessage;
+            else if (!string.IsNullOrEmpty(value) && Problem(input, value) is { } problem) problems[name] = problem;
+        }
+        return problems;
+    }
+
+    /// <summary>A random secret value of the input's length (letters and digits: safe in any client and URL).</summary>
+    public static string Generate(TemplateInput input) =>
+        System.Security.Cryptography.RandomNumberGenerator.GetString(GeneratedAlphabet, input.Generate ?? DockerTemplateParser.MinGenerate);
+
+    /// <summary>
+    /// The compose YAML with <paramref name="values"/> filled in, the secret inputs referencing a workspace secret
+    /// (<paramref name="secretNames"/>: input → secret name) as <c>${{ secrets.NAME }}</c>, and the stored ones
+    /// (<paramref name="storedSecrets"/>) as <c>${TIMEOPS_INPUT_NAME}</c>.
+    /// </summary>
+    public static string Render(DockerTemplate template, IReadOnlyDictionary<string, string> values, IReadOnlyDictionary<string, string> secretNames,
+        IReadOnlyCollection<string> storedSecrets)
+    {
+        var references = secretNames.ToDictionary(s => s.Key, s => SecretPlaceholders.Reference(s.Value), StringComparer.Ordinal);
+        foreach (var input in storedSecrets) references[input] = VariableOpen + ComposeEnvFile.InputVariable(input) + VariableClose;
+        var stream = Load(template.Compose);
+        foreach (var document in stream.Documents) Fill(document.RootNode, values, references);
+        using var writer = new StringWriter();
+        stream.Save(writer, assignAnchors: false);
+        return writer.ToString();
+    }
+
+    /// <summary>Fills the node; true when it must be removed (it references an empty optional input, or became empty).</summary>
+    private static bool Fill(YamlNode node, IReadOnlyDictionary<string, string> values, IReadOnlyDictionary<string, string> references)
+    {
+        switch (node)
+        {
+            case YamlMappingNode mapping:
+            {
+                var removed = mapping.Children.Where(c => Fill(c.Value, values, references)).Select(c => c.Key).ToList();
+                foreach (var key in removed) mapping.Children.Remove(key);
+                return removed.Count > 0 && mapping.Children.Count == 0;
+            }
+            case YamlSequenceNode sequence:
+            {
+                var removed = sequence.Children.Where(c => Fill(c, values, references)).ToList();
+                foreach (var item in removed) sequence.Children.Remove(item);
+                return removed.Count > 0 && sequence.Children.Count == 0;
+            }
+            case YamlScalarNode { Value: { } text } scalar when Reference().IsMatch(text):
+            {
+                var missing = false;
+                var rendered = Reference().Replace(text, match =>
+                {
+                    var name = match.Groups[1].Value;
+                    if (references.TryGetValue(name, out var reference)) return reference;
+                    // Compose interpolates `$`: a typed value stays literal (`$$`), and never reads as a secret reference.
+                    if (values.TryGetValue(name, out var value)) return value.Replace(Dollar, EscapedDollar, StringComparison.Ordinal);
+                    missing = true;
+                    return "";
+                });
+                if (missing) return true;
+                scalar.Value = rendered;
+                scalar.Style = ScalarStyle.DoubleQuoted; // always a string, whatever the value looks like
+                return false;
+            }
+            default:
+                return false;
+        }
+    }
+
+    private static void Collect(YamlNode node, ISet<string> names)
+    {
+        switch (node)
+        {
+            case YamlMappingNode mapping:
+                foreach (var child in mapping.Children.Values) Collect(child, names);
+                break;
+            case YamlSequenceNode sequence:
+                foreach (var child in sequence.Children) Collect(child, names);
+                break;
+            case YamlScalarNode { Value: { } text }:
+                foreach (Match match in Reference().Matches(text)) names.Add(match.Groups[1].Value);
+                break;
+        }
+    }
+
+    private static YamlStream Load(string yaml)
+    {
+        var stream = new YamlStream();
+        stream.Load(new StringReader(yaml));
+        return stream;
+    }
+
+    private static string Format(string format, object value) => string.Format(CultureInfo.InvariantCulture, format, value);
+}

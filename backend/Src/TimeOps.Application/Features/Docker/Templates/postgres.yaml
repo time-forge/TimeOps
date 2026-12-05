@@ -1,0 +1,67 @@
+# PostgreSQL in one container: data in a named volume, health checked with pg_isready, logs capped. The password is a
+# workspace secret (<APP>_PASSWORD), generated unless entered. The port input publishes it on the host; empty = reachable
+# only from containers on the same Docker network.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: postgres
+  title: PostgreSQL
+  description: Relational database (official postgres image) with a persistent volume.
+  version: 1
+spec:
+  inputs:
+    version:
+      label: Version
+      type: select
+      options: ["18-alpine", "17-alpine", "16-alpine"]
+      default: 18-alpine
+      description: Image tag of postgres.
+    user:
+      label: User
+      type: text
+      default: postgres
+      pattern: "^[a-z_][a-z0-9_]{0,62}$"
+      description: The superuser created on the first start.
+    database:
+      label: Database
+      type: text
+      default: app
+      pattern: "^[a-z_][a-z0-9_]{0,62}$"
+      description: The database created on the first start.
+    password:
+      label: Password
+      type: secret
+      generate: 32
+      description: "Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }} to use a workspace secret."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes PostgreSQL on this port of the server; empty = not published.
+  compose: |
+    services:
+      db:
+        image: "postgres:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          POSTGRES_USER: "{{ inputs.user }}"
+          POSTGRES_DB: "{{ inputs.database }}"
+          POSTGRES_PASSWORD: "{{ inputs.password }}"
+        ports:
+          - "{{ inputs.port }}:5432"
+        volumes:
+          - data:/var/lib/postgresql
+        healthcheck:
+          test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+          interval: 5s
+          timeout: 5s
+          retries: 10
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:

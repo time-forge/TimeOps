@@ -24,3 +24,7 @@ export type DockerPlannedChange = Schemas["DockerPlannedChangeResponse"]
 export type DockerPlannedAction = Schemas["DockerPlannedAction"]
 export type DockerAppRunMode = Schemas["DockerAppRunMode"]
 export type StartDockerAppRunRequest = Schemas["StartDockerAppRunRequest"]
+
+export type DockerTemplate = Schemas["DockerTemplateResponse"]
+export type DockerTemplateValue = Schemas["DockerTemplateValueResponse"]
+export type DockerTemplateInput = Schemas["DockerTemplateInputResponse"]

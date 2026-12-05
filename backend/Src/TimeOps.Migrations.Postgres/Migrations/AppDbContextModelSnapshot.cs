@@ -1282,6 +1282,14 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("docker_host_id");
 
+                    b.Property<string>("InputsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("inputs_json");
+
                     b.Property<DateTime?>("LastAppliedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_applied_at");
@@ -1307,6 +1315,28 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("character varying(4000)")
                         .HasDefaultValue("[]")
                         .HasColumnName("secret_refs_json");
+
+                    b.Property<string>("Template")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("template");
+
+                    b.Property<string>("TemplateSecretsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("template_secrets_json");
+
+                    b.Property<string>("TemplateValuesCiphertext")
+                        .HasMaxLength(40000)
+                        .HasColumnType("character varying(40000)")
+                        .HasColumnName("template_values_ciphertext");
+
+                    b.Property<int?>("TemplateVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("template_version");
 
                     b.Property<int>("TimeoutSeconds")
                         .HasColumnType("integer")
@@ -1458,6 +1488,11 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasMaxLength(32000)
                         .HasColumnType("character varying(32000)")
                         .HasColumnName("steps_json");
+
+                    b.Property<string>("TemplateValuesCiphertext")
+                        .HasMaxLength(40000)
+                        .HasColumnType("character varying(40000)")
+                        .HasColumnName("template_values_ciphertext");
 
                     b.Property<int>("TimeoutSeconds")
                         .HasColumnType("integer")

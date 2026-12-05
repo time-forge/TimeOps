@@ -68,6 +68,22 @@ Spec: `docs/superpowers/specs/2026-12-04-docker-secrets-design.md`.
   scoped) and masks every value (`ValueMask`). Docker applications attach only groups without scopes until Docker host
   scopes exist (phase 2b).
 
+## Templates
+
+Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`.
+
+- Built-in templates are embedded YAML (`TimeOps.Application/Features/Docker/Templates/*.yaml`, `DockerTemplateCatalog`),
+  parsed strictly; adding a template is adding a file (and a test that renders it). Bump `metadata.version` when its
+  compose changes.
+- `DockerTemplateRenderer` is the one renderer: `{{ inputs.NAME }}` only inside parsed string scalars (written double
+  quoted), never by text substitution; an entry using an empty optional input is dropped.
+- A secret input is a workspace secret when its whole value is `${{ secrets.NAME }}` (`DockerTemplateRenderer.ReferencedSecret`,
+  the one rule; the frontend's `isSecretReference` mirrors it), else a value stored encrypted on the application
+  (`template_values_ciphertext`, purpose `docker-template-values`), rendered as `${TIMEOPS_INPUT_NAME}` and written to the
+  env file by each run (snapshot on the run, masked). A value with any other `${{` is refused. The template code never
+  writes a secret value into the compose file. Revealing a stored value is audited before it is returned.
+- The rendered compose file is stored like a pasted one; runs and the engine do not know about templates.
+
 ## Tests
 
 - Engine tests run the real scripts in a local `sh` with a fake `docker` (and a failing `sudo`) first on the `PATH`

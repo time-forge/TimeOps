@@ -66,6 +66,27 @@ public sealed class DockerHostEndpoints : IEndpoint
     }
 }
 
+/// <summary>Built-in Docker application templates (workspace-scoped route like every other).</summary>
+public sealed class DockerTemplateEndpoints : IEndpoint
+{
+    public const string Group = "/docker-templates";
+    public const string Tag = "DockerTemplates";
+    public const string Root = "/";
+    private const string WorkspaceGroup = WorkspaceEndpoints.Group + WorkspaceEndpoints.ById;
+
+    public static class Operations
+    {
+        public const string List = "GetDockerTemplates";
+    }
+
+    public void Map(RouteGroupBuilder group) =>
+        group.MapGroup(WorkspaceGroup + Group).WithTags(Tag)
+            .MapGet(Root, (Guid workspaceId, HttpContext http, IDockerTemplateService service) =>
+                ApiResults.FromResult(http, FluentResults.Result.Ok(service.List())))
+            .WithName(Operations.List)
+            .Produces<ApiResponse<IReadOnlyList<DockerTemplateResponse>>>();
+}
+
 /// <summary>Docker applications: a compose project on a Docker host.</summary>
 public sealed class DockerAppEndpoints : IEndpoint
 {
@@ -74,6 +95,7 @@ public sealed class DockerAppEndpoints : IEndpoint
     public const string Root = "/";
     public const string ById = "/{appId:guid}";
     public const string Refresh = ById + "/refresh";
+    public const string RevealTemplateValue = ById + "/template-values/{input}/reveal";
     private const string WorkspaceGroup = WorkspaceEndpoints.Group + WorkspaceEndpoints.ById;
     private const string UnknownUser = "unknown";
 
@@ -84,6 +106,7 @@ public sealed class DockerAppEndpoints : IEndpoint
         public const string Create = "CreateDockerApp";
         public const string Update = "UpdateDockerApp";
         public const string Refresh = "RefreshDockerApp";
+        public const string RevealTemplateValue = "RevealDockerAppTemplateValue";
         public const string Delete = "DeleteDockerApp";
     }
 
@@ -130,6 +153,14 @@ public sealed class DockerAppEndpoints : IEndpoint
             .Produces<ApiResponse<DockerAppResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
+
+        // POST: a read that exposes a secret is an action (audited), never cached or prefetched like a GET.
+        apps.MapPost(RevealTemplateValue, async (Guid workspaceId, Guid appId, string input, HttpContext http, IDockerAppService service,
+                CancellationToken ct) => ApiResults.FromResult(http, await service.RevealTemplateValueAsync(workspaceId, appId, input, ct)))
+            .WithName(Operations.RevealTemplateValue)
+            .Produces<ApiResponse<DockerTemplateValueResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
 
         apps.MapDelete(ById, async (Guid workspaceId, Guid appId, bool? forget, HttpContext http, IDockerAppService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, appId, forget ?? false, ct)))

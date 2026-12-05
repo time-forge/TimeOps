@@ -289,6 +289,11 @@ erDiagram
         string containers_json "last seen containers"
         datetime containers_at "nullable"
         string secret_refs_json "names the compose file references"
+        string template "nullable: built-in template name"
+        int template_version "nullable"
+        string inputs_json "template inputs (non-secret)"
+        string template_secrets_json "secret input -> referenced secret name"
+        string template_values_ciphertext "nullable: stored secret inputs"
     }
 
     docker_app_secret_groups {
@@ -731,6 +736,11 @@ A Docker Compose project on a Docker host (C# `DockerApp`).
 | `containers_json` | string(32000) | no | Containers seen last (after a run or a refresh): service, name, image, state, health, status; default `[]` |
 | `containers_at` | datetime | yes | When they were read |
 | `secret_refs_json` | string(4000) | no | JSON list of the workspace secret names the compose file references (`${{ secrets.NAME }}`; names, not values); default `[]` |
+| `template` | string(63) | yes | Built-in Docker template the application was created from (`docs/superpowers/specs/2026-12-04-docker-templates-design.md`); null = a pasted compose file. Template applications are edited through their inputs; `compose_ciphertext` holds the compose file rendered at the last save |
+| `template_version` | int | yes | The template's version at the last save |
+| `inputs_json` | string(8000) | no | JSON object input name → value of the non-secret inputs (defaults applied, empty optional inputs left out); default `{}` |
+| `template_secrets_json` | string(4000) | no | JSON object secret input name → workspace secret name, for the secret inputs given as `${{ secrets.NAME }}` (names, never values); default `{}` |
+| `template_values_ciphertext` | string(40000) | yes | The other secret inputs (typed or generated): JSON object input name → value through `ISecretProtector` (purpose `docker-template-values`); revealed only by the audited reveal endpoint and decrypted by runs for the env file. Null = none |
 | audit columns | | | |
 
 ### `docker_application_runs`
@@ -743,7 +753,7 @@ Other columns: `workspace_id` (FK, cascade), `app_id`, `docker_host_id` (lock sc
 (`plan | apply | uninstall`), `status`, `triggered_by` (500), `owner_id` (200), `lease_expires_at`, `queued_at`,
 `started_at`, `finished_at`, `revision` (written by a successful apply), `error_message` (4000), `steps_json` (32000:
 Connect, Check Docker, Validate, Write compose file, Pull images, Start services / Stop services, Status),
-`containers_json` (32000: the project's containers when the run ended), `changes_json` (32000, nullable: what `compose up --dry-run` reported, plan and apply: kind, name, service, action), `secret_group_ids_json` (1000: ordered attached groups, snapshot; `[]` = the default group), `secret_versions_json` (20000, nullable: secret name → `{ group, version }` the run resolved; values are never stored), `log_bytes`, `log_truncated`, `last_seq`,
+`containers_json` (32000: the project's containers when the run ended), `changes_json` (32000, nullable: what `compose up --dry-run` reported, plan and apply: kind, name, service, action), `secret_group_ids_json` (1000: ordered attached groups, snapshot; `[]` = the default group), `secret_versions_json` (20000, nullable: secret name → `{ group, version }` the run resolved; values are never stored), `template_values_ciphertext` (40000, nullable: the application's stored secret inputs, copied as is), `log_bytes`, `log_truncated`, `last_seq`,
 audit columns.
 
 ### `docker_app_secret_groups`

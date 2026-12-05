@@ -16,3 +16,11 @@ export function getErrorMessage(error: unknown): string {
 export function getErrorCode(error: unknown): string | undefined {
   return isAxiosError<ApiErrorResponse>(error) ? error.response?.data?.error?.code : undefined
 }
+
+/** The Api's validation details (`error.details`: field → messages), e.g. per template input. */
+export function getErrorDetails(error: unknown): Record<string, string[]> | undefined {
+  return isAxiosError<ApiErrorResponse>(error)
+    ? ((error.response?.data?.error?.details as Record<string, string[]> | null | undefined) ??
+        undefined)
+    : undefined
+}
