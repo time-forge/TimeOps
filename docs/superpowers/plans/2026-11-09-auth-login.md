@@ -177,7 +177,7 @@
 - Consumes: Task 5 hooks, `safeRedirect`.
 - Produces: `AuthLayout({ children })`; routes `/login` (search `{ redirect?: string }`, `beforeLoad`: if `me` resolves ⇒ redirect to `/`; if setup needed ⇒ `/setup`) and `/setup` (`beforeLoad`: setup done ⇒ `/login`).
 
-Port of `/Users/dev/Downloads/kubelens---kubernetes-multi-cluster-dashboard-&-ide/src/components/auth/LoginPage.tsx`, element for element, English copy, theme tokens:
+Port of the mockup's `LoginPage`, element for element, English copy, theme tokens:
 
 | Mockup element | TimeOps |
 |---|---|

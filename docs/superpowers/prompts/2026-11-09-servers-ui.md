@@ -12,7 +12,7 @@ remove `"servers"` from `MOCKED_RESOURCES` (`src/lib/env.ts`) and delete the ser
   real Api), `src/hooks/api/use-server.ts` (query hooks + `QUERY_KEYS`), `src/routes/login.tsx`
   (form with shadcn `Field`, `FieldError`, `FieldSet disabled` while pending, `SubmitButton` with `Spinner`,
   Api errors mapped onto fields with `applyApiErrors`).
-- Visual reference for the list: `/Users/dev/Downloads/kubelens---kubernetes-multi-cluster-dashboard-&-ide/src/components/timeops/TimeOpsServers.tsx`.
+- Visual reference for the list: the mockup's servers list (`TimeOpsServers`).
 
 ## Hard rules
 

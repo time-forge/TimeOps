@@ -12,7 +12,7 @@
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   /* `h-control` / `size-control`: the one height of buttons, inputs, selects and tab lists (`--control-height`). */
   --spacing-control: var(--control-height);
-  /* `text-page-title`: the <h1> of every page (PodLens: 24px bold, tight). */
+  /* `text-page-title`: the <h1> of every page (24px bold, tight). */
   --text-page-title: 1.5rem;
   --text-page-title--line-height: 2rem;
   --text-page-title--font-weight: 700;
@@ -77,10 +77,10 @@
 }
 
 /*
- * Colours from PodLens (a Kubernetes monitor mockup, since 2026-11-22): a cool grey page, white shell and cards,
- * indigo accent #635bff (focus ring, accent text); buttons #6454fd, the middle of PodLens' #6d5dfb → #5b4bff
- * gradient (shadcn buttons are flat); dark mode in near-black ink with indigo text (#8e84ff). Status colours follow
- * Tailwind's emerald / amber / rose, info is blue. Radius and components stay shadcn (docs/ui.md "Principles").
+ * Colours: a cool grey page, white shell and cards, indigo accent #635bff (focus ring, accent text); flat buttons
+ * #5544f6 in light mode (white text 5.9:1) and #6454fd in dark mode; dark mode in near-black ink with indigo text
+ * (#8e84ff). Status colours follow Tailwind's emerald / amber / rose, info is blue. Radius and components stay
+ * shadcn (docs/ui.md "Principles").
  * Components use these tokens only (no hard-coded colours).
  *
  *   page          behind the shell              background    shell, sidebar, header
@@ -104,8 +104,8 @@
   --card-foreground: #111827;
   --popover: #ffffff;
   --popover-foreground: #111827;
-  --primary: #6454fd;
-  --primary-hover: #5544f6;
+  --primary: #5544f6;
+  --primary-hover: #4a3aed;
   --primary-foreground: #ffffff;
   --primary-soft: #f2f0ff;
   --primary-text: #635bff;

@@ -49,7 +49,7 @@ them, but fine-grained RBAC is explicitly postponed.
 | Checking access | Fallback policy = authenticated; named policies, role → policy mapping in one file; API answers 401/403, never redirects |
 | Session revocation | Security stamp revalidated every 5 minutes |
 | Password | Identity defaults with `RequiredLength = 8`; lockout after 5 failed attempts for 5 minutes |
-| Frontend scope | Login (+ setup, guard, logout) only; user management UI later. Login page ported from the reference KubeLens mockup |
+| Frontend scope | Login (+ setup, guard, logout) only; user management UI later. Login page ported from the reference mockup |
 
 ## Backend design
 
@@ -168,7 +168,7 @@ else (workspaces, ...) now requires sign-in through the fallback policy. Error c
 - Remove the per-launch `apiToken` from `store/session.ts` and the bearer interceptor (cookie auth everywhere now).
 - Forms: react-hook-form + zod, shadcn components.
 
-### Login page port (reference: `kubelens.../src/components/auth/LoginPage.tsx`)
+### Login page port (reference: the mockup's `LoginPage`)
 
 Port the layout element by element (top bar with logo + status pill, centred card with glow, key icon, title,
 subtitle, error box, email field with icon, password field with icon + show/hide, remember-me row, primary button

@@ -568,7 +568,7 @@ function DockerAppPage() {
 }
 
 /**
- * The Configuration tab (Dockyard "Configuration & Compose"): template inputs (or the compose file), start timeout and
+ * The Configuration tab: template inputs (or the compose file), start timeout and
  * secret group. Saving changes the stored app only; the next apply changes the host.
  */
 function ConfigurationForm({
@@ -793,7 +793,7 @@ function ConfigurationForm({
 }
 
 /**
- * The run keeping the Docker host busy (`DOCKER_APP_HOST_BUSY`, Dockyard "Inspect active run"): the newest queued or
+ * The run keeping the Docker host busy (`DOCKER_APP_HOST_BUSY`, "Inspect active run"): the newest queued or
  * running run on the host, shown with its log and Cancel.
  */
 function BusyRunSheet({
@@ -841,7 +841,7 @@ function BusyRunSheet({
 }
 
 /**
- * The Logs tab (Dockyard): a select of the app's containers (service, container name, state), then the container's log.
+ * The Logs tab: a select of the app's containers (service, container name, state), then the container's log.
  * The selected container is in the URL (`?container=`), so the containers table opens it.
  */
 function LogsTab({
@@ -897,7 +897,7 @@ function LogsTab({
 }
 
 /**
- * The Exec tab (Dockyard): a select of the app's containers, then a shell in the chosen one. The shell opens on
+ * The Exec tab: a select of the app's containers, then a shell in the chosen one. The shell opens on
  * Connect (switching to the tab opens nothing and records nothing in the audit log) and closes on Disconnect, when the
  * container changes, or when the page is left.
  */

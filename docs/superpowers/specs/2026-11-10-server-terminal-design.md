@@ -66,7 +66,7 @@ From the conversation unless marked "builder's call".
 | Transport | SignalR hub `/hubs/terminal`, same cookie auth as `/hubs/runs` (builder's call; plain WebSocket would also work) |
 | Frontend | `@xterm/xterm` + `@xterm/addon-fit` (already installed); no other addon |
 | Host key | Every server always has a pinned key (`Server` requires it). When the server presents another key (monitoring marks it `warning`, "host key changed"), opening fails with `SERVER_HOST_KEY_MISMATCH`; the page shows the reason and links to the server's edit dialog, the only place that re-trusts a key today (builder's call). The Terminal button is always enabled |
-| Page vs bottom dock | Dedicated page, as the user asked ("mở trang terminal"). Deliberate deviation from the KubeLens bottom dock in `docs/ui.md`: record it there; the dock's Terminal tab stays for pod shells later. Build the xterm view as a reusable component (`components/terminal/`) so the dock can host it (builder's call) |
+| Page vs bottom dock | Dedicated page, as the user asked ("mở trang terminal"). Deliberate deviation from the mockup's bottom dock in `docs/ui.md`: record it there; the dock's Terminal tab stays for pod shells later. Build the xterm view as a reusable component (`components/terminal/`) so the dock can host it (builder's call) |
 | Disconnect | Closing the page or losing the SignalR connection closes the SSH session; no reattach (builder's call) |
 | Recording | None (builder's call, see Non-goals) |
 | Sign-in ends | Close the user's sessions: SignalR's built-in `CloseOnAuthenticationExpiration` on the hub (cookie expiry), plus explicit close of all the user's sessions on `POST /auth/logout`. Later: the same call when a user is deleted or locked (user management does not exist yet) |

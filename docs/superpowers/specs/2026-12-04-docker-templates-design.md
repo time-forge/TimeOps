@@ -49,7 +49,7 @@ below `/var/lib/postgresql/18`), healthcheck `pg_isready`, `restart: unless-stop
 
 ## UI
 
-New Docker app (since 2026-12-05 the Dockyard layout, `docs/ui.md`): **From a template** | **Compose file** source cards; a
+New Docker app (layout since 2026-12-05, `docs/ui.md`): **From a template** | **Compose file** source cards; a
 template is picked from a select, then the form rendered from the
 inputs. A secret field is masked while it holds a value and plain text while it holds a reference; **Insert secret**
 writes `${{ secrets.NAME }}` from the app's groups. Template applications show the form on the app's Configuration tab (a referenced

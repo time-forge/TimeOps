@@ -31,7 +31,7 @@ export function ListPage({
 }
 
 /**
- * The table area of a list page (test-func style): full width (it cancels the page's side padding), no box, flush
+ * The table area of a list page: full width (it cancels the page's side padding), no box, flush
  * with the bottom; only the table scrolls (give the `Table` `containerClassName="h-full overflow-auto"` and a sticky
  * header) and the footer (pagination) stays right below it. The first and last columns get the page padding so their
  * text lines up with the header.
@@ -192,7 +192,7 @@ export function SortableHead<F extends string>({
         onClick={() => onSort(next)}
       >
         {children}
-        {/* PodLens headers are plain text: the arrows show on the sorted column, the others on hover only. */}
+        {/* Headers are plain text: the arrows show on the sorted column, the others on hover only. */}
         <Icon
           className={cn(
             "size-3",

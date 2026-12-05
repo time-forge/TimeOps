@@ -2,7 +2,7 @@
 
 Phase 1 of item 1 in `docs/application-delivery.md` ("Live status, resource tree, full diff"): the application page
 shows the live objects of an application as a graph / tree with health per object, like Argo CD's application view.
-The UI follows the KubeLens mock (Argo CD style); the logic is what TimeOps already has.
+The UI follows Argo CD's application view; the logic is what TimeOps already has.
 
 ## Scope
 

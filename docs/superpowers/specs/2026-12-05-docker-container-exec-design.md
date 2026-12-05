@@ -6,7 +6,7 @@ logs work of 2026-12-04/05.
 ## Goal
 
 An interactive shell in a running container of a Docker host, in the browser: the same experience and the same security
-model as the pod shell (`OpenPod`, `docs/api/terminal.md`). The Docker app page gets an **Exec** tab (Dockyard mockup);
+model as the pod shell (`OpenPod`, `docs/api/terminal.md`). The Docker app page gets an **Exec** tab;
 later Docker host pages (containers, images) reuse the same pieces.
 
 Not in scope: a container list / inspect / stats / events page, images (later, on the same transport), one-shot command

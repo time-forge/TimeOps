@@ -5,7 +5,7 @@ paths:
 
 # Frontend rules (`frontend/`)
 
-English only, no i18n. Patterns follow the sibling project `/Users/dev/project-repos/NetClaw/frontend`.
+English only, no i18n.
 
 ## Stack
 

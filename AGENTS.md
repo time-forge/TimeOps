@@ -16,10 +16,6 @@ hosts over the same backend layers:
   later GitHub → BuildKit build → registry push → deploy to Docker or k3s/k8s.
 - **`timeops` CLI** (later): the same provisioning from a terminal. Runs locally, SQLite only.
 
-Status: scaffold only. Conventions are modelled on the sibling project `/Users/dev/project-repos/Time` (its
-`CLAUDE.md` documents them). When a pattern is missing here, look at Time, then apply the differences in
-"Decisions" below.
-
 ## Repository layout
 
 ```
@@ -122,7 +118,7 @@ Application, Contracts ◀── Mcp ◀── Api
   `OnModelCreating` stays `ApplyConfigurationsFromAssembly(...)`. Table names are snake_case.
 - Response contracts use the same CLR types as the entity (`Guid`, `DateTime`), not pre-converted strings.
 
-## Decisions (agreed, differ from Time)
+## Decisions (agreed)
 
 | Topic | Decision | Why |
 |---|---|---|

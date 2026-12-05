@@ -78,7 +78,7 @@ const SKELETON_ROWS = 6
 const rowKey = (item: { meta: { uid: string; name: string; namespace: string | null } }) =>
   item.meta.uid || `${item.meta.namespace}/${item.meta.name}`
 
-/** Row icon tile (PodLens): primary while healthy, a state colour only when something needs attention. */
+/** Row icon tile: primary while healthy, a state colour only when something needs attention. */
 const iconTone: Record<Tone, string> = {
   success: "bg-primary-soft text-primary-text",
   warning: "bg-warning/10 text-warning",
@@ -88,7 +88,7 @@ const iconTone: Record<Tone, string> = {
 }
 
 /**
- * A cluster resource page (KubeLens reference views): title with count, search, namespace filter, Live toggle,
+ * A cluster resource page: title with count, search, namespace filter, Live toggle,
  * table with name / namespace / kind columns / age / actions, and paging. The Api returns the whole list (the
  * Kubernetes API cannot search or sort), so search, sort and paging happen here.
  */

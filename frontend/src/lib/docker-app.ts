@@ -1,7 +1,7 @@
 import type { DockerAppRunMode, DockerPort, RunStatus } from "@/@types/models"
 
 /**
- * The state of a Docker app as the list and the app page show it (Dockyard mockup), derived from what the Api stores:
+ * The state of a Docker app as the list and the app page show it, derived from what the Api stores:
  * the last run failed (or was interrupted) = error; not deployed = draft; deployed with every container running =
  * running; some = degraded; none = stopped.
  */

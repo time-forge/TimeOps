@@ -55,7 +55,7 @@ type View = "graph" | "tree"
 type Confirm = "apply" | "uninstall" | "delete" | "forget" | null
 
 /**
- * An application (reference: KubeLens ApplicationDetailView, Argo CD's application page): breadcrumb with a node
+ * An application (modelled on Argo CD's application page): breadcrumb with a node
  * filter and the Topology / Tree switch, action pills, the three status columns, then the live graph or tree.
  */
 function ApplicationPage() {

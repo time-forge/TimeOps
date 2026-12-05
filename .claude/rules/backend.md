@@ -116,7 +116,7 @@ Rules:
 
 ## Services (use cases)
 
-**Application holds the contract, Infra holds the implementation** (like Commerce/Time):
+**Application holds the contract, Infra holds the implementation**:
 
 | Project | Holds |
 |---|---|

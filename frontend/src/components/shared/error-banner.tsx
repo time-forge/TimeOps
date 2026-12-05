@@ -5,7 +5,7 @@ import { IconButton } from "@/components/shared/icon-button"
 import { cn } from "@/lib/utils"
 
 /**
- * An inline error (Dockyard mockup): icon, optional title and error code, the message, an optional action and dismiss.
+ * An inline error: icon, optional title and error code, the message, an optional action and dismiss.
  * `warning` for a temporary condition (host unreachable), `error` otherwise.
  */
 export function ErrorBanner({

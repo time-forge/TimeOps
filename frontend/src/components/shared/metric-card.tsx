@@ -3,7 +3,7 @@ import { useId } from "react"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
-// Ported from the KubeLens reference (MetricCard): value + sparkline + percentage badge + capacity bar.
+// A metric card: value + sparkline + percentage badge + capacity bar.
 // Colors come from theme tokens instead of fixed hex values.
 export type Accent = "blue" | "purple" | "emerald" | "amber"
 

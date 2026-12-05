@@ -119,7 +119,7 @@ const RUN_TEXT: Partial<Record<DockerLastRun["status"], { suffix: string; classN
   cancelled: { suffix: " cancelled", className: "text-muted-foreground" },
 }
 
-/** The last run as "Apply · 3h ago" (Dockyard "Last run"); a run that did not succeed says so. */
+/** The last run as "Apply · 3h ago"; a run that did not succeed says so. */
 export function LastRunText({ run }: { run: DockerLastRun | null }) {
   if (!run) return <span className="text-muted-foreground">No runs yet</span>
   const extra = RUN_TEXT[run.status]

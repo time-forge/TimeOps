@@ -17,7 +17,7 @@ import { useRunLog } from "@/hooks/use-run-log"
 import { formatAgo, formatDuration } from "@/lib/format"
 
 /**
- * One Docker app run inside the app page (Dockyard "Runs & Logs"): summary, cancel, compose snapshot, steps, changes and
+ * One Docker app run inside the app page: summary, cancel, compose snapshot, steps, changes and
  * the live log. The run page (`/docker-app-runs/$runId`) shows the same run full size.
  */
 export function DockerRunInspector({ workspaceId, runId }: { workspaceId: string; runId: string }) {

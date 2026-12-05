@@ -18,7 +18,7 @@ paths:
   `global.json`). Postgres: prefix with `TIMEOPS_TEST_DB_PROVIDER=postgres`.
 - Assert responses with `ApiAssert.Success<T>` / `ApiAssert.Error(response, status, XxxErrors.Codes.Y)`: they also
   check the envelope and the W3C `traceId`. Compare error codes with the catalog constants, never string literals.
-- **Own tenant per test** (like Commerce's `SeedStoreAsync`): feature tests start with
+- **Own tenant per test**: feature tests start with
   `var ws = await TestWorkspace.CreateAsync(api);` and scope every call to it (`ws.Url(ServerEndpoints.Group)`).
   Never rely on the Default workspace or on data created by another test. This is what lets tests share a factory
   and a database safely.

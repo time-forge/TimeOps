@@ -123,7 +123,7 @@ The Api selects the implementation via the `Platform:Mode = docker | kubernetes`
 
 ### 0.1 Repository layout
 
-The backend is layered like the sibling project `Time`. The full conventions are in [AGENTS.md](../AGENTS.md).
+The full backend conventions are in [AGENTS.md](../AGENTS.md).
 
 ```
 TimeOps/
@@ -144,7 +144,7 @@ TimeOps/
 
 | Project | Type | Responsibility | Main packages (planned) |
 |---|---|---|---|
-| **TimeOps.EfCore.Extensions** | Class library | Generic `IRepository<T>`, `Entity`/`AuditedEntity` (UTC `DateTime`), EF helpers | EF Core, Mapster |
+| **TimeOps.EfCore.Extensions** | Class library | Generic `IRepository<T>`, `Entity`/`AuditedEntity` (UTC `DateTime`), EF helpers | EF Core |
 | **TimeOps.Provisioning** | Class library | Configuration-management engine: YAML profiles/playbooks, facts, step engine, SSH transport, built-in profiles. **No EF, ASP.NET, Wolverine or other TimeOps projects** | SSH.NET, YamlDotNet |
 | **TimeOps.Domains** | Class library | Entities and repository interfaces (`Server`, `Cluster`, `ClusterNode`, `ProvisionRun`; later `App`, `BuildJob`, `Deployment`) | – |
 | **TimeOps.Contracts** | Class library | Request/response records, command/query messages | – |
@@ -198,7 +198,7 @@ Each adapter group in `TimeOps.Infra` exposes an `AddTimeOpsXxx()` extension met
   shadcn/ui on **Base UI** (no Radix), Tailwind v4, react-hook-form + zod, zustand, xterm.js. English only.
   Conventions: [.claude/rules/frontend.md](../.claude/rules/frontend.md).
 - In development, Vite proxies `/api` and `/hubs` (SignalR) to the Api; in production the build (`frontend/dist`) is embedded into the Api assembly (`TimeOps.Api.csproj`, `Extensions/WebUi.cs`), so the platform ships as one container (and one desktop app); see `docs/releases.md`.
-- API **types are generated from the Api's OpenAPI document** with openapi-typescript; services and hooks are written by hand (NetClaw pattern). CI fails when the generated types are out of date.
+- API **types are generated from the Api's OpenAPI document** with openapi-typescript; services and hooks are written by hand. CI fails when the generated types are out of date.
 - Auth: same-origin cookie auth (ASP.NET Core Identity) on every host, login required; the first run shows a setup page that creates the first `system admin`. CSRF protection: `SameSite=Strict` session cookie plus a `Sec-Fetch-Site: same-origin` check on unsafe methods. Before deploying behind a TLS-terminating proxy: forwarded headers (known proxies) or a forced `Secure` cookie, (a recovery path for a locked-out only admin exists: host command `TimeOps.Api reset-password`, `docs/api/auth.md`); login rate limiting per IP. Fixed global roles (`dev`, `admin`, `system admin`, `user`); RBAC and user management come later. No external auth server. Auth is never mocked in the frontend; if a single-user "no login" mode is ever needed (e.g. desktop), it is an Api setting (`Auth:Mode = none`), not a frontend flag. Design: `docs/superpowers/specs/2026-11-09-auth-login-design.md`.
 - The UI talks only to the Api. The CLI and the UI never call each other.
 - **Server terminal** (done): interactive SSH shell in the browser (`/servers/$serverId/terminal`, SignalR
@@ -421,8 +421,8 @@ Push each log line to the UI via SignalR to watch the build in realtime.
   attached groups, 2b Docker host scopes and save and apply), then environments, Git source; phase 3: images from
   releases, Swarm. Templates (form instead of a compose file, PostgreSQL first:
   `docs/superpowers/specs/2026-12-04-docker-templates-design.md`) built 2026-12-04; container ports, the connection
-  block, MySQL / Redis / MongoDB templates, last run and "needs apply" (configuration versions), and the Dockyard-style
-  pages built 2026-12-05.
+  block, MySQL / Redis / MongoDB templates, last run and "needs apply" (configuration versions), and the new Docker
+  app pages built 2026-12-05.
 - **Docker API over SSH** (decided 2026-12-05, `docs/superpowers/specs/2026-12-05-docker-container-exec-design.md`): the
   Docker API is used through `docker system dial-stdio` on the host's SSH session (the daemon's unix socket, never TCP:
   the reason against Docker.DotNet stays). First for container shells (Docker app Exec tab, built 2026-12-05); later
@@ -524,7 +524,7 @@ Hosts plug in through interfaces that the engine defines:
 
 ### 5.3 Profiles and playbooks are YAML data
 
-Profiles are data, not C# (same idea as Time's app catalog). Built-in profiles are embedded in
+Profiles are data, not C#. Built-in profiles are embedded in
 `TimeOps.Provisioning`; users may add their own. Parsing is strict: unknown keys are errors, and a broken built-in
 profile fails startup.
 
@@ -793,7 +793,7 @@ k3s uses **containerd** and has no Docker, so **buildkitd must be run separately
 | Background jobs | Built-in `BackgroundService` + `System.Threading.Channels` | Build/deploy queue; DB table is the source of truth |
 | Database | **Microsoft.EntityFrameworkCore.Sqlite**, **Npgsql.EntityFrameworkCore.PostgreSQL** | CLI: SQLite only. Api: `Database:Provider` |
 | Use-case results and validation | **FluentResults**, **FluentValidation** | Explicit validation at the top of each service method; no mediator library |
-| Mapping, DI scanning | **Mapster**, **Scrutor** | Same as Time |
+| DI scanning | **Scrutor** | Services and repositories registered by convention; mappings are hand-written (`XxxMappings`) |
 | Profiles and playbooks | **YamlDotNet** | Strict parsing: unknown keys are errors |
 | CLI | **System.CommandLine**, **Spectre.Console** | Commands, terminal output |
 

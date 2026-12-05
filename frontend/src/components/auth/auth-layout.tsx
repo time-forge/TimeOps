@@ -1,8 +1,8 @@
 import type { LucideIcon } from "lucide-react"
 
 /**
- * Full-page frame of /login and /setup: top bar, centred card with a soft glow, footer. Ported from the KubeLens
- * login mockup with the app's theme tokens instead of its hard-coded colours.
+ * Full-page frame of /login and /setup: top bar, centred card with a soft glow, footer, in the app's
+ * theme tokens.
  */
 export function AuthLayout({
   icon: Icon,

@@ -119,7 +119,7 @@ sort and paging happen in the browser with the same `ListPage` / `DataListCard` 
 ### 6. Polling
 
 - List pages refetch every **5 s** while the tab is visible (`refetchIntervalInBackground: false`). The header's
-  **Live** toggle (KubeLens) pauses and resumes it. Detail and YAML do not poll while the editor is open.
+  **Live** toggle pauses and resumes it. Detail and YAML do not poll while the editor is open.
 - Each request opens a direct session and disposes it. That costs one TLS handshake per request, with no SSH. Reusing
   `HttpClient` per cluster comes later if it is needed.
 - **Metrics** (pod and node CPU / memory): read from `metrics.k8s.io` with the list. If metrics-server is missing (404 /
@@ -150,7 +150,7 @@ test). Server clusters gain `POST /clusters/{id}/refresh-credentials` (`CLUSTER_
 
 ## UI
 
-Ported from the KubeLens reference (`~/Downloads/k8s`), element for element, with the deviations below.
+Ported from the mockup, element for element, with the deviations below.
 
 - **Pages**: Nodes, Namespaces, Events, Deployments, Pods, StatefulSets, DaemonSets, Jobs, Services, Ingresses,
   ConfigMaps, Secrets, PVCs replace the placeholders. The columns follow the reference views (`PodsView`,
