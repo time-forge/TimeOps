@@ -1,6 +1,6 @@
 # Applications API
 
-An **application** (Argo CD's term; C# `App`) is a Helm chart or plain YAML installed into one namespace of one
+An **application** (the usual GitOps term; C# `App`) is a Helm chart or plain YAML installed into one namespace of one
 cluster. All routes are workspace-scoped and need a session (`docs/api/auth.md`). Design:
 `docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`; engine: `docs/kubernetes.md`. Types: `pnpm gen:api`.
 Enums are snake_case strings. Runs (plan / apply / uninstall): see "Runs" below.

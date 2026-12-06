@@ -5,8 +5,8 @@ using System.Text.RegularExpressions;
 namespace TimeOps.Provisioning.Modules;
 
 /// <summary>
-/// <c>helm_repository</c> (Ansible <c>kubernetes.core.helm_repository</c>): adds or removes a chart repository of the
-/// helm CLI (per user: use the same <c>become</c> as the <c>helm</c> steps). Like Ansible, a repository with another
+/// <c>helm_repository</c>: adds or removes a chart repository of the
+/// helm CLI (per user: use the same <c>become</c> as the <c>helm</c> steps). A repository with another
 /// URL is an error unless <c>force_update</c> is true. Credentials are not supported yet.
 /// </summary>
 public sealed partial class HelmRepositoryModule : IModule

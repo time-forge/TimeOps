@@ -1,7 +1,7 @@
 namespace TimeOps.Kubernetes.Rendering;
 
 /// <summary>
-/// Charts through <c>helm template</c> (like Argo CD); plain YAML without helm. Values go to a private temp file
+/// Charts through <c>helm template</c>; plain YAML without helm. Values go to a private temp file
 /// (0600), deleted afterwards, never on the command line.
 /// </summary>
 public sealed class HelmTemplateRenderer(HelmOptions options) : IManifestRenderer

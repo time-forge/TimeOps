@@ -7,8 +7,8 @@ Date: 2026-11-11. Status: **agreed in conversation** (builder check done; its tw
 
 Charts need passwords (`auth.rootPassword`) and YAML needs Secret data. Today users paste them into the application's
 YAML or values: encrypted at rest, but copied into every application, shown in every editor and run snapshot, and
-changed in many places. Every platform studied (Octopus, Harness, Azure DevOps, Railway, Argo CD/Flux with
-ESO/SOPS) does the same thing instead: a secret is created **once**, in a scoped store, **write-only**, and
+changed in many places. Every platform studied (release tools, CI/CD platforms, PaaS platforms, GitOps tools with
+external secret operators or encrypted files) does the same thing instead: a secret is created **once**, in a scoped store, **write-only**, and
 applications **reference it by name**; the value is resolved at deploy time and never stored with the deployment.
 
 ## Goals
@@ -30,7 +30,7 @@ applications **reference it by name**; the value is resolved at deploy time and 
 
 ## Anti-goals
 
-- A missing secret that silently deploys an empty value (a known Harness complaint): always a failure.
+- A missing secret that silently deploys an empty value (a known complaint about other tools): always a failure.
 - Secret values in Deployment specs, ConfigMaps, annotations or anything `kubectl get` shows in plain text.
 - Text substitution that a value can break (quotes, newlines, `: ` in a password).
 

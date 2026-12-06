@@ -17,7 +17,7 @@ public sealed class HelmRepositoryModuleTests
         name is null ? "[]\n" : $$"""[{"name":"{{name}}","url":"{{url}}"}]""" + "\n";
 
     [Fact]
-    public void ParseArgs_AcceptsAnsibleAliases()
+    public void ParseArgs_AcceptsAliases()
     {
         var args = (HelmRepositoryModule.Args)Args(("repo_name", "jetstack"), ("repo_url", Url), ("repo_state", "present"));
 

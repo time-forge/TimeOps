@@ -11,10 +11,18 @@ import type {
   DockerAppRunPage,
   DockerContainerLog,
   DockerContainerLogQuery,
+  DnsEntries,
+  DockerDomain,
+  DockerDomainList,
   DockerHost,
+  DockerProxy,
+  DockerProxyInstall,
   DockerTemplate,
   DockerTemplateValue,
+  InstallDockerProxyRequest,
   RunLogLine,
+  SaveDockerDomainRequest,
+  SetDockerHostAddressesRequest,
   StartDockerAppRunRequest,
   UpdateDockerAppRequest,
 } from "@/@types/models"
@@ -123,8 +131,83 @@ export const dockerContainerService = {
 }
 
 export const dockerTemplateService = {
-  getList: (workspaceId: string) =>
+  /** `includeSystem`: also the proxy's template (pages of existing applications; never offered on create). */
+  getList: (workspaceId: string, includeSystem = false) =>
     api
-      .get<ApiResponse<DockerTemplate[]>>(`/v1/workspaces/${workspaceId}/docker-templates`)
+      .get<ApiResponse<DockerTemplate[]>>(`/v1/workspaces/${workspaceId}/docker-templates`, {
+        params: includeSystem ? { includeSystem } : undefined,
+      })
+      .then((res) => unwrapApiResponse(res.data)),
+}
+
+const domainsUrl = (workspaceId: string, appId: string) =>
+  `${appsUrl(workspaceId)}/${appId}/domains`
+
+/** Domains of a Docker application: saved at once; the route sync applies them to the host's proxy in the background. */
+export const dockerDomainService = {
+  getList: (workspaceId: string, appId: string) =>
+    api
+      .get<ApiResponse<DockerDomainList>>(domainsUrl(workspaceId, appId))
+      .then((res) => unwrapApiResponse(res.data)),
+  create: (workspaceId: string, appId: string, request: SaveDockerDomainRequest) =>
+    api
+      .post<ApiResponse<DockerDomain>>(domainsUrl(workspaceId, appId), request)
+      .then((res) => unwrapApiResponse(res.data)),
+  update: (
+    workspaceId: string,
+    appId: string,
+    domainId: string,
+    request: SaveDockerDomainRequest
+  ) =>
+    api
+      .put<ApiResponse<DockerDomain>>(`${domainsUrl(workspaceId, appId)}/${domainId}`, request)
+      .then((res) => unwrapApiResponse(res.data)),
+  remove: async (workspaceId: string, appId: string, domainId: string): Promise<void> => {
+    await api.delete(`${domainsUrl(workspaceId, appId)}/${domainId}`)
+  },
+  /** An sslip.io name from the host's public address (HTTP only). */
+  generate: (workspaceId: string, appId: string) =>
+    api
+      .post<ApiResponse<DockerDomain>>(`${domainsUrl(workspaceId, appId)}/generate`)
+      .then((res) => unwrapApiResponse(res.data)),
+  /** Marks every domain pending: the route sync writes them again. */
+  sync: (workspaceId: string, appId: string) =>
+    api
+      .post<ApiResponse<DockerDomainList>>(`${domainsUrl(workspaceId, appId)}/sync`)
+      .then((res) => unwrapApiResponse(res.data)),
+  /** Checks the public DNS of every domain again. */
+  check: (workspaceId: string, appId: string) =>
+    api
+      .post<ApiResponse<DockerDomainList>>(`${domainsUrl(workspaceId, appId)}/check`)
+      .then((res) => unwrapApiResponse(res.data)),
+  checkOne: (workspaceId: string, appId: string, domainId: string) =>
+    api
+      .post<ApiResponse<DockerDomain>>(`${domainsUrl(workspaceId, appId)}/${domainId}/check`)
+      .then((res) => unwrapApiResponse(res.data)),
+  /** The DNS records still to create at the user's DNS provider. */
+  getDnsEntries: (workspaceId: string, appId: string) =>
+    api
+      .get<ApiResponse<DnsEntries>>(`${domainsUrl(workspaceId, appId)}/dns-entries`)
+      .then((res) => unwrapApiResponse(res.data)),
+}
+
+/** The proxy (Traefik system app) of a Docker host and the host's public addresses. */
+export const dockerProxyService = {
+  get: (workspaceId: string, hostId: string) =>
+    api
+      .get<ApiResponse<DockerProxy>>(`${hostsUrl(workspaceId)}/${hostId}/proxy`)
+      .then((res) => unwrapApiResponse(res.data)),
+  install: (workspaceId: string, hostId: string, request: InstallDockerProxyRequest) =>
+    api
+      .post<ApiResponse<DockerProxyInstall>>(`${hostsUrl(workspaceId)}/${hostId}/proxy`, request)
+      .then((res) => unwrapApiResponse(res.data)),
+  setAddresses: (workspaceId: string, hostId: string, request: SetDockerHostAddressesRequest) =>
+    api
+      .put<ApiResponse<DockerProxy>>(`${hostsUrl(workspaceId)}/${hostId}/public-addresses`, request)
+      .then((res) => unwrapApiResponse(res.data)),
+  /** Asks a public echo service from the host (SSH). */
+  detectAddresses: (workspaceId: string, hostId: string) =>
+    api
+      .post<ApiResponse<DockerProxy>>(`${hostsUrl(workspaceId)}/${hostId}/public-addresses/detect`)
       .then((res) => unwrapApiResponse(res.data)),
 }

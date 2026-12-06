@@ -2,7 +2,7 @@ using TimeOps.Domains.Share;
 
 namespace TimeOps.Domains.Entities;
 
-/// <summary>What a credential holds (Jenkins "kinds"). Stored snake case; <c>password</c> rows became <c>username_password</c>.</summary>
+/// <summary>What a credential holds (its kind). Stored snake case; <c>password</c> rows became <c>username_password</c>.</summary>
 public enum CredentialType
 {
     /// <summary>Username with password: server SSH logins, Git HTTPS, registries.</summary>

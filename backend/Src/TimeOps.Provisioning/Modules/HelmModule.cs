@@ -8,9 +8,9 @@ using System.Text.RegularExpressions;
 namespace TimeOps.Provisioning.Modules;
 
 /// <summary>
-/// <c>helm</c> (Ansible <c>kubernetes.core.helm</c>): installs, upgrades or uninstalls one release with the helm CLI on
-/// the machine (helm 4, or helm 3 ≥ 3.13 for <c>helm get metadata</c>). Same argument names and aliases as Ansible, a subset of them
-/// (unsupported ones are rejected). Like Ansible it reads the release first and changes it only when the chart, its
+/// <c>helm</c>: installs, upgrades or uninstalls one release with the helm CLI on
+/// the machine (helm 4, or helm 3 ≥ 3.13 for <c>helm get metadata</c>). The common argument names and aliases, a subset of them
+/// (unsupported ones are rejected). It reads the release first and changes it only when the chart, its
 /// version (when <c>chart_version</c> is set), the user values or the status differ. Values travel base64 in
 /// <see cref="ValuesVariable"/> into a private temp file (<c>-f</c>), never on the command line; the diff never shows them.
 /// </summary>
@@ -91,7 +91,7 @@ public sealed partial class HelmModule : IModule
         + "if [ -n \"$TIMEOPS_MODULE_VERSION\" ]; then set -- \"$@\" --version \"$TIMEOPS_MODULE_VERSION\"; fi; "
         + "if [ \"$TIMEOPS_MODULE_CREATE_NAMESPACE\" = true ]; then set -- \"$@\" --create-namespace; fi; "
         + "if [ \"$TIMEOPS_MODULE_WAIT\" = true ]; then set -- \"$@\" --wait; fi; "
-        // Helm 4 renamed --atomic to --rollback-on-failure (as Ansible maps it).
+        // Helm 4 renamed --atomic to --rollback-on-failure (the common mapping).
         + "if [ \"$TIMEOPS_MODULE_ATOMIC\" = true ]; then if \"$h\" version --template '{{.Version}}' | grep -q '^v3\\.'; "
         + "then set -- \"$@\" --atomic; else set -- \"$@\" --rollback-on-failure; fi; fi; "
         + "\"$h\" \"$@\"";

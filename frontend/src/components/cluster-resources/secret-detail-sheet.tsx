@@ -37,7 +37,7 @@ const MASK = "••••••••••••••••"
 export type SecretTarget = { name: string; namespace: string }
 
 /**
- * A Secret's detail (Lens-style sheet): Properties, Events, Data. Values are masked; the first eye click loads all
+ * A Secret's detail (detail sheet): Properties, Events, Data. Values are masked; the first eye click loads all
  * of them in one audited call. Edit opens the YAML (base64 `data`), Delete the type-to-confirm dialog.
  */
 export function SecretDetailSheet({

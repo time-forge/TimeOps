@@ -15,4 +15,12 @@ public interface IDockerHostRepository : IRepository<DockerHost>
 
     /// <summary>A Docker host is built on the server (one per server; server delete check).</summary>
     Task<bool> IsServerUsedAsync(Guid workspaceId, Guid serverId, CancellationToken ct);
+
+    // Route sync worker (by host id after a listing that carried the workspace id; documented exception):
+
+    /// <summary>Compare-and-swap: takes the host's route sync lease when it is free or expired.</summary>
+    Task<bool> TryClaimRouteSyncAsync(Guid hostId, string ownerId, DateTime leaseUntil, DateTime now, CancellationToken ct);
+
+    /// <summary>Frees the lease if <paramref name="ownerId"/> still holds it.</summary>
+    Task ReleaseRouteSyncAsync(Guid hostId, string ownerId, CancellationToken ct);
 }

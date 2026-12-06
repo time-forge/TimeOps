@@ -64,7 +64,42 @@ public interface IDockerAppRepository : IRepository<DockerApp>
     /// <summary>Compare-and-swap queued → cancelled. False when the worker already claimed it (or it ended).</summary>
     Task<bool> TryCancelQueuedRunAsync(Guid workspaceId, Guid runId, DateTime now, CancellationToken ct);
 
+    /// <summary>The host's proxy application (<c>role = proxy</c>), no tracking; null when none.</summary>
+    Task<DockerApp?> FindProxyAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct);
+
+    /// <summary>Applications of the host that have domains, tracked (route sync).</summary>
+    Task<IReadOnlyList<DockerApp>> ListWithDomainsOnHostAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct);
+
+    /// <summary>An application of the host other than <paramref name="exceptAppId"/> has domains (proxy delete check).</summary>
+    Task<bool> HostHasDomainsAsync(Guid workspaceId, Guid dockerHostId, Guid? exceptAppId, CancellationToken ct);
+
+    Task<int> CountDomainsOnHostAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct);
+
+    /// <summary>The application already routing hostname + path on the host (another domain than <paramref name="exceptDomainId"/>); null when free.</summary>
+    Task<string?> FindDomainOwnerAsync(Guid workspaceId, Guid dockerHostId, string hostname, string path, Guid? exceptDomainId, CancellationToken ct);
+
+    /// <summary>Names of the applications on other Docker hosts of the workspace using the hostname (a warning, not an error).</summary>
+    Task<IReadOnlyList<string>> ListHostnameUsersElsewhereAsync(Guid workspaceId, Guid dockerHostId, string hostname, CancellationToken ct);
+
+    /// <summary>Every domain of the host's deployed applications → pending (after the proxy was applied or uninstalled).</summary>
+    Task<int> MarkHostDomainsPendingAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct);
+
+    /// <summary>Every domain of the application → <paramref name="status"/> (after its apply or uninstall run).</summary>
+    Task<int> MarkAppDomainsAsync(Guid workspaceId, Guid appId, DomainRouteStatus status, CancellationToken ct);
+
+    /// <summary>
+    /// A user's domain save; false when the hostname + path unique index refused it (a concurrent save won). A changed
+    /// <c>change_token</c> (another save of the same domain) is not caught: the Api answers it as a concurrency conflict.
+    /// </summary>
+    Task<bool> TrySaveDomainsAsync(CancellationToken ct);
+
+    /// <summary>The route sync's results; false when a user changed a domain meanwhile (the next round picks it up).</summary>
+    Task<bool> TrySaveRouteResultsAsync(CancellationToken ct);
+
     // Worker (all workspaces; ids only, documented exception to workspace scoping):
+
+    /// <summary>(workspace id, host id) of every Docker host with a pending domain: the route sync worker.</summary>
+    Task<IReadOnlyList<(Guid WorkspaceId, Guid HostId)>> ListHostsWithPendingRoutesAsync(CancellationToken ct);
 
     Task<IReadOnlyList<Guid>> ListQueuedRunIdsAsync(CancellationToken ct);
 

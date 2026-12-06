@@ -4,6 +4,7 @@ import { Container, Plus } from "lucide-react"
 
 import type { DockerHost } from "@/@types/models"
 import { AddDockerHostDialog } from "@/components/docker/add-docker-host-dialog"
+import { DockerProxyCell } from "@/components/docker/docker-proxy"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { DataListCard, ListPage } from "@/components/shared/data-list"
 import { IconButton } from "@/components/shared/icon-button"
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/_app/docker-hosts/")({
   component: DockerHostsPage,
 })
 
-const COLUMNS = 6
+const COLUMNS = 7
 
 function DockerHostsPage() {
   const workspaceId = useWorkspaceId()
@@ -79,6 +80,7 @@ function DockerHostsPage() {
               <TableHead className="px-4">Docker host</TableHead>
               <TableHead className="px-4">Server</TableHead>
               <TableHead className="px-4">Docker</TableHead>
+              <TableHead className="px-4">Proxy</TableHead>
               <TableHead className="px-4">Last check</TableHead>
               <TableHead className="px-4 text-right">Applications</TableHead>
               <TableHead className="px-4 text-right" />
@@ -132,6 +134,9 @@ function DockerHostsPage() {
                     ) : (
                       <span className="text-muted-foreground">not checked</span>
                     )}
+                  </TableCell>
+                  <TableCell className="px-4">
+                    <DockerProxyCell workspaceId={workspaceId} host={host} />
                   </TableCell>
                   <TableCell className="px-4 text-muted-foreground">
                     {host.checkedAt ? formatAgo(host.checkedAt) : "never"}

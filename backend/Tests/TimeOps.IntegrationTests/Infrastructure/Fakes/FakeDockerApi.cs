@@ -33,6 +33,9 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
 
     public ConcurrentDictionary<string, int?> ExitCodes { get; } = new();
 
+    /// <summary>(host, network) → containers connected by the API (network connect / disconnect).</summary>
+    public ConcurrentDictionary<(string Host, string Network), ConcurrentDictionary<string, bool>> Connections { get; } = new();
+
     /// <summary>Everything the shells received (to check what reached the container).</summary>
     public ConcurrentQueue<string> Input { get; } = new();
 
@@ -148,7 +151,28 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                 case ["containers", var name, "json"]:
                     var running = _api.ContainerRunning(_host, Uri.UnescapeDataString(name));
                     if (running is null) Respond(404, """{"message":"No such container"}""");
-                    else Respond(200, $$$"""{"Id":"{{{IdOf(Uri.UnescapeDataString(name))}}}","State":{"Running":{{{(running.Value ? "true" : "false")}}}}}""");
+                    else
+                    {
+                        // A project's containers are on <project>_default (compose's default network).
+                        var container = Uri.UnescapeDataString(name);
+                        var network = container[..container.LastIndexOf('-')];
+                        network = network[..network.LastIndexOf('-')] + "_default";
+                        Respond(200, JsonSerializer.Serialize(new
+                        {
+                            Id = IdOf(container),
+                            Name = "/" + container,
+                            State = new { Running = running.Value },
+                            HostConfig = new { NetworkMode = network },
+                            NetworkSettings = new { Networks = new Dictionary<string, object> { [network] = new { } } },
+                        }));
+                    }
+                    return;
+                case ["networks", var network, var action and ("connect" or "disconnect")]:
+                    var target = JsonDocument.Parse(body).RootElement.GetProperty("Container").GetString()!;
+                    var members = _api.Connections.GetOrAdd((_host, Uri.UnescapeDataString(network)), _ => new ConcurrentDictionary<string, bool>());
+                    if (action == "connect") members[target] = true;
+                    else members.TryRemove(target, out _);
+                    Respond(200);
                     return;
                 case ["containers", var id, "exec"]:
                     var request = JsonDocument.Parse(body).RootElement;

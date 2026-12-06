@@ -4,7 +4,7 @@
 
 Goal: a **self-hosted** product (each user installs it themselves) that can:
 
-1. Provision servers over SSH, Ansible-style: install k3s (later k8s), firewall, SSH hardening (section 5)
+1. Provision servers over SSH (agentless configuration management): install k3s (later k8s), firewall, SSH hardening (section 5)
 2. Authenticate with GitHub and fetch source code (section 1)
 3. Build Docker images from a **Dockerfile** using **BuildKit** (section 2)
 4. Push images to a registry (section 3)
@@ -41,7 +41,7 @@ shown as **Soon**. The **workspace is the project**: no project level above it. 
 | Source & build | Repositories | built (Git over HTTPS, credentials) | `docs/application-delivery.md` item 5 |
 | | **Builds** (CI) | soon | §2: Dockerfile → BuildKit → image, on push (webhooks) |
 | | **Registries** | soon | §3; a `registry` credential kind in the library |
-| Networking | Domains, Certificates | soon | Domain → application ingress; TLS via cert-manager / ACME |
+| Networking | Domains, Certificates | D1 done (Docker), D2–D5 next | Docker first (Traefik per Docker host, file provider, ACME HTTP-01), clusters later: see "Domains and certificates (decided 2026-12-05)" below |
 | ~~Data protection~~ | ~~Backups, Schedules~~ | **dropped** (2026-11-15) | Not built into TimeOps: see "Backups (decided 2026-11-15)" below |
 | Observe | Runs | built | `.claude/rules/jobs.md` |
 | | Audit log | built (range, category, cluster, search; cursor paging) | `docs/api/audit.md`; actor and object-history filters later |
@@ -73,7 +73,7 @@ shown as **Soon**. The **workspace is the project**: no project level above it. 
 
 - **TimeOps does not back up application data itself.** Volume and database backups are a deep field (consistency,
   storage-specific snapshots, multi-node, verification) that dedicated tools already do well, and TimeOps' strength is
-  provisioning and deployment. Like Argo CD, TimeOps keeps the **configuration** (its own database: applications,
+  provisioning and deployment. Like GitOps tools, TimeOps keeps the **configuration** (its own database: applications,
   secrets, key ring; back it up as a file) and leaves **data** to:
   - **Velero** (file-system backup with kopia, or volume snapshots) for PVCs;
   - the database operator's own backups (**CloudNativePG** `Backup` / `ScheduledBackup` to S3);
@@ -85,6 +85,55 @@ shown as **Soon**. The **workspace is the project**: no project level above it. 
 - Later: a Velero walkthrough, and Velero in the **Catalog** (one-click install).
 - A first in-house version (restic Jobs, S3 destinations, schedules, restore points; spec
   `docs/superpowers/specs/2026-11-15-backups-design.md`) is kept on the unmerged branch `feat/backups-part1` for reference.
+
+#### Domains and certificates (decided 2026-12-05)
+
+Spec: `docs/superpowers/specs/2026-12-05-docker-domains-design.md` (Docker first, phases D1–D5; clusters later).
+How it works now (diagrams, Docker done, Kubernetes plan): `docs/proxy.md`.
+Studied: self-hosted PaaS tools, hosted PaaS platforms, deploy tools, on-demand TLS in other proxies; what was
+taken and changed is listed in the spec's "Prior art".
+
+- **One Traefik container per Docker host, file provider only: no `docker.sock` mount, no labels** (label-based
+  setups need both; a socket in an Internet-facing container is root on the host). The proxy is a **system Docker app** from a built-in
+  template `timeops-proxy` (`docker_applications.role = proxy`): install, update, logs, exec, health as any app.
+- **The proxy joins each routed app's networks** (`docker network connect`); upstream = the container name. The
+  user's compose file is never rewritten and app containers never restart for a domain (a shared network injected
+  into every compose file was rejected). One route file per app in the proxy's `dynamic/` directory.
+- **A domain lives apart from the app and takes effect at once**: saving marks it `pending` and a route sync worker
+  (per host, its own lease) joins networks, rewrites the route file and probes. Domains are not app runs: no host run
+  lock, never block or fail a plan / apply / uninstall, never mark "needs apply"; their state (route, DNS, certificate)
+  shows only in the app's Domains tab. App apply / proxy apply only mark domains `pending`; uninstall cleans up first.
+- **Certificates**: Let's Encrypt HTTP-01 now (ACME email, staging switch), only for known hostnames (the catch-all
+  route has no resolver). Status read by a TLS probe on the host, never from `acme.json` (no private key leaves the
+  host). Wildcards later through DNS-01 with **Traefik holding a zone-scoped DNS token** (renewals work while TimeOps
+  is off); **option B kept**: TimeOps runs ACME itself and uploads certificates, the token never leaves TimeOps
+  (switch = one `ICertificateIssuer` implementation).
+- **DNS check per domain** (public resolvers, A and AAAA, Cloudflare-proxied counts as OK, warns and never blocks),
+  "DNS entries" dialog with the records to create and Recheck; DNS status and certificate status shown apart.
+  Generated `sslip.io` domains are HTTP only and skip the check.
+- **Tables per runtime, shared code**: `docker_application_domains` (child of `DockerApp`,
+  `unique (docker_host_id, hostname, path)`) now; `docker_host_routes` (D5) and `application_domains` (clusters,
+  `unique (cluster_id, hostname)`) later. A single polymorphic `domains` table was rejected (a row would belong to two
+  aggregates; uniqueness scopes differ). The same hostname elsewhere in the workspace is a warning.
+- **Services split by responsibility** (spec "Services"): runtime-neutral ones in `Features/DomainNames` (`Hostname`,
+  `IDomainDnsChecker`, `IDnsRecordSuggester`, `IGeneratedDomainFactory`, `ICertificateIssuer`, `IDomainCheckService`;
+  `IDnsResolver` / `IDnsProvider` ports), Docker ones in `Features/Docker` (`IProxyRouteRenderer`, `IDockerRouteSync`,
+  `ICertificateProbe`, `IPublicAddressDetector`, `IDockerAppDomainService`, `IDockerProxyService`). Clusters and a
+  second proxy, DNS provider or certificate issuer are new implementations, not changes.
+- **Order**: D1 proxy + domains + DNS check + HTTP-01 + probe + sslip.io; D2 "App domain" per host
+  (`*.apps.example.com` created once by the user); D3 `dns_provider` credential (Cloudflare) and records created
+  automatically (`managed_dns_records`, delete only what TimeOps owns); D4 wildcard certificates (DNS-01); D5 host
+  routes (a process on the host, TimeOps itself) and uploaded certificates; then cluster domains (cert-manager or the
+  k3s Traefik, the same `dns_provider` credential for DNS-01).
+- **Self-hosting on one VPS** (direction, to confirm in its own spec): an `install.sh` installs Docker + compose
+  (`live-restore` on), then runs TimeOps (Api + UI, SQLite) and the proxy as compose projects; TimeOps publishes no
+  public port (only `127.0.0.1:<port>`, SSH-tunnel fallback): the proxy first routes `http://<ip>` to it, then
+  `Host(<domain>)` with TLS once a domain is set, by rewriting a file (no container recreate). The machine is
+  registered as "This server" and managed over SSH to itself like any server (key added to `authorized_keys` by the
+  installer); TimeOps refuses to remove or reinstall Docker on it. Updates: a run backs up SQLite, SSHes to "This
+  server", `docker compose pull`, then `setsid nohup … docker compose up -d --wait` (survives the old container
+  stopping) and a status file the new container reads; roll back to the previous tag on failure. A binary + systemd
+  install stays a later option.
 
 Cross-cutting, not a menu entry: **notifications** (used by runs, builds, alerts), **API tokens** (CLI and CI),
 **server maintenance** (OS updates, k3s upgrades, SSH key rotation; provisioning profiles).
@@ -405,10 +454,10 @@ Push each log line to the UI via SignalR to watch the build in realtime.
 
 | Term | Meaning | When |
 |---|---|---|
-| **Application** (Argo CD's term) | What runs on a cluster: cluster + namespace + chart (or plain YAML) + values. C# `App` (an `Application` class would clash with the `TimeOps.Application` namespace); API/UI/tables `applications` | now (`docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`) |
+| **Application** (the usual GitOps term) | What runs on a cluster: cluster + namespace + chart (or plain YAML) + values. C# `App` (an `Application` class would clash with the `TimeOps.Application` namespace); API/UI/tables `applications` | now (`docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`) |
 | **Application run** | One plan / apply / uninstall of an application, with its log and a snapshot of what it ran. C# `AppRun` | now |
-| **Release** (GitHub / Azure DevOps / Octopus) | A **version**: pick a project → Docker build → tag → deploy it to one or more applications | later |
-| **Environment** (Octopus / Coolify / Railway) | A stage of a workspace, named freely (`dev`, `prod`, `N8n dev env`), ordered; each application picks one. Promotion moves a **version** to the next environment, never its configuration | next (decided 2026-11-13, `docs/application-delivery.md`) |
+| **Release** (the usual CI/CD term) | A **version**: pick a project → Docker build → tag → deploy it to one or more applications | later |
+| **Environment** (the usual deploy-tool term) | A stage of a workspace, named freely (`dev`, `prod`, `N8n dev env`), ordered; each application picks one. Promotion moves a **version** to the next environment, never its configuration | next (decided 2026-11-13, `docs/application-delivery.md`) |
 
 
 ### 4.1 Docker target
@@ -427,11 +476,13 @@ Push each log line to the UI via SignalR to watch the build in realtime.
   Docker API is used through `docker system dial-stdio` on the host's SSH session (the daemon's unix socket, never TCP:
   the reason against Docker.DotNet stays). First for container shells (Docker app Exec tab, built 2026-12-05); later
   container stats / events / inspect and images for Docker host pages. Compose (plan, apply, uninstall) stays on scripts.
-- Reverse proxy: **Traefik** or **Caddy**, configured via labels.
+- Reverse proxy and domains: **Traefik** as a system Docker app per Docker host, **file provider only** (no
+  `docker.sock`, no labels), ACME HTTP-01 certificates: see "Domains and certificates (decided 2026-12-05)" above and
+  `docs/superpowers/specs/2026-12-05-docker-domains-design.md`.
 - Rollback: keep the previous tag and redeploy using it.
 - **Agentless** (decided 2026-12-04, AGENTS.md "Decisions"): container state is pulled over SSH (`docker compose ps
-  --format json`, `docker events` while a detail page is open), never pushed by an agent on the server (Coolify runs
-  its Sentinel container on every server for this; TimeOps does not).
+  --format json`, `docker events` while a detail page is open), never pushed by an agent on the server (no
+  monitoring container on every server; TimeOps does not install one).
 
 ### 4.2 Kubernetes target
 
@@ -445,13 +496,13 @@ Push each log line to the UI via SignalR to watch the build in realtime.
 **Status (2026-11-10):** steps 1–3 of the Kubernetes target are built (`docs/kubernetes.md`): clusters from a k3s
 server, applications (Helm repo, OCI, plain YAML) with plan / apply / uninstall
 runs through `TimeOps.Kubernetes` (`helm template` + server-side apply, ownership labels, prune, hooks, health,
-generated-secret preservation). Clusters can also be **imported from a kubeconfig** (Lens-style, direct connection;
+generated-secret preservation). Clusters can also be **imported from a kubeconfig** (desktop Kubernetes IDE style, direct connection;
 `docs/superpowers/specs/2026-11-10-kubeconfig-import-design.md`). **Cluster resources** are built (2026-11-11,
-`docs/superpowers/specs/2026-11-11-cluster-resources-design.md`): Lens-style pages for nodes, namespaces, events,
+`docs/superpowers/specs/2026-11-11-cluster-resources-design.md`): Kubernetes IDE style pages for nodes, namespaces, events,
 workloads, network, config and storage; YAML edit, delete (single and bulk, uid-checked), scale, restart,
 pod logs; Secret detail with audited reveal and edit; ConfigMap detail with per-key edit (2026-11-22); pod shell (exec, fixed bottom panel, audited); polling. With it, server clusters
 switched to a **direct connection** (k3s kubeconfig read over SSH once, stored encrypted; the SSH tunnel is kept for
-later). Application delivery gaps compared with Argo CD, and their order: `docs/application-delivery.md`.
+later). Application delivery gaps compared with GitOps tools, and their order: `docs/application-delivery.md`.
 Next: watch (realtime), port-forward, CRDs, permissions per role, an SSH tunnel for clusters whose
 API port is closed, charts from Git, releases. **Secret groups** are built (2026-11-12, `docs/superpowers/specs/2026-11-12-secret-groups-design.md`): secrets in groups, applications attach groups in order (last wins), scopes per group. **Workspace secrets** are built (2026-11-11,
 `docs/superpowers/specs/2026-11-11-workspace-secrets-design.md`): `${{ secrets.NAME }}` in values / Secret
@@ -484,27 +535,27 @@ installed, firewall open, SSH hardened. The manual steps in section 6 are exactl
 
 | Term | Meaning | Typical tool | TimeOps |
 |---|---|---|---|
-| Infrastructure provisioning | Create the machine itself (VM, network, DNS) through a cloud API | Terraform, OpenTofu, Pulumi | Not now: users buy VPSs by hand |
-| **Configuration management** | Install and configure software on a machine that already exists | **Ansible**, Chef, Puppet | **This section** |
-| GitOps | Git is the source of truth; an agent in the cluster keeps syncing it | Argo CD, Flux | Not in scope |
+| Infrastructure provisioning | Create the machine itself (VM, network, DNS) through a cloud API | Infrastructure-as-code tools | Not now: users buy VPSs by hand |
+| **Configuration management** | Install and configure software on a machine that already exists | Agentless or agent-based configuration-management tools | **This section** |
+| GitOps | Git is the source of truth; an agent in the cluster keeps syncing it | GitOps controllers | Not in scope |
 
-TimeOps does **agentless configuration management over SSH** (nothing is installed on the server beforehand), as
-Ansible does. Ideas taken from Ansible:
+TimeOps does **agentless configuration management over SSH** (nothing is installed on the server beforehand). Ideas
+taken from existing configuration-management tools:
 
 - **Desired state + idempotency**: every step *checks* whether the change is needed, *applies* it only if needed,
-  then *verifies*. A second run changes nothing and reports `ok` instead of `changed` (Ansible calls this *converge*).
+  then *verifies*. A second run changes nothing and reports `ok` instead of `changed` (*converge*).
 - **Facts**: before any step, gather OS, version, architecture, installed k3s/Docker version.
 - **Inventory**: the servers and their roles (`cluster.yaml` + the database).
-- **Role / playbook**: here a **profile** (one machine, like an Ansible role) and a **playbook** (profiles across
+- **Role / playbook**: here a **profile** (one machine, like a role) and a **playbook** (profiles across
   machines in order). A **plan** is a dry-run (`--check`).
 
 Full concept mapping (with what is built), the profile YAML format and how a step runs: [docs/provisioning.md](provisioning.md).
 
-### 5.2 Approach: own engine, not Ansible itself
+### 5.2 Approach: own engine, not an existing tool
 
 | Option | Pros | Cons |
 |---|---|---|
-| Run the real Ansible | Huge module library | Python + Ansible on the user's machine or in the image; output parsing; weak streaming and cancellation |
+| Run an existing configuration-management tool | Huge module library | Python + that tool on the user's machine or in the image; output parsing; weak streaming and cancellation |
 | **Own engine over SSH.NET (chosen)** | No extra runtime; one binary; logs stream to terminal or SignalR | Only the steps we write |
 
 The engine lives in **`TimeOps.Provisioning`**, a project with no database, ASP.NET or Wolverine reference. It
@@ -585,7 +636,7 @@ spec:
 ```
 
 The file is the desired state; the database holds the observed state and history (servers, facts, pinned host
-keys, runs and step results), like Terraform's state.
+keys, runs and step results), like the state file of infrastructure-as-code tools.
 
 ### 5.4 CLI (later)
 
@@ -660,18 +711,18 @@ Part A (modules in the engine) is **done** (2026-11-10): `shell`, `package`, `co
 `retries`, `delaySeconds`; built-in profiles rewritten; the UI starts runs with Plan and applies a finished plan.
 Reference: `docs/provisioning.md`. Part B is **done** too: templates API (list + detail), workspace profiles in the
 database (Add from a template, edit YAML in a Sheet with CodeMirror, save/delete), runs started from YAML with a stored
-snapshot (`docs/api/profiles.md`). Helm modules **done** (2026-11-10): `helm` and `helm_repository` (Ansible
-`kubernetes.core` names and aliases, a subset of arguments) and the `helm-cli` profile. Still open: permissions for editing/running profiles (RBAC), a cloud template
+snapshot (`docs/api/profiles.md`). Helm modules **done** (2026-11-10): `helm` and `helm_repository` (the
+common module names and aliases, a subset of arguments) and the `helm-cli` profile. Still open: permissions for editing/running profiles (RBAC), a cloud template
 catalog, import from Git, version history of a profile.
 
 Decided 2026-11-10: users will write their own profiles. The format stays **TimeOps's own** (`kind: Profile`; it does
-not read Ansible YAML), but **modules follow Ansible's names and parameters** (`package`, `service`, `file`/`copy`,
-`user`, `lineinfile`, `ufw`, …), so porting an Ansible role is mostly copying its tasks and renaming a few keys.
+not read other tools' YAML), but **modules follow the common module names and parameters** (`package`, `service`, `file`/`copy`,
+`user`, `lineinfile`, `ufw`, …), so porting an existing role is mostly copying its tasks and renaming a few keys.
 
 - A step is either a **module** (idempotency built in: no `check`) or **shell** (`check` + `run`, as today); one
   profile mixes both. The profile author chooses per step; the person running it only gives inputs.
-- A shell step without `check` runs every time and reports `changed`: validation warns (does not block), like
-  `ansible-lint` on `command` without `changed_when`.
+- A shell step without `check` runs every time and reports `changed`: validation warns (does not block), as
+  linters do for a command without `changed_when`.
 - Modules are engine code in `TimeOps.Provisioning` (one class per module, still agentless: shell commands under the
   hood), never C# per profile. Order: `file`/`upload` (config files) → `package` (apt) → `service` (systemd) → the rest
   when profiles need them. Until then, a small embedded shell helper library may shorten shell checks.

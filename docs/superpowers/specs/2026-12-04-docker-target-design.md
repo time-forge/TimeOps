@@ -7,9 +7,9 @@ Status: phase 1 being built (2026-12-04). Roadmap section 4.1.
 Deploy a Docker Compose application to a server that runs Docker, agentless, with the same run model as Kubernetes
 applications: plan / apply / uninstall runs with a lease, steps, live logs and history.
 
-Compared with Coolify (studied 2026-12-04, `coolify-main`): Coolify calls the `docker` CLI over the system `ssh` binary
-(ControlMaster), uploads files as base64 inside commands, builds in a helper container on the server and keeps an agent
-(Sentinel) on every server that pushes container state back. TimeOps keeps the CLI-over-SSH idea and drops the rest:
+Compared with self-hosted PaaS tools studied on 2026-12-04, which call the `docker` CLI over the system `ssh` binary
+(ControlMaster), upload files as base64 inside commands, build in a helper container on the server and keep an agent
+on every server that pushes container state back. TimeOps keeps the CLI-over-SSH idea and drops the rest:
 SSH.NET with pinned host keys, values only through base64-encoded variables in a fixed script, no helper container, no
 agent (AGENTS.md "Agentless").
 

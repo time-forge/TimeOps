@@ -69,7 +69,8 @@ public interface IDockerAppRunService
 /// <summary>The built-in Docker application templates (the "Template" option of a new Docker app).</summary>
 public interface IDockerTemplateService
 {
-    IReadOnlyList<DockerTemplateResponse> List();
+    /// <param name="includeSystem">Also the system templates (the proxy): for pages showing an existing application; never offered on create.</param>
+    IReadOnlyList<DockerTemplateResponse> List(bool includeSystem);
 }
 
 /// <summary>Executes one claimed Docker application run (worker side).</summary>

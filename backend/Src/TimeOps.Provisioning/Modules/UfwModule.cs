@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace TimeOps.Provisioning.Modules;
 
 /// <summary>
-/// <c>ufw</c> (Ansible <c>community.general.ufw</c>): either a rule (<c>rule</c>, <c>port</c>, <c>proto</c>, <c>delete</c>) or the
+/// <c>ufw</c>: either a rule (<c>rule</c>, <c>port</c>, <c>proto</c>, <c>delete</c>) or the
 /// firewall <c>state</c> (<c>enabled | disabled</c>). Rules are read with <c>ufw show added</c> (works while inactive).
 /// Without ufw it fails, except in plan (an earlier step may install it); deleting a rule without ufw is a no-op.
 /// </summary>

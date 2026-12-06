@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace TimeOps.Provisioning.Modules;
 
 /// <summary>
-/// <c>package</c> (Ansible <c>ansible.builtin.package</c> / <c>apt</c>): <c>name</c> (one or a list), <c>state</c>
+/// <c>package</c> (and <c>apt</c>): <c>name</c> (one or a list), <c>state</c>
 /// <c>present | absent</c>, <c>update_cache</c>. Debian/Ubuntu (dpkg + apt-get). Names reach the scripts only through
 /// <see cref="NamesVariable"/>, after a strict name check.
 /// </summary>

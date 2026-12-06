@@ -6,6 +6,9 @@ import type {
   DockerAppListQuery,
   DockerAppRunListQuery,
   DockerContainerLogQuery,
+  InstallDockerProxyRequest,
+  SaveDockerDomainRequest,
+  SetDockerHostAddressesRequest,
   StartDockerAppRunRequest,
   UpdateDockerAppRequest,
 } from "@/@types/models"
@@ -15,13 +18,19 @@ import {
   dockerAppRunService,
   dockerAppService,
   dockerContainerService,
+  dockerDomainService,
   dockerHostService,
+  dockerProxyService,
   dockerTemplateService,
 } from "@/services/api/docker-service"
 
 export const DOCKER_QUERY_KEYS = {
   UseGetDockerHostList: (workspaceId?: string) => ["UseGetDockerHostList", workspaceId],
-  UseGetDockerTemplateList: (workspaceId?: string) => ["UseGetDockerTemplateList", workspaceId],
+  UseGetDockerTemplateList: (workspaceId?: string, includeSystem = false) => [
+    "UseGetDockerTemplateList",
+    workspaceId,
+    includeSystem,
+  ],
   UseGetDockerContainerLogs: (
     workspaceId?: string,
     hostId?: string,
@@ -39,6 +48,21 @@ export const DOCKER_QUERY_KEYS = {
     query
       ? ["UseGetDockerAppRunList", workspaceId, query]
       : ["UseGetDockerAppRunList", workspaceId],
+  UseGetDockerDomainList: (workspaceId?: string, appId?: string) => [
+    "UseGetDockerDomainList",
+    workspaceId,
+    appId,
+  ],
+  UseGetDockerDnsEntries: (workspaceId?: string, appId?: string) => [
+    "UseGetDockerDnsEntries",
+    workspaceId,
+    appId,
+  ],
+  UseGetDockerProxy: (workspaceId?: string, hostId?: string) => [
+    "UseGetDockerProxy",
+    workspaceId,
+    hostId,
+  ],
   UseGetDockerAppRunById: (workspaceId?: string, runId?: string) => [
     "UseGetDockerAppRunById",
     workspaceId,
@@ -208,11 +232,11 @@ export const useCancelDockerAppRun = (workspaceId?: string, options?: ActionOpti
   })
 }
 
-/** Built-in templates; they change only with a TimeOps release. */
-export const useGetDockerTemplateList = (workspaceId?: string) =>
+/** Built-in templates; they change only with a TimeOps release. `includeSystem` for pages of existing applications. */
+export const useGetDockerTemplateList = (workspaceId?: string, includeSystem = false) =>
   useQuery({
-    queryKey: DOCKER_QUERY_KEYS.UseGetDockerTemplateList(workspaceId),
-    queryFn: () => dockerTemplateService.getList(workspaceId!),
+    queryKey: DOCKER_QUERY_KEYS.UseGetDockerTemplateList(workspaceId, includeSystem),
+    queryFn: () => dockerTemplateService.getList(workspaceId!, includeSystem),
     enabled: Boolean(workspaceId),
     staleTime: Infinity,
   })
@@ -238,3 +262,140 @@ export const useGetDockerContainerLogs = (
     placeholderData: (previous) => previous,
     gcTime: 0,
   })
+
+/** The route sync works in the background: poll while a domain is still pending. */
+const DOMAIN_POLL_MS = 2000
+
+export const useGetDockerDomainList = (workspaceId?: string, appId?: string) =>
+  useQuery({
+    queryKey: DOCKER_QUERY_KEYS.UseGetDockerDomainList(workspaceId, appId),
+    queryFn: () => dockerDomainService.getList(workspaceId!, appId!),
+    enabled: Boolean(workspaceId && appId),
+    refetchInterval: (q) =>
+      q.state.data?.domains.some((d) => d.routeStatus === "pending") ? DOMAIN_POLL_MS : false,
+  })
+
+export const useGetDockerDnsEntries = (workspaceId?: string, appId?: string, enabled = true) =>
+  useQuery({
+    queryKey: DOCKER_QUERY_KEYS.UseGetDockerDnsEntries(workspaceId, appId),
+    queryFn: () => dockerDomainService.getDnsEntries(workspaceId!, appId!),
+    enabled: Boolean(workspaceId && appId && enabled),
+  })
+
+const useInvalidateDomains = () => {
+  const queryClient = useQueryClient()
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["UseGetDockerDomainList"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetDockerDnsEntries"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetDockerProxy"] }),
+    ])
+}
+
+export const useSaveDockerDomain = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateDomains()
+  return useMutation({
+    mutationFn: ({
+      appId,
+      domainId,
+      request,
+    }: {
+      appId: string
+      domainId?: string
+      request: SaveDockerDomainRequest
+    }) =>
+      domainId
+        ? dockerDomainService.update(workspaceId!, appId, domainId, request)
+        : dockerDomainService.create(workspaceId!, appId, request),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+export const useDeleteDockerDomain = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateDomains()
+  return useMutation({
+    mutationFn: ({ appId, domainId }: { appId: string; domainId: string }) =>
+      dockerDomainService.remove(workspaceId!, appId, domainId),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+export const useGenerateDockerDomain = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateDomains()
+  return useMutation({
+    mutationFn: (appId: string) => dockerDomainService.generate(workspaceId!, appId),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+export const useSyncDockerDomains = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateDomains()
+  return useMutation({
+    mutationFn: (appId: string) => dockerDomainService.sync(workspaceId!, appId),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+export const useCheckDockerDomains = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateDomains()
+  return useMutation({
+    mutationFn: async ({ appId, domainId }: { appId: string; domainId?: string }) => {
+      if (domainId) await dockerDomainService.checkOne(workspaceId!, appId, domainId)
+      else await dockerDomainService.check(workspaceId!, appId)
+    },
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+export const useGetDockerProxy = (workspaceId?: string, hostId?: string) =>
+  useQuery({
+    queryKey: DOCKER_QUERY_KEYS.UseGetDockerProxy(workspaceId, hostId),
+    queryFn: () => dockerProxyService.get(workspaceId!, hostId!),
+    enabled: Boolean(workspaceId && hostId),
+  })
+
+const useInvalidateProxy = () => {
+  const queryClient = useQueryClient()
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["UseGetDockerProxy"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetDockerDomainList"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetDockerAppList"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetDockerAppRunList"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetDockerHostList"] }),
+    ])
+}
+
+export const useInstallDockerProxy = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateProxy()
+  return useMutation({
+    mutationFn: ({ hostId, request }: { hostId: string; request: InstallDockerProxyRequest }) =>
+      dockerProxyService.install(workspaceId!, hostId, request),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+export const useSetDockerHostAddresses = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateProxy()
+  return useMutation({
+    mutationFn: ({ hostId, request }: { hostId: string; request: SetDockerHostAddressesRequest }) =>
+      dockerProxyService.setAddresses(workspaceId!, hostId, request),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+export const useDetectDockerHostAddresses = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateProxy()
+  return useMutation({
+    mutationFn: (hostId: string) => dockerProxyService.detectAddresses(workspaceId!, hostId),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}

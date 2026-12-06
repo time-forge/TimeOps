@@ -87,6 +87,9 @@ public enum DockerFailure
 
     /// <summary>The output could not be read (an unexpected docker version).</summary>
     UnreadableOutput,
+
+    /// <summary>The proxy's route directory is not writable by the login user (created as root) and <c>sudo -n</c> could not fix it.</summary>
+    ProxyDirectoryUnwritable,
 }
 
 /// <summary>

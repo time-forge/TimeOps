@@ -81,7 +81,8 @@ public sealed class DockerAppService(
         if (request.Template is { } templateName)
         {
             var template = templates.Find(templateName);
-            if (template is null) return DockerAppErrors.TemplateUnknown(templateName);
+            // System templates (the proxy) are created by their own use case only.
+            if (template is null || template.Category == DockerProxy.SystemCategory) return DockerAppErrors.TemplateUnknown(templateName);
             var render = Render(workspaceId, template, request.Inputs, request.SecretInputs, new Dictionary<string, string>(),
                 new Dictionary<string, string>());
             if (render.IsFailed) return render.ToResult<DockerAppResponse>();
@@ -238,6 +239,9 @@ public sealed class DockerAppService(
         // A run in progress would finish against a deleted application and leave its containers unmanaged.
         if (await apps.HasActiveRunAsync(workspaceId, appId, ct)) return DockerAppErrors.RunActive(app.Name);
         if (app.Deployed && !forget) return DockerAppErrors.Deployed(app.Name);
+        // The proxy goes last: routed applications would lose their domains silently.
+        if (app.Role == DockerAppRole.Proxy && await apps.HostHasDomainsAsync(workspaceId, app.DockerHostId, app.Id, ct))
+            return DockerProxyErrors.InUse((await hosts.FindAsync(workspaceId, app.DockerHostId, ct))?.Name ?? app.DockerHostId.ToString());
         apps.Delete(app);
         await apps.SaveChangesAsync(ct);
         // app_health has no foreign key to the application: its row goes here (the delete is done, not cancelled).

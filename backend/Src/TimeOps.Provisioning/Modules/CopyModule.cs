@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace TimeOps.Provisioning.Modules;
 
 /// <summary>
-/// <c>copy</c> (Ansible <c>ansible.builtin.copy</c> with <c>content</c>): writes <c>content</c> to <c>dest</c> with
+/// <c>copy</c> (with <c>content</c>): writes <c>content</c> to <c>dest</c> with
 /// <c>mode</c>. Compares the sha256 and mode first; writes to a temp file in the same directory, then renames. The diff
 /// names the path only, never the content.
 /// </summary>

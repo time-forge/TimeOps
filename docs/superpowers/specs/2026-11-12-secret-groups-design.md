@@ -3,8 +3,8 @@
 Workspace secrets get **groups** (`dev`, `production`, `shared`). An application attaches an ordered list of groups;
 `${{ secrets.NAME }}` resolves from them, the last group holding the name wins. The same name may exist in several
 groups with different values, so one chart / manifest serves every environment: only the attached groups change.
-Plan context: `docs/application-delivery.md` ("Secret groups"). Prior art: Azure DevOps variable groups, Pulumi ESC
-environments (ordered `imports`), Doppler configs, Octopus variable sets.
+Plan context: `docs/application-delivery.md` ("Secret groups"). Prior art: variable groups of CI/CD tools,
+secret-manager environments (ordered imports), configs and variable sets of release tools.
 
 ## Decisions
 

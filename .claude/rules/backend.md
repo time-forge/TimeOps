@@ -94,7 +94,10 @@ Rules:
   each repository's own workspace id scopes the credential it gets). The health worker's
   `IAppRepository.ListHealthTargetsAsync` / `IDockerAppRepository.ListHealthTargetsAsync` (workspace id, app id, deployed;
   each check then uses its workspace id) and
-  `IAppHealthRepository.ListKeysAsync` / `DeleteByIdsAsync` (the prune).
+  `IAppHealthRepository.ListKeysAsync` / `DeleteByIdsAsync` (the prune). The Docker route sync worker's
+  `IDockerAppRepository.ListHostsWithPendingRoutesAsync` (all workspaces, ids only; each host is then synced with its
+  workspace id) and `IDockerHostRepository.TryClaimRouteSyncAsync` / `ReleaseRouteSyncAsync` (the per-host lease, by
+  host id after the listing).
   `IRunRepository.TryAddAsync`, `IAppRepository.TryAddRunAsync` and `IDockerAppRepository.TryAddRunAsync` save
   themselves to turn the one-active-run index violation into a result.
 - **Services use named methods only.** They never call `Query()` / `QueryNoTracking()` or compose LINQ on an

@@ -1,0 +1,262 @@
+import { useState } from "react"
+import { useNavigate } from "@tanstack/react-router"
+
+import type { DockerHost, DockerProxyStatus } from "@/@types/models"
+import { ErrorBanner } from "@/components/shared/error-banner"
+import { Icon } from "@/components/shared/icons"
+import { ToneBadge, type Tone } from "@/components/shared/status"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSet } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
+import {
+  useDetectDockerHostAddresses,
+  useGetDockerProxy,
+  useInstallDockerProxy,
+  useSetDockerHostAddresses,
+} from "@/hooks/api/use-docker"
+import { getErrorCode, getErrorMessage } from "@/lib/api-response"
+
+const EMAIL_MAX = 254
+
+const statusTone: Record<DockerProxyStatus, Tone> = {
+  not_installed: "muted",
+  running: "success",
+  stopped: "warning",
+  unhealthy: "danger",
+}
+const statusLabel: Record<DockerProxyStatus, string> = {
+  not_installed: "no proxy",
+  running: "proxy running",
+  stopped: "proxy stopped",
+  unhealthy: "proxy unhealthy",
+}
+
+/** The proxy column of the Docker hosts list: state, domain count, and the button opening the proxy dialog. */
+export function DockerProxyCell({ workspaceId, host }: { workspaceId?: string; host: DockerHost }) {
+  const { data, isLoading } = useGetDockerProxy(workspaceId, host.id)
+  const [open, setOpen] = useState(false)
+  if (isLoading || !data) return <Skeleton className="h-5 w-24" />
+  return (
+    <div className="flex items-center gap-2">
+      <ToneBadge tone={statusTone[data.state.status]}>{statusLabel[data.state.status]}</ToneBadge>
+      {data.domainCount > 0 && (
+        <span className="text-xs text-muted-foreground">{data.domainCount} domains</span>
+      )}
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+        {data.state.status === "not_installed" ? "Install" : "Settings"}
+      </Button>
+      {open && (
+        <DockerProxyDialog workspaceId={workspaceId} host={host} onClose={() => setOpen(false)} />
+      )}
+    </div>
+  )
+}
+
+type Failure = { code: string | null; message: string }
+const failure = (e: unknown): Failure => ({
+  code: getErrorCode(e) ?? null,
+  message: getErrorMessage(e),
+})
+
+/**
+ * The host's proxy (a Traefik system app routing the domains of its Docker apps on ports 80 / 443) and the public
+ * addresses DNS records point to. Installing starts an apply run of the proxy app.
+ */
+function DockerProxyDialog({
+  workspaceId,
+  host,
+  onClose,
+}: {
+  workspaceId?: string
+  host: DockerHost
+  onClose: () => void
+}) {
+  const navigate = useNavigate()
+  const { data } = useGetDockerProxy(workspaceId, host.id)
+  const install = useInstallDockerProxy(workspaceId, { meta: { skipErrorToast: true } })
+  const setAddresses = useSetDockerHostAddresses(workspaceId, { meta: { skipErrorToast: true } })
+  const detect = useDetectDockerHostAddresses(workspaceId, { meta: { skipErrorToast: true } })
+  const [email, setEmail] = useState("")
+  const [staging, setStaging] = useState(false)
+  const [ipv4, setIpv4] = useState<string | null>(null)
+  const [ipv6, setIpv6] = useState<string | null>(null)
+  const [error, setError] = useState<Failure | null>(null)
+
+  if (!data) return null
+  const installed = data.state.status !== "not_installed"
+  const v4 = ipv4 ?? data.publicIpv4 ?? ""
+  const v6 = ipv6 ?? data.publicIpv6 ?? ""
+  const busy = install.isPending || setAddresses.isPending || detect.isPending
+
+  const saveAddresses = () => {
+    setError(null)
+    setAddresses.mutate(
+      { hostId: host.id, request: { publicIpv4: v4 || null, publicIpv6: v6 || null } },
+      {
+        onSuccess: () => {
+          setIpv4(null)
+          setIpv6(null)
+        },
+        onError: (e) => setError(failure(e)),
+      }
+    )
+  }
+  const detectAddresses = () => {
+    setError(null)
+    detect.mutate(host.id, {
+      onSuccess: () => {
+        setIpv4(null)
+        setIpv6(null)
+      },
+      onError: (e) => setError(failure(e)),
+    })
+  }
+  const installProxy = () => {
+    setError(null)
+    install.mutate(
+      { hostId: host.id, request: { acmeEmail: email.trim() || null, staging, version: null } },
+      {
+        onSuccess: (result) =>
+          void navigate({
+            to: "/docker-apps/$appId",
+            params: { appId: result.appId },
+            search: { tab: "runs", run: result.runId },
+          }),
+        onError: (e) => setError(failure(e)),
+      }
+    )
+  }
+
+  return (
+    <Dialog open onOpenChange={(next) => !next && !busy && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Proxy of {host.name}</DialogTitle>
+          <DialogDescription>
+            A Traefik container on ports 80 and 443 routes the domains of this host&apos;s Docker
+            apps and gets their Let&apos;s Encrypt certificates. It reads its routes from files
+            TimeOps writes; it never gets the Docker socket.
+          </DialogDescription>
+        </DialogHeader>
+        {error && (
+          <ErrorBanner
+            title={
+              error.code === "DOCKER_PROXY_PORTS_TAKEN" ? "Ports 80 / 443 are taken" : undefined
+            }
+            code={error.code}
+            message={error.message}
+            onDismiss={() => setError(null)}
+          />
+        )}
+        <FieldSet disabled={busy}>
+          <FieldGroup className="gap-4">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <ToneBadge tone={statusTone[data.state.status]}>
+                {statusLabel[data.state.status]}
+              </ToneBadge>
+              {data.state.version && (
+                <span className="font-mono">Traefik {data.state.version}</span>
+              )}
+              {installed && data.staging && <ToneBadge tone="warning">staging CA</ToneBadge>}
+              {installed && data.acmeEmail && <span>{data.acmeEmail}</span>}
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <Field>
+                <FieldLabel htmlFor="proxy-ipv4">Public IPv4</FieldLabel>
+                <Input
+                  id="proxy-ipv4"
+                  className="font-mono"
+                  placeholder="203.0.113.10"
+                  value={v4}
+                  onChange={(e) => setIpv4(e.target.value)}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="proxy-ipv6">Public IPv6</FieldLabel>
+                <Input
+                  id="proxy-ipv6"
+                  className="font-mono"
+                  placeholder="optional"
+                  value={v6}
+                  onChange={(e) => setIpv6(e.target.value)}
+                />
+              </Field>
+            </div>
+            <FieldDescription>
+              Where DNS records of the domains must point; used for the DNS check and the generated
+              sslip.io domains.
+            </FieldDescription>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={detectAddresses}>
+                {detect.isPending ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Icon name="search" data-icon="inline-start" />
+                )}
+                Detect from the host
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={ipv4 === null && ipv6 === null}
+                onClick={saveAddresses}
+              >
+                {setAddresses.isPending && <Spinner data-icon="inline-start" />}
+                Save addresses
+              </Button>
+            </div>
+
+            {!installed && (
+              <>
+                <Field>
+                  <FieldLabel htmlFor="proxy-email">Let&apos;s Encrypt email</FieldLabel>
+                  <Input
+                    id="proxy-email"
+                    type="email"
+                    maxLength={EMAIL_MAX}
+                    placeholder="optional: expiry notices"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </Field>
+                <Field orientation="horizontal">
+                  <Checkbox
+                    id="proxy-staging"
+                    checked={staging}
+                    onCheckedChange={(checked) => setStaging(checked === true)}
+                  />
+                  <FieldLabel htmlFor="proxy-staging" className="font-normal">
+                    Staging certificates (for tests: browsers do not trust them, no rate limits)
+                  </FieldLabel>
+                </Field>
+              </>
+            )}
+          </FieldGroup>
+        </FieldSet>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={busy}>
+            Close
+          </Button>
+          {!installed && (
+            <Button onClick={installProxy} disabled={busy}>
+              {install.isPending && <Spinner data-icon="inline-start" />}
+              Install proxy
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

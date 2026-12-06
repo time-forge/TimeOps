@@ -87,7 +87,7 @@ public static class ProvisionEngine
             await reporter.StepStartedAsync(index, step, ct);
             var watch = Stopwatch.StartNew();
             var (status, message) = await RunStepAsync(shell, reconnect, step, index, env, masker, options, reporter, ct);
-            // Ansible `retries`/`delay` (until: result is succeeded): apply only, never in plan.
+            // `retries`/`delay` (until: result is succeeded): apply only, never in plan.
             for (var attempt = 1; status == StepStatus.Failed && !options.CheckMode && attempt <= step.Retries; attempt++)
             {
                 reporter.Line(index, masker.Mask(string.Format(CultureInfo.InvariantCulture, RetryingFormat, attempt, step.Retries,
@@ -124,7 +124,7 @@ public static class ProvisionEngine
                     if (step.Run is null) Capture(step, checkRun.StdOut, env, masker);
                     return (StepStatus.Ok, null);
                 }
-                // Ansible check mode: a step that would change reports `changed` (unless `changedWhen: false`).
+                // Check mode: a step that would change reports `changed` (unless `changedWhen: false`).
                 if (options.CheckMode) return step.ChangedWhenFalse ? (StepStatus.Ok, null) : (StepStatus.Changed, WouldChange);
             }
             else if (options.CheckMode)

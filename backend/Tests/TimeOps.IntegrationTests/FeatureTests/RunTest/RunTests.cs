@@ -183,7 +183,7 @@ public sealed class RunTests(ServerApiFactory api) : IClassFixture<ServerApiFact
         var done = await WaitForEndAsync(ws, started.Id);
 
         Assert.True(done.Run.CheckMode);
-        // The copy step would change (counted as changed, like Ansible check mode); the shell steps cannot be predicted.
+        // The copy step would change (counted as changed, as in check mode); the shell steps cannot be predicted.
         Assert.Equal(["skipped", "changed", "skipped", "skipped"], done.Steps.Select(s => s.Status));
         Assert.StartsWith("would change: create /tmp/timeops-hello", done.Steps[1].Message, StringComparison.Ordinal);
         Assert.Equal(1, done.Run.CountChanged);

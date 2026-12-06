@@ -16,7 +16,7 @@ import {
 import { kindLabel } from "@/lib/app-tree"
 import { cn } from "@/lib/utils"
 
-/** Decorative kind icons and colours of the graph (reference: ArgoResourceNode). */
+/** Decorative kind icons and colours of the graph. */
 const KIND_ICON: Record<string, { icon: LucideIcon; className: string }> = {
   Deployment: { icon: RotateCw, className: "text-primary" },
   StatefulSet: { icon: RotateCw, className: "text-primary" },
@@ -62,7 +62,7 @@ export function KindIcon({ kind, className }: { kind: string; className?: string
   )
 }
 
-/** The application's own icon (root of the graph): a disc like Argo CD's. */
+/** The application's own icon (root of the graph): a disc. */
 export function AppIcon({ className }: { className?: string }) {
   return (
     <div

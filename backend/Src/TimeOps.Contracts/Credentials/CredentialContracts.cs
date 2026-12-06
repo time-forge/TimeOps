@@ -1,6 +1,6 @@
 namespace TimeOps.Contracts.Credentials;
 
-/// <summary>What a credential holds (Jenkins "kinds"). Consumers accept some kinds only.</summary>
+/// <summary>What a credential holds (its kind). Consumers accept some kinds only.</summary>
 public enum CredentialKind
 {
     /// <summary>Username with password: server SSH logins, Git HTTPS, registries.</summary>

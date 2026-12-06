@@ -1,18 +1,18 @@
 # Provisioning engine
 
-How TimeOps brings a server to a known state over SSH: concepts (compared with Ansible), the profile YAML format,
+How TimeOps brings a server to a known state over SSH: concepts (with the usual configuration-management terms), the profile YAML format,
 and how a step runs. Plan and phases: `docs/roadmap.md` section 5. Rules for code in the engine:
 `.claude/rules/provisioning.md`. Runs API: `docs/api/runs.md`.
 
 Code: `backend/Src/TimeOps.Provisioning/` — `Profiles/` (model, strict parser, catalog), `Engine/ProvisionEngine.cs`
 (step loop), `Facts/`, `Ssh/`; built-in profiles in `Data/Profiles/*.yaml`.
 
-## Concepts compared with Ansible
+## Concepts
 
-TimeOps is agentless configuration management over SSH, like Ansible, but with its own small engine (no Python, no
-module library). Status: ✅ implemented, — not built yet.
+TimeOps is agentless configuration management over SSH with its own small engine (no Python, no module library).
+The left column names the usual term in agentless configuration-management tools. Status: ✅ implemented, — not built yet.
 
-| Ansible | TimeOps | In the code | Status |
+| Usual term | TimeOps | In the code | Status |
 |---|---|---|---|
 | Module (`apt`, `copy`, `ufw`, `shell`, …) | **Module** (same name and args) | `Modules/`: `shell`, `package`, `copy`, `ufw`; a step is a module **or** shell `check` + `run` | ✅ 4 modules (more when needed) |
 | Task | **Step** | `ProfileStep`, one idempotent action | ✅ |
@@ -35,17 +35,17 @@ module library). Status: ✅ implemented, — not built yet.
 | `wait_for_connection` | `verifyConnectivity: true` | after the step, a **new** SSH connection must succeed | ✅ |
 | `known_hosts` / `host_key_checking` | pinned fingerprint | `ISshConnector` refuses a changed host key | ✅ |
 | `handlers` / `notify` | *none* | not needed yet | — |
-| One `ansible-playbook` run | **Run** (`ProvisionRun`) | stored in the database with owner + lease and per-step results and log chunks | ✅ |
-| Ansible Vault | `ISecretProtector` | encrypts SSH keys and passwords | ✅ |
-| Galaxy / collections | built-in profiles | embedded resources in `Data/Profiles/` | ✅ |
-| AWX / Ansible Tower | **TimeOps platform** (Api + React) | runs page, live log, server terminal | ✅ |
-| *none* | **Desired state** (`cluster.yaml` + `cluster apply`) | idea from Terraform: compare the spec with the observed state, then apply | — |
+| One playbook run | **Run** (`ProvisionRun`) | stored in the database with owner + lease and per-step results and log chunks | ✅ |
+| Encrypted vault files | `ISecretProtector` | encrypts SSH keys and passwords | ✅ |
+| Shared role collections | built-in profiles | embedded resources in `Data/Profiles/` | ✅ |
+| A web UI over the tool | **TimeOps platform** (Api + React) | runs page, live log, server terminal | ✅ |
+| *none* | **Desired state** (`cluster.yaml` + `cluster apply`) | idea from infrastructure-as-code tools: compare the spec with the observed state, then apply | — |
 
 Two main differences: inputs are **never templated** into commands (environment variables only, so no value is
 ever parsed by the remote shell), and there is **no module library** — a step is a `check` and a `run`, which keeps
 profiles readable; modules (`package`, `copy`, `ufw`, `shell`) remove most hand-written checks.
 
-Two meanings of "check": Ansible's **check mode** (`--check`) is TimeOps's **plan**; TimeOps's `check:` is a shell
+Two meanings of "check": the usual **check mode** (`--check`) is TimeOps's **plan**; TimeOps's `check:` is a shell
 step's own state test.
 
 ## Profile format (`timeops/v1`)
@@ -117,7 +117,7 @@ changed
 - The first `failed` step ends the run; later steps do not run.
 - A step **without `check` always runs** and reports `changed`, so it must be read-only (e.g. it only produces an
   `output`). In plan mode it is `skipped` ("would run"): its outcome
-  cannot be predicted without running it. A step that would change is `changed` in plan mode, like Ansible check mode.
+  cannot be predicted without running it. A step that would change is `changed` in plan mode, as in a check-mode dry run.
 - Each command is a script sent on **stdin** into a private temp file (never on the command line): the exports, then
   the command as written. `become` runs it with `sudo -n sh`, otherwise `sh`.
 - Every command has a timeout and honours cancellation (a cancelled run stops the current command).
@@ -127,16 +127,16 @@ changed
 
 A module step is idempotent by itself: it reads the machine's state, compares it with the arguments, and in plan
 returns what would change; on apply it changes the machine and **re-reads to verify** (otherwise the step fails).
-Names and arguments follow Ansible, so a role ports by copying its tasks. Code: `backend/Src/TimeOps.Provisioning/Modules/`.
+Names and arguments follow the common agentless module names, so an existing role ports by copying its tasks. Code: `backend/Src/TimeOps.Provisioning/Modules/`.
 
-| Module | Ansible | Arguments | Plan / step message |
-|---|---|---|---|
-| `shell` | `ansible.builtin.shell` | `cmd` (required), `creates`, `removes` (absolute paths) | without `creates`/`removes`: `would run (plan)`; with one: `would change: run: <first line>` |
-| `package` | `ansible.builtin.package` / `apt` | `name` (string or list), `state: present \| absent` (default present), `update_cache`; apt waits up to 300 s for the dpkg lock | `install: ufw` / `remove: nano` |
-| `copy` | `ansible.builtin.copy` (`content`) | `content` (≤ 65536 UTF-8 bytes), `dest` (absolute), `mode` (`"0644"`; omitted: keep the file's mode, **600** for a new file since it may hold a secret) | `create <dest>` / `update <dest> (content, mode)` — never the content |
-| `helm` | `kubernetes.core.helm` | `name` (`release_name`), `namespace` (`release_namespace`), `chart_ref` (`repo/chart`, `oci://…`, HTTPS URL or absolute path; required when present), `chart_repo_url`, `chart_version` (unset: latest, not compared), `state` (`release_state`) `present \| absent`, `values` (`release_values`, a mapping), `create_namespace`, `wait`, `atomic`, `timeout` (Go duration, default `5m0s`), `update_repo_cache`, `purge` (default true; false keeps history), `kubeconfig` (`kubeconfig_path`), `binary_path` | `install web (bitnami/nginx 15.0.0) in apps` / `upgrade web: chart 15.0.0 → 16.1.0, values changed, status failed` / `uninstall web from apps` — never the values |
-| `helm_repository` | `kubernetes.core.helm_repository` | `name` (`repo_name`), `url` (`repo_url`), `state` (`repo_state`) `present \| absent`, `force_update` (`force`), `binary_path` | `add repo jetstack (https://…)` / `update repo jetstack: old → new` / `remove repo jetstack` |
-| `ufw` | `community.general.ufw` | `rule: allow \| deny \| reject \| limit` + `port` (1–65535 or `a:b`) + `proto: tcp \| udp \| any` (+ `delete: true` to remove it); **or** `state: enabled \| disabled` | `ufw allow 6443/tcp` / `ufw delete allow 6443/tcp` / `enable firewall`; without ufw: fails on apply, "would change" in plan; `delete` without ufw is `ok` |
+| Module | Arguments | Plan / step message |
+|---|---|---|
+| `shell` | `cmd` (required), `creates`, `removes` (absolute paths) | without `creates`/`removes`: `would run (plan)`; with one: `would change: run: <first line>` |
+| `package` | `name` (string or list), `state: present \| absent` (default present), `update_cache`; apt waits up to 300 s for the dpkg lock | `install: ufw` / `remove: nano` |
+| `copy` | `content` (≤ 65536 UTF-8 bytes), `dest` (absolute), `mode` (`"0644"`; omitted: keep the file's mode, **600** for a new file since it may hold a secret) | `create <dest>` / `update <dest> (content, mode)` — never the content |
+| `helm` | `name` (`release_name`), `namespace` (`release_namespace`), `chart_ref` (`repo/chart`, `oci://…`, HTTPS URL or absolute path; required when present), `chart_repo_url`, `chart_version` (unset: latest, not compared), `state` (`release_state`) `present \| absent`, `values` (`release_values`, a mapping), `create_namespace`, `wait`, `atomic`, `timeout` (Go duration, default `5m0s`), `update_repo_cache`, `purge` (default true; false keeps history), `kubeconfig` (`kubeconfig_path`), `binary_path` | `install web (bitnami/nginx 15.0.0) in apps` / `upgrade web: chart 15.0.0 → 16.1.0, values changed, status failed` / `uninstall web from apps` — never the values |
+| `helm_repository` | `name` (`repo_name`), `url` (`repo_url`), `state` (`repo_state`) `present \| absent`, `force_update` (`force`), `binary_path` | `add repo jetstack (https://…)` / `update repo jetstack: old → new` / `remove repo jetstack` |
+| `ufw` | `rule: allow \| deny \| reject \| limit` + `port` (1–65535 or `a:b`) + `proto: tcp \| udp \| any` (+ `delete: true` to remove it); **or** `state: enabled \| disabled` | `ufw allow 6443/tcp` / `ufw delete allow 6443/tcp` / `enable firewall`; without ufw: fails on apply, "would change" in plan; `delete` without ufw is `ok` |
 
 - Step keys work the same for module steps: `become`, `timeoutSeconds`, `sensitive`, `output` (`shell` stdout),
   `verifyConnectivity`, `changedWhen`, `retries`, `delaySeconds`.
@@ -148,7 +148,7 @@ Names and arguments follow Ansible, so a role ports by copying its tasks. Code: 
   bytes, trailing newlines kept). Each module script starts with `# timeops-module: <module> <phase>`.
 
 **Helm** (`helm`, `helm_repository`) runs the helm CLI on the machine (install it with the `helm-cli` profile; helm 4,
-or helm 3 ≥ 3.13). Like Ansible, `helm` reads the release (`helm get metadata` + `helm get values`) and upgrades only
+or helm 3 ≥ 3.13). `helm` reads the release (`helm get metadata` + `helm get values`) and upgrades only
 when the chart, an exact `chart_version`, the user values or the status (not `deployed`) differ; a version constraint
 (`~1.2`) is not compared. Apply is `helm upgrade --install --reset-values -f <values>`, re-read to verify; `absent` is
 `helm uninstall` (`--keep-history` when `purge: false`; an `uninstalled` release counts as absent). `atomic` is
@@ -184,7 +184,7 @@ when the chart, an exact `chart_version`, the user values or the status (not `de
   become: true
 ```
 
-Porting from Ansible: a module task → `module: { <name>: <same args> }`; `register` → `output`, `no_log` → `sensitive`,
+Porting an existing role: a module task → `module: { <name>: <same args> }`; `register` → `output`, `no_log` → `sensitive`,
 `changed_when: false` → `changedWhen: false`, `retries`/`delay` → `retries`/`delaySeconds`, `become` stays;
 `{{ var }}` → `$TIMEOPS_INPUT_<VAR>`; anything without a module → a `shell` module or a shell `check`/`run` step.
 Not supported: `when`, `loop`, `until` expressions, handlers, Jinja2. User-written profiles come later (roadmap 5.9).

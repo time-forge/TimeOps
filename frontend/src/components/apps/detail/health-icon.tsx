@@ -23,7 +23,7 @@ const HEALTH_ICON: Record<AppHealth, { icon: LucideIcon; className: string }> = 
   degraded: { icon: TriangleAlert, className: "text-destructive" },
 }
 
-/** Argo CD style health icon (heart, warning, spinner…); the label is the accessible name. */
+/** Health icon (heart, warning, spinner…); the label is the accessible name. */
 export function HealthIcon({
   health,
   className,

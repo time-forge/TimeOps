@@ -3,7 +3,7 @@ using TimeOps.Sources.Git;
 namespace TimeOps.Sources.Cache;
 
 /// <summary>
-/// One bare repository per (scope, URL). Fetching a commit takes two steps, like Argo CD's repo-server: the SHA with
+/// One bare repository per (scope, URL). Fetching a commit takes two steps: the SHA with
 /// depth 1 (any mainstream host serves it), else every branch and tag once. Commits used are kept by a
 /// <c>refs/timeops/&lt;sha&gt;</c> ref so <c>git gc</c> never drops them. The caller holds the entry's lock.
 /// </summary>

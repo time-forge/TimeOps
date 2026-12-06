@@ -24,6 +24,11 @@ public sealed class DockerApiFactory : TimeOpsApiFactory
 
     public FakeDockerDaemon Docker { get; } = new();
 
-    protected override void ConfigureTestServices(IServiceCollection services) =>
+    public FakeDnsResolver Dns { get; } = new();
+
+    protected override void ConfigureTestServices(IServiceCollection services)
+    {
         services.Replace(ServiceDescriptor.Singleton<ISshConnector>(Ssh));
+        services.Replace(ServiceDescriptor.Singleton<TimeOps.Application.Abstractions.IDnsResolver>(Dns));
+    }
 }

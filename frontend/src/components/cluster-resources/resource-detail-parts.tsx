@@ -10,7 +10,7 @@ export const DATA_KEY_PATTERN = /^[-._a-zA-Z0-9]{1,253}$/
 /** The cluster pages a detail sheet's namespace link can open. */
 type DetailListRoute = "/clusters/$clusterId/secrets" | "/clusters/$clusterId/configmaps"
 
-/** Parts shared by the Lens-style detail sheets (Secret, ConfigMap): sections, property rows, events. */
+/** Parts shared by the detail sheets (Secret, ConfigMap): sections, property rows, events. */
 export function DetailSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="border-b px-4 py-4">

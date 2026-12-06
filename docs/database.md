@@ -58,6 +58,7 @@ erDiagram
     docker_applications |o--o{ docker_application_runs : "run history (no FK)"
     docker_application_runs ||--o{ docker_application_run_logs : "log chunks"
     docker_applications ||--o{ docker_app_secret_groups : "attaches, ordered"
+    docker_applications ||--o{ docker_application_domains : "routes (proxy of its host)"
     secret_groups ||--o{ docker_app_secret_groups : "attached to (service refuses delete)"
     workspaces ||--o{ secret_groups : "owns (default group id = workspace id)"
     secret_groups ||--o{ secret_group_scopes : "where it can be used"
@@ -273,6 +274,10 @@ erDiagram
         bool uses_sudo
         datetime checked_at "nullable"
         string check_error "nullable"
+        string public_ipv4 "nullable; DNS target"
+        string public_ipv6 "nullable"
+        string route_sync_owner "nullable; route sync lease"
+        datetime route_sync_lease_expires_at "nullable"
     }
 
     docker_applications {
@@ -296,6 +301,28 @@ erDiagram
         string inputs_json "template inputs (non-secret)"
         string template_secrets_json "secret input -> referenced secret name"
         string template_values_ciphertext "nullable: stored secret inputs"
+        string role "app | proxy (one proxy per host)"
+    }
+
+    docker_application_domains {
+        uuid id PK
+        uuid workspace_id FK
+        uuid docker_app_id FK
+        uuid docker_host_id "copied from the app; UK (host, hostname, path)"
+        string hostname "<= 253, lowercase punycode"
+        string path "<= 200, default /"
+        bool strip_path
+        string service "compose service"
+        int port "container port"
+        bool https
+        uuid redirect_to_id "nullable: another domain of the app"
+        bool generated "sslip.io"
+        string dns_status
+        string dns_addresses "JSON list"
+        string route_status
+        string route_error "nullable"
+        string cert_status
+        uuid change_token "concurrency token"
     }
 
     docker_app_secret_groups {
@@ -650,7 +677,7 @@ Planned: `status` (`pending | joined | failed | removing`), `joined_at`.
 
 ### `applications`
 
-An application (Argo CD's term; C# `App`): a Helm chart or plain YAML installed into one namespace of one cluster.
+An application (the usual GitOps term; C# `App`): a Helm chart or plain YAML installed into one namespace of one cluster.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
@@ -731,6 +758,10 @@ installed on it (agentless).
 | `uses_sudo` | bool | no | The login user reaches the daemon only through `sudo -n` |
 | `checked_at` | datetime | yes | Last check (create, "Check") |
 | `check_error` | string(1000) | yes | Why the last check failed; null after a success |
+| `public_ipv4` | string(15) | yes | The address DNS records of the host's domains must point to (detected from the host through a public echo service, or set by hand); DNS check and sslip.io names (`docs/superpowers/specs/2026-12-05-docker-domains-design.md`) |
+| `public_ipv6` | string(45) | yes | Same, IPv6 |
+| `route_sync_owner` | string(200) | yes | Lease of the route sync on this host (`DockerRouteSyncWorker`): one Api instance writes the proxy's files at a time |
+| `route_sync_lease_expires_at` | datetime | yes | The lease ends; another instance may claim the host after it |
 | audit columns | | | |
 
 ### `docker_applications`
@@ -759,6 +790,38 @@ A Docker Compose project on a Docker host (C# `DockerApp`).
 | `inputs_json` | string(8000) | no | JSON object input name → value of the non-secret inputs (defaults applied, empty optional inputs left out); default `{}` |
 | `template_secrets_json` | string(4000) | no | JSON object secret input name → workspace secret name, for the secret inputs given as `${{ secrets.NAME }}` (names, never values); default `{}` |
 | `template_values_ciphertext` | string(40000) | yes | The other secret inputs (typed or generated): JSON object input name → value through `ISecretProtector` (purpose `docker-template-values`); revealed only by the audited reveal endpoint and decrypted by runs for the env file. Null = none |
+| `role` | string(20) | no | `app` (default) or `proxy`: the host's Traefik system app (template `timeops-proxy`), at most one per host (filtered unique index). A proxy app has no domains and cannot be deleted while the host has domains (409 `DOCKER_PROXY_IN_USE`) |
+| audit columns | | | |
+
+### `docker_application_domains`
+
+A domain the host's proxy routes to a service of a Docker application (C# `DockerAppDomain`, child of `DockerApp`;
+spec `docs/superpowers/specs/2026-12-05-docker-domains-design.md`). Saving one never runs the application: the route
+sync worker writes the proxy's files. Clusters will get their own table (`application_domains`).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
+| `docker_app_id` | uuid | no | Composite FK `(workspace_id, docker_app_id)` → `docker_applications`, cascade |
+| `docker_host_id` | uuid | no | The application's host (plain column, never changes): uniqueness per proxy |
+| `hostname` | string(253) | no | Lowercase, IDN as punycode, no scheme / port / wildcard / IP (`Hostname.TryParse`) |
+| `path` | string(200) | no | `/` or a prefix like `/api` |
+| `strip_path` | bool | no | Remove the prefix before forwarding |
+| `service` | string(63) | no | Compose service the proxy forwards to (its running containers) |
+| `port` | int | no | Container port (template connection port, else the first port seen, else 80) |
+| `https` | bool | no | Let's Encrypt HTTP-01 certificate and HTTP → HTTPS redirect; false for generated sslip.io names |
+| `redirect_to_id` | uuid | yes | Plain column: another domain of the same application (no chains; the service refuses deleting a target) |
+| `generated` | bool | no | An sslip.io name made by "Generate test domain" |
+| `dns_status` | string(20) | no | `not_checked`, `ok`, `mismatch`, `missing`, `proxied` (Cloudflare range), `skipped` (sslip.io) |
+| `dns_addresses` | string(500) | yes | JSON list of the addresses public DNS answered |
+| `dns_checked_at` | datetime | yes | |
+| `route_status` | string(20) | no | `pending`, `active`, `failed`, `waiting_proxy`, `inactive` (application not deployed) |
+| `route_error` | string(1000) | yes | Why the last sync failed or the domain waits |
+| `route_synced_at` | datetime | yes | |
+| `cert_status` | string(20) | no | `none` (HTTP only), `not_checked`; `pending` / `issued` / `staging` / `failed` once the certificate probe exists (TODO) |
+| `cert_not_after`, `cert_checked_at` | datetime | yes | Certificate probe (TODO) |
+| `change_token` | uuid | no | Concurrency token, new on every user change: a sync never overwrites a newer pending state |
 | audit columns | | | |
 
 ### `docker_application_runs`
@@ -915,7 +978,7 @@ Indexes: the rows marked "now" in "Indexes" below; the others come with clusters
 
 ### `provision_runs`
 
-One execution of a playbook (Ansible: one `ansible-playbook` run).
+One execution of a playbook (one playbook run).
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
@@ -969,7 +1032,7 @@ YAML holds no secrets (a `default` on a sensitive input is rejected).
 
 ### `provision_run_servers`
 
-Per-server recap of a run (Ansible: the `PLAY RECAP` line of one host).
+Per-server recap of a run (the recap line of one host).
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
@@ -985,7 +1048,7 @@ Per-server recap of a run (Ansible: the `PLAY RECAP` line of one host).
 
 ### `provision_run_steps`
 
-One step result on one server (Ansible: one task result for one host). Inserted as `running` when the step starts,
+One step result on one server (one task result for one host). Inserted as `running` when the step starts,
 updated when it ends.
 
 | Column | Type | Null | Notes |
@@ -1195,6 +1258,11 @@ needed; global roles stay as they are.
 | `docker_hosts` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `docker_applications` |
 | `docker_applications` | unique `(workspace_id, docker_host_id, name)` (now) | Name uniqueness per host; host filter of the list; "host has applications"; per-host counts; FK index |
 | `docker_applications` | `(workspace_id, name)` (now) | Docker apps page in name order (default), paged |
+| `docker_applications` | unique `(docker_host_id)` where `role = 'proxy'` (`ux_docker_applications_proxy_host`, now) | One proxy per host; `FindProxyAsync` |
+| `docker_application_domains` | unique `(docker_host_id, hostname, path)` (now) | A hostname + path is routed once per proxy; `FindDomainOwnerAsync`; host-wide lists of the route sync |
+| `docker_application_domains` | `(workspace_id, hostname)` (now) | `ListHostnameUsersElsewhereAsync`: the same hostname on another host (warning) |
+| `docker_application_domains` | `(workspace_id, docker_app_id)` (now) | FK index; domains of an application (auto-included) |
+| `docker_application_domains` | `(route_status)` (now) | Route sync worker: hosts with pending domains (all workspaces) |
 | `docker_application_runs` | `(workspace_id, queued_at)` (now) | Docker runs list, newest first |
 | `docker_application_runs` | `(workspace_id, app_id, queued_at)` (now) | Run history of one application; "has an active run" (delete check) |
 | `docker_application_runs` | `(workspace_id, docker_host_id, queued_at)` (now) | Runs of one Docker host (`?dockerHostId=`: the run keeping a host busy) |

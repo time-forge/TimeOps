@@ -1,4 +1,4 @@
-# Import a cluster from a kubeconfig (Lens-style)
+# Import a cluster from a kubeconfig
 
 Date: 2026-11-10. Status: **draft, waiting for the user's review**. Builds on
 `2026-11-10-kubernetes-deploy-design.md` (clusters, applications, runs).
@@ -7,7 +7,7 @@ Date: 2026-11-10. Status: **draft, waiting for the user's review**. Builds on
 
 Today a cluster can only be created **from a server**: TimeOps connects over SSH, runs `sudo -n cat
 /etc/rancher/k3s/k3s.yaml` and tunnels to the API. This fails when the SSH user has no passwordless sudo, and it only
-works for k3s servers that TimeOps manages. Lens has a simpler path: the user runs
+works for k3s servers that TimeOps manages. Desktop Kubernetes tools have a simpler path: the user runs
 `sudo cat /etc/rancher/k3s/k3s.yaml` on the server and pastes the result. TimeOps gets the same option.
 
 ## Decisions (user)

@@ -11,8 +11,8 @@ database (`data_protection_keys`) **as plain XML**, so a copied database or back
 `docs/database.md` records this as a known limitation to fix "before production use of server mode".
 
 This design keeps the key ring in the database but encrypts it with a **master key that never enters the database**:
-envelope encryption, the model of ObjectStore (`ObjectStore:MasterKey`), Grafana (`secret_key`), GitLab
-(`gitlab-secrets.json`), n8n (`N8N_ENCRYPTION_KEY`) and Laravel (`APP_KEY`). A database without its master key is
+envelope encryption, the model of ObjectStore (`ObjectStore:MasterKey`) and of many self-hosted applications (a secret
+key file or environment variable). A database without its master key is
 useless; restoring needs both.
 
 ## Current state

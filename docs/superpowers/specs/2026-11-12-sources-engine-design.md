@@ -10,7 +10,7 @@ deploying charts / YAML from Git (now), building Docker images in CI (later: the
 context) and provisioning profiles from Git (later). A separate project gives the same compiler-enforced boundary as
 `TimeOps.Provisioning` and `TimeOps.Kubernetes`, is tested without a database, and is reused by the Api and the CLI.
 
-How Argo CD does the same job (reference, not copied): `repo-server` resolves the revision to a SHA, keeps a clone per
+How GitOps tools do the same job (reference, not copied): their repository service resolves the revision to a SHA, keeps a clone per
 repository as a cache, checks out the SHA, renders, and records the SHA in the sync history. Credentials are per
 repository or per URL prefix ("credential templates"); kinds are HTTPS username + token, SSH key, GitHub App, and
 cloud identities.
@@ -120,7 +120,7 @@ work/<kind>-<id>/     one snapshot: .owner (JSON: kind, id, createdAt) + src/
 - If the commit is already in the cache (`git cat-file -e <sha>^{commit}`), no network call. Otherwise
   `git fetch --depth 1 --no-tags <url> <sha>`. If that fails for any reason other than authentication or network,
   fetch every branch and tag without `--depth` once (`+refs/heads/*:refs/remotes/origin/*`, tags) and require the SHA;
-  else `RevisionNotFound`. Same two steps as Argo CD's repo-server. Whether a server serves an arbitrary SHA is the
+  else `RevisionNotFound`. Same two steps as GitOps repository services. Whether a server serves an arbitrary SHA is the
   server's setting (`uploadpack.allowReachableSHA1InWant`); GitHub, GitLab, Bitbucket and Azure DevOps do (protocol
   v2), so the full fetch is the rare path. Fetching only the branch is not enough: a rollback SHA is no longer its tip.
 - A cache entry that is corrupt (fetch or `cat-file` fails with a repository error) is deleted and fetched once more.

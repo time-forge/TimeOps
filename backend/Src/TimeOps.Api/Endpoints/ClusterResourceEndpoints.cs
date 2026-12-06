@@ -6,7 +6,7 @@ using TimeOps.Kubernetes.Resources;
 namespace TimeOps.Api.Endpoints;
 
 /// <summary>
-/// Kubernetes objects of a cluster (Lens-style pages, docs/api/cluster-resources.md). One typed list per kind of the
+/// Kubernetes objects of a cluster (cluster pages, docs/api/cluster-resources.md). One typed list per kind of the
 /// catalog; object routes take the kind slug and <c>?namespace=</c> (required for namespaced kinds).
 /// </summary>
 public sealed class ClusterResourceEndpoints : IEndpoint

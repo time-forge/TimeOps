@@ -81,8 +81,8 @@ public sealed class DockerTemplateEndpoints : IEndpoint
 
     public void Map(RouteGroupBuilder group) =>
         group.MapGroup(WorkspaceGroup + Group).WithTags(Tag)
-            .MapGet(Root, (Guid workspaceId, HttpContext http, IDockerTemplateService service) =>
-                ApiResults.FromResult(http, FluentResults.Result.Ok(service.List())))
+            .MapGet(Root, (Guid workspaceId, bool? includeSystem, HttpContext http, IDockerTemplateService service) =>
+                ApiResults.FromResult(http, FluentResults.Result.Ok(service.List(includeSystem ?? false))))
             .WithName(Operations.List)
             .Produces<ApiResponse<IReadOnlyList<DockerTemplateResponse>>>();
 }

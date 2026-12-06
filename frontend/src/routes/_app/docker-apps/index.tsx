@@ -70,7 +70,7 @@ function DockerAppsPage() {
   const pageSize = search.pageSize ?? DEFAULT_PAGE_SIZE
   const page = search.page ?? 1
   const { data: hosts } = useGetDockerHostList(workspaceId)
-  const { data: templates } = useGetDockerTemplateList(workspaceId)
+  const { data: templates } = useGetDockerTemplateList(workspaceId, true)
   const templateTitle = (name: string) => templates?.find((t) => t.name === name)?.title ?? name
   const { data, isLoading, error } = useGetDockerAppList(workspaceId, {
     page,

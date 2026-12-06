@@ -836,6 +836,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/docker-apps/{appId}/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDockerAppDomains"];
+        put?: never;
+        post: operations["CreateDockerAppDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/docker-apps/{appId}/domains/{domainId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateDockerAppDomain"];
+        post?: never;
+        delete: operations["DeleteDockerAppDomain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/docker-apps/{appId}/domains/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GenerateDockerAppDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/docker-apps/{appId}/domains/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SyncDockerAppDomains"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/docker-apps/{appId}/domains/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CheckDockerAppDomains"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/docker-apps/{appId}/domains/{domainId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CheckDockerAppDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/docker-apps/{appId}/domains/dns-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDockerAppDnsEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/docker-hosts/{hostId}/proxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDockerProxy"];
+        put?: never;
+        post: operations["InstallDockerProxy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/docker-hosts/{hostId}/public-addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetDockerHostAddresses"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/docker-hosts/{hostId}/public-addresses/detect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DetectDockerHostAddresses"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/docker-hosts": {
         parameters: {
             query?: never;
@@ -1653,6 +1813,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["CurrentUserResponse"];
         };
+        ApiResponseOfDnsEntriesResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["DnsEntriesResponse"];
+        };
         ApiResponseOfDockerAppResponse: {
             success: boolean;
             traceId: string;
@@ -1673,10 +1838,30 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["DockerContainerLogResponse"];
         };
+        ApiResponseOfDockerDomainListResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["DockerDomainListResponse"];
+        };
+        ApiResponseOfDockerDomainResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["DockerDomainResponse"];
+        };
         ApiResponseOfDockerHostResponse: {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["DockerHostResponse"];
+        };
+        ApiResponseOfDockerProxyInstallResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["DockerProxyInstallResponse"];
+        };
+        ApiResponseOfDockerProxyResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["DockerProxyResponse"];
         };
         ApiResponseOfDockerTemplateValueResponse: {
             success: boolean;
@@ -2575,6 +2760,16 @@ export interface components {
             fsType: null | string;
             partitions: components["schemas"]["PartitionResponse"][];
         };
+        DnsEntriesResponse: {
+            records: components["schemas"]["DnsRecordResponse"][];
+            bind: string;
+            hint: null | string;
+        };
+        DnsRecordResponse: {
+            type: string;
+            name: string;
+            value: string;
+        };
         DockerAppResponse: {
             /** Format: uuid */
             id: string;
@@ -2707,6 +2902,43 @@ export interface components {
             status: string;
             ports: components["schemas"]["DockerPortResponse"][];
         };
+        DockerDomainListResponse: {
+            domains: components["schemas"]["DockerDomainResponse"][];
+            services: string[];
+            proxy: components["schemas"]["DockerProxyStateResponse"];
+            publicIpv4: null | string;
+            publicIpv6: null | string;
+            /** Format: int32 */
+            maxDomains: number;
+        };
+        DockerDomainResponse: {
+            /** Format: uuid */
+            id: string;
+            hostname: string;
+            path: string;
+            stripPath: boolean;
+            service: string;
+            /** Format: int32 */
+            port: number;
+            https: boolean;
+            /** Format: uuid */
+            redirectToId: null | string;
+            generated: boolean;
+            routeStatus: components["schemas"]["DomainRouteStatus"];
+            routeError: null | string;
+            /** Format: date-time */
+            routeSyncedAt: null | string;
+            dnsStatus: components["schemas"]["DomainDnsStatus"];
+            dnsAddresses: string[];
+            /** Format: date-time */
+            dnsCheckedAt: null | string;
+            certStatus: components["schemas"]["DomainCertStatus"];
+            /** Format: date-time */
+            certNotAfter: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            warnings: string[];
+        };
         /** @enum {unknown} */
         DockerHostKind: "standalone";
         DockerHostResponse: {
@@ -2755,6 +2987,35 @@ export interface components {
             containerPort: number;
             protocol: string;
         };
+        DockerProxyInstallResponse: {
+            /** Format: uuid */
+            appId: string;
+            /** Format: uuid */
+            runId: string;
+            proxy: components["schemas"]["DockerProxyResponse"];
+        };
+        DockerProxyResponse: {
+            /** Format: uuid */
+            dockerHostId: string;
+            state: components["schemas"]["DockerProxyStateResponse"];
+            acmeEmail: null | string;
+            staging: boolean;
+            publicIpv4: null | string;
+            publicIpv6: null | string;
+            /** Format: int32 */
+            domainCount: number;
+        };
+        DockerProxyStateResponse: {
+            status: components["schemas"]["DockerProxyStatus"];
+            /** Format: uuid */
+            appId: null | string;
+            appName: null | string;
+            version: null | string;
+            /** Format: date-time */
+            checkedAt: null | string;
+        };
+        /** @enum {unknown} */
+        DockerProxyStatus: "not_installed" | "running" | "stopped" | "unhealthy";
         DockerTemplateInputResponse: {
             name: string;
             label: string;
@@ -2787,6 +3048,12 @@ export interface components {
             input: string;
             value: string;
         };
+        /** @enum {unknown} */
+        DomainCertStatus: "none" | "pending" | "issued" | "staging" | "failed" | "not_checked";
+        /** @enum {unknown} */
+        DomainDnsStatus: "not_checked" | "ok" | "mismatch" | "missing" | "proxied" | "skipped";
+        /** @enum {unknown} */
+        DomainRouteStatus: "pending" | "active" | "failed" | "waiting_proxy" | "inactive";
         EnvironmentMatchResponse: {
             /** Format: uuid */
             defaultEnvironmentId: null | string;
@@ -2863,6 +3130,11 @@ export interface components {
             hosts: string[];
             addresses: string[];
             tls: boolean;
+        };
+        InstallDockerProxyRequest: {
+            acmeEmail: null | string;
+            staging: null | boolean;
+            version: null | string;
         };
         JobSummary: {
             meta: components["schemas"]["ResourceMeta"];
@@ -3325,6 +3597,17 @@ export interface components {
             /** Format: int32 */
             durationMs: null | number;
         };
+        SaveDockerDomainRequest: {
+            hostname: string;
+            path: null | string;
+            stripPath: null | boolean;
+            service: string;
+            /** Format: int32 */
+            port: null | number;
+            https: null | boolean;
+            /** Format: uuid */
+            redirectToId: null | string;
+        };
         ScaleWorkloadRequest: {
             /** Format: int32 */
             replicas: number;
@@ -3545,6 +3828,10 @@ export interface components {
             clusterIp: null | string;
             externalIps: string[];
             ports: components["schemas"]["ServicePortSummary"][];
+        };
+        SetDockerHostAddressesRequest: {
+            publicIpv4: null | string;
+            publicIpv6: null | string;
         };
         SetupRequest: {
             email: string;
@@ -6618,6 +6905,547 @@ export interface operations {
             };
         };
     };
+    GetDockerAppDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerDomainListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CreateDockerAppDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDockerDomainRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerDomainResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateDockerAppDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                appId: string;
+                domainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDockerDomainRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerDomainResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteDockerAppDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                appId: string;
+                domainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GenerateDockerAppDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerDomainResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    SyncDockerAppDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerDomainListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CheckDockerAppDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerDomainListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CheckDockerAppDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                appId: string;
+                domainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerDomainResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetDockerAppDnsEntries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDnsEntriesResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetDockerProxy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerProxyResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    InstallDockerProxy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallDockerProxyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerProxyInstallResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    SetDockerHostAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDockerHostAddressesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerProxyResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DetectDockerHostAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerProxyResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     GetDockerHosts: {
         parameters: {
             query?: never;
@@ -6807,7 +7635,9 @@ export interface operations {
     };
     GetDockerTemplates: {
         parameters: {
-            query?: never;
+            query?: {
+                includeSystem?: null | boolean;
+            };
             header?: never;
             path: {
                 workspaceId: string;

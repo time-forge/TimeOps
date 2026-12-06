@@ -7,7 +7,7 @@ MCP clients (Claude Code, VS Code / Copilot, kagent) cannot sign in with the ses
 accepts one static key from configuration: it names no user, so tools cannot act with a user's rights and the audit
 log has no actor. This design adds **personal access tokens** (PATs): a user creates a token in the UI, gives it to an
 MCP client, and every call through it runs **as that user**, limited to the workspaces and scopes chosen for the token.
-Model: GitHub fine-grained tokens ("All repositories" / "Only select repositories"), Gitea and Grafana tokens.
+Model: fine-grained access tokens of Git hosts ("All repositories" / "Only select repositories").
 
 ## Current state
 
@@ -28,7 +28,7 @@ Model: GitHub fine-grained tokens ("All repositories" / "Only select repositorie
 | Scopes | Fixed list, constants in `ApiTokenScopes`: `mcp:read` (status, lists, events), `mcp:logs` (pod logs, run logs: application output may hold personal or secret data and goes to an LLM provider). `mcp:write` reserved for write tools, not offered yet. At least one scope | Logs are the riskiest read; they get their own switch |
 | Where tokens work | **`/mcp` only** in this step. `/api` keeps the cookie alone (its CSRF model is untouched). The CLI decides later whether tokens open `/api` | Smallest surface first |
 | Format | `tops_` + Base64url of 32 random bytes (`RandomNumberGenerator`), 48 characters. Shown **once**, at creation | The prefix makes leaked tokens recognisable (secret scanners, logs review) |
-| Storage | **SHA-256** of the token (hex, unique index), never the token. Not `ISecretProtector`: a token is never decrypted, and 256 random bits need no slow hash | Same as GitHub / Gitea; a database copy yields no usable token |
+| Storage | **SHA-256** of the token (hex, unique index), never the token. Not `ISecretProtector`: a token is never decrypted, and 256 random bits need no slow hash | Same as Git hosts; a database copy yields no usable token |
 | Display | `display_prefix`: the first 12 characters (`tops_AbCdEfG`), so a user tells tokens apart | Identifies without revealing |
 | Expiry | **Required.** Choices 7, 30, **90 (default)**, 180, 365 days. No "never" | A forgotten token dies on its own |
 | Revocation | User revokes own tokens; a system admin revokes anyone's. **Resetting a password revokes all of that user's tokens** (same transaction); the future change-password and delete-user flows do the same (delete-user: cascade) | A reset means "the account may be compromised" |

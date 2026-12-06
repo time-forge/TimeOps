@@ -64,7 +64,7 @@ public sealed class StorageParserTests
     [Fact]
     public void Facts_RescueSystem_ShowsTheUnmountedDisk()
     {
-        // OVH-style rescue: the rescue system runs from a small disk; the real 75 GB SSD is not mounted.
+        // Hosting-provider rescue mode: the rescue system runs from a small disk; the real 75 GB SSD is not mounted.
         var facts = FactsParser.Parse("""
             uname_s=Linux
             disk=sda|3145728000|0|QEMU HARDDISK

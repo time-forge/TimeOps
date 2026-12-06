@@ -26,7 +26,7 @@ import { formatAgo } from "@/lib/format"
 export type ChartTarget = { repo: string; name: string }
 
 /**
- * A chart of a repository (Lens "Helm chart" panel): version picker, metadata from index.yaml, README and default
+ * A chart of a repository (chart panel): version picker, metadata from index.yaml, README and default
  * values from the version's archive, and "Create application" with repository, chart and version filled in.
  */
 export function ChartDetailSheet({

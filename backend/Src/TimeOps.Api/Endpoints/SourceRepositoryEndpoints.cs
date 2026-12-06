@@ -5,7 +5,7 @@ using TimeOps.Contracts.SourceRepositories;
 
 namespace TimeOps.Api.Endpoints;
 
-/// <summary>Git repositories connected to a workspace (Argo CD "repositories"): CRUD and test connection.</summary>
+/// <summary>Git repositories connected to a workspace: CRUD and test connection.</summary>
 public sealed class SourceRepositoryEndpoints : IEndpoint
 {
     public const string Group = "/source-repositories";

@@ -1,4 +1,4 @@
-# Cluster resources (Lens-style browsing and basic actions)
+# Cluster resources (Kubernetes IDE style browsing and basic actions)
 
 Date: 2026-11-11. Status: **built** (reviewed with the user; implementation notes in "Built" at the end). Builds on
 `2026-11-10-kubernetes-deploy-design.md` (clusters, applications, runs) and `2026-11-10-kubeconfig-import-design.md`
@@ -8,7 +8,7 @@ Date: 2026-11-11. Status: **built** (reviewed with the user; implementation note
 
 The cluster pages (Nodes, Pods, Events, Deployments, ConfigMaps, …) exist in the navigation but show "Coming with
 cluster resources". TimeOps can deploy to a cluster but cannot show what runs on it or act on it. This spec adds
-read access to a fixed set of kinds plus the everyday actions of a Lens-style tool: delete, restart, scale, edit YAML,
+read access to a fixed set of kinds plus the everyday actions of a desktop Kubernetes IDE: delete, restart, scale, edit YAML,
 read pod logs.
 
 ## Research: KubernetesClient 21.0.8
@@ -220,8 +220,8 @@ Ported from the mockup, element for element, with the deviations below.
 
 | Topic | Decision |
 |---|---|
-| Detail | A **Detail** row button (next to Edit YAML and Delete) opens a Lens-style sheet: Properties, Events, Data. Secrets first; ConfigMaps added 2026-11-22 (values shown, edited per key, `resource.update`); other kinds after review |
-| Values | Never in lists. Masked by default; the first eye click loads **all values of the Secret in one call**. Decoded text in the sheet; YAML edit keeps `data` in base64 like kubectl / Lens |
+| Detail | A **Detail** row button (next to Edit YAML and Delete) opens a detail sheet: Properties, Events, Data. Secrets first; ConfigMaps added 2026-11-22 (values shown, edited per key, `resource.update`); other kinds after review |
+| Values | Never in lists. Masked by default; the first eye click loads **all values of the Secret in one call**. Decoded text in the sheet; YAML edit keeps `data` in base64 like kubectl |
 | Edit | Values are edited in the sheet (Save) or as YAML (Edit). Everyone may read and change them for now; permissions are added later as endpoint policies |
 | Audit | One `audit_events` table for the whole platform, written by `IAuditService` from any feature. Sorted by date only (newest first) |
 

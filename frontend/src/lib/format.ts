@@ -47,7 +47,7 @@ export function formatUptime(seconds: number): string {
 }
 
 /**
- * Label of a step count. In a plan (Ansible check mode) `changed` means "would change" and `skipped` means
+ * Label of a step count. In a plan (check mode) `changed` means "would change" and `skipped` means
  * "would run": the step's outcome cannot be predicted without running it.
  */
 export function stepCountLabel(status: "changed" | "skipped", plan: boolean) {

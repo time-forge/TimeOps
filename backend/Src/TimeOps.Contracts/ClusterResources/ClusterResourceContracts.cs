@@ -40,7 +40,7 @@ public sealed record EventSummary(
     int Count,
     DateTime? LastSeenAt);
 
-/// <summary>State of one container of a pod (the Lens "Containers" column: one circle each).</summary>
+/// <summary>State of one container of a pod (the "Containers" column: one circle each).</summary>
 public enum ContainerState
 {
     Running,
@@ -151,7 +151,7 @@ public sealed record SecretStoreKey(string Key, string SecretName);
 public sealed record SecretDetail(string? Type, IReadOnlyList<SecretKeySummary> Keys, IReadOnlyList<SecretStoreKey> StoreKeys);
 
 /// <summary>
-/// The detail sheet of one object (Lens "Properties" + "Events"). <see cref="Secret"/> is set for Secrets only and
+/// The detail sheet of one object ("Properties" + "Events"). <see cref="Secret"/> is set for Secrets only and
 /// holds no values (they come from the audited data endpoint). <see cref="ConfigMap"/> is set for ConfigMaps only, with
 /// their values (not secret: the list shows them too). <see cref="AppName"/> is set when the application exists.
 /// </summary>

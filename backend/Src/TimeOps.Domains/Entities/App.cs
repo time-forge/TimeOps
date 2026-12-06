@@ -35,7 +35,7 @@ public sealed record AppSnapshot(AppSourceType SourceType, string? RepoUrl, stri
     string ValueFilesJson = App.EmptyList);
 
 /// <summary>
-/// An application (Argo CD's term; C# <c>App</c> to avoid clashing with the <c>TimeOps.Application</c> namespace): a
+/// An application (the usual GitOps term; C# <c>App</c> to avoid clashing with the <c>TimeOps.Application</c> namespace): a
 /// chart or YAML installed into one namespace of one cluster. Name and namespace identify its objects and never change.
 /// </summary>
 public sealed class App : AggregateRoot

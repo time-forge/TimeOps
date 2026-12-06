@@ -20,6 +20,9 @@ public sealed class DockerHostConfiguration : IEntityTypeConfiguration<DockerHos
         builder.Property(h => h.DockerVersion).HasMaxLength(DockerHost.VersionMaxLength);
         builder.Property(h => h.ComposeVersion).HasMaxLength(DockerHost.VersionMaxLength);
         builder.Property(h => h.CheckError).HasMaxLength(DockerHost.CheckErrorMaxLength);
+        builder.Property(h => h.PublicIpv4).HasMaxLength(DockerHost.Ipv4MaxLength);
+        builder.Property(h => h.PublicIpv6).HasMaxLength(DockerHost.Ipv6MaxLength);
+        builder.Property(h => h.RouteSyncOwner).HasMaxLength(DockerHost.RouteSyncOwnerMaxLength);
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(h => h.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
         // A server with a Docker host cannot be deleted: the service answers 409 (SERVER_HAS_DOCKER_HOST). The key cascades
@@ -39,6 +42,8 @@ public sealed class DockerHostConfiguration : IEntityTypeConfiguration<DockerHos
 public sealed class DockerAppConfiguration : IEntityTypeConfiguration<DockerApp>
 {
     public const string TableName = "docker_applications";
+    public const string ProxyHostIndex = "ux_docker_applications_proxy_host";
+    private const string ProxyFilter = "role = 'proxy'";
 
     public void Configure(EntityTypeBuilder<DockerApp> builder)
     {
@@ -55,6 +60,7 @@ public sealed class DockerAppConfiguration : IEntityTypeConfiguration<DockerApp>
         builder.Property(a => a.InputsJson).HasMaxLength(DockerApp.InputsJsonMaxLength).HasDefaultValue(DockerApp.EmptyObject);
         builder.Property(a => a.TemplateSecretsJson).HasMaxLength(DockerApp.TemplateSecretsJsonMaxLength).HasDefaultValue(DockerApp.EmptyObject);
         builder.Property(a => a.TemplateValuesCiphertext).HasMaxLength(DockerApp.TemplateValuesCiphertextMaxLength);
+        builder.Property(a => a.Role).HasSnakeCaseConversion().HasMaxLength(DockerApp.RoleMaxLength).HasDefaultValue(DockerAppRole.App);
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(a => a.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
         // A host with applications cannot be deleted: the service answers 409 (DOCKER_HOST_HAS_APPLICATIONS); the cascade is
@@ -71,10 +77,50 @@ public sealed class DockerAppConfiguration : IEntityTypeConfiguration<DockerApp>
             .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(a => a.SecretGroups).UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
 
+        // Domains (at most DockerApp.MaxDomains), always loaded with the application.
+        builder.HasMany(a => a.Domains).WithOne()
+            .HasForeignKey(d => new { d.WorkspaceId, d.DockerAppId })
+            .HasPrincipalKey(a => new { a.WorkspaceId, a.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(a => a.Domains).UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
+
         // One compose project per name on a host; also the host filter, the FK index and the host delete check.
         builder.HasIndex(a => new { a.WorkspaceId, a.DockerHostId, a.Name }).IsUnique();
         // Docker applications page sorted by name (default order).
         builder.HasIndex(a => new { a.WorkspaceId, a.Name });
+        // At most one proxy per host (partial unique index; same SQL on SQLite and Postgres); also the proxy lookup.
+        builder.HasIndex(a => a.DockerHostId).IsUnique().HasFilter(ProxyFilter).HasDatabaseName(ProxyHostIndex);
+    }
+}
+
+public sealed class DockerAppDomainConfiguration : IEntityTypeConfiguration<DockerAppDomain>
+{
+    public const string TableName = "docker_application_domains";
+
+    public void Configure(EntityTypeBuilder<DockerAppDomain> builder)
+    {
+        builder.ToTable(TableName);
+        builder.HasKey(d => d.Id);
+        builder.Property(d => d.Id).ValueGeneratedNever();
+
+        builder.Property(d => d.Hostname).HasMaxLength(Hostname.MaxLength);
+        builder.Property(d => d.Path).HasMaxLength(DockerAppDomain.PathMaxLength);
+        builder.Property(d => d.Service).HasMaxLength(DockerAppDomain.ServiceMaxLength);
+        builder.Property(d => d.DnsStatus).HasSnakeCaseConversion().HasMaxLength(DockerAppDomain.StatusMaxLength);
+        builder.Property(d => d.DnsAddressesJson).HasColumnName("dns_addresses").HasMaxLength(DockerAppDomain.DnsAddressesMaxLength);
+        builder.Property(d => d.RouteStatus).HasSnakeCaseConversion().HasMaxLength(DockerAppDomain.StatusMaxLength);
+        builder.Property(d => d.RouteError).HasMaxLength(DockerAppDomain.RouteErrorMaxLength);
+        builder.Property(d => d.CertStatus).HasSnakeCaseConversion().HasMaxLength(DockerAppDomain.StatusMaxLength);
+        builder.Property(d => d.ChangeToken).IsConcurrencyToken();
+
+        // One router per hostname + path on a host's proxy (another app of the host may serve another path).
+        builder.HasIndex(d => new { d.DockerHostId, d.Hostname, d.Path }).IsUnique();
+        // "Also used by" warning: the same hostname elsewhere in the workspace.
+        builder.HasIndex(d => new { d.WorkspaceId, d.Hostname });
+        // The application's domains (FK).
+        builder.HasIndex(d => new { d.WorkspaceId, d.DockerAppId });
+        // Route sync worker: hosts with pending domains.
+        builder.HasIndex(d => d.RouteStatus);
     }
 }
 

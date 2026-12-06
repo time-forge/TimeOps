@@ -15,4 +15,7 @@ public interface ISettingsService
 
     /// <summary>Background health checks of Docker applications (phase 2 of the same spec).</summary>
     HealthCheckSettings GetDockerHealthCheck();
+
+    /// <summary>DNS checks of domains and the proxy route sync (spec 2026-12-05-docker-domains-design).</summary>
+    DomainSettings GetDomains();
 }

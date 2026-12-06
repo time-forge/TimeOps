@@ -32,11 +32,20 @@ internal static class DockerScripts
     /// <summary>Bytes of log text read at most (+1 to tell a cut log from a full one).</summary>
     public const string MaxBytesVariable = "TIMEOPS_DOCKER_MAX_BYTES";
 
+    /// <summary>A file name in the proxy's dynamic directory (validated by the client).</summary>
+    public const string FileVariable = "TIMEOPS_DOCKER_FILE";
+    /// <summary>A route file's content, base64 like the compose file.</summary>
+    public const string ContentVariable = "TIMEOPS_DOCKER_CONTENT_B64";
+    /// <summary>Space-separated port numbers (validated integers).</summary>
+    public const string PortsVariable = "TIMEOPS_DOCKER_PORTS";
+
     public const int DockerMissingExit = 91;
     public const int NoDaemonAccessExit = 90;
     public const int ComposeMissingExit = 92;
     public const int WriteFailedExit = 94;
     public const int ContainerMissingExit = 93;
+    /// <summary>The proxy's <c>dynamic/</c> directory is not writable (Docker created it as root) and <c>sudo -n</c> could not fix it.</summary>
+    public const int ProxyDirectoryExit = 95;
 
     /// <summary>
     /// The one command of the Docker API transport (spec 2026-12-05-docker-container-exec-design): the host's CLI relays
@@ -53,6 +62,10 @@ internal static class DockerScripts
     public const string ServiceKey = "service";
     public const string ImageKey = "image";
     public const string ComposeFileKey = "timeops_file";
+    public const string Ipv4Key = "ipv4";
+    public const string Ipv6Key = "ipv6";
+    public const string UsedKey = "used";
+    public const string FileKey = "file";
 
     /// <summary>
     /// Finds docker and how to reach the daemon (<c>$D</c>: <c>docker</c>, or <c>sudo -n docker</c> when the login user is
@@ -184,6 +197,64 @@ internal static class DockerScripts
         $D logs "$@" "$TIMEOPS_DOCKER_CONTAINER" 2>&1 | tail -c "$TIMEOPS_DOCKER_MAX_BYTES"
         """;
 
+    /// <summary>
+    /// The host's public addresses as seen from the Internet: a fixed echo service over IPv4 then IPv6 (curl, else wget),
+    /// 5 s each; an empty value = none (no route, no tool). The client checks each is an address of its family.
+    /// </summary>
+    public const string PublicAddresses = """
+        get() { if command -v curl >/dev/null 2>&1; then curl -"$1" -fsS --max-time 5 "$2" 2>/dev/null; elif command -v wget >/dev/null 2>&1; then wget -"$1" -qO- -T 5 "$2" 2>/dev/null; fi; }
+        printf 'ipv4=%s\n' "$(get 4 https://api.ipify.org | head -c 64)"
+        printf 'ipv6=%s\n' "$(get 6 https://api6.ipify.org | head -c 64)"
+        exit 0
+        """;
+
+    /// <summary>
+    /// Who holds each port: a container publishing it (<c>docker ps --filter publish</c>), else a listening process
+    /// (<c>ss</c>, else <c>netstat</c>; the name only when the login user may see it). One <c>used=</c> line per taken port.
+    /// </summary>
+    public const string PortUsers = """
+        for p in $TIMEOPS_DOCKER_PORTS; do
+          c=$($D ps --filter "publish=$p" --format '{{.Names}}' 2>/dev/null | head -n 1)
+          if [ -n "$c" ]; then printf 'used=%s container %s\n' "$p" "$c"; continue; fi
+          l=""
+          if command -v ss >/dev/null 2>&1; then l=$(ss -ltnpH "sport = :$p" 2>/dev/null | head -n 1)
+          elif command -v netstat >/dev/null 2>&1; then l=$(netstat -ltnp 2>/dev/null | awk -v p=":$p" '$4 ~ p"$"' | head -n 1); fi
+          if [ -n "$l" ]; then n=$(printf '%s' "$l" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p'); printf 'used=%s process %s\n' "$p" "${n:-unknown}"; fi
+        done
+        exit 0
+        """;
+
+    /// <summary>A file in the project's <c>dynamic/</c> directory (the proxy's routes): private, temp file then rename (the proxy watches the directory).</summary>
+    /// <remarks>
+    /// A <c>dynamic/</c> that compose created (a bind mount source missing at <c>up</c>) belongs to root: the script
+    /// takes it back with <c>sudo -n chown</c> when it can, else exits <see cref="ProxyDirectoryExit"/>.
+    /// </remarks>
+    public const string WriteProxyFile = ProxyDirectoryPrelude + """
+        chmod 700 "$DIR" "$DIR/dynamic" 2>/dev/null
+        t=$(mktemp "$DIR/dynamic/.route.XXXXXX") || exit 95
+        if ! { printf '%s' "$TIMEOPS_DOCKER_CONTENT_B64" | base64 -d > "$t" && chmod 600 "$t" && mv -f "$t" "$DIR/dynamic/$TIMEOPS_DOCKER_FILE"; }; then rm -f "$t"; exit 95; fi
+        exit 0
+        """;
+
+    public const string RemoveProxyFile = """
+        [ -e "$DIR/dynamic/$TIMEOPS_DOCKER_FILE" ] || exit 0
+
+        """ + ProxyDirectoryPrelude + """
+        rm -f "$DIR/dynamic/$TIMEOPS_DOCKER_FILE" || exit 95
+        exit 0
+        """;
+
+    private const string ProxyDirectoryPrelude = """
+        mkdir -p "$DIR/dynamic" || exit 95
+        if [ ! -w "$DIR/dynamic" ]; then sudo -n chown "$(id -u):$(id -g)" "$DIR/dynamic" 2>/dev/null || exit 95; [ -w "$DIR/dynamic" ] || exit 95; fi
+
+        """;
+
+    public const string ListProxyFiles = """
+        for f in "$DIR/dynamic"/*.yaml; do [ -f "$f" ] && printf 'file=%s\n' "${f##*/}"; done
+        exit 0
+        """;
+
     /// <summary>The whole script: variables, prelude, then <paramref name="body"/>.</summary>
     /// <param name="compose">The body runs compose (checks the plugin); false for container scripts.</param>
     public static string Build(string body, IReadOnlyDictionary<string, string> variables, bool project, bool compose = true)
@@ -193,7 +264,7 @@ internal static class DockerScripts
         {
             // Base64 is [A-Za-z0-9+/=]: safe inside single quotes; decoded by the remote side, never parsed as shell.
             var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(value));
-            if (name is ComposeVariable or EnvVariable)
+            if (name is ComposeVariable or EnvVariable or ContentVariable)
                 script.Append(name).Append("='").Append(encoded).Append("'\n");
             else
                 script.Append(name).Append("=\"$(printf '%s' '").Append(encoded).Append("' | base64 -d)\"\n");

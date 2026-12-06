@@ -4,11 +4,11 @@ Date: 2026-11-10. Status: **approved** 2026-11-10 (builder check done; user answ
 
 ## Intent
 
-Deploy applications to a k3s cluster that TimeOps provisioned, without Argo CD: render a Helm chart (or plain YAML)
+Deploy applications to a k3s cluster that TimeOps provisioned, without a GitOps controller: render a Helm chart (or plain YAML)
 into manifests, plan the change, apply it with the Kubernetes API, wait until it is healthy, remove what the new
 revision no longer contains, and show every step as a live log. Same plan → apply model as provisioning runs.
 
-Argo CD's model, done in TimeOps: `helm template` (CLI) renders, our own engine applies (server-side apply), we track
+The GitOps model, done in TimeOps: `helm template` (CLI) renders, our own engine applies (server-side apply), we track
 what we own. TimeOps **pushes** when the user clicks; it does not watch Git or self-heal (non-goal).
 
 ## Goals (this spec: steps 1–3)
@@ -40,9 +40,9 @@ what we own. TimeOps **pushes** when the user clicks; it does not watch Git or s
 
 | Term | Meaning | When |
 |---|---|---|
-| **Application** (Argo CD's term) | What runs on a cluster: cluster + namespace + chart (or plain YAML) + values | now (this spec) |
+| **Application** (the usual GitOps term) | What runs on a cluster: cluster + namespace + chart (or plain YAML) + values | now (this spec) |
 | **Application run** | One plan / apply / uninstall of an application, with its log and snapshot | now (this spec) |
-| **Release** (GitHub / Azure DevOps / Octopus) | A version: pick a project → Docker build → tag → deploy it to one or more applications | later |
+| **Release** (the usual CI/CD term) | A version: pick a project → Docker build → tag → deploy it to one or more applications | later |
 
 ## Decisions
 
@@ -72,7 +72,7 @@ what we own. TimeOps **pushes** when the user clicks; it does not watch Git or s
 | Secret diffs | For `Secret` objects plan shows only changed **key names** |
 | Revision | `applications.revision` increments on each successful apply; runs record the revision they applied |
 | API | `/workspaces/{ws}/clusters` (list, get, `POST from-server {serverId, name}`, `POST {id}/test`, delete); `/workspaces/{ws}/applications` (list paged/sorted like servers, get, create, update, delete — delete only when the last run was an uninstall or nothing was ever applied); `POST /applications/{id}/runs {mode}`; `/application-runs` list/get/logs/cancel |
-| Naming | The managed install is an **Application** (Argo CD's term): UI page **Applications** (global menu, filter by cluster; the cluster context links to its applications), API `/applications`, tables `applications`/`application_runs`/`application_run_logs`. C# entities `App`/`AppRun`/`AppRunLog` (an `Application` class would clash with the `TimeOps.Application` namespace); error codes `APP_*`. **"Release" is reserved** for the later GitHub/Azure-style concept: a version (project → Docker build → tag) deployed to one or more applications (user's decision) |
+| Naming | The managed install is an **Application** (the usual GitOps term): UI page **Applications** (global menu, filter by cluster; the cluster context links to its applications), API `/applications`, tables `applications`/`application_runs`/`application_run_logs`. C# entities `App`/`AppRun`/`AppRunLog` (an `Application` class would clash with the `TimeOps.Application` namespace); error codes `APP_*`. **"Release" is reserved** for the later CI/CD-style concept: a version (project → Docker build → tag) deployed to one or more applications (user's decision) |
 | Mock cluster pages | Real clusters replace the clusters/kube mocks: a real cluster shows a simple overview (version, nodes, applications); Nodes/Pods/Events/other resource pages show "coming with cluster resources" until that spec; the mock services are removed (user's decision) |
 | UI | Clusters page: real data for clusters (list, "Add from server", test). Applications: list page (standard list), detail (source, version, values in CodeMirror, Plan / Apply / Uninstall, run history), run page reusing the provisioning run components (steps, live log, plan table with create/update/unchanged/conflict/prune) |
 

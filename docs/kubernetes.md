@@ -9,7 +9,7 @@ How TimeOps deploys Helm charts and plain YAML to clusters. Design and decisions
 | Term | Meaning |
 |---|---|
 | **Cluster** | A Kubernetes cluster built from TimeOps servers (`clusters` + `cluster_nodes`). v1: single-node k3s created from one ready server |
-| **Application** (Argo CD's term; C# `App`) | What runs on a cluster: cluster + namespace + chart (or plain YAML) + values |
+| **Application** (the usual GitOps term; C# `App`) | What runs on a cluster: cluster + namespace + chart (or plain YAML) + values |
 | **Application run** | One plan / apply / uninstall of an application, with its log, steps, per-object results and a **snapshot** of what it ran |
 | **Release** | Reserved for later: a version (project → Docker build → tag) deployed to one or more applications |
 
@@ -43,7 +43,7 @@ No DB, no ASP.NET, no other TimeOps project. Used by Infra; a future CLI can use
 
 `Infra/Kubernetes/ClusterConnector` routes by `clusters.source`.
 
-**Imported (`kubeconfig`)**: the user pastes a kubeconfig (Lens-style, e.g. `sudo cat /etc/rancher/k3s/k3s.yaml`).
+**Imported (`kubeconfig`)**: the user pastes a kubeconfig (as in desktop Kubernetes tools, e.g. `sudo cat /etc/rancher/k3s/k3s.yaml`).
 `KubeconfigInspector` checks it before it is stored: the context exists, the user authenticates with embedded data
 (client certificate or token; `exec`/`auth-provider` plugins and file paths are refused), and a loopback server needs
 an API address. Stored through `ISecretProtector` (purpose `kubeconfig`), decrypted per session, never returned or
@@ -203,7 +203,7 @@ API and UI: `docs/api/secrets.md`; design: `docs/superpowers/specs/2026-11-11-wo
 
 ## Cluster resources
 
-The Lens-style cluster pages (API: `docs/api/cluster-resources.md`, spec:
+The cluster pages (API: `docs/api/cluster-resources.md`, spec:
 `docs/superpowers/specs/2026-11-11-cluster-resources-design.md`). Engine part in `TimeOps.Kubernetes/Resources/`:
 
 - `ResourceKinds`: the fixed catalog (page slug → apiVersion, kind, plural, scope, allowed actions). Built-in kinds
@@ -235,6 +235,11 @@ the `HttpClient` handlers. Infra's `TerminalService.OpenPodAsync` keeps the clus
   (`?forget=true`): removed from TimeOps, the cluster is not touched. Run history stays.
 - Cluster: refused while it has applications (`CLUSTER_HAS_APPLICATIONS`). Nothing on the server changes.
 - Server: refused while it is a node of a cluster (`SERVER_IN_CLUSTER`).
+
+## Domains (later)
+
+Applications on clusters get domains through the cluster's ingress controller (Ingress / HTTPRoute, cert-manager), not
+the Docker proxy: plan in `docs/proxy.md` "Kubernetes clusters (later)".
 
 ## Requirements and limits
 

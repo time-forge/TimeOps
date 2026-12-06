@@ -5,7 +5,7 @@ using TimeOps.Contracts.Common;
 
 namespace TimeOps.Api.Endpoints;
 
-/// <summary>Applications (Argo CD's term): a chart or YAML installed into one namespace of one cluster.</summary>
+/// <summary>Applications (the usual GitOps term): a chart or YAML installed into one namespace of one cluster.</summary>
 public sealed class AppEndpoints : IEndpoint
 {
     public const string Group = "/applications";

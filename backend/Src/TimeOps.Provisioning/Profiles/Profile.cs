@@ -41,7 +41,7 @@ public sealed record ProfileSupports(IReadOnlyList<string> Os, IReadOnlyList<str
         && (Arch.Count == 0 || Arch.Contains(arch, StringComparer.OrdinalIgnoreCase));
 }
 
-/// <summary>Idempotent steps for one machine (Ansible: a role). Data, never C# per profile.</summary>
+/// <summary>Idempotent steps for one machine (a role). Data, never C# per profile.</summary>
 public sealed record Profile(
     string Name,
     string Description,

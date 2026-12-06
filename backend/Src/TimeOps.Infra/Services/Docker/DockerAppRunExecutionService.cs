@@ -31,6 +31,8 @@ public sealed class DockerAppRunExecutionService(
     ISecretGroupRepository secretGroups,
     ISecretResolutionService resolution,
     IAppHealthService health,
+    IDockerRouteSync routeSync,
+    IDockerRouteSyncSignal routeSignal,
     IOptions<ProvisioningOptions> options,
     TimeProvider time,
     ILogger<DockerAppRunExecutionService> logger) : IDockerAppRunExecutionService
@@ -107,7 +109,7 @@ public sealed class DockerAppRunExecutionService(
             try
             {
                 app = await apps.FindAsync(run.WorkspaceId, run.AppId, ct);
-                (status, error) = app is null ? (RunStatus.Failed, AppGone) : await RunAsync(run, reporter, outcome, ct);
+                (status, error) = app is null ? (RunStatus.Failed, AppGone) : await RunAsync(run, app, reporter, outcome, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -135,6 +137,7 @@ public sealed class DockerAppRunExecutionService(
             if (status != RunStatus.Succeeded) await reporter.EndStepAsync(StepStatuses.Failed, error, CancellationToken.None);
             else await reporter.EndStepAsync(StepStatuses.Ok, null, CancellationToken.None);
             await reporter.FinishAsync(status, status == RunStatus.Cancelled ? null : error, () => Record(run, app, outcome, status), RecordFailed);
+            await WakeRoutesAsync(run, app, status);
             // The run read the containers at its end: the same health record as a Refresh (the list stays current).
             if (app is not null && outcome.Containers is { } read)
             {
@@ -176,7 +179,30 @@ public sealed class DockerAppRunExecutionService(
         }
     }
 
-    private async Task<(RunStatus, string?)> RunAsync(DockerAppRun run, DockerAppRunReporter reporter, Outcome outcome, CancellationToken ct)
+    /// <summary>
+    /// After a successful apply or uninstall, apart from the run's own record (a domain saved during the run must not fail
+    /// it): an apply puts the application's domains back to pending (an `up` may recreate containers and networks), an
+    /// uninstall makes them inactive, and any proxy change puts every domain of the host back to pending (a new proxy
+    /// container joined no network). Then the route sync is woken. Never fails the run.
+    /// </summary>
+    private async Task WakeRoutesAsync(DockerAppRun run, DockerApp? app, RunStatus status)
+    {
+        if (app is null || status != RunStatus.Succeeded || run.Mode == DockerAppRunMode.Plan) return;
+        try
+        {
+            if (app.Role == DockerAppRole.Proxy) await apps.MarkHostDomainsPendingAsync(app.WorkspaceId, app.DockerHostId, CancellationToken.None);
+            // Uninstall too: the route sync (holding the host's lease) records them inactive and removes a route file an
+            // earlier, still running sync may have written after the run's own cleanup.
+            else await apps.MarkAppDomainsAsync(app.WorkspaceId, app.Id, DomainRouteStatus.Pending, CancellationToken.None);
+        }
+        catch (Exception error)
+        {
+            logger.LogWarning(error, "Marking the domains of Docker host {HostId} pending failed after run {RunId}", app.DockerHostId, run.Id);
+        }
+        routeSignal.Notify();
+    }
+
+    private async Task<(RunStatus, string?)> RunAsync(DockerAppRun run, DockerApp app, DockerAppRunReporter reporter, Outcome outcome, CancellationToken ct)
     {
         await reporter.StepAsync(DockerAppRunSteps.Connect, ct);
         var host = await hosts.FindAsync(run.WorkspaceId, run.DockerHostId, ct);
@@ -248,6 +274,8 @@ public sealed class DockerAppRunExecutionService(
             case DockerAppRunMode.Uninstall:
                 await client.EnsureOwnedAsync(project, ct);
                 await reporter.StepAsync(DockerAppRunSteps.Down, ct);
+                // Best effort, logged: the proxy stops routing here and leaves the networks `down` removes.
+                if (app.Domains.Count > 0) await routeSync.CleanupAppAsync(app, client, reporter.Line, ct);
                 await client.DownAsync(project, longTimeout, Log, ct);
                 reporter.Line(KeptLine);
                 break;

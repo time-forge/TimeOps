@@ -139,7 +139,7 @@ export function Mono({ children, muted = false }: { children: React.ReactNode; m
   )
 }
 
-/** Circle colour of a container (Lens "Containers" column). */
+/** Circle colour of a container ("Containers" column). */
 function containerTone(c: PodContainer): Tone {
   if (c.state === "running") return c.ready ? "success" : "warning"
   if (c.state === "terminated") return c.exitCode === 0 ? "muted" : "danger"
@@ -166,7 +166,7 @@ const circleTone: Record<Tone, string> = {
   muted: "bg-muted-foreground/50",
 }
 
-/** One circle per container (Lens "Containers" column); hover shows its name, state and reason. */
+/** One circle per container ("Containers" column); hover shows its name, state and reason. */
 export function ContainersCell({ containers }: { containers: PodContainer[] }) {
   if (containers.length === 0) return <span className="text-muted-foreground">—</span>
   return (
@@ -202,7 +202,7 @@ const OWNER_PAGES: Record<string, string> = {
   Deployment: "deployments",
 }
 
-/** Lens "Controlled By": the owner's kind, linked to its page when TimeOps has one; hover shows its name. */
+/** "Controlled By": the owner's kind, linked to its page when TimeOps has one; hover shows its name. */
 export function ControlledByCell({
   clusterId,
   kind,

@@ -5,7 +5,7 @@ còn lại ok. làm luôn nhé"). Roadmap 5.9 part B. Part A (modules): `2026-11
 
 ## Intent
 
-Users will write their own profiles, Ansible-style. Today the UI lists built-in profiles (metadata only) and runs them
+Users will write their own profiles. Today the UI lists built-in profiles (metadata only) and runs them
 by name. Now: built-ins become **templates** served by an API (later from a cloud catalog); a user can **Add** a
 template to the workspace (their own copy, edited and managed by them) or **Apply** it directly, after editing its
 YAML in the browser. Every run keeps the exact YAML it ran.
@@ -49,7 +49,7 @@ YAML in the browser. Every run keeps the exact YAML it ran.
 | Start a run | `StartRunRequest { yaml, inputs, checkMode, profileId?, template? }`: the YAML is what runs; `profileId`/`template` only record where it came from (builder's call) |
 | Old runs | `provision_runs.profile_yaml` nullable; a queued run without it is executed from the built-in catalog by name, as today (builder's call) |
 | Validation errors | `ProfileFormatException` → 400 `PROFILE_INVALID` with `details["yaml"]` = message; YAML syntax errors carry `line` (YamlDotNet mark) so the editor can mark it (builder's call) |
-| Secrets | **YAML is code and holds no secrets** (repo security rules; Ansible's practice): secrets travel only as `sensitive: true` inputs, entered at run time and never stored. The parser **rejects a `default` on a sensitive input**, so stored profiles and run snapshots are safe to show verbatim. The editor shows "Do not put secrets in YAML — use a sensitive input." (builder's call after the builder check) |
+| Secrets | **YAML is code and holds no secrets** (repo security rules; common practice): secrets travel only as `sensitive: true` inputs, entered at run time and never stored. The parser **rejects a `default` on a sensitive input**, so stored profiles and run snapshots are safe to show verbatim. The editor shows "Do not put secrets in YAML — use a sensitive input." (builder's call after the builder check) |
 | `copy` vs YAML size | A `copy` content is bounded by the 64000-character YAML; the module's 65536-byte limit stays for content built from inputs (builder's call) |
 | Profile id on start | `profileId` must belong to the workspace (else 404 `PROFILE_NOT_FOUND`); `template` must exist (else 404 `PROFILE_TEMPLATE_NOT_FOUND`) (builder's call) |
 | Snapshot in API | `RunDetailResponse.profileYaml` (null for old runs) (builder's call) |

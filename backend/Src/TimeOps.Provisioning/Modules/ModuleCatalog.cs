@@ -1,6 +1,6 @@
 namespace TimeOps.Provisioning.Modules;
 
-/// <summary>The modules a profile may use, by name (Ansible's names).</summary>
+/// <summary>The modules a profile may use, by name (the common module names).</summary>
 public static class ModuleCatalog
 {
     private static readonly Dictionary<string, IModule> Modules = new IModule[]

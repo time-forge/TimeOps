@@ -18,6 +18,9 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         "The login user cannot reach the Docker daemon: add it to the `docker` group (then log in again), or allow `sudo -n docker`.";
     private const string ComposeMissingMessage = "The Docker Compose plugin is missing on the host (`docker compose version` failed).";
     private const string WriteFailedMessage = "The compose file could not be written to the project directory on the host.";
+    private const string ProxyDirectoryMessage =
+        "The proxy's route directory (~/.timeops/docker/<proxy>/dynamic) is not writable by the SSH login user: Docker created it as root, " +
+        "and sudo -n could not take it back. On the host run: sudo chown -R \"$(id -un)\" ~/.timeops/docker/*/dynamic";
     private const string UnreadableMessage = "The output of `{0}` could not be read (unexpected Docker version?).";
     private const string ForeignMessage =
         "A compose project named '{0}' already runs on the host from another file ({1}). TimeOps does not take over projects it did not start: rename the application or remove that project.";
@@ -296,6 +299,7 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         DockerScripts.ComposeMissingExit => new DockerCommandException(DockerFailure.ComposeMissing, ComposeMissingMessage),
         DockerScripts.WriteFailedExit => new DockerCommandException(DockerFailure.WriteFailed, WriteFailedMessage),
         DockerScripts.ContainerMissingExit => new DockerCommandException(DockerFailure.ContainerMissing, NoSuchContainerMessage),
+        DockerScripts.ProxyDirectoryExit => new DockerCommandException(DockerFailure.ProxyDirectoryUnwritable, ProxyDirectoryMessage),
         _ => new DockerCommandException(DockerFailure.CommandFailed, lastError is null
             ? $"`{operation}` failed (exit {exit})."
             : $"`{operation}` failed (exit {exit}): {Bound(lastError.Trim())}"),

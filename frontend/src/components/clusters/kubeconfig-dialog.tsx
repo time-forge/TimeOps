@@ -54,7 +54,7 @@ type KubeconfigForm = z.infer<typeof schema>
 const FIELDS = ["name", "kubeconfig", "apiServer", "context"] as const
 
 /**
- * Import a cluster from a pasted kubeconfig (Lens-style), or replace the kubeconfig of an imported cluster
+ * Import a cluster from a pasted kubeconfig, or replace the kubeconfig of an imported cluster
  * (`cluster` set). The kubeconfig goes to the Api once and never comes back.
  */
 export function KubeconfigDialog({

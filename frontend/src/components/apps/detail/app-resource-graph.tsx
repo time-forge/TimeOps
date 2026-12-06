@@ -43,7 +43,7 @@ const LAYOUT_OPTIONS = {
   "elk.spacing.nodeNode": "45",
   "elk.layered.spacing.nodeNodeBetweenLayers": "100",
   "elk.padding": "[top=40,left=40,bottom=40,right=40]",
-  // Children keep the order they are given in (workloads first), like Argo CD's tree.
+  // Children keep the order they are given in (workloads first).
   "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
 }
 const FIT = { padding: 0.15, duration: 300 }
@@ -102,7 +102,7 @@ type Props = {
   onAction: (action: NodeAction, node: AppResourceNode) => void
 }
 
-/** The application's objects as a left-to-right graph (reference: FlowCanvas, Argo CD's application view). */
+/** The application's objects as a left-to-right graph. */
 export function AppResourceGraph(props: Props) {
   return (
     <ReactFlowProvider>

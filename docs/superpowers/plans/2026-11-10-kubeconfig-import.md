@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax.
 
-**Goal:** Add a cluster by pasting a kubeconfig (Lens-style), connected directly to the API server.
+**Goal:** Add a cluster by pasting a kubeconfig (as in desktop Kubernetes tools), connected directly to the API server.
 
 **Architecture:** An engine helper inspects kubeconfigs (contexts, auth kind, server). `Cluster` gains a source and
 encrypted kubeconfig; `IClusterConnector` routes imported clusters to a direct session, server clusters to the SSH

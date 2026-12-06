@@ -42,7 +42,7 @@ public sealed class HelmModuleTests
     }
 
     [Fact]
-    public void ParseArgs_AcceptsAnsibleAliases()
+    public void ParseArgs_AcceptsAliases()
     {
         var args = (HelmModule.Args)Args(("release_name", "web"), ("release_namespace", "apps"), ("chart_ref", "bitnami/nginx"),
             ("release_state", "present"), ("release_values", new Dictionary<object, object?>()));

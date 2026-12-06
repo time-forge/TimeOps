@@ -1,4 +1,4 @@
-/** The command that prints a k3s server's kubeconfig (what Lens users paste). */
+/** The command that prints a k3s server's kubeconfig (what users paste into a Kubernetes tool). */
 export const K3S_KUBECONFIG_COMMAND = "sudo cat /etc/rancher/k3s/k3s.yaml"
 export const API_SERVER_PLACEHOLDER = "https://<server-ip>:6443"
 export const KUBECONFIG_MAX = 32000

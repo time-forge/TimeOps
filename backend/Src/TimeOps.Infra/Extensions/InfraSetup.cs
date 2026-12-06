@@ -118,6 +118,17 @@ public static class InfraSetup
         // Built-in Docker templates, parsed here: a broken one stops the start (bad config fails at startup).
         services.AddSingleton(TimeOps.Application.Features.Docker.Templates.DockerTemplateCatalog.BuiltIn);
         services.AddScoped<DockerHostSessions>();
+        // Domains (spec 2026-12-05-docker-domains-design): one seam per responsibility; swapping a provider changes one line.
+        services.AddSingleton<TimeOps.Application.Abstractions.IDnsResolver, TimeOps.Infra.DomainNames.DnsClientResolver>();
+        services.AddScoped<TimeOps.Application.Features.DomainNames.IDomainDnsChecker, TimeOps.Infra.DomainNames.DomainDnsChecker>();
+        services.AddSingleton<TimeOps.Application.Features.DomainNames.IDnsRecordSuggester, TimeOps.Infra.DomainNames.DnsRecordSuggester>();
+        services.AddSingleton<TimeOps.Application.Features.DomainNames.IGeneratedDomainFactory, TimeOps.Infra.DomainNames.SslipDomainFactory>();
+        services.AddSingleton<TimeOps.Application.Features.DomainNames.ICertificateIssuer, TimeOps.Infra.DomainNames.TraefikHttpChallengeIssuer>();
+        services.AddSingleton<TimeOps.Application.Features.DomainNames.ICertificateProbe, TimeOps.Infra.DomainNames.PendingCertificateProbe>();
+        services.AddSingleton<TimeOps.Application.Features.Docker.IProxyRouteRenderer, TimeOps.Infra.DomainNames.TraefikRouteRenderer>();
+        services.AddSingleton<TimeOps.Application.Features.Docker.IDockerRouteSyncSignal, TimeOps.Infra.DomainNames.InMemoryDockerRouteSyncSignal>();
+        services.AddScoped<TimeOps.Application.Features.Docker.IDockerProxyLocator, TimeOps.Infra.Services.Docker.DockerProxyLocator>();
+        services.AddScoped<TimeOps.Application.Features.Docker.IDockerRouteSync, TimeOps.Infra.Services.Docker.DockerRouteSync>();
         // Container shells: Docker API over SSH (dial-stdio); replace this registration to change the transport.
         services.AddScoped<TimeOps.Application.Features.Terminal.IContainerShellOpener, TimeOps.Infra.Docker.DockerApiContainerShellOpener>();
         // Source engine (SourcesOptions bound by the host): one instance for fetching and for cache cleanup.

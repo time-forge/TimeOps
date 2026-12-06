@@ -1,7 +1,8 @@
-# Application delivery plan (gaps compared with Argo CD)
+# Application delivery plan (gaps compared with GitOps tools)
 
-What TimeOps applications still lack compared with Argo CD, in the order we intend to build it. Argo CD is the
-reference because it is what most users know; TimeOps does not copy it (no Git-first model yet, no CRDs of its own).
+What TimeOps applications still lack compared with common GitOps tools, in the order we intend to build it. Those
+tools are the reference because they are what most users know; TimeOps does not copy them (no Git-first model yet, no
+CRDs of its own).
 Engine and run details: `docs/kubernetes.md`. Overall plan: `docs/roadmap.md`.
 
 Scope of this plan: **manual sync first**. Automatic sync (deploy on change, self-heal) comes after, and reuses the
@@ -9,30 +10,30 @@ same building blocks (see "Later: automatic sync").
 
 ## What exists (2026-11-11)
 
-TimeOps already behaves like Argo CD with manual sync and no Git source:
+TimeOps already behaves like a GitOps tool with manual sync and no Git source:
 
-| Capability | TimeOps | Argo CD equivalent |
+| Capability | TimeOps | Usual GitOps equivalent |
 |---|---|---|
 | Sources | Helm repository, OCI registry, plain YAML | Helm repo, OCI, Git (Helm, Kustomize, directory) |
-| Render | `helm template` (no `helm install`, no release Secret) | same (`repo-server` runs `helm template`) |
+| Render | `helm template` (no `helm install`, no release Secret) | same (the repository service runs `helm template`) |
 | Preview | **Plan**: server-side apply dry run per object (`create` / `update` / `unchanged` / `prune` / `conflict`) | Diff, `OutOfSync` |
 | Apply | Server-side apply, field manager `timeops` | `kubectl apply` (client-side by default; SSA optional) |
-| Health | Waits per kind after apply (Deployment, StatefulSet, DaemonSet, CRD Established) | Continuous, per kind, Lua for custom kinds |
+| Health | Waits per kind after apply (Deployment, StatefulSet, DaemonSet, CRD Established) | Continuous, per kind, scripted checks for custom kinds |
 | Prune | After a healthy apply; never Namespaces or CRDs | Prune option |
-| Hooks | Helm `pre-*` / `post-*` hooks; `test*` skipped | Helm hooks mapped to PreSync / PostSync, plus Argo hooks |
+| Hooks | Helm `pre-*` / `post-*` hooks; `test*` skipped | Helm hooks mapped to PreSync / PostSync, plus the tool's own hooks |
 | History | Runs with a snapshot (source, version, values) | Sync history |
 | Adoption | **Adopt existing objects** option | Takes over by label/annotation |
 | Secrets | Workspace secrets `${{ secrets.NAME }}`, values kept unless "Overwrite secrets", checksum rollout | No secret store; SealedSecrets / External Secrets Operator |
 
-Note on secrets: Argo CD does not restart pods when a Secret changes (env values are read only when a container
+Note on secrets: GitOps tools do not restart pods when a Secret changes (env values are read only when a container
 starts). TimeOps writes `timeops.io/secrets-checksum` on the pod template of workloads that read a changed workspace
-secret, so they roll out; Argo CD users need a chart checksum annotation or Reloader for the same effect.
+secret, so they roll out; elsewhere a chart checksum annotation or a reloader controller gives the same effect.
 
 ## Gaps
 
 ### Group 1: needed for daily use
 
-| Gap | Argo CD | TimeOps today |
+| Gap | Usual GitOps tool | TimeOps today |
 |---|---|---|
 | **Live app status** | The app page always shows Sync (`Synced` / `OutOfSync`) and Health, refreshed continuously | Known only after **Plan**; health is checked only during an apply |
 | **Resource tree** | Deployment → ReplicaSet → Pod, health per node, click for details and logs | The run lists objects; the app page has no live tree and no links to the cluster pages |
@@ -44,23 +45,23 @@ secret, so they roll out; Argo CD users need a chart checksum annotation or Relo
 
 | Gap | Notes |
 |---|---|
-| **Git source** | Repository + path + branch/tag: chart in Git, YAML directory, Kustomize. This is what makes Argo CD "GitOps"; webhooks and polling come with it |
-| **Ignore differences** | Argo CD `ignoreDifferences`: skip fields owned by something else, e.g. `spec.replicas` under an HPA. Without it, Plan always reports `update` and Apply overwrites the HPA's replica count |
+| **Git source** | Repository + path + branch/tag: chart in Git, YAML directory, Kustomize. This is what makes a tool "GitOps"; webhooks and polling come with it |
+| **Ignore differences** | Skip fields owned by something else, e.g. `spec.replicas` under an HPA. Without it, Plan always reports `update` and Apply overwrites the HPA's replica count |
 | **Selective sync** | Sync only some objects; disable prune for one sync; Replace / Force for immutable fields |
-| **Sync waves and full hooks** | Ordering by annotation (`argocd.argoproj.io/sync-wave` style); `PreSync` / `PostSync` / `SyncFail` hooks and hook delete policies. TimeOps does not tell install from upgrade, so a `pre-install` hook (e.g. a database init Job) runs again on every apply |
-| **Health for more kinds** | Ingress (address assigned), PVC (`Bound`), Job (complete), custom kinds (Argo CD: Lua checks). The **tree** has a per-kind table since 2026-11-13 (CloudNativePG `Cluster`) and lists what operators create for their custom objects (Pods, Services, PVCs, Secrets, ConfigMaps, Jobs owned by them); what an **apply waits for** still treats other kinds as healthy once applied |
+| **Sync waves and full hooks** | Ordering by a sync-wave annotation; `PreSync` / `PostSync` / `SyncFail` hooks and hook delete policies. TimeOps does not tell install from upgrade, so a `pre-install` hook (e.g. a database init Job) runs again on every apply |
+| **Health for more kinds** | Ingress (address assigned), PVC (`Bound`), Job (complete), custom kinds (scripted checks). The **tree** has a per-kind table since 2026-11-13 (CloudNativePG `Cluster`) and lists what operators create for their custom objects (Pods, Services, PVCs, Secrets, ConfigMaps, Jobs owned by them); what an **apply waits for** still treats other kinds as healthy once applied |
 | **More values sources** | Several values files, values files from a repository, single parameter overrides |
 | **Uninstall that keeps objects** | Cascade vs orphan: remove the application, keep its objects in the cluster |
 
 ### Group 3: later
 
-- **Projects and permissions** (Argo CD AppProject): which application may deploy to which cluster / namespace, who may
+- **Projects and permissions**: which application may deploy to which cluster / namespace, who may
   sync. Comes with permissions per role.
 - **Notifications**: Slack / email when a sync fails or health turns `Degraded`.
-- **ApplicationSet / App of Apps**: one template generating applications for many clusters or environments (see
+- **Application generators / app of apps**: one template generating applications for many clusters or environments (see
   "Environments and promotion": TimeOps links the copies of an application by name instead).
-- **Images per application**: show the images running; an image updater (Argo CD Image Updater watches registries and
-  writes new tags back to Git).
+- **Images per application**: show the images running; an image updater (watches registries and writes new
+  tags back to Git).
 - **Sync retry** with backoff.
 
 ## Order (manual sync)
@@ -74,7 +75,7 @@ secret, so they roll out; Argo CD users need a chart checksum annotation or Relo
    runs.
 3. **Credentials for private Helm repositories and OCI registries**, encrypted with `ISecretProtector` like other
    secrets, passed to `helm` without reaching logs or the command line. Uses the repository + credential model of item
-   5 step 2 (one Repositories page for Git, Helm and OCI; credential templates by URL prefix, like Argo CD).
+   5 step 2 (one Repositories page for Git, Helm and OCI; credential templates by URL prefix).
 4. **Small fixes with real impact**: ignore `spec.replicas` when an HPA targets the workload (then general ignore
    rules), and tell install from upgrade for Helm hooks.
 5. **Git source**, manual sync first (webhooks / polling come with automatic sync):
@@ -93,7 +94,7 @@ secret, so they roll out; Argo CD users need a chart checksum annotation or Relo
       Chart dependencies must be vendored in `charts/` (`helm dependency build` would need `helm repo add`).
    4. Then: SSH deploy keys (pinned host keys), GitHub App (installation tokens), private Helm / OCI credentials.
    5. Then: Kustomize, private Helm dependencies (`helm dependency build` with registered credentials), values from
-      another repository (Argo CD `$ref`); whole-repository extraction if symlinks to sibling folders are needed.
+      another repository (a `$ref`-style reference); whole-repository extraction if symlinks to sibling folders are needed.
 
 ## Later: automatic sync
 
@@ -103,7 +104,7 @@ With item 1 in place, automatic sync is a policy on top of the same status:
 - **Prune**: allow automatic prune or not.
 - **Self-heal**: when the cluster drifts (manual edit), apply again.
 
-Argo CD checks every ~3 minutes plus Git webhooks; TimeOps would use the same worker as item 1, with the run locks it
+GitOps tools usually poll every few minutes plus Git webhooks; TimeOps would use the same worker as item 1, with the run locks it
 already has (one application run per cluster).
 
 ## App as code (CRD), decided 2026-11-12
@@ -174,10 +175,10 @@ Reading `Application` objects from every namespace means: **anyone who can creat
 can deploy to any namespace of that cluster**, with the permissions of the kubeconfig TimeOps uses. Accepted until
 permissions are built. Options to choose from then:
 
-- An allow-list of namespaces per cluster from which `Application` objects are read (Argo CD: "apps in any namespace"
-  plus allowed namespaces).
+- An allow-list of namespaces per cluster from which `Application` objects are read ("apps in any namespace" plus
+  allowed namespaces).
 - Outside `timeops`, an `Application` may deploy only into its own namespace (like a Helm release).
-- Projects (Argo CD AppProject): allowed sources, destination namespaces and kinds per project.
+- Projects: allowed sources, destination namespaces and kinds per project.
 - A least-privilege kubeconfig / ServiceAccount per team namespace instead of one cluster-wide credential.
 
 ### Other points to handle
@@ -195,7 +196,7 @@ Spec: `docs/superpowers/specs/2026-11-12-secret-groups-design.md`; API: `docs/ap
 
 - Secrets belong to groups (`dev`, `production`, `shared`); a name is unique per group. Applications attach groups in
   order and `${{ secrets.NAME }}` resolves from the last group holding it: one chart / manifest for every environment,
-  like Azure DevOps variable groups or Pulumi ESC environments.
+  like variable groups in CI/CD tools.
 - Every workspace has a `default` group (id = workspace id); existing secrets and applications were moved to it.
 - `provider` per group (`timeops` today): an Azure Key Vault group later fetches values from the vault at run time
   (secret names map `DB_PASSWORD` ↔ `DB-PASSWORD`, Key Vault allows no `_`), nothing stored in TimeOps.
@@ -207,8 +208,8 @@ Spec: `docs/superpowers/specs/2026-11-12-secret-groups-design.md`; API: `docs/ap
 ### References inside a chart, built 2026-11-12
 
 `${{ secrets.NAME }}` also works in a chart's own `values.yaml` and templates (and, later, charts from Git). This is
-the "inject at render" model of Argo CD's argocd-vault-plugin, without its weak point: Argo caches rendered manifests
-(Redis) and shows them in diffs, while TimeOps never stores a render and masks values in logs and diffs.
+the "inject at render" model of vault plugins for GitOps tools, without their weak point: those tools cache rendered
+manifests and show them in diffs, while TimeOps never stores a render and masks values in logs and diffs.
 
 - After `helm template`, the rendered manifests are scanned. References in a Secret's `stringData` or base64 `data`
   (`b64enc`) resolve from the application's groups, with the same scope checks. Anywhere else they fail the run: a
@@ -225,15 +226,16 @@ Vault outside TimeOps, two routes (both later):
 
 - **Provider on the group** (`azure-keyvault`, ...): TimeOps reads the vault at run time and substitutes as today. No
   install in the cluster; values pass through TimeOps in memory.
-- **External Secrets Operator in the cluster** (Argo CD's recommended route): the chart holds an `ExternalSecret`, ESO
+- **External Secrets Operator in the cluster** (the route GitOps tools recommend): the chart holds an `ExternalSecret`, ESO
   creates and refreshes the Secret, and TimeOps never sees a value. It works today if ESO is installed; later TimeOps can
   install ESO as a managed application and document the `ExternalSecret` pattern.
 
 ## Environments and promotion (decided 2026-11-13, not built)
 
-How one application runs in several stages (dev, staging, prod), after comparing Argo CD (ApplicationSet + values
-per environment), Octopus (release snapshot promoted across environments, variables scoped by environment), Kargo
-(freight promoted through stages), Coolify and Railway (environments as copies).
+How one application runs in several stages (dev, staging, prod), after comparing GitOps tools (an application
+generator + values per environment), release-management tools (release snapshot promoted across environments,
+variables scoped by environment), promotion controllers (artifacts promoted through stages) and PaaS tools that model
+environments as copies.
 
 **Today, without environments**, one chart already serves several stages: create one application per stage with the
 same source, its own cluster / namespace, its own secret groups (same secret names, other values) and its own values
@@ -278,7 +280,7 @@ applications, runs and audit; the application form picks the environment (pre-fi
   environment: cluster / namespace, secret groups, values.
 - **Promote** (every release): copy the **version** (Git commit, chart version) of the last successful run in the
   previous environment to the next one, then plan / apply there. Secret groups and values of the target stay as they
-  are: promote versions, never configuration (Argo CD, Kargo).
+  are: promote versions, never configuration (as GitOps promotion tools do).
 - The version comes from `application_runs` (they already store the snapshot and commit); a `releases` table only if
   that is not enough.
 - A view comparing the environments of an application (which version runs where). Audit `application.promote`.

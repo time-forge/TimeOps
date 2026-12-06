@@ -9,7 +9,7 @@ paths:
 
 # Provisioning engine rules
 
-Design: `docs/roadmap.md` section 5. Reference (Ansible mapping, profile format, step flow): `docs/provisioning.md`;
+Design: `docs/roadmap.md` section 5. Reference (concept mapping, profile format, step flow): `docs/provisioning.md`;
 update it when the profile format or step semantics change.
 
 ## Boundary
@@ -28,11 +28,11 @@ update it when the profile format or step semantics change.
   across machines in order). "Plan" means dry-run only (`check_mode`).
 - Profiles and playbooks are **YAML data**. Never add a C# class per profile or step.
 - Modules (`Modules/`, roadmap 5.9) are the exception that is engine code: one class per module in
-  `TimeOps.Provisioning`, named and parameterised like the Ansible module it mirrors (`package`, `service`, `file`, …)
-  so Ansible roles port easily. TimeOps never parses Ansible YAML.
+  `TimeOps.Provisioning`, named and parameterised like the common configuration-management module it mirrors (`package`, `service`,
+  `file`, …) so existing roles port easily. TimeOps never parses other tools' YAML.
 - A module follows five phases: read state → compare → plan returns the diff → apply → re-read and verify (never
   `changed` without verifying; plan never runs an apply phase). Exception: `shell` runs the profile's own `cmd` and,
-  like Ansible, does not re-test `creates`/`removes` afterwards. Module scripts are fixed constants (except `shell.cmd`);
+  as usual for `shell`, does not re-test `creates`/`removes` afterwards. Module scripts are fixed constants (except `shell.cmd`);
   the engine prepends `# timeops-module: <module> <phase>`; values travel only as `TIMEOPS_MODULE_*` env vars, after strict validation.
   Diffs never contain file contents or secrets. Args are parsed strictly at load time (`ModuleArgs`); `$TIMEOPS_*`
   references are expanded by `ValueExpander` at run time, never in `shell.cmd`.

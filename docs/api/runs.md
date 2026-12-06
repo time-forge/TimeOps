@@ -17,7 +17,7 @@ Every route needs a session; enums are snake_case strings.
 | POST | `/api/v1/workspaces/{ws}/runs/{runId}/cancel` | `RunResponse` (queued → cancelled at once; running → the **current command is stopped** and the run ends `cancelled`, its step `failed` "Cancelled by a user") | 404 `RUN_NOT_FOUND`, 409 `RUN_NOT_CANCELLABLE` |
 
 - `checkMode: true` = **plan**: only reads run (shell `check`, module read phases); steps that would change are
-  `changed` (as in Ansible check mode; `ok` with `changedWhen: false`) with `would change: <diff>` for modules (e.g. `would change: install: ufw`, `would change: create
+  `changed` (as in a check-mode dry run; `ok` with `changedWhen: false`) with `would change: <diff>` for modules (e.g. `would change: install: ufw`, `would change: create
   /tmp/timeops-hello`) or "would change (plan)" for shell steps; steps that cannot be predicted are `skipped` with "would run (plan)".
   So a plan's `countChanged` is "would change" and `countSkipped` is "would run"; the UI labels them that way.
   On apply, a changed module step's `message` is its diff. A step with `changedWhen: false` reports `ok`.

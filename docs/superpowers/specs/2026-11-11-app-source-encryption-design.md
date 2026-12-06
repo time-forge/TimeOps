@@ -7,8 +7,8 @@ Builds on `2026-11-10-kubernetes-deploy-design.md` (applications, runs).
 
 An application's YAML and Helm values are stored in plaintext (`applications.yaml`, `applications.values_yaml`) and
 copied onto every run (`app_runs.yaml`, `app_runs.values_yaml`). Users may put `kind: Secret` data in the YAML or
-passwords in chart values (`auth.rootPassword`), and TimeOps keeps allowing that (like Argo CD, Flux, Portainer,
-Coolify). The database is TimeOps' "Git": column dumps, logs and partial exports must not expose those values. (A full copy
+passwords in chart values (`auth.rootPassword`), and TimeOps keeps allowing that (as GitOps and
+container-management tools do). The database is TimeOps' "Git": column dumps, logs and partial exports must not expose those values. (A full copy
 still does while the key ring lives in the same database: known limitation in `docs/database.md`.)
 
 ## Decisions

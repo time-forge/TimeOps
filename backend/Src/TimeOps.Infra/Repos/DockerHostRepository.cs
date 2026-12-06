@@ -19,4 +19,16 @@ public sealed class DockerHostRepository(AppDbContext db) : Repository<DockerHos
 
     public Task<bool> IsServerUsedAsync(Guid workspaceId, Guid serverId, CancellationToken ct) =>
         Set.AnyAsync(h => h.WorkspaceId == workspaceId && h.ServerId == serverId, ct);
+
+    public async Task<bool> TryClaimRouteSyncAsync(Guid hostId, string ownerId, DateTime leaseUntil, DateTime now, CancellationToken ct) =>
+        await Set.Where(h => h.Id == hostId && (h.RouteSyncOwner == null || h.RouteSyncLeaseExpiresAt < now))
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(h => h.RouteSyncOwner, ownerId)
+                .SetProperty(h => h.RouteSyncLeaseExpiresAt, leaseUntil), ct) == 1;
+
+    public Task ReleaseRouteSyncAsync(Guid hostId, string ownerId, CancellationToken ct) =>
+        Set.Where(h => h.Id == hostId && h.RouteSyncOwner == ownerId)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(h => h.RouteSyncOwner, (string?)null)
+                .SetProperty(h => h.RouteSyncLeaseExpiresAt, (DateTime?)null), ct);
 }

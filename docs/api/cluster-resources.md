@@ -1,6 +1,6 @@
 # Cluster resources API
 
-Kubernetes objects of a cluster for the Lens-style cluster pages: whole lists of a fixed set of kinds, the YAML of an
+Kubernetes objects of a cluster for the cluster pages: whole lists of a fixed set of kinds, the YAML of an
 object, edit, delete, restart, scale and pod logs. Every request opens a direct API session with the cluster's stored
 kubeconfig (`docs/api/clusters.md` "Connection"); nothing is stored. Design:
 `docs/superpowers/specs/2026-11-11-cluster-resources-design.md`; engine: `docs/kubernetes.md` "Cluster resources".

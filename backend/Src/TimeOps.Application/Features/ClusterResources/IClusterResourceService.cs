@@ -4,7 +4,7 @@ using TimeOps.Contracts.ClusterResources;
 namespace TimeOps.Application.Features.ClusterResources;
 
 /// <summary>
-/// Kubernetes objects of a cluster, Lens-style (fixed kind catalog <c>ResourceKinds</c>). Every call opens a direct API
+/// Kubernetes objects of a cluster (fixed kind catalog <c>ResourceKinds</c>). Every call opens a direct API
 /// session through <c>IClusterConnector</c>; nothing is stored. <c>kind</c> is the catalog slug (<c>pods</c>,
 /// <c>configmaps</c>, ...).
 /// </summary>

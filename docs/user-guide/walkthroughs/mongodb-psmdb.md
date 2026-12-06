@@ -220,7 +220,7 @@ db.items.insertOne({ hello: "world" })
 
 ### From your computer
 
-TimeOps has no port forward yet; use Lens (pod `mongo-rs0-0` → Ports → `27017` → **Forward**) or kubectl:
+TimeOps has no port forward yet; use kubectl:
 
 ```bash
 kubectl -n mongo port-forward pod/mongo-rs0-0 27017:27017

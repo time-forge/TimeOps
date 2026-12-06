@@ -128,7 +128,7 @@ psql -h 127.0.0.1 -U app -d app -c 'select 1' # as the application user, over TC
 
 ### From your computer
 
-TimeOps has no port forward yet; use Lens (pod → Ports → `postgresql: 5432` → **Forward**) or kubectl:
+TimeOps has no port forward yet; use kubectl:
 
 ```bash
 kubectl -n postgres port-forward svc/postgres-rw 5432:5432
@@ -137,7 +137,7 @@ kubectl -n postgres port-forward svc/postgres-rw 5432:5432
 Then connect to `127.0.0.1` on the forwarded port with **user `app`, database `app`**. The superuser `postgres` cannot
 log in from outside (CNPG disables it by default). CNPG always enables TLS; `sslmode=require` works.
 
-Verified with `psql` through a Lens forward:
+Verified with `psql` through a port forward:
 
 ```bash
 psql "host=127.0.0.1 port=<forwarded port> dbname=app user=app sslmode=require" -c 'select version();'
@@ -153,7 +153,7 @@ forward. If it happens to you:
 4. Still failing: the cause is in `~/Library/DBeaverData/workspace6/.metadata/dbeaver-debug.log` (the `Caused by:`
    lines under the error).
 
-A port forward drops after an error: in Lens press **Stop** and **Forward** again before retrying.
+A port forward drops after an error: start the forward again before retrying.
 
 ### Without a port forward (LAN only)
 

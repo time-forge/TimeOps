@@ -75,12 +75,13 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
             await tokens.AddAsync(token, Ct);
             await tokens.SaveChangesAsync(Ct);
 
-            // A Docker host on the server, an application on it, a run with a log chunk (FKs from four tables).
+            // A Docker host on the server, an application with a domain on it, a run with a log chunk (FKs from five tables).
             var dockerHost = new DockerHost(ws.Id, "docker", server.Id, "tester", now);
             var dockerHosts = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IDockerHostRepository>();
             await dockerHosts.AddAsync(dockerHost, Ct);
             await dockerHosts.SaveChangesAsync(Ct);
             var dockerApp = new DockerApp(ws.Id, dockerHost.Id, "shop", "dp1:ciphertext", DockerApp.DefaultTimeoutSeconds, "tester", now);
+            dockerApp.AddDomain(Hostname.Parse("shop.example.com"), DockerAppDomain.RootPath, false, "web", 80, true, null, false, "tester", now);
             var dockerApps = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IDockerAppRepository>();
             await dockerApps.AddAsync(dockerApp, Ct);
             var dockerRun = new DockerAppRun(dockerApp, DockerAppRunMode.Plan, dockerApp.ComposeCiphertext, dockerApp.SecretGroupIdsJson(), null, dockerApp.ConfigVersion, "tester", now);
@@ -106,6 +107,7 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         Assert.False(await db.Set<DockerHost>().AnyAsync(h => h.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<DockerApp>().AnyAsync(a => a.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<DockerAppSecretGroup>().AnyAsync(l => l.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<DockerAppDomain>().AnyAsync(d => d.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<DockerAppRun>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<DockerAppRunLog>().AnyAsync(l => l.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<AppHealthRecord>().AnyAsync(h => h.WorkspaceId == ws.Id, Ct));

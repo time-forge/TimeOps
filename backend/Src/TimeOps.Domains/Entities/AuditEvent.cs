@@ -35,6 +35,10 @@ public static class AuditActions
     public const string WorkloadScale = "workload.scale";
     public const string PodExec = "pod.exec";
     public const string DockerExec = "docker.exec";
+    public const string DockerDomainCreate = "docker.domain.create";
+    public const string DockerDomainUpdate = "docker.domain.update";
+    public const string DockerDomainDelete = "docker.domain.delete";
+    public const string DockerProxyInstall = "docker.proxy.install";
     public const string SecretGroupCreate = "secret_group.create";
     public const string SecretGroupUpdate = "secret_group.update";
     public const string SecretGroupDelete = "secret_group.delete";

@@ -20,7 +20,7 @@ public interface IModuleShell
 }
 
 /// <summary>
-/// An Ansible-style module (same name and parameters as the Ansible module it mirrors). Agentless: it runs fixed shell
+/// A configuration-management module (the common name and parameters of the module it mirrors). Agentless: it runs fixed shell
 /// scripts and follows five phases — read state, compare, plan returns the diff, apply, re-read and verify.
 /// </summary>
 public interface IModule

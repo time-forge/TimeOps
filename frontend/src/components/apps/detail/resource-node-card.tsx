@@ -42,7 +42,7 @@ export type ResourceCardData = {
 
 export type ResourceCardNode = Node<ResourceCardData, "resource">
 
-/** A node of the application graph (port of the reference's ArgoResourceNode, in theme tokens). */
+/** A node of the application graph (in theme tokens). */
 export function ResourceNodeCard({ data, selected }: NodeProps<ResourceCardNode>) {
   const { resource, app } = data
   const name = resource?.name ?? app?.name ?? ""

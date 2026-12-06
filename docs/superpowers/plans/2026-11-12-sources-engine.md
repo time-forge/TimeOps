@@ -160,7 +160,7 @@ Environment (exact, from spec "Running git"): `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONF
   - `internal sealed record CacheEntryInfo(string NormalizedUrl, string Scope, DateTime LastUsedAt, DateTime? LastGcAt)` read/written as JSON in `repos/<key>/.timeops`.
   - `internal sealed class RepositoryCache(SourcesOptions o, GitRunner git, TimeProvider time) { Task<string> EnsureCommitAsync(SourceLocation s, SourceCredentials c, ResolvedRevision r, CancellationToken ct) /* returns repo dir; caller holds the lock */ }`
 
-Fetch order (spec "Fetch and cache", two steps like Argo CD): `git init --bare` if missing → `git cat-file -e <sha>^{commit}` → `git fetch --depth 1 --no-tags <url> <sha>` → on failure: `git fetch --no-tags <url> +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/*` → still missing: `RevisionNotFound`. Auth / unreachable errors propagate immediately (no fallback). A repository-corruption failure (`cat-file` / fetch says `not a git repository`, `bad object`, `corrupt`) → delete dir, retry once.
+Fetch order (spec "Fetch and cache", two steps): `git init --bare` if missing → `git cat-file -e <sha>^{commit}` → `git fetch --depth 1 --no-tags <url> <sha>` → on failure: `git fetch --no-tags <url> +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/*` → still missing: `RevisionNotFound`. Auth / unreachable errors propagate immediately (no fallback). A repository-corruption failure (`cat-file` / fetch says `not a git repository`, `bad object`, `corrupt`) → delete dir, retry once.
 
 - [ ] **Step 1: Write failing tests:**
   - `EnsureCommit_FirstTime_FetchesAndCreatesInfo` (`.timeops` JSON has URL + scope, no token).

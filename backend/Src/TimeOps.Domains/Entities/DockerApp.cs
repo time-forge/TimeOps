@@ -35,9 +35,15 @@ public sealed partial class DockerApp : AggregateRoot
     /// </summary>
     public const int TemplateValuesCiphertextMaxLength = 40000;
 
-    private readonly List<DockerAppSecretGroup> _secretGroups = [];
+    /// <summary>Domains per application (each one a router of the host's proxy).</summary>
+    public const int MaxDomains = 20;
+    public const int RoleMaxLength = 20;
 
-    public DockerApp(Guid workspaceId, Guid dockerHostId, string name, string composeCiphertext, int timeoutSeconds, string createdBy, DateTime now)
+    private readonly List<DockerAppSecretGroup> _secretGroups = [];
+    private readonly List<DockerAppDomain> _domains = [];
+
+    public DockerApp(Guid workspaceId, Guid dockerHostId, string name, string composeCiphertext, int timeoutSeconds, string createdBy, DateTime now,
+        DockerAppRole role = DockerAppRole.App)
         : base(createdBy, now)
     {
         if (workspaceId == Guid.Empty) throw new ArgumentException("Workspace id is required.", nameof(workspaceId));
@@ -46,6 +52,7 @@ public sealed partial class DockerApp : AggregateRoot
         WorkspaceId = workspaceId;
         DockerHostId = dockerHostId;
         Name = name;
+        Role = role;
         ContainersJson = EmptyList;
         SecretRefsJson = EmptyList;
         Apply(composeCiphertext, timeoutSeconds);
@@ -61,6 +68,12 @@ public sealed partial class DockerApp : AggregateRoot
     public Guid DockerHostId { get; private set; }
 
     public string Name { get; private set; } = null!;
+
+    /// <summary><see cref="DockerAppRole.Proxy"/>: the host's proxy (system app, at most one per host, no domains of its own).</summary>
+    public DockerAppRole Role { get; private set; }
+
+    /// <summary>The hostnames the host's proxy routes to this application (always loaded with it).</summary>
+    public IReadOnlyList<DockerAppDomain> Domains => _domains;
 
     public string ComposeCiphertext { get; private set; } = null!;
 
@@ -181,6 +194,49 @@ public sealed partial class DockerApp : AggregateRoot
 
     public void RecordUninstall() => Deployed = false;
 
+    /// <summary>Adds a domain: <see cref="DomainRouteStatus.Pending"/> when deployed (the route sync routes it), else inactive.</summary>
+    public DockerAppDomain AddDomain(Hostname hostname, string path, bool stripPath, string service, int port, bool https, Guid? redirectToId,
+        bool generated, string actor, DateTime now)
+    {
+        if (Role == DockerAppRole.Proxy) throw new InvalidOperationException("The proxy application has no domains.");
+        if (_domains.Count >= MaxDomains) throw new InvalidOperationException($"At most {MaxDomains} domains per application.");
+        if (redirectToId is { } target && _domains.All(d => d.Id != target)) throw new ArgumentException("Unknown redirect target.", nameof(redirectToId));
+        var domain = new DockerAppDomain(WorkspaceId, Id, DockerHostId, hostname, path, stripPath, service, port, https, redirectToId, generated,
+            RouteFor(), actor, now);
+        _domains.Add(domain);
+        return domain;
+    }
+
+    /// <summary>Changes a domain; every domain of the application goes back to pending (its route file is rebuilt).</summary>
+    public void UpdateDomain(Guid domainId, Hostname hostname, string path, bool stripPath, string service, int port, bool https, Guid? redirectToId,
+        string actor, DateTime now)
+    {
+        var domain = _domains.First(d => d.Id == domainId);
+        if (redirectToId is { } target && _domains.All(d => d.Id != target)) throw new ArgumentException("Unknown redirect target.", nameof(redirectToId));
+        domain.Update(hostname, path, stripPath, service, port, https, redirectToId, actor, now);
+        MarkDomainsPending();
+    }
+
+    public void RemoveDomain(Guid domainId)
+    {
+        _domains.RemoveAll(d => d.Id == domainId);
+        MarkDomainsPending();
+    }
+
+    /// <summary>Every domain to <see cref="DomainRouteStatus.Pending"/> when deployed (else inactive): the route sync rewrites the routes.</summary>
+    public void MarkDomainsPending()
+    {
+        foreach (var domain in _domains) domain.MarkRoute(RouteFor());
+    }
+
+    /// <summary>After an uninstall: nothing to route.</summary>
+    public void MarkDomainsInactive()
+    {
+        foreach (var domain in _domains) domain.MarkRoute(DomainRouteStatus.Inactive);
+    }
+
+    private DomainRouteStatus RouteFor() => Deployed ? DomainRouteStatus.Pending : DomainRouteStatus.Inactive;
+
     public void RecordContainers(string containersJson, DateTime now)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan(containersJson.Length, ContainersJsonMaxLength, nameof(containersJson));
@@ -200,6 +256,15 @@ public sealed partial class DockerApp : AggregateRoot
 
     [GeneratedRegex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?$")]
     private static partial Regex NameRegex();
+}
+
+public enum DockerAppRole
+{
+    /// <summary>A user's application.</summary>
+    App,
+
+    /// <summary>The Docker host's proxy (Traefik), created from the <c>timeops-proxy</c> system template.</summary>
+    Proxy,
 }
 
 /// <summary>A secret group attached to a Docker application, at a position (resolution order).</summary>

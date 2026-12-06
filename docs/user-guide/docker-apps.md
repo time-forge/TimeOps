@@ -86,7 +86,7 @@ server from another file, the run fails. Rename the app, or stop that project fi
 The header shows the app's state: **Error** when its last run failed, else from its containers **Running** (all up),
 **Degraded** (some up), **Stopped** (none up) or **Not deployed**; **changes not applied** when the configuration was
 saved after the last apply (apply to put it on the server). Then **Apply**, **Plan**, **Uninstall** and **Delete**. When
-the Docker host is busy with another run, **Inspect active run** shows that run (and lets you cancel it). Below it, three tabs:
+the Docker host is busy with another run, **Inspect active run** shows that run (and lets you cancel it). Below it, the tabs:
 
 - **Containers**: the containers seen after the last run, with their image, state, ports (`5433→5432` = published on
   the server's port 5433; `5432` alone = only reachable from containers of the same app) and status. TimeOps reads them again
@@ -94,6 +94,7 @@ the Docker host is busy with another run, **Inspect active run** shows that run 
   the last read is, and **unknown** when the server could not be reached. **Logs** on a container row opens the Logs tab on it. Template apps also show a **Connection** card: the address inside the app (`db:5432`), the address from
   outside when the port is published (the server's address and the host port), the user and database, the password
   (eye / copy, recorded in the audit log; a workspace secret is only named) and a ready-made URL.
+- **Domains**: the web addresses of the app (see "Domains" below).
 - **Logs**: pick a container (service) in the list to read its last lines: stdout and stderr together, refreshed every 10
   seconds while Live (a stopped container's log can still be read). Filter, timestamps, wrap and download are in the
   toolbar. Nothing is stored.
@@ -104,6 +105,34 @@ the Docker host is busy with another run, **Inspect active run** shows that run 
   configuration** stores them; apply to change the server.
 - **Runs**: the run history; select a run to see its steps, changes and live log next to it (**Open** shows the full run
   page). Starting a plan or an apply opens this tab on the new run.
+
+## Domains
+
+A Docker host serves web apps on its own domains through one **proxy** (Traefik) on ports 80 and 443. How it works
+behind the scenes: `docs/proxy.md`.
+
+1. **Install the proxy once per host**: on **Docker hosts**, press **Install** in the Proxy column. Check the public
+   IPv4 (press **Detect from the host**, or type it) and optionally an email for Let's Encrypt; tick **Staging
+   certificates** while testing. TimeOps checks that ports 80 / 443 are free, then creates the app `timeops-proxy` and
+   applies it (you land on its run). It appears in the Docker apps list; uninstall it there to stop it.
+2. **Add a domain** in the app's **Domains** tab: the hostname (`shop.example.com`), the compose service and its
+   container port (empty = the template's port or the first port seen), an optional path (`/api`, with **Strip the
+   path**), HTTPS (on by default: a Let's Encrypt certificate and HTTP → HTTPS), or **redirect** to another domain of
+   the app (`www.shop.example.com` → `shop.example.com`).
+3. **Create the DNS record**: **DNS records** lists the A / AAAA records still missing, with a zone snippet to copy.
+   The DNS column says whether public DNS already points to the host (`DNS ok`), elsewhere, nowhere, or is behind a
+   CDN proxy (cannot be checked). It is only a warning: the domain is saved anyway. **Check DNS** looks again.
+   Let's Encrypt can issue the certificate only once DNS points to the host.
+
+A domain takes effect within seconds, without a run and without restarting the app: the Route column goes from
+**syncing** to **active**. It shows **waiting for proxy** when the host has no running proxy, **inactive** while the app
+is not deployed (apply it), and **failed** with the reason (for example, the service has no running container).
+**Sync routes** writes them again. Uninstalling the app removes its routes; they come back on the next apply.
+
+**Generate test domain** makes `shop-abc123.203-0-113-10.sslip.io` from the host's public IPv4: it works without any
+DNS setup, over HTTP only. A hostname + path can be used once per Docker host; the same hostname on another host is
+allowed with a warning (DNS can point to one place only). An app has at most 20 domains. The certificate status is not
+read from the host yet: the TLS column shows HTTPS or HTTP only.
 
 ## Delete
 
@@ -137,4 +166,6 @@ services:
 ## Not yet
 
 Secret groups with scopes for Docker hosts, "save and apply" from the Secrets page, more templates (MySQL, Redis,
-MongoDB…), environments, compose files from a Git repository, Docker Swarm and image builds come later.
+MongoDB…), environments, compose files from a Git repository, Docker Swarm and image builds come later. For domains: a shared app domain per host
+(`*.apps.example.com`), DNS records created through a DNS provider, wildcard certificates and the certificate status
+come later.

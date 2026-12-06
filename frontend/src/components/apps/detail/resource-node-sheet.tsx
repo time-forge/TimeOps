@@ -18,7 +18,7 @@ import { catalogKind } from "@/lib/app-tree"
 import { formatAge } from "@/lib/cluster-resource"
 
 /**
- * A node's detail (Argo CD's resource panel): health, the tree's fields, labels, annotations and events, with the
+ * A node's detail: health, the tree's fields, labels, annotations and events, with the
  * cluster pages' actions (YAML, logs, shell, restart, scale, delete).
  */
 export function ResourceNodeSheet({

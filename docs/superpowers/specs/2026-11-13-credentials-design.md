@@ -1,15 +1,15 @@
 # Credentials (design, 2026-11-13)
 
-One workspace library of credentials, Jenkins-style: each credential has a **kind**; every place that logs in somewhere
+One workspace library of credentials: each credential has a **kind**; every place that logs in somewhere
 (servers, Git repositories, later registries, webhooks, cloud stores) **picks** one instead of storing its own secret.
 Today two stores exist: `credentials` (servers: password / SSH key, the generated "TimeOps key") and the token columns
 of `source_repositories`. This step extends `credentials` into the shared library and moves repositories onto it.
 
-Prior art: Jenkins Credentials (kinds: username with password, secret text, SSH username with private key,
-certificate), n8n Credentials (typed, generic Basic / Bearer / Header / OAuth2, picked by nodes), Azure DevOps service
-connections (target + authentication scheme), Octopus Deploy accounts, Argo CD repo-creds. Workspace secrets
-(`${{ secrets.X }}`) stay separate: they are values injected into deployments, not logins TimeOps uses (n8n
-variables vs credentials, Azure DevOps variable groups vs service connections).
+Prior art: CI servers' credential stores (kinds: username with password, secret text, SSH username with private
+key, certificate), workflow tools' typed credentials (generic Basic / Bearer / Header / OAuth2), CI/CD service
+connections (target + authentication scheme), deploy-tool accounts, GitOps repository credential templates. Workspace secrets
+(`${{ secrets.X }}`) stay separate: they are values injected into deployments, not logins TimeOps uses (variables
+vs credentials, variable groups vs service connections).
 
 ## Scope (step 1)
 
@@ -19,7 +19,7 @@ variables vs credentials, Azure DevOps variable groups vs service connections).
 | Credentials page: list (kind, description, used by, last used), create / edit / delete, filter by kind | Permissions per role, sharing across workspaces |
 | Servers: pick a saved credential, besides today's inline password / key / TimeOps key | |
 | Source repositories: pick a credential (`token` or `username_password`) or none; "+ New credential" in the dialog | SSH (`ssh_key`) and GitHub App for Git (engine support needed) |
-| Existing repository tokens moved into credentials once at startup | URL-prefix templates (Argo CD repo-creds) |
+| Existing repository tokens moved into credentials once at startup | URL-prefix templates |
 
 ## Model
 

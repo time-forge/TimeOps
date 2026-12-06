@@ -1391,6 +1391,14 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("revision");
 
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("app")
+                        .HasColumnName("role");
+
                     b.Property<string>("SecretRefsJson")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1444,6 +1452,11 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                     b.HasAlternateKey("WorkspaceId", "Id")
                         .HasName("ak_docker_applications_workspace_id_id");
 
+                    b.HasIndex("DockerHostId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_docker_applications_proxy_host")
+                        .HasFilter("role = 'proxy'");
+
                     b.HasIndex("WorkspaceId", "Name")
                         .HasDatabaseName("ix_docker_applications_workspace_id_name");
 
@@ -1452,6 +1465,149 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasDatabaseName("ix_docker_applications_workspace_id_docker_host_id_name");
 
                     b.ToTable("docker_applications", (string)null);
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.DockerAppDomain", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("CertCheckedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cert_checked_at");
+
+                    b.Property<DateTime?>("CertNotAfter")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cert_not_after");
+
+                    b.Property<string>("CertStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cert_status");
+
+                    b.Property<Guid>("ChangeToken")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("change_token");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DnsAddressesJson")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("dns_addresses");
+
+                    b.Property<DateTime?>("DnsCheckedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("dns_checked_at");
+
+                    b.Property<string>("DnsStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("dns_status");
+
+                    b.Property<Guid>("DockerAppId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("docker_app_id");
+
+                    b.Property<Guid>("DockerHostId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("docker_host_id");
+
+                    b.Property<bool>("Generated")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("generated");
+
+                    b.Property<string>("Hostname")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("hostname");
+
+                    b.Property<bool>("Https")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("https");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("path");
+
+                    b.Property<int>("Port")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("port");
+
+                    b.Property<Guid?>("RedirectToId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("redirect_to_id");
+
+                    b.Property<string>("RouteError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("route_error");
+
+                    b.Property<string>("RouteStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("route_status");
+
+                    b.Property<DateTime?>("RouteSyncedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("route_synced_at");
+
+                    b.Property<string>("Service")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("service");
+
+                    b.Property<bool>("StripPath")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("strip_path");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_docker_application_domains");
+
+                    b.HasIndex("RouteStatus")
+                        .HasDatabaseName("ix_docker_application_domains_route_status");
+
+                    b.HasIndex("WorkspaceId", "DockerAppId")
+                        .HasDatabaseName("ix_docker_application_domains_workspace_id_docker_app_id");
+
+                    b.HasIndex("WorkspaceId", "Hostname")
+                        .HasDatabaseName("ix_docker_application_domains_workspace_id_hostname");
+
+                    b.HasIndex("DockerHostId", "Hostname", "Path")
+                        .IsUnique()
+                        .HasDatabaseName("ix_docker_application_domains_docker_host_id_hostname_path");
+
+                    b.ToTable("docker_application_domains", (string)null);
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.DockerAppRun", b =>
@@ -1757,6 +1913,25 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT")
                         .HasColumnName("name");
+
+                    b.Property<string>("PublicIpv4")
+                        .HasMaxLength(15)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("public_ipv4");
+
+                    b.Property<string>("PublicIpv6")
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("public_ipv6");
+
+                    b.Property<DateTime?>("RouteSyncLeaseExpiresAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("route_sync_lease_expires_at");
+
+                    b.Property<string>("RouteSyncOwner")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("route_sync_owner");
 
                     b.Property<Guid>("ServerId")
                         .HasColumnType("TEXT")
@@ -3142,6 +3317,17 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasConstraintName("fk_docker_applications_docker_host_workspace_id_docker_host_id");
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.DockerAppDomain", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.DockerApp", null)
+                        .WithMany("Domains")
+                        .HasForeignKey("WorkspaceId", "DockerAppId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_docker_application_domains_docker_applications_workspace_id_docker_app_id");
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.DockerAppRun", b =>
                 {
                     b.HasOne("TimeOps.Domains.Entities.Workspace", null)
@@ -3392,6 +3578,8 @@ namespace TimeOps.Migrations.Sqlite.Migrations
 
             modelBuilder.Entity("TimeOps.Domains.Entities.DockerApp", b =>
                 {
+                    b.Navigation("Domains");
+
                     b.Navigation("SecretGroups");
                 });
 

@@ -15,6 +15,7 @@ import { dockerAppState, formatPorts } from "@/lib/docker-app"
 import { DockerRunModeBadge } from "@/components/docker/docker-badges"
 import { DockerConnectionCard } from "@/components/docker/docker-connection-card"
 import { DockerContainerLogs } from "@/components/docker/docker-container-logs"
+import { DockerDomainsTab } from "@/components/docker/docker-domains"
 import { DockerContainerShell } from "@/components/docker/docker-container-shell"
 import { DockerRunInspector } from "@/components/docker/docker-run-inspector"
 import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
@@ -67,7 +68,7 @@ import { formatAgo, formatDuration } from "@/lib/format"
 import { resolvedSecrets } from "@/lib/secret-group"
 import { secretReference } from "@/lib/secret-name"
 
-const TABS = ["containers", "logs", "exec", "configuration", "runs"] as const
+const TABS = ["containers", "domains", "logs", "exec", "configuration", "runs"] as const
 type Tab = (typeof TABS)[number]
 
 const searchSchema = z.object({
@@ -101,7 +102,7 @@ function DockerAppPage() {
   const navigate = useNavigate()
   const { data: app, isLoading, error, refetch } = useGetDockerAppById(workspaceId, appId)
   const { data: runs } = useGetDockerAppRunList(workspaceId, { appId, pageSize: RUN_PAGE })
-  const { data: templates } = useGetDockerTemplateList(workspaceId)
+  const { data: templates } = useGetDockerTemplateList(workspaceId, true)
   const start = useStartDockerAppRun(workspaceId, { meta: { skipErrorToast: true } })
   const refresh = useRefreshDockerApp(workspaceId, { meta: { skipErrorToast: true } })
   const remove = useDeleteDockerApp(workspaceId)
@@ -308,6 +309,9 @@ function DockerAppPage() {
           <TabsTrigger value="containers" className="flex-none">
             Containers ({app.containers.length})
           </TabsTrigger>
+          <TabsTrigger value="domains" className="flex-none">
+            Domains
+          </TabsTrigger>
           <TabsTrigger value="logs" className="flex-none">
             Logs
           </TabsTrigger>
@@ -322,6 +326,10 @@ function DockerAppPage() {
           </TabsTrigger>
         </TabsList>
       </Tabs>
+
+      {tab === "domains" && (
+        <DockerDomainsTab workspaceId={workspaceId} appId={appId} appName={app.name} />
+      )}
 
       {tab === "containers" && (
         <div className="space-y-4">

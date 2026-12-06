@@ -9,7 +9,7 @@ export const APP_NODE_ID = "app-root"
 export const nodeId = (node: AppResourceNode) =>
   node.uid ?? `missing:${node.apiVersion}/${node.kind}/${node.namespace ?? ""}/${node.name}`
 
-/** Short kind label under a node's icon, like Argo CD (`deploy`, `svc`, `rs`). */
+/** Short kind label under a node's icon (`deploy`, `svc`, `rs`). */
 const KIND_LABELS: Record<string, string> = {
   Deployment: "deploy",
   StatefulSet: "sts",
@@ -88,7 +88,7 @@ export function hiddenByCollapse(
   return hidden
 }
 
-/** Kind order inside one level (workloads first, like Argo CD's tree). */
+/** Kind order inside one level (workloads first). */
 const KIND_ORDER = [
   "Deployment",
   "StatefulSet",

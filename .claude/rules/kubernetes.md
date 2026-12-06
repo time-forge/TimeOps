@@ -83,7 +83,7 @@ Design: `docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`; referen
   `BuildConfigFromConfigObject`), never from the raw file: KubernetesClient matches names case-insensitively and would
   otherwise pick an unchecked entry (e.g. an `exec` user). TLS with a kubeconfig CA checks the chain only, not the host name.
 
-## Cluster resources (Lens-style pages)
+## Cluster resources (Kubernetes IDE style pages)
 
 Spec: `docs/superpowers/specs/2026-11-11-cluster-resources-design.md`; API: `docs/api/cluster-resources.md`.
 

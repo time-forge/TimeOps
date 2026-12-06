@@ -88,6 +88,30 @@ Spec: `docs/superpowers/specs/2026-12-04-docker-secrets-design.md`.
   scoped) and masks every value (`ValueMask`). Docker applications attach only groups without scopes until Docker host
   scopes exist (phase 2b).
 
+## Proxy and domains
+
+How it works (diagrams): `docs/proxy.md`. Spec: `docs/superpowers/specs/2026-12-05-docker-domains-design.md`; API:
+`docs/api/docker.md` "Proxy", "Domains". Update `docs/proxy.md` when the flow changes.
+
+- One proxy per host: the system Docker app `timeops-proxy` (`DockerAppRole.Proxy`, template category `system`, hidden
+  from the template list and refused on create). Traefik **file provider only**: never mount `docker.sock`, never use
+  labels, never rewrite the user's compose file. Anything that needs the proxy asks `IDockerProxyLocator` (the one
+  function); constants in `DockerProxy`.
+- Domains are not app runs: a save stores the domain and calls `IDockerRouteSyncSignal.Notify()`. Only
+  `IDockerRouteSync` (driven by `DockerRouteSyncWorker` under the per-host `route_sync_*` lease) touches the host:
+  network connect / disconnect through the Docker API (`DockerApiSession`), route files through the fixed proxy
+  scripts (file names validated by `DockerClient.IsValidProxyFile`, content as a base64 variable). Routes are
+  rendered by `IProxyRouteRenderer` (YamlDotNet objects, never string concatenation of user values).
+- Runs only mark domains pending (`MarkAppDomainsAsync`, `MarkHostDomainsPendingAsync`, after `FinishAsync`; uninstall
+  too, so the sync records them inactive and removes the file under its lease) and wake the sync; uninstall removes
+  the app's routes first as well (best effort). The sync saves through `TrySaveDomainsAsync`
+  (`change_token`), so it never overwrites a newer user change.
+- `dynamic/` must belong to the login user: install writes `timeops.yaml` before the proxy's first `compose up` (a
+  missing bind mount source is created by Docker as root). The file scripts take a root-owned directory back with
+  `sudo -n chown`, else fail with exit 95 (`DockerFailure.ProxyDirectoryUnwritable`, message with the manual fix).
+- DNS checks go through `IDnsResolver` (DnsClient, resolvers from `ISettingsService.GetDomains()`); never block a save.
+- The certificate probe is a TODO (`PendingCertificateProbe`).
+
 ## Templates
 
 Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`.

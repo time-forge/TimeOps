@@ -1,7 +1,7 @@
 namespace TimeOps.Provisioning.Modules;
 
 /// <summary>
-/// <c>shell</c> (Ansible <c>ansible.builtin.shell</c>): runs <c>cmd</c> through <c>sh</c>. <c>creates</c> /
+/// <c>shell</c>: runs <c>cmd</c> through <c>sh</c>. <c>creates</c> /
 /// <c>removes</c> skip it when the path already exists / no longer exists. <c>cmd</c> is never expanded by the engine:
 /// the remote shell reads <c>$TIMEOPS_*</c> from the environment, as in shell steps.
 /// </summary>

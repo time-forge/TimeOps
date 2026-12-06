@@ -1,7 +1,7 @@
 # Clusters API
 
 Kubernetes clusters of a workspace: a **single-node k3s cluster created from a server**, or a cluster **imported from a
-kubeconfig** (Lens-style). Both are reached directly with a stored, encrypted kubeconfig. Their objects (pods,
+kubeconfig** (as in desktop Kubernetes tools). Both are reached directly with a stored, encrypted kubeconfig. Their objects (pods,
 deployments, …): `docs/api/cluster-resources.md`. All routes are
 workspace-scoped and need a session (`docs/api/auth.md`). Design: `docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`,
 engine and connection: `docs/kubernetes.md`. Types: `pnpm gen:api` (`ClusterResponse`, …). Enums are snake_case strings.

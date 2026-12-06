@@ -114,6 +114,82 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
                 .SetProperty(r => r.Status, RunStatus.Cancelled)
                 .SetProperty(r => r.FinishedAt, now), ct) == 1;
 
+    private DbSet<DockerAppDomain> Domains => DbContext.Set<DockerAppDomain>();
+
+    public Task<DockerApp?> FindProxyAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct) =>
+        Set.AsNoTracking().FirstOrDefaultAsync(a => a.WorkspaceId == workspaceId && a.DockerHostId == dockerHostId && a.Role == DockerAppRole.Proxy, ct);
+
+    public async Task<IReadOnlyList<DockerApp>> ListWithDomainsOnHostAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct) =>
+        await Set.Where(a => a.WorkspaceId == workspaceId && a.DockerHostId == dockerHostId && a.Domains.Any())
+            .OrderBy(a => a.Name).ToListAsync(ct);
+
+    public Task<bool> HostHasDomainsAsync(Guid workspaceId, Guid dockerHostId, Guid? exceptAppId, CancellationToken ct) =>
+        Domains.AnyAsync(d => d.WorkspaceId == workspaceId && d.DockerHostId == dockerHostId && d.DockerAppId != exceptAppId, ct);
+
+    public Task<int> CountDomainsOnHostAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct) =>
+        Domains.CountAsync(d => d.WorkspaceId == workspaceId && d.DockerHostId == dockerHostId, ct);
+
+    public Task<string?> FindDomainOwnerAsync(Guid workspaceId, Guid dockerHostId, string hostname, string path, Guid? exceptDomainId,
+        CancellationToken ct) =>
+        Domains.AsNoTracking()
+            .Where(d => d.WorkspaceId == workspaceId && d.DockerHostId == dockerHostId && d.Hostname == hostname && d.Path == path && d.Id != exceptDomainId)
+            .Join(Set, d => d.DockerAppId, a => a.Id, (d, a) => a.Name)
+            .FirstOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<string>> ListHostnameUsersElsewhereAsync(Guid workspaceId, Guid dockerHostId, string hostname, CancellationToken ct) =>
+        await Domains.AsNoTracking()
+            .Where(d => d.WorkspaceId == workspaceId && d.Hostname == hostname && d.DockerHostId != dockerHostId)
+            .Join(Set, d => d.DockerAppId, a => a.Id, (d, a) => a.Name)
+            .Distinct().OrderBy(n => n).ToListAsync(ct);
+
+    public Task<int> MarkHostDomainsPendingAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct) =>
+        Domains.Where(d => d.WorkspaceId == workspaceId && d.DockerHostId == dockerHostId
+                           && Set.Any(a => a.WorkspaceId == workspaceId && a.Id == d.DockerAppId && a.Deployed))
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(d => d.RouteStatus, DomainRouteStatus.Pending)
+                .SetProperty(d => d.RouteError, (string?)null)
+                .SetProperty(d => d.ChangeToken, Guid.NewGuid()), ct);
+
+    public Task<int> MarkAppDomainsAsync(Guid workspaceId, Guid appId, DomainRouteStatus status, CancellationToken ct) =>
+        Domains.Where(d => d.WorkspaceId == workspaceId && d.DockerAppId == appId)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(d => d.RouteStatus, status)
+                .SetProperty(d => d.RouteError, (string?)null)
+                .SetProperty(d => d.ChangeToken, Guid.NewGuid()), ct);
+
+    public async Task<bool> TrySaveDomainsAsync(CancellationToken ct)
+    {
+        try
+        {
+            await DbContext.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (DbUpdateException error) when (error is not DbUpdateConcurrencyException && !ct.IsCancellationRequested) // unique (docker_host_id, hostname, path)
+        {
+            DbContext.ChangeTracker.Clear();
+            return false;
+        }
+    }
+
+    public async Task<bool> TrySaveRouteResultsAsync(CancellationToken ct)
+    {
+        try
+        {
+            await DbContext.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException) when (!ct.IsCancellationRequested) // change_token: a user changed a domain
+        {
+            DbContext.ChangeTracker.Clear();
+            return false;
+        }
+    }
+
+    public async Task<IReadOnlyList<(Guid WorkspaceId, Guid HostId)>> ListHostsWithPendingRoutesAsync(CancellationToken ct) =>
+        (await Domains.AsNoTracking().Where(d => d.RouteStatus == DomainRouteStatus.Pending)
+            .Select(d => new { d.WorkspaceId, d.DockerHostId }).Distinct().ToListAsync(ct))
+        .Select(d => (d.WorkspaceId, d.DockerHostId)).ToList();
+
     public async Task<IReadOnlyList<Guid>> ListQueuedRunIdsAsync(CancellationToken ct) =>
         await Runs.AsNoTracking().Where(r => r.Status == RunStatus.Queued).OrderBy(r => r.QueuedAt).Select(r => r.Id).ToListAsync(ct);
 

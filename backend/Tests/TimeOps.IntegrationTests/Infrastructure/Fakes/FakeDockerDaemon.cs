@@ -19,6 +19,12 @@ public sealed partial class FakeDockerDaemon
     /// <summary>A compose file containing it makes <c>compose up</c> fail.</summary>
     public const string FailUpMarker = "x-fail-up";
 
+    /// <summary>Hosts with this prefix have ports 80 / 443 taken by a process (proxy install refuses).</summary>
+    public const string BusyPortsPrefix = "busyports";
+    /// <summary>The public IPv4 every host reports (TEST-NET-3).</summary>
+    public const string PublicIpv4 = "203.0.113.10";
+    public const string ProxyProject = "timeops-proxy";
+
     private const int DockerMissingExit = 91;
     private const int ContainerMissingExit = 93;
     private const string Home = "/home/deploy";
@@ -31,6 +37,9 @@ public sealed partial class FakeDockerDaemon
 
     /// <summary>host → projects with running containers.</summary>
     public ConcurrentDictionary<string, ConcurrentDictionary<string, bool>> Running { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>host → file → content of the proxy's <c>dynamic/</c> directory.</summary>
+    public ConcurrentDictionary<string, ConcurrentDictionary<string, string>> ProxyFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Every script the daemon saw (host, operation).</summary>
     public ConcurrentQueue<(string Host, string Operation, string Script)> Calls { get; } = new();
@@ -46,6 +55,12 @@ public sealed partial class FakeDockerDaemon
 
     [GeneratedRegex("^TIMEOPS_DOCKER_COMPOSE_B64='([A-Za-z0-9+/=]*)'$", RegexOptions.Multiline)]
     private static partial Regex ComposeLine();
+
+    [GeneratedRegex("^TIMEOPS_DOCKER_FILE=\"\\$\\(printf '%s' '([A-Za-z0-9+/=]*)' \\| base64 -d\\)\"$", RegexOptions.Multiline)]
+    private static partial Regex FileLine();
+
+    [GeneratedRegex("^TIMEOPS_DOCKER_CONTENT_B64='([A-Za-z0-9+/=]*)'$", RegexOptions.Multiline)]
+    private static partial Regex ContentLine();
 
     [GeneratedRegex("^TIMEOPS_DOCKER_ENV_B64='([A-Za-z0-9+/=]*)'$", RegexOptions.Multiline)]
     private static partial Regex EnvLine();
@@ -69,8 +84,21 @@ public sealed partial class FakeDockerDaemon
         var running = Running.GetOrAdd(host, _ => new ConcurrentDictionary<string, bool>());
         var ours = $"{Home}/.timeops/docker/{project}/compose.yaml";
 
+        var proxyFiles = ProxyFiles.GetOrAdd(host, _ => new ConcurrentDictionary<string, string>());
         switch (operation)
         {
+            case "pubaddr":
+                return (0, $"ipv4={PublicIpv4}\nipv6=");
+            case "ports":
+                return Prefix(host) == BusyPortsPrefix ? (0, "used=80 process nginx\nused=443 process nginx") : (0, "");
+            case "proxyfile":
+                proxyFiles[Decode(FileLine(), script)!] = Decode(ContentLine(), script)!;
+                return (0, "");
+            case "proxyrm":
+                proxyFiles.TryRemove(Decode(FileLine(), script)!, out _);
+                return (0, "");
+            case "proxyls":
+                return (0, string.Join('\n', proxyFiles.Keys.Select(f => "file=" + f)));
             case "check":
                 return (0, $"docker_version={DockerVersion}\ncompose_version={ComposeVersion}\nsudo=0");
             case "dryrun":
@@ -120,6 +148,8 @@ public sealed partial class FakeDockerDaemon
     /// </summary>
     private static string Ps(string project, string compose)
     {
+        if (compose.Contains("traefik:", StringComparison.Ordinal))
+            return $$"""{"Service":"traefik","Name":"{{project}}-traefik-1","Image":"traefik:v3.6","State":"running","Health":"healthy","Status":"Up 1 second","Publishers":[]}""";
         if (!compose.Contains("postgres:", StringComparison.Ordinal))
             return $$"""{"Service":"web","Name":"{{project}}-web-1","Image":"nginx:1.27","State":"running","Health":"","Status":"Up 1 second","Publishers":[{"URL":"0.0.0.0","TargetPort":80,"PublishedPort":8080,"Protocol":"tcp"},{"URL":"::","TargetPort":80,"PublishedPort":8080,"Protocol":"tcp"}]}""";
         var published = PostgresPort().Match(compose);
@@ -137,7 +167,12 @@ public sealed partial class FakeDockerDaemon
         .Select(line => line[(line.IndexOf('=') + 2)..^1].Replace("\\n", "\n").Replace("$$", "$").Replace("\\\"", "\"").Replace("\\\\", "\\")));
 
     private static string Operation(string script) =>
-        script.Contains("printf 'docker_version", StringComparison.Ordinal) ? "check"
+        script.Contains("api.ipify.org", StringComparison.Ordinal) ? "pubaddr"
+        : script.Contains("publish=$p", StringComparison.Ordinal) ? "ports"
+        : script.Contains(".route.XXXXXX", StringComparison.Ordinal) ? "proxyfile"
+        : script.Contains("rm -f \"$DIR/dynamic/", StringComparison.Ordinal) ? "proxyrm"
+        : script.Contains("\"$DIR/dynamic\"/*.yaml", StringComparison.Ordinal) ? "proxyls"
+        : script.Contains("printf 'docker_version", StringComparison.Ordinal) ? "check"
         : script.Contains("compose --dry-run", StringComparison.Ordinal) ? "dryrun"
         : script.Contains("config --services", StringComparison.Ordinal) ? "validate"
         : script.Contains("compose ls --all", StringComparison.Ordinal) ? "ls"

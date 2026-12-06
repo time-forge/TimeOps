@@ -20,6 +20,7 @@
 
         <!-- Application -->
         <!-- SSH (TimeOps.Provisioning) -->
+        <PackageVersion Include="DnsClient" Version="1.8.0" />
         <PackageVersion Include="SSH.NET" Version="2026.0.0" />
         <PackageVersion Include="YamlDotNet" Version="18.0.0" />
         <PackageVersion Include="KubernetesClient" Version="21.0.8" />

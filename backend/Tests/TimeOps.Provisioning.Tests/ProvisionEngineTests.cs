@@ -188,7 +188,7 @@ public sealed class ProvisionEngineTests
             new Dictionary<string, string>(), Options(checkMode: true), new RecordingReporter(), Ct);
 
         Assert.True(result.Succeeded);
-        // Ansible check mode: a step that would change reports `changed`; only unpredictable steps are skipped.
+        // Check mode: a step that would change reports `changed`; only unpredictable steps are skipped.
         Assert.Equal(StepStatus.Changed, result.Steps[0].Status);
         Assert.Contains("would change", result.Steps[0].Message, StringComparison.Ordinal);
         Assert.DoesNotContain(shell.Commands, c => c.Contains("do-it", StringComparison.Ordinal));

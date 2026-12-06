@@ -6,7 +6,7 @@ Date: 2026-11-09. Status: approved.
 
 TimeOps holds SSH keys and drives servers, so nobody may use it without signing in. Every host (web, desktop) shows
 a login page until the user is authenticated. A fresh install has no users: the first visitor creates the first
-`system admin` on a setup page, like Grafana/Gitea/Portainer. Roles exist from day one so later features can use
+`system admin` on a setup page, as most self-hosted tools do. Roles exist from day one so later features can use
 them, but fine-grained RBAC is explicitly postponed.
 
 ## Goals (this round)

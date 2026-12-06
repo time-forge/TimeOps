@@ -11,7 +11,7 @@ public enum SourceAuthType
 }
 
 /// <summary>
-/// A Git repository connected to a workspace (Argo CD's "repository"). It logs in with a credential of the workspace
+/// A Git repository connected to a workspace. It logs in with a credential of the workspace
 /// library (<see cref="CredentialId"/>; null = public). <see cref="NormalizedUrl"/> is the engine's normalized form
 /// (lowercase host, no <c>.git</c>): one repository is connected once per workspace. The name never changes.
 /// </summary>

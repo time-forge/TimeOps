@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Ansible-style modules (`shell`, `package`, `copy`, `ufw`) in the provisioning engine, step keywords
+**Goal:** Configuration-management modules (`shell`, `package`, `copy`, `ufw`) in the provisioning engine, step keywords
 `changedWhen`/`retries`/`delaySeconds`, the three built-in profiles rewritten on them, and a plan-first run UI.
 
 **Architecture:** `TimeOps.Provisioning/Modules/` holds one class per module behind `IModule`; the parser parses

@@ -118,3 +118,59 @@ did not start").
 
 Live log: `/hubs/runs`, `SubscribeDocker(workspaceId, runId, afterSeq)`; lines `RunLog`, steps `RunStep`, status
 `DockerAppRunStatus` (same rules as application runs, `docs/api/applications.md`).
+
+## Proxy of a Docker host
+
+One Traefik v3 container per host (`docs/superpowers/specs/2026-12-05-docker-domains-design.md`): a **system Docker
+app** (`timeops-proxy`, `role = proxy`, hidden template) publishing 80, 443 and 443/udp, file provider only (no
+`docker.sock`), Let's Encrypt HTTP-01. Its routes live in `~/.timeops/docker/timeops-proxy/dynamic/` and are written by
+the route sync, never by an application run. Service: `IDockerProxyService`.
+
+| Method | Route | Body → success | Errors |
+|---|---|---|---|
+| GET | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/proxy` | `DockerProxyResponse { dockerHostId, state { status: not_installed \| running \| stopped \| unhealthy, appId, appName, version, checkedAt }, acmeEmail, staging, publicIpv4, publicIpv6, domainCount }` (from the proxy app's last seen containers; no SSH) | 404 `DOCKER_HOST_NOT_FOUND` |
+| POST | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/proxy` | `InstallDockerProxyRequest { acmeEmail?, staging?, version? }` (version `v3.6` default / `v3.5`; staging = Let's Encrypt staging CA) → `DockerProxyInstallResponse { appId, runId, proxy }`: creates the proxy app and starts its apply run. Checks over SSH first that 80 / 443 are free and detects the public addresses when none are set | 400 `VALIDATION_FAILED`, 404 `DOCKER_HOST_NOT_FOUND`, 409 `DOCKER_PROXY_EXISTS` (a proxy app exists) / `DOCKER_PROXY_FOREIGN` (a `timeops-proxy` project TimeOps did not start) / `DOCKER_PROXY_PORTS_TAKEN` (message names the container or process) / `DOCKER_APP_HOST_BUSY`, 502 `DOCKER_HOST_UNREACHABLE` |
+| PUT | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/public-addresses` | `SetDockerHostAddressesRequest { publicIpv4?, publicIpv6? }` (null clears) → `DockerProxyResponse` | 400 `VALIDATION_FAILED` (not an address of its family), 404 `DOCKER_HOST_NOT_FOUND` |
+| POST | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/public-addresses/detect` | → `DockerProxyResponse`: asks `api.ipify.org` / `api6.ipify.org` from the host (curl or wget) and stores what answered | 404 `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
+
+- The proxy app appears in the Docker apps list like any app (plan, apply, uninstall, logs). Creating an app from the
+  `timeops-proxy` template is refused (`DOCKER_APP_TEMPLATE_UNKNOWN`); `GET docker-templates` lists it only with
+  `?includeSystem=true` (pages of existing applications: the proxy app's Configuration tab).
+- Deleting the proxy app while applications of the host have domains: 409 `DOCKER_PROXY_IN_USE`.
+- Any successful run of the proxy app marks the host's domains pending (the route sync writes them again).
+- Install creates `dynamic/` as the SSH user before the first `compose up`. If it belongs to root (Docker created the
+  missing bind mount source), the route sync tries `sudo -n chown`; otherwise the domains stay pending with a
+  `routeError` naming the command to run on the host.
+
+## Domains of a Docker application
+
+Saved at once and applied by the **route sync** (`DockerRouteSyncWorker`, woken on every change, else every
+`Domains:RouteSyncIntervalSeconds`, default 30): it joins the proxy to the target containers' networks (Docker API
+over SSH), writes `app-<app>.yaml` and the shared `timeops.yaml` (HTTP → HTTPS redirect middleware), and removes stale
+files. Saving a domain never runs or restarts the application. Service: `IDockerAppDomainService`, DNS:
+`IDomainCheckService`.
+
+| Method | Route | Body → success | Errors |
+|---|---|---|---|
+| GET | `/api/v1/workspaces/{ws}/docker-apps/{appId}/domains` | `DockerDomainListResponse { domains[], services[] (compose services), proxy (state), publicIpv4, publicIpv6, maxDomains }` | 404 `DOCKER_APP_NOT_FOUND` |
+| POST | `…/domains` | `SaveDockerDomainRequest { hostname, path?, stripPath?, service, port?, https?, redirectToId? }` → `DockerDomainResponse` (DNS checked once; `warnings` when the same hostname is used on another Docker host of the workspace) | 400 `VALIDATION_FAILED` (path, port 1–65535) / `DOMAIN_INVALID` (`details.hostname`: scheme, port, wildcard, IP, labels) / `DOMAIN_SERVICE_UNKNOWN` / `DOMAIN_REDIRECT_INVALID` (unknown target, chain) / `DOMAIN_PROXY_APP`, 404 `DOCKER_APP_NOT_FOUND`, 409 `DOMAIN_TAKEN` (hostname + path on this host) / `DOMAIN_LIMIT` (20 per application) |
+| PUT | `…/domains/{domainId}` | same body → `DockerDomainResponse` | as POST, plus 404 `DOMAIN_NOT_FOUND`; `DOMAIN_REDIRECT_INVALID` when other domains redirect to it and it would redirect too |
+| DELETE | `…/domains/{domainId}` | 204 | 404 `DOMAIN_NOT_FOUND`, 400 `DOMAIN_REDIRECT_INVALID` (other domains redirect to it) |
+| POST | `…/domains/generate` | → `DockerDomainResponse`: `<app>-<6 chars>.<a-b-c-d>.sslip.io`, HTTP only, DNS check skipped, the template's main service (else the first) | 400 `DOMAIN_NO_PUBLIC_ADDRESS` / `DOMAIN_PROXY_APP` / `DOMAIN_SERVICE_UNKNOWN`, 409 `DOMAIN_LIMIT` |
+| POST | `…/domains/sync` | → `DockerDomainListResponse`: every domain pending again | 404 `DOCKER_APP_NOT_FOUND` |
+| POST | `…/domains/check` | → `DockerDomainListResponse`: DNS of every domain checked again | 404 `DOCKER_APP_NOT_FOUND` |
+| POST | `…/domains/{domainId}/check` | → `DockerDomainResponse` | 404 `DOMAIN_NOT_FOUND` |
+| GET | `…/domains/dns-entries` | `DnsEntriesResponse { records[] { type: A \| AAAA, name, value }, bind (zone lines, TTL 300), hint }`: records still to create (domains whose DNS is not `ok`, generated ones excluded); `hint` when the host has no public address | 404 `DOCKER_APP_NOT_FOUND` |
+
+`DockerDomainResponse { id, hostname, path, stripPath, service, port, https, redirectToId, generated, routeStatus,
+routeError, routeSyncedAt, dnsStatus, dnsAddresses, dnsCheckedAt, certStatus, certNotAfter, createdAt, warnings }`:
+
+- `routeStatus`: `pending` (the sync has not written it yet), `active`, `failed` (`routeError`: e.g. the service has no
+  running container, or it uses the host network), `waiting_proxy` (no proxy, or not running), `inactive` (the
+  application is not deployed; an uninstall marks its domains pending and the sync records them inactive and removes
+  the route file). An SSH failure keeps `pending` with `routeError` and is retried.
+- `dnsStatus`: `ok`, `mismatch` (points elsewhere), `missing`, `proxied` (Cloudflare proxy range: cannot be checked),
+  `skipped` (sslip.io), `not_checked`. A warning only: saving never needs DNS.
+- `certStatus`: `none` (HTTP only) or `not_checked`; the certificate probe (`issued`, `staging`, `failed`, expiry) is
+  not implemented yet (`ICertificateProbe` returns `not_checked`).
+- Audit: `docker.domain.create` / `.update` / `.delete`, `docker.proxy.install`.

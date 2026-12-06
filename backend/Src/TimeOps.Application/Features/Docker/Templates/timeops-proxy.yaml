@@ -1,0 +1,69 @@
+# The Docker host's proxy (system template, created by "Install proxy"; spec 2026-12-05-docker-domains-design). Traefik
+# with the file provider only: no docker.sock, no labels. TimeOps writes the routes to ./dynamic (mounted read-only) and
+# connects this container to each routed application's networks. Certificates: Let's Encrypt HTTP-01, kept in ./acme.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: timeops-proxy
+  title: TimeOps proxy (Traefik)
+  description: Routes the Docker host's domains to its applications, with Let's Encrypt certificates.
+  version: 1
+  category: system
+  icon: traefik
+spec:
+  inputs:
+    version:
+      label: Traefik version
+      type: select
+      options: ["v3.6", "v3.5"]
+      default: v3.6
+      description: Image tag of traefik.
+    email:
+      label: ACME email
+      type: text
+      required: false
+      pattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+      description: Let's Encrypt account email (expiry notices); empty = none.
+    ca_server:
+      label: Certificate authority
+      type: select
+      options: ["https://acme-v02.api.letsencrypt.org/directory", "https://acme-staging-v02.api.letsencrypt.org/directory"]
+      default: https://acme-v02.api.letsencrypt.org/directory
+      description: Let's Encrypt production, or staging for tests (untrusted certificates, no rate limits).
+  compose: |
+    services:
+      traefik:
+        image: "traefik:{{ inputs.version }}"
+        restart: unless-stopped
+        command:
+          - "--entrypoints.http.address=:80"
+          - "--entrypoints.https.address=:443"
+          - "--entrypoints.https.http3"
+          - "--providers.file.directory=/etc/traefik/dynamic"
+          - "--providers.file.watch=true"
+          - "--ping=true"
+          - "--log.level=INFO"
+          - "--certificatesresolvers.letsencrypt.acme.httpchallenge=true"
+          - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=http"
+          - "--certificatesresolvers.letsencrypt.acme.storage=/acme/acme.json"
+          - "--certificatesresolvers.letsencrypt.acme.caserver={{ inputs.ca_server }}"
+          - "--certificatesresolvers.letsencrypt.acme.email={{ inputs.email }}"
+        ports:
+          - "80:80"
+          - "443:443"
+          - "443:443/udp"
+        extra_hosts:
+          - "host.docker.internal:host-gateway"
+        volumes:
+          - ./dynamic:/etc/traefik/dynamic:ro
+          - ./acme:/acme
+        healthcheck:
+          test: ["CMD", "traefik", "healthcheck", "--ping"]
+          interval: 10s
+          timeout: 5s
+          retries: 3
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"

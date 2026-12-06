@@ -30,7 +30,7 @@ const CONFLICT = "CLUSTER_RESOURCE_CONFLICT"
 export type ConfigMapTarget = { name: string; namespace: string }
 
 /**
- * A ConfigMap's detail (Lens-style sheet): Properties, Events, Data. Values are shown and edited as plain text (they are
+ * A ConfigMap's detail (detail sheet): Properties, Events, Data. Values are shown and edited as plain text (they are
  * not secret); binary keys show their size only and can be removed. Edit opens the YAML, Delete the type-to-confirm dialog.
  */
 export function ConfigMapDetailSheet({

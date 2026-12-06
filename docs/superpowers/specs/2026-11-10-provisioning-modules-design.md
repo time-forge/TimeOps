@@ -1,4 +1,4 @@
-# Provisioning modules (Ansible-style) and plan-first runs
+# Provisioning modules and plan-first runs
 
 Date: 2026-11-10. Status: approved in conversation ("ok duyệt tất cả. bạn làm luôn nhé"); implemented 2026-11-10. Builder decisions while implementing: `copy` content travels base64; `ufw` env is `TIMEOPS_MODULE_RULE` + `TIMEOPS_MODULE_TARGET`; `package` apply reads `TIMEOPS_MODULE_STATE`. Roadmap 5.9, part A
 (modules in the engine). Part B (user-written profiles: storage, editor, permissions) is a later, separate project.
@@ -6,15 +6,15 @@ Date: 2026-11-10. Status: approved in conversation ("ok duyệt tất cả. bạ
 ## Intent
 
 Built-in profiles today are shell `check`/`run` pairs, with fragile checks (`ufw status | grep …`) and hand-written
-retry loops. Users will later write their own profiles "like Ansible"; to make porting an Ansible role quick, the
-engine gets **modules with Ansible's names and parameters**, idempotent by themselves (no `check`). This first part
+retry loops. Users will later write their own profiles; to make porting an existing role quick, the
+engine gets **modules with the common module names and parameters**, idempotent by themselves (no `check`). This first part
 makes the three built-in profiles use modules and makes plan the default way to start a run in the UI.
 
 ## Goals
 
 - Module steps in profile YAML: `module: { <name>: { <args> } }`, mixed freely with shell `check`/`run` steps.
 - Modules: `package` (apt), `ufw`, `copy`, `shell` — enough to rewrite `hello`, `base` and `k3s-server`.
-- Step-level `retries` + `delaySeconds` (Ansible `retries`/`delay` with `until: result is succeeded`).
+- Step-level `retries` + `delaySeconds` (`retries`/`delay` with `until: result is succeeded` elsewhere).
 - Plan shows **what would change** per module step (diff text, e.g. `install: ufw`).
 - UI: Plan is the primary action of "Run a profile"; a finished plan offers **Apply** with the same profile and inputs.
 - Docs: module reference in `docs/provisioning.md`; roadmap 5.9 updated.
@@ -22,7 +22,7 @@ makes the three built-in profiles use modules and makes plan the default way to 
 ## Non-goals
 
 - User-written profiles (storage, editor, lint, permissions) — part B.
-- Reading Ansible YAML, Jinja2, `when:`, `loop:`, handlers, `until:` expressions, `changed_when` expressions (only
+- Reading other tools' YAML, Jinja2, `when:`, `loop:`, handlers, `until:` expressions, `changed_when` expressions (only
   the boolean `changed_when: false`).
 - Distros other than Ubuntu/Debian (`package` is apt only); `get_url`, `systemd`, `template`, `slurp`, `lineinfile`,
   `user` (added when a profile needs them).
@@ -40,25 +40,25 @@ makes the three built-in profiles use modules and makes plan the default way to 
 
 | Topic | Decision |
 |---|---|
-| Format | TimeOps's own (`kind: Profile`); never parses Ansible YAML |
-| Module names/params | Mirror Ansible (`ansible.builtin.package`/`apt`, `community.general.ufw`, `ansible.builtin.copy`, `ansible.builtin.shell`) so a role ports by copying tasks |
+| Format | TimeOps's own (`kind: Profile`); never parses other tools' YAML |
+| Module names/params | Mirror the common module names (`package`/`apt`, `ufw`, `copy`, `shell`) so a role ports by copying tasks |
 | Module code | One C# class per module in `TimeOps.Provisioning/Modules/`, agentless (fixed shell scripts underneath), five phases: read state → compare → plan returns diff → apply → re-read and verify |
 | Who picks | The profile author, per step; the person running only gives inputs |
-| Plan in UI | Plan is optional in the Api (as Ansible `--check`), but the UI's primary button is **Plan**; a finished, successful plan run shows **Apply this plan**; a secondary **Apply now** stays in the dialog |
+| Plan in UI | Plan is optional in the Api (as a `--check` dry run), but the UI's primary button is **Plan**; a finished, successful plan run shows **Apply this plan**; a secondary **Apply now** stays in the dialog |
 | Plan limits shown | The plan page says plan is not a guarantee (the machine can change before apply) and shell steps without `check` only say "would run" |
-| Ansible check | Ansible does not pre-check a whole playbook; neither does TimeOps: each step checks itself during apply |
+| Whole-playbook check | Configuration-management tools do not pre-check a whole playbook; neither does TimeOps: each step checks itself during apply |
 
 ### Builder's calls
 
 | Topic | Call |
 |---|---|
 | Value references in module args | String args may use `$TIMEOPS_X`, `${TIMEOPS_X}` and `${TIMEOPS_X:-<fallback>}` (fallback may itself be `$TIMEOPS_Y`); the **engine** expands them (not a shell), then the module validates the result at run time. Only names starting with `TIMEOPS_` are expanded: `$HOME`, `${PATH}`, `$$`… stay literal; `$$TIMEOPS_` writes a literal `$TIMEOPS_`. An unknown `TIMEOPS_` name expands to empty. **`shell.cmd` is never expanded** (the remote shell reads the environment, as today). Mirrors the `{{ var }}` → `$TIMEOPS_INPUT_VAR` porting rule |
-| `shell` vs `command` | Only `shell` (it always runs through `sh`, so pipes work); `command` is not offered to avoid suggesting Ansible's no-shell semantics |
+| `shell` vs `command` | Only `shell` (it always runs through `sh`, so pipes work); `command` is not offered to avoid suggesting no-shell semantics |
 | `shell` args | `cmd` (required), `creates`, `removes` (paths: skip when present/absent). Stdout feeds `output:` |
-| `changedWhen: false` | A **step-level** key (Ansible: a task keyword, not a module arg), for shell and module steps: a successful step reports `ok` instead of `changed` (read-only steps) |
+| `changedWhen: false` | A **step-level** key (a task keyword, not a module arg), for shell and module steps: a successful step reports `ok` instead of `changed` (read-only steps) |
 | `shell` in plan | `creates`/`removes` decide → `ok`/`would change`; otherwise `skipped` "would run (plan)", like a shell step without `check` |
 | `ufw` args | `rule: allow \| deny \| reject \| limit` + `port` (1–65535 or `a:b`) + `proto: tcp \| udp \| any` (default any); or `state: enabled \| disabled`. Rules read with `ufw show added` (works while inactive); state from `ufw status` |
-| `ufw` missing | Fails ("ufw is not installed"), like Ansible; **in plan** it reports "would change" (an earlier step may install it). `k3s-server`'s firewall step stays shell because it must be a no-op without ufw |
+| `ufw` missing | Fails ("ufw is not installed"); **in plan** it reports "would change" (an earlier step may install it). `k3s-server`'s firewall step stays shell because it must be a no-op without ufw |
 | `package` args | `name` (string or list; `^[a-z0-9][a-z0-9+.-]*$`), `state: present \| absent` (default present), `update_cache` (bool). Reads with `dpkg-query`, applies with `apt-get` non-interactive |
 | `copy` args | `content` (required), `dest` (absolute path), `mode` (octal string, e.g. `"0644"`, optional). Compares sha256 + mode; writes to a temp file in the same directory, then `mv`. Diff names the path only (never the content). Content travels base64 in an env var |
 | Module output | Each module's commands log their output like shell steps (masked); `sensitive: true` hides it |
