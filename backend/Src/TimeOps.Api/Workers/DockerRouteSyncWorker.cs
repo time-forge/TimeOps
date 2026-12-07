@@ -1,31 +1,20 @@
-using TimeOps.Application.Features.Docker;
+using TimeOps.Application.Features.Outbox;
 using TimeOps.Application.Features.Settings;
 using TimeOps.Domains.Repositories;
 
 namespace TimeOps.Api.Workers;
 
 /// <summary>
-/// Drives the proxy route sync (spec 2026-12-05-docker-domains-design "Route sync"): wakes on a save
-/// (<see cref="IDockerRouteSyncSignal"/>) or every <see cref="DomainSettings.RouteSyncInterval"/>, then syncs each Docker
-/// host with a pending domain under that host's route sync lease (one sync per host at a time, across processes). Never
-/// takes a run lock. A failing host is logged and retried next round.
+/// The route sync's safety net (docs/docker-route-sync.md "Sweep"): every <see cref="DomainSettings.RouteSyncInterval"/>,
+/// enqueues a <see cref="OutboxMessageTypes.DockerRouteSync"/> message for each Docker host that still has a pending
+/// domain and no open message (an unreachable host is tried again; domains made pending by bulk updates are never
+/// forgotten). The sync itself runs in the outbox worker.
 /// </summary>
 public sealed class DockerRouteSyncWorker(
     IServiceScopeFactory scopes,
-    IDockerRouteSyncSignal signal,
-    TimeProvider time,
+    IOutboxSignal signal,
     ILogger<DockerRouteSyncWorker> logger) : BackgroundService
 {
-    private const int MaxHostPart = 100;
-    /// <summary>One host's sync is bounded by this; the lease outlives it so a slow sync is never run twice.</summary>
-    private static readonly TimeSpan SyncTimeout = TimeSpan.FromMinutes(4);
-    private static readonly TimeSpan Lease = TimeSpan.FromMinutes(5);
-
-    private readonly string _ownerId =
-        $"{Environment.MachineName[..Math.Min(MaxHostPart, Environment.MachineName.Length)]}:{Environment.ProcessId}:{Guid.NewGuid():N}";
-
-    private DateTime Now => time.GetUtcNow().UtcDateTime;
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -36,7 +25,7 @@ public sealed class DockerRouteSyncWorker(
                 TimeSpan interval;
                 await using (var scope = scopes.CreateAsyncScope())
                     interval = scope.ServiceProvider.GetRequiredService<ISettingsService>().GetDomains().RouteSyncInterval;
-                await signal.WaitAsync(interval, stoppingToken);
+                await Task.Delay(interval, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -44,38 +33,29 @@ public sealed class DockerRouteSyncWorker(
             }
             catch (Exception error)
             {
-                logger.LogError(error, "Route sync round failed");
+                logger.LogError(error, "Route sync sweep failed");
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
             }
         }
     }
 
-    /// <summary>One pass over the hosts with pending domains (tests call it directly).</summary>
-    public async Task RunRoundAsync(CancellationToken ct)
+    /// <summary>One sweep (tests may call it directly). Returns the number of messages enqueued.</summary>
+    public async Task<int> RunRoundAsync(CancellationToken ct)
     {
-        IReadOnlyList<(Guid WorkspaceId, Guid HostId)> targets;
-        await using (var scope = scopes.CreateAsyncScope())
-            targets = await scope.ServiceProvider.GetRequiredService<IDockerAppRepository>().ListHostsWithPendingRoutesAsync(ct);
-
+        await using var scope = scopes.CreateAsyncScope();
+        var targets = await scope.ServiceProvider.GetRequiredService<IDockerAppRepository>().ListHostsWithPendingRoutesAsync(ct);
+        var messages = scope.ServiceProvider.GetRequiredService<IOutboxMessageRepository>();
+        var outbox = scope.ServiceProvider.GetRequiredService<IOutbox>();
+        var enqueued = 0;
         foreach (var (workspaceId, hostId) in targets)
         {
-            await using var scope = scopes.CreateAsyncScope();
-            var hosts = scope.ServiceProvider.GetRequiredService<IDockerHostRepository>();
-            if (!await hosts.TryClaimRouteSyncAsync(hostId, _ownerId, Now + Lease, Now, ct)) continue;
-            try
-            {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                timeout.CancelAfter(SyncTimeout);
-                await scope.ServiceProvider.GetRequiredService<IDockerRouteSync>().SyncHostAsync(workspaceId, hostId, timeout.Token);
-            }
-            catch (Exception error) when (!ct.IsCancellationRequested)
-            {
-                logger.LogWarning(error, "Route sync of Docker host {HostId} failed", hostId);
-            }
-            finally
-            {
-                await hosts.ReleaseRouteSyncAsync(hostId, _ownerId, CancellationToken.None);
-            }
+            if (await messages.HasOpenAsync(workspaceId, OutboxMessageTypes.DockerRouteSync, hostId, ct)) continue;
+            await outbox.EnqueueAsync(workspaceId, OutboxMessageTypes.DockerRouteSync, hostId, ct);
+            enqueued++;
         }
+        if (enqueued == 0) return 0;
+        await messages.SaveChangesAsync(ct);
+        signal.Notify();
+        return enqueued;
     }
 }

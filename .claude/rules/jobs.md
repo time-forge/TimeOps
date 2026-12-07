@@ -4,6 +4,8 @@ paths:
   - "backend/Src/TimeOps.Cli/**/*.cs"
   - "backend/Src/TimeOps.Application/Features/**/*.cs"
   - "backend/Src/TimeOps.Infra/Jobs/**/*.cs"
+  - "backend/Src/TimeOps.Infra/Services/Outbox/**/*.cs"
+  - "backend/Src/TimeOps.Infra/Repos/OutboxMessageRepository.cs"
 ---
 
 # Runs and jobs (provisioning runs, builds, deploys)
@@ -43,11 +45,22 @@ paths:
 - **Allowed** (not coordination):
   - Thread safety of an object's **own private state** inside one operation (a reporter's `lock` around its line
     buffer, `Interlocked` on a dispose flag).
-  - **Wake-up signals** (`Channel<Guid>`, `IDockerRouteSyncSignal`): they only wake a worker, which then reads and
+  - **Wake-up signals** (`Channel<Guid>`, `IOutboxSignal`): they only wake a worker, which then reads and
     claims rows in the DB. Losing a signal (restart) only delays work until the next interval tick.
   - Caches of read-only data that can be rebuilt from the DB.
 - **Known debt** (process-wide gates kept for now; move them to a DB claim when the code is touched): `SetupLock`,
   `LoginLock` (`Infra/Services/Auth/ProcessLocks.cs`), `SecretApplyGate` (`SecretApplySequencer`). Do not add new ones.
+
+## Outbox (background work after a change)
+
+Guide: `docs/outbox.md`. When a change needs work done later (rewrite proxy routes, later secret apply, DNS, webhooks),
+save an `outbox_messages` row **in the same unit of work** (`IOutbox.EnqueueAsync`, then `IOutboxSignal.Notify()`
+after the save); never a status flag on business rows alone (a delete leaves no row to carry it). `OutboxWorker` claims
+every due message of one (type, aggregate) at once (compare-and-swap, `locked_by` + `locked_until`, heartbeat every
+third of `Outbox:LeaseSeconds`), runs the type's `IOutboxHandler`, then `processed`, backoff, or `failed` at
+`MaxAttempts`; an expired lease puts the messages back to pending. Handlers are idempotent (at-least-once), never rely on the outbox for per-aggregate exclusivity (best effort across
+replicas: take a lease of their own when it matters, like the route sync's host lease), and read the
+current state. Not for user-visible runs (run tables) or periodic checks (timers).
 
 ## Interrupted work
 

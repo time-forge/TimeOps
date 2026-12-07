@@ -40,7 +40,7 @@ desktop/                          desktop app (Tauri v2 shell, Rust): Api as sid
 deploy/desktop/                   build-sidecar.sh (Api + helm for the bundle), install.sh (one-line installer)
 deploy/docker/Dockerfile          the platform image (Api + embedded UI, helm, git, sqlite3)
 deploy/k8s/timeops.yaml           install on Kubernetes with kubectl (one pod, SQLite volume); Helm chart later
-docs/                             roadmap.md, releases.md (image, tags, release workflow), application-delivery.md, ui.md, database.md (ERD; update with every schema change), provisioning.md, proxy.md (domains: TimeOps ↔ Traefik)
+docs/                             roadmap.md, releases.md (image, tags, release workflow), application-delivery.md, ui.md, database.md (ERD; update with every schema change), provisioning.md, proxy.md (domains: TimeOps ↔ Traefik), outbox.md (background work after a change), docker-route-sync.md
   user-guide/                     end-user docs (how to use the UI); update when a user-facing flow changes
 ```
 

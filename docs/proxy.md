@@ -37,7 +37,7 @@ flowchart LR
         direction TB
         api["Domains API<br/>DockerAppDomainService"]
         db[(Database<br/>docker_application_domains)]
-        worker["DockerRouteSyncWorker<br/>→ DockerRouteSync"]
+        worker["OutboxWorker<br/>→ DockerRouteSyncHandler → DockerRouteSync"]
         api --> db
         worker --> db
     end
@@ -127,7 +127,7 @@ sequenceDiagram
     actor U as User
     participant API as Api · DockerAppDomainService
     participant DB as Database
-    participant W as DockerRouteSyncWorker · DockerRouteSync
+    participant W as OutboxWorker · DockerRouteSync
     participant H as Docker host (SSH)
     participant T as Traefik
     participant LE as Let's Encrypt
@@ -135,11 +135,11 @@ sequenceDiagram
     U->>API: POST /docker-apps/{id}/domains {hostname, service, port, https}
     API->>API: validate · Hostname.TryParse · service in compose · unique per host · redirect rules
     API->>API: DNS check (public resolvers, a warning only)
-    API->>DB: insert domain: pending (app deployed) or inactive
+    API->>DB: insert domain: pending (app deployed) or inactive + outbox message docker.route_sync (one save)
     API-->>U: 201 domain (route "syncing")
-    API->>W: IDockerRouteSyncSignal.Notify()
+    API->>W: IOutboxSignal.Notify()
 
-    W->>DB: hosts with pending domains · claim the host's lease
+    W->>DB: claim the host's outbox messages · claim the host's lease
     W->>H: is the proxy running? (else: waiting_proxy)
     W->>H: write dynamic/timeops.yaml
     loop each application with domains
@@ -223,10 +223,11 @@ Runs never write routes; they only mark domains `pending` after they finish and 
 
 ### Reliability
 
-- **The database is the source of truth.** The wake-up signal is in memory only; the work is the `pending` rows. The
-  worker runs a round at start and then on each signal or every `Domains:RouteSyncIntervalSeconds` (30 s), so a
-  restart picks up whatever was pending. A sync rebuilds every file from the database: running it twice gives the
-  same files.
+- **The database is the source of truth.** Every domain change saves an outbox message for its host in the same
+  transaction ([outbox.md](outbox.md), [docker-route-sync.md](docker-route-sync.md)); the wake-up signal is in memory
+  only. A restart picks up unfinished messages (expired lease → pending again), and a sweep every
+  `Domains:RouteSyncIntervalSeconds` (30 s) enqueues hosts that still have `pending` domains. A sync rebuilds every
+  file from the database: running it twice gives the same files.
 - **One sync per host at a time:** a lease on `docker_hosts` (`route_sync_owner`, 5 minutes). If the Api dies during
   a sync, that host waits until the lease expires; other hosts are not affected.
 - **A user change wins over a running sync:** each domain has a `change_token`; a sync that read an older version
@@ -329,7 +330,7 @@ route is identified, applied, locked and reported differs.
 | Entity, hostname | `TimeOps.Domains/Entities/DockerAppDomain.cs`, `Hostname.cs`; `DockerApp.AddDomain` / `UpdateDomain` / `RemoveDomain` |
 | Domain use cases | `IDockerAppDomainService` → `Infra/Services/Docker/DockerAppDomainService.cs`; DNS: `IDomainCheckService` → `Infra/Services/DomainNames/DomainCheckService.cs` |
 | Proxy use cases | `IDockerProxyService` → `DockerProxyService.cs`; `IDockerProxyLocator` → `DockerProxyLocator.cs`; constants `Application/Features/Docker/DockerProxy.cs`; template `Templates/timeops-proxy.yaml` |
-| Route sync | `Api/Workers/DockerRouteSyncWorker.cs` (lease, rounds) → `IDockerRouteSync` → `Infra/Services/Docker/DockerRouteSync.cs` |
+| Route sync | outbox `docker.route_sync` → `Infra/Services/Docker/DockerRouteSyncHandler.cs` (host lease) → `IDockerRouteSync` → `Infra/Services/Docker/DockerRouteSync.cs`; sweep `Api/Workers/DockerRouteSyncWorker.cs`; see [docker-route-sync.md](docker-route-sync.md) |
 | Traefik specifics | `Infra/DomainNames/TraefikRouteRenderer.cs`, `TraefikHttpChallengeIssuer.cs` |
 | Host operations | `TimeOps.Docker/DockerClient.Proxy.cs` (route files, port check, public address, `DockerApiSession` network connect), scripts in `DockerScripts.cs` |
 | DNS | `Infra/DomainNames/DnsClientResolver.cs`, `DomainDnsChecker.cs`, `DnsRecordSuggester.cs`, `SslipDomainFactory.cs` |

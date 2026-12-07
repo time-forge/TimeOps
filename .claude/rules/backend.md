@@ -95,10 +95,13 @@ Rules:
   `IAppRepository.ListHealthTargetsAsync` / `IDockerAppRepository.ListHealthTargetsAsync` (workspace id, app id, deployed;
   each check then uses its workspace id) and
   `IAppHealthRepository.ListKeysAsync` / `DeleteByIdsAsync` (the prune). The Docker route sync worker's
-  `IDockerAppRepository.ListHostsWithPendingRoutesAsync` (all workspaces, ids only; each host is then synced with its
-  workspace id) and `IDockerHostRepository.TryClaimRouteSyncAsync` / `ReleaseRouteSyncAsync` (the per-host lease, by
+  `IDockerAppRepository.ListHostsWithPendingRoutesAsync` (all workspaces, ids only; the sweep enqueues one outbox message
+  per host with its workspace id) and `IDockerHostRepository.TryClaimRouteSyncAsync` / `ReleaseRouteSyncAsync` (the per-host lease, by
   host id after the listing). The certificate worker's `IDockerAppRepository.ListHostsWithDueCertificatesAsync` (all
-  workspaces, workspace and host ids only; each host is then checked with its workspace id).
+  workspaces, workspace and host ids only; each host is then checked with its workspace id). The outbox worker's
+  `IOutboxMessageRepository` methods (`ListDueAsync`, `TryClaimAsync`, `RenewAsync`, `CompleteAsync`, `ReleaseAsync`,
+  `ReleaseExpiredAsync`, `FailGroupAsync`, `FailExhaustedAsync`, `DeleteProcessedAsync`: all workspaces, by claim
+  token or group; each handler then works with the message's workspace id).
   `IRunRepository.TryAddAsync`, `IAppRepository.TryAddRunAsync` and `IDockerAppRepository.TryAddRunAsync` save
   themselves to turn the one-active-run index violation into a result.
 - **Services use named methods only.** They never call `Query()` / `QueryNoTracking()` or compose LINQ on an

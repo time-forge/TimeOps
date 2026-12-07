@@ -26,6 +26,7 @@ builder.Services.AddHostedService<DockerAppHealthWorker>();
 builder.Services.AddHostedService<RunWorker>();
 builder.Services.AddHostedService<AppRunWorker>();
 builder.Services.AddHostedService<DockerAppRunWorker>();
+builder.Services.AddHostedService<OutboxWorker>();
 builder.Services.AddHostedService<DockerRouteSyncWorker>();
 builder.Services.AddHostedService<DockerCertificateWorker>();
 builder.Services.AddHostedService<TerminalIdleWorker>();

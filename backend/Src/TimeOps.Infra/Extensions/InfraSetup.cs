@@ -127,10 +127,14 @@ public static class InfraSetup
         services.AddSingleton<TimeOps.Application.Features.DomainNames.ITlsInspector, TimeOps.Infra.DomainNames.TlsInspector>();
         services.AddScoped<TimeOps.Application.Features.DomainNames.ICertificateProbe, TimeOps.Infra.DomainNames.DockerCertificateProbe>();
         services.AddSingleton<TimeOps.Application.Features.Docker.IProxyRouteRenderer, TimeOps.Infra.DomainNames.TraefikRouteRenderer>();
-        services.AddSingleton<TimeOps.Application.Features.Docker.IDockerRouteSyncSignal, TimeOps.Infra.DomainNames.InMemoryDockerRouteSyncSignal>();
         services.AddScoped<TimeOps.Application.Features.Docker.IDockerProxyLocator, TimeOps.Infra.Services.Docker.DockerProxyLocator>();
         services.AddScoped<TimeOps.Application.Features.Docker.IDockerRouteSync, TimeOps.Infra.Services.Docker.DockerRouteSync>();
         services.AddScoped<TimeOps.Application.Features.Docker.IDockerCertificateCheck, TimeOps.Infra.Services.Docker.DockerCertificateCheck>();
+        services.AddScoped<TimeOps.Application.Features.Outbox.IOutboxHandler, TimeOps.Infra.Services.Docker.DockerRouteSyncHandler>();
+        // Outbox (docs/outbox.md): the table decides claims; the signal only wakes the worker. One handler per message type.
+        services.AddScoped<TimeOps.Application.Features.Outbox.IOutbox, TimeOps.Infra.Services.Outbox.Outbox>();
+        services.AddSingleton<TimeOps.Application.Features.Outbox.IOutboxSignal, TimeOps.Infra.Services.Outbox.InMemoryOutboxSignal>();
+        services.AddSingleton<TimeOps.Application.Features.Outbox.IOutboxProcessor, TimeOps.Infra.Services.Outbox.OutboxProcessor>();
         // Container shells: Docker API over SSH (dial-stdio); replace this registration to change the transport.
         services.AddScoped<TimeOps.Application.Features.Terminal.IContainerShellOpener, TimeOps.Infra.Docker.DockerApiContainerShellOpener>();
         // Source engine (SourcesOptions bound by the host): one instance for fetching and for cache cleanup.

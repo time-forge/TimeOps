@@ -9,7 +9,8 @@ public sealed class SettingsService(
     IOptions<MonitoringOptions> monitoring,
     IOptions<HealthCheckOptions> healthCheck,
     IOptions<DockerHealthCheckOptions> dockerHealthCheck,
-    IOptions<DomainsOptions> domains) : ISettingsService
+    IOptions<DomainsOptions> domains,
+    IOptions<OutboxOptions> outbox) : ISettingsService
 {
     /// <summary>The UI polls as often as the Api samples: faster would only re-read the same numbers.</summary>
     public UiSettingsResponse GetUiSettings() => new(monitoring.Value.SampleIntervalSeconds);
@@ -31,6 +32,14 @@ public sealed class SettingsService(
         return new(o.CertificateChecksEnabled, TimeSpan.FromSeconds(o.CertificateCheckIntervalSeconds),
             TimeSpan.FromMinutes(o.CertificateIssueTimeoutMinutes), TimeSpan.FromHours(o.CertificateRecheckHours),
             TimeSpan.FromMinutes(o.CertificateRetryMinutes), o.CertificateWarningDays, TimeSpan.FromSeconds(o.CertificateProbeTimeoutSeconds));
+    }
+
+    // TODO: same as GetHealthCheck.
+    public OutboxSettings GetOutbox()
+    {
+        var o = outbox.Value;
+        return new(TimeSpan.FromSeconds(o.PollIntervalSeconds), TimeSpan.FromSeconds(o.LeaseSeconds), TimeSpan.FromSeconds(o.RetryBaseSeconds),
+            TimeSpan.FromSeconds(o.RetryMaxSeconds), TimeSpan.FromHours(o.RetentionHours), o.BatchSize);
     }
 
     private static HealthCheckSettings ToSettings(HealthCheckOptionsBase o) =>

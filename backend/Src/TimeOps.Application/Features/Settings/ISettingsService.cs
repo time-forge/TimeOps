@@ -20,4 +20,7 @@ public interface ISettingsService
     DomainSettings GetDomains();
 
     CertificateSettings GetCertificates();
+
+    /// <summary>The outbox worker (docs/outbox.md).</summary>
+    OutboxSettings GetOutbox();
 }

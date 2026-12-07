@@ -97,13 +97,16 @@ How it works (diagrams): `docs/proxy.md`. Spec: `docs/superpowers/specs/2026-12-
   from the template list and refused on create). Traefik **file provider only**: never mount `docker.sock`, never use
   labels, never rewrite the user's compose file. Anything that needs the proxy asks `IDockerProxyLocator` (the one
   function); constants in `DockerProxy`.
-- Domains are not app runs: a save stores the domain and calls `IDockerRouteSyncSignal.Notify()`. Only
-  `IDockerRouteSync` (driven by `DockerRouteSyncWorker` under the per-host `route_sync_*` lease) touches the host:
+- Domains are not app runs: a save stores the domain **and an outbox message `docker.route_sync` for the host in the
+  same save** (`IOutbox.EnqueueAsync`), then calls `IOutboxSignal.Notify()` (`docs/docker-route-sync.md`,
+  `docs/outbox.md`). Only `IDockerRouteSync` (run by `DockerRouteSyncHandler` under the per-host `route_sync_*` lease;
+  `DockerRouteSyncWorker` is only the sweep that enqueues hosts with pending domains) touches the host:
   network connect / disconnect through the Docker API (`DockerApiSession`), route files through the fixed proxy
   scripts (file names validated by `DockerClient.IsValidProxyFile`, content as a base64 variable). Routes are
   rendered by `IProxyRouteRenderer` (YamlDotNet objects, never string concatenation of user values).
 - Runs only mark domains pending (`MarkAppDomainsAsync`, `MarkHostDomainsPendingAsync`, after `FinishAsync`; uninstall
-  too, so the sync records them inactive and removes the file under its lease) and wake the sync; uninstall removes
+  too, so the sync records them inactive and removes the file under its lease) and publish a route sync message
+  (`IOutbox.PublishAsync`); uninstall removes
   the app's routes first as well (best effort). The sync saves through `TrySaveDomainsAsync`
   (`change_token`), so it never overwrites a newer user change.
 - `dynamic/` must belong to the login user: install writes `timeops.yaml` before the proxy's first `compose up` (a

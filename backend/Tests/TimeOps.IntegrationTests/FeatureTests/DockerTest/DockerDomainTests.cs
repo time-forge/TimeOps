@@ -384,14 +384,10 @@ public sealed class DockerDomainTests(DockerApiFactory api) : IClassFixture<Dock
         Assert.NotNull(ProxyFile(host, "app-shop.yaml"));
 
         Assert.Equal(HttpStatusCode.NoContent, (await host.Ws.Client.DeleteAsync($"{DomainsUrl(host.Ws, app.Id)}/{domain.Id}", Ct)).StatusCode);
-        // The app has no domain left: a sync of the host (another domain pending) removes the stale file.
-        var other = await AppAsync(host, "blog");
-        await RunAsync(host.Ws, other.Id, DockerAppRunMode.Apply);
-        await DomainAsync(host.Ws, other.Id, "blog.example.com");
-        await SettledAsync(host.Ws, other.Id);
 
+        // No domain is left to be pending: the outbox message saved with the delete syncs the host and removes the file.
         await WaitAsync(() => ProxyFile(host, "app-shop.yaml") is null);
-        Assert.NotNull(ProxyFile(host, "app-blog.yaml"));
+        Assert.NotNull(ProxyFile(host, DockerProxy.SharedFile));
     }
 
     [Fact]

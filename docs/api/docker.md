@@ -145,7 +145,8 @@ the route sync, never by an application run. Service: `IDockerProxyService`.
 
 ## Domains of a Docker application
 
-Saved at once and applied by the **route sync** (`DockerRouteSyncWorker`, woken on every change, else every
+Saved at once, with an outbox message for the host in the same save, and applied within seconds by the **route sync**
+([docker-route-sync.md](../docker-route-sync.md); hosts with domains still pending are retried every
 `Domains:RouteSyncIntervalSeconds`, default 30): it joins the proxy to the target containers' networks (Docker API
 over SSH), writes `app-<app>.yaml` and the shared `timeops.yaml` (HTTP → HTTPS redirect middleware), and removes stale
 files. Saving a domain never runs or restarts the application. Service: `IDockerAppDomainService`, DNS:

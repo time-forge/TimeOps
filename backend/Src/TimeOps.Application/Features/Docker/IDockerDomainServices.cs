@@ -70,7 +70,8 @@ public interface IDockerAppDomainService
 
 /// <summary>
 /// Applies the domains of one Docker host to its proxy: joins networks, rewrites route files, records statuses (spec
-/// "Route sync"). Idempotent; driven by <c>DockerRouteSyncWorker</c> under the host's route sync lease.
+/// "Route sync"). Idempotent; run by <c>DockerRouteSyncHandler</c> (outbox type <c>docker.route_sync</c>) under the host's
+/// route sync lease.
 /// </summary>
 public interface IDockerRouteSync
 {
@@ -81,15 +82,6 @@ public interface IDockerRouteSync
     /// proxy from its networks. Never throws (failures go to <paramref name="log"/>).
     /// </summary>
     Task CleanupAppAsync(DockerApp app, DockerClient client, Action<string> log, CancellationToken ct);
-}
-
-/// <summary>Wakes the route sync worker after a save (in-process; the worker also sweeps on a timer).</summary>
-public interface IDockerRouteSyncSignal
-{
-    void Notify();
-
-    /// <summary>Returns when notified or after <paramref name="timeout"/>.</summary>
-    Task WaitAsync(TimeSpan timeout, CancellationToken ct);
 }
 
 /// <summary>One router of a route file.</summary>

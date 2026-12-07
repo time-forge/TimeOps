@@ -91,6 +91,7 @@ erDiagram
     users ||--o{ api_tokens : "owns (cascade)"
     api_tokens ||--o{ api_token_workspaces : "selected workspaces (empty = all)"
     workspaces ||--o{ api_token_workspaces : "selected by (cascade: link only)"
+    workspaces ||--o{ outbox_messages : "queues (route sync, ...)"
 
     workspaces {
         uuid id PK
@@ -519,6 +520,21 @@ erDiagram
         datetime joined_at
     }
 
+    outbox_messages {
+        uuid id PK
+        uuid workspace_id FK
+        string type "e.g. docker.route_sync"
+        uuid aggregate_id "no FK: what the type reconciles"
+        string status "pending | processing | processed | failed"
+        datetime occurred_at
+        datetime next_attempt_at
+        int attempts
+        string locked_by "nullable; claim token"
+        datetime locked_until "nullable; the lease"
+        datetime processed_at "nullable"
+        string error "nullable"
+    }
+
     app_health {
         uuid id PK
         uuid workspace_id FK
@@ -763,7 +779,7 @@ installed on it (agentless).
 | `check_error` | string(1000) | yes | Why the last check failed; null after a success |
 | `public_ipv4` | string(15) | yes | The address DNS records of the host's domains must point to (detected from the host through a public echo service, or set by hand); DNS check and sslip.io names (`docs/superpowers/specs/2026-12-05-docker-domains-design.md`) |
 | `public_ipv6` | string(45) | yes | Same, IPv6 |
-| `route_sync_owner` | string(200) | yes | Lease of the route sync on this host (`DockerRouteSyncWorker`): one Api instance writes the proxy's files at a time |
+| `route_sync_owner` | string(200) | yes | Lease of the route sync on this host (`DockerRouteSyncHandler`, owner = the outbox claim token): one sync writes the proxy's files at a time |
 | `route_sync_lease_expires_at` | datetime | yes | The lease ends; another instance may claim the host after it |
 | audit columns | | | |
 
@@ -1152,6 +1168,28 @@ application page, Refresh and MCP; Docker applications by their worker (5 minute
 
 Audit columns (`created_by`, `created_at`, `updated_by`, `updated_at`).
 
+### `outbox_messages`
+
+"Reconcile this aggregate" messages, saved in the same transaction as the change that needs them; claimed by the
+outbox worker with a lease (`docs/outbox.md`). Installation-wide worker queries (no workspace filter), like run claims.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade |
+| `type` | string(100) | no | `OutboxMessageTypes`: `docker.route_sync` (aggregate = Docker host). One handler per type |
+| `aggregate_id` | uuid | no | Plain column (no FK): the row the type names. The handler reads its current state |
+| `status` | string(20) | no | `pending` \| `processing` \| `processed` \| `failed` |
+| `occurred_at` | datetime | no | When the change happened; oldest groups run first |
+| `next_attempt_at` | datetime | no | Not claimed before this (backoff, "retry later") |
+| `attempts` | int | no | Claims so far (a "retry later" is not counted); `failed` at the handler's `MaxAttempts` |
+| `locked_by` | string(300) | yes | Claim token (worker + claim id); renew / complete / release only by it |
+| `locked_until` | datetime | yes | The lease, renewed every third of `Outbox:LeaseSeconds` while the handler runs; expired → back to `pending` |
+| `processed_at` | datetime | yes | Set on success; processed rows are deleted after `Outbox:RetentionHours` |
+| `error` | string(2000) | yes | Last failure or "retry later" reason; never a secret |
+
+Audit columns (`created_by`, `created_at`, `updated_by`, `updated_at`).
+
 ### `api_tokens`
 
 Personal access tokens (`ApiToken`, added 2026-11-26; design `docs/superpowers/specs/2026-11-26-api-tokens-design.md`).
@@ -1271,6 +1309,10 @@ needed; global roles stay as they are.
 | `docker_application_domains` | `(workspace_id, docker_app_id)` (now) | FK index; domains of an application (auto-included) |
 | `docker_application_domains` | `(route_status)` (now) | Route sync worker: hosts with pending domains (all workspaces) |
 | `docker_application_runs` | `(workspace_id, queued_at)` (now) | Docker runs list, newest first |
+| `outbox_messages` | `(status, next_attempt_at)` (now) | Outbox worker: due pending groups, expired leases, processed cleanup (all workspaces) |
+| `outbox_messages` | `(type, aggregate_id, status)` (now) | Claim of one group, its live-claim check, "already open" check of the route sync sweep |
+| `outbox_messages` | `(locked_by)` (now) | Renew, complete, release by claim token |
+| `outbox_messages` | `(workspace_id)` (now) | FK index (workspace delete) |
 | `docker_application_runs` | `(workspace_id, app_id, queued_at)` (now) | Run history of one application; "has an active run" (delete check) |
 | `docker_application_runs` | `(workspace_id, docker_host_id, queued_at)` (now) | Runs of one Docker host (`?dockerHostId=`: the run keeping a host busy) |
 | `docker_application_runs` | unique `(docker_host_id)` **where** `status IN ('queued','running')` (now, `ux_docker_application_runs_active_host`) | One active run per Docker host; `TryAddRunAsync` maps its violation to 409 `DOCKER_APP_HOST_BUSY`; also "active run on this server's host" (provisioning lock) |
@@ -1328,6 +1370,9 @@ needed; global roles stay as they are.
 | `provision_run_logs` | `(workspace_id, run_id, step_id, seq_from)` (planned) | Log of one step (UI filter) |
 
 ## Retention
+
+**Outbox messages:** `processed` rows are deleted after `Outbox:RetentionHours` (default 24) by the outbox worker;
+`failed` rows are kept.
 
 **Audit events (planned):** `Audit:RetentionDays` (validated at startup), deleted by a worker through the
 `(occurred_at)` index.

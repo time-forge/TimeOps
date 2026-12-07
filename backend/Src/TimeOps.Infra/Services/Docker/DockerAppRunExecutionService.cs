@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Features.Docker;
+using TimeOps.Application.Features.Outbox;
 using TimeOps.Application.Features.Health;
 using TimeOps.Application.Features.Runs;
 using TimeOps.Application.Features.Secrets;
@@ -32,7 +33,7 @@ public sealed class DockerAppRunExecutionService(
     ISecretResolutionService resolution,
     IAppHealthService health,
     IDockerRouteSync routeSync,
-    IDockerRouteSyncSignal routeSignal,
+    IOutbox outbox,
     IOptions<ProvisioningOptions> options,
     TimeProvider time,
     ILogger<DockerAppRunExecutionService> logger) : IDockerAppRunExecutionService
@@ -183,7 +184,7 @@ public sealed class DockerAppRunExecutionService(
     /// After a successful apply or uninstall, apart from the run's own record (a domain saved during the run must not fail
     /// it): an apply puts the application's domains back to pending (an `up` may recreate containers and networks), an
     /// uninstall makes them inactive, and any proxy change puts every domain of the host back to pending (a new proxy
-    /// container joined no network). Then the route sync is woken. Never fails the run.
+    /// container joined no network). Then a route sync of the host is published to the outbox. Never fails the run.
     /// </summary>
     private async Task WakeRoutesAsync(DockerAppRun run, DockerApp? app, RunStatus status)
     {
@@ -194,12 +195,13 @@ public sealed class DockerAppRunExecutionService(
             // Uninstall too: the route sync (holding the host's lease) records them inactive and removes a route file an
             // earlier, still running sync may have written after the run's own cleanup.
             else await apps.MarkAppDomainsAsync(app.WorkspaceId, app.Id, DomainRouteStatus.Pending, CancellationToken.None);
+            await outbox.PublishAsync(app.WorkspaceId, OutboxMessageTypes.DockerRouteSync, app.DockerHostId, CancellationToken.None);
         }
         catch (Exception error)
         {
+            // The sweep (DockerRouteSyncWorker) still finds the pending domains.
             logger.LogWarning(error, "Marking the domains of Docker host {HostId} pending failed after run {RunId}", app.DockerHostId, run.Id);
         }
-        routeSignal.Notify();
     }
 
     private async Task<(RunStatus, string?)> RunAsync(DockerAppRun run, DockerApp app, DockerAppRunReporter reporter, Outcome outcome, CancellationToken ct)

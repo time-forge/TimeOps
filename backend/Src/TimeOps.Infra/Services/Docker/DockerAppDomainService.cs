@@ -5,6 +5,7 @@ using TimeOps.Application.Common;
 using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.Docker.Templates;
 using TimeOps.Application.Features.DomainNames;
+using TimeOps.Application.Features.Outbox;
 using TimeOps.Application.Services;
 using TimeOps.Contracts.Docker;
 using TimeOps.Domains.Entities;
@@ -14,7 +15,8 @@ namespace TimeOps.Infra.Services.Docker;
 
 /// <summary>
 /// Domains of a Docker application (spec 2026-12-05-docker-domains-design). A save never touches the host: it stores the
-/// domain (pending when the application is deployed), checks DNS (a warning only), audits, and wakes the route sync.
+/// domain (pending when the application is deployed) with a route sync outbox message for the host in the same save,
+/// checks DNS (a warning only), audits, and wakes the outbox worker (docs/docker-route-sync.md).
 /// </summary>
 public sealed class DockerAppDomainService(
     IDockerAppRepository apps,
@@ -22,7 +24,8 @@ public sealed class DockerAppDomainService(
     IDockerProxyLocator locator,
     IDomainDnsChecker dns,
     IGeneratedDomainFactory generated,
-    IDockerRouteSyncSignal signal,
+    IOutbox outbox,
+    IOutboxSignal signal,
     ISecretProtector secrets,
     IAuditService audit,
     DockerTemplateCatalog templates,
@@ -86,6 +89,8 @@ public sealed class DockerAppDomainService(
         if (domain is null) return DomainErrors.NotFound(domainId);
         if (app.Domains.Any(d => d.RedirectToId == domainId)) return DomainErrors.RedirectInvalid(DomainErrors.RedirectTargetedReason);
         app.RemoveDomain(domainId);
+        // No pending domain is left behind: the message is what removes the route (the app's last domain too).
+        await EnqueueSyncAsync(app, ct);
         await apps.SaveChangesAsync(ct);
         await audit.RecordAsync(Entry(app, domain, AuditActions.DockerDomainDelete), ct);
         signal.Notify();
@@ -117,6 +122,7 @@ public sealed class DockerAppDomainService(
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return DockerAppErrors.NotFound(appId);
         app.MarkDomainsPending();
+        await EnqueueSyncAsync(app, ct);
         await apps.SaveChangesAsync(ct);
         signal.Notify();
         return await ListResponseAsync(app, ct);
@@ -157,7 +163,8 @@ public sealed class DockerAppDomainService(
         var dockerHost = await hosts.FindAsync(app.WorkspaceId, app.DockerHostId, ct);
         var result = await dns.CheckAsync(Hostname.Parse(domain.Hostname), new PublicAddresses(dockerHost?.PublicIpv4, dockerHost?.PublicIpv6), ct);
         domain.RecordDns(result.Status, DockerDomainMappings.WriteAddresses(result.Addresses), Now);
-        // The unique index decides a race between two saves of the same hostname + path.
+        await EnqueueSyncAsync(app, ct);
+        // The unique index decides a race between two saves of the same hostname + path (the message is dropped with it).
         if (!await apps.TrySaveDomainsAsync(ct))
             return DomainErrors.Taken(domain.Hostname, domain.Path,
                 await apps.FindDomainOwnerAsync(app.WorkspaceId, app.DockerHostId, domain.Hostname, domain.Path, domain.Id, ct) ?? app.Name);
@@ -165,6 +172,10 @@ public sealed class DockerAppDomainService(
         signal.Notify();
         return domain.ToResponse(await WarningsAsync(app, domain.Hostname, ct));
     }
+
+    /// <summary>A route sync of the application's host, saved with the caller's change.</summary>
+    private ValueTask EnqueueSyncAsync(DockerApp app, CancellationToken ct) =>
+        outbox.EnqueueAsync(app.WorkspaceId, OutboxMessageTypes.DockerRouteSync, app.DockerHostId, ct);
 
     private async Task<IReadOnlyList<string>> WarningsAsync(DockerApp app, string hostname, CancellationToken ct)
     {
