@@ -77,4 +77,4 @@ A user change made during a sync moves the domain's `change_token`; the sync's r
 | Sync | `IDockerRouteSync` → `Infra/Services/Docker/DockerRouteSync.cs` |
 | Sweep | `Api/Workers/DockerRouteSyncWorker.cs` |
 | Host lease | `IDockerHostRepository.TryClaimRouteSyncAsync` / `ReleaseRouteSyncAsync` |
-| Tests | `FeatureTests/DockerTest/DockerDomainTests.cs` (`DeleteLastDomain_RemovesRouteFile` and the route tests) |
+| Tests | `FeatureTests/DockerTest/DockerDomainTests.cs` (`DeleteLastDomain_RemovesRouteFile`, `RouteSyncHandler_*`, the route tests); sweep: `FeatureTests/OutboxTest/OutboxTests.cs` (`RouteSyncSweep_*`) |

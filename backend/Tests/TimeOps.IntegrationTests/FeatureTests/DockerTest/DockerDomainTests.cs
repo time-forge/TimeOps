@@ -5,6 +5,10 @@ using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.DomainNames;
+using TimeOps.Application.Features.Outbox;
+using TimeOps.Domains.Repositories;
+using TimeOps.Infra.Services.Docker;
+using Microsoft.Extensions.DependencyInjection;
 using TimeOps.Contracts.Docker;
 using TimeOps.Contracts.Runs;
 using TimeOps.IntegrationTests.FeatureTests.ServerTest;
@@ -407,6 +411,41 @@ public sealed class DockerDomainTests(DockerApiFactory api) : IClassFixture<Dock
         // The run marks them pending; the route sync records them inactive (and removes a file a racing sync wrote).
         Assert.Equal(DomainRouteStatus.Inactive, Assert.Single((await SettledAsync(host.Ws, app.Id)).Domains).RouteStatus);
         Assert.Null(ProxyFile(host, "app-shop.yaml"));
+    }
+
+    [Fact]
+    public async Task RouteSyncHandler_HostLeaseHeld_AsksRetry_ThenSyncs()
+    {
+        var host = await HostAsync();
+        await InstallProxyAsync(host);
+        var work = new OutboxWork(host.Ws.Id, OutboxMessageTypes.DockerRouteSync, host.Docker.Id, "test-claim", 1);
+        await using var scope = api.Services.CreateAsyncScope();
+        var handler = scope.ServiceProvider.GetServices<IOutboxHandler>().OfType<DockerRouteSyncHandler>().Single();
+        var hosts = scope.ServiceProvider.GetRequiredService<IDockerHostRepository>();
+        Assert.True(await hosts.TryClaimRouteSyncAsync(host.Docker.Id, "another-sync", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow, Ct));
+
+        var busy = await handler.HandleAsync(work, Ct);
+
+        Assert.NotNull(busy.RetryAfter);
+        Assert.Equal(DockerRouteSyncHandler.HostBusyReason, busy.Reason);
+
+        await hosts.ReleaseRouteSyncAsync(host.Docker.Id, "another-sync", Ct);
+        Assert.Same(OutboxOutcome.Done, await handler.HandleAsync(work, Ct));
+        // The handler released its own lease.
+        Assert.True(await hosts.TryClaimRouteSyncAsync(host.Docker.Id, "after", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow, Ct));
+        await hosts.ReleaseRouteSyncAsync(host.Docker.Id, "after", Ct);
+    }
+
+    [Fact]
+    public async Task RouteSyncHandler_HostDeleted_Done()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        await using var scope = api.Services.CreateAsyncScope();
+        var handler = scope.ServiceProvider.GetServices<IOutboxHandler>().OfType<DockerRouteSyncHandler>().Single();
+
+        var outcome = await handler.HandleAsync(new OutboxWork(ws.Id, OutboxMessageTypes.DockerRouteSync, Guid.NewGuid(), "test-claim", 1), Ct);
+
+        Assert.Same(OutboxOutcome.Done, outcome);
     }
 
     [Fact]
