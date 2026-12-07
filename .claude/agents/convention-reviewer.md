@@ -41,6 +41,10 @@ tells you which files or change to review; if not, review the most recently chan
 5. **Provisioning**: profiles are strict YAML data; steps idempotent (`check` → apply → re-check); inputs only via
    environment variables; sensitive outputs masked; risky steps use `verifyConnectivity`; host keys pinned.
 6. **Runs/jobs**: DB is the source of truth; interrupted = expired lease, never status alone; no automatic re-run.
+   Exclusivity ("one at a time", "already running", claims) only through a DB compare-and-swap claim with owner +
+   lease timestamp: flag any **new** `static` mutable field, singleton `lock`/`SemaphoreSlim`/`Monitor`, or in-memory
+   set/flag used to decide who runs what (grep `lock (`, `SemaphoreSlim`, `static readonly .*Dictionary|HashSet`).
+   Allowed: locks around an object's own private buffer, wake-up signals (`Channel`, `*Signal`).
 7. **Security**: no secret in logs, command lines or build args; the CLI never stores key material.
 8. **Docs**: `AGENTS.md`, rules or `docs/roadmap.md` updated when a convention changed.
 

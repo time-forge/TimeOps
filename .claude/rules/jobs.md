@@ -14,6 +14,41 @@ paths:
 - Statuses: `Queued → Running → Succeeded | Failed | Cancelled | Interrupted`.
 - A running row carries `OwnerId` (the process) and `LeaseExpiresAt`; the owner extends the lease while it works.
 
+## Coordination: database only, never in-process locks
+
+- **Who runs what is decided in the database, never in memory.** Exclusivity ("one at a time", "already running",
+  "claimed by", "done once") is a row: a compare-and-swap claim (`ExecuteUpdateAsync ... WHERE status = <expected>`;
+  1 row = claimed, 0 rows = someone else has it) that writes the owner and a **lease timestamp** (`OwnerId` +
+  `LeaseExpiresAt` on runs, `locked_by` + `locked_until` on outbox messages). The owner renews the lease while it
+  works; a sweep treats an expired lease as a dead owner. Works the same on SQLite and Postgres (no `SKIP LOCKED`, no
+  advisory locks).
+- **Forbidden for coordination**: a `static` field, a singleton holding `lock`, `SemaphoreSlim`, `Monitor`,
+  `ConcurrentDictionary`/`HashSet` of "running" ids, a `bool isRunning` flag, or any other in-process state. It is
+  lost on restart (work looks running forever or runs twice), invisible to a second process (CLI, another replica),
+  and untestable across processes.
+
+  ```csharp
+  // Wrong: process memory decides
+  public sealed class RouteSyncService
+  {
+      private static readonly SemaphoreSlim Gate = new(1, 1);
+      private static readonly HashSet<Guid> Running = [];
+  }
+
+  // Right: the row decides
+  var claimed = await repo.TryClaimAsync(id, owner, now, now + lease, ct); // CAS on status + lease
+  if (!claimed) return;                                                    // another worker has it
+  ```
+
+- **Allowed** (not coordination):
+  - Thread safety of an object's **own private state** inside one operation (a reporter's `lock` around its line
+    buffer, `Interlocked` on a dispose flag).
+  - **Wake-up signals** (`Channel<Guid>`, `IDockerRouteSyncSignal`): they only wake a worker, which then reads and
+    claims rows in the DB. Losing a signal (restart) only delays work until the next interval tick.
+  - Caches of read-only data that can be rebuilt from the DB.
+- **Known debt** (process-wide gates kept for now; move them to a DB claim when the code is touched): `SetupLock`,
+  `LoginLock` (`Infra/Services/Auth/ProcessLocks.cs`), `SecretApplyGate` (`SecretApplySequencer`). Do not add new ones.
+
 ## Interrupted work
 
 - On start, mark `Interrupted` only rows whose **lease has expired**. Never use the status alone: another CLI

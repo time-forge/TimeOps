@@ -149,6 +149,10 @@ Rules:
   `TimeOps.Application/Abstractions/` with an `InMemory*` implementation registered by hand as a singleton in
   `InfraSetup` (`IRunLogBuffer`, `ITerminalSessions`). Work that continues after a scoped service returns (the
   terminal output pump) uses only singletons.
+- **Never coordinate work in memory**: no `static` field, singleton `lock`/`SemaphoreSlim`, set of "running" ids or
+  flag to decide "one at a time" / "already running" / "claimed". That is a DB claim with owner + lease timestamp
+  (compare-and-swap `ExecuteUpdateAsync`), renewed while working: `.claude/rules/jobs.md` "Coordination". The
+  in-process state above holds data (buffers, sessions), never the decision who runs what.
 - Shared logic used by several services (slug generation, bootstrap): interface in `TimeOps.Application/Services/`,
   implementation in `TimeOps.Infra/Services/{Feature}/`, injected like any other service.
 
