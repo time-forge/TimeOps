@@ -189,7 +189,7 @@ TimeOps/
 │   │           TimeOps.Cli · TimeOps.Api
 │   └── Tests/  TimeOps.IntegrationTests · TimeOps.Provisioning.E2E
 ├── frontend/                    React (Vite + TypeScript), phase 3
-└── deploy/                      docker/Dockerfile · compose/ · install/install.sh · k8s/ (later)
+└── deploy/                      docker/Dockerfile · docker/install.sh · docker/uninstall.sh · k8s/
 ```
 
 | Project | Type | Responsibility | Main packages (planned) |

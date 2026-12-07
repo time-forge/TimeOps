@@ -3,6 +3,35 @@
 TimeOps ships as **one container image** (and a desktop app, see "Desktop app" below): the Api with the React UI embedded (`deploy/docker/Dockerfile`), published to
 Docker Hub as `ghcr.io/time-forge/timeops` for `linux/amd64` and `linux/arm64`.
 
+## Install on a server
+
+On a Linux server (amd64 or arm64), `deploy/docker/install.sh` does the steps of [Run the image](#run-the-image) below:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/time-forge/TimeOps/main/deploy/docker/install.sh -o install.sh
+sudo sh install.sh --version v0.1.0-dev.13      # without --version: the newest stable release
+```
+
+It installs Docker when missing (`get.docker.com`), creates the master key once in `/etc/timeops/master.env` (mode
+0600, never printed, never replaced), pulls the image and runs the container `timeops` on `0.0.0.0:8080` (`--port`
+to change) with the volume `timeops-data`, then waits for `/readyz`. **Run it again to upgrade** (`--version` the new
+release): it first backs up the database into the volume (`/data/backups/timeops-<time>.db`), then replaces the
+container. If the volume exists but the key file does not, it stops instead of creating a key that cannot read the
+database: put the saved key back first.
+
+After the install: save the key apart from the server (`sudo cat /etc/timeops/master.env`), open
+`http://<server-ip>:8080` and create the first admin right away (until one exists, the first visitor becomes the
+system admin). Docker publishes the port past `ufw`/`firewalld`; only the cloud firewall (security group) limits it.
+The page is plain HTTP: put TimeOps behind a domain with HTTPS before real use.
+
+The install stops before changing anything when the port is taken (by another container or a process on the
+server) and names it: run it again with `--port <free port>`.
+
+**Remove it** with `deploy/docker/uninstall.sh`. `sudo sh uninstall.sh` removes the container and keeps the volume and
+the master key (install.sh starts TimeOps again on the same data). `sudo sh uninstall.sh --purge` asks you to type
+`delete`, copies the database to `/root/timeops-final-<time>.db`, then deletes the container, the volume, the master
+key and the images (`--yes` skips the question). Docker and the apps TimeOps deployed are never touched.
+
 ## Run the image
 
 ```bash
