@@ -235,6 +235,11 @@ export function DockerDomainsTab({
                           generated
                         </ToneBadge>
                       )}
+                      {d.hsts && (
+                        <ToneBadge tone="muted" className="ml-2">
+                          HSTS
+                        </ToneBadge>
+                      )}
                       {d.warnings.map((w) => (
                         <p key={w} className="mt-1 text-xs text-warning">
                           {w}
@@ -356,6 +361,7 @@ const schema = z.object({
       "A port is 1–65535."
     ),
   https: z.boolean(),
+  hsts: z.boolean(),
   redirectToId: z.string(),
 })
 type DomainForm = z.infer<typeof schema>
@@ -389,12 +395,14 @@ function DomainDialog({
       service: domain?.service ?? services[0] ?? "",
       port: domain ? String(domain.port) : "",
       https: domain?.https ?? true,
+      hsts: domain?.hsts ?? false,
       redirectToId: domain?.redirectToId ?? NO_REDIRECT,
     },
   })
   const { errors } = form.formState
   const path = useWatch({ control: form.control, name: "path" })
   const redirecting = useWatch({ control: form.control, name: "redirectToId" }) !== NO_REDIRECT
+  const https = useWatch({ control: form.control, name: "https" })
   // A redirect points to a domain that is not itself a redirect (no chains).
   const targets = domains.filter((d) => d.id !== domain?.id && !d.redirectToId)
   const redirectItems = [
@@ -418,6 +426,7 @@ function DomainDialog({
           service: values.service,
           port: values.port ? Number(values.port) : null,
           https: values.https,
+          hsts: values.https && values.hsts,
           redirectToId: values.redirectToId === NO_REDIRECT ? null : values.redirectToId,
         },
       },
@@ -584,6 +593,30 @@ function DomainDialog({
                     <FieldLabel htmlFor="domain-https" className="font-normal">
                       HTTPS with a Let&apos;s Encrypt certificate (HTTP redirects to HTTPS)
                     </FieldLabel>
+                  </Field>
+                )}
+              />
+              <Controller
+                control={form.control}
+                name="hsts"
+                render={({ field }) => (
+                  <Field orientation="horizontal">
+                    <Checkbox
+                      id="domain-hsts"
+                      checked={https && field.value}
+                      disabled={!https}
+                      onCheckedChange={(checked) => field.onChange(checked === true)}
+                    />
+                    <div className="space-y-1">
+                      <FieldLabel htmlFor="domain-hsts" className="font-normal">
+                        Tell browsers to always use HTTPS (HSTS, one year)
+                      </FieldLabel>
+                      <FieldDescription>
+                        Turn on once the certificate is issued. Browsers that visited keep using
+                        HTTPS for a year, even if you turn HTTPS off, and refuse a broken
+                        certificate.
+                      </FieldDescription>
+                    </div>
                   </Field>
                 )}
               />

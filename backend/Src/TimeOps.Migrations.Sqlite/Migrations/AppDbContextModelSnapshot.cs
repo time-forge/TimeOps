@@ -1549,6 +1549,10 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("hostname");
 
+                    b.Property<bool>("Hsts")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("hsts");
+
                     b.Property<bool>("Https")
                         .HasColumnType("INTEGER")
                         .HasColumnName("https");

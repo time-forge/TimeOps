@@ -347,6 +347,32 @@ public sealed class DockerDomainTests(DockerApiFactory api) : IClassFixture<Dock
     }
 
     [Fact]
+    public async Task Domain_Hsts_WrittenToRoute_AndOffWithoutHttps()
+    {
+        var host = await HostAsync();
+        await InstallProxyAsync(host);
+        var app = await AppAsync(host);
+        await RunAsync(host.Ws, app.Id, DockerAppRunMode.Apply);
+
+        var domain = await ApiAssert.Success<DockerDomainResponse>(await host.Ws.Client.PostAsJsonAsync(DomainsUrl(host.Ws, app.Id),
+            new SaveDockerDomainRequest("shop.example.com", null, null, "web", null, true, null, Hsts: true), TestJson.Options, Ct));
+        await SettledAsync(host.Ws, app.Id);
+
+        Assert.True(domain.Hsts);
+        Assert.Contains("stsSeconds: 31536000", ProxyFile(host, "app-shop.yaml"));
+
+        await ApiAssert.Error(await host.Ws.Client.PutAsJsonAsync($"{DomainsUrl(host.Ws, app.Id)}/{domain.Id}",
+                new SaveDockerDomainRequest("shop.example.com", null, null, "web", null, false, null, Hsts: true), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+        var plain = await ApiAssert.Success<DockerDomainResponse>(await host.Ws.Client.PutAsJsonAsync($"{DomainsUrl(host.Ws, app.Id)}/{domain.Id}",
+            new SaveDockerDomainRequest("shop.example.com", null, null, "web", null, false, null), TestJson.Options, Ct));
+        await SettledAsync(host.Ws, app.Id);
+
+        Assert.False(plain.Hsts);
+        Assert.DoesNotContain("stsSeconds", ProxyFile(host, "app-shop.yaml"));
+    }
+
+    [Fact]
     public async Task DeleteLastDomain_RemovesRouteFile()
     {
         var host = await HostAsync();

@@ -2985,6 +2985,8 @@ export interface components {
             certHint?: null | string;
             /** Format: date-time */
             certCheckedAt?: null | string;
+            /** @default false */
+            hsts: boolean;
         };
         /** @enum {unknown} */
         DockerHostKind: "standalone";
@@ -3693,6 +3695,7 @@ export interface components {
             https: null | boolean;
             /** Format: uuid */
             redirectToId: null | string;
+            hsts?: null | boolean;
         };
         ScaleWorkloadRequest: {
             /** Format: int32 */

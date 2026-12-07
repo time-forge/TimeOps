@@ -154,7 +154,7 @@ files. Saving a domain never runs or restarts the application. Service: `IDocker
 | Method | Route | Body → success | Errors |
 |---|---|---|---|
 | GET | `/api/v1/workspaces/{ws}/docker-apps/{appId}/domains` | `DockerDomainListResponse { domains[], services[] (compose services), proxy (state), publicIpv4, publicIpv6, maxDomains }` | 404 `DOCKER_APP_NOT_FOUND` |
-| POST | `…/domains` | `SaveDockerDomainRequest { hostname, path?, stripPath?, service, port?, https?, redirectToId? }` → `DockerDomainResponse` (DNS checked once; `warnings` when the same hostname is used on another Docker host of the workspace) | 400 `VALIDATION_FAILED` (path, port 1–65535) / `DOMAIN_INVALID` (`details.hostname`: scheme, port, wildcard, IP, labels) / `DOMAIN_SERVICE_UNKNOWN` / `DOMAIN_REDIRECT_INVALID` (unknown target, chain) / `DOMAIN_PROXY_APP`, 404 `DOCKER_APP_NOT_FOUND`, 409 `DOMAIN_TAKEN` (hostname + path on this host) / `DOMAIN_LIMIT` (20 per application) |
+| POST | `…/domains` | `SaveDockerDomainRequest { hostname, path?, stripPath?, service, port?, https?, redirectToId?, hsts? }` → `DockerDomainResponse` (DNS checked once; `warnings` when the same hostname is used on another Docker host of the workspace) | 400 `VALIDATION_FAILED` (path, port 1–65535, `hsts` with `https: false`) / `DOMAIN_INVALID` (`details.hostname`: scheme, port, wildcard, IP, labels) / `DOMAIN_SERVICE_UNKNOWN` / `DOMAIN_REDIRECT_INVALID` (unknown target, chain) / `DOMAIN_PROXY_APP`, 404 `DOCKER_APP_NOT_FOUND`, 409 `DOMAIN_TAKEN` (hostname + path on this host) / `DOMAIN_LIMIT` (20 per application) |
 | PUT | `…/domains/{domainId}` | same body → `DockerDomainResponse` | as POST, plus 404 `DOMAIN_NOT_FOUND`; `DOMAIN_REDIRECT_INVALID` when other domains redirect to it and it would redirect too |
 | DELETE | `…/domains/{domainId}` | 204 | 404 `DOMAIN_NOT_FOUND`, 400 `DOMAIN_REDIRECT_INVALID` (other domains redirect to it) |
 | POST | `…/domains/generate` | → `DockerDomainResponse`: `<app>-<6 chars>.<a-b-c-d>.sslip.io`, HTTP only, DNS check skipped, the template's main service (else the first) | 400 `DOMAIN_NO_PUBLIC_ADDRESS` / `DOMAIN_PROXY_APP` / `DOMAIN_SERVICE_UNKNOWN`, 409 `DOMAIN_LIMIT` |
@@ -165,8 +165,11 @@ files. Saving a domain never runs or restarts the application. Service: `IDocker
 
 `DockerDomainResponse { id, hostname, path, stripPath, service, port, https, redirectToId, generated, routeStatus,
 routeError, routeSyncedAt, dnsStatus, dnsAddresses, dnsCheckedAt, certStatus, certNotAfter, createdAt, warnings, certIssuer,
-certError, certHint, certCheckedAt }`:
+certError, certHint, certCheckedAt, hsts }`:
 
+- `hsts`: browsers are told to use HTTPS only for the hostname (`Strict-Transport-Security: max-age=31536000`, no
+  `includeSubDomains`, no `preload`), added by a `headers` middleware on the HTTPS router. Off by default and whenever
+  `https` is off. Browsers that saw it keep HTTPS for a year, even if HTTPS is turned off later.
 - `routeStatus`: `pending` (the sync has not written it yet), `active`, `failed` (`routeError`: e.g. the service has no
   running container, or it uses the host network), `waiting_proxy` (no proxy, or not running), `inactive` (the
   application is not deployed; an uninstall marks its domains pending and the sync records them inactive and removes

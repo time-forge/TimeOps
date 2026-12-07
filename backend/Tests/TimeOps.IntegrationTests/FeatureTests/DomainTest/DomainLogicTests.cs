@@ -148,6 +148,32 @@ public sealed class DomainLogicTests
     }
 
     [Fact]
+    public void RenderApp_Hsts_HeaderMiddlewareOnHttpsRouterOnly()
+    {
+        var yaml = new TraefikRouteRenderer().RenderApp("shop",
+            [new ProxyRoute(Hostname.Parse("shop.example.com"), "/", false, ["http://shop-web-1:3000"], DockerProxy.CertResolver, null, Hsts: true)]);
+
+        var http = Node(Load(yaml), "http");
+        Assert.Equal(TraefikRouteRenderer.HstsMaxAgeSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Text(Node(http, "middlewares", "shop-0-hsts", "headers"), "stsSeconds"));
+        var secure = (YamlSequenceNode)Node(http, "routers", "shop-0").Children[new YamlScalarNode("middlewares")];
+        Assert.Equal(["shop-0-hsts"], secure.Children.Select(c => ((YamlScalarNode)c).Value));
+        var plain = (YamlSequenceNode)Node(http, "routers", "shop-0-http").Children[new YamlScalarNode("middlewares")];
+        Assert.Equal([DockerProxy.HttpsRedirectMiddleware], plain.Children.Select(c => ((YamlScalarNode)c).Value));
+        Assert.DoesNotContain("include", yaml, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("preload", yaml, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void RenderApp_HstsWithoutHttps_NoHeader()
+    {
+        var yaml = new TraefikRouteRenderer().RenderApp("shop",
+            [new ProxyRoute(Hostname.Parse("shop.example.com"), "/", false, ["http://shop-web-1:3000"], null, null, Hsts: true)]);
+
+        Assert.DoesNotContain("stsSeconds", yaml);
+    }
+
+    [Fact]
     public void RenderShared_HttpsRedirectMiddleware_NoRouters()
     {
         var http = Node(Load(new TraefikRouteRenderer().RenderShared()), "http");

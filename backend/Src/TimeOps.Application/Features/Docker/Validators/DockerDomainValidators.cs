@@ -11,6 +11,7 @@ public sealed class SaveDockerDomainRequestValidator : AbstractValidator<SaveDoc
 {
     private const string PathMessage = "The path starts with '/' and holds no '..', query (?) or fragment (#).";
     private const string StripMessage = "Strip path needs a path other than '/'.";
+    private const string HstsMessage = "HSTS needs HTTPS.";
     private const string ServicePattern = "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$";
     private const string ServiceMessage = "A compose service name: letters, digits, '_', '.' and '-'.";
 
@@ -22,6 +23,7 @@ public sealed class SaveDockerDomainRequestValidator : AbstractValidator<SaveDoc
         RuleFor(x => x.Service).NotEmpty().MaximumLength(DockerAppDomain.ServiceMaxLength)
             .Matches(ServicePattern).WithMessage(ServiceMessage);
         RuleFor(x => x.Port).InclusiveBetween(DockerAppDomain.MinPort, DockerAppDomain.MaxPort);
+        RuleFor(x => x.Hsts).Must(h => h != true).When(x => x.Https == false).WithMessage(HstsMessage);
     }
 }
 

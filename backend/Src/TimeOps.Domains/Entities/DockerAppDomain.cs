@@ -71,7 +71,7 @@ public sealed partial class DockerAppDomain : AuditedEntity<Guid>
     public const string EmptyList = "[]";
 
     internal DockerAppDomain(Guid workspaceId, Guid dockerAppId, Guid dockerHostId, Hostname hostname, string path, bool stripPath, string service,
-        int port, bool https, Guid? redirectToId, bool generated, DomainRouteStatus routeStatus, string actor, DateTime now)
+        int port, bool https, Guid? redirectToId, bool generated, DomainRouteStatus routeStatus, string actor, DateTime now, bool hsts = false)
         : base(Guid.CreateVersion7())
     {
         WorkspaceId = workspaceId;
@@ -79,7 +79,7 @@ public sealed partial class DockerAppDomain : AuditedEntity<Guid>
         DockerHostId = dockerHostId;
         Generated = generated;
         SetCreatedBy(actor, now);
-        Set(hostname, path, stripPath, service, port, https, redirectToId);
+        Set(hostname, path, stripPath, service, port, https, redirectToId, hsts);
         RouteStatus = routeStatus;
         DnsStatus = generated ? DomainDnsStatus.Skipped : DomainDnsStatus.NotChecked;
     }
@@ -109,6 +109,12 @@ public sealed partial class DockerAppDomain : AuditedEntity<Guid>
     public int Port { get; private set; }
 
     public bool Https { get; private set; }
+
+    /// <summary>
+    /// Browsers are told to use HTTPS only for this hostname (<c>Strict-Transport-Security</c>, one year, no subdomains,
+    /// no preload). Only with <see cref="Https"/>: off whenever HTTPS is off.
+    /// </summary>
+    public bool Hsts { get; private set; }
 
     /// <summary>Another domain of the same application this one redirects to (308); that one never redirects itself.</summary>
     public Guid? RedirectToId { get; private set; }
@@ -151,9 +157,10 @@ public sealed partial class DockerAppDomain : AuditedEntity<Guid>
 
     public static bool IsValidPath(string? path) => path is { Length: > 0 and <= PathMaxLength } && PathRegex().IsMatch(path) && !path.Contains("..", StringComparison.Ordinal);
 
-    internal void Update(Hostname hostname, string path, bool stripPath, string service, int port, bool https, Guid? redirectToId, string actor, DateTime now)
+    internal void Update(Hostname hostname, string path, bool stripPath, string service, int port, bool https, Guid? redirectToId, string actor, DateTime now,
+        bool hsts = false)
     {
-        Set(hostname, path, stripPath, service, port, https, redirectToId);
+        Set(hostname, path, stripPath, service, port, https, redirectToId, hsts);
         ChangeToken = Guid.NewGuid();
         SetUpdatedBy(actor, now);
     }
@@ -203,7 +210,7 @@ public sealed partial class DockerAppDomain : AuditedEntity<Guid>
 
     private static string? Truncate(string? value, int max) => value is null || value.Length <= max ? value : value[..max];
 
-    private void Set(Hostname hostname, string path, bool stripPath, string service, int port, bool https, Guid? redirectToId)
+    private void Set(Hostname hostname, string path, bool stripPath, string service, int port, bool https, Guid? redirectToId, bool hsts)
     {
         if (string.IsNullOrEmpty(hostname.Value)) throw new ArgumentException("Hostname is required.", nameof(hostname));
         if (!IsValidPath(path)) throw new ArgumentException("The path must start with '/' and hold no '..', query or fragment.", nameof(path));
@@ -229,6 +236,7 @@ public sealed partial class DockerAppDomain : AuditedEntity<Guid>
         Service = service;
         Port = port;
         Https = secure;
+        Hsts = secure && hsts;
         RedirectToId = redirectToId;
     }
 

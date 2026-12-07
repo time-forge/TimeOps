@@ -240,7 +240,7 @@ The route, network join and file are the same. Two things differ:
 | | Generated (`<app>-xxxxxx.<a-b-c-d>.sslip.io`) | Your domain |
 |---|---|---|
 | DNS | sslip.io answers the IP written in the name: nothing to create | an `A` (and optionally `AAAA`) record to the host's public address; "DNS records" lists them |
-| TLS | HTTP only (one `http` router) | HTTPS by default: an `https` router with `certResolver` and an `http` router redirecting to it |
+| TLS | HTTP only (one `http` router) | HTTPS by default: an `https` router with `certResolver` and an `http` router redirecting to it; HSTS (optional, per domain) adds a `<router>-hsts` `headers` middleware (`stsSeconds` one year) to the `https` router, defined in the app's file so older shared files need no change |
 | DNS check | skipped | `ok` / `mismatch` / `missing` / `proxied` (Cloudflare range); a warning, never blocks a save |
 
 ### Certificates

@@ -32,6 +32,11 @@ public sealed class TraefikRouteRenderer : IProxyRouteRenderer
     private const string Permanent = "permanent";
     private const string Scheme = "scheme";
     private const string Https = "https";
+    private const string Headers = "headers";
+    private const string StsSeconds = "stsSeconds";
+    private const string HstsSuffix = "-hsts";
+    /// <summary>One year: long enough to matter, short enough to recover from. No includeSubDomains, no preload.</summary>
+    public const int HstsMaxAgeSeconds = 31_536_000;
     /// <summary>Traefik's built-in service for routers that only redirect.</summary>
     private const string NoopService = "noop@internal";
     private const string HttpSuffix = "-http";
@@ -81,7 +86,9 @@ public sealed class TraefikRouteRenderer : IProxyRouteRenderer
             if (route.CertResolver is { } resolver)
             {
                 routers[name + HttpSuffix] = Router(rule, Http, [DockerProxy.HttpsRedirectMiddleware], service);
-                var secure = Router(rule, Https, own, service);
+                // Defined in this file (not the shared one): a proxy whose shared file predates it still finds it.
+                if (route.Hsts) middlewares[name + HstsSuffix] = Map(Headers, Map(StsSeconds, HstsMaxAgeSeconds));
+                var secure = Router(rule, Https, route.Hsts ? [.. own, name + HstsSuffix] : own, service);
                 secure[Tls] = Map(CertResolver, resolver);
                 routers[name] = secure;
             }

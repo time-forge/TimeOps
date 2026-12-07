@@ -20,7 +20,7 @@ public static class DockerDomainMappings
             Enum.Parse<ContractRoute>(d.RouteStatus.ToString()), d.RouteError, d.RouteSyncedAt,
             Enum.Parse<ContractDns>(d.DnsStatus.ToString()), ReadAddresses(d.DnsAddressesJson), d.DnsCheckedAt,
             Enum.Parse<ContractCert>(d.CertStatus.ToString()), d.CertNotAfter, d.CreatedAt, warnings ?? [],
-            d.CertIssuer, d.CertError, CertificateHints.For(d.CertStatus, d.DnsStatus, d.CertError), d.CertCheckedAt);
+            d.CertIssuer, d.CertError, CertificateHints.For(d.CertStatus, d.DnsStatus, d.CertError), d.CertCheckedAt, d.Hsts);
 
     /// <summary>A row of the workspace's Domains page.</summary>
     public static DomainListItemResponse ToListItem(this DockerAppDomain d, string appName, string hostName) =>

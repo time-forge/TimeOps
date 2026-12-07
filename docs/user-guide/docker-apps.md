@@ -140,6 +140,10 @@ port 80 or turn off a CDN proxy) or **not checked** (the host could not be reach
 checks again after each change, on **Recheck**, and in the background. **Networking → Domains** lists every domain of
 the workspace with its certificate, and filters the ones expiring soon.
 
+**HSTS** (edit a domain → "Tell browsers to always use HTTPS"): once the certificate is issued, browsers that visited
+the site use HTTPS only for a year, even when someone types `http://`. Leave it off while testing: a browser that saw
+it refuses a broken or staging certificate, and keeps HTTPS for a year even if you turn HTTPS off.
+
 To move from staging to real certificates (or back): **Docker hosts → proxy Settings → Switch to production**. The
 proxy restarts and every HTTPS domain of that host gets a new certificate within a minute or two.
 

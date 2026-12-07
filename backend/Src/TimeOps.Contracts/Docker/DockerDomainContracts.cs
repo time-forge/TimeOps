@@ -53,8 +53,9 @@ public enum DockerProxyStatus
 /// <param name="Port">The service's container port; null = the template's port, else the first exposed one, else 80.</param>
 /// <param name="Https">Let's Encrypt certificate + HTTP → HTTPS redirect; null = true. Always off for generated domains.</param>
 /// <param name="RedirectToId">Redirect (308) to another domain of the same application, e.g. apex → www.</param>
+/// <param name="Hsts">Tell browsers to use HTTPS only (<c>Strict-Transport-Security</c>, one year); needs HTTPS. Null = off.</param>
 public sealed record SaveDockerDomainRequest(string Hostname, string? Path, bool? StripPath, string Service, int? Port, bool? Https,
-    Guid? RedirectToId);
+    Guid? RedirectToId, bool? Hsts = null);
 
 /// <param name="DnsAddresses">The A / AAAA values seen by the last check.</param>
 /// <param name="RouteError">Why the last sync failed (no secret).</param>
@@ -85,7 +86,8 @@ public sealed record DockerDomainResponse(
     string? CertIssuer = null,
     string? CertError = null,
     string? CertHint = null,
-    DateTime? CertCheckedAt = null);
+    DateTime? CertCheckedAt = null,
+    bool Hsts = false);
 
 /// <summary>The Domains tab of a Docker application.</summary>
 /// <param name="Services">The compose services a domain may target.</param>

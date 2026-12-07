@@ -196,24 +196,24 @@ public sealed partial class DockerApp : AggregateRoot
 
     /// <summary>Adds a domain: <see cref="DomainRouteStatus.Pending"/> when deployed (the route sync routes it), else inactive.</summary>
     public DockerAppDomain AddDomain(Hostname hostname, string path, bool stripPath, string service, int port, bool https, Guid? redirectToId,
-        bool generated, string actor, DateTime now)
+        bool generated, string actor, DateTime now, bool hsts = false)
     {
         if (Role == DockerAppRole.Proxy) throw new InvalidOperationException("The proxy application has no domains.");
         if (_domains.Count >= MaxDomains) throw new InvalidOperationException($"At most {MaxDomains} domains per application.");
         if (redirectToId is { } target && _domains.All(d => d.Id != target)) throw new ArgumentException("Unknown redirect target.", nameof(redirectToId));
         var domain = new DockerAppDomain(WorkspaceId, Id, DockerHostId, hostname, path, stripPath, service, port, https, redirectToId, generated,
-            RouteFor(), actor, now);
+            RouteFor(), actor, now, hsts);
         _domains.Add(domain);
         return domain;
     }
 
     /// <summary>Changes a domain; every domain of the application goes back to pending (its route file is rebuilt).</summary>
     public void UpdateDomain(Guid domainId, Hostname hostname, string path, bool stripPath, string service, int port, bool https, Guid? redirectToId,
-        string actor, DateTime now)
+        string actor, DateTime now, bool hsts = false)
     {
         var domain = _domains.First(d => d.Id == domainId);
         if (redirectToId is { } target && _domains.All(d => d.Id != target)) throw new ArgumentException("Unknown redirect target.", nameof(redirectToId));
-        domain.Update(hostname, path, stripPath, service, port, https, redirectToId, actor, now);
+        domain.Update(hostname, path, stripPath, service, port, https, redirectToId, actor, now, hsts);
         MarkDomainsPending();
     }
 

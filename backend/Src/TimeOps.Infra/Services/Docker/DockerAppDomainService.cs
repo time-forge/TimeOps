@@ -56,7 +56,7 @@ public sealed class DockerAppDomainService(
         var (host, path, port) = checkedRequest.Value;
 
         var domain = app.AddDomain(host, path, request.StripPath ?? false, request.Service, port, request.Https ?? true, request.RedirectToId,
-            generated: false, actor, Now);
+            generated: false, actor, Now, request.Hsts ?? false);
         return await SaveAsync(app, domain, AuditActions.DockerDomainCreate, ct);
     }
 
@@ -73,7 +73,8 @@ public sealed class DockerAppDomainService(
         if (checkedRequest.IsFailed) return checkedRequest.ToResult<DockerDomainResponse>();
         var (host, path, port) = checkedRequest.Value;
 
-        app.UpdateDomain(domain.Id, host, path, request.StripPath ?? false, request.Service, port, request.Https ?? true, request.RedirectToId, actor, Now);
+        app.UpdateDomain(domain.Id, host, path, request.StripPath ?? false, request.Service, port, request.Https ?? true, request.RedirectToId, actor, Now,
+            request.Hsts ?? false);
         return await SaveAsync(app, domain, AuditActions.DockerDomainUpdate, ct);
     }
 

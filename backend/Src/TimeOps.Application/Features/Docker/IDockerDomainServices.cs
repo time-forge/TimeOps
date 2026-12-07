@@ -95,7 +95,9 @@ public interface IDockerRouteSyncSignal
 /// <summary>One router of a route file.</summary>
 /// <param name="Upstreams">Server URLs (<c>http://container:port</c>); empty only with <paramref name="RedirectTo"/>.</param>
 /// <param name="CertResolver">The proxy's ACME resolver; null = HTTP only.</param>
-public sealed record ProxyRoute(Hostname Host, string Path, bool StripPath, IReadOnlyList<string> Upstreams, string? CertResolver, Hostname? RedirectTo);
+/// <param name="Hsts">Adds <c>Strict-Transport-Security</c> on the HTTPS router (only with a <see cref="CertResolver"/>).</param>
+public sealed record ProxyRoute(Hostname Host, string Path, bool StripPath, IReadOnlyList<string> Upstreams, string? CertResolver, Hostname? RedirectTo,
+    bool Hsts = false);
 
 /// <summary>Route files of the host's proxy (Traefik dynamic configuration now).</summary>
 public interface IProxyRouteRenderer

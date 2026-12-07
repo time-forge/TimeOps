@@ -315,6 +315,7 @@ erDiagram
         string service "compose service"
         int port "container port"
         bool https
+        bool hsts
         uuid redirect_to_id "nullable: another domain of the app"
         bool generated "sslip.io"
         string dns_status
@@ -813,6 +814,7 @@ sync worker writes the proxy's files. Clusters will get their own table (`applic
 | `service` | string(63) | no | Compose service the proxy forwards to (its running containers) |
 | `port` | int | no | Container port (template connection port, else the first port seen, else 80) |
 | `https` | bool | no | Let's Encrypt HTTP-01 certificate and HTTP → HTTPS redirect; false for generated sslip.io names |
+| `hsts` | bool | no | `Strict-Transport-Security` on the HTTPS router (one year, no subdomains, no preload); always false when `https` is false |
 | `redirect_to_id` | uuid | yes | Plain column: another domain of the same application (no chains; the service refuses deleting a target) |
 | `generated` | bool | no | An sslip.io name made by "Generate test domain" |
 | `dns_status` | string(20) | no | `not_checked`, `ok`, `mismatch`, `missing`, `proxied` (Cloudflare range), `skipped` (sslip.io) |

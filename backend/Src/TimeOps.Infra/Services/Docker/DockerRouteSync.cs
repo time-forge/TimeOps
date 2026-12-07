@@ -153,7 +153,8 @@ public sealed class DockerRouteSync(
             {
                 var target = ordered.FirstOrDefault(d => d.Id == targetId);
                 if (target is null) continue;
-                routes.Add(new ProxyRoute(host, domain.Path, false, [], issuer.ResolverFor(domain.Https, domain.Generated), Hostname.Parse(target.Hostname)));
+                routes.Add(new ProxyRoute(host, domain.Path, false, [], issuer.ResolverFor(domain.Https, domain.Generated), Hostname.Parse(target.Hostname),
+                    domain.Hsts));
                 continue;
             }
             var (hosts, error) = upstreams[domain.Service];
@@ -164,7 +165,7 @@ public sealed class DockerRouteSync(
             }
             routes.Add(new ProxyRoute(host, domain.Path, domain.StripPath,
                 hosts.Select(h => HttpScheme + h + ":" + domain.Port.ToString(CultureInfo.InvariantCulture)).ToList(),
-                issuer.ResolverFor(domain.Https, domain.Generated), null));
+                issuer.ResolverFor(domain.Https, domain.Generated), null, domain.Hsts));
         }
 
         if (routes.Count > 0) await client.WriteProxyFileAsync(proxyProject, file, renderer.RenderApp(app.Name, routes), ct);

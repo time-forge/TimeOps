@@ -1560,6 +1560,10 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("character varying(253)")
                         .HasColumnName("hostname");
 
+                    b.Property<bool>("Hsts")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hsts");
+
                     b.Property<bool>("Https")
                         .HasColumnType("boolean")
                         .HasColumnName("https");
