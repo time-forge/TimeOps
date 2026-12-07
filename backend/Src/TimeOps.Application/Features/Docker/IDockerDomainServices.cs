@@ -61,7 +61,10 @@ public interface IDockerAppDomainService
 
     Task<Result> DeleteAsync(Guid workspaceId, Guid appId, Guid domainId, CancellationToken ct);
 
-    /// <summary>Adds a generated <c>sslip.io</c> domain (HTTP only) for the application's main service.</summary>
+    /// <summary>
+    /// Adds a domain for the application's main service: <c>&lt;app&gt;.&lt;base&gt;</c> with HTTPS when the Docker host has a
+    /// default base domain, else a generated <c>sslip.io</c> name (HTTP only).
+    /// </summary>
     Task<Result<DockerDomainResponse>> GenerateAsync(Guid workspaceId, Guid appId, string actor, CancellationToken ct);
 
     /// <summary>"Sync now": every domain of the application back to pending, the route sync woken.</summary>

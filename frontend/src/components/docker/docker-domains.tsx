@@ -1,9 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useState } from "react"
+import { Link } from "@tanstack/react-router"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
-import type { DockerDomain, DockerProxyState } from "@/@types/models"
+import type { BaseDomain, DockerDomain, DockerProxyState } from "@/@types/models"
 import { CertificateStatus } from "@/components/domains/certificate-status"
 import { dnsLabel, dnsTone, routeLabel, routeTone } from "@/lib/domain"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
@@ -56,6 +57,7 @@ import {
   useSaveDockerDomain,
   useSyncDockerDomains,
 } from "@/hooks/api/use-docker"
+import { useGetBaseDomainList } from "@/hooks/api/use-domain"
 import { useCopy } from "@/hooks/use-copy"
 import { getErrorCode, getErrorMessage } from "@/lib/api-response"
 import { applyApiErrors } from "@/lib/form-errors"
@@ -67,6 +69,8 @@ const HOSTNAME_MAX = 253
 const PATH_MAX = 200
 const PORT_MAX = 65535
 const NO_REDIRECT = "none"
+/** The hostname suffix choice meaning "type the whole hostname". */
+const CUSTOM_SUFFIX = "custom"
 
 const proxyText: Record<DockerProxyState["status"], string> = {
   not_installed:
@@ -84,12 +88,16 @@ export function DockerDomainsTab({
   workspaceId,
   appId,
   appName,
+  dockerHostId,
 }: {
   workspaceId?: string
   appId: string
   appName: string
+  dockerHostId: string
 }) {
   const { data, isLoading, error } = useGetDockerDomainList(workspaceId, appId)
+  // Loaded with the tab so the dialog opens with the suffixes ready (default first).
+  const baseDomains = useGetBaseDomainList(workspaceId, dockerHostId).data?.items ?? []
   const generate = useGenerateDockerDomain(workspaceId, { meta: { skipErrorToast: true } })
   const sync = useSyncDockerDomains(workspaceId)
   const check = useCheckDockerDomains(workspaceId)
@@ -109,7 +117,28 @@ export function DockerDomainsTab({
       <Skeleton className="h-40 w-full rounded-xl" />
     )
 
+  // The host's proxy routes the other applications' domains; it has none of its own (DOMAIN_PROXY_APP).
+  if (data.proxy.appId === appId)
+    return (
+      <div className="rounded-xl border bg-card px-4 py-10 text-center text-xs whitespace-normal text-muted-foreground">
+        <p className="text-sm font-semibold text-foreground">
+          This is the Docker host&apos;s proxy
+        </p>
+        <p className="mx-auto mt-1 max-w-md">
+          It routes the domains of the other applications on this host and has no domains of its
+          own. Add a domain on an application&apos;s Domains tab; every domain of the workspace is
+          listed under{" "}
+          <Link to="/domains" className="font-medium text-foreground hover:underline">
+            Networking → Domains
+          </Link>
+          .
+        </p>
+      </div>
+    )
+
   const full = data.domains.length >= data.maxDomains
+  // "Generate" uses the host's default base domain (listed first), else a test domain on sslip.io.
+  const defaultBase = baseDomains.find((b) => b.isDefault)
   const proxyWarning = proxyText[data.proxy.status]
   const byId = new Map(data.domains.map((d) => [d.id, d]))
 
@@ -171,7 +200,7 @@ export function DockerDomainsTab({
             ) : (
               <Icon name="add" data-icon="inline-start" />
             )}
-            Generate test domain
+            {defaultBase ? "Generate domain" : "Generate test domain"}
           </Button>
           <Button size="sm" disabled={full} onClick={() => setEditing("new")}>
             <Icon name="add" data-icon="inline-start" />
@@ -183,7 +212,7 @@ export function DockerDomainsTab({
       {proxyWarning && <ErrorBanner tone="warning" title="Proxy" message={proxyWarning} />}
       {generateError && (
         <ErrorBanner
-          title="No test domain"
+          title="No domain generated"
           code={generateError.code}
           message={generateError.message}
           onDismiss={() => setGenerateError(null)}
@@ -211,8 +240,9 @@ export function DockerDomainsTab({
                   colSpan={COLUMNS}
                   className="px-4 py-10 text-center text-xs whitespace-normal text-muted-foreground"
                 >
-                  No domains. Add one (point its DNS record to this Docker host) or generate a test
-                  domain on sslip.io.
+                  {defaultBase
+                    ? `No domains. Add one, or generate ${appName}.${defaultBase.name} from the default base domain.`
+                    : "No domains. Add one (point its DNS record to this Docker host) or generate a test domain on sslip.io."}
                 </TableCell>
               </TableRow>
             ) : (
@@ -317,6 +347,7 @@ export function DockerDomainsTab({
           domain={editing === "new" ? null : editing}
           domains={data.domains}
           services={data.services}
+          baseDomains={baseDomains}
           onClose={() => setEditing(null)}
         />
       )}
@@ -346,6 +377,7 @@ export function DockerDomainsTab({
 
 const schema = z.object({
   hostname: z.string().trim().min(1, "Enter a domain.").max(HOSTNAME_MAX),
+  suffix: z.string(),
   path: z
     .string()
     .trim()
@@ -374,6 +406,7 @@ function DomainDialog({
   domain,
   domains,
   services,
+  baseDomains,
   onClose,
 }: {
   workspaceId?: string
@@ -382,6 +415,7 @@ function DomainDialog({
   domain: DockerDomain | null
   domains: DockerDomain[]
   services: string[]
+  baseDomains: BaseDomain[]
   onClose: () => void
 }) {
   const save = useSaveDockerDomain(workspaceId, { meta: { skipErrorToast: true } })
@@ -389,7 +423,7 @@ function DomainDialog({
   const form = useForm<DomainForm>({
     resolver: zodResolver(schema),
     defaultValues: {
-      hostname: domain?.hostname ?? "",
+      ...splitHostname(domain?.hostname, baseDomains),
       path: domain && domain.path !== "/" ? domain.path : "",
       stripPath: domain?.stripPath ?? false,
       service: domain?.service ?? services[0] ?? "",
@@ -403,6 +437,11 @@ function DomainDialog({
   const path = useWatch({ control: form.control, name: "path" })
   const redirecting = useWatch({ control: form.control, name: "redirectToId" }) !== NO_REDIRECT
   const https = useWatch({ control: form.control, name: "https" })
+  const suffix = useWatch({ control: form.control, name: "suffix" })
+  const suffixItems = [
+    ...baseDomains.map((b) => ({ value: b.name, label: `.${b.name}` })),
+    { value: CUSTOM_SUFFIX, label: "Custom domain" },
+  ]
   // A redirect points to a domain that is not itself a redirect (no chains).
   const targets = domains.filter((d) => d.id !== domain?.id && !d.redirectToId)
   const redirectItems = [
@@ -420,7 +459,10 @@ function DomainDialog({
         appId,
         domainId: domain?.id,
         request: {
-          hostname: values.hostname,
+          hostname:
+            values.suffix === CUSTOM_SUFFIX
+              ? values.hostname
+              : `${values.hostname}.${values.suffix}`,
           path: values.path || null,
           stripPath: values.stripPath,
           service: values.service,
@@ -470,17 +512,48 @@ function DomainDialog({
             <FieldGroup className="gap-4">
               <Field data-invalid={Boolean(errors.hostname)}>
                 <FieldLabel htmlFor="domain-hostname">Domain</FieldLabel>
-                <Input
-                  id="domain-hostname"
-                  maxLength={HOSTNAME_MAX}
-                  placeholder="shop.example.com"
-                  className="font-mono"
-                  aria-invalid={Boolean(errors.hostname)}
-                  {...form.register("hostname")}
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="domain-hostname"
+                    maxLength={HOSTNAME_MAX}
+                    placeholder={suffix === CUSTOM_SUFFIX ? "shop.example.com" : "shop"}
+                    className="min-w-0 flex-1 font-mono"
+                    aria-invalid={Boolean(errors.hostname)}
+                    {...form.register("hostname")}
+                  />
+                  {baseDomains.length > 0 && (
+                    <Controller
+                      control={form.control}
+                      name="suffix"
+                      render={({ field }) => (
+                        <Select
+                          items={suffixItems}
+                          value={field.value}
+                          onValueChange={(value) => field.onChange(value ?? CUSTOM_SUFFIX)}
+                        >
+                          <SelectTrigger className="w-52 font-mono" aria-label="Base domain">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {suffixItems.map((item) => (
+                              <SelectItem
+                                key={item.value}
+                                value={item.value}
+                                className={item.value === CUSTOM_SUFFIX ? undefined : "font-mono"}
+                              >
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  )}
+                </div>
                 <FieldDescription>
-                  A hostname only (no https://). Create its DNS record (A / AAAA) to this Docker
-                  host.
+                  {suffix === CUSTOM_SUFFIX
+                    ? "A hostname only (no https://). Create its DNS record (A / AAAA) to this Docker host."
+                    : "A name under the base domain: its wildcard DNS record already points here."}
                 </FieldDescription>
                 <FieldError errors={[errors.hostname]} />
               </Field>
@@ -635,6 +708,19 @@ function DomainDialog({
       </DialogContent>
     </Dialog>
   )
+}
+
+/**
+ * The form's hostname and suffix: a name directly under a base domain of the host is split into the label and that
+ * base domain; anything else is a custom domain. A new domain starts on the default base domain (listed first).
+ */
+function splitHostname(hostname: string | undefined, baseDomains: BaseDomain[]) {
+  if (hostname === undefined) return { hostname: "", suffix: baseDomains[0]?.name ?? CUSTOM_SUFFIX }
+  for (const b of baseDomains) {
+    const label = hostname.endsWith(`.${b.name}`) ? hostname.slice(0, -b.name.length - 1) : ""
+    if (label && !label.includes(".")) return { hostname: label, suffix: b.name }
+  }
+  return { hostname, suffix: CUSTOM_SUFFIX }
 }
 
 /** The records still missing at the DNS provider, as a table and as a BIND zone snippet to paste. */

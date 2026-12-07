@@ -41,7 +41,7 @@ shown as **Soon**. The **workspace is the project**: no project level above it. 
 | Source & build | Repositories | built (Git over HTTPS, credentials) | `docs/application-delivery.md` item 5 |
 | | **Builds** (CI) | soon | §2: Dockerfile → BuildKit → image, on push (webhooks) |
 | | **Registries** | soon | §3; a `registry` credential kind in the library |
-| Networking | Domains, Certificates | D1 done (Docker), certificate status + CA switch done (Docker, C1/C1b), D2–D5 next | Docker first (Traefik per Docker host, file provider, ACME HTTP-01), clusters later: see "Domains and certificates (decided 2026-12-05)" below |
+| Networking | Domains, Certificates | D1 done (Docker), certificate status + CA switch done (Docker, C1/C1b), D2 base domains done (Docker, 2026-12-07), D3–D5 next | Docker first (Traefik per Docker host, file provider, ACME HTTP-01), clusters later: see "Domains and certificates (decided 2026-12-05)" below |
 | ~~Data protection~~ | ~~Backups, Schedules~~ | **dropped** (2026-11-15) | Not built into TimeOps: see "Backups (decided 2026-11-15)" below |
 | Observe | Runs | built | `.claude/rules/jobs.md` |
 | | Audit log | built (range, category, cluster, search; cursor paging) | `docs/api/audit.md`; actor and object-history filters later |
@@ -120,8 +120,9 @@ taken and changed is listed in the spec's "Prior art".
   `IDnsResolver` / `IDnsProvider` ports), Docker ones in `Features/Docker` (`IProxyRouteRenderer`, `IDockerRouteSync`,
   `ICertificateProbe`, `IPublicAddressDetector`, `IDockerAppDomainService`, `IDockerProxyService`). Clusters and a
   second proxy, DNS provider or certificate issuer are new implementations, not changes.
-- **Order**: D1 proxy + domains + DNS check + HTTP-01 + probe + sslip.io; D2 "App domain" per host
-  (`*.apps.example.com` created once by the user); D3 `dns_provider` credential (Cloudflare) and records created
+- **Order**: D1 proxy + domains + DNS check + HTTP-01 + probe + sslip.io; D2 base domains (done 2026-12-07:
+  `base_domains`, several per Docker host with a default, `*.apps.example.com` created once by the user; spec
+  `2026-12-07-base-domains-design.md`); D3 `dns_provider` credential (Cloudflare) and records created
   automatically (`managed_dns_records`, delete only what TimeOps owns); D4 wildcard certificates (DNS-01); D5 host
   routes (a process on the host, TimeOps itself) and uploaded certificates; then cluster domains (cert-manager or the
   k3s Traefik, the same `dns_provider` credential for DNS-01).

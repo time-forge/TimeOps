@@ -40,6 +40,9 @@ public static class AuditActions
     public const string DockerDomainDelete = "docker.domain.delete";
     public const string DockerProxyInstall = "docker.proxy.install";
     public const string DockerProxyCaChange = "docker.proxy.ca_change";
+    public const string BaseDomainCreate = "docker.base_domain.create";
+    public const string BaseDomainUpdate = "docker.base_domain.update";
+    public const string BaseDomainDelete = "docker.base_domain.delete";
     public const string SecretGroupCreate = "secret_group.create";
     public const string SecretGroupUpdate = "secret_group.update";
     public const string SecretGroupDelete = "secret_group.delete";

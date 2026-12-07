@@ -23,7 +23,7 @@ public interface IDnsRecordSuggester
     string ToBind(IReadOnlyList<DnsRecordSuggestion> records);
 }
 
-/// <summary>Names for "Generate domain": <c>sslip.io</c> now, an app domain per host later (D2).</summary>
+/// <summary>sslip.io names for "Generate domain" when the Docker host has no default base domain (<c>IBaseDomainRepository</c>).</summary>
 public interface IGeneratedDomainFactory
 {
     /// <summary>Null when no name can be made (no public IPv4 for sslip.io).</summary>

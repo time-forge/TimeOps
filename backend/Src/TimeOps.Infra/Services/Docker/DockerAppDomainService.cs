@@ -21,6 +21,7 @@ namespace TimeOps.Infra.Services.Docker;
 public sealed class DockerAppDomainService(
     IDockerAppRepository apps,
     IDockerHostRepository hosts,
+    IBaseDomainRepository baseDomains,
     IDockerProxyLocator locator,
     IDomainDnsChecker dns,
     IGeneratedDomainFactory generated,
@@ -105,15 +106,24 @@ public sealed class DockerAppDomainService(
         if (app.Domains.Count >= DockerApp.MaxDomains) return DomainErrors.Limit(DockerApp.MaxDomains);
         var dockerHost = await hosts.FindAsync(workspaceId, app.DockerHostId, ct);
         if (dockerHost is null) return DockerHostErrors.NotFound(app.DockerHostId);
-        var name = generated.Create(app.Name, new PublicAddresses(dockerHost.PublicIpv4, dockerHost.PublicIpv6));
-        if (name is not { } host) return DomainErrors.NoPublicAddress(dockerHost.Name);
+        // The host's default base domain gives a real name with HTTPS; without one, an sslip.io name (HTTP only).
+        Hostname host;
+        var fromBase = await baseDomains.FindDefaultForHostAsync(workspaceId, app.DockerHostId, ct);
+        if (fromBase is not null)
+        {
+            if (!fromBase.TryMakeHostname(app.Name, out host, out var problem)) return DomainErrors.Invalid(problem!);
+        }
+        else if (generated.Create(app.Name, new PublicAddresses(dockerHost.PublicIpv4, dockerHost.PublicIpv6)) is { } sslip) host = sslip;
+        else return DomainErrors.NoPublicAddress(dockerHost.Name);
 
         var services = DockerDomainMappings.ComposeServices(secrets.RevealCompose(workspaceId, app.ComposeCiphertext));
         var template = app.Template is { } t ? templates.Find(t) : null;
         var service = template?.Connection?.Service is { } main && services.Contains(main) ? main : services.FirstOrDefault();
         if (service is null) return DomainErrors.ServiceUnknown("", services);
-        var domain = app.AddDomain(host, DockerAppDomain.RootPath, false, service, DefaultPortFor(app, template, service), https: false, null,
-            generated: true, actor, Now);
+        var owner = await apps.FindDomainOwnerAsync(workspaceId, app.DockerHostId, host.Value, DockerAppDomain.RootPath, null, ct);
+        if (owner is not null) return DomainErrors.Taken(host.Value, DockerAppDomain.RootPath, owner);
+        var domain = app.AddDomain(host, DockerAppDomain.RootPath, false, service, DefaultPortFor(app, template, service), https: fromBase is not null,
+            null, generated: fromBase is null, actor, Now);
         return await SaveAsync(app, domain, AuditActions.DockerDomainCreate, ct);
     }
 

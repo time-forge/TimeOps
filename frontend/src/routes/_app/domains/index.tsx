@@ -4,6 +4,7 @@ import { Globe } from "lucide-react"
 import { z } from "zod"
 
 import type { DomainCertStatus } from "@/@types/models"
+import { BaseDomainsTab } from "@/components/domains/base-domains"
 import { CertificateStatus } from "@/components/domains/certificate-status"
 import {
   DataListCard,
@@ -31,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useGetDomainList } from "@/hooks/api/use-domain"
 import { useDebouncedSearch } from "@/hooks/use-debounced"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
@@ -50,8 +52,11 @@ const EXPIRING = "expiring"
 /** `sortBy` values are response field names (the Api sorts by that property). */
 const SORT_FIELDS = ["hostname", "certNotAfter", "certStatus", "createdAt"] as const
 const CERT_FILTERS = ["pending", "issued", "staging", "failed", "not_checked", "none"] as const
+const TABS = ["domains", "base"] as const
+type Tab = (typeof TABS)[number]
 
 const searchSchema = z.object({
+  tab: z.enum(TABS).optional().catch(undefined),
   q: z.string().optional().catch(undefined),
   cert: z
     .enum([...CERT_FILTERS, EXPIRING])
@@ -77,9 +82,51 @@ const certItems = [
   ...CERT_FILTERS.map((s) => ({ value: s, label: certLabel[s as DomainCertStatus] })),
 ]
 
-/** Every domain of the workspace with its certificate (read-only: domains are edited on their application). */
+/** Domains (every domain with its certificate, read-only) and the base domains of the Docker hosts. */
 function DomainsPage() {
   const workspaceId = useWorkspaceId()
+  const navigate = useNavigate()
+  const tab: Tab = Route.useSearch().tab ?? "domains"
+  const setTab = (next: Tab) =>
+    void navigate({
+      to: ".",
+      search: { tab: next === "domains" ? undefined : next },
+      replace: true,
+    })
+
+  return (
+    <ListPage>
+      <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-page-title">Domains</h1>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {tab === "domains"
+              ? "Every domain of this workspace and the certificate its proxy serves. Add or change a domain on its application's Domains tab."
+              : "Base domains of the Docker hosts: one wildcard DNS record, then names under it for every application."}
+          </p>
+        </div>
+      </div>
+      <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)}>
+        <TabsList variant="line" className="w-full justify-start gap-4 border-b">
+          <TabsTrigger value="domains" className="flex-none">
+            Domains
+          </TabsTrigger>
+          <TabsTrigger value="base" className="flex-none">
+            Base domains
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {tab === "domains" ? (
+        <DomainList workspaceId={workspaceId} />
+      ) : (
+        <BaseDomainsTab workspaceId={workspaceId} />
+      )}
+    </ListPage>
+  )
+}
+
+/** Every domain of the workspace with its certificate (read-only: domains are edited on their application). */
+function DomainList({ workspaceId }: { workspaceId?: string }) {
   const navigate = useNavigate()
   const search = Route.useSearch()
   const pageSize = search.pageSize ?? DEFAULT_PAGE_SIZE
@@ -113,17 +160,7 @@ function DomainsPage() {
   }, [data, page, pages])
 
   return (
-    <ListPage>
-      <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-page-title">Domains</h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Every domain of this workspace and the certificate its proxy serves. Add or change a
-            domain on its application&apos;s Domains tab.
-          </p>
-        </div>
-      </div>
-
+    <>
       <div className="flex shrink-0 flex-wrap items-center gap-2.5">
         <InputGroup className="w-full sm:w-72">
           <InputGroupAddon>
@@ -305,6 +342,6 @@ function DomainsPage() {
           </TableBody>
         </Table>
       </DataListCard>
-    </ListPage>
+    </>
   )
 }

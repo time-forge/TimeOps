@@ -318,9 +318,13 @@ Calls made while building D1 (`docs/superpowers/plans/2026-12-05-docker-domains-
   result only if the user did not change the domain meanwhile, and the run hooks mark domains with bulk updates after
   the run finished (a domain saved during a run is never failed by that run).
 - The route sync worker runs a round when signalled (`IDockerRouteSyncSignal`, in memory) or every
-  `Domains:RouteSyncIntervalSeconds` (30); DNS resolvers and budget from `ISettingsService.GetDomains()`.
-- The proxy app's Domains tab still shows the add button; the Api refuses with `DOMAIN_PROXY_APP` (the app response
-  does not expose `role` yet).
+  `Domains:RouteSyncIntervalSeconds` (30); DNS resolvers and budget from `ISettingsService.GetDomains()`. Since
+  2026-12-07 the sync runs on the transactional outbox (`docs/outbox.md`, `docs/docker-route-sync.md`): a change
+  enqueues the host's sync in its own save; the worker only sweeps.
+- D2 shipped as **base domains** (spec `2026-12-07-base-domains-design.md`): a generic `base_domains` table (Docker
+  host now, cluster later) instead of one "App domain" column per host, several per host with one default.
+- The proxy app's Domains tab shows only an explanation (no add / generate buttons, since 2026-12-07): the tab
+  recognises the proxy by `proxy.appId` of its own list response. The Api still refuses with `DOMAIN_PROXY_APP`.
 
 ## Left to the builder
 

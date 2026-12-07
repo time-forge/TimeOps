@@ -244,6 +244,16 @@ The route, network join and file are the same. Two things differ:
 | TLS | HTTP only (one `http` router) | HTTPS by default: an `https` router with `certResolver` and an `http` router redirecting to it; HSTS (optional, per domain) adds a `<router>-hsts` `headers` middleware (`stsSeconds` one year) to the `https` router, defined in the app's file so older shared files need no change |
 | DNS check | skipped | `ok` / `mismatch` / `missing` / `proxied` (Cloudflare range); a warning, never blocks a save |
 
+### Base domains
+
+A **base domain** (`apps.example.com`, table `base_domains`, spec `2026-12-07-base-domains-design.md`) saves a DNS
+change per application: the user creates one wildcard record `*.apps.example.com` → the host's public address, adds
+the base domain under **Networking → Domains → Base domains**, and the Add domain dialog offers `<name>.apps.example.com`.
+"Generate domain" uses the host's default base domain (`<app>.apps.example.com`, HTTPS) and falls back to sslip.io
+without one. Nothing changes on the proxy side: a name under a base domain is an ordinary domain with its own route
+and its own HTTP-01 certificate (wildcard certificates are D4). The wildcard check resolves a random name
+(`timeops-check-xxxxxxxx.apps.example.com`) that only a wildcard record answers.
+
 ### Certificates
 
 - **HTTP-01** through Traefik: Let's Encrypt must reach `http://<domain>/.well-known/acme-challenge/` on port 80 of
@@ -334,5 +344,6 @@ route is identified, applied, locked and reported differs.
 | Traefik specifics | `Infra/DomainNames/TraefikRouteRenderer.cs`, `TraefikHttpChallengeIssuer.cs` |
 | Host operations | `TimeOps.Docker/DockerClient.Proxy.cs` (route files, port check, public address, `DockerApiSession` network connect), scripts in `DockerScripts.cs` |
 | DNS | `Infra/DomainNames/DnsClientResolver.cs`, `DomainDnsChecker.cs`, `DnsRecordSuggester.cs`, `SslipDomainFactory.cs` |
-| Endpoints | `Api/Endpoints/DockerDomainEndpoints.cs` |
-| UI | `frontend/src/components/docker/docker-domains.tsx` (Domains tab), `docker-proxy.tsx` (Proxy column and dialog) |
+| Base domains | `TimeOps.Domains/Entities/BaseDomain.cs`; `IBaseDomainService` → `Infra/Services/DomainNames/BaseDomainService.cs`; `IBaseDomainRepository`; default used by `DockerAppDomainService.GenerateAsync` |
+| Endpoints | `Api/Endpoints/DockerDomainEndpoints.cs`, `BaseDomainEndpoints.cs` |
+| UI | `frontend/src/components/docker/docker-domains.tsx` (Domains tab), `docker-proxy.tsx` (Proxy column and dialog), `components/domains/base-domains.tsx` (Base domains tab) |

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useNavigate } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
 
 import type { DockerHost, DockerProxyStatus } from "@/@types/models"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
@@ -27,6 +27,7 @@ import {
   useSetDockerHostAddresses,
   useSetDockerProxyCa,
 } from "@/hooks/api/use-docker"
+import { useGetBaseDomainList } from "@/hooks/api/use-domain"
 import { getErrorCode, getErrorMessage } from "@/lib/api-response"
 
 const EMAIL_MAX = 254
@@ -86,6 +87,7 @@ function DockerProxyDialog({
 }) {
   const navigate = useNavigate()
   const { data } = useGetDockerProxy(workspaceId, host.id)
+  const baseDomains = useGetBaseDomainList(workspaceId, host.id).data?.items
   const install = useInstallDockerProxy(workspaceId, { meta: { skipErrorToast: true } })
   const setAddresses = useSetDockerHostAddresses(workspaceId, { meta: { skipErrorToast: true } })
   const detect = useDetectDockerHostAddresses(workspaceId, { meta: { skipErrorToast: true } })
@@ -222,7 +224,7 @@ function DockerProxyDialog({
             </div>
             <FieldDescription>
               Where DNS records of the domains must point; used for the DNS check and the generated
-              sslip.io domains.
+              sslip.io domains (when the host has no default base domain).
             </FieldDescription>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={detectAddresses}>
@@ -243,6 +245,33 @@ function DockerProxyDialog({
                 Save addresses
               </Button>
             </div>
+
+            <Field>
+              <FieldLabel>Base domains</FieldLabel>
+              <div className="text-sm">
+                {baseDomains === undefined ? (
+                  <Skeleton className="inline-block h-4 w-40 align-middle" />
+                ) : baseDomains.length === 0 ? (
+                  <span className="text-muted-foreground">None</span>
+                ) : (
+                  baseDomains.map((b, i) => (
+                    <span key={b.id}>
+                      {i > 0 && ", "}
+                      <span className="font-mono">{b.name}</span>
+                      {b.isDefault && <span className="text-muted-foreground"> (default)</span>}
+                    </span>
+                  ))
+                )}
+                {" · "}
+                <Link
+                  to="/domains"
+                  search={{ tab: "base" }}
+                  className="font-medium hover:underline"
+                >
+                  Manage
+                </Link>
+              </div>
+            </Field>
 
             {installed && (
               <Field>

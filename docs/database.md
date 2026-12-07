@@ -54,6 +54,8 @@ erDiagram
     workspaces ||--o{ docker_hosts : owns
     servers ||--o| docker_hosts : "runs Docker for (delete refused by the service)"
     docker_hosts ||--o{ docker_applications : "runs (delete refused by the service)"
+    docker_hosts ||--o{ base_domains : "wildcard points at (cascade)"
+    clusters ||--o{ base_domains : "later: wildcard points at the ingress (cascade)"
     workspaces ||--o{ docker_application_runs : owns
     docker_applications |o--o{ docker_application_runs : "run history (no FK)"
     docker_application_runs ||--o{ docker_application_run_logs : "log chunks"
@@ -279,6 +281,18 @@ erDiagram
         string public_ipv6 "nullable"
         string route_sync_owner "nullable; route sync lease"
         datetime route_sync_lease_expires_at "nullable"
+    }
+
+    base_domains {
+        uuid id PK
+        uuid workspace_id "part of the target FKs"
+        uuid docker_host_id FK "nullable; exactly one target"
+        uuid cluster_id FK "nullable; later"
+        string name "<= 189; UK per target"
+        bool is_default
+        string dns_status
+        string dns_addresses "nullable; JSON"
+        datetime dns_checked_at "nullable"
     }
 
     docker_applications {
@@ -847,6 +861,27 @@ sync worker writes the proxy's files. Clusters will get their own table (`applic
 | `change_token` | uuid | no | Concurrency token, new on every user change: a sync never overwrites a newer pending state |
 | audit columns | | | |
 
+### `base_domains`
+
+A domain whose wildcard DNS record (`*.apps.example.com`) the user created once, pointing at a proxy, so applications
+get `<name>.apps.example.com` without a DNS change each time (C# `BaseDomain`; spec
+`docs/superpowers/specs/2026-12-07-base-domains-design.md`). One table for every runtime: exactly one target is set
+(check constraint `ck_base_domains_one_target`: `(docker_host_id IS NULL) <> (cluster_id IS NULL)`). Application
+domains made from it are plain hostnames; nothing refers back to this row, so deleting it changes no route.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `workspace_id` | uuid | no | No FK of its own: rows go with their target's composite FK (workspace delete cascades through `docker_hosts` / `clusters`) |
+| `docker_host_id` | uuid | yes | Composite FK `(workspace_id, docker_host_id)` → `docker_hosts`, cascade |
+| `cluster_id` | uuid | yes | Composite FK `(workspace_id, cluster_id)` → `clusters`, cascade; never set yet (cluster domains later) |
+| `name` | string(189) | no | The suffix without `*.` (`Hostname.TryParse`; 253 − 63 − 1 leaves room for one label); not sslip.io |
+| `is_default` | bool | no | Offered first in the Add domain dialog and used by "Generate domain"; the service keeps at most one per target (it moves the default; the first of a target is the default); no index enforces it, and the default lookup orders by name if two concurrent saves leave two |
+| `dns_status` | string(20) | no | The wildcard check (a random label `timeops-check-xxxxxxxx.<name>` against the target's public addresses): `not_checked`, `ok`, `mismatch`, `missing`, `proxied` |
+| `dns_addresses` | string(500) | yes | JSON list of the addresses the random label resolved to |
+| `dns_checked_at` | datetime | yes | |
+| audit columns | | | |
+
 ### `docker_application_runs`
 
 One plan / apply / uninstall of a Docker application. Same lease/owner/interrupted rules as `application_runs`. No FK
@@ -1309,6 +1344,8 @@ needed; global roles stay as they are.
 | `docker_application_domains` | `(workspace_id, docker_app_id)` (now) | FK index; domains of an application (auto-included) |
 | `docker_application_domains` | `(route_status)` (now) | Route sync worker: hosts with pending domains (all workspaces) |
 | `docker_application_runs` | `(workspace_id, queued_at)` (now) | Docker runs list, newest first |
+| `base_domains` | unique `(workspace_id, docker_host_id, name)` (now) | A name once per Docker host (`NameExistsAsync`, the create race); the list by host; the default of a host; FK index |
+| `base_domains` | unique `(workspace_id, cluster_id, name)` (now) | The same per cluster (later); FK index |
 | `outbox_messages` | `(status, next_attempt_at)` (now) | Outbox worker: due pending groups, expired leases, processed cleanup (all workspaces) |
 | `outbox_messages` | `(type, aggregate_id, status)` (now) | Claim of one group, its live-claim check, "already open" check of the route sync sweep |
 | `outbox_messages` | `(locked_by)` (now) | Renew, complete, release by claim token |

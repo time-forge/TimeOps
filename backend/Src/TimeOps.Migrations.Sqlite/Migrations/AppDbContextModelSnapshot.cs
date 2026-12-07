@@ -1082,6 +1082,85 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                     b.ToTable("audit_events", (string)null);
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.BaseDomain", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ClusterId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cluster_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DnsAddressesJson")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("dns_addresses_json");
+
+                    b.Property<DateTime?>("DnsCheckedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("dns_checked_at");
+
+                    b.Property<string>("DnsStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("dns_status");
+
+                    b.Property<Guid?>("DockerHostId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("docker_host_id");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_default");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(189)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_base_domains");
+
+                    b.HasIndex("WorkspaceId", "ClusterId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_base_domains_workspace_id_cluster_id_name");
+
+                    b.HasIndex("WorkspaceId", "DockerHostId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_base_domains_workspace_id_docker_host_id_name");
+
+                    b.ToTable("base_domains", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_base_domains_one_target", "(docker_host_id IS NULL) <> (cluster_id IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.Cluster", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3369,6 +3448,23 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_app_secret_groups_secret_group_workspace_id_group_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.BaseDomain", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Cluster", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "ClusterId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_base_domains_cluster_workspace_id_cluster_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.DockerHost", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "DockerHostId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_base_domains_docker_host_workspace_id_docker_host_id");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.Cluster", b =>

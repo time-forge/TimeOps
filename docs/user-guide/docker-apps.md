@@ -129,8 +129,16 @@ A domain takes effect within seconds, without a run and without restarting the a
 is not deployed (apply it), and **failed** with the reason (for example, the service has no running container).
 **Sync routes** writes them again. Uninstalling the app removes its routes; they come back on the next apply.
 
-**Generate test domain** makes `shop-abc123.203-0-113-10.sslip.io` from the host's public IPv4: it works without any
-DNS setup, over HTTP only. A hostname + path can be used once per Docker host; the same hostname on another host is
+**Base domains** save a DNS record per app: create one wildcard record `*.apps.example.com` (A / AAAA) to the host's
+public address at your DNS provider, then add `apps.example.com` under **Networking → Domains → Base domains** for that
+Docker host (Check DNS tells you when the wildcard answers). The Add domain dialog then offers a name plus
+`.apps.example.com`; choose **Custom domain** to type any hostname. A host can have several base domains; the
+**default** one is offered first. Each name still gets its own certificate. Deleting a base domain keeps the domains
+already made from it.
+
+**Generate domain** makes `shop.apps.example.com` from the host's default base domain, with HTTPS. Without a base
+domain the button reads **Generate test domain** and makes `shop-abc123.203-0-113-10.sslip.io` from the host's public
+IPv4: it works without any DNS setup, over HTTP only. A hostname + path can be used once per Docker host; the same hostname on another host is
 allowed with a warning (DNS can point to one place only). An app has at most 20 domains.
 
 The **Certificate** column shows what the proxy serves for each HTTPS domain: **pending** (Let's Encrypt has not

@@ -292,6 +292,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/base-domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListBaseDomains"];
+        put?: never;
+        post: operations["CreateBaseDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/base-domains/{baseDomainId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateBaseDomain"];
+        post?: never;
+        delete: operations["DeleteBaseDomain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/base-domains/{baseDomainId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CheckBaseDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/charts/repositories": {
         parameters: {
             query?: never;
@@ -1805,6 +1853,16 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["AuditEventPageResponse"];
         };
+        ApiResponseOfBaseDomainListResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["BaseDomainListResponse"];
+        };
+        ApiResponseOfBaseDomainResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["BaseDomainResponse"];
+        };
         ApiResponseOfChartDetailResponse: {
             success: boolean;
             traceId: string;
@@ -2484,6 +2542,26 @@ export interface components {
         };
         /** @enum {unknown} */
         AuthMethod: "password" | "ssh_key" | "workspace_key";
+        BaseDomainListResponse: {
+            items: components["schemas"]["BaseDomainResponse"][];
+        };
+        BaseDomainResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            targetType: string;
+            /** Format: uuid */
+            targetId: string;
+            targetName: string;
+            isDefault: boolean;
+            dnsStatus: components["schemas"]["DomainDnsStatus"];
+            dnsAddresses: string[];
+            /** Format: date-time */
+            dnsCheckedAt: null | string;
+            records: components["schemas"]["DnsRecordResponse"][];
+            /** Format: date-time */
+            createdAt: string;
+        };
         ChartDetailResponse: {
             repoUrl: string;
             name: string;
@@ -2630,6 +2708,12 @@ export interface components {
             git?: null | components["schemas"]["AppGitSourceRequest"];
             /** Format: uuid */
             environmentId?: null | string;
+        };
+        CreateBaseDomainRequest: {
+            name: string;
+            /** Format: uuid */
+            dockerHostId: string;
+            isDefault?: null | boolean;
         };
         CreateClusterFromServerRequest: {
             /** Format: uuid */
@@ -4050,6 +4134,9 @@ export interface components {
             /** Format: uuid */
             environmentId?: null | string;
         };
+        UpdateBaseDomainRequest: {
+            isDefault: boolean;
+        };
         UpdateConfigMapDataRequest: {
             resourceVersion: string;
             set: null | {
@@ -5079,6 +5166,190 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    ListBaseDomains: {
+        parameters: {
+            query?: {
+                dockerHostId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfBaseDomainListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CreateBaseDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBaseDomainRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfBaseDomainResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateBaseDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                baseDomainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBaseDomainRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfBaseDomainResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteBaseDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                baseDomainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CheckBaseDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                baseDomainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfBaseDomainResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

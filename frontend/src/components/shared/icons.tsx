@@ -38,6 +38,7 @@ import {
   Search,
   Square,
   SquareTerminal,
+  Star,
   Sun,
   Trash2,
   TriangleAlert,
@@ -100,6 +101,7 @@ export const ICONS = {
   back: ArrowLeft,
   stop: Square,
   external: ExternalLink,
+  makeDefault: Star,
 } satisfies Record<string, LucideIcon>
 
 export type IconName = keyof typeof ICONS

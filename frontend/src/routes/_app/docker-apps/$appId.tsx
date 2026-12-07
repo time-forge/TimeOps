@@ -328,7 +328,12 @@ function DockerAppPage() {
       </Tabs>
 
       {tab === "domains" && (
-        <DockerDomainsTab workspaceId={workspaceId} appId={appId} appName={app.name} />
+        <DockerDomainsTab
+          workspaceId={workspaceId}
+          appId={appId}
+          appName={app.name}
+          dockerHostId={app.dockerHostId}
+        />
       )}
 
       {tab === "containers" && (
