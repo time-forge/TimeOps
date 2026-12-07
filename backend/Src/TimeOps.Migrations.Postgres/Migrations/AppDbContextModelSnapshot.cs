@@ -1488,9 +1488,23 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cert_checked_at");
 
+                    b.Property<string>("CertError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("cert_error");
+
+                    b.Property<string>("CertIssuer")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("cert_issuer");
+
                     b.Property<DateTime?>("CertNotAfter")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cert_not_after");
+
+                    b.Property<DateTime?>("CertPendingSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cert_pending_since");
 
                     b.Property<string>("CertStatus")
                         .IsRequired()

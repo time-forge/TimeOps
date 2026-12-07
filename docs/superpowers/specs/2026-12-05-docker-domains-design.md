@@ -307,8 +307,8 @@ Calls made while building D1 (`docs/superpowers/plans/2026-12-05-docker-domains-
 
 - The runtime-neutral code lives in `Features/DomainNames` (Application) and `Infra/DomainNames` /
   `Infra/Services/DomainNames`: a `Domains` namespace would collide with the `TimeOps.Domains` project.
-- **Certificate probe is a TODO**: `ICertificateProbe` exists with `PendingCertificateProbe`, which answers
-  `not_checked`; `cert_status` is `none` (HTTP only) or `not_checked`. The HTTP-01 resolver is configured
+- **Certificate probe** (done later, spec `2026-12-06-certificates-design.md` C1): first shipped as
+  `PendingCertificateProbe` (always `not_checked`), replaced by `DockerCertificateProbe`. The HTTP-01 resolver is configured
   (`TraefikHttpChallengeIssuer`, resolver `letsencrypt`, staging through the proxy template's `ca_server` input).
   "Certificate status" above is the design for the probe.
 - `IPublicAddressDetector` is `DockerClient.PublicAddressesAsync` (`api.ipify.org` / `api6.ipify.org` from the host,

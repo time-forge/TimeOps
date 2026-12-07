@@ -9,6 +9,7 @@ import type {
   InstallDockerProxyRequest,
   SaveDockerDomainRequest,
   SetDockerHostAddressesRequest,
+  SetDockerProxyCaRequest,
   StartDockerAppRunRequest,
   UpdateDockerAppRequest,
 } from "@/@types/models"
@@ -289,6 +290,7 @@ const useInvalidateDomains = () => {
       queryClient.invalidateQueries({ queryKey: ["UseGetDockerDomainList"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetDockerDnsEntries"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetDockerProxy"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetDomainList"] }),
     ])
 }
 
@@ -368,6 +370,7 @@ const useInvalidateProxy = () => {
       queryClient.invalidateQueries({ queryKey: ["UseGetDockerAppList"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetDockerAppRunList"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetDockerHostList"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetDomainList"] }),
     ])
 }
 
@@ -376,6 +379,16 @@ export const useInstallDockerProxy = (workspaceId?: string, options?: ActionOpti
   return useMutation({
     mutationFn: ({ hostId, request }: { hostId: string; request: InstallDockerProxyRequest }) =>
       dockerProxyService.install(workspaceId!, hostId, request),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+export const useSetDockerProxyCa = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateProxy()
+  return useMutation({
+    mutationFn: ({ hostId, request }: { hostId: string; request: SetDockerProxyCaRequest }) =>
+      dockerProxyService.setCa(workspaceId!, hostId, request),
     onSuccess: invalidate,
     meta: options?.meta,
   })

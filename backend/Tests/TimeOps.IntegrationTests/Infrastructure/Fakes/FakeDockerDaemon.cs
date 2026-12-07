@@ -41,6 +41,12 @@ public sealed partial class FakeDockerDaemon
     /// <summary>host → file → content of the proxy's <c>dynamic/</c> directory.</summary>
     public ConcurrentDictionary<string, ConcurrentDictionary<string, string>> ProxyFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>hostname → the proxy log line about its certificate (<c>ProxyAcmeErrorAsync</c>); none = no line.</summary>
+    public ConcurrentDictionary<string, string> AcmeErrors { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Hosts whose proxy ACME store was moved aside (<c>BackupProxyAcmeAsync</c>), in order.</summary>
+    public ConcurrentQueue<string> AcmeBackups { get; } = new();
+
     /// <summary>Every script the daemon saw (host, operation).</summary>
     public ConcurrentQueue<(string Host, string Operation, string Script)> Calls { get; } = new();
 
@@ -49,6 +55,9 @@ public sealed partial class FakeDockerDaemon
 
     [GeneratedRegex("^TIMEOPS_DOCKER_CONTAINER=\"\\$\\(printf '%s' '([A-Za-z0-9+/=]*)' \\| base64 -d\\)\"$", RegexOptions.Multiline)]
     private static partial Regex ContainerLine();
+
+    [GeneratedRegex("^TIMEOPS_DOCKER_HOSTNAME=\"\\$\\(printf '%s' '([A-Za-z0-9+/=]*)' \\| base64 -d\\)\"$", RegexOptions.Multiline)]
+    private static partial Regex HostnameLine();
 
     [GeneratedRegex("^TIMEOPS_DOCKER_TAIL=\"\\$\\(printf '%s' '([A-Za-z0-9+/=]*)' \\| base64 -d\\)\"$", RegexOptions.Multiline)]
     private static partial Regex TailLine();
@@ -87,6 +96,11 @@ public sealed partial class FakeDockerDaemon
         var proxyFiles = ProxyFiles.GetOrAdd(host, _ => new ConcurrentDictionary<string, string>());
         switch (operation)
         {
+            case "acmeerror":
+                return (0, AcmeErrors.GetValueOrDefault(Decode(HostnameLine(), script)!) ?? "");
+            case "acmebackup":
+                AcmeBackups.Enqueue(host);
+                return (0, "");
             case "pubaddr":
                 return (0, $"ipv4={PublicIpv4}\nipv6=");
             case "ports":
@@ -167,7 +181,9 @@ public sealed partial class FakeDockerDaemon
         .Select(line => line[(line.IndexOf('=') + 2)..^1].Replace("\\n", "\n").Replace("$$", "$").Replace("\\\"", "\"").Replace("\\\\", "\\")));
 
     private static string Operation(string script) =>
-        script.Contains("api.ipify.org", StringComparison.Ordinal) ? "pubaddr"
+        script.Contains("grep -F -- \"$TIMEOPS_DOCKER_HOSTNAME\"", StringComparison.Ordinal) ? "acmeerror"
+        : script.Contains(".json.bak\"", StringComparison.Ordinal) ? "acmebackup"
+        : script.Contains("api.ipify.org", StringComparison.Ordinal) ? "pubaddr"
         : script.Contains("publish=$p", StringComparison.Ordinal) ? "ports"
         : script.Contains(".route.XXXXXX", StringComparison.Ordinal) ? "proxyfile"
         : script.Contains("rm -f \"$DIR/dynamic/", StringComparison.Ordinal) ? "proxyrm"

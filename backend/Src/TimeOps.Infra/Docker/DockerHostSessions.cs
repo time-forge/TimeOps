@@ -18,6 +18,9 @@ public sealed class DockerSession(Server server, IRemoteShell shell, DockerClien
 
     public DockerClient Client { get; } = client;
 
+    /// <summary>A local port forwarded to the host's own loopback (<c>127.0.0.1:<paramref name="port"/></c>); the caller disposes it.</summary>
+    public Task<ILocalForward> ForwardLocalAsync(int port, CancellationToken ct) => shell.ForwardLocalAsync(LocalForward.LocalHost, port, ct);
+
     public ValueTask DisposeAsync() => shell.DisposeAsync();
 }
 

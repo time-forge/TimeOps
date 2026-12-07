@@ -322,6 +322,8 @@ erDiagram
         string route_status
         string route_error "nullable"
         string cert_status
+        string cert_issuer "nullable"
+        string cert_error "nullable"
         uuid change_token "concurrency token"
     }
 
@@ -819,8 +821,11 @@ sync worker writes the proxy's files. Clusters will get their own table (`applic
 | `route_status` | string(20) | no | `pending`, `active`, `failed`, `waiting_proxy`, `inactive` (application not deployed) |
 | `route_error` | string(1000) | yes | Why the last sync failed or the domain waits |
 | `route_synced_at` | datetime | yes | |
-| `cert_status` | string(20) | no | `none` (HTTP only), `not_checked`; `pending` / `issued` / `staging` / `failed` once the certificate probe exists (TODO) |
-| `cert_not_after`, `cert_checked_at` | datetime | yes | Certificate probe (TODO) |
+| `cert_status` | string(20) | no | `none` (HTTP only), `not_checked`, `pending`, `issued`, `staging`, `failed`: what the proxy serves, from a TLS probe (spec `2026-12-06-certificates-design`). A probe that cannot reach the host keeps the last status and only sets `cert_error` |
+| `cert_issuer` | string(200) | yes | Issuer of the served certificate (public data) |
+| `cert_not_after`, `cert_checked_at` | datetime | yes | Expiry of the served certificate; last probe |
+| `cert_error` | string(1000) | yes | Handshake error, the proxy's ACME error once a pending certificate failed, or why the probe could not run |
+| `cert_pending_since` | datetime | yes | First probe that saw the certificate pending; `failed` after the issue timeout (`Domains:CertificateIssueTimeoutMinutes`) |
 | `change_token` | uuid | no | Concurrency token, new on every user change: a sync never overwrites a newer pending state |
 | audit columns | | | |
 

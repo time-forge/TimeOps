@@ -42,6 +42,7 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
     private const string MonitoringEnabledKey = "Monitoring:Enabled";
     private const string HealthCheckEnabledKey = "HealthCheck:Enabled";
     private const string DockerHealthCheckEnabledKey = "DockerHealthCheck:Enabled";
+    private const string CertificateChecksEnabledKey = "Domains:CertificateChecksEnabled";
 
     /// <summary>The master key every test Api runs with (32 fixed bytes, Base64): never a real one.</summary>
     public const string TestMasterKey = "VGltZU9wcyB0ZXN0IG1hc3RlciBrZXkgLSAzMiBieXQ=";
@@ -144,6 +145,8 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
         // Same for the application health worker (tests call ClusterAppHealthWorker.RunRoundAsync).
         builder.UseSetting(HealthCheckEnabledKey, bool.FalseString);
         builder.UseSetting(DockerHealthCheckEnabledKey, bool.FalseString);
+        // And the certificate worker (tests call DockerCertificateWorker.RunRoundAsync / IDockerCertificateCheck).
+        builder.UseSetting(CertificateChecksEnabledKey, bool.FalseString);
         // Short leases so the worker's periodic sweep is observable in tests.
         builder.UseSetting("Provisioning:LeaseRenewSeconds", "5");
         builder.UseSetting("Provisioning:LeaseSeconds", "15");

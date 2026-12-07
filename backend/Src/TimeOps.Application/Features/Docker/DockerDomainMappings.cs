@@ -1,5 +1,7 @@
 using System.Text.Json;
+using TimeOps.Application.Features.DomainNames;
 using TimeOps.Contracts.Docker;
+using TimeOps.Contracts.DomainNames;
 using TimeOps.Domains.Entities;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
@@ -17,7 +19,15 @@ public static class DockerDomainMappings
         new(d.Id, d.Hostname, d.Path, d.StripPath, d.Service, d.Port, d.Https, d.RedirectToId, d.Generated,
             Enum.Parse<ContractRoute>(d.RouteStatus.ToString()), d.RouteError, d.RouteSyncedAt,
             Enum.Parse<ContractDns>(d.DnsStatus.ToString()), ReadAddresses(d.DnsAddressesJson), d.DnsCheckedAt,
-            Enum.Parse<ContractCert>(d.CertStatus.ToString()), d.CertNotAfter, d.CreatedAt, warnings ?? []);
+            Enum.Parse<ContractCert>(d.CertStatus.ToString()), d.CertNotAfter, d.CreatedAt, warnings ?? [],
+            d.CertIssuer, d.CertError, CertificateHints.For(d.CertStatus, d.DnsStatus, d.CertError), d.CertCheckedAt);
+
+    /// <summary>A row of the workspace's Domains page.</summary>
+    public static DomainListItemResponse ToListItem(this DockerAppDomain d, string appName, string hostName) =>
+        new(d.Id, d.Hostname, d.Path, DomainRuntimes.Docker, d.DockerAppId, appName, d.DockerHostId, hostName, d.Https, d.Generated,
+            Enum.Parse<ContractRoute>(d.RouteStatus.ToString()), Enum.Parse<ContractDns>(d.DnsStatus.ToString()),
+            Enum.Parse<ContractCert>(d.CertStatus.ToString()), d.CertIssuer, d.CertNotAfter, d.CertCheckedAt, d.CertError,
+            CertificateHints.For(d.CertStatus, d.DnsStatus, d.CertError));
 
     public static DockerProxyStateResponse ToResponse(this DockerProxyState state) =>
         new(state.Status, state.AppId, state.AppName, state.Version, state.CheckedAt);

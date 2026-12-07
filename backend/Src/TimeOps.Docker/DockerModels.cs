@@ -90,6 +90,9 @@ public enum DockerFailure
 
     /// <summary>The proxy's route directory is not writable by the login user (created as root) and <c>sudo -n</c> could not fix it.</summary>
     ProxyDirectoryUnwritable,
+
+    /// <summary>The proxy's ACME store could not be moved aside (root-owned, no <c>sudo -n</c>).</summary>
+    ProxyAcmeUnwritable,
 }
 
 /// <summary>

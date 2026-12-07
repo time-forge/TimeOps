@@ -25,6 +25,14 @@ public sealed class SettingsService(
         new(domains.Value.EffectiveResolvers, TimeSpan.FromSeconds(domains.Value.DnsTimeoutSeconds),
             TimeSpan.FromSeconds(domains.Value.RouteSyncIntervalSeconds));
 
+    public CertificateSettings GetCertificates()
+    {
+        var o = domains.Value;
+        return new(o.CertificateChecksEnabled, TimeSpan.FromSeconds(o.CertificateCheckIntervalSeconds),
+            TimeSpan.FromMinutes(o.CertificateIssueTimeoutMinutes), TimeSpan.FromHours(o.CertificateRecheckHours),
+            TimeSpan.FromMinutes(o.CertificateRetryMinutes), o.CertificateWarningDays, TimeSpan.FromSeconds(o.CertificateProbeTimeoutSeconds));
+    }
+
     private static HealthCheckSettings ToSettings(HealthCheckOptionsBase o) =>
         new(o.Enabled, TimeSpan.FromSeconds(o.IntervalSeconds), o.MaxParallelism, TimeSpan.FromSeconds(o.AppTimeoutSeconds));
 }

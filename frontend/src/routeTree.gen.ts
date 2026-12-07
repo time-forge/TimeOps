@@ -28,6 +28,7 @@ import { Route as AppDockerAppsIndexRouteImport } from './routes/_app/docker-app
 import { Route as AppDockerAppsAppIdRouteImport } from './routes/_app/docker-apps/$appId'
 import { Route as AppDockerAppsNewRouteImport } from './routes/_app/docker-apps/new'
 import { Route as AppDockerHostsIndexRouteImport } from './routes/_app/docker-hosts/index'
+import { Route as AppDomainsIndexRouteImport } from './routes/_app/domains/index'
 import { Route as AppEnvironmentsIndexRouteImport } from './routes/_app/environments/index'
 import { Route as AppMonitoringIndexRouteImport } from './routes/_app/monitoring/index'
 import { Route as AppRepositoriesIndexRouteImport } from './routes/_app/repositories/index'
@@ -146,6 +147,11 @@ const AppDockerAppsNewRoute = AppDockerAppsNewRouteImport.update({
 const AppDockerHostsIndexRoute = AppDockerHostsIndexRouteImport.update({
   id: '/docker-hosts/',
   path: '/docker-hosts/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDomainsIndexRoute = AppDomainsIndexRouteImport.update({
+  id: '/domains/',
+  path: '/domains/',
   getParentRoute: () => AppRoute,
 } as any)
 const AppEnvironmentsIndexRoute = AppEnvironmentsIndexRouteImport.update({
@@ -306,6 +312,7 @@ export interface FileRoutesByFullPath {
   '/credentials/': typeof AppCredentialsIndexRoute
   '/docker-apps/': typeof AppDockerAppsIndexRoute
   '/docker-hosts/': typeof AppDockerHostsIndexRoute
+  '/domains/': typeof AppDomainsIndexRoute
   '/environments/': typeof AppEnvironmentsIndexRoute
   '/monitoring/': typeof AppMonitoringIndexRoute
   '/repositories/': typeof AppRepositoriesIndexRoute
@@ -349,6 +356,7 @@ export interface FileRoutesByTo {
   '/credentials': typeof AppCredentialsIndexRoute
   '/docker-apps': typeof AppDockerAppsIndexRoute
   '/docker-hosts': typeof AppDockerHostsIndexRoute
+  '/domains': typeof AppDomainsIndexRoute
   '/environments': typeof AppEnvironmentsIndexRoute
   '/monitoring': typeof AppMonitoringIndexRoute
   '/repositories': typeof AppRepositoriesIndexRoute
@@ -395,6 +403,7 @@ export interface FileRoutesById {
   '/_app/credentials/': typeof AppCredentialsIndexRoute
   '/_app/docker-apps/': typeof AppDockerAppsIndexRoute
   '/_app/docker-hosts/': typeof AppDockerHostsIndexRoute
+  '/_app/domains/': typeof AppDomainsIndexRoute
   '/_app/environments/': typeof AppEnvironmentsIndexRoute
   '/_app/monitoring/': typeof AppMonitoringIndexRoute
   '/_app/repositories/': typeof AppRepositoriesIndexRoute
@@ -441,6 +450,7 @@ export interface FileRouteTypes {
     | '/credentials/'
     | '/docker-apps/'
     | '/docker-hosts/'
+    | '/domains/'
     | '/environments/'
     | '/monitoring/'
     | '/repositories/'
@@ -484,6 +494,7 @@ export interface FileRouteTypes {
     | '/credentials'
     | '/docker-apps'
     | '/docker-hosts'
+    | '/domains'
     | '/environments'
     | '/monitoring'
     | '/repositories'
@@ -529,6 +540,7 @@ export interface FileRouteTypes {
     | '/_app/credentials/'
     | '/_app/docker-apps/'
     | '/_app/docker-hosts/'
+    | '/_app/domains/'
     | '/_app/environments/'
     | '/_app/monitoring/'
     | '/_app/repositories/'
@@ -692,6 +704,13 @@ declare module '@tanstack/react-router' {
       path: '/docker-hosts'
       fullPath: '/docker-hosts/'
       preLoaderRoute: typeof AppDockerHostsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/domains/': {
+      id: '/_app/domains/'
+      path: '/domains'
+      fullPath: '/domains/'
+      preLoaderRoute: typeof AppDomainsIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/environments/': {
@@ -927,6 +946,7 @@ interface AppRouteChildren {
   AppCredentialsIndexRoute: typeof AppCredentialsIndexRoute
   AppDockerAppsIndexRoute: typeof AppDockerAppsIndexRoute
   AppDockerHostsIndexRoute: typeof AppDockerHostsIndexRoute
+  AppDomainsIndexRoute: typeof AppDomainsIndexRoute
   AppEnvironmentsIndexRoute: typeof AppEnvironmentsIndexRoute
   AppMonitoringIndexRoute: typeof AppMonitoringIndexRoute
   AppRepositoriesIndexRoute: typeof AppRepositoriesIndexRoute
@@ -955,6 +975,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCredentialsIndexRoute: AppCredentialsIndexRoute,
   AppDockerAppsIndexRoute: AppDockerAppsIndexRoute,
   AppDockerHostsIndexRoute: AppDockerHostsIndexRoute,
+  AppDomainsIndexRoute: AppDomainsIndexRoute,
   AppEnvironmentsIndexRoute: AppEnvironmentsIndexRoute,
   AppMonitoringIndexRoute: AppMonitoringIndexRoute,
   AppRepositoriesIndexRoute: AppRepositoriesIndexRoute,

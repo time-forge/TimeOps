@@ -38,6 +38,8 @@ internal static class DockerScripts
     public const string ContentVariable = "TIMEOPS_DOCKER_CONTENT_B64";
     /// <summary>Space-separated port numbers (validated integers).</summary>
     public const string PortsVariable = "TIMEOPS_DOCKER_PORTS";
+    /// <summary>A hostname searched in the proxy's log (matched as a fixed string, never as a pattern).</summary>
+    public const string HostnameVariable = "TIMEOPS_DOCKER_HOSTNAME";
 
     public const int DockerMissingExit = 91;
     public const int NoDaemonAccessExit = 90;
@@ -46,6 +48,8 @@ internal static class DockerScripts
     public const int ContainerMissingExit = 93;
     /// <summary>The proxy's <c>dynamic/</c> directory is not writable (Docker created it as root) and <c>sudo -n</c> could not fix it.</summary>
     public const int ProxyDirectoryExit = 95;
+    /// <summary>The proxy's <c>acme/acme.json</c> could not be moved aside (root-owned and no <c>sudo -n</c>).</summary>
+    public const int ProxyAcmeExit = 96;
 
     /// <summary>
     /// The one command of the Docker API transport (spec 2026-12-05-docker-container-exec-design): the host's CLI relays
@@ -248,6 +252,28 @@ internal static class DockerScripts
         mkdir -p "$DIR/dynamic" || exit 95
         if [ ! -w "$DIR/dynamic" ]; then sudo -n chown "$(id -u):$(id -g)" "$DIR/dynamic" 2>/dev/null || exit 95; [ -w "$DIR/dynamic" ] || exit 95; fi
 
+        """;
+
+    /// <summary>
+    /// The proxy's last log line (within <c>$TIMEOPS_DOCKER_SINCE</c> seconds) that names the hostname and is about a
+    /// certificate: the CA's reason when an order failed. Empty output = none. Proxy logs hold no keys.
+    /// </summary>
+    public const string ProxyAcmeError = """
+        $D container inspect --format '{{.Id}}' "$TIMEOPS_DOCKER_CONTAINER" >/dev/null 2>&1 || exit 93
+        $D logs --since "${TIMEOPS_DOCKER_SINCE}s" "$TIMEOPS_DOCKER_CONTAINER" 2>&1 | grep -F -- "$TIMEOPS_DOCKER_HOSTNAME" | grep -i -e acme -e certificate | tail -n 1 | head -c 1000
+        exit 0
+        """;
+
+    /// <summary>
+    /// Moves the proxy's ACME store aside (<c>acme/acme.json</c> → <c>acme/acme-&lt;UTC&gt;.json.bak</c>, kept) so the next
+    /// start requests every certificate again (spec 2026-12-06-certificates-design "C1b"). The file holds private keys: it
+    /// is moved on the host, never read. No file = nothing to do; not movable = exit 96.
+    /// </summary>
+    public const string BackupProxyAcme = """
+        [ -e "$DIR/acme/acme.json" ] || exit 0
+        b="$DIR/acme/acme-$(date -u +%Y%m%dT%H%M%SZ).json.bak"
+        mv "$DIR/acme/acme.json" "$b" 2>/dev/null || sudo -n mv "$DIR/acme/acme.json" "$b" 2>/dev/null || exit 96
+        exit 0
         """;
 
     public const string ListProxyFiles = """

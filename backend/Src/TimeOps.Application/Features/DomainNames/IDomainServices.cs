@@ -40,11 +40,14 @@ public interface ICertificateIssuer
     string? ResolverFor(bool https, bool generated);
 }
 
-/// <summary>Served certificate per hostname, read by a TLS probe on the host (spec "Certificate status").</summary>
+/// <summary>
+/// The certificate the Docker host's proxy serves per hostname (spec 2026-12-06-certificates-design "C1"): a TLS handshake
+/// with SNI through the host's SSH session (<c>DockerCertificateProbe</c>). Never throws for an unreachable host or proxy:
+/// every hostname is then <see cref="DomainCertStatus.NotChecked"/> with the reason.
+/// </summary>
 public interface ICertificateProbe
 {
-    /// <summary>hostname → status and expiry. TODO: the SSH TLS probe (<c>openssl s_client</c>); today every https domain is not_checked.</summary>
-    Task<IReadOnlyDictionary<string, (DomainCertStatus Status, DateTime? NotAfter)>> ProbeAsync(Guid workspaceId, Guid dockerHostId,
+    Task<IReadOnlyDictionary<string, CertificateObservation>> ProbeAsync(Guid workspaceId, Guid dockerHostId,
         IReadOnlyList<string> hostnames, CancellationToken ct);
 }
 

@@ -16,6 +16,7 @@ import type {
   DockerDomainList,
   DockerHost,
   DockerProxy,
+  DockerProxyCa,
   DockerProxyInstall,
   DockerTemplate,
   DockerTemplateValue,
@@ -23,6 +24,7 @@ import type {
   RunLogLine,
   SaveDockerDomainRequest,
   SetDockerHostAddressesRequest,
+  SetDockerProxyCaRequest,
   StartDockerAppRunRequest,
   UpdateDockerAppRequest,
 } from "@/@types/models"
@@ -200,6 +202,14 @@ export const dockerProxyService = {
   install: (workspaceId: string, hostId: string, request: InstallDockerProxyRequest) =>
     api
       .post<ApiResponse<DockerProxyInstall>>(`${hostsUrl(workspaceId)}/${hostId}/proxy`, request)
+      .then((res) => unwrapApiResponse(res.data)),
+  /** Staging ↔ production Let's Encrypt CA: moves the certificate store aside and re-applies the proxy. */
+  setCa: (workspaceId: string, hostId: string, request: SetDockerProxyCaRequest) =>
+    api
+      .put<ApiResponse<DockerProxyCa>>(
+        `${hostsUrl(workspaceId)}/${hostId}/proxy/certificate-authority`,
+        request
+      )
       .then((res) => unwrapApiResponse(res.data)),
   setAddresses: (workspaceId: string, hostId: string, request: SetDockerHostAddressesRequest) =>
     api

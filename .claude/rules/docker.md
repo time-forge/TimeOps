@@ -110,7 +110,12 @@ How it works (diagrams): `docs/proxy.md`. Spec: `docs/superpowers/specs/2026-12-
   missing bind mount source is created by Docker as root). The file scripts take a root-owned directory back with
   `sudo -n chown`, else fail with exit 95 (`DockerFailure.ProxyDirectoryUnwritable`, message with the manual fix).
 - DNS checks go through `IDnsResolver` (DnsClient, resolvers from `ISettingsService.GetDomains()`); never block a save.
-- The certificate probe is a TODO (`PendingCertificateProbe`).
+- Certificate status (spec `2026-12-06-certificates-design.md`): `DockerCertificateProbe` does a TLS handshake with SNI
+  through an SSH local forward to the host's `127.0.0.1:443` (`ITlsInspector`, `CertificateClassifier`: the one
+  mapping); nothing is installed on the host and no key is read. An unreachable probe is `not_checked` and never hides
+  the last status (`DockerAppDomain.RecordCert`). `IDockerCertificateCheck` records and saves through
+  `TrySaveRouteResultsAsync`; `DockerCertificateWorker` (no lease: read-only) drives it. Switching the CA moves
+  `acme.json` aside with a fixed script (exit 96 `DockerFailure.ProxyAcmeUnwritable`) before the proxy's apply run.
 
 ## Templates
 

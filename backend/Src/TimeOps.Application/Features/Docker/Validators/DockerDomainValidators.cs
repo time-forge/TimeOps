@@ -35,6 +35,11 @@ public sealed class InstallDockerProxyRequestValidator : AbstractValidator<Insta
     }
 }
 
+public sealed class SetDockerProxyCaRequestValidator : AbstractValidator<SetDockerProxyCaRequest>
+{
+    public SetDockerProxyCaRequestValidator() => RuleFor(x => x.Staging).NotNull();
+}
+
 public sealed class SetDockerHostAddressesRequestValidator : AbstractValidator<SetDockerHostAddressesRequest>
 {
     private const string Ipv4Message = "Not an IPv4 address.";

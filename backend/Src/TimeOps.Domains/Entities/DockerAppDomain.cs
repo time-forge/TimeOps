@@ -58,6 +58,8 @@ public enum DomainCertStatus
 public sealed partial class DockerAppDomain : AuditedEntity<Guid>
 {
     public const int PathMaxLength = 200;
+    public const int CertIssuerMaxLength = 200;
+    public const int CertErrorMaxLength = 1000;
     public const int ServiceMaxLength = 63;
     public const int StatusMaxLength = 20;
     /// <summary>JSON list of the A / AAAA values seen last.</summary>
@@ -132,6 +134,15 @@ public sealed partial class DockerAppDomain : AuditedEntity<Guid>
 
     public DateTime? CertCheckedAt { get; private set; }
 
+    /// <summary>Issuer of the served certificate (public data), when one was seen.</summary>
+    public string? CertIssuer { get; private set; }
+
+    /// <summary>Why the certificate is not issued: the handshake error or the proxy's ACME error.</summary>
+    public string? CertError { get; private set; }
+
+    /// <summary>When the probe first saw the certificate pending (the issue timeout counts from here).</summary>
+    public DateTime? CertPendingSince { get; private set; }
+
     /// <summary>
     /// Concurrency token: changes on every user-side change (save, sync now, apply), never by the route sync, so a sync that
     /// read the domain before such a change cannot overwrite its pending status.
@@ -169,12 +180,28 @@ public sealed partial class DockerAppDomain : AuditedEntity<Guid>
         DnsCheckedAt = now;
     }
 
-    public void RecordCert(DomainCertStatus status, DateTime? notAfter, DateTime now)
+    /// <summary>
+    /// Records a probe. <see cref="DomainCertStatus.NotChecked"/> (host or proxy unreachable) keeps the last known certificate
+    /// and only records the reason and the attempt: an outage of the check never hides a good or a failed certificate.
+    /// </summary>
+    public void RecordCert(DomainCertStatus status, string? issuer, DateTime? notAfter, string? error, DateTime now)
     {
+        if (status == DomainCertStatus.NotChecked && CertStatus is not (DomainCertStatus.NotChecked or DomainCertStatus.None))
+        {
+            CertError = Truncate(error, CertErrorMaxLength);
+            CertCheckedAt = now; // the last attempt: the worker waits a full recheck interval before the next
+            return;
+        }
         CertStatus = Https ? status : DomainCertStatus.None;
+        CertIssuer = Truncate(issuer, CertIssuerMaxLength);
         CertNotAfter = notAfter;
+        CertError = Truncate(error, CertErrorMaxLength);
         CertCheckedAt = now;
+        if (CertStatus != DomainCertStatus.Pending) CertPendingSince = null;
+        else CertPendingSince ??= now;
     }
+
+    private static string? Truncate(string? value, int max) => value is null || value.Length <= max ? value : value[..max];
 
     private void Set(Hostname hostname, string path, bool stripPath, string service, int port, bool https, Guid? redirectToId)
     {
@@ -191,6 +218,9 @@ public sealed partial class DockerAppDomain : AuditedEntity<Guid>
         {
             CertStatus = secure ? DomainCertStatus.NotChecked : DomainCertStatus.None;
             CertNotAfter = null;
+            CertIssuer = null;
+            CertError = null;
+            CertPendingSince = null;
         }
         if (Hostname != hostname.Value) DnsStatus = Generated ? DomainDnsStatus.Skipped : DomainDnsStatus.NotChecked;
         Hostname = hostname.Value;

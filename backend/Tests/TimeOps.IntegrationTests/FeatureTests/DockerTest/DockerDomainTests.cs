@@ -132,6 +132,53 @@ public sealed class DockerDomainTests(DockerApiFactory api) : IClassFixture<Dock
             TestJson.Options, Ct), HttpStatusCode.Conflict, DockerProxyErrors.Codes.Exists);
     }
 
+    private static string CaUrl(Host host) =>
+        host.Ws.Url($"{DockerHostEndpoints.Group}/{host.Docker.Id}{DockerProxyEndpoints.CertificateAuthority}");
+
+    [Fact]
+    public async Task SetCa_Same_NoRun()
+    {
+        var host = await HostAsync("ca-same");
+        await InstallProxyAsync(host); // staging
+
+        var result = await ApiAssert.Success<DockerProxyCaResponse>(await host.Ws.Client.PutAsJsonAsync(CaUrl(host),
+            new SetDockerProxyCaRequest(true), TestJson.Options, Ct));
+
+        Assert.Null(result.RunId);
+        Assert.True(result.Proxy.Staging);
+        Assert.DoesNotContain(host.Address, api.Docker.AcmeBackups);
+    }
+
+    [Fact]
+    public async Task SetCa_ToProduction_StartsApplyAndRerenders()
+    {
+        var host = await HostAsync("ca-prod");
+        await InstallProxyAsync(host);
+
+        var result = await ApiAssert.Success<DockerProxyCaResponse>(await host.Ws.Client.PutAsJsonAsync(CaUrl(host),
+            new SetDockerProxyCaRequest(false), TestJson.Options, Ct));
+
+        Assert.NotNull(result.RunId);
+        Assert.False(result.Proxy.Staging);
+        Assert.Equal("ops@example.com", result.Proxy.AcmeEmail); // other inputs kept
+        Assert.Contains(host.Address, api.Docker.AcmeBackups);
+        Assert.Equal(RunStatus.Succeeded, (await WaitRunAsync(host.Ws, result.RunId.Value)).Run.Status);
+        var compose = api.Docker.Files[host.Address][DockerProxy.Project];
+        Assert.Contains(DockerProxy.ProductionCa, compose);
+        Assert.DoesNotContain(DockerProxy.StagingCa, compose);
+    }
+
+    [Fact]
+    public async Task SetCa_NoProxy_NotFound()
+    {
+        var host = await HostAsync("ca-none");
+
+        await ApiAssert.Error(await host.Ws.Client.PutAsJsonAsync(CaUrl(host), new SetDockerProxyCaRequest(false), TestJson.Options, Ct),
+            HttpStatusCode.NotFound, DockerProxyErrors.Codes.NotInstalled);
+        await ApiAssert.Error(await host.Ws.Client.PutAsJsonAsync(CaUrl(host), new SetDockerProxyCaRequest(null), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+    }
+
     [Fact]
     public async Task InstallProxy_PortsTaken_ReturnsConflictNamingTheOwner()
     {

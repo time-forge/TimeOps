@@ -11,7 +11,8 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
     /// <summary>
     /// <c>FAKE_DOCKER_DENY=1</c>: <c>docker info</c> fails (no daemon access) and so does sudo (no sudo on the PATH);
     /// <c>FAKE_DOCKER_LS</c>: what <c>compose ls</c> prints; <c>FAKE_DOCKER_FAIL</c>: a compose subcommand that fails;
-    /// <c>FAKE_DOCKER_PUBLISHED</c>: the port container <c>edge</c> publishes (<c>ps --filter publish=</c>).
+    /// <c>FAKE_DOCKER_PUBLISHED</c>: the port container <c>edge</c> publishes (<c>ps --filter publish=</c>);
+    /// <c>FAKE_DOCKER_LOGS</c>: what <c>logs</c> prints (on stderr, like a container logging to stderr).
     /// </summary>
     private const string FakeDocker = """
         #!/bin/sh
@@ -21,7 +22,7 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
           version) echo "27.5.1"; exit 0 ;;
           container) [ "$2" = inspect ] && [ "$5" = missing ] && exit 1; echo 0123456789ab; exit 0 ;;
           ps) [ "$3" = "publish=${FAKE_DOCKER_PUBLISHED:-none}" ] && echo edge; exit 0 ;;
-          logs) echo "line one"; echo "line two" >&2; echo "args: $*"; exit 0 ;;
+          logs) if [ -n "${FAKE_DOCKER_LOGS:-}" ]; then printf '%s\n' "$FAKE_DOCKER_LOGS" >&2; exit 0; fi; echo "line one"; echo "line two" >&2; echo "args: $*"; exit 0 ;;
         esac
         if [ "$1" = compose ]; then
           for a in "$@"; do

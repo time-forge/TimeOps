@@ -104,5 +104,78 @@ public sealed class DockerClientProxyTests : IDisposable
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Client.PortUsersAsync([0], Ct));
     }
 
+    [Fact]
+    public async Task ProxyAcmeError_ReturnsLastCertificateLineForTheHost()
+    {
+        _host.Environment["FAKE_DOCKER_LOGS"] = string.Join('\n',
+            "level=error msg=\"Unable to obtain ACME certificate for domains [other.example.com]\" error=one",
+            "level=error msg=\"Unable to obtain ACME certificate for domains [shop.example.com]\" error=first",
+            "level=info msg=\"Router shop.example.com started\"",
+            "level=error msg=\"Unable to obtain ACME certificate for domains [shop.example.com]\" error=\"acme: error: 403 :: urn:ietf:params:acme:error:unauthorized\"");
+
+        var line = await Client.ProxyAcmeErrorAsync("timeops-proxy-traefik-1", "shop.example.com", TimeSpan.FromHours(1), Ct);
+
+        Assert.NotNull(line);
+        Assert.Contains("unauthorized", line);
+        Assert.DoesNotContain("shop.example.com", string.Join('\n', _host.Scripts)); // a variable, never in the script text
+        Assert.Contains(_host.DockerCalls, c => c.StartsWith("logs --since 3600s timeops-proxy-traefik-1", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ProxyAcmeError_NoMatch_ReturnsNull()
+    {
+        _host.Environment["FAKE_DOCKER_LOGS"] = "level=info msg=\"Configuration loaded\"";
+
+        Assert.Null(await Client.ProxyAcmeErrorAsync("timeops-proxy-traefik-1", "shop.example.com", TimeSpan.FromMinutes(10), Ct));
+    }
+
+    [Fact]
+    public async Task ProxyAcmeError_HostnameWithPatternCharacters_IsAFixedString()
+    {
+        _host.Environment["FAKE_DOCKER_LOGS"] = "level=error msg=\"Unable to obtain ACME certificate for domains [shopXexample.com]\"";
+
+        Assert.Null(await Client.ProxyAcmeErrorAsync("timeops-proxy-traefik-1", "shop.example.com", TimeSpan.FromMinutes(10), Ct));
+    }
+
+    [Fact]
+    public async Task BackupProxyAcme_MovesTheStoreAside()
+    {
+        var acme = Path.Combine(_host.ProjectDirectory("timeops-proxy"), "acme");
+        Directory.CreateDirectory(acme);
+        await File.WriteAllTextAsync(Path.Combine(acme, "acme.json"), "{}", Ct);
+
+        await Client.BackupProxyAcmeAsync(_proxy, Ct);
+
+        Assert.False(File.Exists(Path.Combine(acme, "acme.json")));
+        var backup = Assert.Single(Directory.GetFiles(acme, "acme-*.json.bak"));
+        Assert.Equal("{}", await File.ReadAllTextAsync(backup, Ct));
+    }
+
+    [Fact]
+    public async Task BackupProxyAcme_NoStore_IsFine()
+    {
+        await Client.BackupProxyAcmeAsync(_proxy, Ct);
+    }
+
+    [Fact]
+    public async Task BackupProxyAcme_NotMovable_WithoutSudo_FailsWithTheFix()
+    {
+        var acme = Path.Combine(_host.ProjectDirectory("timeops-proxy"), "acme");
+        Directory.CreateDirectory(acme);
+        await File.WriteAllTextAsync(Path.Combine(acme, "acme.json"), "{}", Ct);
+        File.SetUnixFileMode(acme, UnixFileMode.UserRead | UnixFileMode.UserExecute); // like a root-owned directory
+        try
+        {
+            var error = await Assert.ThrowsAsync<DockerCommandException>(() => Client.BackupProxyAcmeAsync(_proxy, Ct));
+
+            Assert.Equal(DockerFailure.ProxyAcmeUnwritable, error.Failure);
+            Assert.Contains("sudo mv", error.Message);
+        }
+        finally
+        {
+            File.SetUnixFileMode(acme, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     public void Dispose() => _host.Dispose();
 }

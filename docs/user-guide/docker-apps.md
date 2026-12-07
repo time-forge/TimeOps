@@ -121,7 +121,7 @@ behind the scenes: `docs/proxy.md`.
    the app (`www.shop.example.com` → `shop.example.com`).
 3. **Create the DNS record**: **DNS records** lists the A / AAAA records still missing, with a zone snippet to copy.
    The DNS column says whether public DNS already points to the host (`DNS ok`), elsewhere, nowhere, or is behind a
-   CDN proxy (cannot be checked). It is only a warning: the domain is saved anyway. **Check DNS** looks again.
+   CDN proxy (cannot be checked). It is only a warning: the domain is saved anyway. **Recheck** looks again.
    Let's Encrypt can issue the certificate only once DNS points to the host.
 
 A domain takes effect within seconds, without a run and without restarting the app: the Route column goes from
@@ -131,8 +131,17 @@ is not deployed (apply it), and **failed** with the reason (for example, the ser
 
 **Generate test domain** makes `shop-abc123.203-0-113-10.sslip.io` from the host's public IPv4: it works without any
 DNS setup, over HTTP only. A hostname + path can be used once per Docker host; the same hostname on another host is
-allowed with a warning (DNS can point to one place only). An app has at most 20 domains. The certificate status is not
-read from the host yet: the TLS column shows HTTPS or HTTP only.
+allowed with a warning (DNS can point to one place only). An app has at most 20 domains.
+
+The **Certificate** column shows what the proxy serves for each HTTPS domain: **pending** (Let's Encrypt has not
+issued it yet, usually under a minute once DNS points here), **issued** (with the days left; amber within 14 days),
+**staging** (test certificates browsers do not trust), **failed** (click it: the CA's error and what to do, e.g. open
+port 80 or turn off a CDN proxy) or **not checked** (the host could not be reached; the last status stays). TimeOps
+checks again after each change, on **Recheck**, and in the background. **Networking → Domains** lists every domain of
+the workspace with its certificate, and filters the ones expiring soon.
+
+To move from staging to real certificates (or back): **Docker hosts → proxy Settings → Switch to production**. The
+proxy restarts and every HTTPS domain of that host gets a new certificate within a minute or two.
 
 ## Delete
 
@@ -167,5 +176,4 @@ services:
 
 Secret groups with scopes for Docker hosts, "save and apply" from the Secrets page, more templates (MySQL, Redis,
 MongoDB…), environments, compose files from a Git repository, Docker Swarm and image builds come later. For domains: a shared app domain per host
-(`*.apps.example.com`), DNS records created through a DNS provider, wildcard certificates and the certificate status
-come later.
+(`*.apps.example.com`), DNS records created through a DNS provider, wildcard certificates and your own (bought) certificates come later.

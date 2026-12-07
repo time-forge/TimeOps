@@ -116,6 +116,25 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
 
     private DbSet<DockerAppDomain> Domains => DbContext.Set<DockerAppDomain>();
 
+    public async Task<(IReadOnlyList<DockerDomainListItem> Items, int Total)> ListDomainsAsync(Guid workspaceId, DockerDomainFilter filter,
+        int skip, int take, CancellationToken ct)
+    {
+        var query = Domains.AsNoTracking().Where(d => d.WorkspaceId == workspaceId);
+        // Hostnames are stored lowercase: Contains is exact on both providers.
+        if (filter.Search is { } search) query = query.Where(d => d.Hostname.Contains(search));
+        if (filter.CertStatus is { } status) query = query.Where(d => d.CertStatus == status);
+        if (filter.ExpiresBefore is { } before)
+            query = query.Where(d => (d.CertStatus == DomainCertStatus.Issued || d.CertStatus == DomainCertStatus.Staging)
+                                     && d.CertNotAfter != null && d.CertNotAfter < before);
+        var total = await query.CountAsync(ct);
+        var page = await query.OrderByProperty(filter.SortBy ?? nameof(DockerAppDomain.Hostname), filter.Descending).ThenBy(d => d.Id)
+            .Skip(skip).Take(take).ToListAsync(ct);
+        var appIds = page.Select(d => d.DockerAppId).Distinct().ToList();
+        var names = await Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId && appIds.Contains(a.Id))
+            .Select(a => new { a.Id, a.Name }).ToDictionaryAsync(a => a.Id, a => a.Name, ct);
+        return (page.Select(d => new DockerDomainListItem(d, names.GetValueOrDefault(d.DockerAppId, string.Empty))).ToList(), total);
+    }
+
     public Task<DockerApp?> FindProxyAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct) =>
         Set.AsNoTracking().FirstOrDefaultAsync(a => a.WorkspaceId == workspaceId && a.DockerHostId == dockerHostId && a.Role == DockerAppRole.Proxy, ct);
 
@@ -187,6 +206,17 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
 
     public async Task<IReadOnlyList<(Guid WorkspaceId, Guid HostId)>> ListHostsWithPendingRoutesAsync(CancellationToken ct) =>
         (await Domains.AsNoTracking().Where(d => d.RouteStatus == DomainRouteStatus.Pending)
+            .Select(d => new { d.WorkspaceId, d.DockerHostId }).Distinct().ToListAsync(ct))
+        .Select(d => (d.WorkspaceId, d.DockerHostId)).ToList();
+
+    public async Task<IReadOnlyList<(Guid WorkspaceId, Guid HostId)>> ListHostsWithDueCertificatesAsync(DateTime retryBefore, DateTime recheckBefore,
+        CancellationToken ct) =>
+        (await Domains.AsNoTracking()
+            .Where(d => d.Https && d.RouteStatus == DomainRouteStatus.Active
+                        && (d.CertStatus == DomainCertStatus.Pending
+                            || d.CertCheckedAt == null
+                            || (d.CertStatus == DomainCertStatus.NotChecked && d.CertCheckedAt < retryBefore)
+                            || d.CertCheckedAt < recheckBefore))
             .Select(d => new { d.WorkspaceId, d.DockerHostId }).Distinct().ToListAsync(ct))
         .Select(d => (d.WorkspaceId, d.DockerHostId)).ToList();
 

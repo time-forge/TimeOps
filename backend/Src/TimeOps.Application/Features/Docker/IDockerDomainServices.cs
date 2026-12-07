@@ -36,6 +36,13 @@ public interface IDockerProxyService
     Task<Result<DockerProxyInstallResponse>> InstallAsync(Guid workspaceId, Guid hostId, InstallDockerProxyRequest request, string actor,
         CancellationToken ct);
 
+    /// <summary>
+    /// Switches the proxy between Let's Encrypt's staging and production CA (spec 2026-12-06-certificates-design "C1b"):
+    /// moves <c>acme.json</c> aside on the host (kept as a backup), re-renders the proxy app and starts its apply run, so
+    /// every domain requests a certificate from the other CA. Same CA as today: nothing happens (<c>RunId</c> null).
+    /// </summary>
+    Task<Result<DockerProxyCaResponse>> SetCaAsync(Guid workspaceId, Guid hostId, SetDockerProxyCaRequest request, string actor, CancellationToken ct);
+
     /// <summary>Asks the host (over SSH) for its public IPv4 / IPv6 and stores them.</summary>
     Task<Result<DockerProxyResponse>> DetectAddressesAsync(Guid workspaceId, Guid hostId, CancellationToken ct);
 

@@ -97,7 +97,8 @@ Rules:
   `IAppHealthRepository.ListKeysAsync` / `DeleteByIdsAsync` (the prune). The Docker route sync worker's
   `IDockerAppRepository.ListHostsWithPendingRoutesAsync` (all workspaces, ids only; each host is then synced with its
   workspace id) and `IDockerHostRepository.TryClaimRouteSyncAsync` / `ReleaseRouteSyncAsync` (the per-host lease, by
-  host id after the listing).
+  host id after the listing). The certificate worker's `IDockerAppRepository.ListHostsWithDueCertificatesAsync` (all
+  workspaces, workspace and host ids only; each host is then checked with its workspace id).
   `IRunRepository.TryAddAsync`, `IAppRepository.TryAddRunAsync` and `IDockerAppRepository.TryAddRunAsync` save
   themselves to turn the one-active-run index violation into a result.
 - **Services use named methods only.** They never call `Query()` / `QueryNoTracking()` or compose LINQ on an

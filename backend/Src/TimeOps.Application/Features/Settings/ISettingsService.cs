@@ -18,4 +18,6 @@ public interface ISettingsService
 
     /// <summary>DNS checks of domains and the proxy route sync (spec 2026-12-05-docker-domains-design).</summary>
     DomainSettings GetDomains();
+
+    CertificateSettings GetCertificates();
 }

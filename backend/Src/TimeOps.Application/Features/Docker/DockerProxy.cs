@@ -42,6 +42,8 @@ public static class DockerProxyErrors
         public const string PortsTaken = "DOCKER_PROXY_PORTS_TAKEN";
         public const string InUse = "DOCKER_PROXY_IN_USE";
         public const string Foreign = "DOCKER_PROXY_FOREIGN";
+        public const string NotInstalled = "DOCKER_PROXY_NOT_INSTALLED";
+        public const string AcmeUnwritable = "DOCKER_PROXY_ACME_UNWRITABLE";
     }
 
     public static AppError Exists(string host) =>
@@ -54,6 +56,13 @@ public static class DockerProxyErrors
     public static AppError PortsTaken(IEnumerable<string> owners) =>
         AppError.Conflict(Codes.PortsTaken,
             $"Ports 80 / 443 are in use on the host: {string.Join("; ", owners)}. Stop it (TimeOps never takes over a proxy it did not create), then install again.");
+
+    public static AppError NotInstalled(string host) =>
+        AppError.NotFound(Codes.NotInstalled, $"Docker host '{host}' has no proxy: install it first.");
+
+    /// <summary>The proxy's certificate store could not be moved aside; <paramref name="reason"/> names the manual fix.</summary>
+    public static AppError AcmeUnwritable(string host, string reason) =>
+        AppError.Conflict(Codes.AcmeUnwritable, $"Docker host '{host}': {reason}");
 
     public static AppError InUse(string host) =>
         AppError.Conflict(Codes.InUse, $"Applications of Docker host '{host}' have domains: remove them before deleting the proxy.");

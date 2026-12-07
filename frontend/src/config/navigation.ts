@@ -44,6 +44,7 @@ export type GlobalRoute =
   | "/clusters"
   | "/docker-hosts"
   | "/docker-apps"
+  | "/domains"
   | "/applications"
   | "/secrets"
   | "/credentials"
@@ -95,7 +96,7 @@ export const globalNav: { label?: string; items: GlobalNavItem[] }[] = [
   {
     label: "Networking",
     items: [
-      { title: "Domains", icon: Globe, soon: "Point domains at applications" },
+      { title: "Domains", to: "/domains", icon: Globe },
       { title: "Certificates", icon: ShieldCheck, soon: "TLS certificates issued and renewed" },
     ],
   },

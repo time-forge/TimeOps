@@ -7,13 +7,14 @@ using TimeOps.Domains.Repositories;
 
 namespace TimeOps.Infra.Services.DomainNames;
 
-/// <summary>DNS rechecks and the records to create for a Docker application's domains (no audit: checks change no configuration).</summary>
+/// <summary>DNS and certificate rechecks and the records to create for a Docker application's domains (no audit: checks change no configuration).</summary>
 public sealed class DomainCheckService(
     IDockerAppRepository apps,
     IDockerHostRepository hosts,
     IDomainDnsChecker dns,
     IDnsRecordSuggester suggester,
     IDockerAppDomainService domains,
+    IDockerCertificateCheck certificates,
     TimeProvider time) : IDomainCheckService
 {
     public const string NoAddressHint = "The Docker host's public IPv4 is unknown: detect it on the Docker host's proxy card, then come back.";
@@ -26,6 +27,7 @@ public sealed class DomainCheckService(
         if (app is null) return DockerAppErrors.NotFound(appId);
         var expected = await ExpectedAsync(app, ct);
         foreach (var domain in app.Domains) await CheckAsync(domain, expected, ct);
+        await certificates.RecordAsync(workspaceId, app.DockerHostId, [.. app.Domains], ct);
         await apps.SaveChangesAsync(ct);
         return await domains.ListAsync(workspaceId, appId, ct);
     }
@@ -37,6 +39,7 @@ public sealed class DomainCheckService(
         var domain = app.Domains.FirstOrDefault(d => d.Id == domainId);
         if (domain is null) return DomainErrors.NotFound(domainId);
         await CheckAsync(domain, await ExpectedAsync(app, ct), ct);
+        await certificates.RecordAsync(workspaceId, app.DockerHostId, [domain], ct);
         await apps.SaveChangesAsync(ct);
         return domain.ToResponse();
     }

@@ -113,6 +113,7 @@ public sealed class DockerProxyEndpoints : IEndpoint
     public const string Proxy = "/proxy";
     public const string Addresses = "/public-addresses";
     public const string Detect = Addresses + "/detect";
+    public const string CertificateAuthority = Proxy + "/certificate-authority";
     private const string WorkspaceGroup = WorkspaceEndpoints.Group + WorkspaceEndpoints.ById;
     private const string UnknownUser = "unknown";
 
@@ -122,6 +123,7 @@ public sealed class DockerProxyEndpoints : IEndpoint
         public const string Install = "InstallDockerProxy";
         public const string SetAddresses = "SetDockerHostAddresses";
         public const string DetectAddresses = "DetectDockerHostAddresses";
+        public const string SetCa = "SetDockerProxyCertificateAuthority";
     }
 
     public void Map(RouteGroupBuilder group)
@@ -139,6 +141,16 @@ public sealed class DockerProxyEndpoints : IEndpoint
                 ApiResults.FromResult(http, await service.InstallAsync(workspaceId, hostId, request, user.Identity?.Name ?? UnknownUser, ct)))
             .WithName(Operations.Install)
             .Produces<ApiResponse<DockerProxyInstallResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict)
+            .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
+
+        host.MapPut(CertificateAuthority, async (Guid workspaceId, Guid hostId, SetDockerProxyCaRequest request, ClaimsPrincipal user,
+                    HttpContext http, IDockerProxyService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.SetCaAsync(workspaceId, hostId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .WithName(Operations.SetCa)
+            .Produces<ApiResponse<DockerProxyCaResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict)

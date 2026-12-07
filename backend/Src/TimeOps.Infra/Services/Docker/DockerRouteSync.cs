@@ -185,7 +185,7 @@ public sealed class DockerRouteSync(
                 continue;
             }
             domain.RecordRoute(DomainRouteStatus.Active, null, Now);
-            if (certificates.TryGetValue(domain.Hostname, out var cert)) domain.RecordCert(cert.Status, cert.NotAfter, Now);
+            if (certificates.TryGetValue(domain.Hostname, out var cert)) domain.RecordCert(cert.Status, cert.Issuer, cert.NotAfter, cert.Error, Now);
         }
         return routes.Count > 0;
     }

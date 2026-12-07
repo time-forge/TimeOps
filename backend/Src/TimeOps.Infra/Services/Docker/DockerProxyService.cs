@@ -26,9 +26,14 @@ public sealed class DockerProxyService(
     DockerTemplateCatalog templates,
     IValidator<InstallDockerProxyRequest> installValidator,
     IValidator<SetDockerHostAddressesRequest> addressesValidator,
+    IValidator<SetDockerProxyCaRequest> caValidator,
     TimeProvider time) : IDockerProxyService
 {
     private const string AuditTargetType = "DockerHost";
+    private const string TemplateMissing = "The proxy template is missing.";
+    private const string CaDetail = "ca";
+    private const string StagingCaName = "staging";
+    private const string ProductionCaName = "production";
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
@@ -51,7 +56,7 @@ public sealed class DockerProxyService(
         var existing = state.AppId is { } id ? await apps.FindAsync(workspaceId, id, ct) : null;
         if (existing is null && await apps.NameExistsAsync(workspaceId, hostId, DockerProxy.Project, ct)) return DockerProxyErrors.Exists(host.Name);
 
-        var template = templates.Find(DockerProxy.Template) ?? throw new InvalidOperationException("The proxy template is missing.");
+        var template = templates.Find(DockerProxy.Template) ?? throw new InvalidOperationException(TemplateMissing);
         var inputs = new Dictionary<string, string?>(StringComparer.Ordinal)
         {
             [DockerProxy.EmailInput] = request.AcmeEmail?.Trim(),
@@ -106,6 +111,58 @@ public sealed class DockerProxyService(
         var run = await runs.StartAsync(workspaceId, app.Id, new StartDockerAppRunRequest(TimeOps.Contracts.Docker.DockerAppRunMode.Apply), actor, ct);
         if (run.IsFailed) return run.ToResult<DockerProxyInstallResponse>();
         return new DockerProxyInstallResponse(app.Id, run.Value.Id, await ResponseAsync(host, ct));
+    }
+
+    public async Task<Result<DockerProxyCaResponse>> SetCaAsync(Guid workspaceId, Guid hostId, SetDockerProxyCaRequest request, string actor,
+        CancellationToken ct)
+    {
+        var validation = await caValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid) return AppError.Validation(validation);
+        var host = await hosts.FindAsync(workspaceId, hostId, ct);
+        if (host is null) return DockerHostErrors.NotFound(hostId);
+        var state = await locator.GetAsync(workspaceId, hostId, null, ct);
+        var app = state.Status != DockerProxyStatus.NotInstalled && state.AppId is { } id ? await apps.FindAsync(workspaceId, id, ct) : null;
+        if (app is null) return DockerProxyErrors.NotInstalled(host.Name);
+
+        var inputs = DockerMappings.ReadMap(app.InputsJson);
+        var caServer = request.Staging == true ? DockerProxy.StagingCa : DockerProxy.ProductionCa;
+        if (inputs.GetValueOrDefault(DockerProxy.CaServerInput) == caServer) return new DockerProxyCaResponse(null, await ResponseAsync(host, ct));
+        // Before touching the host: the apply run must be able to start right after the store is moved.
+        if (await apps.FindActiveRunOnHostAsync(workspaceId, hostId, ct) is { } active)
+            return DockerAppErrors.HostBusy(active.AppName, active.Mode.ToString().ToLowerInvariant());
+
+        var template = templates.Find(DockerProxy.Template) ?? throw new InvalidOperationException(TemplateMissing);
+        var changed = inputs.ToDictionary(p => p.Key, p => (string?)p.Value, StringComparer.Ordinal);
+        changed[DockerProxy.CaServerInput] = caServer;
+        var (values, problems) = DockerTemplateRenderer.Check(template, changed);
+        if (problems.Count > 0) return DockerAppErrors.TemplateInputInvalid(problems);
+
+        // Certificates of the other CA must not be reused: move the store aside (kept), the proxy starts with an empty one.
+        try
+        {
+            await using var session = await sessions.OpenAsync(host, ct);
+            await session.Client.BackupProxyAcmeAsync(new ComposeProject(DockerProxy.Project), ct);
+        }
+        catch (DockerCommandException error) when (error.Failure == DockerFailure.ProxyAcmeUnwritable)
+        {
+            return DockerProxyErrors.AcmeUnwritable(host.Name, error.Message);
+        }
+        catch (Exception error) when (error is DockerHostConnectException or DockerCommandException or TimeoutException or IOException)
+        {
+            return DockerHostErrors.Unreachable(host.Name, error.Message);
+        }
+
+        var compose = DockerTemplateRenderer.Render(template, values, new Dictionary<string, string>(), []);
+        app.Update(secrets.ProtectCompose(workspaceId, compose), app.TimeoutSeconds, actor, Now);
+        app.SetTemplate(template.Name, template.Version, DockerMappings.WriteMap(values), DockerApp.EmptyObject, null);
+        await apps.SaveChangesAsync(ct);
+        await audit.RecordAsync(new AuditEntry(workspaceId, AuditCategory.Docker, AuditActions.DockerProxyCaChange, AuditOutcome.Succeeded,
+            AuditTargetType, host.Id.ToString(), host.Name,
+            Details: new Dictionary<string, object?> { [CaDetail] = request.Staging == true ? StagingCaName : ProductionCaName }), ct);
+
+        var run = await runs.StartAsync(workspaceId, app.Id, new StartDockerAppRunRequest(TimeOps.Contracts.Docker.DockerAppRunMode.Apply), actor, ct);
+        if (run.IsFailed) return run.ToResult<DockerProxyCaResponse>();
+        return new DockerProxyCaResponse(run.Value.Id, await ResponseAsync(host, ct));
     }
 
     public async Task<Result<DockerProxyResponse>> DetectAddressesAsync(Guid workspaceId, Guid hostId, CancellationToken ct)

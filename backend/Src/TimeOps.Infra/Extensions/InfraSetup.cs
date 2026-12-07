@@ -124,11 +124,13 @@ public static class InfraSetup
         services.AddSingleton<TimeOps.Application.Features.DomainNames.IDnsRecordSuggester, TimeOps.Infra.DomainNames.DnsRecordSuggester>();
         services.AddSingleton<TimeOps.Application.Features.DomainNames.IGeneratedDomainFactory, TimeOps.Infra.DomainNames.SslipDomainFactory>();
         services.AddSingleton<TimeOps.Application.Features.DomainNames.ICertificateIssuer, TimeOps.Infra.DomainNames.TraefikHttpChallengeIssuer>();
-        services.AddSingleton<TimeOps.Application.Features.DomainNames.ICertificateProbe, TimeOps.Infra.DomainNames.PendingCertificateProbe>();
+        services.AddSingleton<TimeOps.Application.Features.DomainNames.ITlsInspector, TimeOps.Infra.DomainNames.TlsInspector>();
+        services.AddScoped<TimeOps.Application.Features.DomainNames.ICertificateProbe, TimeOps.Infra.DomainNames.DockerCertificateProbe>();
         services.AddSingleton<TimeOps.Application.Features.Docker.IProxyRouteRenderer, TimeOps.Infra.DomainNames.TraefikRouteRenderer>();
         services.AddSingleton<TimeOps.Application.Features.Docker.IDockerRouteSyncSignal, TimeOps.Infra.DomainNames.InMemoryDockerRouteSyncSignal>();
         services.AddScoped<TimeOps.Application.Features.Docker.IDockerProxyLocator, TimeOps.Infra.Services.Docker.DockerProxyLocator>();
         services.AddScoped<TimeOps.Application.Features.Docker.IDockerRouteSync, TimeOps.Infra.Services.Docker.DockerRouteSync>();
+        services.AddScoped<TimeOps.Application.Features.Docker.IDockerCertificateCheck, TimeOps.Infra.Services.Docker.DockerCertificateCheck>();
         // Container shells: Docker API over SSH (dial-stdio); replace this registration to change the transport.
         services.AddScoped<TimeOps.Application.Features.Terminal.IContainerShellOpener, TimeOps.Infra.Docker.DockerApiContainerShellOpener>();
         // Source engine (SourcesOptions bound by the host): one instance for fetching and for cache cleanup.

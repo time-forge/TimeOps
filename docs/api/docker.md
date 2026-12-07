@@ -130,6 +130,7 @@ the route sync, never by an application run. Service: `IDockerProxyService`.
 |---|---|---|---|
 | GET | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/proxy` | `DockerProxyResponse { dockerHostId, state { status: not_installed \| running \| stopped \| unhealthy, appId, appName, version, checkedAt }, acmeEmail, staging, publicIpv4, publicIpv6, domainCount }` (from the proxy app's last seen containers; no SSH) | 404 `DOCKER_HOST_NOT_FOUND` |
 | POST | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/proxy` | `InstallDockerProxyRequest { acmeEmail?, staging?, version? }` (version `v3.6` default / `v3.5`; staging = Let's Encrypt staging CA) → `DockerProxyInstallResponse { appId, runId, proxy }`: creates the proxy app and starts its apply run. Checks over SSH first that 80 / 443 are free and detects the public addresses when none are set | 400 `VALIDATION_FAILED`, 404 `DOCKER_HOST_NOT_FOUND`, 409 `DOCKER_PROXY_EXISTS` (a proxy app exists) / `DOCKER_PROXY_FOREIGN` (a `timeops-proxy` project TimeOps did not start) / `DOCKER_PROXY_PORTS_TAKEN` (message names the container or process) / `DOCKER_APP_HOST_BUSY`, 502 `DOCKER_HOST_UNREACHABLE` |
+| PUT | `…/docker-hosts/{hostId}/proxy/certificate-authority` | `SetDockerProxyCaRequest { staging }` (required) → `DockerProxyCaResponse { runId?, proxy }`. Same CA as today: nothing happens, `runId` null. Otherwise moves `acme/acme.json` aside on the host (kept as `acme-<UTC>.json.bak`), re-renders the proxy app with the other Let's Encrypt CA (other inputs kept) and starts its apply run: every HTTPS domain of the host requests a new certificate. Audit `docker.proxy.ca_change` | 400 `VALIDATION_FAILED` / `DOCKER_APP_TEMPLATE_INPUT_INVALID`, 404 `DOCKER_HOST_NOT_FOUND` / `DOCKER_PROXY_NOT_INSTALLED`, 409 `DOCKER_APP_HOST_BUSY` (a run is active on the host) / `DOCKER_PROXY_ACME_UNWRITABLE` (the store cannot be moved, even with `sudo -n`: the message gives the command to run), 502 `DOCKER_HOST_UNREACHABLE` |
 | PUT | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/public-addresses` | `SetDockerHostAddressesRequest { publicIpv4?, publicIpv6? }` (null clears) → `DockerProxyResponse` | 400 `VALIDATION_FAILED` (not an address of its family), 404 `DOCKER_HOST_NOT_FOUND` |
 | POST | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/public-addresses/detect` | → `DockerProxyResponse`: asks `api.ipify.org` / `api6.ipify.org` from the host (curl or wget) and stores what answered | 404 `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
 
@@ -163,7 +164,8 @@ files. Saving a domain never runs or restarts the application. Service: `IDocker
 | GET | `…/domains/dns-entries` | `DnsEntriesResponse { records[] { type: A \| AAAA, name, value }, bind (zone lines, TTL 300), hint }`: records still to create (domains whose DNS is not `ok`, generated ones excluded); `hint` when the host has no public address | 404 `DOCKER_APP_NOT_FOUND` |
 
 `DockerDomainResponse { id, hostname, path, stripPath, service, port, https, redirectToId, generated, routeStatus,
-routeError, routeSyncedAt, dnsStatus, dnsAddresses, dnsCheckedAt, certStatus, certNotAfter, createdAt, warnings }`:
+routeError, routeSyncedAt, dnsStatus, dnsAddresses, dnsCheckedAt, certStatus, certNotAfter, createdAt, warnings, certIssuer,
+certError, certHint, certCheckedAt }`:
 
 - `routeStatus`: `pending` (the sync has not written it yet), `active`, `failed` (`routeError`: e.g. the service has no
   running container, or it uses the host network), `waiting_proxy` (no proxy, or not running), `inactive` (the
@@ -171,6 +173,15 @@ routeError, routeSyncedAt, dnsStatus, dnsAddresses, dnsCheckedAt, certStatus, ce
   the route file). An SSH failure keeps `pending` with `routeError` and is retried.
 - `dnsStatus`: `ok`, `mismatch` (points elsewhere), `missing`, `proxied` (Cloudflare proxy range: cannot be checked),
   `skipped` (sslip.io), `not_checked`. A warning only: saving never needs DNS.
-- `certStatus`: `none` (HTTP only) or `not_checked`; the certificate probe (`issued`, `staging`, `failed`, expiry) is
-  not implemented yet (`ICertificateProbe` returns `not_checked`).
-- Audit: `docker.domain.create` / `.update` / `.delete`, `docker.proxy.install`.
+- `certStatus` (what the proxy serves, from a TLS handshake with SNI through an SSH forward to the host's 443; spec
+  `2026-12-06-certificates-design.md` C1): `none` (HTTP only), `pending` (the proxy still serves its default
+  certificate), `issued`, `staging` (Let's Encrypt staging CA: not trusted by browsers), `failed` (expired, or still
+  pending after `Domains:CertificateIssueTimeoutMinutes`, default 10: `certError` holds the proxy's last ACME log line
+  for the hostname), `not_checked` (not probed yet, or the host / proxy was unreachable: the last known status is kept
+  and only `certError` / `certCheckedAt` change). `certIssuer` and `certNotAfter` come from the served certificate.
+  `certHint`: what to do (DNS, CAA, port 80 / CDN proxy, rate limit, staging), null when nothing is to do.
+- Certificates are checked after each route sync, by `…/domains/check` and `…/domains/{domainId}/check` (DNS first,
+  then the certificate of active HTTPS domains), and by a background worker (`Domains:CertificateCheckIntervalSeconds`,
+  default 30): pending ones every round, `not_checked` ones every 5 minutes, the others once a day. Nothing is
+  installed on the host and no key is read.
+- Audit: `docker.domain.create` / `.update` / `.delete`, `docker.proxy.install`, `docker.proxy.ca_change`.

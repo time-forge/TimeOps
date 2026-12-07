@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 
 import type { DockerHost, DockerProxyStatus } from "@/@types/models"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { ErrorBanner } from "@/components/shared/error-banner"
 import { Icon } from "@/components/shared/icons"
 import { ToneBadge, type Tone } from "@/components/shared/status"
@@ -24,6 +25,7 @@ import {
   useGetDockerProxy,
   useInstallDockerProxy,
   useSetDockerHostAddresses,
+  useSetDockerProxyCa,
 } from "@/hooks/api/use-docker"
 import { getErrorCode, getErrorMessage } from "@/lib/api-response"
 
@@ -87,6 +89,8 @@ function DockerProxyDialog({
   const install = useInstallDockerProxy(workspaceId, { meta: { skipErrorToast: true } })
   const setAddresses = useSetDockerHostAddresses(workspaceId, { meta: { skipErrorToast: true } })
   const detect = useDetectDockerHostAddresses(workspaceId, { meta: { skipErrorToast: true } })
+  const setCa = useSetDockerProxyCa(workspaceId, { meta: { skipErrorToast: true } })
+  const [switchingCa, setSwitchingCa] = useState(false)
   const [email, setEmail] = useState("")
   const [staging, setStaging] = useState(false)
   const [ipv4, setIpv4] = useState<string | null>(null)
@@ -97,7 +101,7 @@ function DockerProxyDialog({
   const installed = data.state.status !== "not_installed"
   const v4 = ipv4 ?? data.publicIpv4 ?? ""
   const v6 = ipv6 ?? data.publicIpv6 ?? ""
-  const busy = install.isPending || setAddresses.isPending || detect.isPending
+  const busy = install.isPending || setAddresses.isPending || detect.isPending || setCa.isPending
 
   const saveAddresses = () => {
     setError(null)
@@ -134,6 +138,28 @@ function DockerProxyDialog({
             search: { tab: "runs", run: result.runId },
           }),
         onError: (e) => setError(failure(e)),
+      }
+    )
+  }
+
+  const switchCa = () => {
+    setError(null)
+    setCa.mutate(
+      { hostId: host.id, request: { staging: !data.staging } },
+      {
+        onSuccess: (result) => {
+          setSwitchingCa(false)
+          if (result.runId && data.state.appId)
+            void navigate({
+              to: "/docker-apps/$appId",
+              params: { appId: data.state.appId },
+              search: { tab: "runs", run: result.runId },
+            })
+        },
+        onError: (e) => {
+          setSwitchingCa(false)
+          setError(failure(e))
+        },
       }
     )
   }
@@ -218,6 +244,22 @@ function DockerProxyDialog({
               </Button>
             </div>
 
+            {installed && (
+              <Field>
+                <FieldLabel>Certificate authority</FieldLabel>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm">
+                    Let&apos;s Encrypt{" "}
+                    {data.staging ? "staging (not trusted by browsers)" : "production"}
+                  </span>
+                  <Button variant="outline" size="sm" onClick={() => setSwitchingCa(true)}>
+                    {setCa.isPending && <Spinner data-icon="inline-start" />}
+                    Switch to {data.staging ? "production" : "staging"}
+                  </Button>
+                </div>
+              </Field>
+            )}
+
             {!installed && (
               <>
                 <Field>
@@ -257,6 +299,16 @@ function DockerProxyDialog({
           )}
         </DialogFooter>
       </DialogContent>
+      <ConfirmDialog
+        open={switchingCa}
+        onOpenChange={(next) => !next && !setCa.isPending && setSwitchingCa(false)}
+        title={`Switch to Let's Encrypt ${data.staging ? "production" : "staging"}`}
+        description={`The current certificates are moved aside on the host (kept as a backup) and the proxy restarts: every HTTPS domain of ${host.name} requests a new certificate${data.staging ? "" : " that browsers do not trust"}. Sites may show a certificate warning for a minute.`}
+        confirmLabel="Switch"
+        pendingLabel="Switching…"
+        isPending={setCa.isPending}
+        onConfirm={switchCa}
+      />
     </Dialog>
   )
 }

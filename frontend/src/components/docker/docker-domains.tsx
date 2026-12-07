@@ -3,18 +3,14 @@ import { useState } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
-import type {
-  DockerDomain,
-  DockerProxyState,
-  DomainCertStatus,
-  DomainDnsStatus,
-  DomainRouteStatus,
-} from "@/@types/models"
+import type { DockerDomain, DockerProxyState } from "@/@types/models"
+import { CertificateStatus } from "@/components/domains/certificate-status"
+import { dnsLabel, dnsTone, routeLabel, routeTone } from "@/lib/domain"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { ErrorBanner } from "@/components/shared/error-banner"
 import { Icon } from "@/components/shared/icons"
 import { IconButton } from "@/components/shared/icon-button"
-import { ToneBadge, type Tone } from "@/components/shared/status"
+import { ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -72,44 +68,6 @@ const PATH_MAX = 200
 const PORT_MAX = 65535
 const NO_REDIRECT = "none"
 
-const routeTone: Record<DomainRouteStatus, Tone> = {
-  pending: "info",
-  active: "success",
-  failed: "danger",
-  waiting_proxy: "warning",
-  inactive: "muted",
-}
-const routeLabel: Record<DomainRouteStatus, string> = {
-  pending: "syncing",
-  active: "active",
-  failed: "failed",
-  waiting_proxy: "waiting for proxy",
-  inactive: "inactive",
-}
-const dnsTone: Record<DomainDnsStatus, Tone> = {
-  not_checked: "muted",
-  ok: "success",
-  mismatch: "danger",
-  missing: "warning",
-  proxied: "info",
-  skipped: "muted",
-}
-const dnsLabel: Record<DomainDnsStatus, string> = {
-  not_checked: "not checked",
-  ok: "DNS ok",
-  mismatch: "DNS elsewhere",
-  missing: "no DNS record",
-  proxied: "behind a CDN",
-  skipped: "no check (sslip.io)",
-}
-const certLabel: Record<DomainCertStatus, string> = {
-  none: "HTTP only",
-  pending: "certificate pending",
-  issued: "certificate issued",
-  staging: "staging certificate",
-  failed: "certificate failed",
-  not_checked: "HTTPS",
-}
 const proxyText: Record<DockerProxyState["status"], string> = {
   not_installed:
     "No proxy on this Docker host: domains are saved but not served. Install it on the Docker hosts page.",
@@ -176,7 +134,7 @@ export function DockerDomainsTab({
               data-icon="inline-start"
               className={check.isPending ? "animate-spin" : undefined}
             />
-            Check DNS
+            Recheck
           </Button>
           <Button
             variant="outline"
@@ -240,7 +198,7 @@ export function DockerDomainsTab({
               <TableHead className="px-4">Target</TableHead>
               <TableHead className="px-4">Route</TableHead>
               <TableHead className="px-4">DNS</TableHead>
-              <TableHead className="px-4">TLS</TableHead>
+              <TableHead className="px-4">Certificate</TableHead>
               <TableHead className="w-32 px-2">
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -316,13 +274,13 @@ export function DockerDomainsTab({
                         </p>
                       )}
                     </TableCell>
-                    <TableCell className="px-4 text-xs text-subtle-foreground">
-                      {certLabel[d.certStatus]}
+                    <TableCell className="px-4 whitespace-normal">
+                      <CertificateStatus cert={d} />
                     </TableCell>
                     <TableCell className="px-2 text-right">
                       <IconButton
                         icon="refresh"
-                        label={`Check DNS of ${d.hostname}`}
+                        label={`Check DNS and certificate of ${d.hostname}`}
                         loading={check.isPending && check.variables?.domainId === d.id}
                         onClick={() => check.mutate({ appId, domainId: d.id })}
                       />

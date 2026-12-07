@@ -248,11 +248,26 @@ The route, network join and file are the same. Two things differ:
 - **HTTP-01** through Traefik: Let's Encrypt must reach `http://<domain>/.well-known/acme-challenge/` on port 80 of
   this host. DNS has to point here first, and port 80 must be open (also on IPv6 when an `AAAA` record exists: Let's
   Encrypt prefers IPv6).
-- Test with the **staging** CA (untrusted, no rate limits). To switch to production: proxy app → Configuration →
-  `ca_server` → Save, remove `acme/acme.json` on the host (`sudo`, it belongs to root), Apply.
-- TimeOps does not read certificate status yet: `cert_status` is `none` (HTTP only) or `not_checked`.
-  `ICertificateProbe` is a TODO (`PendingCertificateProbe`); Traefik's logs (proxy app → Logs, lines with `acme`)
-  show issuance errors.
+- Test with the **staging** CA (untrusted, no rate limits). To switch: Docker hosts → proxy → Settings → "Switch to
+  production" (`PUT …/proxy/certificate-authority`). TimeOps moves `acme/acme.json` aside on the host (kept as
+  `acme-<UTC>.json.bak`; `sudo -n` when root owns it, else a 409 with the command to run), re-renders the proxy app's
+  `ca_server` and starts its apply run, so every HTTPS domain requests a new certificate. If Traefik obtains a
+  certificate between the move and the restart it writes a new store from memory: the status still shows `staging`
+  and the switch can be repeated.
+- **Status** (spec `2026-12-06-certificates-design.md` C1): `DockerCertificateProbe` opens one SSH session per host,
+  forwards a loopback port to the host's `127.0.0.1:443` and does one TLS handshake per hostname with SNI
+  (`TlsInspector`, nothing installed on the host, no key read). `CertificateClassifier` maps what was served:
+  Traefik's default certificate or a name not covered → `pending`; issuer with `(STAGING)` → `staging`; expired →
+  `failed`; otherwise `issued` (issuer and expiry stored). An unreachable host or proxy is `not_checked` and keeps the
+  last known status.
+- **When**: after each route sync of a host, on "Recheck" (DNS first, then the certificates of active HTTPS domains),
+  and by `DockerCertificateWorker` (every `Domains:CertificateCheckIntervalSeconds`, default 30 s): `pending` domains
+  every round, `not_checked` ones every 5 minutes, the others once a day. It saves with the change token, so a user's
+  edit made during a probe wins.
+- `pending` for longer than `Domains:CertificateIssueTimeoutMinutes` (default 10) becomes `failed`; the error is the
+  proxy's last log line about that hostname's ACME order (fixed script, hostname as a variable, `grep -F`). A hint
+  (`CertificateHints`) says what to do: DNS, CAA, port 80 / CDN proxy, rate limit, staging.
+- Every domain of the workspace with its certificate: Networking → Domains (`GET /domains`, `docs/api/domains.md`).
 
 ### Ownership of `dynamic/`
 
@@ -301,7 +316,7 @@ What is shared and what is per runtime:
 | `Hostname`, `DomainErrors`, route / DNS / certificate statuses | `DockerAppDomainService`, `docker_application_domains` | an application domain service, `application_domains` |
 | `IDomainDnsChecker`, `IDnsResolver` | expected address: the host's public IPv4 / IPv6 | expected address: the ingress controller's |
 | `IDnsRecordSuggester`, `IGeneratedDomainFactory` | `IDockerProxyLocator` (system app) | an ingress locator (controller, `IngressClass`, addresses) |
-| `ICertificateIssuer`, `ICertificateProbe` (ports) | `TraefikHttpChallengeIssuer`; probe TODO | cert-manager issuer; probe reads `Certificate` status |
+| `ICertificateIssuer`, `ICertificateProbe` (ports), `ITlsInspector` + `CertificateClassifier` | `TraefikHttpChallengeIssuer`; `DockerCertificateProbe` (TLS through an SSH forward) | cert-manager issuer; probe reads `Certificate` status |
 | | `IDockerRouteSync` + `IProxyRouteRenderer` (files over SSH) | a sync applying `Ingress` / `HTTPRoute` objects |
 
 There is deliberately no single "proxy" interface over both: routing a hostname is the only thing they share; how a

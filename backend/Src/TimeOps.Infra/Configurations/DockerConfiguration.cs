@@ -111,6 +111,8 @@ public sealed class DockerAppDomainConfiguration : IEntityTypeConfiguration<Dock
         builder.Property(d => d.RouteStatus).HasSnakeCaseConversion().HasMaxLength(DockerAppDomain.StatusMaxLength);
         builder.Property(d => d.RouteError).HasMaxLength(DockerAppDomain.RouteErrorMaxLength);
         builder.Property(d => d.CertStatus).HasSnakeCaseConversion().HasMaxLength(DockerAppDomain.StatusMaxLength);
+        builder.Property(d => d.CertIssuer).HasMaxLength(DockerAppDomain.CertIssuerMaxLength);
+        builder.Property(d => d.CertError).HasMaxLength(DockerAppDomain.CertErrorMaxLength);
         builder.Property(d => d.ChangeToken).IsConcurrencyToken();
 
         // One router per hostname + path on a host's proxy (another app of the host may serve another path).

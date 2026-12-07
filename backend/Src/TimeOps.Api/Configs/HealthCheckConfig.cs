@@ -9,7 +9,8 @@ internal static class HealthCheckConfig
         "DockerHealthCheck options are invalid: IntervalSeconds ≥ 60, MaxParallelism 1–16, AppTimeoutSeconds 5–300.";
 
     private const string DomainsInvalidMessage =
-        "Domains options are invalid: Resolvers are IP addresses, DnsTimeoutSeconds 1–30, RouteSyncIntervalSeconds 5–3600.";
+        "Domains options are invalid: Resolvers are IP addresses, DnsTimeoutSeconds 1–30, RouteSyncIntervalSeconds 5–3600, CertificateCheckIntervalSeconds 5–3600, CertificateIssueTimeoutMinutes 1–1440, " +
+        "CertificateRecheckHours 1–168, CertificateRetryMinutes 1–1440, CertificateWarningDays 1–60, CertificateProbeTimeoutSeconds 1–60.";
 
     public static IServiceCollection AddTimeOpsHealthCheck(this IServiceCollection services, IConfiguration configuration)
     {

@@ -26,9 +26,12 @@ public sealed class DockerApiFactory : TimeOpsApiFactory
 
     public FakeDnsResolver Dns { get; } = new();
 
+    public FakeCertificateProbe Certificates { get; } = new();
+
     protected override void ConfigureTestServices(IServiceCollection services)
     {
         services.Replace(ServiceDescriptor.Singleton<ISshConnector>(Ssh));
         services.Replace(ServiceDescriptor.Singleton<TimeOps.Application.Abstractions.IDnsResolver>(Dns));
+        services.Replace(ServiceDescriptor.Scoped<TimeOps.Application.Features.DomainNames.ICertificateProbe>(_ => Certificates));
     }
 }

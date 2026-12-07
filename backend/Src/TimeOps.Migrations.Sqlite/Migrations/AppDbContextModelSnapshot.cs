@@ -1477,9 +1477,23 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("cert_checked_at");
 
+                    b.Property<string>("CertError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cert_error");
+
+                    b.Property<string>("CertIssuer")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cert_issuer");
+
                     b.Property<DateTime?>("CertNotAfter")
                         .HasColumnType("TEXT")
                         .HasColumnName("cert_not_after");
+
+                    b.Property<DateTime?>("CertPendingSince")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cert_pending_since");
 
                     b.Property<string>("CertStatus")
                         .IsRequired()

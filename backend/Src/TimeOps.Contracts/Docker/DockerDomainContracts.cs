@@ -25,7 +25,7 @@ public enum DomainRouteStatus
     Inactive,
 }
 
-/// <summary>The certificate the proxy serves (TLS probe; <c>not_checked</c> until the probe exists).</summary>
+/// <summary>The certificate the proxy serves (TLS probe; <c>not_checked</c> = not probed yet, or the host / proxy was unreachable).</summary>
 public enum DomainCertStatus
 {
     None,
@@ -59,6 +59,9 @@ public sealed record SaveDockerDomainRequest(string Hostname, string? Path, bool
 /// <param name="DnsAddresses">The A / AAAA values seen by the last check.</param>
 /// <param name="RouteError">Why the last sync failed (no secret).</param>
 /// <param name="Warnings">Non-blocking notes, e.g. the same hostname used on another Docker host of the workspace.</param>
+/// <param name="CertIssuer">Issuer of the served certificate.</param>
+/// <param name="CertError">Why the certificate is not issued (handshake error or the proxy's ACME error), or why it could not be checked.</param>
+/// <param name="CertHint">What to do about a certificate that is not issued; null when there is nothing to do.</param>
 public sealed record DockerDomainResponse(
     Guid Id,
     string Hostname,
@@ -78,7 +81,11 @@ public sealed record DockerDomainResponse(
     DomainCertStatus CertStatus,
     DateTime? CertNotAfter,
     DateTime CreatedAt,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    string? CertIssuer = null,
+    string? CertError = null,
+    string? CertHint = null,
+    DateTime? CertCheckedAt = null);
 
 /// <summary>The Domains tab of a Docker application.</summary>
 /// <param name="Services">The compose services a domain may target.</param>
@@ -126,6 +133,12 @@ public sealed record InstallDockerProxyRequest(string? AcmeEmail, bool? Staging,
 
 /// <param name="RunId">The apply run that installs the proxy (watch it like any Docker application run).</param>
 public sealed record DockerProxyInstallResponse(Guid AppId, Guid RunId, DockerProxyResponse Proxy);
+
+/// <param name="Staging">True: Let's Encrypt's staging CA (untrusted test certificates); false: production. Required.</param>
+public sealed record SetDockerProxyCaRequest(bool? Staging);
+
+/// <param name="RunId">The proxy's apply run that switches the CA; null when the proxy already used that CA (nothing changed).</param>
+public sealed record DockerProxyCaResponse(Guid? RunId, DockerProxyResponse Proxy);
 
 /// <summary>Null or empty clears an address.</summary>
 public sealed record SetDockerHostAddressesRequest(string? PublicIpv4, string? PublicIpv6);

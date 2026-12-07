@@ -41,6 +41,8 @@ public sealed partial class DockerClient
         public const string WriteFile = "write proxy file";
         public const string RemoveFile = "remove proxy file";
         public const string ListFiles = "list proxy files";
+        public const string AcmeError = "read proxy certificate errors";
+        public const string BackupAcme = "move the proxy's certificate store aside";
         public const string NetworkConnect = "Docker API network connect";
         public const string NetworkDisconnect = "Docker API network disconnect";
     }
@@ -100,6 +102,29 @@ public sealed partial class DockerClient
         return Values(output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), DockerScripts.FileKey)
             .Where(IsValidProxyFile).ToList();
     }
+
+    /// <summary>
+    /// The proxy's last log line about <paramref name="hostname"/>'s certificate within <paramref name="since"/>; null when
+    /// there is none. The hostname travels as a variable and is matched as a fixed string.
+    /// </summary>
+    public async Task<string?> ProxyAcmeErrorAsync(string container, string hostname, TimeSpan since, CancellationToken ct)
+    {
+        if (!ContainerRef.IsValid(container)) throw new ArgumentException("Not a container name or id.", nameof(container));
+        ArgumentException.ThrowIfNullOrWhiteSpace(hostname);
+        var variables = Variables();
+        variables[DockerScripts.ContainerVariable] = container;
+        variables[DockerScripts.HostnameVariable] = hostname;
+        variables[DockerScripts.SinceVariable] = Math.Max(1, (long)since.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+        var output = await RunCollectingAsync(ProxyOperations.AcmeError, DockerScripts.ProxyAcmeError, variables, project: false, commandTimeout, ct,
+            compose: false);
+        var line = output.Trim();
+        return line.Length == 0 ? null : Bound(line);
+    }
+
+    /// <summary>Moves the project's <c>acme/acme.json</c> aside on the host (kept as a backup); a missing file is fine.</summary>
+    public Task BackupProxyAcmeAsync(ComposeProject project, CancellationToken ct) =>
+        RunCollectingAsync(ProxyOperations.BackupAcme, DockerScripts.BackupProxyAcme, Variables(project), project: true, commandTimeout, ct,
+            compose: false);
 
     private static Dictionary<string, string> ProxyFileVariables(ComposeProject project, string file)
     {

@@ -3,6 +3,17 @@ using TimeOps.EfCore.Extensions.Repos.Abstractions;
 
 namespace TimeOps.Domains.Repositories;
 
+/// <summary>
+/// Filter of the workspace's domain list. <see cref="Search"/> is lowercase (hostnames are stored lowercase);
+/// <see cref="ExpiresBefore"/> keeps issued or staging certificates ending before it; <see cref="SortBy"/> is a domain
+/// property (camelCase response field), default the hostname.
+/// </summary>
+public sealed record DockerDomainFilter(string? Search, DomainCertStatus? CertStatus, DateTime? ExpiresBefore, string? SortBy = null,
+    bool Descending = false);
+
+/// <summary>A domain with the name of its application (domain list).</summary>
+public sealed record DockerDomainListItem(DockerAppDomain Domain, string AppName);
+
 /// <summary>Docker applications list filter; <see cref="Search"/> (lowercase) matches the name. Default order: name.</summary>
 public sealed record DockerAppFilter(Guid? DockerHostId, string? Search, string? SortBy = null, bool Descending = false);
 
@@ -81,6 +92,10 @@ public interface IDockerAppRepository : IRepository<DockerApp>
     /// <summary>Names of the applications on other Docker hosts of the workspace using the hostname (a warning, not an error).</summary>
     Task<IReadOnlyList<string>> ListHostnameUsersElsewhereAsync(Guid workspaceId, Guid dockerHostId, string hostname, CancellationToken ct);
 
+    /// <summary>Domains of every Docker application of the workspace (one page, no tracking) and the total.</summary>
+    Task<(IReadOnlyList<DockerDomainListItem> Items, int Total)> ListDomainsAsync(Guid workspaceId, DockerDomainFilter filter, int skip, int take,
+        CancellationToken ct);
+
     /// <summary>Every domain of the host's deployed applications → pending (after the proxy was applied or uninstalled).</summary>
     Task<int> MarkHostDomainsPendingAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct);
 
@@ -100,6 +115,14 @@ public interface IDockerAppRepository : IRepository<DockerApp>
 
     /// <summary>(workspace id, host id) of every Docker host with a pending domain: the route sync worker.</summary>
     Task<IReadOnlyList<(Guid WorkspaceId, Guid HostId)>> ListHostsWithPendingRoutesAsync(CancellationToken ct);
+
+    /// <summary>
+    /// (workspace id, host id) of every Docker host with a routed HTTPS domain whose certificate is due a probe: pending (every
+    /// round), never probed, checked before <paramref name="retryBefore"/> while not checkable, or before
+    /// <paramref name="recheckBefore"/> otherwise. The certificate worker.
+    /// </summary>
+    Task<IReadOnlyList<(Guid WorkspaceId, Guid HostId)>> ListHostsWithDueCertificatesAsync(DateTime retryBefore, DateTime recheckBefore,
+        CancellationToken ct);
 
     Task<IReadOnlyList<Guid>> ListQueuedRunIdsAsync(CancellationToken ct);
 

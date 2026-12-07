@@ -21,6 +21,9 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
     private const string ProxyDirectoryMessage =
         "The proxy's route directory (~/.timeops/docker/<proxy>/dynamic) is not writable by the SSH login user: Docker created it as root, " +
         "and sudo -n could not take it back. On the host run: sudo chown -R \"$(id -un)\" ~/.timeops/docker/*/dynamic";
+    private const string ProxyAcmeMessage =
+        "The proxy's certificate store (~/.timeops/docker/<proxy>/acme/acme.json) belongs to root and sudo -n is not allowed. On the host run: " +
+        "sudo mv ~/.timeops/docker/<proxy>/acme/acme.json ~/.timeops/docker/<proxy>/acme/acme.json.bak, then switch again.";
     private const string UnreadableMessage = "The output of `{0}` could not be read (unexpected Docker version?).";
     private const string ForeignMessage =
         "A compose project named '{0}' already runs on the host from another file ({1}). TimeOps does not take over projects it did not start: rename the application or remove that project.";
@@ -300,6 +303,7 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         DockerScripts.WriteFailedExit => new DockerCommandException(DockerFailure.WriteFailed, WriteFailedMessage),
         DockerScripts.ContainerMissingExit => new DockerCommandException(DockerFailure.ContainerMissing, NoSuchContainerMessage),
         DockerScripts.ProxyDirectoryExit => new DockerCommandException(DockerFailure.ProxyDirectoryUnwritable, ProxyDirectoryMessage),
+        DockerScripts.ProxyAcmeExit => new DockerCommandException(DockerFailure.ProxyAcmeUnwritable, ProxyAcmeMessage),
         _ => new DockerCommandException(DockerFailure.CommandFailed, lastError is null
             ? $"`{operation}` failed (exit {exit})."
             : $"`{operation}` failed (exit {exit}): {Bound(lastError.Trim())}"),
