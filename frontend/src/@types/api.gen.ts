@@ -3071,6 +3071,10 @@ export interface components {
             certCheckedAt?: null | string;
             /** @default false */
             hsts: boolean;
+            /** Format: date-time */
+            certRenewBy?: null | string;
+            /** @default false */
+            certRenewalOverdue: boolean;
         };
         /** @enum {unknown} */
         DockerHostKind: "standalone";
@@ -3214,6 +3218,10 @@ export interface components {
             certCheckedAt: null | string;
             certError: null | string;
             certHint: null | string;
+            /** Format: date-time */
+            certRenewBy?: null | string;
+            /** @default false */
+            certRenewalOverdue: boolean;
         };
         /** @enum {unknown} */
         DomainRouteStatus: "pending" | "active" | "failed" | "waiting_proxy" | "inactive";
@@ -8604,6 +8612,7 @@ export interface operations {
                 expiringWithinDays?: number;
                 sortBy?: string;
                 sortDesc?: boolean;
+                renewalOverdue?: boolean;
             };
             header?: never;
             path: {

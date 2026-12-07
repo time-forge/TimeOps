@@ -148,6 +148,12 @@ port 80 or turn off a CDN proxy) or **not checked** (the host could not be reach
 checks again after each change, on **Recheck**, and in the background. **Networking → Domains** lists every domain of
 the workspace with its certificate, and filters the ones expiring soon.
 
+Certificates renew by themselves: the proxy asks Let's Encrypt for a new one 30 days before the current one ends and
+tries again every day if that fails, while it keeps serving the current one. When a renewal is a few days late, the
+badge turns amber with **renewal overdue**; click it to see the proxy's error and what to fix (usually DNS moved, port
+80 closed, a CDN proxy, or a CAA record). Once fixed, the next daily retry renews it; nothing else to do. The filter
+**Renewal overdue** on Networking → Domains lists every such certificate.
+
 **HSTS** (edit a domain → "Tell browsers to always use HTTPS"): once the certificate is issued, browsers that visited
 the site use HTTPS only for a year, even when someone types `http://`. Leave it off while testing: a browser that saw
 it refuses a broken or staging certificate, and keeps HTTPS for a year even if you turn HTTPS off.

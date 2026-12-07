@@ -143,8 +143,14 @@ public sealed partial class DockerAppDomain : AuditedEntity<Guid>
     /// <summary>Issuer of the served certificate (public data), when one was seen.</summary>
     public string? CertIssuer { get; private set; }
 
-    /// <summary>Why the certificate is not issued: the handshake error or the proxy's ACME error.</summary>
+    /// <summary>Why the certificate is not issued (the handshake error or the proxy's ACME error), or why a renewal is overdue.</summary>
     public string? CertError { get; private set; }
+
+    /// <summary>
+    /// The proxy should have renewed the served certificate before this (expiry − renew lead + grace); null without an
+    /// issued or staging certificate. Past it with the same certificate = renewal overdue.
+    /// </summary>
+    public DateTime? CertRenewBy { get; private set; }
 
     /// <summary>When the probe first saw the certificate pending (the issue timeout counts from here).</summary>
     public DateTime? CertPendingSince { get; private set; }
@@ -191,7 +197,8 @@ public sealed partial class DockerAppDomain : AuditedEntity<Guid>
     /// Records a probe. <see cref="DomainCertStatus.NotChecked"/> (host or proxy unreachable) keeps the last known certificate
     /// and only records the reason and the attempt: an outage of the check never hides a good or a failed certificate.
     /// </summary>
-    public void RecordCert(DomainCertStatus status, string? issuer, DateTime? notAfter, string? error, DateTime now)
+    /// <param name="renewBy">For an issued or staging certificate: <see cref="CertRenewBy"/>; ignored otherwise.</param>
+    public void RecordCert(DomainCertStatus status, string? issuer, DateTime? notAfter, string? error, DateTime now, DateTime? renewBy = null)
     {
         if (status == DomainCertStatus.NotChecked && CertStatus is not (DomainCertStatus.NotChecked or DomainCertStatus.None))
         {
@@ -204,8 +211,20 @@ public sealed partial class DockerAppDomain : AuditedEntity<Guid>
         CertNotAfter = notAfter;
         CertError = Truncate(error, CertErrorMaxLength);
         CertCheckedAt = now;
+        CertRenewBy = CertStatus is DomainCertStatus.Issued or DomainCertStatus.Staging ? renewBy : null;
         if (CertStatus != DomainCertStatus.Pending) CertPendingSince = null;
         else CertPendingSince ??= now;
+    }
+
+    /// <summary>An issued or staging certificate still served after <see cref="CertRenewBy"/>: the proxy's renewal fails.</summary>
+    public bool IsRenewalOverdue(DateTime now) =>
+        CertStatus is DomainCertStatus.Issued or DomainCertStatus.Staging && CertRenewBy is { } by && by <= now;
+
+    /// <summary>Why the overdue renewal fails (the proxy's last ACME log line); the certificate itself stays as recorded.</summary>
+    public void RecordRenewalError(string error, DateTime now)
+    {
+        if (!IsRenewalOverdue(now)) return;
+        CertError = Truncate(error, CertErrorMaxLength);
     }
 
     private static string? Truncate(string? value, int max) => value is null || value.Length <= max ? value : value[..max];
@@ -228,6 +247,7 @@ public sealed partial class DockerAppDomain : AuditedEntity<Guid>
             CertIssuer = null;
             CertError = null;
             CertPendingSince = null;
+            CertRenewBy = null;
         }
         if (Hostname != hostname.Value) DnsStatus = Generated ? DomainDnsStatus.Skipped : DomainDnsStatus.NotChecked;
         Hostname = hostname.Value;

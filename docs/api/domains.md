@@ -7,16 +7,18 @@ Service: `IDomainListService`.
 
 | Method | Route | Body → success | Errors |
 |---|---|---|---|
-| GET | `/api/v1/workspaces/{ws}/domains?page&pageSize&search&certStatus&expiringWithinDays&sortBy&sortDesc` | `PagedResponse<DomainListItemResponse>` | 400 `VALIDATION_FAILED` (page, pageSize ≤ 100, search ≤ 200, unknown `certStatus`, `expiringWithinDays` outside 0–365), 404 `WORKSPACE_NOT_FOUND` |
+| GET | `/api/v1/workspaces/{ws}/domains?page&pageSize&search&certStatus&expiringWithinDays&renewalOverdue&sortBy&sortDesc` | `PagedResponse<DomainListItemResponse>` | 400 `VALIDATION_FAILED` (page, pageSize ≤ 100, search ≤ 200, unknown `certStatus`, `expiringWithinDays` outside 0–365), 404 `WORKSPACE_NOT_FOUND` |
 
 `DomainListItemResponse { id, hostname, path, runtime, appId, appName, targetId, targetName, https, generated,
-routeStatus, dnsStatus, certStatus, certIssuer, certNotAfter, certCheckedAt, certError, certHint }`:
+routeStatus, dnsStatus, certStatus, certIssuer, certNotAfter, certCheckedAt, certError, certHint, certRenewBy,
+certRenewalOverdue }`:
 
 - `runtime`: `docker` (the domain belongs to a Docker application; `appId` is the Docker application, `targetId` /
   `targetName` its Docker host). Cluster domains join this list later with their own runtime value.
 - Statuses and certificate fields mean the same as on `DockerDomainResponse` (`docs/api/docker.md`).
 - `search`: part of the hostname, case-insensitive. `certStatus`: one value as the API writes it (`not_checked`).
   `expiringWithinDays`: issued or staging certificates whose `certNotAfter` is within that many days.
+  `renewalOverdue=true`: issued or staging certificates past their `certRenewBy` (the proxy's renewal fails).
 - `sortBy`: `hostname` (default), `certNotAfter`, `certStatus`, `dnsStatus`, `routeStatus`, `createdAt`; ties by id.
 - No SSH and no probe: the list reads stored state only.
 

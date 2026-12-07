@@ -41,7 +41,7 @@ public sealed class DomainCheckService(
         await CheckAsync(domain, await ExpectedAsync(app, ct), ct);
         await certificates.RecordAsync(workspaceId, app.DockerHostId, [domain], ct);
         await apps.SaveChangesAsync(ct);
-        return domain.ToResponse();
+        return domain.ToResponse(Now);
     }
 
     public async Task<Result<DnsEntriesResponse>> DnsEntriesAsync(Guid workspaceId, Guid appId, CancellationToken ct)

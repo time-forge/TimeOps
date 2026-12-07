@@ -49,6 +49,7 @@ import {
 
 const ALL = "all"
 const EXPIRING = "expiring"
+const OVERDUE = "renewal_overdue"
 /** `sortBy` values are response field names (the Api sorts by that property). */
 const SORT_FIELDS = ["hostname", "certNotAfter", "certStatus", "createdAt"] as const
 const CERT_FILTERS = ["pending", "issued", "staging", "failed", "not_checked", "none"] as const
@@ -59,7 +60,7 @@ const searchSchema = z.object({
   tab: z.enum(TABS).optional().catch(undefined),
   q: z.string().optional().catch(undefined),
   cert: z
-    .enum([...CERT_FILTERS, EXPIRING])
+    .enum([...CERT_FILTERS, EXPIRING, OVERDUE])
     .optional()
     .catch(undefined),
   page: z.coerce.number().int().min(1).max(MAX_PAGE).optional().catch(undefined),
@@ -79,6 +80,7 @@ const COLUMNS = 6
 const certItems = [
   { value: ALL, label: "All certificates" },
   { value: EXPIRING, label: `Expiring within ${CERT_WARNING_DAYS} days` },
+  { value: OVERDUE, label: "Renewal overdue" },
   ...CERT_FILTERS.map((s) => ({ value: s, label: certLabel[s as DomainCertStatus] })),
 ]
 
@@ -132,12 +134,14 @@ function DomainList({ workspaceId }: { workspaceId?: string }) {
   const pageSize = search.pageSize ?? DEFAULT_PAGE_SIZE
   const page = search.page ?? 1
   const expiring = search.cert === EXPIRING
+  const overdue = search.cert === OVERDUE
   const { data, isLoading, error } = useGetDomainList(workspaceId, {
     page,
     pageSize,
     search: search.q,
-    certStatus: search.cert && !expiring ? search.cert : undefined,
+    certStatus: search.cert && !expiring && !overdue ? search.cert : undefined,
     expiringWithinDays: expiring ? CERT_WARNING_DAYS : undefined,
+    renewalOverdue: overdue || undefined,
     sortBy: search.sortBy ?? (expiring ? "certNotAfter" : undefined),
     sortDesc: search.sortDesc,
   })

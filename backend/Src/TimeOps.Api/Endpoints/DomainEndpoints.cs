@@ -23,9 +23,9 @@ public sealed class DomainEndpoints : IEndpoint
 
         // Query bound one by one (not [AsParameters]) so the names stay camelCase in OpenAPI.
         domains.MapGet(Root, async (Guid workspaceId, int? page, int? pageSize, string? search, string? certStatus, int? expiringWithinDays,
-                    string? sortBy, bool? sortDesc, HttpContext http, IDomainListService service, CancellationToken ct) =>
+                    string? sortBy, bool? sortDesc, bool? renewalOverdue, HttpContext http, IDomainListService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.ListAsync(workspaceId,
-                    new DomainListRequest(page, pageSize, search, certStatus, expiringWithinDays, sortBy, sortDesc), ct)))
+                    new DomainListRequest(page, pageSize, search, certStatus, expiringWithinDays, sortBy, sortDesc, renewalOverdue), ct)))
             .WithName(Operations.List)
             .Produces<ApiResponse<PagedResponse<DomainListItemResponse>>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)

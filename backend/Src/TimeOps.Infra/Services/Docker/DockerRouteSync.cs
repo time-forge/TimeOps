@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.DomainNames;
+using TimeOps.Application.Features.Settings;
 using TimeOps.Docker;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
@@ -25,6 +26,7 @@ public sealed class DockerRouteSync(
     ICertificateIssuer issuer,
     ICertificateProbe probe,
     IDomainDnsChecker dns,
+    ISettingsService settings,
     TimeProvider time,
     ILogger<DockerRouteSync> logger) : IDockerRouteSync
 {
@@ -186,7 +188,9 @@ public sealed class DockerRouteSync(
                 continue;
             }
             domain.RecordRoute(DomainRouteStatus.Active, null, Now);
-            if (certificates.TryGetValue(domain.Hostname, out var cert)) domain.RecordCert(cert.Status, cert.Issuer, cert.NotAfter, cert.Error, Now);
+            if (certificates.TryGetValue(domain.Hostname, out var cert))
+                domain.RecordCert(cert.Status, cert.Issuer, cert.NotAfter, cert.Error, Now,
+                    CertificateRenewal.RenewBy(cert, settings.GetCertificates().RenewalGrace));
         }
         return routes.Count > 0;
     }

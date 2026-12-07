@@ -12,14 +12,15 @@ import { formatAgo } from "@/lib/format"
 const formatDay = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
 
-/** "expires in 12 days" under an issued or staging certificate. */
+/** "expires in 12 days" under an issued or staging certificate, and "renewal overdue" when the proxy has not renewed it. */
 function ExpiryLine({ cert }: { cert: CertificateInfo }) {
   const days = daysLeft(cert.certNotAfter)
   if (days === null || (cert.certStatus !== "issued" && cert.certStatus !== "staging")) return null
-  const soon = days < CERT_WARNING_DAYS
+  const warn = days < CERT_WARNING_DAYS || cert.certRenewalOverdue
   return (
-    <p className={soon ? "mt-1 text-xs text-warning" : "mt-1 text-xs text-muted-foreground"}>
+    <p className={warn ? "mt-1 text-xs text-warning" : "mt-1 text-xs text-muted-foreground"}>
       {days <= 0 ? "expires today" : `expires in ${days} ${days === 1 ? "day" : "days"}`}
+      {cert.certRenewalOverdue && " · renewal overdue"}
     </p>
   )
 }
@@ -34,7 +35,8 @@ export function CertificateStatus({ cert }: { cert: CertificateInfo }) {
   }
   const days = daysLeft(cert.certNotAfter)
   const tone: Tone =
-    cert.certStatus === "issued" && days !== null && days < CERT_WARNING_DAYS
+    cert.certStatus === "issued" &&
+    ((days !== null && days < CERT_WARNING_DAYS) || cert.certRenewalOverdue)
       ? "warning"
       : certTone[cert.certStatus]
   return (
@@ -63,6 +65,17 @@ export function CertificateStatus({ cert }: { cert: CertificateInfo }) {
                 <dd>{formatDay(cert.certNotAfter)}</dd>
               </>
             )}
+            {cert.certRenewBy &&
+              (cert.certStatus === "issued" || cert.certStatus === "staging") && (
+                <>
+                  <dt className="text-muted-foreground">Renewal</dt>
+                  <dd className={cert.certRenewalOverdue ? "text-warning" : undefined}>
+                    {cert.certRenewalOverdue
+                      ? `overdue since ${formatDay(cert.certRenewBy)}`
+                      : `by ${formatDay(cert.certRenewBy)} (automatic)`}
+                  </dd>
+                </>
+              )}
             <dt className="text-muted-foreground">Checked</dt>
             <dd>{cert.certCheckedAt ? formatAgo(cert.certCheckedAt) : "not yet"}</dd>
           </dl>

@@ -114,6 +114,25 @@ early. `PUT …/docker-hosts/{hostId}/proxy/certificate-authority` `{ staging }`
 - Known race: if the running proxy obtains a certificate between the move and the restart, it writes a new
   `acme.json` from memory; the probe then still shows `staging` and the action can be repeated.
 
+## Renewal overdue (2026-12-07)
+
+The proxy renews by itself (30 days before expiry for 90-day certificates, daily retries) and keeps serving the old
+certificate while a renewal fails, so a failing renewal is invisible until the certificate nearly ends. TimeOps warns
+early instead of offering a "renew now" (decided 2026-12-07: the proxy's automatic renewal is the path; a forced renew
+deletes the old certificate before the new one exists and restarts the proxy for every domain of the host).
+
+- Each probe of an issued or staging certificate stores `cert_renew_by` = expiry − min(30 days, lifetime / 3) +
+  `Domains:CertificateRenewalGraceDays` (default 3, 1–20: a few daily retries before warning). `CertificateRenewal`
+  (Application) is the one formula; the lifetime comes from the served certificate (`NotBefore` / `NotAfter`).
+- Overdue = still issued or staging after `cert_renew_by` (`DockerAppDomain.IsRenewalOverdue`). The certificate check
+  then reads the proxy's last ACME log line for the hostname (the same fixed script as a late issue, window since the
+  renewal started, at most 31 days) into `cert_error`; the status stays `issued` / `staging`. Without a line:
+  "logged no reason". The hint names the cause from that line or the DNS check, else `CertificateHints.RenewalOverdue`.
+- API: `certRenewBy`, `certRenewalOverdue` on `DockerDomainResponse` and `DomainListItemResponse`; the Domains list
+  filter `renewalOverdue=true`. UI: the certificate badge turns amber, "· renewal overdue" after the days left, a
+  Renewal row in the popover; Domains page filter "Renewal overdue".
+- Nothing new touches the host: the probe stays read-only, the log read is the existing fixed script.
+
 ## Renew one domain early (later, on demand)
 
 The proxy has no "renew now"; it renews about 30 days before expiry and C1 reports a renewal that fails. A per-domain

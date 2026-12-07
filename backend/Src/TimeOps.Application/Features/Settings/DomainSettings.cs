@@ -16,8 +16,9 @@ public sealed record DomainSettings(IReadOnlyList<string> Resolvers, TimeSpan Dn
 /// <param name="RetryInterval">How often a certificate that could never be checked (host or proxy unreachable) is tried again.</param>
 /// <param name="WarningDays">Fewer days left than this = "expiring" (the proxy renews about 30 days before expiry).</param>
 /// <param name="ProbeTimeout">One TLS handshake.</param>
+/// <param name="RenewalGrace">After the proxy's renewal moment, this long of daily retries before the renewal counts as overdue.</param>
 public sealed record CertificateSettings(bool Enabled, TimeSpan CheckInterval, TimeSpan IssueTimeout, TimeSpan RecheckInterval,
-    TimeSpan RetryInterval, int WarningDays, TimeSpan ProbeTimeout);
+    TimeSpan RetryInterval, int WarningDays, TimeSpan ProbeTimeout, TimeSpan RenewalGrace);
 
 /// <summary>The <c>Domains</c> section; the defaults apply when it is absent. Validated at start.</summary>
 public sealed class DomainsOptions
@@ -40,6 +41,7 @@ public sealed class DomainsOptions
     public const int DefaultCertificateRetryMinutes = 5;
     public const int DefaultCertificateWarningDays = 14;
     public const int DefaultCertificateProbeTimeoutSeconds = 5;
+    public const int DefaultCertificateRenewalGraceDays = 3;
 
     public bool CertificateChecksEnabled { get; set; } = true;
 
@@ -55,6 +57,8 @@ public sealed class DomainsOptions
 
     public int CertificateProbeTimeoutSeconds { get; set; } = DefaultCertificateProbeTimeoutSeconds;
 
+    public int CertificateRenewalGraceDays { get; set; } = DefaultCertificateRenewalGraceDays;
+
     public IReadOnlyList<string> EffectiveResolvers => Resolvers is { Count: > 0 } list ? list : DefaultResolvers;
 
     public bool IsValid() =>
@@ -66,5 +70,6 @@ public sealed class DomainsOptions
         && CertificateRecheckHours is >= 1 and <= 168
         && CertificateRetryMinutes is >= 1 and <= 1440
         && CertificateWarningDays is >= 1 and <= 60
-        && CertificateProbeTimeoutSeconds is >= 1 and <= 60;
+        && CertificateProbeTimeoutSeconds is >= 1 and <= 60
+        && CertificateRenewalGraceDays is >= 1 and <= 20;
 }

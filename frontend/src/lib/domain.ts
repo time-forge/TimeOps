@@ -45,6 +45,10 @@ export type CertificateInfo = {
   certCheckedAt?: string | null
   certError?: string | null
   certHint?: string | null
+  /** The proxy should have renewed the certificate before this. */
+  certRenewBy?: string | null
+  /** Past `certRenewBy` with the same certificate: the proxy's renewal fails. */
+  certRenewalOverdue?: boolean
 }
 
 export const certTone: Record<DomainCertStatus, Tone> = {

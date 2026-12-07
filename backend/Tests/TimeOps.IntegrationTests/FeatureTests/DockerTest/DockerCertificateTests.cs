@@ -8,6 +8,8 @@ using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.DomainNames;
 using TimeOps.Application.Features.Settings;
 using TimeOps.Contracts.Docker;
+using TimeOps.Contracts.DomainNames;
+using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Runs;
 using TimeOps.Domains.Repositories;
 using TimeOps.Infra.Docker;
@@ -107,6 +109,83 @@ public sealed partial class DockerCertificateTests(DockerApiFactory api) : IClas
     private static CertificateObservation Issued(DateTime notAfter) => new(EntityCert.Issued, LeIssuer, notAfter, null);
 
     private static CertificateObservation Pending() => new(EntityCert.Pending, null, null, null);
+
+    /// <summary>A 90-day certificate issued <paramref name="ageDays"/> ago (relative to the real clock: the Api's responses use it).</summary>
+    private static CertificateObservation IssuedAged(int ageDays, out DateTime notAfter)
+    {
+        var notBefore = DateTime.UtcNow.Date.AddDays(-ageDays);
+        notAfter = notBefore.AddDays(90);
+        return new CertificateObservation(EntityCert.Issued, LeIssuer, notAfter, null, notBefore);
+    }
+
+    private static async Task<IReadOnlyList<Guid>> RenewalOverdueIdsAsync(TestWorkspace ws) =>
+        (await ApiAssert.Success<PagedResponse<DomainListItemResponse>>(
+            await ws.Client.GetAsync(ws.Url(DomainEndpoints.Group) + "?renewalOverdue=true", Ct))).Items.Select(i => i.Id).ToList();
+
+    [Fact]
+    public async Task Check_RenewalOverdue_RecordsTheProxyError_AndIsListed()
+    {
+        const string name = "overdue.cert.example.com";
+        var routed = await RoutedAsync(name);
+        api.Certificates.Served[name] = IssuedAged(70, out var notAfter); // 20 days left: the proxy should have renewed 10 days ago
+        const string proxyError = "level=error msg=\"Error renewing certificate from LE: {overdue.cert.example.com []}\" error=\"urn:ietf:params:acme:error:caa: CAA record prevents issuance\"";
+        api.Docker.AcmeErrors[name] = proxyError;
+
+        await CheckAsync(routed, new ManualClock(DateTime.UtcNow));
+
+        var domain = await DomainAsync(routed);
+        Assert.Equal(DomainCertStatus.Issued, domain.CertStatus);
+        Assert.True(domain.CertRenewalOverdue);
+        Assert.Equal(notAfter - CertificateRenewal.ProxyRenewLead + TimeSpan.FromDays(DomainsOptions.DefaultCertificateRenewalGraceDays), domain.CertRenewBy);
+        Assert.Equal(proxyError, domain.CertError);
+        Assert.Equal(CertificateHints.Caa, domain.CertHint);
+        Assert.Contains(domain.Id, await RenewalOverdueIdsAsync(routed.Ws));
+    }
+
+    [Fact]
+    public async Task Check_RenewalOverdue_NoProxyLine_SaysSo()
+    {
+        const string name = "overdue-silent.cert.example.com";
+        var routed = await RoutedAsync(name);
+        api.Certificates.Served[name] = IssuedAged(70, out _);
+
+        await CheckAsync(routed, new ManualClock(DateTime.UtcNow));
+
+        var domain = await DomainAsync(routed);
+        Assert.True(domain.CertRenewalOverdue);
+        Assert.Equal(DockerCertificateCheck.RenewalNoReason, domain.CertError);
+        Assert.Equal(CertificateHints.RenewalOverdue, domain.CertHint);
+    }
+
+    [Fact]
+    public async Task RouteSync_SeesIssuedCertificate_RecordsRenewBy()
+    {
+        const string name = "synced.cert.example.com";
+        api.Certificates.Served[name] = IssuedAged(10, out var notAfter); // served before the domain exists: the sync's probe sees it
+
+        var routed = await RoutedAsync(name);
+
+        Assert.Equal(DomainCertStatus.Issued, routed.Domain.CertStatus);
+        Assert.Equal(notAfter - CertificateRenewal.ProxyRenewLead + TimeSpan.FromDays(DomainsOptions.DefaultCertificateRenewalGraceDays),
+            routed.Domain.CertRenewBy);
+    }
+
+    [Fact]
+    public async Task Check_FreshCertificate_NotOverdue_NotListed()
+    {
+        const string name = "fresh.cert.example.com";
+        var routed = await RoutedAsync(name);
+        api.Certificates.Served[name] = IssuedAged(10, out var notAfter);
+
+        await CheckAsync(routed, new ManualClock(DateTime.UtcNow));
+
+        var domain = await DomainAsync(routed);
+        Assert.False(domain.CertRenewalOverdue);
+        Assert.Equal(notAfter - CertificateRenewal.ProxyRenewLead + TimeSpan.FromDays(DomainsOptions.DefaultCertificateRenewalGraceDays), domain.CertRenewBy);
+        Assert.Null(domain.CertError);
+        Assert.Null(domain.CertHint);
+        Assert.DoesNotContain(domain.Id, await RenewalOverdueIdsAsync(routed.Ws));
+    }
 
     [Fact]
     public async Task Check_Issued_RecordsIssuerAndExpiry()

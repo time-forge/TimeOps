@@ -858,6 +858,7 @@ sync worker writes the proxy's files. Clusters will get their own table (`applic
 | `cert_not_after`, `cert_checked_at` | datetime | yes | Expiry of the served certificate; last probe |
 | `cert_error` | string(1000) | yes | Handshake error, the proxy's ACME error once a pending certificate failed, or why the probe could not run |
 | `cert_pending_since` | datetime | yes | First probe that saw the certificate pending; `failed` after the issue timeout (`Domains:CertificateIssueTimeoutMinutes`) |
+| `cert_renew_by` | datetime | yes | Issued / staging only: the proxy should have renewed the served certificate before this (expiry − min(30 days, a third of its lifetime) + `Domains:CertificateRenewalGraceDays`); past it with the same certificate = renewal overdue. Set by each probe; null otherwise (rows from before the column get it at their next probe, at most a day later). The Domains page filter `renewalOverdue` reads it within one workspace (no index of its own: the workspace's domains are few) |
 | `change_token` | uuid | no | Concurrency token, new on every user change: a sync never overwrites a newer pending state |
 | audit columns | | | |
 

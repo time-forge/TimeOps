@@ -15,19 +15,21 @@ public static class DockerDomainMappings
 {
     private const string ServicesKey = "services";
 
-    public static DockerDomainResponse ToResponse(this DockerAppDomain d, IReadOnlyList<string>? warnings = null) =>
+    /// <param name="now">For the renewal check (<see cref="DockerAppDomain.IsRenewalOverdue"/>).</param>
+    public static DockerDomainResponse ToResponse(this DockerAppDomain d, DateTime now, IReadOnlyList<string>? warnings = null) =>
         new(d.Id, d.Hostname, d.Path, d.StripPath, d.Service, d.Port, d.Https, d.RedirectToId, d.Generated,
             Enum.Parse<ContractRoute>(d.RouteStatus.ToString()), d.RouteError, d.RouteSyncedAt,
             Enum.Parse<ContractDns>(d.DnsStatus.ToString()), ReadAddresses(d.DnsAddressesJson), d.DnsCheckedAt,
             Enum.Parse<ContractCert>(d.CertStatus.ToString()), d.CertNotAfter, d.CreatedAt, warnings ?? [],
-            d.CertIssuer, d.CertError, CertificateHints.For(d.CertStatus, d.DnsStatus, d.CertError), d.CertCheckedAt, d.Hsts);
+            d.CertIssuer, d.CertError, CertificateHints.For(d.CertStatus, d.DnsStatus, d.CertError, d.IsRenewalOverdue(now)), d.CertCheckedAt, d.Hsts,
+            d.CertRenewBy, d.IsRenewalOverdue(now));
 
     /// <summary>A row of the workspace's Domains page.</summary>
-    public static DomainListItemResponse ToListItem(this DockerAppDomain d, string appName, string hostName) =>
+    public static DomainListItemResponse ToListItem(this DockerAppDomain d, string appName, string hostName, DateTime now) =>
         new(d.Id, d.Hostname, d.Path, DomainRuntimes.Docker, d.DockerAppId, appName, d.DockerHostId, hostName, d.Https, d.Generated,
             Enum.Parse<ContractRoute>(d.RouteStatus.ToString()), Enum.Parse<ContractDns>(d.DnsStatus.ToString()),
             Enum.Parse<ContractCert>(d.CertStatus.ToString()), d.CertIssuer, d.CertNotAfter, d.CertCheckedAt, d.CertError,
-            CertificateHints.For(d.CertStatus, d.DnsStatus, d.CertError));
+            CertificateHints.For(d.CertStatus, d.DnsStatus, d.CertError, d.IsRenewalOverdue(now)), d.CertRenewBy, d.IsRenewalOverdue(now));
 
     public static DockerProxyStateResponse ToResponse(this DockerProxyState state) =>
         new(state.Status, state.AppId, state.AppName, state.Version, state.CheckedAt);

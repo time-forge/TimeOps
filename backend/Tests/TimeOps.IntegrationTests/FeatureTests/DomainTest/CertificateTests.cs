@@ -53,7 +53,7 @@ public sealed class CertificateTests
     {
         var notAfter = Now.AddDays(60);
         var result = CertificateClassifier.Classify(Host, Peer("CN=" + Host, LeIssuer, [Host], notAfter), null, Now);
-        Assert.Equal(new CertificateObservation(DomainCertStatus.Issued, LeIssuer, notAfter, null), result);
+        Assert.Equal(new CertificateObservation(DomainCertStatus.Issued, LeIssuer, notAfter, null, notAfter.AddDays(-90)), result);
     }
 
     [Fact]
@@ -90,6 +90,40 @@ public sealed class CertificateTests
         Assert.Equal(CertificateHints.Challenge, CertificateHints.For(DomainCertStatus.Failed, DomainDnsStatus.Proxied, null));
         Assert.Equal(CertificateHints.Dns, CertificateHints.For(DomainCertStatus.Failed, DomainDnsStatus.Ok, "DNS problem: NXDOMAIN looking up A"));
         Assert.Equal(CertificateHints.Unknown, CertificateHints.For(DomainCertStatus.Failed, DomainDnsStatus.Ok, "something else"));
+    }
+
+    [Fact]
+    public void Hints_RenewalOverdue_NamesTheCauseOrTheRenewal()
+    {
+        Assert.Equal(CertificateHints.RenewalOverdue, CertificateHints.For(DomainCertStatus.Issued, DomainDnsStatus.Ok, null, renewalOverdue: true));
+        Assert.Equal(CertificateHints.RenewalOverdue, CertificateHints.For(DomainCertStatus.Staging, DomainDnsStatus.Ok, null, renewalOverdue: true));
+        Assert.Equal(CertificateHints.Caa,
+            CertificateHints.For(DomainCertStatus.Issued, DomainDnsStatus.Ok, "urn:ietf:params:acme:error:caa: CAA record prevents issuance", renewalOverdue: true));
+        Assert.Equal(CertificateHints.Dns, CertificateHints.For(DomainCertStatus.Issued, DomainDnsStatus.Mismatch, null, renewalOverdue: true));
+        // Not issued: the overdue flag means nothing.
+        Assert.Equal(CertificateHints.Pending, CertificateHints.For(DomainCertStatus.Pending, DomainDnsStatus.Ok, null, renewalOverdue: true));
+    }
+
+    [Fact]
+    public void RenewBy_NinetyDayCertificate_ThirtyDaysBeforeExpiryPlusGrace()
+    {
+        var notAfter = Now.AddDays(90);
+        Assert.Equal(notAfter.AddDays(-30).AddDays(3), CertificateRenewal.RenewBy(Now, notAfter, TimeSpan.FromDays(3)));
+    }
+
+    [Fact]
+    public void RenewBy_ShortCertificate_AThirdOfItsLifetimeLeft()
+    {
+        var notAfter = Now.AddDays(45);
+        Assert.Equal(notAfter.AddDays(-15).AddDays(1), CertificateRenewal.RenewBy(Now, notAfter, TimeSpan.FromDays(1)));
+    }
+
+    [Fact]
+    public void RenewBy_NoLifetime_Null()
+    {
+        Assert.Null(CertificateRenewal.RenewBy(null, Now, TimeSpan.FromDays(3)));
+        Assert.Null(CertificateRenewal.RenewBy(Now, Now, TimeSpan.FromDays(3)));
+        Assert.Null(CertificateRenewal.RenewBy(new CertificateObservation(DomainCertStatus.Pending, null, Now.AddDays(90), null, Now), TimeSpan.FromDays(3)));
     }
 
     [Fact]
@@ -197,6 +231,40 @@ public sealed class CertificateTests
         Assert.Equal(Now.AddDays(90), domain.CertNotAfter);
         Assert.Equal("Connection refused", domain.CertError);
         Assert.Equal(Now.AddHours(1), domain.CertCheckedAt);
+    }
+
+    [Fact]
+    public void RecordCert_RenewBy_KeptForIssuedOnly_AndOverdueAfterIt()
+    {
+        var domain = NewDomain();
+        var renewBy = Now.AddDays(57);
+        domain.RecordCert(DomainCertStatus.Issued, LeIssuer, Now.AddDays(90), null, Now, renewBy);
+
+        Assert.Equal(renewBy, domain.CertRenewBy);
+        Assert.False(domain.IsRenewalOverdue(renewBy.AddSeconds(-1)));
+        Assert.True(domain.IsRenewalOverdue(renewBy));
+
+        domain.RecordCert(DomainCertStatus.NotChecked, null, null, "Connection refused", Now.AddHours(1));
+        Assert.Equal(renewBy, domain.CertRenewBy); // an unreachable probe keeps the last certificate
+
+        domain.RecordCert(DomainCertStatus.Pending, null, null, null, Now.AddHours(2), renewBy);
+        Assert.Null(domain.CertRenewBy);
+        Assert.False(domain.IsRenewalOverdue(renewBy.AddDays(1)));
+    }
+
+    [Fact]
+    public void RecordRenewalError_OnlyWhenOverdue()
+    {
+        var domain = NewDomain();
+        var renewBy = Now.AddDays(57);
+        domain.RecordCert(DomainCertStatus.Issued, LeIssuer, Now.AddDays(90), null, Now, renewBy);
+
+        domain.RecordRenewalError("too early", Now);
+        Assert.Null(domain.CertError);
+
+        domain.RecordRenewalError("acme: error renewing", renewBy.AddDays(1));
+        Assert.Equal("acme: error renewing", domain.CertError);
+        Assert.Equal(DomainCertStatus.Issued, domain.CertStatus);
     }
 
     [Fact]

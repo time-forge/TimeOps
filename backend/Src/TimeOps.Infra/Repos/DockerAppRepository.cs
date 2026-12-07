@@ -126,6 +126,9 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
         if (filter.ExpiresBefore is { } before)
             query = query.Where(d => (d.CertStatus == DomainCertStatus.Issued || d.CertStatus == DomainCertStatus.Staging)
                                      && d.CertNotAfter != null && d.CertNotAfter < before);
+        if (filter.RenewOverdueAt is { } at)
+            query = query.Where(d => (d.CertStatus == DomainCertStatus.Issued || d.CertStatus == DomainCertStatus.Staging)
+                                     && d.CertRenewBy != null && d.CertRenewBy <= at);
         var total = await query.CountAsync(ct);
         var page = await query.OrderByProperty(filter.SortBy ?? nameof(DockerAppDomain.Hostname), filter.Descending).ThenBy(d => d.Id)
             .Skip(skip).Take(take).ToListAsync(ct);

@@ -10,7 +10,7 @@ internal static class HealthCheckConfig
 
     private const string DomainsInvalidMessage =
         "Domains options are invalid: Resolvers are IP addresses, DnsTimeoutSeconds 1–30, RouteSyncIntervalSeconds 5–3600, CertificateCheckIntervalSeconds 5–3600, CertificateIssueTimeoutMinutes 1–1440, " +
-        "CertificateRecheckHours 1–168, CertificateRetryMinutes 1–1440, CertificateWarningDays 1–60, CertificateProbeTimeoutSeconds 1–60.";
+        "CertificateRecheckHours 1–168, CertificateRetryMinutes 1–1440, CertificateWarningDays 1–60, CertificateProbeTimeoutSeconds 1–60, CertificateRenewalGraceDays 1–20.";
 
     private const string OutboxInvalidMessage =
         "Outbox options are invalid: PollIntervalSeconds 1–3600, LeaseSeconds 15–3600, RetryBaseSeconds 1–3600, RetryMaxSeconds RetryBaseSeconds–86400, " +

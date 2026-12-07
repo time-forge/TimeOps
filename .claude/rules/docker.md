@@ -119,6 +119,9 @@ How it works (diagrams): `docs/proxy.md`. Spec: `docs/superpowers/specs/2026-12-
   the last status (`DockerAppDomain.RecordCert`). `IDockerCertificateCheck` records and saves through
   `TrySaveRouteResultsAsync`; `DockerCertificateWorker` (no lease: read-only) drives it. Switching the CA moves
   `acme.json` aside with a fixed script (exit 96 `DockerFailure.ProxyAcmeUnwritable`) before the proxy's apply run.
+- Renewal stays the proxy's job (no "renew now"): each probe stores `cert_renew_by` (`CertificateRenewal`, the one formula);
+  past it with the same certificate the check only reads the proxy's ACME log line (`ProxyAcmeError`) into `cert_error`
+  and the API reports `certRenewalOverdue`. Never force a renewal by editing `acme.json` or restarting the proxy for it.
 - Base domains (`base_domains`, spec `2026-12-07-base-domains-design.md`) are one table for every runtime (exactly one of
   `docker_host_id` / `cluster_id`, check constraint): never a column on `docker_hosts`. They only suggest names; a domain
   made from one is an ordinary `docker_application_domains` row with no reference back, and a base domain never

@@ -1585,6 +1585,10 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cert_pending_since");
 
+                    b.Property<DateTime?>("CertRenewBy")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cert_renew_by");
+
                     b.Property<string>("CertStatus")
                         .IsRequired()
                         .HasMaxLength(20)

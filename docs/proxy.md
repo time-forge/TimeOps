@@ -275,6 +275,10 @@ and its own HTTP-01 certificate (wildcard certificates are D4). The wildcard che
   and by `DockerCertificateWorker` (every `Domains:CertificateCheckIntervalSeconds`, default 30 s): `pending` domains
   every round, `not_checked` ones every 5 minutes, the others once a day. It saves with the change token, so a user's
   edit made during a probe wins.
+- **Renewal**: Traefik renews each certificate 30 days before it ends and retries daily, serving the old one meanwhile.
+  Each probe stores `cert_renew_by` (expiry − min(30 days, a third of the lifetime) + `Domains:CertificateRenewalGraceDays`,
+  default 3); a certificate still served after it is **renewal overdue**: same status, the proxy's last ACME log line for
+  the hostname in `cert_error`, a hint, a Domains page filter. Nothing is forced on the host.
 - `pending` for longer than `Domains:CertificateIssueTimeoutMinutes` (default 10) becomes `failed`; the error is the
   proxy's last log line about that hostname's ACME order (fixed script, hostname as a variable, `grep -F`). A hint
   (`CertificateHints`) says what to do: DNS, CAA, port 80 / CDN proxy, rate limit, staging.

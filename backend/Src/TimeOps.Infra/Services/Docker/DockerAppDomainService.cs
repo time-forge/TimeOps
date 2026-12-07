@@ -180,7 +180,7 @@ public sealed class DockerAppDomainService(
                 await apps.FindDomainOwnerAsync(app.WorkspaceId, app.DockerHostId, domain.Hostname, domain.Path, domain.Id, ct) ?? app.Name);
         await audit.RecordAsync(Entry(app, domain, action), ct);
         signal.Notify();
-        return domain.ToResponse(await WarningsAsync(app, domain.Hostname, ct));
+        return domain.ToResponse(Now, await WarningsAsync(app, domain.Hostname, ct));
     }
 
     /// <summary>A route sync of the application's host, saved with the caller's change.</summary>
@@ -204,7 +204,7 @@ public sealed class DockerAppDomainService(
         var proxy = await locator.GetAsync(app.WorkspaceId, app.DockerHostId, null, ct);
         var domains = new List<DockerDomainResponse>(app.Domains.Count);
         foreach (var domain in app.Domains.OrderBy(d => d.CreatedAt).ThenBy(d => d.Id))
-            domains.Add(domain.ToResponse(await WarningsAsync(app, domain.Hostname, ct)));
+            domains.Add(domain.ToResponse(Now, await WarningsAsync(app, domain.Hostname, ct)));
         return new DockerDomainListResponse(domains, DockerDomainMappings.ComposeServices(secrets.RevealCompose(app.WorkspaceId, app.ComposeCiphertext)),
             proxy.ToResponse(), dockerHost?.PublicIpv4, dockerHost?.PublicIpv6, DockerApp.MaxDomains);
     }

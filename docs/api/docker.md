@@ -166,7 +166,7 @@ files. Saving a domain never runs or restarts the application. Service: `IDocker
 
 `DockerDomainResponse { id, hostname, path, stripPath, service, port, https, redirectToId, generated, routeStatus,
 routeError, routeSyncedAt, dnsStatus, dnsAddresses, dnsCheckedAt, certStatus, certNotAfter, createdAt, warnings, certIssuer,
-certError, certHint, certCheckedAt, hsts }`:
+certError, certHint, certCheckedAt, hsts, certRenewBy, certRenewalOverdue }`:
 
 - `hsts`: browsers are told to use HTTPS only for the hostname (`Strict-Transport-Security: max-age=31536000`, no
   `includeSubDomains`, no `preload`), added by a `headers` middleware on the HTTPS router. Off by default and whenever
@@ -183,7 +183,13 @@ certError, certHint, certCheckedAt, hsts }`:
   pending after `Domains:CertificateIssueTimeoutMinutes`, default 10: `certError` holds the proxy's last ACME log line
   for the hostname), `not_checked` (not probed yet, or the host / proxy was unreachable: the last known status is kept
   and only `certError` / `certCheckedAt` change). `certIssuer` and `certNotAfter` come from the served certificate.
-  `certHint`: what to do (DNS, CAA, port 80 / CDN proxy, rate limit, staging), null when nothing is to do.
+  `certHint`: what to do (DNS, CAA, port 80 / CDN proxy, rate limit, staging, renewal overdue), null when nothing is to do.
+- Renewal (spec `2026-12-06-certificates-design.md` "Renewal overdue"): the proxy renews a certificate by itself 30
+  days before it ends (a third of its lifetime for shorter certificates) and retries daily. `certRenewBy` = that moment
+  plus `Domains:CertificateRenewalGraceDays` (default 3), for issued and staging certificates; null otherwise.
+  `certRenewalOverdue` = the same certificate is still served after `certRenewBy`: the status stays `issued` /
+  `staging`, `certError` holds the proxy's last ACME log line for the hostname (or a note that it logged none) and
+  `certHint` names the cause. A successful renewal moves `certRenewBy` and clears both on the next check.
 - Certificates are checked after each route sync, by `…/domains/check` and `…/domains/{domainId}/check` (DNS first,
   then the certificate of active HTTPS domains), and by a background worker (`Domains:CertificateCheckIntervalSeconds`,
   default 30): pending ones every round, `not_checked` ones every 5 minutes, the others once a day. Nothing is

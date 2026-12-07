@@ -8,8 +8,9 @@ namespace TimeOps.Domains.Repositories;
 /// <see cref="ExpiresBefore"/> keeps issued or staging certificates ending before it; <see cref="SortBy"/> is a domain
 /// property (camelCase response field), default the hostname.
 /// </summary>
+/// <param name="RenewOverdueAt">Only issued or staging certificates whose <c>CertRenewBy</c> is at or before this.</param>
 public sealed record DockerDomainFilter(string? Search, DomainCertStatus? CertStatus, DateTime? ExpiresBefore, string? SortBy = null,
-    bool Descending = false);
+    bool Descending = false, DateTime? RenewOverdueAt = null);
 
 /// <summary>A domain with the name of its application (domain list).</summary>
 public sealed record DockerDomainListItem(DockerAppDomain Domain, string AppName);

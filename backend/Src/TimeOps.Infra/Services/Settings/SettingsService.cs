@@ -31,7 +31,8 @@ public sealed class SettingsService(
         var o = domains.Value;
         return new(o.CertificateChecksEnabled, TimeSpan.FromSeconds(o.CertificateCheckIntervalSeconds),
             TimeSpan.FromMinutes(o.CertificateIssueTimeoutMinutes), TimeSpan.FromHours(o.CertificateRecheckHours),
-            TimeSpan.FromMinutes(o.CertificateRetryMinutes), o.CertificateWarningDays, TimeSpan.FromSeconds(o.CertificateProbeTimeoutSeconds));
+            TimeSpan.FromMinutes(o.CertificateRetryMinutes), o.CertificateWarningDays, TimeSpan.FromSeconds(o.CertificateProbeTimeoutSeconds),
+            TimeSpan.FromDays(o.CertificateRenewalGraceDays));
     }
 
     // TODO: same as GetHealthCheck.

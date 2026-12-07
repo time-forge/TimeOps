@@ -63,6 +63,8 @@ public sealed record SaveDockerDomainRequest(string Hostname, string? Path, bool
 /// <param name="CertIssuer">Issuer of the served certificate.</param>
 /// <param name="CertError">Why the certificate is not issued (handshake error or the proxy's ACME error), or why it could not be checked.</param>
 /// <param name="CertHint">What to do about a certificate that is not issued; null when there is nothing to do.</param>
+/// <param name="CertRenewBy">The proxy should have renewed the served certificate before this; null without an issued or staging certificate.</param>
+/// <param name="CertRenewalOverdue">Past <paramref name="CertRenewBy"/> with the same certificate: the proxy's renewal fails (<paramref name="CertError"/> says why when its log does).</param>
 public sealed record DockerDomainResponse(
     Guid Id,
     string Hostname,
@@ -87,7 +89,9 @@ public sealed record DockerDomainResponse(
     string? CertError = null,
     string? CertHint = null,
     DateTime? CertCheckedAt = null,
-    bool Hsts = false);
+    bool Hsts = false,
+    DateTime? CertRenewBy = null,
+    bool CertRenewalOverdue = false);
 
 /// <summary>The Domains tab of a Docker application.</summary>
 /// <param name="Services">The compose services a domain may target.</param>

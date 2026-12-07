@@ -33,13 +33,15 @@ public sealed class DomainListService(
         var search = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim().ToLowerInvariant();
         var sortBy = string.IsNullOrWhiteSpace(request.SortBy) ? null : request.SortBy;
         var certStatus = request.ParsedCertStatus is { } parsed ? Enum.Parse<DomainCertStatus>(parsed.ToString()) : (DomainCertStatus?)null;
-        DateTime? expiresBefore = request.ExpiringWithinDays is { } days ? time.GetUtcNow().UtcDateTime.AddDays(days) : null;
+        var now = time.GetUtcNow().UtcDateTime;
+        DateTime? expiresBefore = request.ExpiringWithinDays is { } days ? now.AddDays(days) : null;
 
         var (items, total) = await apps.ListDomainsAsync(workspaceId,
-            new DockerDomainFilter(search, certStatus, expiresBefore, sortBy, request.SortDesc ?? false), (page - 1) * pageSize, pageSize, ct);
+            new DockerDomainFilter(search, certStatus, expiresBefore, sortBy, request.SortDesc ?? false,
+                RenewOverdueAt: request.RenewalOverdue == true ? now : null), (page - 1) * pageSize, pageSize, ct);
         var hostNames = (await hosts.ListAsync(workspaceId, ct)).ToDictionary(h => h.Id, h => h.Name);
         return new PagedResponse<DomainListItemResponse>(
-            items.Select(i => i.Domain.ToListItem(i.AppName, hostNames.GetValueOrDefault(i.Domain.DockerHostId, string.Empty))).ToList(),
+            items.Select(i => i.Domain.ToListItem(i.AppName, hostNames.GetValueOrDefault(i.Domain.DockerHostId, string.Empty), now)).ToList(),
             total, page, pageSize);
     }
 }

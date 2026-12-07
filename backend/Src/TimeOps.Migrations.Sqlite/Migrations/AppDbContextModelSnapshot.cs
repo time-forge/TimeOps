@@ -1574,6 +1574,10 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("cert_pending_since");
 
+                    b.Property<DateTime?>("CertRenewBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cert_renew_by");
+
                     b.Property<string>("CertStatus")
                         .IsRequired()
                         .HasMaxLength(20)
