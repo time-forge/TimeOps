@@ -1,6 +1,8 @@
 # Removes Docker Engine installed by the docker profile (or the distribution's docker.io), with Docker's apt repository.
 # Images, containers and volumes in /var/lib/docker stay unless delete_data is true (DESTRUCTIVE, not undoable).
-# Leaves Docker's iptables chains until the next reboot. k3s is not touched: it ships its own containerd
+# docker.io also pulls in docker-cli, docker-buildx and docker-compose-v2 (removed too) and containerd / runc (kept:
+# other tools may use them; `apt autoremove` takes them when nothing needs them). Leaves Docker's iptables chains until
+# the next reboot. k3s is not touched: it ships its own containerd
 # (/var/lib/rancher/k3s). Safe to re-run: a machine without Docker reports ok.
 apiVersion: timeops/v1
 kind: Profile
@@ -22,7 +24,14 @@ spec:
       become: true
     - name: Release the version pin
       module:
-        shell: { cmd: apt-mark unhold docker-ce docker-ce-cli >/dev/null, removes: /usr/bin/dockerd }
+        # apt refuses to remove a held package (the docker profile holds docker-ce, docker-ce-cli, docker-compose-plugin).
+        # Only packages that are held: apt-mark fails on a name it does not know (docker-ce on a docker.io install).
+        shell:
+          cmd: >-
+            apt-mark showhold
+            | grep -xE 'docker-ce|docker-ce-cli|docker-ce-rootless-extras|docker-buildx-plugin|docker-compose-plugin|containerd\.io|docker\.io|docker-cli|docker-buildx|docker-compose-v2|docker-doc'
+            | xargs -r apt-mark unhold >/dev/null
+          removes: /usr/bin/dockerd
       become: true
     - name: Remove Docker packages
       module:
@@ -35,6 +44,10 @@ spec:
             - docker-compose-plugin
             - containerd.io
             - docker.io
+            - docker-cli
+            - docker-buildx
+            - docker-compose-v2
+            - docker-doc
           state: absent
       become: true
       timeoutSeconds: 600
@@ -53,6 +66,6 @@ spec:
       timeoutSeconds: 600
     - name: Verify Docker is gone
       module:
-        shell: { cmd: 'if command -v dockerd >/dev/null; then echo "dockerd still found at $(command -v dockerd)" >&2; exit 1; fi' }
+        shell: { cmd: 'for b in dockerd docker; do if command -v "$b" >/dev/null; then echo "$b still found at $(command -v "$b")" >&2; exit 1; fi; done' }
       changedWhen: false
       become: true

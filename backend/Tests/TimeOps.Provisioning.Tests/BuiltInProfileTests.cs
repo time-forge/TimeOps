@@ -103,6 +103,29 @@ public sealed class BuiltInProfileTests
     }
 
     [Fact]
+    public void DockerUninstall_UnholdsEveryHeldPackageItRemoves_OnlyWhenHeld()
+    {
+        // apt refuses to remove a held package ("Held packages were changed and -y was used ..."), and apt-mark fails
+        // on a name it does not know (docker-ce on a docker.io install): unhold only what `apt-mark showhold` lists.
+        var held = Catalog.Find("docker")!.Steps
+            .SelectMany(s => (s.Run ?? string.Empty).Split('\n'))
+            .Select(l => l.Trim())
+            .Where(l => l.StartsWith("apt-mark hold ", StringComparison.Ordinal))
+            .SelectMany(l => l["apt-mark hold ".Length..].Split(' ').TakeWhile(w => !w.StartsWith('>')))
+            .ToArray();
+        var steps = Catalog.Find("docker-uninstall")!.Steps;
+        var unhold = ((ShellModule.Args)steps.Single(s => s.Name == "Release the version pin").Module!.Args).Cmd;
+        var pattern = System.Text.RegularExpressions.Regex.Match(unhold, "grep -xE '([^']+)'").Groups[1].Value;
+        var removed = ((PackageModule.Args)steps.Single(s => ModuleOf(s) == PackageModule.ModuleName).Module!.Args).Names;
+
+        Assert.StartsWith("apt-mark showhold", unhold, StringComparison.Ordinal);
+        Assert.Contains("xargs -r apt-mark unhold", unhold, StringComparison.Ordinal);
+        Assert.NotEmpty(held);
+        Assert.All(held, p => Assert.Contains(p, removed));
+        Assert.All(removed, p => Assert.Matches($"^(?:{pattern})$", p));
+    }
+
+    [Fact]
     public void HelmCliUninstall_IsIdempotent_KeepsReleases_AndVerifies()
     {
         var steps = Catalog.Find("helm-cli-uninstall")!.Steps;
