@@ -161,6 +161,20 @@ it refuses a broken or staging certificate, and keeps HTTPS for a year even if y
 To move from staging to real certificates (or back): **Docker hosts → proxy Settings → Switch to production**. The
 proxy restarts and every HTTPS domain of that host gets a new certificate within a minute or two.
 
+## TimeOps on a domain
+
+When TimeOps itself runs on one of your Docker hosts (installed with `install.sh`), that host's proxy can serve it on
+a domain with HTTPS instead of `http://<ip>:8080`:
+
+1. Add the server TimeOps runs on (**Servers → Add server**), add it as a Docker host and install its proxy.
+2. Create the DNS record of the domain (A / AAAA to the server), or use a base domain of that host.
+3. **Settings → Instance domain** (system admins): pick the proxy, type the domain, keep HTTPS on, **Add domain**.
+
+TimeOps checks that it runs on that host, then the proxy routes the domain within seconds; the certificate follows like
+for any domain. TimeOps does not appear in the Docker apps list (it is a system application named `timeops`, a name
+you cannot use for your own apps), but its domain shows under Networking → Domains. **Remove** in the same card stops
+routing the domain; TimeOps keeps running and stays reachable on its port.
+
 ## Delete
 
 Uninstall first, then delete. Deleting a deployed app is possible ("Forget"): TimeOps forgets it and the containers

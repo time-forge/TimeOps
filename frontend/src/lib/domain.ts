@@ -1,4 +1,9 @@
-import type { DomainCertStatus, DomainDnsStatus, DomainRouteStatus } from "@/@types/models"
+import type {
+  BaseDomain,
+  DomainCertStatus,
+  DomainDnsStatus,
+  DomainRouteStatus,
+} from "@/@types/models"
 import type { Tone } from "@/components/shared/status"
 
 // Labels and tones of a domain's route and DNS state (Docker Domains tab, Domains page).
@@ -72,3 +77,25 @@ export const certLabel: Record<DomainCertStatus, string> = {
 /** Whole days until the certificate ends (negative once expired); null without an expiry. */
 export const daysLeft = (notAfter?: string | null, now = Date.now()) =>
   notAfter ? Math.floor((new Date(notAfter).getTime() - now) / DAY_MS) : null
+
+/** Same limit as the Api (`Hostname.MaxLength`). */
+export const HOSTNAME_MAX = 253
+/** The hostname suffix choice meaning "type the whole hostname". */
+export const CUSTOM_SUFFIX = "custom"
+
+/**
+ * The form's hostname and suffix: a name directly under one of the base domains is split into the label and that base
+ * domain; anything else is a custom domain. A new domain starts on the default base domain (listed first).
+ */
+export function splitHostname(hostname: string | undefined, baseDomains: BaseDomain[]) {
+  if (hostname === undefined) return { hostname: "", suffix: baseDomains[0]?.name ?? CUSTOM_SUFFIX }
+  for (const b of baseDomains) {
+    const label = hostname.endsWith(`.${b.name}`) ? hostname.slice(0, -b.name.length - 1) : ""
+    if (label && !label.includes(".")) return { hostname: label, suffix: b.name }
+  }
+  return { hostname, suffix: CUSTOM_SUFFIX }
+}
+
+/** The hostname the Api receives: the label under the chosen base domain, or the custom domain as typed. */
+export const joinHostname = (hostname: string, suffix: string) =>
+  suffix === CUSTOM_SUFFIX ? hostname : `${hostname}.${suffix}`

@@ -13,8 +13,10 @@ sudo sh install.sh --version v0.1.0-dev.13      # without --version: the newest 
 ```
 
 It installs Docker when missing (`get.docker.com`), creates the master key once in `/etc/timeops/master.env` (mode
-0600, never printed, never replaced), pulls the image and runs the container `timeops` on `0.0.0.0:8080` (`--port`
-to change) with the volume `timeops-data`, then waits for `/readyz`. **Run it again to upgrade** (`--version` the new
+0600, never printed, never replaced), pulls the image, writes `/opt/timeops/compose.yaml` and runs it as the compose project
+`timeops` (container `timeops` on `0.0.0.0:8080`, `--port` to change; volume `timeops-data`;
+`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` for the proxy), then waits for `/readyz`. An older install (a plain
+`docker run` container) is replaced on the next run; data and key stay. **Run it again to upgrade** (`--version` the new
 release): it first backs up the database into the volume (`/data/backups/timeops-<time>.db`), then replaces the
 container. If the volume exists but the key file does not, it stops instead of creating a key that cannot read the
 database: put the saved key back first.
@@ -22,7 +24,10 @@ database: put the saved key back first.
 After the install: save the key apart from the server (`sudo cat /etc/timeops/master.env`), open
 `http://<server-ip>:8080` and create the first admin right away (until one exists, the first visitor becomes the
 system admin). Docker publishes the port past `ufw`/`firewalld`; only the cloud firewall (security group) limits it.
-The page is plain HTTP: put TimeOps behind a domain with HTTPS before real use.
+The page is plain HTTP: put TimeOps behind a domain with HTTPS before real use. **A domain through TimeOps' own proxy:**
+add this server (Servers), add it as a Docker host, install its proxy, then **Settings → Instance domain** (system
+admins): pick the proxy, type the domain (its DNS record pointing to the server), save. The project and service names
+`timeops` are what Settings looks for: keep them.
 
 The install stops before changing anything when the port is taken (by another container or a process on the
 server) and names it: run it again with `--port <free port>`.
@@ -30,7 +35,7 @@ server) and names it: run it again with `--port <free port>`.
 **Remove it** with `deploy/docker/uninstall.sh`. `sudo sh uninstall.sh` removes the container and keeps the volume and
 the master key (install.sh starts TimeOps again on the same data). `sudo sh uninstall.sh --purge` asks you to type
 `delete`, copies the database to `/root/timeops-final-<time>.db`, then deletes the container, the volume, the master
-key and the images (`--yes` skips the question). Docker and the apps TimeOps deployed are never touched.
+key, the compose file and the images (`--yes` skips the question). Docker and the apps TimeOps deployed are never touched.
 
 ## Run the image
 

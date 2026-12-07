@@ -54,6 +54,7 @@ public sealed class DockerAppDomainService(
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return DockerAppErrors.NotFound(appId);
         if (app.Role == DockerAppRole.Proxy) return DomainErrors.ProxyApp(app.Name);
+        if (app.Role == DockerAppRole.Instance && (app.Domains.Count > 0 || !IsInstanceRoute(request))) return DockerAppErrors.System(app.Name);
         if (app.Domains.Count >= DockerApp.MaxDomains) return DomainErrors.Limit(DockerApp.MaxDomains);
         var checkedRequest = await CheckAsync(app, null, request, ct);
         if (checkedRequest.IsFailed) return checkedRequest.ToResult<DockerDomainResponse>();
@@ -71,6 +72,7 @@ public sealed class DockerAppDomainService(
         if (!validation.IsValid) return AppError.Validation(validation);
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return DockerAppErrors.NotFound(appId);
+        if (app.Role == DockerAppRole.Instance && !IsInstanceRoute(request)) return DockerAppErrors.System(app.Name);
         var domain = app.Domains.FirstOrDefault(d => d.Id == domainId);
         if (domain is null) return DomainErrors.NotFound(domainId);
         var checkedRequest = await CheckAsync(app, domain, request, ct);
@@ -103,6 +105,7 @@ public sealed class DockerAppDomainService(
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return DockerAppErrors.NotFound(appId);
         if (app.Role == DockerAppRole.Proxy) return DomainErrors.ProxyApp(app.Name);
+        if (app.Role == DockerAppRole.Instance) return DockerAppErrors.System(app.Name);
         if (app.Domains.Count >= DockerApp.MaxDomains) return DomainErrors.Limit(DockerApp.MaxDomains);
         var dockerHost = await hosts.FindAsync(workspaceId, app.DockerHostId, ct);
         if (dockerHost is null) return DockerHostErrors.NotFound(app.DockerHostId);
@@ -126,6 +129,14 @@ public sealed class DockerAppDomainService(
             null, generated: fromBase is null, actor, Now);
         return await SaveAsync(app, domain, AuditActions.DockerDomainCreate, ct);
     }
+
+    /// <summary>
+    /// The instance application (TimeOps itself) has one domain, always to its own service and port at <c>/</c>
+    /// (spec 2026-12-07-instance-domain-design); hostname, HTTPS and HSTS are the only choices.
+    /// </summary>
+    private static bool IsInstanceRoute(SaveDockerDomainRequest request) =>
+        request.Service == InstanceDomain.Service && (request.Port ?? InstanceDomain.Port) == InstanceDomain.Port
+        && (string.IsNullOrEmpty(request.Path) || request.Path == DockerAppDomain.RootPath) && request.StripPath != true && request.RedirectToId is null;
 
     public async Task<Result<DockerDomainListResponse>> SyncAsync(Guid workspaceId, Guid appId, CancellationToken ct)
     {

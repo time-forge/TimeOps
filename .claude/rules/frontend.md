@@ -42,28 +42,22 @@ src/
   components/ui/       shadcn components (generated, edit sparingly)
   components/layout/   app shell: header, context switcher, namespace select, sidebar, command menu
   components/shared/   page header, metric card, status badges, query/empty states
-  services/api/        one service per resource; HTTP implementation + mock switch
+  services/api/        one service per resource (HTTP)
   hooks/api/           one file of TanStack Query hooks per resource (`use-server.ts`) + `QUERY_KEYS`
-  mocks/               mock data and mock services (development only)
   @types/              `api.gen.ts` (generated), `common.ts` (envelope), `models/` (temporary hand-written models)
-  lib/                 api.ts, api-response.ts, signalr.ts, env.ts, format.ts, utils.ts
+  lib/                 api.ts, api-response.ts, signalr.ts, format.ts, utils.ts
   store/               zustand stores (ui)
 ```
 
-## Mock data (until the Api exists)
+## Data: always the real Api
 
-- `VITE_USE_MOCKS=true` (`.env.development`) makes the services of resources **the Api does not serve yet**
-  (`MOCKED_RESOURCES` in `src/lib/env.ts`: clusters, kube) use their mock in `src/mocks/services/`.
-  `useMocks` is false in production builds regardless of the variable.
-- **Auth and every shipped endpoint are never mocked** (`authService` always calls the Api): the Api must run during
+- **No mock layer** (removed 2026-12-07, unused since the cluster mocks went on 2026-11-10): every service calls the
+  Api, auth included. The Api must run during
   frontend development (`dotnet run --project Src/TimeOps.Api`, SQLite; once per machine a master key in the
   git-ignored `backend/Src/TimeOps.Api/appsettings.json`, copied from `appsettings.Sample.json`; the Api's start error says how). A "no login" mode, if ever
   needed, is an Api setting, never a frontend flag.
-- Pages and hooks never import from `src/mocks/`; only `src/services/api/*` does. A mock service has exactly the
-  shape of its HTTP service (`export type XxxService = typeof httpXxxService`).
-- When an endpoint ships: generate types (`pnpm gen:api`), replace the model in `src/@types/models/`, verify the
-  HTTP implementation against the Api, delete its mock and remove it from `MOCKED_RESOURCES`.
-- The header badge lists the mocked resources while mocks are active ("Live" otherwise).
+- A page for an endpoint that does not exist yet waits for the endpoint; no mock services or fake data in `src/`.
+- When an endpoint ships: generate types (`pnpm gen:api`) and alias them in `src/@types/models/`.
 
 ## API types and calls
 
@@ -146,7 +140,7 @@ src/
 - After login, navigate only through `safeRedirect` (`src/lib/redirect.ts`): relative paths only, no open redirect.
 - A 401 from any non-auth request (session expired) clears the query cache and goes to `/login?redirect=...`
   (`onUnauthorizedResponse` in `src/lib/api.ts`, wired in `main.tsx`); 401s never show an error toast.
-- Auth queries (`meQuery`, `setupStatusQuery` in `hooks/api/use-auth.ts`) never retry. Auth has no mock.
+- Auth queries (`meQuery`, `setupStatusQuery` in `hooks/api/use-auth.ts`) never retry.
 - Hiding buttons by role is cosmetic; the Api enforces access.
 
 ## Checks

@@ -76,6 +76,9 @@ public interface IDockerAppRepository : IRepository<DockerApp>
     /// <summary>Compare-and-swap queued → cancelled. False when the worker already claimed it (or it ended).</summary>
     Task<bool> TryCancelQueuedRunAsync(Guid workspaceId, Guid runId, DateTime now, CancellationToken ct);
 
+    /// <summary>The workspace's instance application (<c>role = instance</c>: TimeOps itself), tracked, with its domains; null when none.</summary>
+    Task<DockerApp?> FindInstanceAsync(Guid workspaceId, CancellationToken ct);
+
     /// <summary>The host's proxy application (<c>role = proxy</c>), no tracking; null when none.</summary>
     Task<DockerApp?> FindProxyAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct);
 

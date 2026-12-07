@@ -1348,6 +1348,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/instance-domain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInstanceDomain"];
+        put: operations["SetInstanceDomain"];
+        post?: never;
+        delete: operations["DeleteInstanceDomain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/monitoring/overview": {
         parameters: {
             query?: never;
@@ -1972,6 +1988,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["EnvironmentResponse"];
+        };
+        ApiResponseOfInstanceDomainResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["InstanceDomainResponse"];
         };
         ApiResponseOfIReadOnlyListOfApiTokenResponse: {
             success: boolean;
@@ -3307,6 +3328,23 @@ export interface components {
             staging: null | boolean;
             version: null | string;
         };
+        InstanceDomainResponse: {
+            targets: components["schemas"]["InstanceDomainTargetResponse"][];
+            target: null | components["schemas"]["InstanceDomainTargetResponse"];
+            /** Format: uuid */
+            appId: null | string;
+            domain: null | components["schemas"]["DockerDomainResponse"];
+        };
+        /** @enum {unknown} */
+        InstanceDomainTargetKind: "docker_host" | "cluster";
+        InstanceDomainTargetResponse: {
+            kind: components["schemas"]["InstanceDomainTargetKind"];
+            /** Format: uuid */
+            id: string;
+            name: string;
+            publicIpv4: null | string;
+            publicIpv6: null | string;
+        };
         JobSummary: {
             meta: components["schemas"]["ResourceMeta"];
             /** Format: int32 */
@@ -4016,6 +4054,14 @@ export interface components {
         };
         SetDockerProxyCaRequest: {
             staging: null | boolean;
+        };
+        SetInstanceDomainRequest: {
+            targetKind: components["schemas"]["InstanceDomainTargetKind"];
+            /** Format: uuid */
+            targetId: string;
+            hostname: string;
+            https?: null | boolean;
+            hsts?: null | boolean;
         };
         SetupRequest: {
             email: string;
@@ -8920,6 +8966,146 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetInstanceDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfInstanceDomainResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    SetInstanceDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetInstanceDomainRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfInstanceDomainResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteInstanceDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

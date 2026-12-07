@@ -41,6 +41,8 @@ public sealed class DockerAppRunService(
         if (!validation.IsValid) return AppError.Validation(validation);
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return DockerAppErrors.NotFound(appId);
+        // install.sh owns TimeOps' own container: a run would replace it with the stored stub.
+        if (app.Role == DockerAppRole.Instance) return DockerAppErrors.System(app.Name);
         var host = await hosts.FindAsync(workspaceId, app.DockerHostId, ct);
         if (host is null) return DockerHostErrors.NotFound(app.DockerHostId);
         var mode = request.Mode.ToDomain();

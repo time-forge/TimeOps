@@ -122,6 +122,11 @@ How it works (diagrams): `docs/proxy.md`. Spec: `docs/superpowers/specs/2026-12-
 - Renewal stays the proxy's job (no "renew now"): each probe stores `cert_renew_by` (`CertificateRenewal`, the one formula);
   past it with the same certificate the check only reads the proxy's ACME log line (`ProxyAcmeError`) into `cert_error`
   and the API reports `certRenewalOverdue`. Never force a renewal by editing `acme.json` or restarting the proxy for it.
+- TimeOps itself is the system Docker app `timeops` (`DockerAppRole.Instance`, `InstanceDomain` constants, spec
+  `2026-12-07-instance-domain-design.md`): created deployed by Settings → Instance domain on the host where install.sh's
+  compose project `timeops` runs, never planned, applied or uninstalled, hidden from the list; update / delete / runs
+  answer `DOCKER_APP_SYSTEM`, the name is reserved (`DOCKER_APP_NAME_RESERVED`). Its one domain goes through
+  `IDockerAppDomainService` like any other. Change the names only together with `deploy/docker/install.sh`.
 - Base domains (`base_domains`, spec `2026-12-07-base-domains-design.md`) are one table for every runtime (exactly one of
   `docker_host_id` / `cluster_id`, check constraint): never a column on `docker_hosts`. They only suggest names; a domain
   made from one is an ordinary `docker_application_domains` row with no reference back, and a base domain never

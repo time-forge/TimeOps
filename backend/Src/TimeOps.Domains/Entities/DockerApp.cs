@@ -69,7 +69,10 @@ public sealed partial class DockerApp : AggregateRoot
 
     public string Name { get; private set; } = null!;
 
-    /// <summary><see cref="DockerAppRole.Proxy"/>: the host's proxy (system app, at most one per host, no domains of its own).</summary>
+    /// <summary>
+    /// <see cref="DockerAppRole.Proxy"/>: the host's proxy (system app, at most one per host, no domains of its own);
+    /// <see cref="DockerAppRole.Instance"/>: TimeOps itself (system app, one domain, never run).
+    /// </summary>
     public DockerAppRole Role { get; private set; }
 
     /// <summary>The hostnames the host's proxy routes to this application (always loaded with it).</summary>
@@ -194,6 +197,16 @@ public sealed partial class DockerApp : AggregateRoot
 
     public void RecordUninstall() => Deployed = false;
 
+    /// <summary>
+    /// <see cref="DockerAppRole.Instance"/> only: the container runs, started by something else than TimeOps (install.sh), so
+    /// its domains are routed (pending) without any apply.
+    /// </summary>
+    public void RecordExternal()
+    {
+        if (Role != DockerAppRole.Instance) throw new InvalidOperationException("Only the instance application runs without an apply.");
+        Deployed = true;
+    }
+
     /// <summary>Adds a domain: <see cref="DomainRouteStatus.Pending"/> when deployed (the route sync routes it), else inactive.</summary>
     public DockerAppDomain AddDomain(Hostname hostname, string path, bool stripPath, string service, int port, bool https, Guid? redirectToId,
         bool generated, string actor, DateTime now, bool hsts = false)
@@ -265,6 +278,12 @@ public enum DockerAppRole
 
     /// <summary>The Docker host's proxy (Traefik), created from the <c>timeops-proxy</c> system template.</summary>
     Proxy,
+
+    /// <summary>
+    /// TimeOps itself (the compose project <c>timeops</c> started by install.sh), so the proxy can give it a domain (spec
+    /// 2026-12-07-instance-domain-design). Never applied, planned or uninstalled by TimeOps.
+    /// </summary>
+    Instance,
 }
 
 /// <summary>A secret group attached to a Docker application, at a position (resolution order).</summary>

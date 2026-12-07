@@ -5,14 +5,19 @@
 #   sudo sh install.sh --version v0.2.0     # a fixed release (pre-releases too)
 #   sudo sh install.sh --port 9000          # another host port (default 8080)
 # Installs Docker when missing, keeps the master key in /etc/timeops/master.env (created once, never replaced, never
-# printed), runs the container `timeops` on 0.0.0.0:<port> with the volume `timeops-data`. Run it again to upgrade:
-# the database is backed up into the volume (/data/backups) before the container is replaced.
+# printed), writes /opt/timeops/compose.yaml and runs it as the compose project `timeops` (container `timeops` on
+# 0.0.0.0:<port>, volume `timeops-data`). Run it again to upgrade: the database is backed up into the volume
+# (/data/backups) before the container is replaced. The project and service names are fixed: Settings → Instance
+# domain finds TimeOps by them (InstanceDomain in the backend).
 set -eu
 
 repo=https://github.com/time-forge/TimeOps
 image=${TIMEOPS_IMAGE:-ghcr.io/time-forge/timeops}
-name=${TIMEOPS_CONTAINER:-timeops}
+# Project, service and container share the name; change it only for tests (Instance domain looks for "timeops").
+name=${TIMEOPS_PROJECT:-${TIMEOPS_CONTAINER:-timeops}}  # TIMEOPS_CONTAINER: the name before the compose file
 volume=${TIMEOPS_VOLUME:-timeops-data}
+app_dir=${TIMEOPS_DIR:-/opt/timeops}
+compose_file=$app_dir/compose.yaml
 key_dir=${TIMEOPS_CONFIG_DIR:-/etc/timeops}
 key_file=$key_dir/master.env
 version=${TIMEOPS_VERSION:-}
@@ -24,7 +29,7 @@ while [ $# -gt 0 ]; do
     --version=*) version=${1#--version=}; shift ;;
     --port) port=${2:-}; shift 2 ;;
     --port=*) port=${1#--port=}; shift ;;
-    -h|--help) sed -n '2,9p' "$0" 2>/dev/null || true; exit 0 ;;
+    -h|--help) sed -n '2,11p' "$0" 2>/dev/null || true; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -61,6 +66,7 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 if command -v systemctl >/dev/null 2>&1; then systemctl enable --now docker >/dev/null 2>&1 || true; fi
 docker info >/dev/null 2>&1 || fail "Docker is installed but not running (systemctl status docker)"
+docker compose version >/dev/null 2>&1 || fail "the Docker Compose plugin is missing (apt install docker-compose-plugin)"
 
 # --- port: checked before anything changes, so a conflict never leaves TimeOps stopped -----------------------------
 if ! docker port "$name" 2>/dev/null | grep -q ":$port\$"; then
@@ -96,6 +102,41 @@ if ! docker pull "$image:$tag"; then
   echo "Using the copy of $image:$tag already on this server."
 fi
 
+# The compose file: every value is a checked number, a fixed name or a path of this script, never user text.
+write_compose() {
+  mkdir -p "$app_dir"
+  chmod 700 "$app_dir"
+  tmp=$(mktemp "$app_dir/.compose.XXXXXX")
+  cat > "$tmp" <<EOF
+# Written by install.sh; run it again instead of editing (changes here are replaced on the next upgrade).
+name: $name
+services:
+  $name:
+    image: $image:$tag
+    container_name: $name
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:$port:8080"
+    env_file:
+      - $key_file
+    environment:
+      # Behind the proxy (Settings → Instance domain) the sign-in cookie is marked Secure.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    volumes:
+      - $volume:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+volumes:
+  $volume:
+    external: true
+EOF
+  chmod 600 "$tmp"
+  mv "$tmp" "$compose_file"
+}
+
 if docker container inspect "$name" >/dev/null 2>&1; then
   if [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ] \
     && docker exec "$name" test -f /data/timeops.db; then
@@ -104,17 +145,17 @@ if docker container inspect "$name" >/dev/null 2>&1; then
     docker exec "$name" mkdir -p /data/backups
     docker exec "$name" sqlite3 /data/timeops.db "VACUUM INTO '$backup'"
   fi
-  step "Replacing the container $name"
-  docker rm -f "$name" >/dev/null
+  if [ "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$name")" != "$name" ]; then
+    # An install from before the compose file (plain docker run): compose would refuse the taken container name.
+    step "Replacing the container $name"
+    docker rm -f "$name" >/dev/null
+  fi
 fi
 
+docker volume create "$volume" >/dev/null
+write_compose
 step "Starting TimeOps $tag on port $port"
-docker run -d --name "$name" --restart unless-stopped \
-  -p "0.0.0.0:$port:8080" \
-  -v "$volume:/data" \
-  --env-file "$key_file" \
-  --log-opt max-size=10m --log-opt max-file=5 \
-  "$image:$tag" >/dev/null
+docker compose -p "$name" -f "$compose_file" up -d --remove-orphans
 
 printf 'Waiting for TimeOps to be ready'
 ready=false
@@ -139,6 +180,7 @@ TimeOps $tag is running.
   Open:        http://${ip:-<server-ip>}:$port   (or the server's public IP; open port $port in the cloud firewall)
   Master key:  $key_file
   Data:        Docker volume $volume
+  Compose:     $compose_file (project $name)
   Upgrade:     sudo sh $0 --version vX.Y.Z
 EOF
 if [ "$new_key" = true ]; then

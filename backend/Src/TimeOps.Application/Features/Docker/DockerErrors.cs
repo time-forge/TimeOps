@@ -51,6 +51,8 @@ public static class DockerAppErrors
         public const string TemplateMismatch = "DOCKER_APP_TEMPLATE_MISMATCH";
         public const string TemplateValueNotFound = "DOCKER_APP_TEMPLATE_VALUE_NOT_FOUND";
         public const string TemplateValuesUnreadable = "DOCKER_APP_TEMPLATE_VALUES_UNREADABLE";
+        public const string System = "DOCKER_APP_SYSTEM";
+        public const string NameReserved = "DOCKER_APP_NAME_RESERVED";
     }
 
     public static AppError NotFound(Guid appId) =>
@@ -119,6 +121,14 @@ public static class DockerAppErrors
 
     public static AppError NothingToUninstall(string name) =>
         AppError.BadRequest(Codes.NothingToUninstall, $"Docker application '{name}' has nothing deployed to uninstall.");
+
+    /// <summary>The instance application (TimeOps itself) is managed from Settings → Instance domain only.</summary>
+    public static AppError System(string name) =>
+        AppError.Conflict(Codes.System,
+            $"Docker application '{name}' is TimeOps itself: it is not edited, run or deleted here, and its one domain changes only in Settings → Instance domain.");
+
+    public static AppError NameReserved(string name) =>
+        AppError.BadRequest(Codes.NameReserved, $"The name '{name}' is reserved for TimeOps itself. Choose another name.");
 
 }
 

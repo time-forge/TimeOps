@@ -24,6 +24,9 @@ public sealed partial class FakeDockerDaemon
     /// <summary>The public IPv4 every host reports (TEST-NET-3).</summary>
     public const string PublicIpv4 = "203.0.113.10";
     public const string ProxyProject = "timeops-proxy";
+    /// <summary>The compose project install.sh starts (TimeOps itself, service <c>timeops</c>).</summary>
+    public const string InstanceProject = "timeops";
+    private const string InstanceMarker = "# started by install.sh";
 
     private const int DockerMissingExit = 91;
     private const int ContainerMissingExit = 93;
@@ -77,6 +80,13 @@ public sealed partial class FakeDockerDaemon
     /// <summary>The host's projects written by TimeOps and whether each runs (for <see cref="FakeDockerApi"/>).</summary>
     public IEnumerable<(string Project, bool Running)> Projects(string host) =>
         Files.GetValueOrDefault(host)?.Keys.Select(p => (p, Running.GetValueOrDefault(host)?.ContainsKey(p) == true)) ?? [];
+
+    /// <summary>Runs TimeOps itself on the host, as install.sh would (compose project <c>timeops</c>, not written by TimeOps).</summary>
+    public void StartInstance(string host)
+    {
+        Files.GetOrAdd(host, _ => new ConcurrentDictionary<string, string>())[InstanceProject] = InstanceMarker;
+        Running.GetOrAdd(host, _ => new ConcurrentDictionary<string, bool>())[InstanceProject] = true;
+    }
 
     public static bool IsDockerScript(string script) => script.Contains("command -v docker", StringComparison.Ordinal);
 
@@ -162,6 +172,8 @@ public sealed partial class FakeDockerDaemon
     /// </summary>
     private static string Ps(string project, string compose)
     {
+        if (compose == InstanceMarker)
+            return $$"""{"Service":"timeops","Name":"{{project}}-timeops-1","Image":"ghcr.io/time-forge/timeops","State":"running","Health":"healthy","Status":"Up 1 second","Publishers":[]}""";
         if (compose.Contains("traefik:", StringComparison.Ordinal))
             return $$"""{"Service":"traefik","Name":"{{project}}-traefik-1","Image":"traefik:v3.6","State":"running","Health":"healthy","Status":"Up 1 second","Publishers":[]}""";
         if (!compose.Contains("postgres:", StringComparison.Ordinal))

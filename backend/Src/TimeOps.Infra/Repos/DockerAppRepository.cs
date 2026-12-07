@@ -18,7 +18,8 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
     public async Task<(IReadOnlyList<DockerApp> Items, int Total)> ListAsync(Guid workspaceId, DockerAppFilter filter, int skip, int take,
         CancellationToken ct)
     {
-        var query = Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId);
+        // TimeOps itself is shown in Settings → Instance domain, not among the applications.
+        var query = Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId && a.Role != DockerAppRole.Instance);
         if (filter.DockerHostId is { } hostId) query = query.Where(a => a.DockerHostId == hostId);
         // Names are lowercase DNS labels: Contains is exact on both providers.
         if (filter.Search is { } search) query = query.Where(a => a.Name.Contains(search));
@@ -137,6 +138,11 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
             .Select(a => new { a.Id, a.Name }).ToDictionaryAsync(a => a.Id, a => a.Name, ct);
         return (page.Select(d => new DockerDomainListItem(d, names.GetValueOrDefault(d.DockerAppId, string.Empty))).ToList(), total);
     }
+
+    public Task<DockerApp?> FindInstanceAsync(Guid workspaceId, CancellationToken ct) =>
+        // Newest first: during a move the new one exists for a moment next to the old one.
+        Set.Where(a => a.WorkspaceId == workspaceId && a.Role == DockerAppRole.Instance).OrderByDescending(a => a.CreatedAt)
+            .FirstOrDefaultAsync(ct);
 
     public Task<DockerApp?> FindProxyAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct) =>
         Set.AsNoTracking().FirstOrDefaultAsync(a => a.WorkspaceId == workspaceId && a.DockerHostId == dockerHostId && a.Role == DockerAppRole.Proxy, ct);

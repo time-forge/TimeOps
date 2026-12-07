@@ -53,3 +53,9 @@ export type InstallDockerProxyRequest = Schemas["InstallDockerProxyRequest"]
 export type DockerProxyCa = Schemas["DockerProxyCaResponse"]
 export type SetDockerProxyCaRequest = Schemas["SetDockerProxyCaRequest"]
 export type SetDockerHostAddressesRequest = Schemas["SetDockerHostAddressesRequest"]
+
+// Settings → Instance domain: a domain for TimeOps itself through a Docker host's proxy.
+export type InstanceDomain = Schemas["InstanceDomainResponse"]
+export type InstanceDomainTarget = Schemas["InstanceDomainTargetResponse"]
+export type InstanceDomainTargetKind = Schemas["InstanceDomainTargetKind"]
+export type SetInstanceDomainRequest = Schemas["SetInstanceDomainRequest"]

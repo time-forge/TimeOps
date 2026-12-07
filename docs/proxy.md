@@ -254,6 +254,17 @@ without one. Nothing changes on the proxy side: a name under a base domain is an
 and its own HTTP-01 certificate (wildcard certificates are D4). The wildcard check resolves a random name
 (`timeops-check-xxxxxxxx.apps.example.com`) that only a wildcard record answers.
 
+### TimeOps' own domain (instance domain)
+
+When TimeOps runs on a Docker host it manages (installed with `deploy/docker/install.sh`), the host's proxy can give
+TimeOps itself a domain: **Settings → Instance domain** (spec `2026-12-07-instance-domain-design.md`). install.sh runs
+TimeOps as the compose project `timeops` (service and container `timeops`, network `timeops_default`), so TimeOps is
+simply the hidden system application `timeops` (role `instance`) of that host: it is never planned or applied (the
+stored compose file is a stub naming the service), and its one domain is an ordinary row. The route sync finds the
+container with `compose -p timeops ps`, joins `timeops_default` and routes to `http://timeops:8080`, exactly as for an
+application; nothing in the sync knows about it. Saving checks over SSH that the container runs on the chosen host
+(`INSTANCE_DOMAIN_NOT_HERE` otherwise). TimeOps stays reachable on its port.
+
 ### Certificates
 
 - **HTTP-01** through Traefik: Let's Encrypt must reach `http://<domain>/.well-known/acme-challenge/` on port 80 of

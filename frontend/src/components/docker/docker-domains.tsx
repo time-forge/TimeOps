@@ -6,7 +6,16 @@ import { z } from "zod"
 
 import type { BaseDomain, DockerDomain, DockerProxyState } from "@/@types/models"
 import { CertificateStatus } from "@/components/domains/certificate-status"
-import { dnsLabel, dnsTone, routeLabel, routeTone } from "@/lib/domain"
+import { DomainHostnameField, DomainHttpsFields } from "@/components/domains/domain-name-fields"
+import {
+  dnsLabel,
+  dnsTone,
+  HOSTNAME_MAX,
+  joinHostname,
+  splitHostname,
+  routeLabel,
+  routeTone,
+} from "@/lib/domain"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { ErrorBanner } from "@/components/shared/error-banner"
 import { Icon } from "@/components/shared/icons"
@@ -22,14 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldSet,
-} from "@/components/ui/field"
+import { Field, FieldError, FieldGroup, FieldLabel, FieldSet } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -64,13 +66,10 @@ import { applyApiErrors } from "@/lib/form-errors"
 import { formatAgo } from "@/lib/format"
 
 const COLUMNS = 6
-/** Same limits as the Api (`Hostname.MaxLength`, `DockerAppDomain.PathMaxLength`). */
-const HOSTNAME_MAX = 253
+/** Same limit as the Api (`DockerAppDomain.PathMaxLength`). */
 const PATH_MAX = 200
 const PORT_MAX = 65535
 const NO_REDIRECT = "none"
-/** The hostname suffix choice meaning "type the whole hostname". */
-const CUSTOM_SUFFIX = "custom"
 
 const proxyText: Record<DockerProxyState["status"], string> = {
   not_installed:
@@ -437,11 +436,8 @@ function DomainDialog({
   const path = useWatch({ control: form.control, name: "path" })
   const redirecting = useWatch({ control: form.control, name: "redirectToId" }) !== NO_REDIRECT
   const https = useWatch({ control: form.control, name: "https" })
+  const hsts = useWatch({ control: form.control, name: "hsts" })
   const suffix = useWatch({ control: form.control, name: "suffix" })
-  const suffixItems = [
-    ...baseDomains.map((b) => ({ value: b.name, label: `.${b.name}` })),
-    { value: CUSTOM_SUFFIX, label: "Custom domain" },
-  ]
   // A redirect points to a domain that is not itself a redirect (no chains).
   const targets = domains.filter((d) => d.id !== domain?.id && !d.redirectToId)
   const redirectItems = [
@@ -459,10 +455,7 @@ function DomainDialog({
         appId,
         domainId: domain?.id,
         request: {
-          hostname:
-            values.suffix === CUSTOM_SUFFIX
-              ? values.hostname
-              : `${values.hostname}.${values.suffix}`,
+          hostname: joinHostname(values.hostname, values.suffix),
           path: values.path || null,
           stripPath: values.stripPath,
           service: values.service,
@@ -510,53 +503,15 @@ function DomainDialog({
         <form onSubmit={onSubmit} noValidate>
           <FieldSet disabled={save.isPending}>
             <FieldGroup className="gap-4">
-              <Field data-invalid={Boolean(errors.hostname)}>
-                <FieldLabel htmlFor="domain-hostname">Domain</FieldLabel>
-                <div className="flex gap-2">
-                  <Input
-                    id="domain-hostname"
-                    maxLength={HOSTNAME_MAX}
-                    placeholder={suffix === CUSTOM_SUFFIX ? "shop.example.com" : "shop"}
-                    className="min-w-0 flex-1 font-mono"
-                    aria-invalid={Boolean(errors.hostname)}
-                    {...form.register("hostname")}
-                  />
-                  {baseDomains.length > 0 && (
-                    <Controller
-                      control={form.control}
-                      name="suffix"
-                      render={({ field }) => (
-                        <Select
-                          items={suffixItems}
-                          value={field.value}
-                          onValueChange={(value) => field.onChange(value ?? CUSTOM_SUFFIX)}
-                        >
-                          <SelectTrigger className="w-52 font-mono" aria-label="Base domain">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {suffixItems.map((item) => (
-                              <SelectItem
-                                key={item.value}
-                                value={item.value}
-                                className={item.value === CUSTOM_SUFFIX ? undefined : "font-mono"}
-                              >
-                                {item.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                  )}
-                </div>
-                <FieldDescription>
-                  {suffix === CUSTOM_SUFFIX
-                    ? "A hostname only (no https://). Create its DNS record (A / AAAA) to this Docker host."
-                    : "A name under the base domain: its wildcard DNS record already points here."}
-                </FieldDescription>
-                <FieldError errors={[errors.hostname]} />
-              </Field>
+              <DomainHostnameField
+                id="domain-hostname"
+                example="shop"
+                baseDomains={baseDomains}
+                suffix={suffix}
+                onSuffixChange={(value) => form.setValue("suffix", value)}
+                input={form.register("hostname")}
+                error={errors.hostname}
+              />
               <Field data-invalid={Boolean(errors.redirectToId)}>
                 <FieldLabel>Action</FieldLabel>
                 <Controller
@@ -653,45 +608,12 @@ function DomainDialog({
                   </Field>
                 )}
               />
-              <Controller
-                control={form.control}
-                name="https"
-                render={({ field }) => (
-                  <Field orientation="horizontal">
-                    <Checkbox
-                      id="domain-https"
-                      checked={field.value}
-                      onCheckedChange={(checked) => field.onChange(checked === true)}
-                    />
-                    <FieldLabel htmlFor="domain-https" className="font-normal">
-                      HTTPS with a Let&apos;s Encrypt certificate (HTTP redirects to HTTPS)
-                    </FieldLabel>
-                  </Field>
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="hsts"
-                render={({ field }) => (
-                  <Field orientation="horizontal">
-                    <Checkbox
-                      id="domain-hsts"
-                      checked={https && field.value}
-                      disabled={!https}
-                      onCheckedChange={(checked) => field.onChange(checked === true)}
-                    />
-                    <div className="space-y-1">
-                      <FieldLabel htmlFor="domain-hsts" className="font-normal">
-                        Tell browsers to always use HTTPS (HSTS, one year)
-                      </FieldLabel>
-                      <FieldDescription>
-                        Turn on once the certificate is issued. Browsers that visited keep using
-                        HTTPS for a year, even if you turn HTTPS off, and refuse a broken
-                        certificate.
-                      </FieldDescription>
-                    </div>
-                  </Field>
-                )}
+              <DomainHttpsFields
+                idPrefix="domain"
+                https={https}
+                hsts={hsts}
+                onHttpsChange={(value) => form.setValue("https", value)}
+                onHstsChange={(value) => form.setValue("hsts", value)}
               />
             </FieldGroup>
           </FieldSet>
@@ -708,19 +630,6 @@ function DomainDialog({
       </DialogContent>
     </Dialog>
   )
-}
-
-/**
- * The form's hostname and suffix: a name directly under a base domain of the host is split into the label and that
- * base domain; anything else is a custom domain. A new domain starts on the default base domain (listed first).
- */
-function splitHostname(hostname: string | undefined, baseDomains: BaseDomain[]) {
-  if (hostname === undefined) return { hostname: "", suffix: baseDomains[0]?.name ?? CUSTOM_SUFFIX }
-  for (const b of baseDomains) {
-    const label = hostname.endsWith(`.${b.name}`) ? hostname.slice(0, -b.name.length - 1) : ""
-    if (label && !label.includes(".")) return { hostname: label, suffix: b.name }
-  }
-  return { hostname, suffix: CUSTOM_SUFFIX }
 }
 
 /** The records still missing at the DNS provider, as a table and as a BIND zone snippet to paste. */

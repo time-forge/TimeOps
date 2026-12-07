@@ -11,7 +11,6 @@ export type LoginRequest = components["schemas"]["LoginRequest"]
 /** Prefix of every auth endpoint; the global 401 handler ignores these (the pages handle their own errors). */
 export const AUTH_BASE_URL = "/v1/auth"
 
-// Always the real Api, even with VITE_USE_MOCKS: auth is never mocked (security behaviour cannot be faked).
 export const authService = {
   getSetupStatus: () =>
     api

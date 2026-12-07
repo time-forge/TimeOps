@@ -4,11 +4,9 @@ import { Search } from "lucide-react"
 import { ContextSwitcher } from "@/components/layout/context-switcher"
 import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { UserMenu } from "@/components/layout/user-menu"
-import { ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { MOCKED_RESOURCES, useMocks } from "@/lib/env"
 import { useUiStore } from "@/store/ui"
 
 export function AppHeader() {
@@ -41,23 +39,9 @@ export function AppHeader() {
       </Button>
 
       <div className="ml-auto flex items-center gap-2 md:ml-0">
-        <DataSourceBadge />
         <ThemeToggle />
         <UserMenu />
       </div>
     </header>
-  )
-}
-
-/** Tells the user whether they are looking at mock data or the Api. */
-function DataSourceBadge() {
-  return useMocks && MOCKED_RESOURCES.length > 0 ? (
-    <ToneBadge tone="warning">
-      <span className="size-1.5 rounded-full bg-warning" /> Mock: {MOCKED_RESOURCES.join(", ")}
-    </ToneBadge>
-  ) : (
-    <ToneBadge tone="success">
-      <span className="size-1.5 animate-pulse rounded-full bg-success" /> Live
-    </ToneBadge>
   )
 }

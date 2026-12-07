@@ -238,7 +238,8 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
     /// <summary>true = runs, false = exists (written, not running), null = no such container.</summary>
     private bool? ContainerRunning(string host, string container)
     {
-        foreach (var (project, running) in daemon.Projects(host))
+        // Longest project first: "timeops-proxy-traefik-1" belongs to timeops-proxy, not timeops.
+        foreach (var (project, running) in daemon.Projects(host).OrderByDescending(p => p.Project.Length))
             if (container.StartsWith(project + "-", StringComparison.Ordinal))
                 return running;
         return null;

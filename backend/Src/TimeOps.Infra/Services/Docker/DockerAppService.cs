@@ -73,6 +73,8 @@ public sealed class DockerAppService(
         if (!validation.IsValid) return AppError.Validation(validation);
         var host = await hosts.FindAsync(workspaceId, request.DockerHostId, ct);
         if (host is null) return DockerHostErrors.NotFound(request.DockerHostId);
+        // The compose project install.sh runs TimeOps in: a user application of that name would take it over.
+        if (request.Name == InstanceDomain.AppName) return DockerAppErrors.NameReserved(request.Name);
         if (await apps.NameExistsAsync(workspaceId, host.Id, request.Name, ct)) return DockerAppErrors.NameTaken(request.Name, host.Name);
 
         // No groups = the default group, whose id is the workspace id.
@@ -109,6 +111,7 @@ public sealed class DockerAppService(
         if (!validation.IsValid) return AppError.Validation(validation);
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return DockerAppErrors.NotFound(appId);
+        if (app.Role == DockerAppRole.Instance) return DockerAppErrors.System(app.Name);
         // Form and compose file never disagree: a template application changes its inputs, a compose one its file.
         if (app.Template is not null != (request.Inputs is not null) || app.Template is not null && request.Compose is not null)
             return DockerAppErrors.TemplateMismatch(app.Template is not null);
@@ -236,6 +239,7 @@ public sealed class DockerAppService(
     {
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return DockerAppErrors.NotFound(appId);
+        if (app.Role == DockerAppRole.Instance) return DockerAppErrors.System(app.Name);
         // A run in progress would finish against a deleted application and leave its containers unmanaged.
         if (await apps.HasActiveRunAsync(workspaceId, appId, ct)) return DockerAppErrors.RunActive(app.Name);
         if (app.Deployed && !forget) return DockerAppErrors.Deployed(app.Name);

@@ -316,7 +316,7 @@ erDiagram
         string inputs_json "template inputs (non-secret)"
         string template_secrets_json "secret input -> referenced secret name"
         string template_values_ciphertext "nullable: stored secret inputs"
-        string role "app | proxy (one proxy per host)"
+        string role "app | proxy (one proxy per host) | instance (TimeOps itself)"
     }
 
     docker_application_domains {
@@ -823,7 +823,7 @@ A Docker Compose project on a Docker host (C# `DockerApp`).
 | `inputs_json` | string(8000) | no | JSON object input name → value of the non-secret inputs (defaults applied, empty optional inputs left out); default `{}` |
 | `template_secrets_json` | string(4000) | no | JSON object secret input name → workspace secret name, for the secret inputs given as `${{ secrets.NAME }}` (names, never values); default `{}` |
 | `template_values_ciphertext` | string(40000) | yes | The other secret inputs (typed or generated): JSON object input name → value through `ISecretProtector` (purpose `docker-template-values`); revealed only by the audited reveal endpoint and decrypted by runs for the env file. Null = none |
-| `role` | string(20) | no | `app` (default) or `proxy`: the host's Traefik system app (template `timeops-proxy`), at most one per host (filtered unique index). A proxy app has no domains and cannot be deleted while the host has domains (409 `DOCKER_PROXY_IN_USE`) |
+| `role` | string(20) | no | `app` (default), `proxy`: the host's Traefik system app (template `timeops-proxy`), at most one per host (filtered unique index). A proxy app has no domains and cannot be deleted while the host has domains (409 `DOCKER_PROXY_IN_USE`); or `instance`: TimeOps itself (name `timeops`, the compose project install.sh starts), created deployed by Settings → Instance domain, never run, hidden from the list (spec `2026-12-07-instance-domain-design.md`) |
 | audit columns | | | |
 
 ### `docker_application_domains`
