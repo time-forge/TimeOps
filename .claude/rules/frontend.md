@@ -85,7 +85,7 @@ src/
   `destructive` with `confirmText` = the resource's name (type-to-confirm, GitHub-style); low-risk confirmations
   leave `confirmText` unset. The text to type is selectable and has a copy button (copy only, never auto-filled).
 - Copy to clipboard through `useCopy()` (`hooks/use-copy.ts`: `copied` state for the icon, a toast when the browser
-  blocks the clipboard on plain HTTP).
+  blocks the clipboard; on plain HTTP, where the Clipboard API does not exist, it copies through a hidden textarea).
 - **List pages** use `ListPage` / `DataListCard` / `TablePagination` (`components/shared/data-list.tsx`): full
   height, full-width borderless table (`DataListCard` bleeds to the page edges; no card border), sticky header
   (`STICKY_HEADER`, `Table containerClassName`), pagination footer flush at the bottom; search, filters and page in
