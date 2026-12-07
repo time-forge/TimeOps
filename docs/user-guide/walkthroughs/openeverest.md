@@ -96,7 +96,7 @@ operator:
       tls.key: ${{ secrets.OPENEVEREST_WEBHOOK_TLS_KEY }}
 ```
 
-Choose the engines before **Create application**: an operator's subscription, once created, is kept
+Choose the engines before **Create & plan**: an operator's subscription, once created, is kept
 (`helm.sh/resource-policy: keep`) even when you turn the engine off later (see "Good to know").
 
 **Health timeout `1800`**: the apply waits for the chart's job `everest-operators-installer`, which waits up to 600
@@ -110,7 +110,7 @@ upgrade for TimeOps) and looks for an earlier OpenEverest under a name this vers
 before the install / upgrade distinction ran it on the first apply too, where it failed with
 `deployments.apps "percona-everest" not found`. Read the release notes before changing the chart version instead.
 
-**Create application** → **Plan** → **Apply**. The plan creates about 120 objects in the namespaces above plus the
+**Create & plan** → **Apply**. The plan creates about 120 objects in the namespaces above plus the
 CRDs, then runs the chart's post-install jobs: one of them approves the operator installs that OLM prepares. Allow
 several minutes: OLM downloads its catalog, then installs the operators in `everest` (one install plan for all of
 them).

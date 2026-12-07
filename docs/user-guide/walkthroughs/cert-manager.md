@@ -39,7 +39,7 @@ crds:
   enabled: true   # install cert-manager's CRDs (Certificate, Issuer, …) with the chart
 ```
 
-**Create application** → **Plan** → **Apply**. It installs 6 CRDs, three Deployments (`cert-manager`,
+**Create & plan** → **Apply**. It installs 6 CRDs, three Deployments (`cert-manager`,
 `cert-manager-cainjector`, `cert-manager-webhook`) and their RBAC and webhooks. A post-install job,
 `cert-manager-startupapicheck`, waits until cert-manager answers. When the application is healthy, cert-manager is
 ready.

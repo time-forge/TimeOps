@@ -118,8 +118,9 @@ it does not make anything faster; it only fails sooner.
 
 ### 4. Save
 
-**Create application** only saves it. Nothing is deployed yet. **Create & plan** saves it and starts a Plan right
-away. That still deploys nothing: Plan only shows what Apply would change.
+**Create & plan** (the main button) saves it and starts a Plan right away. That still deploys nothing: Plan only shows
+what Apply would change, and the run page offers **Apply** next. **Create** only saves it, for example to add the
+secrets it references first.
 
 ## Plan, then apply
 

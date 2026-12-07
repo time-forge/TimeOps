@@ -130,7 +130,7 @@ stringData:
   AWS_SECRET_ACCESS_KEY: ${{ secrets.MONGO_BACKUP_S3_SECRET }}
 ```
 
-**Create application** → **Plan** (one `create`) → **Apply**.
+**Create & plan** (one `create`) → **Apply**.
 
 ## 3. Turn backups on
 

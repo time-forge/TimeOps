@@ -41,7 +41,7 @@ application to check that a cluster deploys.
      message: "Hello from TimeOps"
    ```
 
-3. **Create application**, then **Plan**. The run lists a Deployment and a Service as `create`.
+3. **Create & plan**. The run lists a Deployment and a Service as `create`.
 4. **Apply**. The run ends successfully once both pods are ready.
 5. Check it: in the cluster, open **Pods** with namespace `podinfo-test`. Two pods run, with an `app` badge. Open
    **Shell** on one and run `wget -qO- localhost:9898`: the answer contains `"message": "Hello from TimeOps"`.

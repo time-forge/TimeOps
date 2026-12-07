@@ -49,7 +49,7 @@ The same podinfo chart is published as an OCI artifact on GitHub Container Regis
      message: "Hello from OCI"
    ```
 
-3. **Create application**, then **Plan**. The run lists a Deployment and a Service as `create`.
+3. **Create & plan**. The run lists a Deployment and a Service as `create`.
 4. **Apply**. The run ends successfully once both pods are ready.
 5. Check it: in the cluster, open **Pods** with namespace `podinfo-oci`. Open **Shell** on a pod and run
    `wget -qO- localhost:9898`: the answer contains `"message": "Hello from OCI"`.

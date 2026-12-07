@@ -125,7 +125,7 @@ export function DockerAppForm({
     })
 
   return (
-    <form onSubmit={submit(false)} noValidate className="space-y-4">
+    <form onSubmit={submit(true)} noValidate className="space-y-4">
       {apiError && (
         <div
           role="alert"
@@ -243,13 +243,13 @@ export function DockerAppForm({
           type="button"
           variant="outline"
           disabled={isPending}
-          onClick={() => void submit(true)()}
+          onClick={() => void submit(false)()}
         >
-          Create & plan
+          Create
         </Button>
         <Button type="submit" disabled={isPending}>
           {isPending && <Spinner data-icon="inline-start" />}
-          Create Docker app
+          Create & plan
         </Button>
       </div>
     </form>

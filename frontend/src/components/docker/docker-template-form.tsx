@@ -222,13 +222,13 @@ export function DockerTemplateForm({
           type="button"
           variant="outline"
           disabled={isPending || !template}
-          onClick={() => void submit(true)}
+          onClick={() => void submit(false)}
         >
-          Create & plan
+          Create
         </Button>
-        <Button type="button" disabled={isPending || !template} onClick={() => void submit(false)}>
+        <Button type="button" disabled={isPending || !template} onClick={() => void submit(true)}>
           {isPending && <Spinner data-icon="inline-start" />}
-          Create Docker app
+          Create & plan
         </Button>
       </div>
     </div>

@@ -65,9 +65,11 @@ function NewApplicationPage() {
           clusters={clusters}
           editing={false}
           isPending={create.isPending || start.isPending}
-          submitLabel="Create application"
-          secondaryLabel="Create & plan"
-          onSave={async (values, plan) => {
+          submitLabel="Create & plan"
+          secondaryLabel="Create"
+          onSave={async (values, saveOnly) => {
+            // The primary action plans right away (the run page offers Apply); "Create" only saves.
+            const plan = !saveOnly
             const app = await create.mutateAsync({
               clusterId: values.clusterId,
               name: values.name,
