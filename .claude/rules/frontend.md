@@ -88,6 +88,8 @@ src/
 - **Page tabs are `PageTabs`** (`components/shared/page-tabs.tsx`: `value`, `onValueChange`, `tabs`), never a
   hand-assembled `Tabs` + `TabsList variant="line"`; the tab is in the URL (`?tab=`, zod `validateSearch`). The
   underline colour (primary) is set once in `components/ui/tabs.tsx`.
+- **A card header's link or button goes in `CardAction`** (title left, action right). `CardHeader` is a grid, so
+  `flex-row justify-between` on it does nothing and the action wraps under the title.
 - **List pages** use `ListPage` / `DataListCard` / `TablePagination` (`components/shared/data-list.tsx`): full
   height, full-width borderless table (`DataListCard` bleeds to the page edges; no card border), sticky header
   (`STICKY_HEADER`, `Table containerClassName`), pagination footer flush at the bottom; search, filters and page in
