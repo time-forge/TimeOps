@@ -94,7 +94,8 @@ Rules:
   each repository's own workspace id scopes the credential it gets). The health worker's
   `IAppRepository.ListHealthTargetsAsync` / `IDockerAppRepository.ListHealthTargetsAsync` (workspace id, app id, deployed;
   each check then uses its workspace id) and
-  `IAppHealthRepository.ListKeysAsync` / `DeleteByIdsAsync` (the prune). The Docker route sync worker's
+  `IAppHealthRepository.ListKeysAsync` / `DeleteByIdsAsync` (the prune). `ISettingRepository.FindAsync(null, key)`
+  (installation-wide settings sections belong to no workspace). The Docker route sync worker's
   `IDockerAppRepository.ListHostsWithPendingRoutesAsync` (all workspaces, ids only; the sweep enqueues one outbox message
   per host with its workspace id) and `IDockerHostRepository.TryClaimRouteSyncAsync` / `ReleaseRouteSyncAsync` (the per-host lease, by
   host id after the listing). The certificate worker's `IDockerAppRepository.ListHostsWithDueCertificatesAsync` (all
@@ -296,9 +297,19 @@ public readonly record struct SecretScope(Guid WorkspaceId, string Purpose); // 
   method per area returning a record with the values (`GetUiSettings()`, `GetHealthCheck()`, …). Services, workers and
   endpoints read settings **only** through it: no `IOptions<T>` of a runtime setting and no tuning constant in a service.
 - Today it reads an appsettings section (bound and validated with `AddOptions<T>().Validate(...).ValidateOnStart()`),
-  else the defaults declared next to the record. Later it reads the database first (admin-editable, validated with the
-  same rules, audited `settings.update`); callers do not change. So read it when needed (per call, per worker round),
-  never copy a value into a constructor field.
+  else the defaults declared next to the record. Read it when needed (per call, per worker round), never copy a value
+  into a constructor field.
+- **Settings stored in the database live in the one `settings` table** (spec `2026-12-08-settings-table-design.md`),
+  never in a table or entity per feature: one row per section and scope (`workspace_id` null = installation-wide),
+  `value` = the JSON of the section's record. A section is declared once in `SettingSections`
+  (`SettingSection<T>(Key, Scope, Defaults, IsValid)`; keys are stored, never renamed) and read / saved only through
+  `ISettingValueService` (merge over the defaults field by field, invalid value → defaults, `change_token` check →
+  409 `CONCURRENCY_CONFLICT`, audit `settings.update` with the changed field names). A new field is a record property,
+  not a migration. Secrets never go in `value`: store a `credential_id`.
+- Typed per-section methods for the UI sit in an area service (`IWorkspaceSettingsService.GetNavigationAsync` /
+  `UpdateNavigationAsync`, validator first); endpoints are typed per section (`/workspaces/{id}/settings/navigation`).
+  Moving an appsettings area onto the table makes its `ISettingsService` method async (database → appsettings →
+  defaults); callers change once, per area.
 - Not settings: host config (`Database:*`, `Encryption:*`, URLs / `AllowedHosts`, auth cookie) stays in config /
   environment, read at startup, never stored in the database nor editable in the UI.
 - Engines (`TimeOps.Provisioning`, `Kubernetes`, `Sources`, `Docker`) cannot reference Application: Infra reads the

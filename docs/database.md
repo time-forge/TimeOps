@@ -52,6 +52,7 @@ erDiagram
     applications |o--o{ application_runs : "run history (no FK)"
     application_runs ||--o{ application_run_logs : "log chunks"
     workspaces ||--o{ docker_hosts : owns
+    workspaces ||--o{ settings : "workspace sections (cascade); installation rows have none"
     servers ||--o| docker_hosts : "runs Docker for (delete refused by the service)"
     docker_hosts ||--o{ docker_applications : "runs (delete refused by the service)"
     docker_hosts ||--o{ base_domains : "wildcard points at (cascade)"
@@ -281,6 +282,14 @@ erDiagram
         string public_ipv6 "nullable"
         string route_sync_owner "nullable; route sync lease"
         datetime route_sync_lease_expires_at "nullable"
+    }
+
+    settings {
+        uuid id PK
+        uuid workspace_id FK "nullable; null = installation-wide"
+        string key "<= 100; UK per scope"
+        string value "<= 16000; JSON of the section"
+        uuid change_token "concurrency token"
     }
 
     base_domains {
@@ -862,6 +871,23 @@ sync worker writes the proxy's files. Clusters will get their own table (`applic
 | `change_token` | uuid | no | Concurrency token, new on every user change: a sync never overwrites a newer pending state |
 | audit columns | | | |
 
+### `settings`
+
+Settings sections saved in the database (C# `Setting`; spec `docs/superpowers/specs/2026-12-08-settings-table-design.md`).
+One row per section and scope: `workspace_id` null = installation-wide (health checks, monitoring… later), set = a
+workspace's (`navigation`). `value` is the JSON of the section's record; fields it lacks take the section's defaults, so
+a new field needs no migration. A section without a row uses appsettings, else its defaults. Never holds a secret (a
+section stores a `credential_id`).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `workspace_id` | uuid | yes | FK → `workspaces`, cascade; null = installation-wide |
+| `key` | string(100) | no | The section (`SettingSections` catalog: `navigation`); stored, never renamed |
+| `value` | string(16000) | no | JSON (camelCase fields, enums as snake-case strings) |
+| `change_token` | uuid | no | Concurrency token, new on every save; a save sending an older token gets 409 `CONCURRENCY_CONFLICT` |
+| audit columns | | | |
+
 ### `base_domains`
 
 A domain whose wildcard DNS record (`*.apps.example.com`) the user created once, pointing at a proxy, so applications
@@ -1347,6 +1373,8 @@ needed; global roles stay as they are.
 | `docker_application_runs` | `(workspace_id, queued_at)` (now) | Docker runs list, newest first |
 | `base_domains` | unique `(workspace_id, docker_host_id, name)` (now) | A name once per Docker host (`NameExistsAsync`, the create race); the list by host; the default of a host; FK index |
 | `base_domains` | unique `(workspace_id, cluster_id, name)` (now) | The same per cluster (later); FK index |
+| `settings` | unique `(key)` where `workspace_id IS NULL` (`ux_settings_installation_key`, now) | One installation row per section (NULLs never collide in a plain unique index); `FindAsync(null, key)` |
+| `settings` | unique `(workspace_id, key)` where `workspace_id IS NOT NULL` (`ux_settings_workspace_key`, now) | One row per workspace and section (the first-save race); `FindAsync(workspaceId, key)`; FK index |
 | `outbox_messages` | `(status, next_attempt_at)` (now) | Outbox worker: due pending groups, expired leases, processed cleanup (all workspaces) |
 | `outbox_messages` | `(type, aggregate_id, status)` (now) | Claim of one group, its live-claim check, "already open" check of the route sync sweep |
 | `outbox_messages` | `(locked_by)` (now) | Renew, complete, release by claim token |

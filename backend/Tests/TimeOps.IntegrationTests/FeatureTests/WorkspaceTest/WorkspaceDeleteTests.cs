@@ -96,6 +96,9 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
             var outbox = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IOutboxMessageRepository>();
             await outbox.AddAsync(new OutboxMessage(ws.Id, "test.workspace_delete", dockerHost.Id, now), Ct);
             await outbox.SaveChangesAsync(Ct);
+            var settings = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.ISettingRepository>();
+            await settings.AddAsync(new Setting(ws.Id, "navigation", "{}", "tester", now), Ct);
+            await settings.SaveChangesAsync(Ct);
         }
 
         Assert.Equal(HttpStatusCode.NoContent, (await keep.Client.DeleteAsync($"/api/v1/workspaces/{ws.Id}", Ct)).StatusCode);
@@ -119,6 +122,7 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         Assert.False(await db.Set<AppHealthRecord>().AnyAsync(h => h.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<BaseDomain>().AnyAsync(b => b.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<OutboxMessage>().AnyAsync(m => m.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<Setting>().AnyAsync(f => f.WorkspaceId == ws.Id, Ct));
         Assert.Equal([keep.Id], (await db.Set<ApiToken>().SingleAsync(t => t.Id == token.Id, Ct)).Workspaces.Select(w => w.WorkspaceId));
     }
 }

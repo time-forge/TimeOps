@@ -1,0 +1,21 @@
+# Choose the menus your team sees
+
+TimeOps manages two runtimes: **Docker** (Docker hosts and Docker apps) and **Kubernetes** (clusters, applications,
+environments, charts). A new workspace shows the Docker menus only; an admin turns on Kubernetes (or both) when the team needs it.
+
+## Change it
+
+1. Open **Settings**.
+2. In **Navigation**, pick one:
+   - **Docker** (the default): the Kubernetes section is hidden.
+   - **Kubernetes**: the Docker section is hidden.
+   - **All**: Docker and Kubernetes menus.
+
+The choice is saved for the whole workspace: everyone in it sees the same menu. Only admins can change it; other users
+see the card read-only.
+
+## What it does not do
+
+- Nothing is deleted or stopped. Hosts, clusters and applications keep running and keep their data.
+- A link to a hidden page (from Runs, Domains or a bookmark) still opens it.
+- Shared menus (Servers, Repositories, Domains, Runs, Monitoring, Secrets, Credentials) are always shown.

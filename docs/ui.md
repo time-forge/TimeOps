@@ -96,24 +96,32 @@ Global (workspace)                         Cluster
 ──────────────────                         ───────
 Overview                                   ← All clusters
 INFRASTRUCTURE                             CLUSTER
-  Servers · Clusters · Docker hosts          Overview · Nodes · Namespaces · Events
-APPLICATIONS                               WORKLOADS
-  Applications · Docker apps                 Deployments · Pods · StatefulSets · DaemonSets · Jobs
-  Environments · Charts · Catalog (soon)   NETWORK
-SOURCE & BUILD                               Services · Ingresses
-  Repositories                             CONFIG & STORAGE
-  Builds (soon) · Registries (soon)          ConfigMaps · Secrets · PVCs
-NETWORKING                                 TOOLS & DIAGNOSTICS
-  Domains · Certificates (soon)              Port forwards
-OBSERVE                                    PROVISIONING      (clusters TimeOps created)
-  Runs                                       Nodes & versions · Apply
-  Audit log · Monitoring · Alerts (soon)
+  Servers                                    Overview · Nodes · Namespaces · Events
+DOCKER                 (runtime: docker)   WORKLOADS
+  Hosts · Apps                               Deployments · Pods · StatefulSets · DaemonSets · Jobs
+KUBERNETES         (runtime: kubernetes)   NETWORK
+  Clusters · Apps · Environments             Services · Ingresses
+  Charts · Catalog (soon)                  CONFIG & STORAGE
+SOURCE & BUILD                               ConfigMaps · Secrets · PVCs
+  Repositories                             TOOLS & DIAGNOSTICS
+  Builds (soon) · Registries (soon)          Port forwards
+NETWORKING                                 PROVISIONING      (clusters TimeOps created)
+  Domains · Certificates (soon)              Nodes & versions · Apply
+OBSERVE
+  Runs · Monitoring
+  Audit log · Alerts (soon)
 SECURITY
   Secrets · Credentials
 ───────
-Users & roles (soon) · Integrations (soon) · Settings
+Settings          (Users & roles, Integrations: hidden until built)
 ```
 
+- **Sections by runtime** (spec `2026-12-08-settings-table-design.md`): the Docker and Kubernetes sections carry a
+  `runtime`; the workspace's **runtime mode** (Settings → Navigation: Docker (default) · Kubernetes · All, stored per workspace,
+  admins change it) hides the other runtime's section in the sidebar and the ⌘K menu (the ⌘K cluster list too).
+  Shared sections are always shown. It never hides data: routes and links keep working. Until the mode is loaded the
+  menus show the default (`docker`). Inside a section an item is just "Apps"; ⌘K names it "Docker apps" / "Kubernetes apps"
+  (`commandTitle`).
 - **Planned modules are shown, marked "Soon"** (`soon: "<one line>"` in `config/navigation.ts`): dimmed, a "Soon"
   badge, the line as tooltip, no link, left out of the ⌘K menu. They show where TimeOps is going; when a page ships,
   its entry gets a route instead. Roadmap: `docs/roadmap.md`.
@@ -153,7 +161,7 @@ Users & roles (soon) · Integrations (soon) · Settings
 | `/audit`                                                                       | Audit log: time range (24 h / 7 / 30 / 90 days), category, cluster and search filters in the URL; When, Actor, Action (+ "secret" badge for reveals and credential uses), Object, Details summary; row → sheet with outcome, object key, details JSON, trace id. Cursor paging with **Load more** instead of the page footer (the trail has no total)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `/secrets`                                                                     | Workspace secrets: list (name, **group**, description, version, updated, used by, "N need apply"), a group filter ("All groups" + each), **Groups** (Sheet: each group with default badge, secret count, "Usable in" scopes, attached applications; New group / Edit = name (fixed after creation), description, scopes as cluster ("Any cluster" or one) + namespace pattern rows; delete disabled with the reason while default, non-empty or attached), New secret (group select preset to the filter, else `default`; name preview "will be saved as `DB_PASSWORD`", masked value), Edit (new value + description; the applications using it with checkboxes, default **Save and apply**, "Only save", then each application's run or skip reason; database-password note), delete with type-to-confirm (disabled while in use). Not paged: the whole list                |
 | `/runs`                                                                        | All runs (provision, build, deploy)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `/settings`                                                                    | Settings: **Access tokens** card (list, create with workspaces / scopes / expiry, value shown once with Claude Code and connector snippets, revoke; system admins: *All users* tab); system admins: **Instance domain** card (proxy select, domain fields shared with Add domain, HTTPS / HSTS, status, Remove) |
+| `/settings`                                                                    | Settings: **Navigation** card (runtime mode Docker (default) · Kubernetes · All; admins change it, others read-only); **Access tokens** card (list, create with workspaces / scopes / expiry, value shown once with Claude Code and connector snippets, revoke; system admins: *All users* tab); system admins: **Instance domain** card (proxy select, domain fields shared with Add domain, HTTPS / HSTS, status, Remove) |
 
 ## Data
 

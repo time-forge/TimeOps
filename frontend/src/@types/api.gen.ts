@@ -1828,6 +1828,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/settings/navigation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetNavigationSettings"];
+        put: operations["UpdateNavigationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2073,6 +2089,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["MonitoringOverviewResponse"];
+        };
+        ApiResponseOfNavigationSettingsResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["NavigationSettingsResponse"];
         };
         ApiResponseOfPagedResponseOfAppRunResponse: {
             success: boolean;
@@ -3473,6 +3494,11 @@ export interface components {
             meta: components["schemas"]["ResourceMeta"];
             phase: null | string;
         };
+        NavigationSettingsResponse: {
+            runtimeMode: components["schemas"]["RuntimeMode"];
+            /** Format: uuid */
+            changeToken: null | string;
+        };
         NodeSummary: {
             meta: components["schemas"]["ResourceMeta"];
             ready: boolean;
@@ -3815,6 +3841,8 @@ export interface components {
             /** Format: int32 */
             durationMs: null | number;
         };
+        /** @enum {unknown} */
+        RuntimeMode: "all" | "docker" | "kubernetes";
         SaveDockerDomainRequest: {
             hostname: string;
             path: null | string;
@@ -4224,6 +4252,11 @@ export interface components {
             color: null | string;
             protected: boolean;
             rules: null | components["schemas"]["EnvironmentRuleRequest"][];
+        };
+        UpdateNavigationSettingsRequest: {
+            runtimeMode: components["schemas"]["RuntimeMode"];
+            /** Format: uuid */
+            changeToken?: null | string;
         };
         UpdateProfileRequest: {
             yaml: string;
@@ -10944,6 +10977,99 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetNavigationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfNavigationSettingsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateNavigationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNavigationSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfNavigationSettingsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
             };
             /** @description Not Found */
             404: {

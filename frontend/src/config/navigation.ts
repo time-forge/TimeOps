@@ -19,7 +19,6 @@ import {
   ListChecks,
   LockKeyhole,
   Network,
-  Plug,
   Repeat,
   ScrollText,
   Server,
@@ -30,10 +29,12 @@ import {
   Package,
   Store,
   TriangleAlert,
-  Users,
   Wrench,
   type LucideIcon,
 } from "lucide-react"
+
+import type { RuntimeMode } from "@/@types/models"
+import { showsRuntime, type Runtime } from "@/lib/runtime-mode"
 
 // Global level (docs/ui.md "Navigation"). Planned modules are listed with `soon` (one line on what they will do):
 // the sidebar shows them dimmed with a "Soon" badge and no link, and the ⌘K menu leaves them out. When a page ships,
@@ -56,7 +57,8 @@ export type GlobalRoute =
   | "/runs"
   | "/settings"
 
-export type GlobalNavItem = { title: string; icon: LucideIcon } & (
+/** `commandTitle`: the ⌘K name when the sidebar's short one needs its section ("Apps" → "Docker apps"). */
+export type GlobalNavItem = { title: string; icon: LucideIcon; commandTitle?: string } & (
   { to: GlobalRoute; soon?: never } | { to?: never; soon: string }
 )
 
@@ -65,21 +67,32 @@ export type GlobalNavLink = Extract<GlobalNavItem, { to: GlobalRoute }>
 
 export const isNavLink = (item: GlobalNavItem): item is GlobalNavLink => item.to !== undefined
 
-export const globalNav: { label?: string; items: GlobalNavItem[] }[] = [
+/**
+ * `runtime`: the section belongs to one runtime and is hidden when the workspace's runtime mode is the other one
+ * (Settings → Navigation, `lib/runtime-mode.ts`); sections without it are shared and always shown.
+ */
+export type GlobalNavSection = { label?: string; runtime?: Runtime; items: GlobalNavItem[] }
+
+export const globalNav: GlobalNavSection[] = [
   { items: [{ title: "Overview", to: "/", icon: LayoutDashboard }] },
   {
     label: "Infrastructure",
+    items: [{ title: "Servers", to: "/servers", icon: Server }],
+  },
+  {
+    label: "Docker",
+    runtime: "docker",
     items: [
-      { title: "Servers", to: "/servers", icon: Server },
-      { title: "Clusters", to: "/clusters", icon: Boxes },
-      { title: "Docker hosts", to: "/docker-hosts", icon: Container },
+      { title: "Hosts", commandTitle: "Docker hosts", to: "/docker-hosts", icon: Container },
+      { title: "Apps", commandTitle: "Docker apps", to: "/docker-apps", icon: LayoutGrid },
     ],
   },
   {
-    label: "Applications",
+    label: "Kubernetes",
+    runtime: "kubernetes",
     items: [
-      { title: "Applications", to: "/applications", icon: LayoutGrid },
-      { title: "Docker apps", to: "/docker-apps", icon: Container },
+      { title: "Clusters", to: "/clusters", icon: Boxes },
+      { title: "Apps", commandTitle: "Kubernetes apps", to: "/applications", icon: LayoutGrid },
       { title: "Environments", to: "/environments", icon: SquareStack },
       { title: "Charts", to: "/charts", icon: Package },
       { title: "Catalog", icon: Store, soon: "Ready-made applications installed in one click" },
@@ -104,12 +117,8 @@ export const globalNav: { label?: string; items: GlobalNavItem[] }[] = [
     label: "Observe",
     items: [
       { title: "Runs", to: "/runs", icon: ListChecks },
+      { title: "Monitoring", to: "/monitoring", icon: Activity },
       { title: "Audit log", to: "/audit", icon: ScrollText },
-      {
-        title: "Monitoring",
-        to: "/monitoring",
-        icon: Activity,
-      },
       {
         title: "Alerts",
         icon: BellRing,
@@ -126,13 +135,14 @@ export const globalNav: { label?: string; items: GlobalNavItem[] }[] = [
   },
 ]
 
+/** The global sections the runtime mode shows. */
+export const visibleGlobalNav = (mode: RuntimeMode) =>
+  globalNav.filter((section) => showsRuntime(mode, section.runtime))
+
 export const globalFooterNav: GlobalNavItem[] = [
-  { title: "Users & roles", icon: Users, soon: "Invite people and manage their roles" },
-  {
-    title: "Integrations",
-    icon: Plug,
-    soon: "Git providers, DNS providers, notification channels",
-  },
+  // Hidden until they are built (roadmap "Administration"); restore with their `Users` / `Plug` icon imports:
+  // { title: "Users & roles", icon: Users, soon: "Invite people and manage their roles" },
+  // { title: "Integrations", icon: Plug, soon: "Git providers, DNS providers, notification channels" },
   { title: "Settings", to: "/settings", icon: Settings },
 ]
 

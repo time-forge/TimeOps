@@ -2970,6 +2970,68 @@ namespace TimeOps.Migrations.Postgres.Migrations
                     b.ToTable("server_metric_samples", (string)null);
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.Setting", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ChangeToken")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("change_token");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("key");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(16000)
+                        .HasColumnType("character varying(16000)")
+                        .HasColumnName("value");
+
+                    b.Property<Guid?>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_settings");
+
+                    b.HasIndex("Key")
+                        .IsUnique()
+                        .HasDatabaseName("ux_settings_installation_key")
+                        .HasFilter("workspace_id IS NULL");
+
+                    b.HasIndex("WorkspaceId", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ux_settings_workspace_key")
+                        .HasFilter("workspace_id IS NOT NULL");
+
+                    b.ToTable("settings", (string)null);
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.SourceRepository", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3751,6 +3813,15 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_server_metric_samples_servers_workspace_id_server_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.Setting", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_settings_workspaces_workspace_id");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.SourceRepository", b =>

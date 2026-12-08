@@ -15,6 +15,7 @@ public enum AuditCategory
     Credential,
     Environment,
     Docker,
+    Settings,
 }
 
 public enum AuditOutcome
@@ -67,6 +68,8 @@ public static class AuditActions
     public const string ApiTokenRevoke = "token.revoke";
     /// <summary>Every token of a user revoked at once (password reset).</summary>
     public const string ApiTokenRevokeAll = "token.revoke_all";
+    /// <summary>A settings section saved (installation or workspace); details name the section and the changed fields.</summary>
+    public const string SettingsUpdate = "settings.update";
 }
 
 /// <summary>

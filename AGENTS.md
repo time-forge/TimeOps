@@ -103,7 +103,8 @@ Application, Contracts ◀── Mcp ◀── Api
   `TimeOps.Infra/{Git,Build,Deploy,Proxy}/`, registered by hand by `Platform:Mode = docker | kubernetes`.
 - **Options**: `AddOptions<T>().Bind(...).Validate(...).ValidateOnStart()`. Bad config must fail at startup.
 - **Runtime settings only through `ISettingsService`** (2026-12-05; appsettings / defaults now, database later; host
-  config excluded): `.claude/rules/backend.md` "Settings".
+  config excluded). Settings stored in the database go in the **one `settings` table** (2026-12-08: a JSON section per
+  row, installation-wide or per workspace), never a table per feature: `.claude/rules/backend.md` "Settings".
 
 ## Domain conventions
 

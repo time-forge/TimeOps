@@ -17,11 +17,12 @@ import { Badge } from "@/components/ui/badge"
 import {
   clusterNav,
   globalFooterNav,
-  globalNav,
   isNavLink,
+  visibleGlobalNav,
   type GlobalNavItem,
 } from "@/config/navigation"
 import { useGetClusterById } from "@/hooks/api/use-cluster"
+import { useRuntimeMode } from "@/hooks/api/use-navigation-settings"
 import { useClusterContext } from "@/hooks/use-cluster-context"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 
@@ -36,6 +37,7 @@ export function AppSidebar() {
 
 function GlobalSidebarContent() {
   const { pathname } = useLocation()
+  const runtimeMode = useRuntimeMode(useWorkspaceId())
   const isActive = (to: string) => (to === "/" ? pathname === "/" : pathname.startsWith(to))
 
   const renderItem = (item: GlobalNavItem) =>
@@ -69,7 +71,7 @@ function GlobalSidebarContent() {
   return (
     <>
       <SidebarContent>
-        {globalNav.map((section, i) => (
+        {visibleGlobalNav(runtimeMode).map((section, i) => (
           <SidebarGroup key={section.label ?? i}>
             {section.label && <SidebarGroupLabel>{section.label}</SidebarGroupLabel>}
             <SidebarGroupContent>

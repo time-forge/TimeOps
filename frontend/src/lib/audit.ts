@@ -12,6 +12,7 @@ export const AUDIT_CATEGORIES: { value: string; label: string }[] = [
   { value: "application", label: "Applications" },
   { value: "source_repository", label: "Repositories" },
   { value: "auth", label: "Sign-in" },
+  { value: "settings", label: "Settings" },
 ]
 
 export const categoryLabel = (category: string) =>

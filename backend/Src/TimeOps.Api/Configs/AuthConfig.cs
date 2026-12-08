@@ -12,6 +12,9 @@ namespace TimeOps.Api.Configs;
 public static class Policies
 {
     public const string SystemAdmin = "SystemAdmin";
+
+    /// <summary>Workspace administration: <c>admin</c> or <c>system admin</c>.</summary>
+    public const string Admin = "Admin";
 }
 
 /// <summary>
@@ -49,7 +52,8 @@ public static class AuthConfig
             .SetFallbackPolicy(new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .Build())
-            .AddPolicy(Policies.SystemAdmin, policy => policy.RequireRole(Roles.SystemAdmin));
+            .AddPolicy(Policies.SystemAdmin, policy => policy.RequireRole(Roles.SystemAdmin))
+            .AddPolicy(Policies.Admin, policy => policy.RequireRole(Roles.Admin, Roles.SystemAdmin));
 
         // Who acts (audit trail): the request's user instead of Infra's default "no actor".
         services.AddHttpContextAccessor();

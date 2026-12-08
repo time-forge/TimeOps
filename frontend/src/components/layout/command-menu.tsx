@@ -11,11 +11,13 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command"
-import { clusterPages, globalFooterNav, globalNav, isNavLink } from "@/config/navigation"
+import { clusterPages, globalFooterNav, isNavLink, visibleGlobalNav } from "@/config/navigation"
 import { useGetClusterById, useGetClusterList } from "@/hooks/api/use-cluster"
+import { useRuntimeMode } from "@/hooks/api/use-navigation-settings"
 import { useClusterContext } from "@/hooks/use-cluster-context"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { clusterHealth } from "@/lib/cluster"
+import { showsRuntime } from "@/lib/runtime-mode"
 import { useThemeStore } from "@/store/theme"
 import { useUiStore } from "@/store/ui"
 
@@ -27,6 +29,8 @@ export function CommandMenu() {
   const toggleTheme = useThemeStore((s) => s.toggle)
   const clusterId = useClusterContext()
   const workspaceId = useWorkspaceId()
+  const runtimeMode = useRuntimeMode(workspaceId)
+  const showClusters = showsRuntime(runtimeMode, "kubernetes")
   const { data: clusters = [] } = useGetClusterList(workspaceId)
   const { data: cluster } = useGetClusterById(workspaceId, clusterId)
 
@@ -47,7 +51,11 @@ export function CommandMenu() {
   }
 
   // Planned modules (`soon`) have no page to go to.
-  const globalItems = [...globalNav.flatMap((s) => s.items), ...globalFooterNav].filter(isNavLink)
+  // Sections of a runtime the workspace hides are left out too (Settings → Navigation).
+  const globalItems = [
+    ...visibleGlobalNav(runtimeMode).flatMap((s) => s.items),
+    ...globalFooterNav,
+  ].filter(isNavLink)
   // Provisioned-cluster pages come with cluster.yaml (roadmap 5.7).
   const pages = clusterPages.filter((p) => !p.provisionedOnly)
 
@@ -89,31 +97,33 @@ export function CommandMenu() {
           {globalItems.map((item) => (
             <CommandItem
               key={item.to}
-              value={item.title}
+              value={item.commandTitle ?? item.title}
               onSelect={() => go(() => navigate({ to: item.to }))}
             >
               <item.icon />
-              {item.title}
+              {item.commandTitle ?? item.title}
             </CommandItem>
           ))}
         </CommandGroup>
-        <CommandGroup heading="Clusters">
-          {clusters.map((c) => (
-            <CommandItem
-              key={c.id}
-              value={`cluster ${c.name}`}
-              onSelect={() =>
-                go(() => navigate({ to: "/clusters/$clusterId", params: { clusterId: c.id } }))
-              }
-            >
-              <StatusDot status={clusterHealth(c.status)} />
-              {c.name}
-              <span className="ml-auto font-mono text-xs text-muted-foreground">
-                {c.kubeVersion}
-              </span>
-            </CommandItem>
-          ))}
-        </CommandGroup>
+        {showClusters && (
+          <CommandGroup heading="Clusters">
+            {clusters.map((c) => (
+              <CommandItem
+                key={c.id}
+                value={`cluster ${c.name}`}
+                onSelect={() =>
+                  go(() => navigate({ to: "/clusters/$clusterId", params: { clusterId: c.id } }))
+                }
+              >
+                <StatusDot status={clusterHealth(c.status)} />
+                {c.name}
+                <span className="ml-auto font-mono text-xs text-muted-foreground">
+                  {c.kubeVersion}
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
       </CommandList>
     </CommandDialog>
   )

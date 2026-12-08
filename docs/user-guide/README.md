@@ -27,6 +27,10 @@ YAML, with your values.
 - [Credentials](credentials.md): SSH keys, usernames and passwords, tokens; saved once, picked by servers and repositories
 - [Git repositories](repositories.md): connect GitHub, GitLab, Bitbucket, Azure DevOps or any Git server; tokens per host
 
+## Settings
+
+- [Navigation](navigation.md): show Docker menus, Kubernetes menus or both, for the whole workspace
+
 ## Sign-in
 
 - [Access tokens](access-tokens.md): connect Claude Code, claude.ai connectors and other AI agents (MCP) as you, per workspace and scope
