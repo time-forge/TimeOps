@@ -15,9 +15,12 @@ import {
   useStartDockerAppRun,
 } from "@/hooks/api/use-docker"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
+import { cn } from "@/lib/utils"
 
 const searchSchema = z.object({
   dockerHostId: z.string().optional().catch(undefined),
+  /** A template to open the form on (the template catalog's Deploy). */
+  template: z.string().optional().catch(undefined),
 })
 
 type Source = "compose" | "template"
@@ -45,7 +48,7 @@ export const Route = createFileRoute("/_app/docker-apps/new")({
 function NewDockerAppPage() {
   const workspaceId = useWorkspaceId()
   const navigate = useNavigate()
-  const { dockerHostId } = Route.useSearch()
+  const { dockerHostId, template } = Route.useSearch()
   const { data: hosts } = useGetDockerHostList(workspaceId)
   const create = useCreateDockerApp(workspaceId, { meta: { skipErrorToast: true } })
   // A failed plan start toasts (the app exists by then; its page offers Plan again).
@@ -110,7 +113,13 @@ function NewDockerAppPage() {
                   role="radio"
                   aria-checked={selected}
                   variant="outline"
-                  className="h-auto! items-start justify-start gap-3 p-3.5 text-left whitespace-normal aria-checked:border-primary aria-checked:bg-primary-soft"
+                  className={cn(
+                    "h-auto! items-start justify-start gap-3 p-3.5 text-left whitespace-normal",
+                    // The chosen source: primary border + ring, set for both themes (the outline variant
+                    // has its own dark border and background) and kept on hover.
+                    selected &&
+                      "border-primary bg-primary-soft ring-1 ring-primary hover:bg-primary-soft dark:border-primary dark:bg-primary-soft dark:hover:bg-primary-soft"
+                  )}
                   onClick={() => setSource(s.value)}
                 >
                   <SourceIcon
@@ -152,6 +161,7 @@ function NewDockerAppPage() {
           hosts={hosts}
           templates={templates}
           initialHostId={initialHost}
+          initialTemplate={template}
           isPending={create.isPending || start.isPending}
           onSave={async (values, plan) => {
             const app = await create.mutateAsync({

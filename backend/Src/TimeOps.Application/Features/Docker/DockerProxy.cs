@@ -10,7 +10,7 @@ public static class DockerProxy
     public const string Project = Template;
     public const string Service = "traefik";
     /// <summary>Templates of this category are created by TimeOps only (hidden from the template picker).</summary>
-    public const string SystemCategory = "system";
+    public const string SystemCategory = Templates.TemplateCategories.System;
     /// <summary>Under the proxy project's directory; mounted read-only at <c>/etc/traefik/dynamic</c>.</summary>
     public const string DynamicDirectory = "dynamic";
     public const string SharedFile = "timeops.yaml";

@@ -3,6 +3,14 @@ import { useState } from "react"
 import type { DockerTemplate, WorkspaceSecret } from "@/@types/models"
 import { SecretPicker } from "@/components/apps/secret-picker"
 import { IconButton } from "@/components/shared/icon-button"
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -13,11 +21,11 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useCopy } from "@/hooks/use-copy"
-import { isSecretReference, type TemplateValues } from "@/lib/docker-template"
+import { isSecretReference, VERSION_INPUT, type TemplateValues } from "@/lib/docker-template"
 
 /**
  * The form of a Docker template, rendered from its inputs (spec 2026-12-04-docker-templates-design): text, number, select
- * and secret fields. A secret field takes a value (stored encrypted on the app; empty = generated on create, kept on
+ * and secret fields; a text with options offers them as suggestions and still takes any value (an image tag). A secret field takes a value (stored encrypted on the app; empty = generated on create, kept on
  * edit) or `${{ secrets.NAME }}` (a workspace secret). The Api checks the same rules; its errors come back per input.
  */
 export function TemplateInputsForm({
@@ -88,6 +96,17 @@ export function TemplateInputsForm({
                   ))}
                 </SelectContent>
               </Select>
+            ) : input.type === "text" && input.options.length > 0 ? (
+              <SuggestionInput
+                id={id}
+                value={value}
+                onChange={set}
+                options={input.options}
+                placeholder={input.default ?? ""}
+                image={input.name === VERSION_INPUT}
+                invalid={Boolean(problem)}
+                disabled={disabled}
+              />
             ) : secret ? (
               <SecretInput
                 id={id}
@@ -127,6 +146,82 @@ export function TemplateInputsForm({
         )
       })}
     </div>
+  )
+}
+
+/** An image tag that moves to every new release: the version input warns about it. */
+const LATEST_TAG = "latest"
+
+/**
+ * A text input with suggestions (`options`): pick one or type any value; the Api checks it with the input's pattern.
+ * A typed value is offered as an item of its own ("Use …"). For an image tag, the hint says what each choice pulls.
+ */
+function SuggestionInput({
+  id,
+  value,
+  onChange,
+  options,
+  placeholder,
+  image,
+  invalid,
+  disabled,
+}: {
+  id: string
+  value: string
+  onChange: (value: string) => void
+  options: string[]
+  placeholder: string
+  image: boolean
+  invalid: boolean
+  disabled?: boolean
+}) {
+  const typed = value.trim()
+  const custom = typed.length > 0 && !options.includes(typed)
+  const items = [...options, ...(custom ? [typed] : [])]
+  return (
+    <>
+      <Combobox
+        items={items}
+        value={typed || null}
+        onValueChange={(v) => onChange((v as string | null) ?? "")}
+        inputValue={value}
+        onInputValueChange={onChange}
+        disabled={disabled}
+      >
+        <ComboboxInput
+          id={id}
+          className="w-full"
+          placeholder={placeholder}
+          autoComplete="off"
+          spellCheck={false}
+          aria-invalid={invalid}
+        />
+        <ComboboxContent>
+          <ComboboxEmpty>Type a value.</ComboboxEmpty>
+          <ComboboxList>
+            {(item: string) => (
+              <ComboboxItem key={item} value={item}>
+                {item === typed && custom ? (
+                  <span>
+                    Use <span className="font-mono font-semibold">{item}</span>
+                  </span>
+                ) : (
+                  <span className="font-mono">{item}</span>
+                )}
+              </ComboboxItem>
+            )}
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>
+      {image && typed === LATEST_TAG ? (
+        <FieldDescription className="text-xs text-warning">
+          Every apply pulls the newest image: a new major version can fail to start on the existing
+          data.
+        </FieldDescription>
+      ) : image && custom ? (
+        <FieldDescription className="text-xs">Custom tag, pulled as typed.</FieldDescription>
+      ) : null}
+    </>
   )
 }
 

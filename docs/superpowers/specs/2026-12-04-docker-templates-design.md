@@ -18,7 +18,7 @@ field definitions).
 | Topic | Decision | Why |
 |---|---|---|
 | Template file | YAML embedded in the code (`TimeOps.Application/Features/Docker/Templates/*.yaml`), strict parsing at startup (a broken built-in template stops the start, like built-in profiles) | Data, not code; adding a template is adding a file; YAML because most of it is a compose file |
-| Inputs | Declared in the template: `name`, `label`, `type` (`text` \| `number` \| `select` \| `secret`), `description`, `default`, `required`, `pattern` / `min` / `max` / `options`, `generate` (secret length); a secret's `pattern` checks typed values only (2026-12-05, MySQL) | The form is rendered from them (one UI for every template); the Api validates with the same rules |
+| Inputs | Declared in the template: `name`, `label`, `type` (`text` \| `number` \| `select` \| `secret`), `description`, `default`, `required`, `pattern` / `min` / `max` / `options`, `generate` (secret length); a secret's `pattern` checks typed values only (2026-12-05, MySQL); `options` on a `text` are suggestions, each one checked like a value, and any value matching `pattern` is accepted (2026-12-08: the databases' `version` takes any image tag, `latest` included, at the user's risk; the form warns on `latest`) | The form is rendered from them (one UI for every template); the Api validates with the same rules |
 | Rendering | `{{ inputs.NAME }}` inside string values of the template's compose YAML (parsed, never raw text); an entry (mapping key or list item) whose value references an **empty optional** input is dropped, and a list or mapping left empty goes too | Values can never change the document's structure; optional parts (a published port) without a template language |
 | Secret inputs | One text field; the value decides (revised 2026-12-04). Exactly `${{ secrets.NAME }}` (the whole value, any spacing) = that **workspace secret**, resolved per run from the attached groups. Anything else = a value **stored encrypted on the application** (`template_values_ciphertext`, purpose `docker-template-values`), rendered as `${TIMEOPS_INPUT_<INPUT>}` and written to the env file by each run. Empty on create = generated (letters and digits, `generate` long); empty on edit = kept; a value containing any other `${{` is refused (a typo never becomes the password). Stored values are revealed / copied through an audited endpoint | Most users want the password to belong to the app (as in other self-hosted PaaS tools), and deleting the app removes it; creating `<APP>_<INPUT>` workspace secrets left orphans and name clashes. Sharing and versions stay available through a reference. Workspace secrets have no reveal, the app's own values do |
 | Storage | `docker_applications`: `template` (nullable; null = a pasted compose file), `template_version`, `inputs_json` (non-secret values), `template_secrets_json` (secret input → referenced workspace secret name), `template_values_ciphertext` (the other secret inputs, encrypted; copied to each run). The rendered compose file is stored in `compose_ciphertext` at every save | Runs, plan, apply, secrets and the host side do not change: they run the stored compose file |
@@ -29,7 +29,7 @@ field definitions).
 
 ## PostgreSQL template (first)
 
-Inputs: `version` (select: `18-alpine`, `17-alpine`, `16-alpine`), `user` (text, default `postgres`), `database`
+Inputs: `version` (text with suggestions `18-alpine`, `17-alpine`, `16-alpine`, any image tag accepted), `user` (text, default `postgres`), `database`
 (text, default `app`), `password` (secret, generated, 32), `port` (number, optional: publishes the server port to
 5432). Compose: `postgres:<version>`, `POSTGRES_USER` / `POSTGRES_DB` / `POSTGRES_PASSWORD`, a named volume for
 `/var/lib/postgresql` (the parent of the data directory: works for 16 and 17 and for 18, whose image moved `PGDATA`
@@ -64,7 +64,9 @@ form), backups.
 ## Connection and ports (2026-12-05)
 
 - `compose ps` `Publishers` are parsed into each container's `ports` (stored in `containers_json`, no schema change).
-- `metadata.category` / `metadata.icon` (optional) are picker hints.
+- `metadata.category` / `metadata.icon` (optional) are picker hints. A category is one of `database`, `application`, `system`
+  (2026-12-08, `TemplateCategories`: by what the app is for, so Redis is a `database`, not a `cache`; another value is
+  refused). How many services a template runs is not a category (a "N services" hint later, if needed).
 - `spec.connection` (optional, strict): `scheme`, `service` (a service of the template's compose file), `port`
   (1–65535), `user` / `database` (names of non-secret inputs), `password` (name of a secret input), `url` (pattern with
   `{user}`, `{password}`, `{host}`, `{port}`, `{database}` only). Adding it does not change the compose file, so the

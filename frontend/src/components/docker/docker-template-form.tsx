@@ -3,6 +3,7 @@ import { useState } from "react"
 import type { DockerHost, DockerTemplate } from "@/@types/models"
 import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
 import { TemplateInputsForm } from "@/components/docker/template-inputs-form"
+import { TemplatePicker } from "@/components/docker/template-picker"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -39,12 +40,15 @@ export function DockerTemplateForm({
   hosts,
   templates,
   initialHostId,
+  initialTemplate,
   isPending,
   onSave,
 }: {
   hosts: DockerHost[]
   templates: DockerTemplate[]
   initialHostId?: string
+  /** The template picked first (its `name`); the first one when unset or unknown. */
+  initialTemplate?: string
   isPending: boolean
   /** `plan`: start a plan right after creating. Throws the Api error to show it on the form. */
   onSave: (values: DockerTemplateFormValues, plan: boolean) => Promise<void>
@@ -52,12 +56,11 @@ export function DockerTemplateForm({
   const workspaceId = useWorkspaceId()
   const { data: groups } = useGetSecretGroupList(workspaceId)
   const { data: allSecrets } = useGetSecretList(workspaceId)
-  const [template, setTemplate] = useState<DockerTemplate | undefined>(templates[0])
+  const first = templates.find((t) => t.name === initialTemplate) ?? templates[0]
+  const [template, setTemplate] = useState<DockerTemplate | undefined>(first)
   const [hostId, setHostId] = useState(initialHostId ?? "")
-  const [name, setName] = useState(templates[0]?.name ?? "")
-  const [values, setValues] = useState<TemplateValues>(() =>
-    templates[0] ? templateDefaults(templates[0]) : {}
-  )
+  const [name, setName] = useState(first?.name ?? "")
+  const [values, setValues] = useState<TemplateValues>(() => (first ? templateDefaults(first) : {}))
   const [secrets, setSecrets] = useState<TemplateValues>({})
   const [groupIds, setGroupIds] = useState<string[]>(
     workspaceId ? [defaultGroupId(workspaceId)] : []
@@ -107,10 +110,6 @@ export function DockerTemplateForm({
   }
 
   const hostItems = hosts.map((h) => ({ value: h.id, label: h.name }))
-  const templateItems = templates.map((t) => ({
-    value: t.name,
-    label: `${t.title}${t.category ? ` · ${t.category}` : ""} (v${t.version})`,
-  }))
 
   return (
     <div className="space-y-5">
@@ -166,27 +165,13 @@ export function DockerTemplateForm({
           </div>
 
           <Field>
-            <FieldLabel>Template</FieldLabel>
-            <Select
-              items={templateItems}
-              value={template?.name ?? null}
-              onValueChange={(v) => {
-                const next = templates.find((t) => t.name === v)
-                if (next) pick(next)
-              }}
+            <FieldLabel htmlFor="docker-template-picker">Template</FieldLabel>
+            <TemplatePicker
+              id="docker-template-picker"
+              value={template}
+              onChange={pick}
               disabled={isPending}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Choose a template" />
-              </SelectTrigger>
-              <SelectContent>
-                {templateItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
             <FieldDescription className="text-xs">{template.description}</FieldDescription>
           </Field>
 

@@ -1,7 +1,8 @@
 import { useState } from "react"
-import { Link, createFileRoute } from "@tanstack/react-router"
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { KeyRound, Plus } from "lucide-react"
 import { toast } from "sonner"
+import { z } from "zod"
 
 import type { WorkspaceSecret } from "@/@types/models"
 import { CreateSecretDialog } from "@/components/secrets/create-secret-dialog"
@@ -36,7 +37,13 @@ import { formatAgo } from "@/lib/format"
 import { secretReference } from "@/lib/secret-name"
 import { PageHeader, PageCount } from "@/components/shared/page-header"
 
+const searchSchema = z.object({
+  /** The group filter (a group id); every group when unset. */
+  group: z.string().optional().catch(undefined),
+})
+
 export const Route = createFileRoute("/_app/secrets/")({
+  validateSearch: searchSchema,
   component: SecretsPage,
 })
 
@@ -57,7 +64,14 @@ function SecretsPage() {
   const [editing, setEditing] = useState<WorkspaceSecret | null>(null)
   const [deleting, setDeleting] = useState<WorkspaceSecret | null>(null)
   const [managingGroups, setManagingGroups] = useState(false)
-  const [groupFilter, setGroupFilter] = useState(ALL_GROUPS)
+  const navigate = useNavigate()
+  const groupFilter = Route.useSearch().group ?? ALL_GROUPS
+  const setGroupFilter = (group: string) =>
+    void navigate({
+      to: ".",
+      search: { group: group === ALL_GROUPS ? undefined : group },
+      replace: true,
+    })
   const { data: groups } = useGetSecretGroupList(workspaceId)
   const groupItems = [
     { value: ALL_GROUPS, label: "All groups" },

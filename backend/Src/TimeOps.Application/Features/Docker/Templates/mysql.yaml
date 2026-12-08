@@ -17,10 +17,11 @@ spec:
   inputs:
     version:
       label: Version
-      type: select
+      type: text
       options: ["8.4", "9"]
       default: "8.4"
-      description: Image tag of mysql (8.4 = LTS).
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of mysql (8.4 = LTS): pick a suggestion or type any tag."
     database:
       label: Database
       type: text

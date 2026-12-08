@@ -138,4 +138,118 @@ public sealed class DockerTemplateRendererTests
 
         Assert.Equal(valid, DockerTemplateRenderer.Problem(mysqlPassword, value) is null);
     }
+
+    [Theory]
+    [InlineData("18-alpine", true)]
+    [InlineData("17.2-alpine", true)]
+    [InlineData("19", true)]
+    [InlineData("latest", true)]
+    [InlineData("bad tag", false)]
+    [InlineData("18:alpine", false)]
+    [InlineData("-18", false)]
+    public void VersionInput_SuggestionsOrAnyImageTag_AreAccepted(string value, bool valid)
+    {
+        var version = Postgres.Inputs.Single(i => i.Name == "version");
+
+        Assert.Equal(TemplateInputType.Text, version.Type);
+        Assert.Contains("18-alpine", version.Options);
+        Assert.Equal(valid, DockerTemplateRenderer.Problem(version, value) is null);
+    }
+
+    [Theory]
+    [InlineData("text", "pattern: \"^[a-z]+$\"", "options: [\"abc\", \"Bad\"]", "inputs.v.options")]
+    [InlineData("number", "", "options: [\"1\"]", "is only for select or text")]
+    public void Parse_TextOptions_MustFitTheInput_AndNumbersHaveNone(string type, string pattern, string options, string message)
+    {
+        var yaml = $$$"""
+            apiVersion: timeops/v1
+            kind: DockerTemplate
+            metadata:
+              name: t
+              title: T
+              description: d
+              version: 1
+            spec:
+              inputs:
+                v:
+                  label: V
+                  type: {{{type}}}
+                  {{{pattern}}}
+                  {{{options}}}
+              compose: |
+                services:
+                  a:
+                    image: "x:{{ inputs.v }}"
+            """;
+
+        var error = Assert.Throws<DockerTemplateException>(() => DockerTemplateParser.Parse(yaml, "t.yaml"));
+        Assert.Contains(message, error.Message);
+    }
+
+    [Fact]
+    public void Parse_TextWithOptions_KeepsThemAsSuggestions()
+    {
+        var yaml = """
+            apiVersion: timeops/v1
+            kind: DockerTemplate
+            metadata:
+              name: t
+              title: T
+              description: d
+              version: 1
+            spec:
+              inputs:
+                v:
+                  label: V
+                  type: text
+                  options: ["1", "2"]
+                  default: "3"
+              compose: |
+                services:
+                  a:
+                    image: "x:{{ inputs.v }}"
+            """;
+
+        var input = DockerTemplateParser.Parse(yaml, "t.yaml").Inputs.Single();
+
+        Assert.Equal(["1", "2"], input.Options);
+        Assert.Null(DockerTemplateRenderer.Problem(input, "4"));
+    }
+
+    [Theory]
+    [InlineData("database", true)]
+    [InlineData("application", true)]
+    [InlineData("system", true)]
+    [InlineData("cache", false)]
+    [InlineData("databse", false)]
+    public void Parse_Category_MustBeAKnownOne(string category, bool valid)
+    {
+        var yaml = $$$"""
+            apiVersion: timeops/v1
+            kind: DockerTemplate
+            metadata:
+              name: t
+              title: T
+              description: d
+              version: 1
+              category: {{{category}}}
+            spec:
+              inputs:
+                v:
+                  label: V
+                  type: text
+              compose: |
+                services:
+                  a:
+                    image: "x:{{ inputs.v }}"
+            """;
+
+        if (valid)
+        {
+            Assert.Equal(category, DockerTemplateParser.Parse(yaml, "t.yaml").Category);
+            return;
+        }
+        var error = Assert.Throws<DockerTemplateException>(() => DockerTemplateParser.Parse(yaml, "t.yaml"));
+        Assert.Contains("metadata.category", error.Message);
+    }
 }

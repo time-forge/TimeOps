@@ -1,11 +1,18 @@
 import { useState } from "react"
+import { Link } from "@tanstack/react-router"
 
 import type { DockerConnection } from "@/@types/models"
 import { IconButton } from "@/components/shared/icon-button"
+import { Icon } from "@/components/shared/icons"
+import { Button } from "@/components/ui/button"
+import { useGetSecretList } from "@/hooks/api/use-secret"
+import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
 import { useCopy } from "@/hooks/use-copy"
+import { useWorkspaceId } from "@/hooks/use-workspace-id"
+import { resolvedSecrets } from "@/lib/secret-group"
+import { secretReference } from "@/lib/secret-name"
 
 const MASK = "••••••••"
-const PASSWORD_PLACEHOLDER = "<password>"
 
 /** Fills a template's connection URL; `password` is shown as given (masked or real). */
 function fillUrl(c: DockerConnection, host: string, port: number, password: string) {
@@ -43,16 +50,30 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 /**
  * How to reach a template app's main service (`DockerAppResponse.connection`): inside the project network and, when
  * published, from outside. The response never holds the password: a stored one is revealed on demand (audited by the
- * Api, kept in this component only); a workspace secret is only named.
+ * Api, kept in this component only). A workspace secret is never revealed (no reveal for workspace secrets): the card
+ * names it and its group (a link to Secrets filtered on it) and copies its reference, `${{ secrets.NAME }}`; the URL is
+ * copied with that reference as the password, which TimeOps resolves where it is used.
  */
 export function DockerConnectionCard({
   connection: c,
+  secretGroupIds,
   onReveal,
 }: {
   connection: DockerConnection
+  /** The app's secret groups, in order: the group holding `c.passwordSecret` is the last one with that name. */
+  secretGroupIds: string[]
   /** Reveals `c.passwordInput` (audited). */
   onReveal: (input: string) => Promise<string>
 }) {
+  const workspaceId = useWorkspaceId()
+  const { data: allSecrets } = useGetSecretList(workspaceId)
+  const { data: groups } = useGetSecretGroupList(workspaceId)
+  const holder = c.passwordSecret
+    ? resolvedSecrets(allSecrets ?? [], secretGroupIds).find((s) => s.name === c.passwordSecret)
+    : undefined
+  const group = holder ? groups?.find((g) => g.id === holder.groupId) : undefined
+  const reference = c.passwordSecret ? secretReference(c.passwordSecret) : null
+  const { copied: referenceCopied, copy: copyReference } = useCopy()
   const [password, setPassword] = useState<string | null>(null)
   const [showing, setShowing] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -150,9 +171,27 @@ export function DockerConnectionCard({
                 />
               </>
             ) : (
-              <span className="text-subtle-foreground">
-                Workspace secret <span className="font-mono">{c.passwordSecret}</span>
-              </span>
+              <>
+                <Icon name="lock" className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="truncate text-subtle-foreground">
+                  Workspace secret <span className="font-mono">{c.passwordSecret}</span>
+                  {group && <span className="text-muted-foreground"> · group {group.name}</span>}
+                </span>
+                <IconButton
+                  icon={referenceCopied ? "copied" : "copy"}
+                  label={`Copy the reference ${reference}`}
+                  size="xs"
+                  onClick={() => reference && copyReference(reference)}
+                />
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  render={<Link to="/secrets" search={{ group: holder?.groupId }} />}
+                >
+                  Secrets
+                  <Icon name="next" data-icon="inline-end" />
+                </Button>
+              </>
             )}
           </Row>
         )}
@@ -165,20 +204,27 @@ export function DockerConnectionCard({
             label={
               c.passwordInput
                 ? "Copy the URL with the password"
-                : `Copy the URL (password as ${PASSWORD_PLACEHOLDER})`
+                : `Copy the URL with ${reference} as the password`
             }
             size="xs"
             disabled={loading}
             onClick={() =>
               void load().then((v) =>
                 copyUrl(
-                  fillUrl(c, host, port, v !== null ? encodeURIComponent(v) : PASSWORD_PLACEHOLDER)
+                  fillUrl(c, host, port, v !== null ? encodeURIComponent(v) : (reference ?? ""))
                 )
               )
             }
           />
         </Row>
       </dl>
+      {reference && (
+        <p className="border-t px-4 py-2 text-xs text-muted-foreground">
+          The URL is copied with <span className="font-mono">{reference}</span> in place of the
+          password: paste it into another Docker app&apos;s compose file and TimeOps fills the value
+          when it runs. Workspace secret values are never shown.
+        </p>
+      )}
     </div>
   )
 }

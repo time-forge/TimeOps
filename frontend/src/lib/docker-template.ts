@@ -2,6 +2,9 @@ import type { DockerTemplate } from "@/@types/models"
 
 export type TemplateValues = Record<string, string>
 
+/** The input holding a template's image tag (its options are the suggested versions). */
+export const VERSION_INPUT = "version"
+
 /** Values of a new form: each input's default (secrets start empty = generated). */
 export function templateDefaults(template: DockerTemplate): TemplateValues {
   return Object.fromEntries(

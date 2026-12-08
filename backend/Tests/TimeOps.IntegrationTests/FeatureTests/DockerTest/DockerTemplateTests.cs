@@ -230,7 +230,7 @@ public sealed class DockerTemplateTests(DockerApiFactory api) : IClassFixture<Do
     {
         var (ws, host, _) = await HostAsync();
 
-        var invalid = await ApiAssert.Error(await PostAsync(ws, host.Id, new() { ["user"] = "Bad User", ["version"] = "9", ["nope"] = "x" },
+        var invalid = await ApiAssert.Error(await PostAsync(ws, host.Id, new() { ["user"] = "Bad User", ["version"] = "bad tag", ["nope"] = "x" },
                 new() { ["password"] = "${{ secret.db_pass }}" }),
             HttpStatusCode.BadRequest, DockerAppErrors.Codes.TemplateInputInvalid);
         Assert.Equal(["inputs.nope", "inputs.password", "inputs.user", "inputs.version"], invalid.Details!.Keys.Order());

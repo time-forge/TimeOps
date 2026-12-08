@@ -66,6 +66,7 @@ import { templateProblems, type TemplateValues } from "@/lib/docker-template"
 import { formatAgo, formatDuration } from "@/lib/format"
 import { resolvedSecrets } from "@/lib/secret-group"
 import { secretReference } from "@/lib/secret-name"
+import { cn } from "@/lib/utils"
 import { PageTabs } from "@/components/shared/page-tabs"
 
 const TABS = ["containers", "domains", "logs", "exec", "configuration", "runs"] as const
@@ -180,7 +181,9 @@ function DockerAppPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 p-6">
+    // The Exec tab's terminal takes the rest of the window: the page becomes a full-height column there only (the
+    // other tabs grow with their content and the page scrolls).
+    <div className={cn("flex flex-col gap-6 p-6", tab === "exec" && "h-full min-h-0")}>
       <div className="rounded-xl border bg-card p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 space-y-1.5">
@@ -366,6 +369,7 @@ function DockerAppPage() {
           {app.connection && (
             <DockerConnectionCard
               connection={app.connection}
+              secretGroupIds={app.secretGroupIds}
               onReveal={async (input) => (await revealValue.mutateAsync({ appId, input })).value}
             />
           )}
@@ -930,7 +934,7 @@ function ExecTab({
   const items = containers.map((c) => ({ value: c.name, label: `${c.service} (${c.name})` }))
   const open = connected === active.name
   return (
-    <div className="space-y-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2.5 rounded-xl border bg-card p-3">
         <Select
           items={items}
@@ -971,13 +975,12 @@ function ExecTab({
         </div>
       </div>
       {open ? (
-        <div className="h-[480px]">
-          <DockerContainerShell
-            key={active.name}
-            dockerHostId={dockerHostId}
-            container={active.name}
-          />
-        </div>
+        <DockerContainerShell
+          key={active.name}
+          dockerHostId={dockerHostId}
+          container={active.name}
+          className="flex-1"
+        />
       ) : (
         <div className="rounded-xl border bg-card p-12 text-center text-xs text-muted-foreground">
           {running

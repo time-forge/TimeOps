@@ -15,7 +15,10 @@ public enum TemplateInputType
     Secret,
 }
 
-/// <summary>One form field of a template (spec 2026-12-04-docker-templates-design).</summary>
+/// <summary>
+/// One form field of a template (spec 2026-12-04-docker-templates-design). <see cref="Options"/>: a select's only values,
+/// or a text's suggestions (any value matching <see cref="Pattern"/> is accepted, e.g. an image tag).
+/// </summary>
 public sealed record TemplateInput(
     string Name,
     string Label,
@@ -43,6 +46,21 @@ public sealed record TemplateConnection(string Scheme, string Service, int Port,
 /// </summary>
 public sealed record DockerTemplate(string Name, string Title, string Description, int Version, string? Category, string? Icon,
     IReadOnlyList<TemplateInput> Inputs, string Compose, TemplateConnection? Connection);
+
+/// <summary>
+/// The template categories (<c>metadata.category</c>), by what the application is for; a template file naming another one
+/// is refused, so a typo never adds a filter to the picker. Add a category here (and to docs/api/docker.md).
+/// </summary>
+public static class TemplateCategories
+{
+    public const string Database = "database";
+    public const string Application = "application";
+
+    /// <summary>Created by TimeOps only (the proxy): hidden from the template picker.</summary>
+    public const string System = "system";
+
+    public static readonly IReadOnlyList<string> All = [Database, Application, System];
+}
 
 /// <summary>A broken template file: the file and path in the message. Built-in templates never throw it (tests).</summary>
 public sealed class DockerTemplateException(string message) : Exception(message);
@@ -167,8 +185,12 @@ public static partial class DockerTemplateParser
             ? ParseConnection(Map(spec, ConnectionKey, file, SpecKey), inputs, compose, file)
             : null;
 
+        var category = OptionalText(metadata, CategoryKey);
+        if (category is not null && !TemplateCategories.All.Contains(category))
+            throw Error(file, $"{MetadataKey}.{CategoryKey}", $"must be one of {string.Join(", ", TemplateCategories.All)}");
+
         return new DockerTemplate(name, Text(metadata, TitleKey, file, MetadataKey), Text(metadata, DescriptionKey, file, MetadataKey), version,
-            OptionalText(metadata, CategoryKey), OptionalText(metadata, IconKey), inputs, compose, connection);
+            category, OptionalText(metadata, IconKey), inputs, compose, connection);
     }
 
     private static TemplateInput ParseInput(string name, YamlMappingNode node, string file, string path)
@@ -186,7 +208,8 @@ public static partial class DockerTemplateParser
 
         if (type == TemplateInputType.Select && (options.Count == 0 || input.Default is { } d && !options.Contains(d)))
             throw Error(file, path, "a select needs options, and its default must be one of them");
-        if (type != TemplateInputType.Select && options.Count > 0) throw Error(file, $"{path}.{OptionsKey}", "is only for select");
+        if (type is not (TemplateInputType.Select or TemplateInputType.Text) && options.Count > 0)
+            throw Error(file, $"{path}.{OptionsKey}", "is only for select or text");
         if (type == TemplateInputType.Secret)
         {
             if (input.Generate is not ({ } g and >= MinGenerate and <= MaxGenerate))
@@ -210,6 +233,9 @@ public static partial class DockerTemplateParser
         }
         var problem = input.Default is { } value ? DockerTemplateRenderer.Problem(input, value) : null;
         if (problem is not null) throw Error(file, $"{path}.{DefaultKey}", problem);
+        // A text's options are suggestions: each one must be a value the input accepts.
+        if (type == TemplateInputType.Text && options.FirstOrDefault(o => DockerTemplateRenderer.Problem(input, o) is not null) is { } bad)
+            throw Error(file, $"{path}.{OptionsKey}", $"{bad}: {DockerTemplateRenderer.Problem(input, bad)}");
         return input;
     }
 

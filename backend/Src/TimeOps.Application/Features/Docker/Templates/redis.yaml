@@ -9,16 +9,17 @@ metadata:
   title: Redis
   description: In-memory key-value store (official redis image) with append-only persistence.
   version: 1
-  category: cache
+  category: database
   icon: redis
 spec:
   inputs:
     version:
       label: Version
-      type: select
+      type: text
       options: ["8-alpine", "7-alpine"]
       default: 8-alpine
-      description: Image tag of redis.
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of redis: pick a suggestion or type any tag."
     password:
       label: Password
       type: secret

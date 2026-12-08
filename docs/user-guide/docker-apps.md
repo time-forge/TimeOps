@@ -34,11 +34,12 @@ the login user can read it): relative paths and bind mounts (`./data:/data`) are
 ### From a template
 
 **From a template** creates a ready-made app from a form instead of a compose file: choose the template in the
-**Template** list, then fill its form. **PostgreSQL**:
+**Template** list, then fill its form. Or start from **Docker → Templates**: the templates as cards; select one and
+**Deploy** opens this form with it chosen. **PostgreSQL**:
 
 | Field | Value |
 |---|---|
-| Version | `18-alpine`, `17-alpine` or `16-alpine` |
+| Version | pick `18-alpine`, `17-alpine` or `16-alpine` (each follows the newest release of its major version on every apply), or type any image tag, e.g. `17.2-alpine` to pin one release. `latest` is accepted but pulls the newest image on every apply: a new major version may not start on the existing data |
 | User, Database | defaults `postgres` and `app` |
 | Password | leave empty to generate 32 letters and digits, type one, or use a workspace secret: `${{ secrets.NAME }}` (**Insert secret** writes it) |
 | Port | optional: publishes PostgreSQL on this port of the server (empty = reachable only from containers of the same app) |

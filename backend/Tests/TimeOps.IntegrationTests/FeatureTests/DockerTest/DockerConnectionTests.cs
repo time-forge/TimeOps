@@ -57,7 +57,7 @@ public sealed class DockerConnectionTests
     [Theory]
     [InlineData("postgres", "db", 5432, "database", "postgresql")]
     [InlineData("mysql", "db", 3306, "database", "mysql")]
-    [InlineData("redis", "redis", 6379, "cache", "redis")]
+    [InlineData("redis", "redis", 6379, "database", "redis")]
     [InlineData("mongodb", "mongo", 27017, "database", "mongodb")]
     public void BuiltInTemplates_RenderWithDefaults_AndDescribeAConnection(string name, string service, int port, string category, string icon)
     {

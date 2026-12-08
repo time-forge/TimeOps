@@ -30,7 +30,7 @@ Database: SQLite first for every host (desktop, CLI, Api); the Api switches to P
 
 The global menu (`docs/ui.md` "Navigation", `frontend/src/config/navigation.ts`) lists every module; planned ones are
 shown as **Soon**. The **workspace is the project**: no project level above it. Status as of 2026-11-13. Since
-2026-12-07 the menu groups the runtimes into a **Docker** section (hosts, apps) and a **Kubernetes** section (clusters,
+2026-12-07 the menu groups the runtimes into a **Docker** section (hosts, apps, templates since 2026-12-08) and a **Kubernetes** section (clusters,
 applications, environments, charts, catalog); the table below keeps its module groups.
 
 | Group | Module | Status | Plan |
@@ -40,6 +40,7 @@ applications, environments, charts, catalog); the table below keeps its module g
 | | Environments | built (level 1: labels, order, protection, placement rules, scopes by environment) | `docs/api/environments.md`; promotion is level 2 |
 | | Charts | built (public Helm repositories by URL: list, versions, README, values; create application) | `docs/api/charts.md`; private repositories, OCI, Artifact Hub later |
 | | Catalog | soon | Ready-made applications (n8n, PostgreSQL…) installed in one click from templates, on top of Charts |
+| | Docker templates | built (2026-12-08): Docker → Templates, the built-in templates as cards, Deploy opens the new app form on one; a template's `version` takes any image tag (suggestions or typed, `latest` with a warning) | `docs/api/docker.md`; more templates (n8n…) by adding files; the Kubernetes Catalog stays separate |
 | Source & build | Repositories | built (Git over HTTPS, credentials) | `docs/application-delivery.md` item 5 |
 | | **Builds** (CI) | soon | §2: Dockerfile → BuildKit → image, on push (webhooks) |
 | | **Registries** | soon | §3; a `registry` credential kind in the library |

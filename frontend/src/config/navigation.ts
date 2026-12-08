@@ -45,6 +45,7 @@ export type GlobalRoute =
   | "/clusters"
   | "/docker-hosts"
   | "/docker-apps"
+  | "/docker-templates"
   | "/domains"
   | "/applications"
   | "/secrets"
@@ -85,6 +86,12 @@ export const globalNav: GlobalNavSection[] = [
     items: [
       { title: "Hosts", commandTitle: "Docker hosts", to: "/docker-hosts", icon: Container },
       { title: "Apps", commandTitle: "Docker apps", to: "/docker-apps", icon: LayoutGrid },
+      {
+        title: "Templates",
+        commandTitle: "Docker templates",
+        to: "/docker-templates",
+        icon: Layers,
+      },
     ],
   },
   {
