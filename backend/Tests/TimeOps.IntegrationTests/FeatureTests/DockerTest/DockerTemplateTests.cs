@@ -295,6 +295,9 @@ public sealed class DockerTemplateTests(DockerApiFactory api) : IClassFixture<Do
     [InlineData("mysql", "db", "MYSQL_PWD", "mysql -h 127.0.0.1 -uapp app -e 'select 1'")]
     [InlineData("redis", "redis", "REDISCLI_AUTH", "redis-cli ping | grep -q PONG")]
     [InlineData("mongodb", "mongo", "PASS", "mongosh --quiet -u admin -p \"$PASS\" --authenticationDatabase admin app --eval 'quit(db.runCommand({ ping: 1 }).ok ? 0 : 1)'")]
+    [InlineData("mariadb", "db", "MYSQL_PWD", "mariadb -h 127.0.0.1 -uapp app -e 'select 1'")]
+    [InlineData("dragonfly", "dragonfly", "REDISCLI_AUTH", "redis-cli ping | grep -q PONG")]
+    [InlineData("clickhouse", "clickhouse", "PASS", "clickhouse-client --user app --password \"$PASS\" --database app --query 'select 1'")]
     public async Task Template_StartsHealthy_AndLogsIn_OnRealDocker(string name, string service, string passwordVariable, string login)
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("TIMEOPS_DOCKER_E2E") == "1", "Set TIMEOPS_DOCKER_E2E=1 to run against the local Docker.");

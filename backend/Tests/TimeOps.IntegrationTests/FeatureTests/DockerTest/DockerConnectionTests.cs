@@ -59,6 +59,9 @@ public sealed class DockerConnectionTests
     [InlineData("mysql", "db", 3306, "database", "mysql")]
     [InlineData("redis", "redis", 6379, "database", "redis")]
     [InlineData("mongodb", "mongo", 27017, "database", "mongodb")]
+    [InlineData("mariadb", "db", 3306, "database", "mariadb")]
+    [InlineData("dragonfly", "dragonfly", 6379, "database", "dragonfly")]
+    [InlineData("clickhouse", "clickhouse", 9000, "database", "clickhouse")]
     public void BuiltInTemplates_RenderWithDefaults_AndDescribeAConnection(string name, string service, int port, string category, string icon)
     {
         var template = DockerTemplateCatalog.BuiltIn.Find(name)!;

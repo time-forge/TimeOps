@@ -112,7 +112,7 @@ containers.
 
 ## Templates
 
-Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`. Built in: `postgres`, `mysql`, `redis`, `mongodb` (each with a `connection` section).
+Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`. Built in: `postgres`, `mysql`, `mariadb`, `redis`, `dragonfly`, `mongodb`, `clickhouse` (each with a `connection` section; spec of the last three: `docs/superpowers/specs/2026-12-08-docker-database-templates-design.md`).
 
 | Method | Route | Body → success | Errors |
 |---|---|---|---|

@@ -57,6 +57,9 @@ The other templates work the same way (empty password = generated; the port is o
 | **MySQL** | version `8.4` (LTS) or `9`; database and user (default `app`, not `root`); password and root password (without `'` or `\`: the MySQL image cannot take them) | `mysql://app:…@host:3306/app` |
 | **Redis** | version `8-alpine` or `7-alpine`; password (required by Redis); append-only persistence | `redis://:…@host:6379` |
 | **MongoDB** | version `8.0` or `7.0`; user (root, default `admin`), database (default `app`), password | `mongodb://admin:…@host:27017/app?authSource=admin` |
+| **MariaDB** | version `11.8` or `11.4` (both LTS); database and user (default `app`, not `root`); password and root password (any character) | `mysql://app:…@host:3306/app` |
+| **Dragonfly** | Redis-compatible, faster; version `v1.34.2`; password; a snapshot every 5 minutes and on stop. Needs **more than 256 MB per CPU core** it uses: with a memory limit, set a CPU limit too (e.g. 1 core with 512 MB), or it refuses to start | `redis://:…@host:6379` |
+| **ClickHouse** | analytics database; version `25.8` or `25.3` (both LTS); database and user (default `app`, not `default`); password (without `]]>`); two optional ports: native (9000) and HTTP (8123). Give it 1 GB of memory or more for real queries | `clickhouse://app:…@host:9000/app` (HTTP clients: port 8123) |
 
 The data lives in the Docker volume `<name>_data` and survives an uninstall.
 
@@ -95,7 +98,8 @@ apply to join it** on its Connection card: apply it once.
 A template app can be capped under **Resource limits** (in the form, and on the app's **Configuration** tab):
 
 - **Memory limit** (MB or GB): a container that needs more is killed by the system (out of memory) and restarted.
-  PostgreSQL, MySQL and MongoDB need at least 256 MB; Redis needs room for all its data.
+  PostgreSQL, MySQL, MariaDB and MongoDB need at least 256 MB; Redis needs room for all its data; Dragonfly needs more
+  than 256 MB per CPU core; ClickHouse 1 GB or more.
 - **CPU limit** (cores, e.g. `0.5` or `2`): the container never uses more; a low limit only slows it down.
 
 **Advanced** (empty = Docker's default):

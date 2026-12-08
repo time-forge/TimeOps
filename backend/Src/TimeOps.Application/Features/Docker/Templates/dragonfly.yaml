@@ -1,0 +1,70 @@
+# Dragonfly in one container: a Redis-compatible in-memory store. The password reaches it as DFLY_requirepass
+# (Dragonfly reads any flag from DFLY_<flag>), never on its command line. Snapshots go to a named volume every 5
+# minutes and on shutdown (one file, no timestamp); health checked with redis-cli logged in (the image's own check only
+# sends PING without a password); memlock unlimited as the image documents; logs capped. Dragonfly needs more than
+# 256 MB of memory per thread and runs one thread per core it may use: with a memory limit, set a CPU limit too. The port
+# input publishes it on the host; empty = reachable only from containers on the same Docker network.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: dragonfly
+  title: Dragonfly
+  description: Redis-compatible in-memory store (official Dragonfly image) with snapshots in a persistent volume. Needs more than 256 MB per CPU core.
+  version: 1
+  category: database
+  icon: dragonfly
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["v1.34.2"]
+      default: v1.34.2
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of dragonflydb/dragonfly: pick a suggestion or type any tag."
+    password:
+      label: Password
+      type: secret
+      generate: 32
+      description: "Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }} to use a workspace secret."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes Dragonfly on this port of the server; empty = not published.
+  compose: |
+    services:
+      dragonfly:
+        image: "docker.dragonflydb.io/dragonflydb/dragonfly:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          DFLY_requirepass: "{{ inputs.password }}"
+          DFLY_dir: "/data"
+          DFLY_dbfilename: "dump"
+          DFLY_snapshot_cron: "*/5 * * * *"
+        ulimits:
+          memlock: -1
+        ports:
+          - "{{ inputs.port }}:6379"
+        volumes:
+          - data:/data
+        healthcheck:
+          test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$DFLY_requirepass\" redis-cli ping | grep -q PONG"]
+          interval: 5s
+          timeout: 5s
+          retries: 10
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  connection:
+    scheme: redis
+    service: dragonfly
+    port: 6379
+    password: password
+    url: "redis://:{password}@{host}:{port}"
