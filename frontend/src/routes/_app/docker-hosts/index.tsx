@@ -27,6 +27,7 @@ import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
 import { STICKY_HEADER } from "@/lib/data-list"
 import { formatAgo } from "@/lib/format"
+import { PageHeader, PageCount } from "@/components/shared/page-header"
 
 export const Route = createFileRoute("/_app/docker-hosts/")({
   component: DockerHostsPage,
@@ -45,24 +46,18 @@ function DockerHostsPage() {
 
   return (
     <ListPage>
-      <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-page-title">Docker hosts</h1>
-            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-              {data ? `${hosts.length} hosts` : "…"}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Servers running Docker. TimeOps deploys Docker applications to them over SSH, with no
-            agent on the server.
-          </p>
-        </div>
-        <Button onClick={() => setAdding(true)}>
-          <Plus data-icon="inline-start" />
-          Add Docker host
-        </Button>
-      </div>
+      <PageHeader
+        divider={false}
+        title="Docker hosts"
+        meta={<PageCount>{data ? `${hosts.length} hosts` : "…"}</PageCount>}
+        description="Servers running Docker. TimeOps deploys Docker applications to them over SSH, with no agent on the server."
+        actions={
+          <Button onClick={() => setAdding(true)}>
+            <Plus data-icon="inline-start" />
+            Add Docker host
+          </Button>
+        }
+      />
 
       {error && (
         <div

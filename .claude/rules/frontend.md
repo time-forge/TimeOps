@@ -81,6 +81,13 @@ src/
   leave `confirmText` unset. The text to type is selectable and has a copy button (copy only, never auto-filled).
 - Copy to clipboard through `useCopy()` (`hooks/use-copy.ts`: `copied` state for the icon, a toast when the browser
   blocks the clipboard; on plain HTTP, where the Clipboard API does not exist, it copies through a hidden textarea).
+- **Page titles are `PageHeader`** (`components/shared/page-header.tsx`: `title`, `icon?`, `meta`, `description`,
+  `actions`), never a hand-written `<h1>` block; a list's count is `<PageCount>` in `meta`. List pages pass
+  `divider={false}` (the table's top border is the only line). Detail pages with a back link and status still
+  build their own header.
+- **Page tabs are `PageTabs`** (`components/shared/page-tabs.tsx`: `value`, `onValueChange`, `tabs`), never a
+  hand-assembled `Tabs` + `TabsList variant="line"`; the tab is in the URL (`?tab=`, zod `validateSearch`). The
+  underline colour (primary) is set once in `components/ui/tabs.tsx`.
 - **List pages** use `ListPage` / `DataListCard` / `TablePagination` (`components/shared/data-list.tsx`): full
   height, full-width borderless table (`DataListCard` bleeds to the page edges; no card border), sticky header
   (`STICKY_HEADER`, `Table containerClassName`), pagination footer flush at the bottom; search, filters and page in

@@ -41,6 +41,7 @@ import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
 import { DEFAULT_PAGE_SIZE, MAX_PAGE, STICKY_HEADER, isPageSize } from "@/lib/data-list"
 import { formatAgo } from "@/lib/format"
+import { PageHeader } from "@/components/shared/page-header"
 
 const ALL = "all"
 /** `sortBy` values are response field names (the Api sorts by that property). */
@@ -110,20 +111,19 @@ function DockerAppsPage() {
 
   return (
     <ListPage>
-      <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-page-title">Docker apps</h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Docker Compose projects that TimeOps deploys to your Docker hosts.
-          </p>
-        </div>
-        <Button
-          render={<Link to="/docker-apps/new" search={{ dockerHostId: search.dockerHostId }} />}
-        >
-          <Icon name="add" data-icon="inline-start" />
-          New Docker app
-        </Button>
-      </div>
+      <PageHeader
+        divider={false}
+        title="Docker apps"
+        description="Docker Compose projects that TimeOps deploys to your Docker hosts."
+        actions={
+          <Button
+            render={<Link to="/docker-apps/new" search={{ dockerHostId: search.dockerHostId }} />}
+          >
+            <Icon name="add" data-icon="inline-start" />
+            New Docker app
+          </Button>
+        }
+      />
 
       <div className="flex shrink-0 flex-wrap items-center gap-2.5">
         <InputGroup className="w-full sm:w-72">

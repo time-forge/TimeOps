@@ -43,7 +43,7 @@ export function NavigationCard({
   }
 
   return (
-    <Card className="max-w-2xl">
+    <Card>
       <CardHeader>
         <CardTitle>Navigation</CardTitle>
         <CardDescription>

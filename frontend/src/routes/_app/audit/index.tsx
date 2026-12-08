@@ -42,6 +42,7 @@ import {
 } from "@/lib/audit"
 import { STICKY_HEADER } from "@/lib/data-list"
 import { formatAgo } from "@/lib/format"
+import { PageHeader } from "@/components/shared/page-header"
 
 const searchSchema = z.object({
   q: z.string().optional().catch(undefined),
@@ -93,15 +94,11 @@ function AuditPage() {
 
   return (
     <ListPage>
-      <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-page-title">Audit log</h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Who changed what, and when: changes, deletes, secret reveals and secrets sent to a host.
-            Never secret values.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        divider={false}
+        title="Audit log"
+        description="Who changed what, and when: changes, deletes, secret reveals and secrets sent to a host. Never secret values."
+      />
 
       <div className="flex shrink-0 flex-wrap items-center gap-2.5">
         <Select

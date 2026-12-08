@@ -34,6 +34,7 @@ import { getErrorMessage } from "@/lib/api-response"
 import { STICKY_HEADER } from "@/lib/data-list"
 import { formatAgo } from "@/lib/format"
 import { secretReference } from "@/lib/secret-name"
+import { PageHeader, PageCount } from "@/components/shared/page-header"
 
 export const Route = createFileRoute("/_app/secrets/")({
   component: SecretsPage,
@@ -68,46 +69,45 @@ function SecretsPage() {
 
   return (
     <ListPage>
-      <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-page-title">Secrets</h1>
-            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-              {data ? `${data.length} secrets` : "…"}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
+      <PageHeader
+        divider={false}
+        title="Secrets"
+        meta={<PageCount>{data ? `${data.length} secrets` : "…"}</PageCount>}
+        description={
+          <>
             Passwords and keys applications reference as{" "}
             <code className="font-mono">{secretReference("NAME")}</code>. Stored encrypted; values
             are never shown again.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            items={groupItems}
-            value={groupFilter}
-            onValueChange={(v) => v && setGroupFilter(v)}
-          >
-            <SelectTrigger className="w-44" aria-label="Group">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {groupItems.map((g) => (
-                <SelectItem key={g.value} value={g.value}>
-                  {g.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button variant="outline" onClick={() => setManagingGroups(true)}>
-            Groups
-          </Button>
-          <Button onClick={() => setCreating(true)}>
-            <Plus data-icon="inline-start" />
-            New secret
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+        actions={
+          <>
+            <Select
+              items={groupItems}
+              value={groupFilter}
+              onValueChange={(v) => v && setGroupFilter(v)}
+            >
+              <SelectTrigger className="w-44" aria-label="Group">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {groupItems.map((g) => (
+                  <SelectItem key={g.value} value={g.value}>
+                    {g.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button variant="outline" onClick={() => setManagingGroups(true)}>
+              Groups
+            </Button>
+            <Button onClick={() => setCreating(true)}>
+              <Plus data-icon="inline-start" />
+              New secret
+            </Button>
+          </>
+        }
+      />
 
       {error && (
         <div

@@ -37,6 +37,7 @@ import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { chartIconUrl, normalizeRepoUrl } from "@/lib/chart"
 import { STICKY_HEADER } from "@/lib/data-list"
 import { formatAgo } from "@/lib/format"
+import { PageCount, PageHeader } from "@/components/shared/page-header"
 
 const searchSchema = z.object({
   repo: z.string().optional().catch(undefined),
@@ -95,21 +96,13 @@ function ChartsPage() {
 
   return (
     <ListPage>
-      <div className="flex shrink-0 flex-col gap-3 border-b pb-3">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-page-title">Charts</h1>
-            {list.data && (
-              <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-                {list.data.charts.length} charts
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Helm charts of a public repository, read live from its index.yaml. Open one for its
-            README and default values, then create an application from it.
-          </p>
-        </div>
+      <div className="flex shrink-0 flex-col gap-3">
+        <PageHeader
+          divider={false}
+          title="Charts"
+          meta={list.data && <PageCount>{list.data.charts.length} charts</PageCount>}
+          description="Helm charts of a public repository, read live from its index.yaml. Open one for its README and default values, then create an application from it."
+        />
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <Combobox
             items={items}

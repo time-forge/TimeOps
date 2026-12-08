@@ -138,7 +138,7 @@ export function ApiTokensCard() {
   }
 
   return (
-    <Card className="max-w-5xl">
+    <Card>
       <CardHeader>
         <CardTitle>Access tokens</CardTitle>
         <CardDescription>

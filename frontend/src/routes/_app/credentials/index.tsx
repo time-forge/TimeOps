@@ -24,6 +24,7 @@ import { getErrorMessage } from "@/lib/api-response"
 import { CREDENTIAL_KIND_LABEL, CREDENTIAL_USAGE_LABEL } from "@/lib/credential"
 import { STICKY_HEADER } from "@/lib/data-list"
 import { formatAgo } from "@/lib/format"
+import { PageHeader, PageCount } from "@/components/shared/page-header"
 
 export const Route = createFileRoute("/_app/credentials/")({
   component: CredentialsPage,
@@ -46,24 +47,18 @@ function CredentialsPage() {
 
   return (
     <ListPage>
-      <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-page-title">Credentials</h1>
-            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-              {data ? `${data.length} credentials` : "…"}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Logins that servers and Git repositories pick by name. Stored encrypted, never shown
-            again.
-          </p>
-        </div>
-        <Button onClick={() => setDialog({ credential: null })}>
-          <Plus data-icon="inline-start" />
-          New credential
-        </Button>
-      </div>
+      <PageHeader
+        divider={false}
+        title="Credentials"
+        meta={<PageCount>{data ? `${data.length} credentials` : "…"}</PageCount>}
+        description="Logins that servers and Git repositories pick by name. Stored encrypted, never shown again."
+        actions={
+          <Button onClick={() => setDialog({ credential: null })}>
+            <Plus data-icon="inline-start" />
+            New credential
+          </Button>
+        }
+      />
 
       {error && (
         <div

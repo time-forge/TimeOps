@@ -51,6 +51,7 @@ import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
 import { DEFAULT_PAGE_SIZE, MAX_PAGE, STICKY_HEADER, isPageSize } from "@/lib/data-list"
 import { formatAgo, formatDuration, stepCountLabel } from "@/lib/format"
+import { PageHeader, PageCount } from "@/components/shared/page-header"
 
 const STATUSES = [
   "queued",
@@ -160,19 +161,14 @@ function RunsPage() {
 
   return (
     <ListPage>
-      <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-page-title">Runs</h1>
-            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-              {data ? `${data.total} ${filtering ? "matching" : "runs"}` : "…"}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Profiles applied to servers, with their step results and logs.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        divider={false}
+        title="Runs"
+        meta={
+          <PageCount>{data ? `${data.total} ${filtering ? "matching" : "runs"}` : "…"}</PageCount>
+        }
+        description="Profiles applied to servers, with their step results and logs."
+      />
 
       <div className="flex shrink-0 flex-wrap items-center gap-2.5">
         <InputGroup className="w-full sm:w-72">

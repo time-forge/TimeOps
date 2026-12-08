@@ -30,6 +30,7 @@ import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
 import { STICKY_HEADER } from "@/lib/data-list"
 import { formatAgo } from "@/lib/format"
+import { PageHeader, PageCount } from "@/components/shared/page-header"
 
 export const Route = createFileRoute("/_app/clusters/")({
   component: ClustersPage,
@@ -56,37 +57,31 @@ function ClustersPage() {
 
   return (
     <ListPage>
-      <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-page-title">Clusters</h1>
-            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-              {clusters ? `${clusters.length} clusters` : "…"}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Kubernetes clusters TimeOps deploys applications to: k3s from a server, or imported from
-            a kubeconfig.
-          </p>
-        </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button />}>
-            <Plus data-icon="inline-start" />
-            Add cluster
-            <ChevronDown data-icon="inline-end" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => setAddOpen(true)}>
-              <Server />
-              From server
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setImportOpen(true)}>
-              <FileKey />
-              Import kubeconfig
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+      <PageHeader
+        divider={false}
+        title="Clusters"
+        meta={<PageCount>{clusters ? `${clusters.length} clusters` : "…"}</PageCount>}
+        description="Kubernetes clusters TimeOps deploys applications to: k3s from a server, or imported from a kubeconfig."
+        actions={
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button />}>
+              <Plus data-icon="inline-start" />
+              Add cluster
+              <ChevronDown data-icon="inline-end" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => setAddOpen(true)}>
+                <Server />
+                From server
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setImportOpen(true)}>
+                <FileKey />
+                Import kubeconfig
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
+      />
 
       {error && (
         <div

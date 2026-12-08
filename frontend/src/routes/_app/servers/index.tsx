@@ -55,6 +55,7 @@ import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
 import { DEFAULT_PAGE_SIZE, MAX_PAGE, STICKY_HEADER, isPageSize } from "@/lib/data-list"
 import { formatAgo, formatBytes, formatUptime, percent } from "@/lib/format"
+import { PageCount, PageHeader } from "@/components/shared/page-header"
 
 const STATUSES = [
   "ready",
@@ -175,26 +176,29 @@ function ServersPage() {
 
   return (
     <ListPage>
-      <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-page-title">Servers</h1>
-            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
+      <PageHeader
+        divider={false}
+        title="Servers"
+        meta={
+          <>
+            <PageCount>
               {data && !filtering ? `${data.total} servers` : data ? `${data.total} matching` : "…"}
-            </span>
+            </PageCount>
             {newestSample && (
               <span className="ml-2 text-xs text-muted-foreground">
                 updated {formatAgo(newestSample)}
               </span>
             )}
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">Machines TimeOps manages over SSH.</p>
-        </div>
-        <Button onClick={() => setIsAddOpen(true)}>
-          <Plus data-icon="inline-start" />
-          Add Server
-        </Button>
-      </div>
+          </>
+        }
+        description="Machines TimeOps manages over SSH."
+        actions={
+          <Button onClick={() => setIsAddOpen(true)}>
+            <Plus data-icon="inline-start" />
+            Add Server
+          </Button>
+        }
+      />
 
       <div className="flex shrink-0 flex-wrap items-center gap-2.5">
         <InputGroup className="w-full sm:w-72">

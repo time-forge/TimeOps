@@ -28,6 +28,7 @@ import { getErrorMessage } from "@/lib/api-response"
 import { STICKY_HEADER } from "@/lib/data-list"
 import { formatAgo } from "@/lib/format"
 import { errorKindLabel, shortSha } from "@/lib/source-repository"
+import { PageHeader, PageCount } from "@/components/shared/page-header"
 
 export const Route = createFileRoute("/_app/repositories/")({
   component: RepositoriesPage,
@@ -65,24 +66,18 @@ function RepositoriesPage() {
 
   return (
     <ListPage>
-      <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-page-title">Repositories</h1>
-            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-              {data ? `${data.length} repositories` : "…"}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Git repositories TimeOps reads charts and manifests from. Public, or private with a
-            credential.
-          </p>
-        </div>
-        <Button onClick={() => setDialog({ repository: null })}>
-          <Plus data-icon="inline-start" />
-          Connect repository
-        </Button>
-      </div>
+      <PageHeader
+        divider={false}
+        title="Repositories"
+        meta={<PageCount>{data ? `${data.length} repositories` : "…"}</PageCount>}
+        description="Git repositories TimeOps reads charts and manifests from. Public, or private with a credential."
+        actions={
+          <Button onClick={() => setDialog({ repository: null })}>
+            <Plus data-icon="inline-start" />
+            Connect repository
+          </Button>
+        }
+      />
 
       {error && (
         <div

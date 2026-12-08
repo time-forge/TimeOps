@@ -39,6 +39,7 @@ import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
 import { DEFAULT_PAGE_SIZE, MAX_PAGE, STICKY_HEADER, isPageSize } from "@/lib/data-list"
 import { formatAgo } from "@/lib/format"
+import { PageHeader, PageCount } from "@/components/shared/page-header"
 
 const ALL = "all"
 /** `sortBy` values are response field names (the Api sorts by that property). */
@@ -113,27 +114,26 @@ function ApplicationsPage() {
 
   return (
     <ListPage>
-      <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-page-title">Applications</h1>
-            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-              {data && !filtering
-                ? `${data.total} applications`
-                : data
-                  ? `${data.total} matching`
-                  : "…"}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Helm charts and YAML that TimeOps deploys to your clusters.
-          </p>
-        </div>
-        <Button render={<Link to="/applications/new" search={{ clusterId: search.clusterId }} />}>
-          <Plus data-icon="inline-start" />
-          New application
-        </Button>
-      </div>
+      <PageHeader
+        divider={false}
+        title="Applications"
+        meta={
+          <PageCount>
+            {data && !filtering
+              ? `${data.total} applications`
+              : data
+                ? `${data.total} matching`
+                : "…"}
+          </PageCount>
+        }
+        description="Helm charts and YAML that TimeOps deploys to your clusters."
+        actions={
+          <Button render={<Link to="/applications/new" search={{ clusterId: search.clusterId }} />}>
+            <Plus data-icon="inline-start" />
+            New application
+          </Button>
+        }
+      />
 
       <div className="flex shrink-0 flex-wrap items-center gap-2.5">
         <InputGroup className="w-full sm:w-72">

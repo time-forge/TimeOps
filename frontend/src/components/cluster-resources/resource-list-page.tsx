@@ -38,6 +38,7 @@ import { KIND_INFO, formatAge } from "@/lib/cluster-resource"
 import { DEFAULT_PAGE_SIZE, STICKY_HEADER } from "@/lib/data-list"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
+import { PageCount, PageHeader } from "@/components/shared/page-header"
 
 export type ResourceColumn<T> = {
   id: string
@@ -178,42 +179,40 @@ export function ResourceListPage<K extends ResourceKind>({
 
   return (
     <ListPage>
-      <div className="flex shrink-0 flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2">
-            <KindIcon className="size-6 text-primary" />
-            <h1 className="text-page-title">
-              {title} ({data ? visible.length : "…"})
-            </h1>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">{description}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {filters?.(all)}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setLive(!live)}
-            aria-pressed={live}
-            title={
-              live
-                ? "Refreshing every 5 seconds. Click to pause."
-                : "Paused. Click to refresh every 5 seconds."
-            }
-            className={cn(live && "border-success/30 bg-success/10 text-success")}
-          >
-            <Icon name={live ? "pause" : "play"} data-icon="inline-start" />
-            {live ? "Live" : "Paused"}
-          </Button>
-          <IconButton
-            icon="refresh"
-            label="Refresh now"
-            variant="outline"
-            spin={isFetching}
-            onClick={() => void refetch()}
-          />
-        </div>
-      </div>
+      <PageHeader
+        divider={false}
+        icon={<KindIcon className="size-6 text-primary" />}
+        title={title}
+        meta={<PageCount>{data ? visible.length : "…"}</PageCount>}
+        description={description}
+        actions={
+          <>
+            {filters?.(all)}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setLive(!live)}
+              aria-pressed={live}
+              title={
+                live
+                  ? "Refreshing every 5 seconds. Click to pause."
+                  : "Paused. Click to refresh every 5 seconds."
+              }
+              className={cn(live && "border-success/30 bg-success/10 text-success")}
+            >
+              <Icon name={live ? "pause" : "play"} data-icon="inline-start" />
+              {live ? "Live" : "Paused"}
+            </Button>
+            <IconButton
+              icon="refresh"
+              label="Refresh now"
+              variant="outline"
+              spin={isFetching}
+              onClick={() => void refetch()}
+            />
+          </>
+        }
+      />
 
       <div className="flex shrink-0 flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
         <div className="flex flex-1 items-center gap-2">

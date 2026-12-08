@@ -47,7 +47,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   useDeleteDockerApp,
   useGetDockerAppById,
@@ -67,6 +66,7 @@ import { templateProblems, type TemplateValues } from "@/lib/docker-template"
 import { formatAgo, formatDuration } from "@/lib/format"
 import { resolvedSecrets } from "@/lib/secret-group"
 import { secretReference } from "@/lib/secret-name"
+import { PageTabs } from "@/components/shared/page-tabs"
 
 const TABS = ["containers", "domains", "logs", "exec", "configuration", "runs"] as const
 type Tab = (typeof TABS)[number]
@@ -304,28 +304,18 @@ function DockerAppPage() {
         dockerHostId={app.dockerHostId}
       />
 
-      <Tabs value={tab} onValueChange={(next) => setSearch({ tab: next as Tab })}>
-        <TabsList variant="line" className="w-full justify-start gap-4 border-b">
-          <TabsTrigger value="containers" className="flex-none">
-            Containers ({app.containers.length})
-          </TabsTrigger>
-          <TabsTrigger value="domains" className="flex-none">
-            Domains
-          </TabsTrigger>
-          <TabsTrigger value="logs" className="flex-none">
-            Logs
-          </TabsTrigger>
-          <TabsTrigger value="exec" className="flex-none">
-            Exec
-          </TabsTrigger>
-          <TabsTrigger value="configuration" className="flex-none">
-            Configuration
-          </TabsTrigger>
-          <TabsTrigger value="runs" className="flex-none">
-            Runs ({runs?.total ?? "…"})
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <PageTabs
+        value={tab}
+        onValueChange={(next) => setSearch({ tab: next })}
+        tabs={[
+          { value: "containers", label: `Containers (${app.containers.length})` },
+          { value: "domains", label: "Domains" },
+          { value: "logs", label: "Logs" },
+          { value: "exec", label: "Exec" },
+          { value: "configuration", label: "Configuration" },
+          { value: "runs", label: `Runs (${runs?.total ?? "…"})` },
+        ]}
+      />
 
       {tab === "domains" && (
         <DockerDomainsTab

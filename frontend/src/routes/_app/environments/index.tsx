@@ -29,6 +29,7 @@ import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
 import { STICKY_HEADER } from "@/lib/data-list"
 import { RULE_MODES } from "@/lib/environment"
+import { PageHeader, PageCount } from "@/components/shared/page-header"
 
 export const Route = createFileRoute("/_app/environments/")({
   component: EnvironmentsPage,
@@ -61,24 +62,18 @@ function EnvironmentsPage() {
 
   return (
     <ListPage>
-      <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-page-title">Environments</h1>
-            <span className="rounded-full border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-              {data ? `${data.length} environments` : "…"}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Stages applications belong to, in promotion order. Protected ones ask for their name
-            before apply and uninstall.
-          </p>
-        </div>
-        <Button onClick={() => setDialog({ environment: null })}>
-          <Plus data-icon="inline-start" />
-          New environment
-        </Button>
-      </div>
+      <PageHeader
+        divider={false}
+        title="Environments"
+        meta={<PageCount>{data ? `${data.length} environments` : "…"}</PageCount>}
+        description="Stages applications belong to, in promotion order. Protected ones ask for their name before apply and uninstall."
+        actions={
+          <Button onClick={() => setDialog({ environment: null })}>
+            <Plus data-icon="inline-start" />
+            New environment
+          </Button>
+        }
+      />
 
       {error && (
         <div

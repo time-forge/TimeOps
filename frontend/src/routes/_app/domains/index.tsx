@@ -32,7 +32,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useGetDomainList } from "@/hooks/api/use-domain"
 import { useDebouncedSearch } from "@/hooks/use-debounced"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
@@ -46,6 +45,8 @@ import {
   routeLabel,
   routeTone,
 } from "@/lib/domain"
+import { PageHeader } from "@/components/shared/page-header"
+import { PageTabs } from "@/components/shared/page-tabs"
 
 const ALL = "all"
 const EXPIRING = "expiring"
@@ -98,26 +99,25 @@ function DomainsPage() {
 
   return (
     <ListPage>
-      <div className="flex shrink-0 flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-page-title">Domains</h1>
-          <p className="mt-1 text-xs text-muted-foreground">
+      <PageHeader
+        divider={false}
+        title="Domains"
+        description={
+          <>
             {tab === "domains"
               ? "Every domain of this workspace and the certificate its proxy serves. Add or change a domain on its application's Domains tab."
               : "Base domains of the Docker hosts: one wildcard DNS record, then names under it for every application."}
-          </p>
-        </div>
-      </div>
-      <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)}>
-        <TabsList variant="line" className="w-full justify-start gap-4 border-b">
-          <TabsTrigger value="domains" className="flex-none">
-            Domains
-          </TabsTrigger>
-          <TabsTrigger value="base" className="flex-none">
-            Base domains
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+          </>
+        }
+      />
+      <PageTabs
+        value={tab}
+        onValueChange={setTab}
+        tabs={[
+          { value: "domains", label: "Domains" },
+          { value: "base", label: "Base domains" },
+        ]}
+      />
       {tab === "domains" ? (
         <DomainList workspaceId={workspaceId} />
       ) : (

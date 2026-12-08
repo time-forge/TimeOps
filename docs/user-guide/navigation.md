@@ -5,7 +5,7 @@ environments, charts). A new workspace shows the Docker menus only; an admin tur
 
 ## Change it
 
-1. Open **Settings**.
+1. Open **Settings** (tab **General**).
 2. In **Navigation**, pick one:
    - **Docker** (the default): the Kubernetes section is hidden.
    - **Kubernetes**: the Docker section is hidden.

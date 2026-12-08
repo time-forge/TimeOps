@@ -52,7 +52,7 @@ export function InstanceDomainCard({ workspaceId }: { workspaceId?: string }) {
   const url = domain ? `${domain.https ? "https" : "http"}://${domain.hostname}` : null
 
   return (
-    <Card className="max-w-2xl">
+    <Card>
       <CardHeader>
         <CardTitle>Instance domain</CardTitle>
         <CardDescription>

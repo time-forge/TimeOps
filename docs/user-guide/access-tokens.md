@@ -11,7 +11,7 @@ and it never sees secret values.
 
 ## Create a token
 
-1. Open **Settings** and click **New token** in *Access tokens*.
+1. Open **Settings**, tab **Access tokens**, and click **New token**.
 2. **Name**: where you will use it, e.g. `Claude Code laptop`. Each active token has its own name.
 3. **Expires in**: 7, 30, **90** (default), 180 or 365 days. There is no "never".
 4. **Workspaces**: tick the workspaces the agent may see, or *All workspaces I can access*.
