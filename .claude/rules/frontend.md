@@ -138,6 +138,9 @@ src/
 - Exception: the interactive terminal (`components/terminal/terminal-view.tsx`, `hooks/use-terminal.ts` with a
   server or pod `TerminalTarget`, `/hubs/terminal`; server page and pod shell panel) writes output as-is, because `vim`/`top` need cursor control. It has no sequence numbers and no
   reattach: a dropped connection ends the session (`docs/api/terminal.md`).
+- Every interactive terminal is one `TerminalPanel` (`components/terminal/terminal-panel.tsx`: header with the state
+  badge, connecting overlay, closed bar with Reconnect + `closedActions`); never a hand-built frame around `TerminalView`.
+  The panel never picks its size: the caller passes it in `className` (`flex-1` to fill the page, `h-[45vh]`, fixed…).
 - Hooks (e.g. `useRunStream(runId)`) write into the TanStack Query cache and close the connection on unmount.
 
 ## Auth

@@ -1,9 +1,7 @@
 import { useState } from "react"
 
 import { IconButton } from "@/components/shared/icon-button"
-import { Icon } from "@/components/shared/icons"
-import { TerminalView, type TerminalHandle } from "@/components/terminal/terminal-view"
-import { Button } from "@/components/ui/button"
+import { TerminalPanel } from "@/components/terminal/terminal-panel"
 import {
   Select,
   SelectContent,
@@ -11,11 +9,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Spinner } from "@/components/ui/spinner"
-import { useTerminal } from "@/hooks/use-terminal"
-import { useWorkspaceId } from "@/hooks/use-workspace-id"
-import { TERMINAL_STATE_LABEL, terminalClosedMessage } from "@/lib/terminal"
-import { cn } from "@/lib/utils"
 import { usePodShellStore, type PodShellTarget } from "@/store/pod-shell"
 
 /** Select value meaning "let the server pick" (the pod's default-container annotation, else the first container). */
@@ -35,42 +28,32 @@ export function PodShellPanel({ clusterId }: { clusterId: string }) {
 
 function PodShell({ target }: { target: PodShellTarget }) {
   const close = usePodShellStore((s) => s.close)
-  const workspaceId = useWorkspaceId()
   const [container, setContainer] = useState<string | null>(null)
-  const [view, setView] = useState<TerminalHandle | null>(null)
-  const { state, reconnect } = useTerminal(
-    workspaceId,
-    {
-      kind: "pod",
-      clusterId: target.clusterId,
-      namespace: target.namespace,
-      pod: target.pod,
-      container,
-    },
-    view
-  )
-  const badge = TERMINAL_STATE_LABEL[state.status]
   const containers = [
     { value: DEFAULT_CONTAINER, label: "default container" },
     ...target.containers.map((name) => ({ value: name, label: name })),
   ]
 
   return (
-    <section
-      aria-label={`Shell in pod ${target.pod}`}
-      className="fixed inset-x-0 bottom-0 z-40 flex h-[45vh] min-h-56 flex-col border-t border-zinc-800 bg-[#09090b] text-zinc-200 shadow-2xl"
-    >
-      <header className="flex flex-wrap items-center gap-2 border-b border-zinc-800 px-3 py-1.5 text-xs">
-        <Icon name="shell" className="size-4 text-zinc-400" />
-        <span className="font-semibold">Shell</span>
-        <span className="truncate font-mono text-zinc-400">
-          {target.namespace}/{target.pod}
-        </span>
-        <span className="flex items-center gap-1.5 rounded-full border border-zinc-700 px-2 py-0.5 text-xs">
-          <span className={cn("size-1.5 rounded-full", badge.dot)} />
-          {badge.label}
-        </span>
-        {target.containers.length > 1 && (
+    <TerminalPanel
+      target={{
+        kind: "pod",
+        clusterId: target.clusterId,
+        namespace: target.namespace,
+        pod: target.pod,
+        container,
+      }}
+      title={
+        <>
+          <span className="font-sans font-semibold text-zinc-200">Shell</span> {target.namespace}/
+          {target.pod}
+        </>
+      }
+      label={`Shell in pod ${target.pod}`}
+      connectingText={`Opening a shell in ${target.pod}…`}
+      className="fixed inset-x-0 bottom-0 z-40 h-[45vh] rounded-none border-x-0 border-b-0 shadow-2xl"
+      controls={
+        target.containers.length > 1 && (
           <Select
             items={containers}
             value={container ?? DEFAULT_CONTAINER}
@@ -87,33 +70,9 @@ function PodShell({ target }: { target: PodShellTarget }) {
               ))}
             </SelectContent>
           </Select>
-        )}
-        <div className="ml-auto flex items-center gap-1">
-          {state.status === "closed" && (
-            <IconButton icon="refresh" label="Reconnect" size="sm" onClick={reconnect} />
-          )}
-          <IconButton icon="close" label="Close shell" size="sm" onClick={close} />
-        </div>
-      </header>
-
-      <div className="relative min-h-0 flex-1 p-2">
-        <TerminalView onReady={setView} />
-        {state.status === "connecting" && (
-          <div className="absolute inset-0 flex items-center justify-center gap-2 text-xs text-zinc-400">
-            <Spinner />
-            Opening a shell in {target.pod}…
-          </div>
-        )}
-        {state.status === "closed" && (
-          <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 border-t border-zinc-800 bg-zinc-950/95 px-4 py-2 text-sm">
-            <span>{terminalClosedMessage(state)}</span>
-            <Button size="sm" variant="secondary" onClick={reconnect}>
-              <Icon name="refresh" data-icon="inline-start" />
-              Reconnect
-            </Button>
-          </div>
-        )}
-      </div>
-    </section>
+        )
+      }
+      actions={<IconButton icon="close" label="Close shell" size="sm" onClick={close} />}
+    />
   )
 }
