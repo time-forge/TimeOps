@@ -41,6 +41,7 @@ applications, environments, charts, catalog); the table below keeps its module g
 | | Charts | built (public Helm repositories by URL: list, versions, README, values; create application) | `docs/api/charts.md`; private repositories, OCI, Artifact Hub later |
 | | Catalog | soon | Ready-made applications (n8n, PostgreSQL…) installed in one click from templates, on top of Charts |
 | | Docker templates | built (2026-12-08): Docker → Templates, the built-in templates as cards, Deploy opens the new app form on one; a template's `version` takes any image tag (suggestions or typed, `latest` with a warning) | `docs/api/docker.md`; more templates (n8n…) by adding files; the Kubernetes Catalog stays separate |
+| | Docker shared network | built (2026-12-08, phase 1): `timeops-network` on every Docker host (ensured by Check and every plan / apply, created by install.sh, never removed); template databases join it under the app's name; connection card "Other apps" + compose snippet | spec `2026-12-08-docker-shared-network-design.md`; phase 2: repair a lost attachment (health worker), "Isolate from other apps", the proxy on `timeops-network` |
 | Source & build | Repositories | built (Git over HTTPS, credentials) | `docs/application-delivery.md` item 5 |
 | | **Builds** (CI) | soon | §2: Dockerfile → BuildKit → image, on push (webhooks) |
 | | **Registries** | soon | §3; a `registry` credential kind in the library |

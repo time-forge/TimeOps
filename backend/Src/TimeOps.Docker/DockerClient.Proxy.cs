@@ -165,7 +165,7 @@ public sealed partial class DockerClient
 public sealed class DockerApiSession : IAsyncDisposable
 {
     private const string HostMode = "host";
-    private const string AlreadyConnected = "already exists";
+    private const string AlreadyExists = "already exists";
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
     /// <summary>Docker's built-in networks: a proxy never joins them (container names do not resolve on <c>bridge</c>).</summary>
@@ -177,6 +177,10 @@ public sealed class DockerApiSession : IAsyncDisposable
     private const string Post = "POST";
     private const string ConnectAction = "connect";
     private const string DisconnectAction = "disconnect";
+    private const string AliasesProperty = "Aliases";
+
+    /// <summary>Requests leave out empty parts (a connect without aliases sends no endpoint config).</summary>
+    private static readonly JsonSerializerOptions RequestJson = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
     internal DockerApiSession(DockerClient client, DockerApiConnection connection)
     {
@@ -199,28 +203,77 @@ public sealed class DockerApiSession : IAsyncDisposable
         return new ContainerNetworks(id, (body.Name ?? container).TrimStart('/'), body.State?.Running == true, mode == HostMode ? HostMode : mode, networks);
     }
 
-    /// <summary>Attaches <paramref name="container"/> to <paramref name="network"/>; already attached is fine.</summary>
-    public async Task ConnectNetworkAsync(string network, string container, CancellationToken ct)
+    /// <summary>
+    /// Makes sure <paramref name="network"/> exists: an existing network (TimeOps' or one made by hand) is used as it is and
+    /// nothing else happens; a missing one is created (<see cref="DockerNetworks.Driver"/>, TimeOps' label). A create
+    /// answering "already exists" (another run or the installer created it meanwhile) is not an error.
+    /// </summary>
+    public async Task<NetworkEnsured> EnsureNetworkAsync(string network, CancellationToken ct)
     {
-        var response = await NetworkAsync(network, container, ConnectAction, ct);
-        if (response.Status is 403 or 409 && response.Body.Contains(AlreadyConnected, StringComparison.OrdinalIgnoreCase)) return;
+        ArgumentException.ThrowIfNullOrWhiteSpace(network);
+        var found = await _client.SendApiAsync(_connection, Get, $"{DockerApiConnection.ApiPrefix}/networks/{Uri.EscapeDataString(network)}", null, ct);
+        if (found.Status is >= 200 and < 300) return new NetworkEnsured(false);
+        if (found.Status != 404) DockerClient.EnsureApiOk(found, DockerClient.Operations.NetworkInspect);
+
+        var body = JsonSerializer.Serialize(new NetworkCreateRequest(network, DockerNetworks.Driver,
+            new Dictionary<string, string> { [DockerNetworks.OwnerLabel] = DockerNetworks.OwnerValue }, CheckDuplicate: true));
+        var created = await _client.SendApiAsync(_connection, Post, $"{DockerApiConnection.ApiPrefix}/networks/create", body, ct);
+        if (created.Status is 409 || (created.Status is >= 400 and < 500 && created.Body.Contains(AlreadyExists, StringComparison.OrdinalIgnoreCase)))
+            return new NetworkEnsured(false);
+        DockerClient.EnsureApiOk(created, DockerClient.Operations.NetworkCreate);
+        return new NetworkEnsured(true);
+    }
+
+    /// <summary>
+    /// Attaches <paramref name="container"/> to <paramref name="network"/>, answering to <paramref name="aliases"/> there
+    /// (none: its name only); already attached is fine. When it is attached without every alias (attached by hand), it is
+    /// detached and attached again with them.
+    /// </summary>
+    public async Task ConnectNetworkAsync(string network, string container, CancellationToken ct, IReadOnlyList<string>? aliases = null)
+    {
+        var response = await NetworkAsync(network, container, ConnectAction, aliases, ct);
+        if (response.Status is 403 or 409 && response.Body.Contains(AlreadyExists, StringComparison.OrdinalIgnoreCase))
+        {
+            if (aliases is not { Count: > 0 } || (await AliasesOnAsync(network, container, ct)).IsSupersetOf(aliases)) return;
+            await DisconnectNetworkAsync(network, container, ct);
+            response = await NetworkAsync(network, container, ConnectAction, aliases, ct);
+        }
         DockerClient.EnsureApiOk(response, DockerClient.ProxyOperations.NetworkConnect);
+    }
+
+    /// <summary>The aliases <paramref name="container"/> answers to on <paramref name="network"/> (empty when not attached).</summary>
+    private async Task<HashSet<string>> AliasesOnAsync(string network, string container, CancellationToken ct)
+    {
+        var response = await _client.SendApiAsync(_connection, Get, $"{DockerApiConnection.ApiPrefix}/containers/{Uri.EscapeDataString(container)}/json",
+            null, ct);
+        DockerClient.EnsureApiOk(response, DockerClient.Operations.ContainerInspect);
+        var body = JsonSerializer.Deserialize<InspectBody>(response.Body, Json);
+        var aliases = new HashSet<string>(StringComparer.Ordinal);
+        if (body?.NetworkSettings?.Networks?.TryGetValue(network, out var endpoint) == true
+            && endpoint.ValueKind == JsonValueKind.Object
+            && endpoint.TryGetProperty(AliasesProperty, out var list) && list.ValueKind == JsonValueKind.Array)
+            foreach (var alias in list.EnumerateArray())
+                if (alias.GetString() is { } value) aliases.Add(value);
+        return aliases;
     }
 
     /// <summary>Detaches; a missing network or a container not attached is fine.</summary>
     public async Task DisconnectNetworkAsync(string network, string container, CancellationToken ct)
     {
-        var response = await NetworkAsync(network, container, DisconnectAction, ct);
+        var response = await NetworkAsync(network, container, DisconnectAction, null, ct);
         if (response.Status is 404 or 403) return;
         DockerClient.EnsureApiOk(response, DockerClient.ProxyOperations.NetworkDisconnect);
     }
 
-    private Task<DockerApiResponse> NetworkAsync(string network, string container, string action, CancellationToken ct)
+    private Task<DockerApiResponse> NetworkAsync(string network, string container, string action, IReadOnlyList<string>? aliases, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(network);
         if (!ContainerRef.IsValid(container)) throw new ArgumentException("Not a container name or id.", nameof(container));
+        var request = aliases is { Count: > 0 }
+            ? new NetworkRequest(container, new EndpointConfig([.. aliases]))
+            : new NetworkRequest(container, null);
         return _client.SendApiAsync(_connection, Post, $"{DockerApiConnection.ApiPrefix}/networks/{Uri.EscapeDataString(network)}/{action}",
-            JsonSerializer.Serialize(new NetworkRequest(container)), ct);
+            JsonSerializer.Serialize(request, RequestJson), ct);
     }
 
     public ValueTask DisposeAsync() => _connection.DisposeAsync();
@@ -233,5 +286,15 @@ public sealed class DockerApiSession : IAsyncDisposable
 
     private sealed record InspectNetworkSettings(Dictionary<string, JsonElement>? Networks);
 
-    private sealed record NetworkRequest([property: JsonPropertyName("Container")] string Container);
+    private sealed record NetworkRequest(
+        [property: JsonPropertyName("Container")] string Container,
+        [property: JsonPropertyName("EndpointConfig")] EndpointConfig? EndpointConfig);
+
+    private sealed record EndpointConfig([property: JsonPropertyName("Aliases")] List<string> Aliases);
+
+    private sealed record NetworkCreateRequest(
+        [property: JsonPropertyName("Name")] string Name,
+        [property: JsonPropertyName("Driver")] string Driver,
+        [property: JsonPropertyName("Labels")] Dictionary<string, string> Labels,
+        [property: JsonPropertyName("CheckDuplicate")] bool CheckDuplicate);
 }

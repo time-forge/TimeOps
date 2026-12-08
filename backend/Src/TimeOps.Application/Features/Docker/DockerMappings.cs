@@ -58,7 +58,7 @@ public static class DockerMappings
         var containers = ReadContainers(app.ContainersJson);
         var inputs = ReadMap(app.InputsJson);
         var templateSecrets = ReadMap(app.TemplateSecretsJson);
-        var connection = template?.Connection is { } c ? Connection(c, containers, inputs, templateSecrets, serverHost) : null;
+        var connection = template?.Connection is { } c ? Connection(c, app.Name, containers, inputs, templateSecrets, serverHost) : null;
         return new DockerAppResponse(app.Id, app.Name, app.DockerHostId, hostName, compose, compose is null, app.TimeoutSeconds, app.Deployed,
             app.Revision, app.LastAppliedAt, app.LastRunId, containers, app.ContainersAt, app.CreatedAt, app.CreatedBy, app.UpdatedAt,
             app.SecretGroupIds(), app.SecretRefs(), app.Template, app.TemplateVersion, inputs, templateSecrets, connection,
@@ -69,9 +69,11 @@ public static class DockerMappings
     /// The connection block of a template application. Inside the project network the service name resolves (compose DNS).
     /// From outside: the published host port of the service's port in the last container state; a port published on every
     /// address (<c>0.0.0.0</c>, <c>::</c>) is reached at the server's address, one bound to a single address at that address.
-    /// The password is named (stored input or workspace secret), never included.
+    /// The password is named (stored input or workspace secret), never included. Other applications on the host reach it on
+    /// the shared network by <paramref name="appName"/> (the alias the apply's join step gives it), reported only when the
+    /// stored containers show the attachment.
     /// </summary>
-    public static DockerConnectionResponse Connection(Templates.TemplateConnection connection, IReadOnlyList<DockerContainerResponse> containers,
+    public static DockerConnectionResponse Connection(Templates.TemplateConnection connection, string appName, IReadOnlyList<DockerContainerResponse> containers,
         IReadOnlyDictionary<string, string> inputs, IReadOnlyDictionary<string, string> templateSecrets, string? serverHost)
     {
         var published = containers.Where(c => c.Service == connection.Service)
@@ -83,9 +85,11 @@ public static class DockerMappings
         string? Input(string? name) => name is not null && inputs.TryGetValue(name, out var value) && value.Length > 0 ? value : null;
         var password = connection.Password;
         var secret = password is not null ? templateSecrets.GetValueOrDefault(password) : null;
+        var shared = containers.Any(c => c.Service == connection.Service && c.Networks?.Contains(DockerNetworks.Shared) == true);
         return new DockerConnectionResponse(connection.Scheme, connection.Service, connection.Service, connection.Port, externalHost,
             externalHost is null ? null : published!.HostPort, Input(connection.Database), Input(connection.User),
-            password is not null && secret is null ? password : null, secret, connection.Url);
+            password is not null && secret is null ? password : null, secret, connection.Url,
+            shared ? DockerNetworks.Shared : null, shared ? appName : null);
     }
 
     public static IReadOnlyDictionary<string, string> ReadMap(string json) =>
@@ -116,7 +120,7 @@ public static class DockerMappings
     public static string WriteContainers(IReadOnlyList<ContainerInfo> containers)
     {
         var kept = containers.Select(c => new DockerContainerResponse(c.Service, c.Name, c.Image, c.State, c.Health, c.Status,
-            [.. c.Ports.Select(p => new DockerPortResponse(p.HostIp, p.HostPort, p.ContainerPort, p.Protocol))])).ToList();
+            [.. c.Ports.Select(p => new DockerPortResponse(p.HostIp, p.HostPort, p.ContainerPort, p.Protocol))], c.Networks)).ToList();
         var json = JsonSerializer.Serialize(kept, Json);
         while (json.Length > DockerApp.ContainersJsonMaxLength && kept.Count > 0)
         {
@@ -201,6 +205,9 @@ public static class DockerAppRunSteps
     public const string Write = "Write compose file";
     public const string Pull = "Pull images";
     public const string Up = "Start services";
+
+    /// <summary>Template applications with a connection: the service's container joins the host's shared network.</summary>
+    public const string JoinNetwork = "Join " + DockerNetworks.Shared;
     public const string Down = "Stop services";
     public const string Status = "Status";
 }

@@ -153,6 +153,10 @@ if docker container inspect "$name" >/dev/null 2>&1; then
 fi
 
 docker volume create "$volume" >/dev/null
+# The shared network template databases join (DockerNetworks in TimeOps.Docker; a test keeps the names in step):
+# created only when missing, never removed (uninstall.sh leaves it too). TimeOps ensures it on every host as well.
+docker network inspect timeops-network >/dev/null 2>&1 || \
+  docker network create --driver bridge --label io.timeops.owner=timeops timeops-network >/dev/null
 write_compose
 step "Starting TimeOps $tag on port $port"
 docker compose -p "$name" -f "$compose_file" up -d --remove-orphans

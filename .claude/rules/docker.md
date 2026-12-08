@@ -151,6 +151,21 @@ Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`.
   (`DockerMappings.Connection`, the one place): host and port from the last `compose ps` ports, the password only named
   (stored input or workspace secret), never included. Ports come from compose's `Publishers` (`DockerClient.ParseContainers`).
 
+## Shared network
+
+Spec: `docs/superpowers/specs/2026-12-08-docker-shared-network-design.md`.
+
+- System names are constants of the engine that owns them: `DockerNetworks.Shared` (`timeops-network`),
+  `OwnerLabel` / `OwnerValue`, `Driver`; never a literal elsewhere. `deploy/docker/install.sh` repeats them
+  (`InstallScriptTests` keeps them in step): change both together.
+- Ensure is **check, then create only when missing**: `DockerApiSession.EnsureNetworkAsync` returns `Created = false`
+  silently for an existing network (made by hand too) and for a create answering "already exists"; only other failures
+  throw. Infra calls it only through `DockerSharedNetwork` (host Check, "Check Docker" of every plan and apply; logs only
+  a creation). The network is never removed.
+- Only template applications with a `connection` section join it, after `up`, with `network connect` and the alias
+  `<application name>` (step `DockerAppRunSteps.JoinNetwork`; a failure fails the run). Never add the network to a
+  template's or a user's compose file (compose would register every service name on it).
+
 ## Tests
 
 - Engine tests run the real scripts in a local `sh` with a fake `docker` (and a failing `sudo`) first on the `PATH`

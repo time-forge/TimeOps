@@ -210,6 +210,7 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         return items.Select(e => new ContainerInfo(e.Service ?? "", e.Name ?? "", e.Image ?? "", e.State ?? "", e.Health ?? "", e.Status ?? "")
             {
                 Ports = ParsePorts(e.Publishers),
+                Networks = ParseNetworks(e.Networks),
             })
             .OrderBy(c => c.Service, StringComparer.Ordinal).ThenBy(c => c.Name, StringComparer.Ordinal).ToList();
     }
@@ -245,7 +246,15 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
     }
 
     private sealed record PsEntry(string? Service, string? Name, string? Image, string? State, string? Health, string? Status,
-        List<PsPublisher>? Publishers);
+        List<PsPublisher>? Publishers, string? Networks);
+
+    /// <summary>compose prints <c>Networks</c> as one comma-separated string (empty when stopped).</summary>
+    private static IReadOnlyList<string> ParseNetworks(string? networks) =>
+        (networks ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(n => !DockerApiSession.BuiltInNetworks.Contains(n))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
 
     private sealed record PsPublisher(string? Url, int TargetPort, int PublishedPort, string? Protocol);
 
@@ -349,5 +358,7 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         public const string ContainerInspect = "Docker API container inspect";
         public const string ExecCreate = "Docker API exec create";
         public const string ExecStart = "Docker API exec start";
+        public const string NetworkInspect = "Docker API network inspect";
+        public const string NetworkCreate = "Docker API network create";
     }
 }

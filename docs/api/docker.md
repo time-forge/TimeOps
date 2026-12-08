@@ -44,20 +44,37 @@ configuration is not the one the host runs: it was saved after the last successf
 again (`fromRunId`). A plan or a failed apply leaves it as it was; an uninstall clears it (not deployed). Changed values
 of workspace secrets are not tracked.
 
-**Containers and ports.** `containers[]` = `{ service, name, image, state, health, status, ports[] }` as `compose ps --all`
+**Containers and ports.** `containers[]` = `{ service, name, image, state, health, status, ports[], networks }` as `compose ps --all`
 showed them after the last run or refresh. `ports[]` = `{ hostIp, hostPort, containerPort, protocol: tcp | udp }` from
 compose's `Publishers`: `hostPort` null and `hostIp` empty when the port is only exposed to the project network; a port
 published on IPv4 and IPv6 is listed once per address (`0.0.0.0`, `::`). Containers stored before ports were recorded
-have `ports: []` until the next run or refresh.
+have `ports: []` until the next run or refresh. `networks` = the networks the container is attached to (compose's
+`Networks`, built-in `bridge` / `host` / `none` left out, sorted); null for containers stored before networks were
+recorded (unknown until the next run or refresh).
 
 **Connection** (template applications whose template has a `connection` section; null otherwise):
-`{ scheme, service, internalHost, internalPort, externalHost, externalPort, database, user, passwordInput, passwordSecret, urlTemplate }`.
+`{ scheme, service, internalHost, internalPort, externalHost, externalPort, database, user, passwordInput, passwordSecret, urlTemplate, sharedNetwork, sharedHost }`.
 `internalHost:internalPort` = the service name and port inside the project network. `externalHost` / `externalPort`
 come from the last container state: the published host port of that service's port (tcp); on every address
 (`0.0.0.0`, `::`) → the Docker host's server address, on one address → that address; both null when not published (or
 not seen yet). `database` / `user` = the input values. The password is never included: `passwordInput` names the
 stored secret input (reveal it with the endpoint below), `passwordSecret` the workspace secret it references.
-`urlTemplate` uses `{user}`, `{password}`, `{host}`, `{port}`, `{database}`, filled by the client.
+`urlTemplate` uses `{user}`, `{password}`, `{host}`, `{port}`, `{database}`, filled by the client (with `sharedHost`
+when present, else the external address, else the internal one). `sharedNetwork` = `timeops-network` and `sharedHost` =
+the application's name when the last container state shows the service's container on the shared network (see
+"Shared network"); both null otherwise (not deployed yet, deployed before the network existed, or recreated outside
+TimeOps: apply to join it). Other applications on the host reach it at `sharedHost:internalPort`.
+
+**Shared network** (spec `docs/superpowers/specs/2026-12-08-docker-shared-network-design.md`): every Docker host has one
+network owned by TimeOps, `timeops-network` (bridge, label `io.timeops.owner=timeops`; constants `DockerNetworks` in
+`TimeOps.Docker`). It is ensured (checked, created only when missing, an existing one left as it is and nothing
+logged) by **Check** on the host and in the step "Check Docker" of every plan and apply (the run logs
+`Created timeops-network` only when it created it); never removed (uninstall, delete app and delete host leave it).
+An apply of a template application with a `connection` section adds the step **Join timeops-network** after "Start
+services": the service's container is attached with the alias `<application name>` (never the service name), logged as
+`<container> joined timeops-network as <name>`; a failure fails the run (the containers stay up). Compose applications
+are never attached: a compose file that wants it declares `timeops-network` as an `external` network. The platform
+installer (`deploy/docker/install.sh`) creates it beforehand with the same name and label.
 
 `compose` is stored only as ciphertext (purpose `docker-compose`), never logged; it reaches the host base64-encoded
 inside the run's script and is written to `~/.timeops/docker/<name>/compose.yaml` (mode 600). Relative paths and

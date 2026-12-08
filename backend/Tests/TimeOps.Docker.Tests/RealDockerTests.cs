@@ -131,6 +131,55 @@ public sealed class RealDockerTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Two projects whose service is named <c>db</c> join the shared network under their project names: a third container
+    /// on the network reaches both by those names, and <c>db</c> does not resolve there. Leaves the network (never removed).
+    /// </summary>
+    [Fact]
+    public async Task SharedNetwork_OnRealDocker_AliasesOnly()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable(EnableVariable) == "1", $"Set {EnableVariable}=1 to run against the local Docker.");
+        Directory.CreateDirectory(_home);
+        var client = new DockerClient(new LocalShell(_home), Timeout);
+        const string compose = "services:\n  db:\n    image: nginx:alpine\n";
+        ComposeProject[] projects = [new(ProjectName + "-a"), new(ProjectName + "-b")];
+        void Log(string line, bool _) { }
+        try
+        {
+            await using (var api = await client.OpenApiSessionAsync(Ct))
+                await api.EnsureNetworkAsync(DockerNetworks.Shared, Ct);
+            await using (var api = await client.OpenApiSessionAsync(Ct))
+                Assert.False((await api.EnsureNetworkAsync(DockerNetworks.Shared, Ct)).Created);
+            foreach (var project in projects)
+            {
+                await client.WriteAsync(project, compose, null, Ct);
+                await client.UpAsync(project, 120, Log, Ct);
+                var container = Assert.Single(await client.PsAsync(project, Ct)).Name;
+                await using var api = await client.OpenApiSessionAsync(Ct);
+                await api.ConnectNetworkAsync(DockerNetworks.Shared, container, Ct, [project.Name]);
+                await api.ConnectNetworkAsync(DockerNetworks.Shared, container, Ct, [project.Name]); // again: no error
+                Assert.Contains(DockerNetworks.Shared, Assert.Single(await client.PsAsync(project, Ct)).Networks);
+            }
+
+            var probe = $"wget -q -T 5 -O /dev/null http://{projects[0].Name}/ && wget -q -T 5 -O /dev/null http://{projects[1].Name}/ "
+                + "&& ! nslookup db >/dev/null 2>&1";
+            Assert.Equal(0, await DockerExitAsync("run", "--rm", "--network", DockerNetworks.Shared, "nginx:alpine", "sh", "-c", probe));
+        }
+        finally
+        {
+            foreach (var project in projects) await client.DownAsync(project, Timeout, Log, Ct);
+        }
+    }
+
+    private static async Task<int> DockerExitAsync(params string[] args)
+    {
+        using var process = Process.Start(new ProcessStartInfo("docker", args) { RedirectStandardOutput = true, RedirectStandardError = true })!;
+        await process.StandardOutput.ReadToEndAsync(Ct);
+        await process.StandardError.ReadToEndAsync(Ct);
+        await process.WaitForExitAsync(Ct);
+        return process.ExitCode;
+    }
+
     private static async Task<string> ReadAllAsync(ContainerShell shell)
     {
         var text = new System.Text.StringBuilder();

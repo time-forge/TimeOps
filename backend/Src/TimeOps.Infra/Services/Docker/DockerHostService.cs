@@ -85,6 +85,8 @@ public sealed class DockerHostService(
         {
             await using var session = await sessions.OpenAsync(host, ct);
             var versions = await session.Client.CheckAsync(ct);
+            // A new host is ready at once for a compose declaring the shared network; an existing one is left as it is.
+            await DockerSharedNetwork.EnsureAsync(session.Client, null, ct);
             host.RecordCheck(versions.DockerVersion, versions.ComposeVersion, versions.UsesSudo, Now);
         }
         catch (Exception error) when (error is DockerHostConnectException or DockerCommandException or TimeoutException or IOException)

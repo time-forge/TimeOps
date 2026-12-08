@@ -3077,6 +3077,8 @@ export interface components {
             passwordInput: null | string;
             passwordSecret: null | string;
             urlTemplate: string;
+            sharedNetwork?: null | string;
+            sharedHost?: null | string;
         };
         DockerContainerLogResponse: {
             text: string;
@@ -3090,6 +3092,7 @@ export interface components {
             health: string;
             status: string;
             ports: components["schemas"]["DockerPortResponse"][];
+            networks?: null | string[];
         };
         DockerDomainListResponse: {
             domains: components["schemas"]["DockerDomainResponse"][];

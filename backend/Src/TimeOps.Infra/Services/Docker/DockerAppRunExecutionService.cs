@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Features.Docker;
+using TimeOps.Application.Features.Docker.Templates;
 using TimeOps.Application.Features.Outbox;
 using TimeOps.Application.Features.Health;
 using TimeOps.Application.Features.Runs;
@@ -33,6 +34,7 @@ public sealed class DockerAppRunExecutionService(
     ISecretResolutionService resolution,
     IAppHealthService health,
     IDockerRouteSync routeSync,
+    DockerTemplateCatalog templates,
     IOutbox outbox,
     IOptions<ProvisioningOptions> options,
     TimeProvider time,
@@ -78,6 +80,8 @@ public sealed class DockerAppRunExecutionService(
     private const string ListSeparator = ", ";
     private const string ChangeFormat = "{0,-9} {1} {2}";
     private const string NoChangesLine = "Nothing to change.";
+    private const string NothingToJoinFormat =
+        "Service '{0}' has no container after start, so it could not join {1}: other applications cannot reach it.";
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
@@ -245,6 +249,8 @@ public sealed class DockerAppRunExecutionService(
         await reporter.StepAsync(DockerAppRunSteps.CheckDocker, ct);
         var versions = await client.CheckAsync(ct);
         reporter.Line(Format(VersionsFormat, versions.DockerVersion, versions.ComposeVersion, versions.UsesSudo ? ThroughSudo : ""));
+        // Plan too: a compose declaring the shared network as external fails its dry run without it. Logs only a creation.
+        if (run.Mode != DockerAppRunMode.Uninstall) await DockerSharedNetwork.EnsureAsync(client, reporter.Line, ct);
 
         var longTimeout = TimeSpan.FromSeconds(run.TimeoutSeconds) + options.Value.DefaultStepTimeout;
         switch (run.Mode)
@@ -271,6 +277,14 @@ public sealed class DockerAppRunExecutionService(
                 await client.PullAsync(project, longTimeout, Log, ct);
                 await reporter.StepAsync(DockerAppRunSteps.Up, ct);
                 await client.UpAsync(project, run.TimeoutSeconds, Log, ct);
+                // Template databases join the shared network under the application's name (never their service name).
+                if (app.Template is { } templateName && templates.Find(templateName)?.Connection is { } connection)
+                {
+                    await reporter.StepAsync(DockerAppRunSteps.JoinNetwork, ct);
+                    var started = await client.PsAsync(project, ct);
+                    if (!await DockerSharedNetwork.JoinAsync(client, started, connection.Service, project.Name, reporter.Line, ct))
+                        return (RunStatus.Failed, Format(NothingToJoinFormat, connection.Service, DockerNetworks.Shared));
+                }
                 break;
 
             case DockerAppRunMode.Uninstall:

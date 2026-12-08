@@ -108,7 +108,7 @@ public sealed class DockerConnectionTests
     {
         var containers = new[] { Container("db", new DockerPortResponse("127.0.0.1", 6000, 5432, "tcp"), new DockerPortResponse("::", 5433, 5432, "tcp")) };
 
-        var connection = DockerMappings.Connection(Postgres, containers, Inputs, NoSecrets, "10.0.0.5");
+        var connection = DockerMappings.Connection(Postgres, "pg", containers, Inputs, NoSecrets, "10.0.0.5");
 
         Assert.Equal(new DockerConnectionResponse("postgres", "db", "db", 5432, "10.0.0.5", 5433, "app", "postgres", "password", null, Postgres.Url),
             connection);
@@ -119,7 +119,7 @@ public sealed class DockerConnectionTests
     {
         var containers = new[] { Container("db", new DockerPortResponse("127.0.0.1", 6000, 5432, "tcp")) };
 
-        var connection = DockerMappings.Connection(Postgres, containers, Inputs, NoSecrets, "10.0.0.5");
+        var connection = DockerMappings.Connection(Postgres, "pg", containers, Inputs, NoSecrets, "10.0.0.5");
 
         Assert.Equal(("127.0.0.1", (int?)6000), (connection.ExternalHost, connection.ExternalPort));
     }
@@ -133,7 +133,7 @@ public sealed class DockerConnectionTests
             Container("web", new DockerPortResponse("0.0.0.0", 5432, 5432, "tcp")),
         };
 
-        var connection = DockerMappings.Connection(Postgres, containers, Inputs, NoSecrets, "10.0.0.5");
+        var connection = DockerMappings.Connection(Postgres, "pg", containers, Inputs, NoSecrets, "10.0.0.5");
 
         Assert.Equal(((string?)null, (int?)null), (connection.ExternalHost, connection.ExternalPort));
         Assert.Equal(("db", 5432), (connection.InternalHost, connection.InternalPort));
@@ -144,7 +144,7 @@ public sealed class DockerConnectionTests
     {
         var containers = new[] { Container("db", new DockerPortResponse("0.0.0.0", 5433, 5432, "tcp")) };
 
-        var connection = DockerMappings.Connection(Postgres, containers, Inputs, NoSecrets, serverHost: null);
+        var connection = DockerMappings.Connection(Postgres, "pg", containers, Inputs, NoSecrets, serverHost: null);
 
         Assert.Equal(((string?)null, (int?)null), (connection.ExternalHost, connection.ExternalPort));
     }
@@ -152,7 +152,7 @@ public sealed class DockerConnectionTests
     [Fact]
     public void Connection_PasswordFromAWorkspaceSecret_NamesTheSecret_NotTheInput()
     {
-        var connection = DockerMappings.Connection(Postgres, [], Inputs, new Dictionary<string, string> { ["password"] = "DB_PASS" }, "10.0.0.5");
+        var connection = DockerMappings.Connection(Postgres, "pg", [], Inputs, new Dictionary<string, string> { ["password"] = "DB_PASS" }, "10.0.0.5");
 
         Assert.Equal(((string?)null, "DB_PASS"), (connection.PasswordInput, connection.PasswordSecret));
     }

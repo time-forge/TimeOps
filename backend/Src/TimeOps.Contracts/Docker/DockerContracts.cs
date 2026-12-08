@@ -83,8 +83,10 @@ public sealed record DockerPortResponse(string HostIp, int? HostPort, int Contai
 
 /// <param name="Health">Empty when the service has no health check.</param>
 /// <param name="Ports">Published and exposed ports; a port published on several host addresses is listed once per address.</param>
+/// <param name="Networks">Networks the container is attached to (built-in ones left out, sorted); null when recorded before
+/// networks were stored (unknown).</param>
 public sealed record DockerContainerResponse(string Service, string Name, string Image, string State, string Health, string Status,
-    IReadOnlyList<DockerPortResponse> Ports);
+    IReadOnlyList<DockerPortResponse> Ports, IReadOnlyList<string>? Networks = null);
 
 /// <summary>
 /// How to reach a template application's main service; never holds a password. Inside the project network:
@@ -96,8 +98,13 @@ public sealed record DockerContainerResponse(string Service, string Name, string
 /// <param name="PasswordInput">The secret input whose value is stored on the application (reveal with <c>POST …/template-values/{input}/reveal</c>).</param>
 /// <param name="PasswordSecret">The workspace secret holding the password, when the input references one.</param>
 /// <param name="UrlTemplate">Pattern with <c>{user}</c>, <c>{password}</c>, <c>{host}</c>, <c>{port}</c>, <c>{database}</c>.</param>
+/// <param name="SharedNetwork">The host's shared network (<c>timeops-network</c>) when the service's container is attached to it
+/// in the last container state; null otherwise (not deployed, deployed before, or recreated outside TimeOps).</param>
+/// <param name="SharedHost">The name other applications on <paramref name="SharedNetwork"/> reach it by (the application's
+/// name), at <paramref name="InternalPort"/>; null when not attached.</param>
 public sealed record DockerConnectionResponse(string Scheme, string Service, string InternalHost, int InternalPort, string? ExternalHost,
-    int? ExternalPort, string? Database, string? User, string? PasswordInput, string? PasswordSecret, string UrlTemplate);
+    int? ExternalPort, string? Database, string? User, string? PasswordInput, string? PasswordSecret, string UrlTemplate,
+    string? SharedNetwork = null, string? SharedHost = null);
 
 public sealed record DockerAppSummaryResponse(
     Guid Id,

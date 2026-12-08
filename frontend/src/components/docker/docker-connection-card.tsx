@@ -26,6 +26,25 @@ function fillUrl(c: DockerConnection, host: string, port: number, password: stri
   return c.urlTemplate.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match)
 }
 
+/**
+ * The lines a user's compose file needs to reach the database on the shared network: the service joins it (declared
+ * external, under the name the Api gave) and gets the URL.
+ */
+function composeSnippet(network: string, url: string) {
+  return [
+    "services:",
+    "  <your-service>:",
+    "    networks: [default, timeops]",
+    "    environment:",
+    `      DATABASE_URL: ${JSON.stringify(url)}`,
+    "networks:",
+    "  timeops:",
+    "    external: true",
+    `    name: ${network}`,
+    "",
+  ].join("\n")
+}
+
 function CopyValue({ value, label }: { value: string; label: string }) {
   const { copied, copy } = useCopy()
   return (
@@ -48,18 +67,22 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /**
- * How to reach a template app's main service (`DockerAppResponse.connection`): inside the project network and, when
- * published, from outside. The response never holds the password: a stored one is revealed on demand (audited by the
+ * How to reach a template app's main service (`DockerAppResponse.connection`): inside the project network, from other
+ * apps of the host on the shared network (`sharedHost`, the app's name, once an apply joined it) and, when published,
+ * from outside. The URL uses the shared host when there is one, else the published address, else the internal one. The response never holds the password: a stored one is revealed on demand (audited by the
  * Api, kept in this component only). A workspace secret is never revealed (no reveal for workspace secrets): the card
  * names it and its group (a link to Secrets filtered on it) and copies its reference, `${{ secrets.NAME }}`; the URL is
  * copied with that reference as the password, which TimeOps resolves where it is used.
  */
 export function DockerConnectionCard({
   connection: c,
+  deployed,
   secretGroupIds,
   onReveal,
 }: {
   connection: DockerConnection
+  /** Whether the app is deployed: a deployed app off the shared network needs an apply to join it. */
+  deployed: boolean
   /** The app's secret groups, in order: the group holding `c.passwordSecret` is the last one with that name. */
   secretGroupIds: string[]
   /** Reveals `c.passwordInput` (audited). */
@@ -79,10 +102,16 @@ export function DockerConnectionCard({
   const [loading, setLoading] = useState(false)
   const { copied: urlCopied, copy: copyUrl } = useCopy()
   const { copied: passwordCopied, copy: copyPassword } = useCopy()
+  const { copied: snippetCopied, copy: copySnippet } = useCopy()
 
   const external = c.externalHost !== null && c.externalPort !== null
-  const host = external ? c.externalHost! : c.internalHost
-  const port = external ? c.externalPort! : c.internalPort
+  const sharedHost = c.sharedHost ?? null
+  const sharedNetwork = c.sharedNetwork ?? null
+  const host = sharedHost ?? (external ? c.externalHost! : c.internalHost)
+  const port = sharedHost !== null ? c.internalPort : external ? c.externalPort! : c.internalPort
+  /** The URL to copy: the revealed stored password, else the workspace secret's reference. */
+  const copiedUrl = (revealed: string | null) =>
+    fillUrl(c, host, port, revealed !== null ? encodeURIComponent(revealed) : (reference ?? ""))
 
   const load = async () => {
     if (password !== null) return password
@@ -103,7 +132,11 @@ export function DockerConnectionCard({
         <span className="font-semibold">Connection</span>
         <span className="font-mono text-muted-foreground">{c.scheme}</span>
         <span className="ml-auto text-muted-foreground">
-          {external ? "Published on the host" : "Reachable from containers of this app only"}
+          {external
+            ? "Published on the host"
+            : sharedHost !== null
+              ? "Reachable from apps on this host"
+              : "Reachable from containers of this app only"}
         </span>
       </div>
       <dl className="divide-y">
@@ -115,6 +148,26 @@ export function DockerConnectionCard({
             value={`${c.internalHost}:${c.internalPort}`}
             label="Copy the internal address"
           />
+        </Row>
+        <Row label="Other apps">
+          {sharedHost !== null ? (
+            <>
+              <span className="truncate font-mono">
+                {sharedHost}:{c.internalPort}
+              </span>
+              <CopyValue
+                value={`${sharedHost}:${c.internalPort}`}
+                label="Copy the address for other apps"
+              />
+              <span className="truncate text-muted-foreground">on {sharedNetwork}</span>
+            </>
+          ) : (
+            <span className="text-muted-foreground">
+              {deployed
+                ? "Not on the shared network: apply to join it."
+                : "Joins the host's shared network on apply."}
+            </span>
+          )}
         </Row>
         <Row label="External">
           {external ? (
@@ -208,15 +261,27 @@ export function DockerConnectionCard({
             }
             size="xs"
             disabled={loading}
-            onClick={() =>
-              void load().then((v) =>
-                copyUrl(
-                  fillUrl(c, host, port, v !== null ? encodeURIComponent(v) : (reference ?? ""))
-                )
-              )
-            }
+            onClick={() => void load().then((v) => copyUrl(copiedUrl(v)))}
           />
         </Row>
+        {sharedNetwork !== null && (
+          <Row label="Compose">
+            <span className="truncate text-muted-foreground">
+              Lines for another app&apos;s compose file to reach it
+            </span>
+            <Button
+              variant="outline"
+              size="xs"
+              disabled={loading}
+              onClick={() =>
+                void load().then((v) => copySnippet(composeSnippet(sharedNetwork, copiedUrl(v))))
+              }
+            >
+              <Icon name={snippetCopied ? "copied" : "copy"} data-icon="inline-start" />
+              Copy compose snippet
+            </Button>
+          </Row>
+        )}
       </dl>
       {reference && (
         <p className="border-t px-4 py-2 text-xs text-muted-foreground">

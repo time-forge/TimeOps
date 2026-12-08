@@ -8,11 +8,14 @@ public sealed record ComposePlan(IReadOnlyList<string> Services, IReadOnlyList<s
 
 /// <summary>
 /// One container of a project (<c>compose ps --all</c>). <see cref="Health"/> is empty without a health check.
-/// <see cref="Ports"/>: compose's <c>Publishers</c>, published and exposed ones.
+/// <see cref="Ports"/>: compose's <c>Publishers</c>, published and exposed ones. <see cref="Networks"/>: the networks it is
+/// attached to (compose's <c>Networks</c>), built-in ones (<c>bridge</c>, <c>host</c>, <c>none</c>) left out, sorted.
 /// </summary>
 public sealed record ContainerInfo(string Service, string Name, string Image, string State, string Health, string Status)
 {
     public IReadOnlyList<PortInfo> Ports { get; init; } = [];
+
+    public IReadOnlyList<string> Networks { get; init; } = [];
 }
 
 /// <summary>

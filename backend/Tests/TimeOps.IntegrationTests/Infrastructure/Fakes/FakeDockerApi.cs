@@ -16,7 +16,12 @@ namespace TimeOps.IntegrationTests.Infrastructure.Fakes;
 /// </summary>
 public sealed class FakeDockerApi(FakeDockerDaemon daemon)
 {
+    private readonly FakeDockerDaemon daemon = daemon;
+
     public const string OldApiPrefix = "oldapi";
+    /// <summary>Hosts with this prefix refuse to attach a container to <c>timeops-network</c> (500).</summary>
+    public const string FailJoinPrefix = "failjoin";
+    private const string SharedNetwork = "timeops-network";
     public const string Prompt = "/ # ";
     private const int DockerMissingExit = 91;
 
@@ -35,6 +40,12 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
 
     /// <summary>(host, network) → containers connected by the API (network connect / disconnect).</summary>
     public ConcurrentDictionary<(string Host, string Network), ConcurrentDictionary<string, bool>> Connections { get; } = new();
+
+    /// <summary>(host, network) → labels: networks that exist on the host (network inspect / create).</summary>
+    public ConcurrentDictionary<(string Host, string Network), Dictionary<string, string>> Networks { get; } = new();
+
+    /// <summary>Every network create received (host, name), in order.</summary>
+    public ConcurrentQueue<(string Host, string Network)> NetworkCreates { get; } = new();
 
     /// <summary>Everything the shells received (to check what reached the container).</summary>
     public ConcurrentQueue<string> Input { get; } = new();
@@ -157,21 +168,59 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                         var container = Uri.UnescapeDataString(name);
                         var network = container[..container.LastIndexOf('-')];
                         network = network[..network.LastIndexOf('-')] + "_default";
+                        var endpoints = new Dictionary<string, object> { [network] = new { } };
+                        foreach (var (attached, aliases) in _api.daemon.AttachedTo(_host, container)) endpoints[attached] = new { Aliases = aliases };
                         Respond(200, JsonSerializer.Serialize(new
                         {
                             Id = IdOf(container),
                             Name = "/" + container,
                             State = new { Running = running.Value },
                             HostConfig = new { NetworkMode = network },
-                            NetworkSettings = new { Networks = new Dictionary<string, object> { [network] = new { } } },
+                            NetworkSettings = new { Networks = endpoints },
                         }));
                     }
                     return;
+                case ["networks", "create"] when method == "POST":
+                    var created = JsonDocument.Parse(body).RootElement;
+                    var createdName = created.GetProperty("Name").GetString()!;
+                    _api.NetworkCreates.Enqueue((_host, createdName));
+                    var labels = created.GetProperty("Labels").EnumerateObject().ToDictionary(l => l.Name, l => l.Value.GetString()!);
+                    if (!_api.Networks.TryAdd((_host, createdName), labels))
+                        Respond(409, $$"""{"message":"network with name {{createdName}} already exists"}""");
+                    else Respond(201, """{"Id":"n1","Warning":""}""");
+                    return;
+                case ["networks", var inspectedNetwork] when method == "GET":
+                    if (_api.Networks.ContainsKey((_host, Uri.UnescapeDataString(inspectedNetwork)))) Respond(200, """{"Id":"n1"}""");
+                    else Respond(404, """{"message":"network not found"}""");
+                    return;
                 case ["networks", var network, var action and ("connect" or "disconnect")]:
-                    var target = JsonDocument.Parse(body).RootElement.GetProperty("Container").GetString()!;
-                    var members = _api.Connections.GetOrAdd((_host, Uri.UnescapeDataString(network)), _ => new ConcurrentDictionary<string, bool>());
-                    if (action == "connect") members[target] = true;
-                    else members.TryRemove(target, out _);
+                    var networkName = Uri.UnescapeDataString(network);
+                    var connect = JsonDocument.Parse(body).RootElement;
+                    var target = connect.GetProperty("Container").GetString()!;
+                    if (action == "connect" && networkName == SharedNetwork && Prefix(_host) == FailJoinPrefix)
+                    {
+                        Respond(500, """{"message":"network sandbox join failed"}""");
+                        return;
+                    }
+                    var members = _api.Connections.GetOrAdd((_host, networkName), _ => new ConcurrentDictionary<string, bool>());
+                    var attachedTo = _api.daemon.AttachedTo(_host, target);
+                    if (action == "connect")
+                    {
+                        if (attachedTo.ContainsKey(networkName))
+                        {
+                            Respond(403, $$"""{"message":"endpoint with name {{target}} already exists in network {{networkName}}"}""");
+                            return;
+                        }
+                        members[target] = true;
+                        attachedTo[networkName] = connect.TryGetProperty("EndpointConfig", out var endpoint)
+                            ? [.. endpoint.GetProperty("Aliases").EnumerateArray().Select(a => a.GetString()!)]
+                            : [];
+                    }
+                    else
+                    {
+                        members.TryRemove(target, out _);
+                        attachedTo.TryRemove(networkName, out _);
+                    }
                     Respond(200);
                     return;
                 case ["containers", var id, "exec"]:

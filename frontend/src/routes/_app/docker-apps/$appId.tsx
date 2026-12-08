@@ -369,6 +369,7 @@ function DockerAppPage() {
           {app.connection && (
             <DockerConnectionCard
               connection={app.connection}
+              deployed={app.deployed}
               secretGroupIds={app.secretGroupIds}
               onReveal={async (input) => (await revealValue.mutateAsync({ appId, input })).value}
             />

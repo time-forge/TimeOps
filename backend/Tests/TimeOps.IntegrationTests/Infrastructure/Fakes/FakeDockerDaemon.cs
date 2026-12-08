@@ -50,6 +50,16 @@ public sealed partial class FakeDockerDaemon
     /// <summary>Hosts whose proxy ACME store was moved aside (<c>BackupProxyAcmeAsync</c>), in order.</summary>
     public ConcurrentQueue<string> AcmeBackups { get; } = new();
 
+    /// <summary>host → container → network → aliases: attachments made through the Docker API (<see cref="FakeDockerApi"/>);
+    /// <c>compose down</c> removes the project's containers and with them their attachments.</summary>
+    public ConcurrentDictionary<string, ConcurrentDictionary<string, ConcurrentDictionary<string, string[]>>> Attached { get; } =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The networks <paramref name="container"/> is attached to through the API (network → aliases).</summary>
+    public ConcurrentDictionary<string, string[]> AttachedTo(string host, string container) =>
+        Attached.GetOrAdd(host, _ => new ConcurrentDictionary<string, ConcurrentDictionary<string, string[]>>())
+            .GetOrAdd(container, _ => new ConcurrentDictionary<string, string[]>());
+
     /// <summary>Every script the daemon saw (host, operation).</summary>
     public ConcurrentQueue<(string Host, string Operation, string Script)> Calls { get; } = new();
 
@@ -152,6 +162,9 @@ public sealed partial class FakeDockerDaemon
             case "down":
                 running.TryRemove(project!, out _);
                 envs.TryRemove(project!, out _);
+                if (Attached.TryGetValue(host, out var attached))
+                    foreach (var gone in attached.Keys.Where(c => c.StartsWith(project + "-", StringComparison.Ordinal)))
+                        attached.TryRemove(gone, out _);
                 return (0, "Container " + project + "-web-1  Removed");
             case "logs":
                 // A container of a running project (<project>-<service>-1) has a log; any other is missing (exit 93).
@@ -160,7 +173,7 @@ public sealed partial class FakeDockerDaemon
                     ? (0, $"{container} log line 1\n{container} log line 2\ntail={Decode(TailLine(), script)}")
                     : (ContainerMissingExit, "");
             case "ps":
-                return running.ContainsKey(project!) ? (0, Ps(project!, files.GetValueOrDefault(project!) ?? "")) : (0, "");
+                return running.ContainsKey(project!) ? (0, Ps(host, project!, files.GetValueOrDefault(project!) ?? "")) : (0, "");
             default:
                 return (2, "unknown docker script");
         }
@@ -168,9 +181,18 @@ public sealed partial class FakeDockerDaemon
 
     /// <summary>
     /// <c>compose ps</c> of a running project: a PostgreSQL template's <c>db</c> (5432, published when the file maps it) or
-    /// a <c>web</c> container published on 8080 (IPv4 and IPv6, as compose lists it).
+    /// a <c>web</c> container published on 8080 (IPv4 and IPv6, as compose lists it). <c>Networks</c>: the project's default
+    /// network and those attached through the API.
     /// </summary>
-    private static string Ps(string project, string compose)
+    private string Ps(string host, string project, string compose)
+    {
+        var line = PsLine(project, compose);
+        var container = System.Text.Json.JsonDocument.Parse(line).RootElement.GetProperty("Name").GetString()!;
+        var networks = string.Join(',', new[] { project + "_default" }.Concat(AttachedTo(host, container).Keys.Order(StringComparer.Ordinal)));
+        return line[..^1] + $$""","Networks":"{{networks}}"}""";
+    }
+
+    private static string PsLine(string project, string compose)
     {
         if (compose == InstanceMarker)
             return $$"""{"Service":"timeops","Name":"{{project}}-timeops-1","Image":"ghcr.io/time-forge/timeops","State":"running","Health":"healthy","Status":"Up 1 second","Publishers":[]}""";

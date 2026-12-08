@@ -60,6 +60,36 @@ The other templates work the same way (empty password = generated; the port is o
 
 The data lives in the Docker volume `<name>_data` and survives an uninstall.
 
+### Connect an app to a database
+
+Every Docker host has a shared network, `timeops-network`, that TimeOps creates when it is missing (when the host is
+added or checked, and before every plan and apply) and never removes. A database installed from a template joins it on
+every apply **under the app's name**: an app called `pg` is reachable as `pg:5432` from any other app on the same host,
+whether that app was installed before or after it. Nothing to configure.
+
+- **Another template app** (later templates): it finds the database by that name.
+- **Your own compose file**: add the network to the service that needs the database and declare it external. The
+  database's **Connection** card copies these lines (**Copy compose snippet**) with the URL filled in:
+
+  ```yaml
+  services:
+    web:
+      networks: [default, timeops]
+      environment:
+        DATABASE_URL: "postgres://postgres:${{ secrets.DB_PASSWORD }}@pg:5432/app"
+  networks:
+    timeops:
+      external: true
+      name: timeops-network
+  ```
+
+- **Name your services so they do not clash.** A service of your compose file on `timeops-network` answers to its
+  service name there too, for every app on the host: prefer `n8n-web` to `web` or `db`, and reach databases by their app
+  name, never by `db`.
+
+A database deployed before this network existed, or recreated by hand on the server, shows **Not on the shared network:
+apply to join it** on its Connection card: apply it once.
+
 A template app is changed on its **Configuration** tab (the same form; a password left empty is kept, a new value replaces
 it, `${{ secrets.NAME }}` switches to that secret), never by editing its compose file, which is shown read-only. Apply
 after saving. PostgreSQL sets the password only when it creates the data directory: changing it later needs
@@ -92,9 +122,11 @@ the Docker host is busy with another run, **Inspect active run** shows that run 
 - **Containers**: the containers seen after the last run, with their image, state, ports (`5433→5432` = published on
   the server's port 5433; `5432` alone = only reachable from containers of the same app) and status. TimeOps reads them again
   every 5 minutes in the background (and after every run); press **Refresh** to read them now. The list shows how old
-  the last read is, and **unknown** when the server could not be reached. **Logs** on a container row opens the Logs tab on it. Template apps also show a **Connection** card: the address inside the app (`db:5432`), the address from
+  the last read is, and **unknown** when the server could not be reached. **Logs** on a container row opens the Logs tab on it. Template apps also show a **Connection** card: the address inside the app (`db:5432`), the address for **other
+  apps** on the host (`<app name>:5432` on `timeops-network`, see "Connect an app to a database"), the address from
   outside when the port is published (the server's address and the host port), the user and database, the password
-  (eye / copy, recorded in the audit log; a workspace secret is only named) and a ready-made URL.
+  (eye / copy, recorded in the audit log; a workspace secret is only named), a ready-made URL and **Copy compose
+  snippet**.
 - **Domains**: the web addresses of the app (see "Domains" below).
 - **Logs**: pick a container (service) in the list to read its last lines: stdout and stderr together, refreshed every 10
   seconds while Live (a stopped container's log can still be read). Filter, timestamps, wrap and download are in the

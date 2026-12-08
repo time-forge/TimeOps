@@ -200,6 +200,16 @@ public sealed class DockerClientTests : IDisposable
     }
 
     [Fact]
+    public void ParseContainers_ReadsNetworks_WithoutBuiltIns_Sorted()
+    {
+        const string line = """{"Service":"db","Name":"pg-db-1","Networks":"timeops-network,pg_default,bridge"}""";
+        const string stopped = """{"Service":"db","Name":"pg-db-1","Networks":""}""";
+
+        Assert.Equal(["pg_default", DockerNetworks.Shared], Assert.Single(DockerClient.ParseContainers(line)).Networks);
+        Assert.Empty(Assert.Single(DockerClient.ParseContainers(stopped)).Networks);
+    }
+
+    [Fact]
     public async Task ContainerLogs_PassesTheOptions_AndMergesStderr()
     {
         var log = await Client.ContainerLogsAsync("shop-web-1", new ContainerLogOptions(50, 300, Timestamps: true), Ct);
