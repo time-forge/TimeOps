@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { QueryState } from "@/components/shared/query-state"
 import { ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useGetAppList } from "@/hooks/api/use-app"
 import {
   useGetClusterById,
@@ -148,12 +148,14 @@ function ClusterOverview() {
         </Card>
 
         <Card>
-          <CardHeader className="flex-row items-center justify-between">
-            <CardTitle>Applications</CardTitle>
-            <Button size="sm" render={<Link to="/applications/new" search={{ clusterId }} />}>
-              <Plus data-icon="inline-start" />
-              New application
-            </Button>
+          <CardHeader>
+            <CardTitle className="self-center">Applications</CardTitle>
+            <CardAction>
+              <Button size="sm" render={<Link to="/applications/new" search={{ clusterId }} />}>
+                <Plus data-icon="inline-start" />
+                New application
+              </Button>
+            </CardAction>
           </CardHeader>
           <CardContent className="space-y-1">
             <QueryState isLoading={apps.isLoading} error={apps.error} rows={3} />

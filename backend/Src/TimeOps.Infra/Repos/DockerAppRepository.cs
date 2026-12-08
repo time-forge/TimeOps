@@ -36,6 +36,9 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
         await Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId).GroupBy(a => a.DockerHostId)
             .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
 
+    public Task<int> CountDeployedAsync(Guid workspaceId, CancellationToken ct) =>
+        Set.CountAsync(a => a.WorkspaceId == workspaceId && a.Role != DockerAppRole.Instance && a.Deployed, ct);
+
     public Task<bool> HasAppsOnHostAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct) =>
         Set.AnyAsync(a => a.WorkspaceId == workspaceId && a.DockerHostId == dockerHostId, ct);
 

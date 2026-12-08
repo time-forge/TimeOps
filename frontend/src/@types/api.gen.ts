@@ -1380,6 +1380,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/profiles": {
         parameters: {
             query?: never;
@@ -2094,6 +2110,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["NavigationSettingsResponse"];
+        };
+        ApiResponseOfOverviewResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["OverviewResponse"];
         };
         ApiResponseOfPagedResponseOfAppRunResponse: {
             success: boolean;
@@ -3519,6 +3540,76 @@ export interface components {
             cpuUsageMillicores: null | number;
             /** Format: int64 */
             memoryUsageBytes: null | number;
+        };
+        OverviewClusterResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            status: components["schemas"]["ClusterStatus"];
+            kubeVersion: null | string;
+            /** Format: int32 */
+            nodeCount: number;
+        };
+        OverviewDockerHostResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            dockerVersion: null | string;
+            /** Format: int32 */
+            appCount: number;
+            checkError: null | string;
+            /** Format: date-time */
+            checkedAt: null | string;
+        };
+        OverviewDockerResponse: {
+            /** Format: int32 */
+            hostCount: number;
+            /** Format: int32 */
+            appCount: number;
+            /** Format: int32 */
+            deployedAppCount: number;
+            hosts: components["schemas"]["OverviewDockerHostResponse"][];
+        };
+        OverviewKubernetesResponse: {
+            /** Format: int32 */
+            clusterCount: number;
+            /** Format: int32 */
+            readyClusterCount: number;
+            /** Format: int32 */
+            nodeCount: number;
+            clusters: components["schemas"]["OverviewClusterResponse"][];
+        };
+        OverviewResponse: {
+            runtimeMode: components["schemas"]["RuntimeMode"];
+            servers: components["schemas"]["OverviewServersResponse"];
+            runs: components["schemas"]["OverviewRunsResponse"];
+            docker: null | components["schemas"]["OverviewDockerResponse"];
+            kubernetes: null | components["schemas"]["OverviewKubernetesResponse"];
+        };
+        /** @enum {unknown} */
+        OverviewRunKind: "provision" | "docker_app" | "application";
+        OverviewRunResponse: {
+            kind: components["schemas"]["OverviewRunKind"];
+            /** Format: uuid */
+            id: string;
+            action: string;
+            target: string;
+            status: components["schemas"]["RunStatus"];
+            /** Format: date-time */
+            queuedAt: string;
+        };
+        OverviewRunsResponse: {
+            /** Format: int32 */
+            running: number;
+            /** Format: int32 */
+            total: number;
+            recent: components["schemas"]["OverviewRunResponse"][];
+        };
+        OverviewServersResponse: {
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            ready: number;
         };
         PagedResponseOfAppRunResponse: {
             items: components["schemas"]["AppRunResponse"][];
@@ -9175,6 +9266,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseOfMonitoringOverviewResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfOverviewResponse"];
                 };
             };
             /** @description Not Found */

@@ -50,7 +50,7 @@ applications, environments, charts, catalog); the table below keeps its module g
 | | Monitoring | built (step 1: live overview, `docs/api/monitoring.md`) | See "Monitoring plan" below |
 | | Alerts | soon | Thresholds on the monitoring numbers; notifications |
 | Security | Secrets, Credentials | built | `docs/api/secrets.md`, `docs/api/credentials.md` |
-| Navigation | Runtime mode (Settings → Navigation) | built (2026-12-07): menu sections Docker / Kubernetes; a workspace shows all, Docker only or Kubernetes only | `docs/api/settings.md`; stored as section `navigation` of the `settings` table (2026-12-08), where the appsettings areas move next; later: Overview widgets follow it, a Docker host page with its own menu |
+| Navigation | Runtime mode (Settings → Navigation) | built (2026-12-07): menu sections Docker / Kubernetes; a workspace shows all, Docker only or Kubernetes only | `docs/api/settings.md`; stored as section `navigation` of the `settings` table (2026-12-08), where the appsettings areas move next; Overview follows it (`GET /overview`, `docs/api/overview.md`, 2026-12-08; UI next); later: a Docker host page with its own menu |
 | Administration | Users & roles, Integrations | soon | Invite users, roles per workspace (later: OIDC SSO); Git / DNS providers, notification channels (Slack, email, webhook) |
 | | Settings | built | |
 | Integrations | MCP server | built: personal access tokens (Settings → Access tokens); read-only tools for applications and clusters (resources, events, pod logs) | `docs/mcp.md`; next: run logs, servers; writes behind `mcp:write` |

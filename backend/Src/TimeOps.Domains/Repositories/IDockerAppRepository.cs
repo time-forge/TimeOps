@@ -39,6 +39,9 @@ public interface IDockerAppRepository : IRepository<DockerApp>
     /// <summary>Number of applications per Docker host of the workspace (hosts without any are left out).</summary>
     Task<IReadOnlyDictionary<Guid, int>> CountByHostAsync(Guid workspaceId, CancellationToken ct);
 
+    /// <summary>Deployed applications of the workspace, TimeOps itself (role instance) excluded like in the list (Overview).</summary>
+    Task<int> CountDeployedAsync(Guid workspaceId, CancellationToken ct);
+
     /// <summary>The host has applications (host delete check).</summary>
     Task<bool> HasAppsOnHostAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct);
 
