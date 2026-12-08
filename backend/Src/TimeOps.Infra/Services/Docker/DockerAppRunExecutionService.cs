@@ -277,13 +277,14 @@ public sealed class DockerAppRunExecutionService(
                 await client.PullAsync(project, longTimeout, Log, ct);
                 await reporter.StepAsync(DockerAppRunSteps.Up, ct);
                 await client.UpAsync(project, run.TimeoutSeconds, Log, ct);
-                // Template databases join the shared network under the application's name (never their service name).
-                if (app.Template is { } templateName && templates.Find(templateName)?.Connection is { } connection)
+                // Template databases, and template tools with a web interface (they reach the databases), join the shared
+                // network under the application's name (never their service name).
+                if (app.Template is { } templateName && templates.Find(templateName)?.SharedNetworkService is { } shared)
                 {
                     await reporter.StepAsync(DockerAppRunSteps.JoinNetwork, ct);
                     var started = await client.PsAsync(project, ct);
-                    if (!await DockerSharedNetwork.JoinAsync(client, started, connection.Service, project.Name, reporter.Line, ct))
-                        return (RunStatus.Failed, Format(NothingToJoinFormat, connection.Service, DockerNetworks.Shared));
+                    if (!await DockerSharedNetwork.JoinAsync(client, started, shared, project.Name, reporter.Line, ct))
+                        return (RunStatus.Failed, Format(NothingToJoinFormat, shared, DockerNetworks.Shared));
                 }
                 break;
 

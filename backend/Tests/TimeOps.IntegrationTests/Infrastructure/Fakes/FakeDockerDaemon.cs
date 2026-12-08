@@ -180,8 +180,8 @@ public sealed partial class FakeDockerDaemon
     }
 
     /// <summary>
-    /// <c>compose ps</c> of a running project: a PostgreSQL template's <c>db</c> (5432, published when the file maps it) or
-    /// a <c>web</c> container published on 8080 (IPv4 and IPv6, as compose lists it). <c>Networks</c>: the project's default
+    /// <c>compose ps</c> of a running project: a PostgreSQL template's <c>db</c> (5432, published when the file maps it), the
+    /// pgAdmin template's <c>pgadmin</c> (a template with a web interface), or a <c>web</c> container published on 8080 (IPv4 and IPv6, as compose lists it). <c>Networks</c>: the project's default
     /// network and those attached through the API.
     /// </summary>
     private string Ps(string host, string project, string compose)
@@ -198,6 +198,8 @@ public sealed partial class FakeDockerDaemon
             return $$"""{"Service":"timeops","Name":"{{project}}-timeops-1","Image":"ghcr.io/time-forge/timeops","State":"running","Health":"healthy","Status":"Up 1 second","Publishers":[]}""";
         if (compose.Contains("traefik:", StringComparison.Ordinal))
             return $$"""{"Service":"traefik","Name":"{{project}}-traefik-1","Image":"traefik:v3.6","State":"running","Health":"healthy","Status":"Up 1 second","Publishers":[]}""";
+        if (compose.Contains("pgadmin4:", StringComparison.Ordinal))
+            return $$"""{"Service":"pgadmin","Name":"{{project}}-pgadmin-1","Image":"dpage/pgadmin4:9.19.0","State":"running","Health":"healthy","Status":"Up 1 second","Publishers":[]}""";
         if (!compose.Contains("postgres:", StringComparison.Ordinal))
             return $$"""{"Service":"web","Name":"{{project}}-web-1","Image":"nginx:1.27","State":"running","Health":"","Status":"Up 1 second","Publishers":[{"URL":"0.0.0.0","TargetPort":80,"PublishedPort":8080,"Protocol":"tcp"},{"URL":"::","TargetPort":80,"PublishedPort":8080,"Protocol":"tcp"}]}""";
         var published = PostgresPort().Match(compose);

@@ -1,0 +1,70 @@
+# CloudBeaver in one container: a web database manager for many engines (PostgreSQL, MySQL, MariaDB, SQL Server,
+# ClickHouse, ...). The administrator is created from CB_ADMIN_NAME / CB_ADMIN_PASSWORD on the first start, so the
+# setup page is never left open to whoever opens the site first. It joins the host's shared network (web section), so
+# it reaches the database applications by their application name. Workspace (connections, users) in a named volume,
+# logs capped. The image has bash but no curl: the health check speaks HTTP through bash's /dev/tcp.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: cloudbeaver
+  title: CloudBeaver
+  description: Web database manager for PostgreSQL, MySQL, MariaDB, SQL Server, ClickHouse and more (official cloudbeaver image).
+  version: 1
+  category: application
+  icon: cloudbeaver
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["26.3", "26.2.5"]
+      default: "26.3"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of dbeaver/cloudbeaver: pick a suggestion or type any tag."
+    admin:
+      label: Administrator
+      type: text
+      default: cbadmin
+      pattern: "^[A-Za-z][A-Za-z0-9_.-]{2,63}$"
+      description: The administrator created on the first start.
+    password:
+      label: Administrator password
+      type: secret
+      generate: 32
+      description: "Read on the first start only; change it in CloudBeaver afterwards. Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }}."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes CloudBeaver (8978) on this port of the server; empty = not published (use a domain).
+  compose: |
+    services:
+      cloudbeaver:
+        image: "dbeaver/cloudbeaver:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          CB_SERVER_NAME: "CloudBeaver"
+          CB_ADMIN_NAME: "{{ inputs.admin }}"
+          CB_ADMIN_PASSWORD: "{{ inputs.password }}"
+        ports:
+          - "{{ inputs.port }}:8978"
+        volumes:
+          - data:/opt/cloudbeaver/workspace
+        healthcheck:
+          test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8978 && printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
+          interval: 5s
+          timeout: 20s
+          retries: 20
+          start_period: 30s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  web:
+    service: cloudbeaver
+    port: 8978

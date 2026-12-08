@@ -68,6 +68,18 @@ The other templates work the same way (empty password = generated; the port is o
 
 The data lives in the Docker volume `<name>_data` and survives an uninstall.
 
+Tools and apps (category **Application**) work the same way. They join the server's shared network, so they reach the
+databases (and the other apps) by their **app name**, e.g. a PostgreSQL app named `postgres` is `postgres:5432` from
+pgAdmin. Reach them through a domain (Domains tab: it points at the app's web port by default) or the optional host
+port:
+
+| Template | Fields | Notes |
+|---|---|---|
+| **pgAdmin** | version; login email and password (read on the first start only; change them in pgAdmin later) | Add a server with the PostgreSQL app's name as host, port 5432 |
+| **CloudBeaver** | version; administrator and password (created on the first start, so the setup page is never open to others) | One web UI for PostgreSQL, MySQL, MariaDB, SQL Server, ClickHouse… |
+| **Redis Insight** | version; encryption key (encrypts the connection passwords it saves; keep it) | **No login**: leave the port empty and use it only behind a firewall or VPN. Add a database with the Redis / Valkey / Dragonfly app's name as host, port 6379 |
+| **Uptime Kuma** | version `2` or `1` | **Whoever opens it first creates the administrator**: open it right after the first apply, before adding a public domain |
+
 ### Connect an app to a database
 
 Every Docker host has a shared network, `timeops-network`, that TimeOps creates when it is missing (when the host is

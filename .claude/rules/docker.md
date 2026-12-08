@@ -155,6 +155,9 @@ Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`.
   `deploy.resources.limits` / `reservations`, `memswap_limit`, `cpu_shares`, `cpuset` under every service (parsed
   nodes, never text); a template's compose may not declare `deploy.resources` (the parser refuses it). Compose
   applications write their own; a limit on one is `DOCKER_APP_LIMITS_TEMPLATE_ONLY`.
+- A template's optional `web` section (`service`, `port`: its web interface) is the default target of a new domain
+  (`DockerAppDomainService.DefaultPortFor`: web, then connection, then the first container port) and joins the shared
+  network.
 - A template's optional `connection` section (strictly parsed) drives the response's `connection` block
   (`DockerMappings.Connection`, the one place): host and port from the last `compose ps` ports, the password only named
   (stored input or workspace secret), never included. Ports come from compose's `Publishers` (`DockerClient.ParseContainers`).
@@ -170,8 +173,9 @@ Spec: `docs/superpowers/specs/2026-12-08-docker-shared-network-design.md`.
   silently for an existing network (made by hand too) and for a create answering "already exists"; only other failures
   throw. Infra calls it only through `DockerSharedNetwork` (host Check, "Check Docker" of every plan and apply; logs only
   a creation). The network is never removed.
-- Only template applications with a `connection` section join it, after `up`, with `network connect` and the alias
-  `<application name>` (step `DockerAppRunSteps.JoinNetwork`; a failure fails the run). Never add the network to a
+- Only template applications with a `connection` or a `web` section join it (`DockerTemplate.SharedNetworkService`: the
+  connection's service, else the web interface's; spec `2026-12-08-docker-app-templates-design.md`), after `up`, with
+  `network connect` and the alias `<application name>` (step `DockerAppRunSteps.JoinNetwork`; a failure fails the run). Never add the network to a
   template's or a user's compose file (compose would register every service name on it).
 
 ## Tests

@@ -86,6 +86,41 @@ public sealed class DockerConnectionTests
             i => Assert.Null(DockerTemplateRenderer.Problem(i, DockerTemplateRenderer.Generate(i))));
     }
 
+    [Theory]
+    [InlineData("pgadmin", "pgadmin", 80, "postgresql")]
+    [InlineData("cloudbeaver", "cloudbeaver", 8978, "cloudbeaver")]
+    [InlineData("redisinsight", "redisinsight", 5540, "redisinsight")]
+    [InlineData("uptime-kuma", "uptime-kuma", 3001, "uptime-kuma")]
+    public void BuiltInAppTemplates_RenderWithDefaults_AndDescribeTheirWebInterface(string name, string service, int port, string icon)
+    {
+        var template = DockerTemplateCatalog.BuiltIn.Find(name)!;
+        var values = template.Inputs.Where(i => i.Type != TemplateInputType.Secret && i.Default is not null).ToDictionary(i => i.Name, i => i.Default!);
+        var secrets = template.Inputs.Where(i => i.Type == TemplateInputType.Secret).Select(i => i.Name).ToList();
+
+        var compose = DockerTemplateRenderer.Render(template, values, new Dictionary<string, string>(), secrets);
+
+        Assert.DoesNotContain("{{", compose, StringComparison.Ordinal);
+        Assert.DoesNotContain("ports:", compose, StringComparison.Ordinal); // the optional port input is empty
+        Assert.Null(template.Connection);
+        Assert.Equal(new TemplateWeb(service, port), template.Web);
+        Assert.Equal(service, template.SharedNetworkService);
+        Assert.Equal((TemplateCategories.Application, icon), (template.Category, template.Icon));
+        Assert.All(template.Inputs.Where(i => i.Type == TemplateInputType.Secret),
+            i => Assert.Null(DockerTemplateRenderer.Problem(i, DockerTemplateRenderer.Generate(i))));
+    }
+
+    [Theory]
+    [InlineData("  web:\n    service: nope\n    port: 80", "web.service must be a service")]
+    [InlineData("  web:\n    service: db\n    port: 0", "web.port is required")]
+    [InlineData("  web:\n    service: db\n    port: 80\n    path: /", "path is not a known key")]
+    public void Parse_BadWeb_Throws(string web, string expected)
+    {
+        var yaml = Template("").Replace("  connection:\n", web + "\n", StringComparison.Ordinal);
+
+        var error = Assert.Throws<DockerTemplateException>(() => DockerTemplateParser.Parse(yaml, File));
+        Assert.Contains(expected, error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Parse_WithoutConnection_HasNone()
     {

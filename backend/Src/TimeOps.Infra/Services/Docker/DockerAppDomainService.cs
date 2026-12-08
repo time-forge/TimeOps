@@ -171,9 +171,13 @@ public sealed class DockerAppDomainService(
         return (host, path, request.Port ?? DefaultPortFor(app, template, request.Service));
     }
 
-    /// <summary>The template's connection port for its service, else the first container port seen for the service, else 80.</summary>
+    /// <summary>
+    /// The template's web port for its service, else its connection port, else the first container port seen for the
+    /// service, else 80.
+    /// </summary>
     private static int DefaultPortFor(DockerApp app, DockerTemplate? template, string service)
     {
+        if (template?.Web is { } web && web.Service == service) return web.Port;
         if (template?.Connection is { } connection && connection.Service == service) return connection.Port;
         return DockerMappings.ReadContainers(app.ContainersJson).Where(c => c.Service == service).SelectMany(c => c.Ports)
             .Select(p => (int?)p.ContainerPort).FirstOrDefault() ?? DefaultPort;

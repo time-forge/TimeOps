@@ -112,7 +112,7 @@ containers.
 
 ## Templates
 
-Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`. Built in: `postgres`, `mysql`, `mariadb`, `sqlserver`, `redis`, `valkey`, `dragonfly`, `mongodb`, `clickhouse`, `elasticsearch`, `qdrant`, `chroma` (each with a `connection` section; spec of the ones added on 2026-12-08: `docs/superpowers/specs/2026-12-08-docker-database-templates-design.md`).
+Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`. Built in: `postgres`, `mysql`, `mariadb`, `sqlserver`, `redis`, `valkey`, `dragonfly`, `mongodb`, `clickhouse`, `elasticsearch`, `qdrant`, `chroma` (each with a `connection` section), and the apps `pgadmin`, `cloudbeaver`, `redisinsight`, `uptime-kuma` (a `web` section: spec `docs/superpowers/specs/2026-12-08-docker-app-templates-design.md`). Databases added on 2026-12-08: `docs/superpowers/specs/2026-12-08-docker-database-templates-design.md`.
 
 | Method | Route | Body → success | Errors |
 |---|---|---|---|

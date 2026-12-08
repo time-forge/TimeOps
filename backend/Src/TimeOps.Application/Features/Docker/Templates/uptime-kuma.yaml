@@ -1,0 +1,54 @@
+# Uptime Kuma in one container: uptime monitoring with notifications and status pages. Its administrator is created on
+# the first visit (the image has no setting for it): open it right after the first apply, before adding a public domain.
+# Version 2 asks on first visit for its own database (embedded); data in a named volume, logs capped. It joins the
+# host's shared network (web section), so it can monitor the other applications by their application name.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: uptime-kuma
+  title: Uptime Kuma
+  description: Uptime monitoring with notifications and status pages (official uptime-kuma image). The administrator is created on the first visit.
+  version: 1
+  category: application
+  icon: uptime-kuma
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["2", "1"]
+      default: "2"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of louislam/uptime-kuma: pick a suggestion or type any tag."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes Uptime Kuma (3001) on this port of the server; empty = not published (use a domain). Whoever opens it first creates the administrator: do that right after the first apply."
+  compose: |
+    services:
+      uptime-kuma:
+        image: "louislam/uptime-kuma:{{ inputs.version }}"
+        restart: unless-stopped
+        ports:
+          - "{{ inputs.port }}:3001"
+        volumes:
+          - data:/app/data
+        healthcheck:
+          test: ["CMD-SHELL", "extra/healthcheck"]
+          interval: 5s
+          timeout: 5s
+          retries: 20
+          start_period: 20s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  web:
+    service: uptime-kuma
+    port: 3001

@@ -1,0 +1,64 @@
+# Redis Insight in one container: a web GUI for Redis-compatible stores (Redis, Valkey, Dragonfly). It has no login of
+# its own: whoever reaches it can open every database saved in it. The host port is the user's choice, empty by
+# default, and the description says so; RI_ENCRYPTION_KEY encrypts the saved connection passwords at rest. It joins the
+# host's shared network (web section), so it reaches the stores by their application name. Data in a named volume,
+# logs capped.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: redisinsight
+  title: Redis Insight
+  description: Web GUI for Redis, Valkey and Dragonfly (official redisinsight image). No login of its own.
+  version: 1
+  category: application
+  icon: redisinsight
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["3.10", "2.70"]
+      default: "3.10"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of redis/redisinsight: pick a suggestion or type any tag."
+    encryption_key:
+      label: Encryption key
+      type: secret
+      generate: 32
+      description: "Encrypts the connection passwords Redis Insight saves. Keep it: a new key cannot read them. Empty = generated, stored encrypted on this app."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes Redis Insight (5540) on this port of the server; empty = not published. It has no login: anyone who reaches it can open every saved database. Leave it empty unless a firewall or VPN protects it."
+  compose: |
+    services:
+      redisinsight:
+        image: "redis/redisinsight:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          RI_APP_HOST: "0.0.0.0"
+          RI_APP_PORT: "5540"
+          RI_ENCRYPTION_KEY: "{{ inputs.encryption_key }}"
+        ports:
+          - "{{ inputs.port }}:5540"
+        volumes:
+          - data:/data
+        healthcheck:
+          test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:5540/api/health"]
+          interval: 10s
+          timeout: 10s
+          retries: 10
+          start_period: 10s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  web:
+    service: redisinsight
+    port: 5540

@@ -1,0 +1,68 @@
+# pgAdmin in one container: the web admin UI of PostgreSQL. Its login (email + password) is created on the first start
+# from the environment; changing them later is done inside pgAdmin (the variables are read once). It joins the host's
+# shared network (web section), so it reaches the PostgreSQL applications by their application name. Data (servers,
+# settings) in a named volume, logs capped. Reach it with a domain (HTTPS) or the optional host port.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: pgadmin
+  title: pgAdmin
+  description: Web admin UI for PostgreSQL (official pgadmin4 image). Reaches the PostgreSQL apps on this host by their app name.
+  version: 1
+  category: application
+  icon: postgresql
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["9.19", "9"]
+      default: "9.19"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of dpage/pgadmin4: pick a suggestion or type any tag."
+    email:
+      label: Login email
+      type: text
+      default: admin@example.com
+      pattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+      description: The login created on the first start (pgAdmin refuses addresses on special-use domains such as .local).
+    password:
+      label: Login password
+      type: secret
+      generate: 32
+      description: "Read on the first start only; change it in pgAdmin afterwards. Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }}."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes pgAdmin (80) on this port of the server; empty = not published (use a domain).
+  compose: |
+    services:
+      pgadmin:
+        image: "dpage/pgadmin4:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          PGADMIN_DEFAULT_EMAIL: "{{ inputs.email }}"
+          PGADMIN_DEFAULT_PASSWORD: "{{ inputs.password }}"
+        ports:
+          - "{{ inputs.port }}:80"
+        volumes:
+          - data:/var/lib/pgadmin
+        healthcheck:
+          test: ["CMD", "wget", "-qO-", "http://localhost:80/login"]
+          interval: 5s
+          timeout: 10s
+          retries: 10
+          start_period: 20s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  web:
+    service: pgadmin
+    port: 80

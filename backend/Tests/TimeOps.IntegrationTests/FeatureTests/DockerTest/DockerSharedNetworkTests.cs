@@ -31,9 +31,9 @@ public sealed class DockerSharedNetworkTests(DockerApiFactory api) : IClassFixtu
         return (ws, host, hostName);
     }
 
-    private static async Task<DockerAppResponse> TemplateAppAsync(TestWorkspace ws, Guid hostId, string name = "pg") =>
+    private static async Task<DockerAppResponse> TemplateAppAsync(TestWorkspace ws, Guid hostId, string name = "pg", string template = "postgres") =>
         await ApiAssert.Success<DockerAppResponse>(await ws.Client.PostAsJsonAsync(ws.Url(DockerAppEndpoints.Group),
-            new CreateDockerAppRequest(hostId, name, null, null, null, "postgres", new Dictionary<string, string?>(), null), TestJson.Options, Ct));
+            new CreateDockerAppRequest(hostId, name, null, null, null, template, new Dictionary<string, string?>(), null), TestJson.Options, Ct));
 
     private static async Task<DockerAppResponse> ComposeAppAsync(TestWorkspace ws, Guid hostId, string name = "shop") =>
         await ApiAssert.Success<DockerAppResponse>(await ws.Client.PostAsJsonAsync(ws.Url(DockerAppEndpoints.Group),
@@ -109,6 +109,21 @@ public sealed class DockerSharedNetworkTests(DockerApiFactory api) : IClassFixtu
         Assert.Contains(DockerNetworks.Shared, Assert.Single(applied.Containers).Networks!);
         Assert.Equal((DockerNetworks.Shared, "pg"), (applied.Connection!.SharedNetwork, applied.Connection.SharedHost));
         Assert.Equal(("db", 5432), (applied.Connection.InternalHost, applied.Connection.InternalPort));
+    }
+
+    /// <summary>A template tool with a web interface (no connection) joins too, so it reaches the databases by their app name.</summary>
+    [Fact]
+    public async Task ApplyTemplateWithWeb_JoinsUnderTheAppName_WithoutAConnection()
+    {
+        var (ws, host, hostName) = await HostAsync();
+        var app = await TemplateAppAsync(ws, host.Id, "admin", "pgadmin");
+        Assert.Null(app.Connection);
+
+        var apply = await RunAsync(ws, app.Id, DockerAppRunMode.Apply);
+
+        Assert.Equal((RunStatus.Succeeded, (string?)null), (apply.Run.Status, apply.Run.ErrorMessage));
+        Assert.Contains(apply.Steps, s => s.Name == DockerAppRunSteps.JoinNetwork);
+        Assert.Equal(["admin"], api.Docker.AttachedTo(hostName, "admin-pgadmin-1")[DockerNetworks.Shared]);
     }
 
     [Fact]

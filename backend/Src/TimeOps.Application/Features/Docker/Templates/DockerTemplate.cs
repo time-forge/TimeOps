@@ -41,11 +41,24 @@ public sealed record TemplateInput(
 public sealed record TemplateConnection(string Scheme, string Service, int Port, string? User, string? Database, string? Password, string Url);
 
 /// <summary>
+/// The application's web interface: <see cref="Service"/> (a compose service) serving HTTP on <see cref="Port"/> inside the
+/// project network. A new domain points there by default.
+/// </summary>
+public sealed record TemplateWeb(string Service, int Port);
+
+/// <summary>
 /// A built-in Docker application template: its form (inputs, in order) and the compose YAML they fill. <see cref="Category"/>
 /// and <see cref="Icon"/> are hints for the template picker.
 /// </summary>
 public sealed record DockerTemplate(string Name, string Title, string Description, int Version, string? Category, string? Icon,
-    IReadOnlyList<TemplateInput> Inputs, string Compose, TemplateConnection? Connection);
+    IReadOnlyList<TemplateInput> Inputs, string Compose, TemplateConnection? Connection, TemplateWeb? Web = null)
+{
+    /// <summary>
+    /// The service that joins the host's shared network under the application's name: the connection's (a database other
+    /// apps reach), else the web interface's (a tool that reaches the databases, e.g. a database admin UI); null = none.
+    /// </summary>
+    public string? SharedNetworkService => Connection?.Service ?? Web?.Service;
+}
 
 /// <summary>
 /// The template categories (<c>metadata.category</c>), by what the application is for; a template file naming another one
@@ -108,6 +121,7 @@ public static partial class DockerTemplateParser
     private const string DatabaseKey = "database";
     private const string PasswordKey = "password";
     private const string UrlKey = "url";
+    private const string WebKey = "web";
     private const string ServicesKey = DockerTemplateRenderer.ServicesKey;
     private const int MaxPort = 65535;
 
@@ -116,7 +130,8 @@ public static partial class DockerTemplateParser
 
     private static readonly string[] RootKeys = [ApiVersionKey, KindKey, MetadataKey, SpecKey];
     private static readonly string[] MetadataKeys = [NameKey, TitleKey, DescriptionKey, VersionKey, CategoryKey, IconKey];
-    private static readonly string[] SpecKeys = [InputsKey, ComposeKey, ConnectionKey];
+    private static readonly string[] SpecKeys = [InputsKey, ComposeKey, ConnectionKey, WebKey];
+    private static readonly string[] WebKeys = [ServiceKey, PortKey];
     private static readonly string[] ConnectionKeys = [SchemeKey, ServiceKey, PortKey, UserKey, DatabaseKey, PasswordKey, UrlKey];
     private static readonly string[] InputKeys = [LabelKey, TypeKey, DescriptionKey, DefaultKey, RequiredKey, PatternKey, MinKey, MaxKey, OptionsKey, GenerateKey];
 
@@ -189,12 +204,27 @@ public static partial class DockerTemplateParser
             ? ParseConnection(Map(spec, ConnectionKey, file, SpecKey), inputs, compose, file)
             : null;
 
+        var web = spec.Children.ContainsKey(new YamlScalarNode(WebKey))
+            ? ParseWeb(Map(spec, WebKey, file, SpecKey), compose, file)
+            : null;
+
         var category = OptionalText(metadata, CategoryKey);
         if (category is not null && !TemplateCategories.All.Contains(category))
             throw Error(file, $"{MetadataKey}.{CategoryKey}", $"must be one of {string.Join(", ", TemplateCategories.All)}");
 
         return new DockerTemplate(name, Text(metadata, TitleKey, file, MetadataKey), Text(metadata, DescriptionKey, file, MetadataKey), version,
-            category, OptionalText(metadata, IconKey), inputs, compose, connection);
+            category, OptionalText(metadata, IconKey), inputs, compose, connection, web);
+    }
+
+    private static TemplateWeb ParseWeb(YamlMappingNode node, string compose, string file)
+    {
+        var path = $"{SpecKey}.{WebKey}";
+        Keys(node, WebKeys, file, path);
+        var service = Text(node, ServiceKey, file, path);
+        if (!ComposeServices(compose).Contains(service)) throw Error(file, $"{path}.{ServiceKey}", "must be a service of the compose file");
+        var port = Int(node, PortKey, file, path);
+        if (port is not (>= 1 and <= MaxPort)) throw Error(file, $"{path}.{PortKey}", $"is required, 1–{MaxPort}");
+        return new TemplateWeb(service, port.Value);
     }
 
     private static TemplateInput ParseInput(string name, YamlMappingNode node, string file, string path)
