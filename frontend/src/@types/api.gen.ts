@@ -2812,6 +2812,7 @@ export interface components {
             secretInputs?: null | {
                 [key: string]: string;
             };
+            limits?: null | components["schemas"]["DockerResourceLimits"];
         };
         CreateDockerHostRequest: {
             /** Format: uuid */
@@ -2999,6 +3000,7 @@ export interface components {
             connection: null | components["schemas"]["DockerConnectionResponse"];
             lastRun: null | components["schemas"]["DockerLastRunResponse"];
             needsApply: boolean;
+            limits: components["schemas"]["DockerResourceLimits"];
         };
         DockerAppRunDetailResponse: {
             run: components["schemas"]["DockerAppRunResponse"];
@@ -3224,6 +3226,19 @@ export interface components {
         };
         /** @enum {unknown} */
         DockerProxyStatus: "not_installed" | "running" | "stopped" | "unhealthy";
+        DockerResourceLimits: {
+            /** Format: int32 */
+            memoryLimitMib: null | number;
+            /** Format: int32 */
+            cpuLimitMillicores: null | number;
+            /** Format: int32 */
+            memoryReservationMib?: null | number;
+            /** Format: int32 */
+            memorySwapMib?: null | number;
+            /** Format: int32 */
+            cpuShares?: null | number;
+            cpuset?: null | string;
+        };
         DockerTemplateInputResponse: {
             name: string;
             label: string;
@@ -4339,6 +4354,7 @@ export interface components {
             secretInputs?: null | {
                 [key: string]: string;
             };
+            limits?: null | components["schemas"]["DockerResourceLimits"];
         };
         UpdateEnvironmentRequest: {
             name: string;

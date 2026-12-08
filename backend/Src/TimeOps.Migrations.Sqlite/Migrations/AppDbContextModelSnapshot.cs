@@ -1426,6 +1426,19 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasDefaultValue("[]")
                         .HasColumnName("containers_json");
 
+                    b.Property<int?>("CpuLimitMillicores")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("cpu_limit_millicores");
+
+                    b.Property<int?>("CpuShares")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("cpu_shares");
+
+                    b.Property<string>("Cpuset")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cpuset");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at");
@@ -1459,6 +1472,18 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                     b.Property<Guid?>("LastRunId")
                         .HasColumnType("TEXT")
                         .HasColumnName("last_run_id");
+
+                    b.Property<int?>("MemoryLimitMib")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("memory_limit_mib");
+
+                    b.Property<int?>("MemoryReservationMib")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("memory_reservation_mib");
+
+                    b.Property<int?>("MemorySwapMib")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("memory_swap_mib");
 
                     b.Property<string>("Name")
                         .IsRequired()

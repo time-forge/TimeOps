@@ -1437,6 +1437,19 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasDefaultValue("[]")
                         .HasColumnName("containers_json");
 
+                    b.Property<int?>("CpuLimitMillicores")
+                        .HasColumnType("integer")
+                        .HasColumnName("cpu_limit_millicores");
+
+                    b.Property<int?>("CpuShares")
+                        .HasColumnType("integer")
+                        .HasColumnName("cpu_shares");
+
+                    b.Property<string>("Cpuset")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("cpuset");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1470,6 +1483,18 @@ namespace TimeOps.Migrations.Postgres.Migrations
                     b.Property<Guid?>("LastRunId")
                         .HasColumnType("uuid")
                         .HasColumnName("last_run_id");
+
+                    b.Property<int?>("MemoryLimitMib")
+                        .HasColumnType("integer")
+                        .HasColumnName("memory_limit_mib");
+
+                    b.Property<int?>("MemoryReservationMib")
+                        .HasColumnType("integer")
+                        .HasColumnName("memory_reservation_mib");
+
+                    b.Property<int?>("MemorySwapMib")
+                        .HasColumnType("integer")
+                        .HasColumnName("memory_swap_mib");
 
                     b.Property<string>("Name")
                         .IsRequired()

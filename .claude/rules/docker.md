@@ -147,6 +147,12 @@ Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`.
   env file by each run (snapshot on the run, masked). A value with any other `${{` is refused. The template code never
   writes a secret value into the compose file. Revealing a stored value is audited before it is returned.
 - The rendered compose file is stored like a pasted one; runs and the engine do not know about templates.
+- Resource limits (template applications only, spec `2026-12-08-docker-resource-limits-design.md`): `DockerApp.MemoryLimitMib` /
+  `CpuLimitMillicores` (+ advanced `MemoryReservationMib`, `MemorySwapMib` = swap alone, rendered as memory + swap,
+  `CpuShares`, `Cpuset`; never swappiness: cgroup v2 discards it), written by `DockerTemplateRenderer` as
+  `deploy.resources.limits` / `reservations`, `memswap_limit`, `cpu_shares`, `cpuset` under every service (parsed
+  nodes, never text); a template's compose may not declare `deploy.resources` (the parser refuses it). Compose
+  applications write their own; a limit on one is `DOCKER_APP_LIMITS_TEMPLATE_ONLY`.
 - A template's optional `connection` section (strictly parsed) drives the response's `connection` block
   (`DockerMappings.Connection`, the one place): host and port from the last `compose ps` ports, the password only named
   (stored input or workspace secret), never included. Ports come from compose's `Publishers` (`DockerClient.ParseContainers`).

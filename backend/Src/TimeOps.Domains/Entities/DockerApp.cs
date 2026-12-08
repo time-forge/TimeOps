@@ -39,6 +39,21 @@ public sealed partial class DockerApp : AggregateRoot
     public const int MaxDomains = 20;
     public const int RoleMaxLength = 20;
 
+    /// <summary>Resource limits (template applications): the lowest memory limit Docker accepts, and a sane top.</summary>
+    public const int MinMemoryLimitMib = 6;
+    public const int MaxMemoryLimitMib = 1_048_576;
+    public const int MinCpuLimitMillicores = 10;
+    public const int MaxCpuLimitMillicores = 256_000;
+
+    /// <summary>CPU limits have at most two decimals in cores.</summary>
+    public const int CpuLimitStepMillicores = 10;
+
+    /// <summary>Swap on top of the memory limit: <see cref="UnlimitedSwap"/>, or 0 (none) to <see cref="MaxMemoryLimitMib"/>.</summary>
+    public const int UnlimitedSwap = -1;
+    public const int MinCpuShares = 2;
+    public const int MaxCpuShares = 262_144;
+    public const int CpusetMaxLength = 100;
+
     private readonly List<DockerAppSecretGroup> _secretGroups = [];
     private readonly List<DockerAppDomain> _domains = [];
 
@@ -141,6 +156,74 @@ public sealed partial class DockerApp : AggregateRoot
         TemplateVersion = version;
         InputsJson = inputsJson;
         TemplateSecretsJson = templateSecretsJson;
+    }
+
+    /// <summary>Template applications: memory limit of each container in MiB; null = no limit.</summary>
+    public int? MemoryLimitMib { get; private set; }
+
+    /// <summary>Template applications: CPU limit of each container in thousandths of a core; null = no limit.</summary>
+    public int? CpuLimitMillicores { get; private set; }
+
+    /// <summary>Template applications: soft memory limit (applied under memory pressure) in MiB; null = none.</summary>
+    public int? MemoryReservationMib { get; private set; }
+
+    /// <summary>Template applications: swap on top of the memory limit in MiB (0 = none, <see cref="UnlimitedSwap"/>); null = Docker's default.</summary>
+    public int? MemorySwapMib { get; private set; }
+
+    /// <summary>Template applications: relative CPU weight (Docker's default 1024); null = default.</summary>
+    public int? CpuShares { get; private set; }
+
+    /// <summary>Template applications: the cores the containers may run on (<c>0-3,5</c>); null = any.</summary>
+    public string? Cpuset { get; private set; }
+
+    public static bool IsValidMemoryLimit(int? mib) => mib is null or (>= MinMemoryLimitMib and <= MaxMemoryLimitMib);
+
+    public static bool IsValidSwap(int? mib) => mib is null or UnlimitedSwap or (>= 0 and <= MaxMemoryLimitMib);
+
+    public static bool IsValidCpuShares(int? shares) => shares is null or (>= MinCpuShares and <= MaxCpuShares);
+
+    /// <summary>Numbers and ascending ranges, comma separated (<c>0-3,5</c>), at most <see cref="CpusetMaxLength"/> characters.</summary>
+    public static bool IsValidCpuset(string? cpuset)
+    {
+        if (cpuset is null) return true;
+        if (cpuset.Length is 0 or > CpusetMaxLength || !CpusetRegex().IsMatch(cpuset)) return false;
+        foreach (var part in cpuset.Split(','))
+        {
+            var bounds = part.Split('-');
+            if (bounds.Length == 2 && int.Parse(bounds[0], System.Globalization.CultureInfo.InvariantCulture)
+                > int.Parse(bounds[1], System.Globalization.CultureInfo.InvariantCulture))
+                return false;
+        }
+        return true;
+    }
+
+    [GeneratedRegex(@"^\d{1,4}(-\d{1,4})?(,\d{1,4}(-\d{1,4})?)*$")]
+    private static partial Regex CpusetRegex();
+
+    public static bool IsValidCpuLimit(int? millicores) =>
+        millicores is null || millicores is >= MinCpuLimitMillicores and <= MaxCpuLimitMillicores && millicores % CpuLimitStepMillicores == 0;
+
+    /// <summary>Records the limits a save rendered the compose file with (template applications only).</summary>
+    public void SetLimits(int? memoryLimitMib, int? cpuLimitMillicores, int? memoryReservationMib = null, int? memorySwapMib = null,
+        int? cpuShares = null, string? cpuset = null)
+    {
+        var any = memoryLimitMib is not null || cpuLimitMillicores is not null || memoryReservationMib is not null || memorySwapMib is not null
+                  || cpuShares is not null || cpuset is not null;
+        if (Template is null && any) throw new InvalidOperationException("Only template applications have resource limits.");
+        if (!IsValidMemoryLimit(memoryLimitMib)) throw new ArgumentOutOfRangeException(nameof(memoryLimitMib));
+        if (!IsValidCpuLimit(cpuLimitMillicores)) throw new ArgumentOutOfRangeException(nameof(cpuLimitMillicores));
+        if (!IsValidMemoryLimit(memoryReservationMib) || memoryReservationMib > memoryLimitMib)
+            throw new ArgumentOutOfRangeException(nameof(memoryReservationMib));
+        if (!IsValidSwap(memorySwapMib) || memorySwapMib is not null && memoryLimitMib is null)
+            throw new ArgumentOutOfRangeException(nameof(memorySwapMib));
+        if (!IsValidCpuShares(cpuShares)) throw new ArgumentOutOfRangeException(nameof(cpuShares));
+        if (!IsValidCpuset(cpuset)) throw new ArgumentOutOfRangeException(nameof(cpuset));
+        MemoryLimitMib = memoryLimitMib;
+        CpuLimitMillicores = cpuLimitMillicores;
+        MemoryReservationMib = memoryReservationMib;
+        MemorySwapMib = memorySwapMib;
+        CpuShares = cpuShares;
+        Cpuset = cpuset;
     }
 
     /// <summary>JSON list of the workspace secret names the compose file references (names, not values).</summary>

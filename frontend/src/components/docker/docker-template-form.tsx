@@ -1,7 +1,8 @@
 import { useState } from "react"
 
-import type { DockerHost, DockerTemplate } from "@/@types/models"
+import type { DockerHost, DockerResourceLimits, DockerTemplate } from "@/@types/models"
 import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
+import { ResourceLimitsFields } from "@/components/docker/resource-limits-fields"
 import { TemplateInputsForm } from "@/components/docker/template-inputs-form"
 import { TemplatePicker } from "@/components/docker/template-picker"
 import { Button } from "@/components/ui/button"
@@ -18,6 +19,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { useGetSecretList } from "@/hooks/api/use-secret"
 import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
+import { limitsForm, limitsProblems, parseLimits, type LimitsForm } from "@/lib/docker-limits"
 import { templateDefaults, templateProblems, type TemplateValues } from "@/lib/docker-template"
 import { getErrorCode, getErrorDetails, getErrorMessage } from "@/lib/api-response"
 import { defaultGroupId, resolvedSecrets } from "@/lib/secret-group"
@@ -33,6 +35,7 @@ export type DockerTemplateFormValues = {
   inputs: TemplateValues
   secretInputs: TemplateValues
   secretGroupIds: string[]
+  limits: DockerResourceLimits
 }
 
 /** A new Docker application from a template: target, name, then the template's own form. */
@@ -66,6 +69,8 @@ export function DockerTemplateForm({
     workspaceId ? [defaultGroupId(workspaceId)] : []
   )
   const [problems, setProblems] = useState<Record<string, string>>({})
+  const [limits, setLimits] = useState<LimitsForm>(() => limitsForm(null))
+  const [limitProblems, setLimitProblems] = useState<Record<string, string>>({})
   const [nameError, setNameError] = useState<string | null>(null)
   const [hostError, setHostError] = useState<string | null>(null)
   const [apiError, setApiError] = useState<string | null>(null)
@@ -87,7 +92,9 @@ export function DockerTemplateForm({
       : null
     setNameError(badName)
     setHostError(hostId ? null : "Choose a Docker host.")
-    if (badName || !hostId) return
+    const parsed = parseLimits(limits)
+    setLimitProblems(parsed.problems ?? {})
+    if (badName || !hostId || !parsed.limits) return
     try {
       await onSave(
         {
@@ -97,6 +104,7 @@ export function DockerTemplateForm({
           inputs: values,
           secretInputs: secrets,
           secretGroupIds: groupIds,
+          limits: parsed.limits,
         },
         plan
       )
@@ -105,6 +113,8 @@ export function DockerTemplateForm({
       if (code === NAME_TAKEN) setNameError(getErrorMessage(error))
       else if (code === "DOCKER_APP_TEMPLATE_INPUT_INVALID")
         setProblems(templateProblems(getErrorDetails(error)))
+      else if (Object.keys(limitsProblems(getErrorDetails(error))).length > 0)
+        setLimitProblems(limitsProblems(getErrorDetails(error)))
       else setApiError(getErrorMessage(error))
     }
   }
@@ -185,6 +195,16 @@ export function DockerTemplateForm({
             editing={false}
             disabled={isPending}
             workspaceSecrets={resolvedSecrets(allSecrets ?? [], groupIds)}
+          />
+
+          <ResourceLimitsFields
+            value={limits}
+            onChange={(next) => {
+              setLimits(next)
+              setLimitProblems({})
+            }}
+            problems={limitProblems}
+            disabled={isPending}
           />
 
           {workspaceId && (

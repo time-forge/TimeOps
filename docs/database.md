@@ -325,6 +325,12 @@ erDiagram
         string inputs_json "template inputs (non-secret)"
         string template_secrets_json "secret input -> referenced secret name"
         string template_values_ciphertext "nullable: stored secret inputs"
+        int memory_limit_mib "nullable: template apps"
+        int cpu_limit_millicores "nullable: template apps"
+        int memory_reservation_mib "nullable: template apps"
+        int memory_swap_mib "nullable: template apps"
+        int cpu_shares "nullable: template apps"
+        string cpuset "nullable: template apps"
         string role "app | proxy (one proxy per host) | instance (TimeOps itself)"
     }
 
@@ -832,6 +838,12 @@ A Docker Compose project on a Docker host (C# `DockerApp`).
 | `inputs_json` | string(8000) | no | JSON object input name → value of the non-secret inputs (defaults applied, empty optional inputs left out); default `{}` |
 | `template_secrets_json` | string(4000) | no | JSON object secret input name → workspace secret name, for the secret inputs given as `${{ secrets.NAME }}` (names, never values); default `{}` |
 | `template_values_ciphertext` | string(40000) | yes | The other secret inputs (typed or generated): JSON object input name → value through `ISecretProtector` (purpose `docker-template-values`); revealed only by the audited reveal endpoint and decrypted by runs for the env file. Null = none |
+| `memory_limit_mib` | int | yes | Template applications: memory limit of each container in MiB (6 to 1,048,576), written into the rendered compose as `deploy.resources.limits.memory`. Null = no limit (always null for compose applications) |
+| `cpu_limit_millicores` | int | yes | Template applications: CPU limit in thousandths of a core (10 to 256,000, multiple of 10), written as `deploy.resources.limits.cpus`. Null = no limit |
+| `memory_reservation_mib` | int | yes | Template applications: soft memory limit in MiB (6 to 1,048,576, not above `memory_limit_mib`), written as `deploy.resources.reservations.memory`. Null = none |
+| `memory_swap_mib` | int | yes | Template applications: swap on top of the memory limit in MiB (0 = none, -1 = unlimited); written as `memswap_limit` = memory + swap (or -1). Null = Docker's default |
+| `cpu_shares` | int | yes | Template applications: relative CPU weight (2 to 262,144), written as `cpu_shares`. Null = Docker's default (1024) |
+| `cpuset` | string(100) | yes | Template applications: cores to run on (`0-3,5`), written as `cpuset`. Null = any core |
 | `role` | string(20) | no | `app` (default), `proxy`: the host's Traefik system app (template `timeops-proxy`), at most one per host (filtered unique index). A proxy app has no domains and cannot be deleted while the host has domains (409 `DOCKER_PROXY_IN_USE`); or `instance`: TimeOps itself (name `timeops`, the compose project install.sh starts), created deployed by Settings → Instance domain, never run, hidden from the list (spec `2026-12-07-instance-domain-design.md`) |
 | audit columns | | | |
 

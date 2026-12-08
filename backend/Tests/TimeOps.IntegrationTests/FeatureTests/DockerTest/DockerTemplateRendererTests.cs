@@ -1,5 +1,6 @@
 using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.Docker.Templates;
+using TimeOps.Contracts.Docker;
 using Xunit;
 
 namespace TimeOps.IntegrationTests.FeatureTests.DockerTest;
@@ -76,6 +77,99 @@ public sealed class DockerTemplateRendererTests
         Assert.NotNull(DockerTemplateRenderer.Problem(Password, "a\rb"));
         Assert.NotNull(DockerTemplateRenderer.Problem(Password, new string('x', DockerTemplateParser.SecretMaxBytes + 1)));
         Assert.Null(DockerTemplateRenderer.Problem(Password, new string('x', DockerTemplateParser.SecretMaxBytes)));
+    }
+
+    [Fact]
+    public void Render_Limits_AreWrittenUnderEveryService_AsDeployResourcesLimits()
+    {
+        var compose = DockerTemplateRenderer.Render(Postgres, Values, new Dictionary<string, string>(), ["password"], new DockerResourceLimits(512, 1250));
+
+        static Dictionary<object, object> At(object node, string key) => (Dictionary<object, object>)((Dictionary<object, object>)node)[key];
+        var root = new YamlDotNet.Serialization.Deserializer().Deserialize<Dictionary<object, object>>(compose);
+        var limits = At(At(At(At(root, "services"), "db"), "deploy"), "resources");
+        Assert.Equal(new Dictionary<object, object> { ["memory"] = "512m", ["cpus"] = "1.25" }, At(limits, "limits"));
+    }
+
+    [Fact]
+    public void Render_AdvancedLimits_AreWrittenWhereComposeReadsThem()
+    {
+        var compose = DockerTemplateRenderer.Render(Postgres, Values, new Dictionary<string, string>(), ["password"],
+            new DockerResourceLimits(512, null, 256, 256, 512, "0-1"));
+
+        static Dictionary<object, object> At(object node, string key) => (Dictionary<object, object>)((Dictionary<object, object>)node)[key];
+        var db = At(At(new YamlDotNet.Serialization.Deserializer().Deserialize<Dictionary<object, object>>(compose), "services"), "db");
+        Assert.Equal(new Dictionary<object, object> { ["memory"] = "256m" }, At(At(At(db, "deploy"), "resources"), "reservations"));
+        Assert.Equal("768m", db["memswap_limit"]); // memory + swap: Docker's own field is the total
+        Assert.Equal("512", db["cpu_shares"]);
+        Assert.Equal("0-1", db["cpuset"]);
+        Assert.Contains("cpu_shares: 512\n", compose); // a number, not a string
+    }
+
+    [Fact]
+    public void Render_UnlimitedSwap_IsMinusOne()
+    {
+        var compose = DockerTemplateRenderer.Render(Postgres, Values, new Dictionary<string, string>(), ["password"],
+            new DockerResourceLimits(512, null, MemorySwapMib: -1));
+
+        Assert.Contains("memswap_limit: -1\n", compose);
+    }
+
+    [Fact]
+    public void Render_OneLimitOnly_WritesOnlyThatOne()
+    {
+        var compose = DockerTemplateRenderer.Render(Postgres, Values, new Dictionary<string, string>(), ["password"], new DockerResourceLimits(null, 500));
+
+        Assert.Contains("cpus: \"0.5\"", compose);
+        Assert.DoesNotContain("memory:", compose);
+    }
+
+    [Fact]
+    public void Render_NoLimits_WritesNoDeploySection()
+    {
+        Assert.DoesNotContain("deploy:", DockerTemplateRenderer.Render(Postgres, Values, new Dictionary<string, string>(), ["password"]));
+        Assert.DoesNotContain("deploy:",
+            DockerTemplateRenderer.Render(Postgres, Values, new Dictionary<string, string>(), ["password"], new DockerResourceLimits(null, null)));
+    }
+
+    [Theory]
+    [InlineData(10, "0.01")]
+    [InlineData(500, "0.5")]
+    [InlineData(1000, "1")]
+    [InlineData(1250, "1.25")]
+    [InlineData(256000, "256")]
+    public void Cores_FromMillicores_UpToTwoDecimals(int millicores, string cores) => Assert.Equal(cores, DockerTemplateRenderer.Cores(millicores));
+
+    [Fact]
+    public void Parse_TemplateDeclaringResources_Throws()
+    {
+        const string yaml = """
+            apiVersion: timeops/v1
+            kind: DockerTemplate
+            metadata:
+              name: t
+              title: T
+              description: d
+              version: 1
+              category: database
+            spec:
+              inputs:
+                v:
+                  label: V
+                  type: text
+              compose: |
+                services:
+                  a:
+                    image: "x:{{ inputs.v }}"
+                    deploy:
+                      resources:
+                        limits:
+                          memory: 1g
+            """;
+
+        var error = Assert.Throws<DockerTemplateException>(() => DockerTemplateParser.Parse(yaml, "t.yaml"));
+
+        Assert.Contains("services.a.deploy.resources", error.Message, StringComparison.Ordinal);
+        Assert.Contains("resource limits are set on the application", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

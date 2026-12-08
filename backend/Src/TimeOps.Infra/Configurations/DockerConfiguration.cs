@@ -60,6 +60,7 @@ public sealed class DockerAppConfiguration : IEntityTypeConfiguration<DockerApp>
         builder.Property(a => a.InputsJson).HasMaxLength(DockerApp.InputsJsonMaxLength).HasDefaultValue(DockerApp.EmptyObject);
         builder.Property(a => a.TemplateSecretsJson).HasMaxLength(DockerApp.TemplateSecretsJsonMaxLength).HasDefaultValue(DockerApp.EmptyObject);
         builder.Property(a => a.TemplateValuesCiphertext).HasMaxLength(DockerApp.TemplateValuesCiphertextMaxLength);
+        builder.Property(a => a.Cpuset).HasMaxLength(DockerApp.CpusetMaxLength);
         builder.Property(a => a.Role).HasSnakeCaseConversion().HasMaxLength(DockerApp.RoleMaxLength).HasDefaultValue(DockerAppRole.App);
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(a => a.WorkspaceId).OnDelete(DeleteBehavior.Cascade);

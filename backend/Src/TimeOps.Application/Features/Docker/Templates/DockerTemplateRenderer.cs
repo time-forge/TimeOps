@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using TimeOps.Contracts.Docker;
 using TimeOps.Docker;
 using TimeOps.Kubernetes.Secrets;
 using YamlDotNet.Core;
@@ -33,6 +34,21 @@ public static partial class DockerTemplateRenderer
     private const string VariableClose = "}";
     private const string UnknownMessage = "is not an input of this template";
     private const string GeneratedAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+    /// <summary>Compose keys of a service's resource limits (<c>deploy.resources.limits</c>), applied by Compose v2 without Swarm.</summary>
+    public const string ServicesKey = "services";
+    public const string DeployKey = "deploy";
+    public const string ResourcesKey = "resources";
+    public const string LimitsKey = "limits";
+    public const string MemoryKey = "memory";
+    public const string CpusKey = "cpus";
+    public const string ReservationsKey = "reservations";
+    public const string MemorySwapKey = "memswap_limit";
+    public const string CpuSharesKey = "cpu_shares";
+    public const string CpusetKey = "cpuset";
+    private const string MebibyteSuffix = "m";
+    private const string CoresFormat = "0.##";
+    private const decimal MillicoresPerCore = 1000m;
 
     [GeneratedRegex(@"\{\{\s*inputs\.([a-z][a-z0-9_]*)\s*\}\}")]
     private static partial Regex Reference();
@@ -126,15 +142,19 @@ public static partial class DockerTemplateRenderer
     /// <summary>
     /// The compose YAML with <paramref name="values"/> filled in, the secret inputs referencing a workspace secret
     /// (<paramref name="secretNames"/>: input → secret name) as <c>${{ secrets.NAME }}</c>, and the stored ones
-    /// (<paramref name="storedSecrets"/>) as <c>${TIMEOPS_INPUT_NAME}</c>.
+    /// (<paramref name="storedSecrets"/>) as <c>${TIMEOPS_INPUT_NAME}</c>, and <paramref name="limits"/> under every service.
     /// </summary>
     public static string Render(DockerTemplate template, IReadOnlyDictionary<string, string> values, IReadOnlyDictionary<string, string> secretNames,
-        IReadOnlyCollection<string> storedSecrets)
+        IReadOnlyCollection<string> storedSecrets, DockerResourceLimits? limits = null)
     {
         var references = secretNames.ToDictionary(s => s.Key, s => SecretPlaceholders.Reference(s.Value), StringComparer.Ordinal);
         foreach (var input in storedSecrets) references[input] = VariableOpen + ComposeEnvFile.InputVariable(input) + VariableClose;
         var stream = Load(template.Compose);
-        foreach (var document in stream.Documents) Fill(document.RootNode, values, references);
+        foreach (var document in stream.Documents)
+        {
+            Fill(document.RootNode, values, references);
+            if (limits is not null) AddLimits(document.RootNode, limits);
+        }
         using var writer = new StringWriter();
         stream.Save(writer, assignAnchors: false);
         return writer.ToString();
@@ -194,6 +214,55 @@ public static partial class DockerTemplateRenderer
                 break;
         }
     }
+
+    /// <summary>
+    /// Writes <c>deploy.resources.limits</c> (memory <c>&lt;n&gt;m</c>, cpus in cores with up to two decimals) into every service
+    /// as parsed nodes; a null field writes nothing. The template's own compose never declares <c>deploy.resources</c> (parser).
+    /// </summary>
+    private static void AddLimits(YamlNode root, DockerResourceLimits limits)
+    {
+        if (limits == new DockerResourceLimits(null, null)) return;
+        if (root is not YamlMappingNode document || !document.Children.TryGetValue(new YamlScalarNode(ServicesKey), out var services)
+            || services is not YamlMappingNode serviceMap) return;
+        foreach (var service in serviceMap.Children.Values.OfType<YamlMappingNode>())
+        {
+            if (limits.MemoryLimitMib is not null || limits.CpuLimitMillicores is not null)
+            {
+                var limitsNode = Child(Child(Child(service, DeployKey), ResourcesKey), LimitsKey);
+                if (limits.MemoryLimitMib is { } mib) limitsNode.Children[new YamlScalarNode(MemoryKey)] = Quoted(Mebibytes(mib));
+                if (limits.CpuLimitMillicores is { } millicores) limitsNode.Children[new YamlScalarNode(CpusKey)] = Quoted(Cores(millicores));
+            }
+            if (limits.MemoryReservationMib is { } reservation)
+                Child(Child(Child(service, DeployKey), ResourcesKey), ReservationsKey).Children[new YamlScalarNode(MemoryKey)] =
+                    Quoted(Mebibytes(reservation));
+            // Docker's memswap_limit is memory plus swap; the application stores the swap alone (-1 = unlimited).
+            if (limits.MemorySwapMib is { } swap && limits.MemoryLimitMib is { } memory)
+                service.Children[new YamlScalarNode(MemorySwapKey)] = swap == UnlimitedSwapValue
+                    ? new YamlScalarNode(UnlimitedSwapValue.ToString(CultureInfo.InvariantCulture))
+                    : Quoted(Mebibytes(memory + swap));
+            if (limits.CpuShares is { } shares)
+                service.Children[new YamlScalarNode(CpuSharesKey)] = new YamlScalarNode(shares.ToString(CultureInfo.InvariantCulture));
+            if (limits.Cpuset is { } cpuset) service.Children[new YamlScalarNode(CpusetKey)] = Quoted(cpuset);
+        }
+    }
+
+    /// <summary><see cref="TimeOps.Domains.Entities.DockerApp.UnlimitedSwap"/>, as compose's <c>memswap_limit</c> takes it.</summary>
+    private const int UnlimitedSwapValue = TimeOps.Domains.Entities.DockerApp.UnlimitedSwap;
+
+    private static string Mebibytes(int mib) => mib.ToString(CultureInfo.InvariantCulture) + MebibyteSuffix;
+
+    /// <summary>Millicores as compose's cores: 500 → <c>0.5</c>, 1250 → <c>1.25</c>, 2000 → <c>2</c>.</summary>
+    public static string Cores(int millicores) => (millicores / MillicoresPerCore).ToString(CoresFormat, CultureInfo.InvariantCulture);
+
+    private static YamlMappingNode Child(YamlMappingNode parent, string key)
+    {
+        if (parent.Children.TryGetValue(new YamlScalarNode(key), out var existing) && existing is YamlMappingNode map) return map;
+        var created = new YamlMappingNode();
+        parent.Children[new YamlScalarNode(key)] = created;
+        return created;
+    }
+
+    private static YamlScalarNode Quoted(string value) => new(value) { Style = ScalarStyle.DoubleQuoted };
 
     private static YamlStream Load(string yaml)
     {

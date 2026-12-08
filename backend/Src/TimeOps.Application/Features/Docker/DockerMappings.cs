@@ -48,6 +48,10 @@ public static class DockerMappings
             lastRun?.ToLastRun(), app.NeedsApply);
     }
 
+    /// <summary>The application's resource limits (both null for compose applications and unlimited ones).</summary>
+    public static DockerResourceLimits Limits(this DockerApp app) =>
+        new(app.MemoryLimitMib, app.CpuLimitMillicores, app.MemoryReservationMib, app.MemorySwapMib, app.CpuShares, app.Cpuset);
+
     /// <param name="compose">The decrypted compose file; null when it does not decrypt.</param>
     /// <param name="template">The application's template (from the catalog); null for a pasted compose file.</param>
     /// <param name="serverHost">The address of the Docker host's server; null when it is gone.</param>
@@ -62,7 +66,7 @@ public static class DockerMappings
         return new DockerAppResponse(app.Id, app.Name, app.DockerHostId, hostName, compose, compose is null, app.TimeoutSeconds, app.Deployed,
             app.Revision, app.LastAppliedAt, app.LastRunId, containers, app.ContainersAt, app.CreatedAt, app.CreatedBy, app.UpdatedAt,
             app.SecretGroupIds(), app.SecretRefs(), app.Template, app.TemplateVersion, inputs, templateSecrets, connection,
-            lastRun?.ToLastRun(), app.NeedsApply);
+            lastRun?.ToLastRun(), app.NeedsApply, app.Limits());
     }
 
     /// <summary>

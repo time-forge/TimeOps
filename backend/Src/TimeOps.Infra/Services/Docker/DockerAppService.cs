@@ -79,6 +79,7 @@ public sealed class DockerAppService(
 
         // No groups = the default group, whose id is the workspace id.
         var groupIds = request.SecretGroupIds ?? [workspaceId];
+        if (request.Template is null && HasLimit(request.Limits)) return DockerAppErrors.LimitsTemplateOnly;
         Rendered? rendered = null;
         if (request.Template is { } templateName)
         {
@@ -86,7 +87,7 @@ public sealed class DockerAppService(
             // System templates (the proxy) are created by their own use case only.
             if (template is null || template.Category == DockerProxy.SystemCategory) return DockerAppErrors.TemplateUnknown(templateName);
             var render = Render(workspaceId, template, request.Inputs, request.SecretInputs, new Dictionary<string, string>(),
-                new Dictionary<string, string>());
+                new Dictionary<string, string>(), request.Limits ?? NoLimits);
             if (render.IsFailed) return render.ToResult<DockerAppResponse>();
             rendered = render.Value;
         }
@@ -115,6 +116,7 @@ public sealed class DockerAppService(
         // Form and compose file never disagree: a template application changes its inputs, a compose one its file.
         if (app.Template is not null != (request.Inputs is not null) || app.Template is not null && request.Compose is not null)
             return DockerAppErrors.TemplateMismatch(app.Template is not null);
+        if (app.Template is null && HasLimit(request.Limits)) return DockerAppErrors.LimitsTemplateOnly;
 
         var groupIds = request.SecretGroupIds ?? app.SecretGroupIds();
         Rendered? rendered = null;
@@ -124,7 +126,7 @@ public sealed class DockerAppService(
             if (template is null) return DockerAppErrors.TemplateUnknown(templateName);
             var stored = RevealTemplateValues(workspaceId, app.TemplateValuesCiphertext);
             var render = Render(workspaceId, template, request.Inputs, request.SecretInputs, DockerMappings.ReadMap(app.TemplateSecretsJson),
-                stored);
+                stored, request.Limits ?? app.Limits());
             if (render.IsFailed) return render.ToResult<DockerAppResponse>();
             rendered = render.Value;
         }
@@ -139,10 +141,22 @@ public sealed class DockerAppService(
         return await ResponseAsync(app, ct);
     }
 
-    /// <summary>A template's compose file and what the application stores of its inputs.</summary>
-    private sealed record Rendered(DockerTemplate Template, string Compose, string InputsJson, string SecretsJson, string? ValuesCiphertext)
+    private static readonly DockerResourceLimits NoLimits = new(null, null);
+
+    private static bool HasLimit(DockerResourceLimits? limits) =>
+        limits is { MemoryLimitMib: not null } or { CpuLimitMillicores: not null } or { MemoryReservationMib: not null }
+            or { MemorySwapMib: not null } or { CpuShares: not null } or { Cpuset: not null };
+
+    /// <summary>A template's compose file and what the application stores of its inputs and limits.</summary>
+    private sealed record Rendered(DockerTemplate Template, string Compose, string InputsJson, string SecretsJson, string? ValuesCiphertext,
+        DockerResourceLimits Limits)
     {
-        public void Apply(DockerApp app) => app.SetTemplate(Template.Name, Template.Version, InputsJson, SecretsJson, ValuesCiphertext);
+        public void Apply(DockerApp app)
+        {
+            app.SetTemplate(Template.Name, Template.Version, InputsJson, SecretsJson, ValuesCiphertext);
+            app.SetLimits(Limits.MemoryLimitMib, Limits.CpuLimitMillicores, Limits.MemoryReservationMib, Limits.MemorySwapMib, Limits.CpuShares,
+                Limits.Cpuset);
+        }
     }
 
     /// <summary>
@@ -153,7 +167,8 @@ public sealed class DockerAppService(
     /// <param name="references">The application's secret inputs that reference a workspace secret (input → secret name).</param>
     /// <param name="stored">The application's stored secret input values (input → value); null when they do not decrypt.</param>
     private Result<Rendered> Render(Guid workspaceId, DockerTemplate template, IReadOnlyDictionary<string, string?>? inputs,
-        IReadOnlyDictionary<string, string?>? secretInputs, IReadOnlyDictionary<string, string> references, IReadOnlyDictionary<string, string>? stored)
+        IReadOnlyDictionary<string, string?>? secretInputs, IReadOnlyDictionary<string, string> references, IReadOnlyDictionary<string, string>? stored,
+        DockerResourceLimits limits)
     {
         var (values, problems) = DockerTemplateRenderer.Check(template, inputs ?? new Dictionary<string, string?>());
         var given = secretInputs ?? new Dictionary<string, string?>();
@@ -179,8 +194,8 @@ public sealed class DockerAppService(
         var ciphertext = secretValues.Count == 0
             ? null
             : secrets.EncryptJson(secretValues, new SecretScope(workspaceId, SecretPurposes.DockerTemplateValues));
-        return new Rendered(template, DockerTemplateRenderer.Render(template, values, names, secretValues.Keys), DockerMappings.WriteMap(values),
-            DockerMappings.WriteMap(names), ciphertext);
+        return new Rendered(template, DockerTemplateRenderer.Render(template, values, names, secretValues.Keys, limits), DockerMappings.WriteMap(values),
+            DockerMappings.WriteMap(names), ciphertext, limits);
     }
 
     /// <summary>The stored secret input values; null when they do not decrypt (the encryption keys changed), empty when none.</summary>

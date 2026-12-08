@@ -173,6 +173,7 @@ function NewDockerAppPage() {
               template: values.template,
               inputs: values.inputs,
               secretInputs: values.secretInputs,
+              limits: values.limits,
             })
             await created(app.id, plan)
           }}

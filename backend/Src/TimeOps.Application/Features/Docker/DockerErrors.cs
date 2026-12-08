@@ -49,6 +49,7 @@ public static class DockerAppErrors
         public const string TemplateUnknown = "DOCKER_APP_TEMPLATE_UNKNOWN";
         public const string TemplateInputInvalid = "DOCKER_APP_TEMPLATE_INPUT_INVALID";
         public const string TemplateMismatch = "DOCKER_APP_TEMPLATE_MISMATCH";
+        public const string LimitsTemplateOnly = "DOCKER_APP_LIMITS_TEMPLATE_ONLY";
         public const string TemplateValueNotFound = "DOCKER_APP_TEMPLATE_VALUE_NOT_FOUND";
         public const string TemplateValuesUnreadable = "DOCKER_APP_TEMPLATE_VALUES_UNREADABLE";
         public const string System = "DOCKER_APP_SYSTEM";
@@ -113,6 +114,10 @@ public static class DockerAppErrors
     public static AppError TemplateValuesUnreadable(string name) =>
         AppError.Conflict(Codes.TemplateValuesUnreadable,
             $"The stored secret inputs of Docker application '{name}' cannot be decrypted (the encryption keys of this installation changed). Enter them again with Edit settings.");
+
+    public static AppError LimitsTemplateOnly =>
+        AppError.BadRequest(Codes.LimitsTemplateOnly,
+            "Resource limits are set on template applications only: write deploy.resources.limits in the compose file instead.");
 
     public static AppError TemplateMismatch(bool template) =>
         AppError.BadRequest(Codes.TemplateMismatch, template

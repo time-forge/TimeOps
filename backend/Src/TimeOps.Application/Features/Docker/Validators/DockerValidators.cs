@@ -27,6 +27,49 @@ internal static class DockerValidation
         v.RuleFor(x => name(x)).NotEmpty().MaximumLength(DockerApp.NameMaxLength)
             .Must(DockerApp.IsValidName).WithMessage(NameMessage).OverridePropertyName(nameof(CreateDockerAppRequest.Name));
 
+    /// <summary>Resource limits: memory in MiB, CPU in millicores (two decimals in cores); null fields = no limit.</summary>
+    public static void Limits<T>(AbstractValidator<T> v, Func<T, DockerResourceLimits?> limits)
+    {
+        v.RuleFor(x => limits(x)!.MemoryLimitMib)
+            .Must(DockerApp.IsValidMemoryLimit)
+            .When(x => limits(x) is not null)
+            .WithMessage($"Must be between {DockerApp.MinMemoryLimitMib} and {DockerApp.MaxMemoryLimitMib} MiB (Docker accepts no less than {DockerApp.MinMemoryLimitMib} MiB).")
+            .OverridePropertyName(LimitsMemoryProperty);
+        v.RuleFor(x => limits(x)!.CpuLimitMillicores)
+            .Must(DockerApp.IsValidCpuLimit)
+            .When(x => limits(x) is not null)
+            .WithMessage($"Must be between {DockerApp.MinCpuLimitMillicores} and {DockerApp.MaxCpuLimitMillicores} thousandths of a core, in steps of {DockerApp.CpuLimitStepMillicores} (0.01 core).")
+            .OverridePropertyName(LimitsCpuProperty);
+        v.RuleFor(x => limits(x)!.MemoryReservationMib)
+            .Must((x, reservation) => DockerApp.IsValidMemoryLimit(reservation) && !(reservation > limits(x)!.MemoryLimitMib))
+            .When(x => limits(x) is not null)
+            .WithMessage($"Must be between {DockerApp.MinMemoryLimitMib} and {DockerApp.MaxMemoryLimitMib} MiB and not above the memory limit.")
+            .OverridePropertyName(LimitsReservationProperty);
+        v.RuleFor(x => limits(x)!.MemorySwapMib)
+            .Must((x, swap) => DockerApp.IsValidSwap(swap) && (swap is null || limits(x)!.MemoryLimitMib is not null))
+            .When(x => limits(x) is not null)
+            .WithMessage($"Needs a memory limit; {DockerApp.UnlimitedSwap} (unlimited), or 0 (no swap) to {DockerApp.MaxMemoryLimitMib} MiB.")
+            .OverridePropertyName(LimitsSwapProperty);
+        v.RuleFor(x => limits(x)!.CpuShares)
+            .Must(DockerApp.IsValidCpuShares)
+            .When(x => limits(x) is not null)
+            .WithMessage($"Must be between {DockerApp.MinCpuShares} and {DockerApp.MaxCpuShares} (the default is 1024).")
+            .OverridePropertyName(LimitsSharesProperty);
+        v.RuleFor(x => limits(x)!.Cpuset)
+            .Must(DockerApp.IsValidCpuset)
+            .When(x => limits(x) is not null)
+            .WithMessage($"Must list cores like 0-3,5 (numbers and ascending ranges, comma separated, at most {DockerApp.CpusetMaxLength} characters).")
+            .OverridePropertyName(LimitsCpusetProperty);
+    }
+
+    private const string LimitsPrefix = nameof(CreateDockerAppRequest.Limits) + ".";
+    private const string LimitsMemoryProperty = LimitsPrefix + nameof(DockerResourceLimits.MemoryLimitMib);
+    private const string LimitsCpuProperty = LimitsPrefix + nameof(DockerResourceLimits.CpuLimitMillicores);
+    private const string LimitsReservationProperty = LimitsPrefix + nameof(DockerResourceLimits.MemoryReservationMib);
+    private const string LimitsSwapProperty = LimitsPrefix + nameof(DockerResourceLimits.MemorySwapMib);
+    private const string LimitsSharesProperty = LimitsPrefix + nameof(DockerResourceLimits.CpuShares);
+    private const string LimitsCpusetProperty = LimitsPrefix + nameof(DockerResourceLimits.Cpuset);
+
     public static void Timeout<T>(AbstractValidator<T> v, Func<T, int?> timeout) =>
         v.RuleFor(x => timeout(x)).InclusiveBetween(DockerApp.MinTimeoutSeconds, DockerApp.MaxTimeoutSeconds)
             .OverridePropertyName(nameof(CreateDockerAppRequest.TimeoutSeconds));
@@ -101,6 +144,7 @@ public sealed class CreateDockerAppRequestValidator : AbstractValidator<CreateDo
         When(x => x.Compose is not null, () => DockerValidation.Compose(this, x => x.Compose));
         DockerValidation.Timeout(this, x => x.TimeoutSeconds);
         DockerValidation.SecretGroups(this, x => x.SecretGroupIds);
+        DockerValidation.Limits(this, x => x.Limits);
     }
 }
 
@@ -113,6 +157,7 @@ public sealed class UpdateDockerAppRequestValidator : AbstractValidator<UpdateDo
         When(x => x.Compose is not null, () => DockerValidation.Compose(this, x => x.Compose));
         DockerValidation.Timeout(this, x => x.TimeoutSeconds);
         DockerValidation.SecretGroups(this, x => x.SecretGroupIds);
+        DockerValidation.Limits(this, x => x.Limits);
     }
 }
 

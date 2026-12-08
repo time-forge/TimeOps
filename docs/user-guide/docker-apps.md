@@ -90,6 +90,37 @@ whether that app was installed before or after it. Nothing to configure.
 A database deployed before this network existed, or recreated by hand on the server, shows **Not on the shared network:
 apply to join it** on its Connection card: apply it once.
 
+### Resource limits
+
+A template app can be capped under **Resource limits** (in the form, and on the app's **Configuration** tab):
+
+- **Memory limit** (MB or GB): a container that needs more is killed by the system (out of memory) and restarted.
+  PostgreSQL, MySQL and MongoDB need at least 256 MB; Redis needs room for all its data.
+- **CPU limit** (cores, e.g. `0.5` or `2`): the container never uses more; a low limit only slows it down.
+
+**Advanced** (empty = Docker's default):
+
+- **Memory reservation** (MB): a soft limit. When the server runs short of memory, the container is pushed back down
+  to it; it is not memory set aside for the container.
+- **Swap**: disk used as extra memory on top of the memory limit: Docker default, no swap, up to an amount, or
+  unlimited. Needs a memory limit, and the server must have swap.
+- **CPU shares**: priority when the CPU is fully busy, relative to other containers (default 1024: 512 gets half as
+  much).
+- **CPU set**: the cores the container may use (`0-1`, `0,2`). A core the server does not have makes the apply fail.
+
+Empty = no limit. A changed limit takes effect on the next apply, which restarts the container (the plan shows
+**recreate**). A compose app sets its own limits in its file:
+
+```yaml
+services:
+  web:
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "0.5"
+```
+
 A template app is changed on its **Configuration** tab (the same form; a password left empty is kept, a new value replaces
 it, `${{ secrets.NAME }}` switches to that secret), never by editing its compose file, which is shown read-only. Apply
 after saving. PostgreSQL sets the password only when it creates the data directory: changing it later needs
@@ -239,6 +270,5 @@ services:
 
 ## Not yet
 
-Secret groups with scopes for Docker hosts, "save and apply" from the Secrets page, more templates (MySQL, Redis,
-MongoDB…), environments, compose files from a Git repository, Docker Swarm and image builds come later. For domains: a shared app domain per host
+Secret groups with scopes for Docker hosts, "save and apply" from the Secrets page, more templates, environments, compose files from a Git repository, Docker Swarm and image builds come later. For domains: a shared app domain per host
 (`*.apps.example.com`), DNS records created through a DNS provider, wildcard certificates and your own (bought) certificates come later.

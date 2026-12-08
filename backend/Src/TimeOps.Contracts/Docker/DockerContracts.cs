@@ -31,6 +31,19 @@ public sealed record DockerHostResponse(
     int ApplicationCount,
     DateTime CreatedAt);
 
+/// <summary>
+/// Resource limits of a template application's containers; a null field = no limit.
+/// </summary>
+/// <param name="MemoryLimitMib">Memory limit in MiB (6 to 1,048,576).</param>
+/// <param name="CpuLimitMillicores">CPU limit in thousandths of a core (10 to 256,000, a multiple of 10): 500 = 0.5 core.</param>
+/// <param name="MemoryReservationMib">Soft memory limit in MiB, applied only when the host runs short of memory (not a
+/// guaranteed amount); not above <paramref name="MemoryLimitMib"/>.</param>
+/// <param name="MemorySwapMib">Swap on top of the memory limit in MiB: 0 = none, -1 = unlimited; needs <paramref name="MemoryLimitMib"/>.</param>
+/// <param name="CpuShares">Relative CPU weight when the CPU is busy, 2 to 262,144 (Docker's default 1024).</param>
+/// <param name="Cpuset">Cores to run on, e.g. <c>0-3,5</c>; a core the host lacks fails the apply.</param>
+public sealed record DockerResourceLimits(int? MemoryLimitMib, int? CpuLimitMillicores, int? MemoryReservationMib = null,
+    int? MemorySwapMib = null, int? CpuShares = null, string? Cpuset = null);
+
 /// <param name="Name">The compose project name on the host: a lowercase DNS label (≤ 63), unique per host; never changes.</param>
 /// <param name="Compose">The compose file (YAML), ≤ 64,000 UTF-8 bytes. Encrypted at rest, never logged.</param>
 /// <param name="TimeoutSeconds">How long <c>compose up --wait</c> waits for the services, 30–3600; null = 300.</param>
@@ -43,9 +56,10 @@ public sealed record DockerHostResponse(
 /// Template secret inputs: name → value. Exactly <c>${{ secrets.NAME }}</c> = that workspace secret; any other value is
 /// stored encrypted on the application; empty or missing = generated.
 /// </param>
+/// <param name="Limits">Template applications only; null = no limits.</param>
 public sealed record CreateDockerAppRequest(Guid DockerHostId, string Name, string? Compose, int? TimeoutSeconds,
     IReadOnlyList<Guid>? SecretGroupIds = null, string? Template = null, IReadOnlyDictionary<string, string?>? Inputs = null,
-    IReadOnlyDictionary<string, string?>? SecretInputs = null);
+    IReadOnlyDictionary<string, string?>? SecretInputs = null, DockerResourceLimits? Limits = null);
 
 /// <param name="Compose">Compose applications only.</param>
 /// <param name="SecretGroupIds">null = keep the attached groups.</param>
@@ -54,8 +68,10 @@ public sealed record CreateDockerAppRequest(Guid DockerHostId, string Name, stri
 /// Template applications only: <c>${{ secrets.NAME }}</c> = reference that workspace secret, another value = replace the
 /// stored value, empty or missing = keep.
 /// </param>
+/// <param name="Limits">Template applications only; null = keep the current ones, a field null = no limit.</param>
 public sealed record UpdateDockerAppRequest(string? Compose, int? TimeoutSeconds, IReadOnlyList<Guid>? SecretGroupIds = null,
-    IReadOnlyDictionary<string, string?>? Inputs = null, IReadOnlyDictionary<string, string?>? SecretInputs = null);
+    IReadOnlyDictionary<string, string?>? Inputs = null, IReadOnlyDictionary<string, string?>? SecretInputs = null,
+    DockerResourceLimits? Limits = null);
 
 public enum DockerTemplateInputType
 {
@@ -163,7 +179,8 @@ public sealed record DockerAppResponse(
     IReadOnlyDictionary<string, string> TemplateSecrets,
     DockerConnectionResponse? Connection,
     DockerLastRunResponse? LastRun,
-    bool NeedsApply);
+    bool NeedsApply,
+    DockerResourceLimits Limits);
 
 /// <summary>Docker applications list. <see cref="Search"/> matches the name.</summary>
 public sealed record DockerAppListRequest(int? Page, int? PageSize, Guid? DockerHostId, string? Search, string? SortBy = null, bool? SortDesc = null);

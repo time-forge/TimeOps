@@ -108,7 +108,7 @@ public static partial class DockerTemplateParser
     private const string DatabaseKey = "database";
     private const string PasswordKey = "password";
     private const string UrlKey = "url";
-    private const string ServicesKey = "services";
+    private const string ServicesKey = DockerTemplateRenderer.ServicesKey;
     private const int MaxPort = 65535;
 
     /// <summary>The placeholders a connection URL may use.</summary>
@@ -180,6 +180,10 @@ public static partial class DockerTemplateParser
         {
             throw Error(file, $"{SpecKey}.{ComposeKey}", $"is not valid YAML (line {error.Start.Line})");
         }
+        // Resource limits come from the application only (DockerTemplateRenderer writes them), never from the template too.
+        if (ServicesDeclaringResources(compose).FirstOrDefault() is { } limited)
+            throw Error(file, $"{SpecKey}.{ComposeKey}.{ServicesKey}.{limited}.{DockerTemplateRenderer.DeployKey}.{DockerTemplateRenderer.ResourcesKey}",
+                "must not be set: resource limits are set on the application");
 
         var connection = spec.Children.ContainsKey(new YamlScalarNode(ConnectionKey))
             ? ParseConnection(Map(spec, ConnectionKey, file, SpecKey), inputs, compose, file)
@@ -265,6 +269,23 @@ public static partial class DockerTemplateParser
                 throw Error(file, $"{path}.{UrlKey}", $"uses unknown placeholder {match.Value} ({string.Join(", ", UrlPlaceholders)})");
         return new TemplateConnection(scheme, service, port.Value, InputOf(UserKey, secret: false), InputOf(DatabaseKey, secret: false),
             InputOf(PasswordKey, secret: true), url);
+    }
+
+    /// <summary>The services of a template's compose YAML that declare <c>deploy.resources</c> (already checked to be YAML).</summary>
+    private static IEnumerable<string> ServicesDeclaringResources(string compose)
+    {
+        var stream = new YamlStream();
+        stream.Load(new StringReader(compose));
+        if (stream.Documents.FirstOrDefault()?.RootNode is not YamlMappingNode root
+            || !root.Children.TryGetValue(new YamlScalarNode(ServicesKey), out var services) || services is not YamlMappingNode map)
+            return [];
+        return map.Children
+            .Where(s => s.Value is YamlMappingNode service
+                        && service.Children.TryGetValue(new YamlScalarNode(DockerTemplateRenderer.DeployKey), out var deploy)
+                        && deploy is YamlMappingNode deployMap
+                        && deployMap.Children.ContainsKey(new YamlScalarNode(DockerTemplateRenderer.ResourcesKey)))
+            .Select(s => ((YamlScalarNode)s.Key).Value ?? "")
+            .ToList();
     }
 
     /// <summary>The service names of a template's compose YAML (already checked to be YAML).</summary>

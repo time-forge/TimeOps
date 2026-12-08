@@ -20,6 +20,7 @@ import { DockerContainerShell } from "@/components/docker/docker-container-shell
 import { DockerRunInspector } from "@/components/docker/docker-run-inspector"
 import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
 import { TemplateInputsForm } from "@/components/docker/template-inputs-form"
+import { ResourceLimitsFields } from "@/components/docker/resource-limits-fields"
 import { YamlEditor } from "@/components/runs/yaml-editor"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { ErrorBanner } from "@/components/shared/error-banner"
@@ -62,6 +63,14 @@ import { useGetSecretList } from "@/hooks/api/use-secret"
 import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorCode, getErrorDetails, getErrorMessage } from "@/lib/api-response"
+import {
+  hasAdvancedLimits,
+  limitsForm,
+  limitsProblems,
+  limitsSummary,
+  parseLimits,
+  type LimitsForm,
+} from "@/lib/docker-limits"
 import { templateProblems, type TemplateValues } from "@/lib/docker-template"
 import { formatAgo, formatDuration } from "@/lib/format"
 import { resolvedSecrets } from "@/lib/secret-group"
@@ -213,6 +222,17 @@ function DockerAppPage() {
                   ? `Template: ${template?.title ?? app.template} v${app.templateVersion}`
                   : "Compose file"}
               </span>
+              {limitsSummary(app.limits) && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span>
+                    Limits:{" "}
+                    <span className="font-mono text-subtle-foreground">
+                      {limitsSummary(app.limits)}
+                    </span>
+                  </span>
+                </>
+              )}
               <span aria-hidden>·</span>
               <span>
                 Containers:{" "}
@@ -604,6 +624,8 @@ function ConfigurationForm({
     )
   )
   const [problems, setProblems] = useState<Record<string, string>>({})
+  const [limits, setLimits] = useState<LimitsForm>(() => limitsForm(app.limits))
+  const [limitProblems, setLimitProblems] = useState<Record<string, string>>({})
   const [saveError, setSaveError] = useState<Failure | null>(null)
   const [saved, setSaved] = useState(false)
   const editor = useRef<EditorView | null>(null)
@@ -627,6 +649,9 @@ function ConfigurationForm({
     setSaveError(null)
     setProblems({})
     setSaved(false)
+    const parsed = app.template ? parseLimits(limits) : null
+    setLimitProblems(parsed?.problems ?? {})
+    if (parsed && !parsed.limits) return
     update.mutate(
       {
         appId: app.id,
@@ -642,15 +667,19 @@ function ConfigurationForm({
                   ([input, v]) => v && v !== secretReference(app.templateSecrets[input] ?? "")
                 )
               ),
+              limits: parsed?.limits ?? null,
             }
           : { compose, timeoutSeconds: Number(timeout) || null, secretGroupIds: groupIds },
       },
       {
         onSuccess: () => setSaved(true),
-        onError: (error) =>
-          getErrorCode(error) === "DOCKER_APP_TEMPLATE_INPUT_INVALID"
-            ? setProblems(templateProblems(getErrorDetails(error)))
-            : setSaveError(failure(error)),
+        onError: (error) => {
+          const limitErrors = limitsProblems(getErrorDetails(error))
+          if (getErrorCode(error) === "DOCKER_APP_TEMPLATE_INPUT_INVALID")
+            setProblems(templateProblems(getErrorDetails(error)))
+          else if (Object.keys(limitErrors).length > 0) setLimitProblems(limitErrors)
+          else setSaveError(failure(error))
+        },
       }
     )
   }
@@ -727,6 +756,17 @@ function ConfigurationForm({
                   .map((i) => i.name)}
                 onReveal={onReveal}
               />
+              <ResourceLimitsFields
+                value={limits}
+                onChange={(next) => {
+                  setLimits(next)
+                  setLimitProblems({})
+                }}
+                problems={limitProblems}
+                disabled={update.isPending}
+                defaultOpen={limitsSummary(app.limits) !== null || hasAdvancedLimits(app.limits)}
+                defaultAdvancedOpen={hasAdvancedLimits(app.limits)}
+              />
             </div>
             <div className="space-y-2 border-t pt-4">
               <div>
@@ -784,6 +824,8 @@ function ConfigurationForm({
               setTimeoutSeconds(String(app.timeoutSeconds))
               setGroupIds(app.secretGroupIds)
               setProblems({})
+              setLimits(limitsForm(app.limits))
+              setLimitProblems({})
             }}
           />
           <Button type="submit" disabled={update.isPending}>

@@ -33,8 +33,8 @@ containers, images). Reads only; nothing is stored. Service: `IDockerContainerSe
 |---|---|---|---|
 | GET | `/api/v1/workspaces/{ws}/docker-apps?page=&pageSize=&dockerHostId=&search=&sortBy=&sortDesc=` | `PagedResponse<DockerAppSummaryResponse>` (`template`: the template name, null for a compose file); `search` matches the name; `sortBy` a field of the summary (`name` default) | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/docker-apps/{id}` | `DockerAppResponse` (compose file decrypted; `composeUnreadable` when the keys changed) | 404 `DOCKER_APP_NOT_FOUND` |
-| POST | `/api/v1/workspaces/{ws}/docker-apps` | `CreateDockerAppRequest { dockerHostId, name, compose, timeoutSeconds?, secretGroupIds?, template?, inputs?, secretInputs? }` → `DockerAppResponse` (`secretGroupIds`, `secretRefs`, `template`, `templateVersion`, `inputs`, `templateSecrets`, `connection`; see "Containers and ports"). Exactly one of `compose` / `template` (see "Templates"). `secretGroupIds` null = the default group | 400 `VALIDATION_FAILED` (name not a DNS label; neither or both of `compose` / `template`; compose empty, > 64,000 bytes, not YAML, without a `services` mapping, or a malformed / misplaced secret reference) / `DOCKER_APP_SECRET_UNKNOWN` (a referenced secret is in none of the attached groups; the closest name is suggested) / `DOCKER_APP_SECRET_GROUP_UNKNOWN` / `DOCKER_APP_SECRET_GROUP_SCOPED` (a group with scopes) / `DOCKER_APP_TEMPLATE_UNKNOWN` / `DOCKER_APP_TEMPLATE_INPUT_INVALID` (`details`: `inputs.<name>` → messages), 404 `DOCKER_HOST_NOT_FOUND`, 409 `DOCKER_APP_NAME_TAKEN`; 400 `DOCKER_APP_NAME_RESERVED` (the name `timeops`, see "Instance domain") |
-| PUT | `/api/v1/workspaces/{ws}/docker-apps/{id}` | `UpdateDockerAppRequest { compose, timeoutSeconds?, secretGroupIds?, inputs?, secretInputs? }` → `DockerAppResponse`; `compose` for compose applications, `inputs` for template applications; null groups = keep; takes effect on the next run | 409 `DOCKER_APP_SYSTEM` (the instance application, see "Instance domain"); 400 as POST (secret and template codes included) / `DOCKER_APP_TEMPLATE_MISMATCH` (`compose` for a template application or `inputs` for a compose one), 404 `DOCKER_APP_NOT_FOUND` |
+| POST | `/api/v1/workspaces/{ws}/docker-apps` | `CreateDockerAppRequest { dockerHostId, name, compose, timeoutSeconds?, secretGroupIds?, template?, inputs?, secretInputs?, limits? }` → `DockerAppResponse` (`secretGroupIds`, `secretRefs`, `template`, `templateVersion`, `inputs`, `templateSecrets`, `connection`, `limits`; see "Containers and ports", "Resource limits"). Exactly one of `compose` / `template` (see "Templates"). `secretGroupIds` null = the default group | 400 `VALIDATION_FAILED` (name not a DNS label; neither or both of `compose` / `template`; compose empty, > 64,000 bytes, not YAML, without a `services` mapping, or a malformed / misplaced secret reference) / `DOCKER_APP_SECRET_UNKNOWN` (a referenced secret is in none of the attached groups; the closest name is suggested) / `DOCKER_APP_SECRET_GROUP_UNKNOWN` / `DOCKER_APP_SECRET_GROUP_SCOPED` (a group with scopes) / `DOCKER_APP_TEMPLATE_UNKNOWN` / `DOCKER_APP_TEMPLATE_INPUT_INVALID` (`details`: `inputs.<name>` → messages), 404 `DOCKER_HOST_NOT_FOUND`, 409 `DOCKER_APP_NAME_TAKEN`; 400 `DOCKER_APP_NAME_RESERVED` (the name `timeops`, see "Instance domain") |
+| PUT | `/api/v1/workspaces/{ws}/docker-apps/{id}` | `UpdateDockerAppRequest { compose, timeoutSeconds?, secretGroupIds?, inputs?, secretInputs?, limits? }` → `DockerAppResponse`; `compose` for compose applications, `inputs` for template applications; null groups = keep; null `limits` = keep; takes effect on the next run | 409 `DOCKER_APP_SYSTEM` (the instance application, see "Instance domain"); 400 as POST (secret, template and limits codes included) / `DOCKER_APP_TEMPLATE_MISMATCH` (`compose` for a template application or `inputs` for a compose one), 404 `DOCKER_APP_NOT_FOUND` |
 | POST | `/api/v1/workspaces/{ws}/docker-apps/{id}/refresh` | → `DockerAppResponse`: reads the project's containers on the host now (`compose ps --all` over SSH) and stores them; also records the application's health (`docs/api/app-health.md`), as does the end of every run and the background worker (every 5 minutes) | 404 `DOCKER_APP_NOT_FOUND` / `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
 | DELETE | `/api/v1/workspaces/{ws}/docker-apps/{id}?forget=` | 204. Allowed when not deployed; deployed only with `forget=true` (removes it from TimeOps, leaves the containers). Run history stays | 404 `DOCKER_APP_NOT_FOUND`, 409 `DOCKER_APP_DEPLOYED` / `DOCKER_APP_RUN_ACTIVE` / `DOCKER_APP_SYSTEM` (the instance application) |
 
@@ -87,6 +87,28 @@ only groups without scopes for now). Each run resolves the values, writes them t
 `${TIMEOPS_SECRET_NAME}`; uninstall deletes `.timeops.env`. Values are masked in the run's lines and errors and never
 stored; a value with a carriage return fails the run. A secret or group a Docker application uses cannot be deleted
 (`SECRET_IN_USE`, `SECRET_GROUP_IN_USE`), and a group it attaches cannot get scopes (`SECRET_GROUP_SCOPE_EXCLUDES_APPS`).
+
+## Resource limits
+
+Spec: `docs/superpowers/specs/2026-12-08-docker-resource-limits-design.md`. Template applications only.
+`limits` = `{ memoryLimitMib, cpuLimitMillicores, memoryReservationMib, memorySwapMib, cpuShares, cpuset }`, each null =
+no limit / Docker's default: memory in MiB (6 to 1,048,576), CPU in thousandths of a core (10 to 256,000, a multiple of
+10: `500` = 0.5 core); advanced: `memoryReservationMib` (soft limit under memory pressure, not a guaranteed amount; 6 to
+1,048,576, not above the memory limit) → `deploy.resources.reservations.memory`; `memorySwapMib` (swap on top of the
+memory limit: `0` = none, `-1` = unlimited, else up to 1,048,576; needs a memory limit) → `memswap_limit` = memory +
+swap, or `-1`; `cpuShares` (2 to 262,144; relative weight, Docker's default 1024) → `cpu_shares`; `cpuset` (`0-3,5`,
+≤ 100 characters, ranges ascending; a core the host lacks fails the apply) → `cpuset`. No swappiness: cgroup v2 hosts
+discard it. The response always carries `limits` (both
+null for compose applications and unlimited ones). On update, null `limits` keeps the current ones and
+`{ memoryLimitMib: null, cpuLimitMillicores: null }` removes them. The rendered compose file gets
+`deploy.resources.limits` (`memory: "<n>m"`, `cpus: "<cores>"`) under every service of the template; a template's own
+compose may not declare `deploy.resources`. A change counts as a configuration change; the next apply recreates the
+containers.
+
+| Error | When |
+|---|---|
+| 400 `VALIDATION_FAILED` (`details`: `limits.memoryLimitMib` / `limits.cpuLimitMillicores` / `limits.memoryReservationMib` / `limits.memorySwapMib` / `limits.cpuShares` / `limits.cpuset`) | out of bounds, CPU not a multiple of 10, reservation above the limit, swap without a memory limit, a malformed CPU set |
+| 400 `DOCKER_APP_LIMITS_TEMPLATE_ONLY` | a limit on a compose application (create or update): write `deploy.resources.limits` in its compose file |
 
 ## Templates
 
