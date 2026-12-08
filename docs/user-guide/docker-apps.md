@@ -79,6 +79,7 @@ port:
 | **CloudBeaver** | version; administrator and password (created on the first start, so the setup page is never open to others) | One web UI for PostgreSQL, MySQL, MariaDB, SQL Server, ClickHouse… |
 | **Redis Insight** | version; encryption key (encrypts the connection passwords it saves; keep it) | **No login**: leave the port empty and use it only behind a firewall or VPN. Add a database with the Redis / Valkey / Dragonfly app's name as host, port 6379 |
 | **Uptime Kuma** | version `2` or `1` | **Whoever opens it first creates the administrator**: open it right after the first apply, before adding a public domain |
+| **NocoDB** | version; public URL; JWT secret and database password (generated; the password only letters, digits and `. _ ~ -`) | A spreadsheet interface, like Airtable. Two containers: NocoDB and **its own PostgreSQL**. Add other apps' databases as data sources by app name (e.g. host `postgres`, port 5432). **Whoever opens it first creates the super admin**: do it right after the first apply |
 | **n8n** | version; public URL; secure cookie; timezone; encryption key, database password and runner token (generated) | Three containers: n8n, its task runners and **its own PostgreSQL**. After the first apply: add a domain (it points at n8n, port 5678), put `https://<domain>` in **Public URL**, apply again. **Keep the encryption key**: n8n's saved credentials cannot be read with another one. A resource limit applies to each of the three containers |
 
 ### Connect an app to a database

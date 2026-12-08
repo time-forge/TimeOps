@@ -1,4 +1,4 @@
-# Docker app templates: pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n
+# Docker app templates: pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n, NocoDB
 
 Status: built (2026-12-08). Builds on `2026-12-04-docker-templates-design.md` and
 `2026-12-08-docker-shared-network-design.md`.
@@ -13,7 +13,7 @@ single-container apps. Two things the database templates never needed: a databas
 
 | Topic | Decision | Why |
 |---|---|---|
-| Which | **pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n** (category `application`) | Tools for the database templates, the monitoring app most installs start with, and workflow automation |
+| Which | **pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n, NocoDB** (category `application`) | Tools for the database templates, the monitoring app most installs start with, workflow automation, and a spreadsheet interface on databases |
 | Source | The compose files of a public catalog of self-hosted templates, rewritten in the TimeOps template format (inputs, capped logs, optional host port, health check kept) | Known-good images, health checks and paths; not tested here before the user installs them |
 | `web` section | New optional template section `web: { service, port }`: the application's web interface | A domain defaults to that service and port (`DockerAppDomainService.DefaultPortFor`: web, then connection, then the first container port); pgAdmin's image exposes 80 and 443, so "first port" could pick 443 |
 | Shared network | A template joins `timeops-network` under the application name when it has a `connection` **or** a `web` section (`DockerTemplate.SharedNetworkService`: the connection's service, else the web's) | An admin UI must reach the databases by their app name (`postgres:5432`); Uptime Kuma monitors the other apps the same way |
@@ -29,7 +29,18 @@ single-container apps. Two things the database templates never needed: a databas
 | `cloudbeaver` | `dbeaver/cloudbeaver:26.3` (`26.2.5`; no major-only tag, and `26.2` does not exist either) | `cloudbeaver:8978` | version, administrator (`cbadmin`), administrator password, host port | `/opt/cloudbeaver/workspace` |
 | `redisinsight` | `redis/redisinsight:3.10` (`2.70`) | `redisinsight:5540` | version, encryption key, host port | `/data` |
 | `uptime-kuma` | `louislam/uptime-kuma:2` (`1`) | `uptime-kuma:3001` | version, host port | `/app/data` |
+| `nocodb` | `nocodb/nocodb:2026.11.0` (`2026.10.1`) + `postgres:16-alpine` | `nocodb:8080` | version, public URL, JWT secret, database password, host port | `/usr/app/data`, PostgreSQL data |
 | `n8n` | `n8nio/n8n:2.47.7` + `n8nio/runners` (same tag; `stable`) + `postgres:16-alpine` | `n8n:5678` | version, public URL, secure cookie, timezone, encryption key, database password, runner token, host port | `/home/node/.n8n`, PostgreSQL data |
+
+### NocoDB
+
+| Topic | Decision | Why |
+|---|---|---|
+| Database | **Its own PostgreSQL** (service `postgresql`, user and database `nocodb`) through `NC_DB` (`pg://postgresql:5432?u=nocodb&p=…&d=nocodb`), not the SQLite file a single container would use | NocoDB recommends PostgreSQL for its own data; same shape as n8n |
+| Password | Pattern `^[A-Za-z0-9._~-]{8,128}$` (generated values are letters and digits) | It travels inside the `NC_DB` URL: `&`, `?`, `@` or `/` would break it |
+| Other databases | NocoDB joins the shared network (web section), so other applications' databases are added as data sources by app name | Turns the database templates into spreadsheets |
+| JWT secret | Generated secret input (`NC_AUTH_JWT_SECRET`) | Stable across restarts; changing it signs everyone out |
+| First visitor | Creates the super admin; the port description says to do it right after the first apply | No setting for it in the image |
 
 ### n8n
 

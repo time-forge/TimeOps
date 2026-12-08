@@ -92,6 +92,7 @@ public sealed class DockerConnectionTests
     [InlineData("redisinsight", "redisinsight", 5540, "redisinsight")]
     [InlineData("uptime-kuma", "uptime-kuma", 3001, "uptime-kuma")]
     [InlineData("n8n", "n8n", 5678, "n8n")]
+    [InlineData("nocodb", "nocodb", 8080, "nocodb")]
     public void BuiltInAppTemplates_RenderWithDefaults_AndDescribeTheirWebInterface(string name, string service, int port, string icon)
     {
         var template = DockerTemplateCatalog.BuiltIn.Find(name)!;

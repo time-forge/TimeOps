@@ -1,0 +1,100 @@
+# NocoDB with its own PostgreSQL: two containers in one application. NocoDB keeps its own data (bases, tables, users,
+# metadata) in the application's PostgreSQL through NC_DB (pg://host:port?u=user&p=password&d=database, so the password
+# is limited to URL-safe characters); it waits for postgresql to be healthy. NocoDB can also open the databases of other
+# applications as data sources: it joins the host's shared network (web section), so those are reached by their
+# application name (postgres:5432, mariadb:3306, ...). The JWT secret signs sign-in tokens; the first visitor creates
+# the super admin, so open it right after the first apply. Data in two named volumes, logs capped.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: nocodb
+  title: NocoDB
+  description: Spreadsheet interface on databases, an open-source Airtable alternative (official nocodb image) with its own PostgreSQL.
+  version: 1
+  category: application
+  icon: nocodb
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["2026.11.0", "2026.10.1"]
+      default: "2026.11.0"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of nocodb/nocodb: pick a suggestion or type any tag."
+    url:
+      label: Public URL
+      type: text
+      required: false
+      pattern: "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$"
+      description: "The app's domain, e.g. https://nocodb.example.com (links in e-mails and shared views). Empty until you add a domain; set it then and apply."
+    jwt_secret:
+      label: JWT secret
+      type: secret
+      generate: 32
+      description: "Signs sign-in tokens; changing it signs everyone out. Empty = generated, stored encrypted on this app."
+    db_password:
+      label: Database password
+      type: secret
+      generate: 32
+      pattern: "^[A-Za-z0-9._~-]{8,128}$"
+      description: "The password of the app's own PostgreSQL (user nocodb), set on the first start only. Letters, digits and . _ ~ - (it travels inside a URL). Empty = generated, stored encrypted on this app."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes NocoDB (8080) on this port of the server; empty = not published (use a domain). Whoever opens it first creates the super admin: do that right after the first apply."
+  compose: |
+    services:
+      nocodb:
+        image: "nocodb/nocodb:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          NC_DB: "pg://postgresql:5432?u=nocodb&p={{ inputs.db_password }}&d=nocodb"
+          NC_AUTH_JWT_SECRET: "{{ inputs.jwt_secret }}"
+          NC_PUBLIC_URL: "{{ inputs.url }}"
+        ports:
+          - "{{ inputs.port }}:8080"
+        volumes:
+          - data:/usr/app/data
+        depends_on:
+          postgresql:
+            condition: service_healthy
+        healthcheck:
+          test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/api/v1/health"]
+          interval: 5s
+          timeout: 20s
+          retries: 20
+          start_period: 30s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+      postgresql:
+        image: "postgres:16-alpine"
+        restart: unless-stopped
+        environment:
+          POSTGRES_USER: "nocodb"
+          POSTGRES_DB: "nocodb"
+          POSTGRES_PASSWORD: "{{ inputs.db_password }}"
+        volumes:
+          - db:/var/lib/postgresql/data
+        healthcheck:
+          test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+          interval: 5s
+          timeout: 20s
+          retries: 10
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+      db:
+  web:
+    service: nocodb
+    port: 8080
