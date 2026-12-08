@@ -1268,6 +1268,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/docker-hosts/{hostId}/volumes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListDockerVolumes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/docker-hosts/{hostId}/volumes/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DeleteDockerVolume"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/domains": {
         parameters: {
             query?: never;
@@ -2010,6 +2042,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["DockerTemplateValueResponse"];
+        };
+        ApiResponseOfDockerVolumeListResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["DockerVolumeListResponse"];
         };
         ApiResponseOfEnvironmentMatchResponse: {
             success: boolean;
@@ -3065,6 +3102,13 @@ export interface components {
             lastRun: null | components["schemas"]["DockerLastRunResponse"];
             needsApply: boolean;
         };
+        DockerBindMountResponse: {
+            service: string;
+            container: string;
+            source: string;
+            destination: string;
+            readOnly: boolean;
+        };
         DockerConnectionResponse: {
             scheme: string;
             service: string;
@@ -3270,6 +3314,29 @@ export interface components {
         DockerTemplateValueResponse: {
             input: string;
             value: string;
+        };
+        DockerVolumeListResponse: {
+            project: string;
+            volumes: components["schemas"]["DockerVolumeResponse"][];
+            binds: components["schemas"]["DockerBindMountResponse"][];
+        };
+        DockerVolumeMountResponse: {
+            service: string;
+            container: string;
+            destination: string;
+            readOnly: boolean;
+        };
+        DockerVolumeResponse: {
+            name: string;
+            volume: null | string;
+            driver: string;
+            /** Format: date-time */
+            createdAt: null | string;
+            mountpoint: null | string;
+            /** Format: int64 */
+            sizeBytes: null | number;
+            mounts: components["schemas"]["DockerVolumeMountResponse"][];
+            deletable: boolean;
         };
         /** @enum {unknown} */
         DomainCertStatus: "none" | "pending" | "issued" | "staging" | "failed" | "not_checked";
@@ -8782,6 +8849,117 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    ListDockerVolumes: {
+        parameters: {
+            query: {
+                project: string;
+                sizes?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerVolumeListResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteDockerVolume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                hostId: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

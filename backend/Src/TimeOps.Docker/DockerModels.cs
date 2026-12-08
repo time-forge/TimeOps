@@ -112,3 +112,24 @@ public sealed record ContainerLogOptions(int TailLines, int? SinceSeconds, bool 
 
 /// <summary>A container's log text; <see cref="Truncated"/> = longer than <see cref="DockerClient.MaxLogBytes"/>, the start was cut.</summary>
 public sealed record ContainerLog(string Text, bool Truncated);
+
+/// <summary>A Docker volume. <see cref="ComposeVolume"/>: its key in the compose file (label), when compose created it.</summary>
+public sealed record VolumeInfo(string Name, string Driver, string? Mountpoint, DateTime? CreatedAt, string? Project, string? ComposeVolume);
+
+/// <summary>A mount of a container: <see cref="Type"/> <c>volume</c> (<see cref="Name"/> set) or <c>bind</c> (<see cref="Source"/> = host path).</summary>
+public sealed record ContainerMount(string Type, string? Name, string? Source, string Destination, bool ReadOnly)
+{
+    public const string VolumeType = "volume";
+    public const string BindType = "bind";
+}
+
+/// <summary>A container of a compose project and its mounts (running or not).</summary>
+public sealed record ProjectContainerMounts(string Container, string Service, IReadOnlyList<ContainerMount> Mounts);
+
+public enum VolumeRemoval
+{
+    Removed,
+    NotFound,
+    /// <summary>A container (running or stopped) still uses it: Docker refuses.</summary>
+    InUse,
+}

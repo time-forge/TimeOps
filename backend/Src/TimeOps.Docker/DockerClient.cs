@@ -360,5 +360,10 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         public const string ExecStart = "Docker API exec start";
         public const string NetworkInspect = "Docker API network inspect";
         public const string NetworkCreate = "Docker API network create";
+        public const string VolumeList = "Docker API volume list";
+        public const string VolumeInspect = "Docker API volume inspect";
+        public const string VolumeRemove = "Docker API volume remove";
+        public const string VolumeSizes = "Docker API disk usage";
+        public const string ContainerList = "Docker API container list";
     }
 }

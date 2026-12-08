@@ -27,6 +27,17 @@ containers, images). Reads only; nothing is stored. Service: `IDockerContainerSe
 |---|---|---|---|
 | GET | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/containers/{container}/logs?tailLines=&sinceSeconds=&timestamps=` | `DockerContainerLogResponse { text, truncated }`: the last `tailLines` (1–5000, default 500) lines of `docker logs`, stdout and stderr merged as they came; `sinceSeconds` (1–2592000) = only that recent; `timestamps` prefixes each line. At most 1 MiB: `truncated` = the start was cut. No follow: the page reads again while Live (every 10 s, one SSH session per read). Shown only, never logged or stored by TimeOps | 400 `VALIDATION_FAILED` (`container` not a docker name or id: letters, digits, `_ . -`, starting with a letter or digit; ranges), 404 `DOCKER_HOST_NOT_FOUND` / `DOCKER_CONTAINER_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
 
+## Volumes of a Docker host
+
+A compose project's volumes, read from the daemon through the Docker API over SSH on each request; nothing is stored.
+Service: `IDockerVolumeService` (host level: the app page passes its app name as `project`). Spec:
+`docs/superpowers/specs/2026-12-08-docker-volumes-tab-design.md`.
+
+| Method | Route | Body → success | Errors |
+|---|---|---|---|
+| GET | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/volumes?project=&sizes=` | `DockerVolumeListResponse { project, volumes, binds }`. `volumes`: the named volumes labelled with the project (kept ones after an uninstall too): `name`, `volume` (compose key), `driver`, `createdAt`, `mountpoint` (host path, root only), `sizeBytes` (only with `sizes=true`: Docker walks the files, slow on large volumes), `mounts` (service, container, destination, readOnly: every container of the project, running or stopped), `deletable`. `binds`: the containers' bind mounts (host `source`, `destination`, `readOnly`) | 400 `VALIDATION_FAILED` (`project` not an application name), 404 `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
+| DELETE | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/volumes/{name}` | 204. Removes the volume (its data is gone). Only a volume whose compose project is a non-system Docker application of this workspace on this host, and that no container uses. Audited `docker.volume.delete` (target `DockerVolume/<hostId>/<name>`, details: project) | 400 `VALIDATION_FAILED` (not a volume name), 404 `DOCKER_HOST_NOT_FOUND` / `DOCKER_VOLUME_NOT_FOUND`, 409 `DOCKER_VOLUME_IN_USE` (names the containers; uninstall first) / `DOCKER_VOLUME_NOT_DELETABLE` (TimeOps' own, the proxy's, or a volume of no application), 502 `DOCKER_HOST_UNREACHABLE` |
+
 ## Docker applications
 
 | Method | Route | Body → success | Errors |

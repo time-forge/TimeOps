@@ -15,6 +15,9 @@ export type DockerPort = Schemas["DockerPortResponse"]
 export type DockerConnection = Schemas["DockerConnectionResponse"]
 export type DockerLastRun = Schemas["DockerLastRunResponse"]
 export type DockerContainerLog = Schemas["DockerContainerLogResponse"]
+export type DockerVolumeList = Schemas["DockerVolumeListResponse"]
+export type DockerVolume = Schemas["DockerVolumeResponse"]
+export type DockerBindMount = Schemas["DockerBindMountResponse"]
 export type DockerContainerLogQuery = NonNullable<
   operations["GetDockerContainerLogs"]["parameters"]["query"]
 >

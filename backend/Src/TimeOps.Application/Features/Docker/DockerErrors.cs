@@ -166,3 +166,25 @@ public static class DockerContainerErrors
     public static AppError NotFound(string container, string host) =>
         AppError.NotFound(Codes.NotFound, $"No container '{container}' on Docker host '{host}'.");
 }
+
+public static class DockerVolumeErrors
+{
+    public static class Codes
+    {
+        public const string NotFound = "DOCKER_VOLUME_NOT_FOUND";
+        public const string InUse = "DOCKER_VOLUME_IN_USE";
+        public const string NotDeletable = "DOCKER_VOLUME_NOT_DELETABLE";
+    }
+
+    public static AppError NotFound(string volume, string host) =>
+        AppError.NotFound(Codes.NotFound, $"No volume '{volume}' on Docker host '{host}'.");
+
+    public static AppError InUse(string volume, IReadOnlyCollection<string> containers) =>
+        AppError.Conflict(Codes.InUse, containers.Count > 0
+            ? $"Volume '{volume}' is used by {string.Join(", ", containers)}. Uninstall the application first (stopped containers hold their volumes too)."
+            : $"Volume '{volume}' is in use. Uninstall the application first.");
+
+    public static AppError NotDeletable(string volume) =>
+        AppError.Conflict(Codes.NotDeletable,
+            $"Volume '{volume}' does not belong to a Docker application of this workspace (or belongs to a system application): TimeOps does not remove it.");
+}

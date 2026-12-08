@@ -32,6 +32,9 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
     public Task<bool> NameExistsAsync(Guid workspaceId, Guid dockerHostId, string name, CancellationToken ct) =>
         Set.AnyAsync(a => a.WorkspaceId == workspaceId && a.DockerHostId == dockerHostId && a.Name == name, ct);
 
+    public Task<DockerApp?> FindByNameAsync(Guid workspaceId, Guid dockerHostId, string name, CancellationToken ct) =>
+        Set.FirstOrDefaultAsync(a => a.WorkspaceId == workspaceId && a.DockerHostId == dockerHostId && a.Name == name, ct);
+
     public async Task<IReadOnlyDictionary<Guid, int>> CountByHostAsync(Guid workspaceId, CancellationToken ct) =>
         await Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId).GroupBy(a => a.DockerHostId)
             .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);

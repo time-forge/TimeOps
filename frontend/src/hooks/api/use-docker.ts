@@ -23,6 +23,7 @@ import {
   dockerHostService,
   dockerProxyService,
   dockerTemplateService,
+  dockerVolumeService,
 } from "@/services/api/docker-service"
 
 export const DOCKER_QUERY_KEYS = {
@@ -38,6 +39,12 @@ export const DOCKER_QUERY_KEYS = {
     container?: string,
     query?: DockerContainerLogQuery
   ) => ["UseGetDockerContainerLogs", workspaceId, hostId, container, query],
+  UseGetDockerVolumes: (
+    workspaceId?: string,
+    hostId?: string,
+    project?: string,
+    sizes?: boolean
+  ) => ["UseGetDockerVolumes", workspaceId, hostId, project, sizes ?? false],
   UseGetDockerAppList: (workspaceId?: string, query?: DockerAppListQuery) =>
     query ? ["UseGetDockerAppList", workspaceId, query] : ["UseGetDockerAppList", workspaceId],
   UseGetDockerAppById: (workspaceId?: string, appId?: string) => [
@@ -409,6 +416,36 @@ export const useDetectDockerHostAddresses = (workspaceId?: string, options?: Act
   return useMutation({
     mutationFn: (hostId: string) => dockerProxyService.detectAddresses(workspaceId!, hostId),
     onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+/**
+ * A compose project's volumes and bind mounts, read from the host (an SSH session per read: no polling). `sizes` measures
+ * the volumes too (Docker walks the files: slow on large volumes).
+ */
+export const useGetDockerVolumes = (
+  workspaceId: string | undefined,
+  hostId: string | undefined,
+  project: string | undefined,
+  sizes: boolean
+) =>
+  useQuery({
+    queryKey: DOCKER_QUERY_KEYS.UseGetDockerVolumes(workspaceId, hostId, project, sizes),
+    queryFn: () => dockerVolumeService.getList(workspaceId!, hostId!, project!, sizes),
+    enabled: Boolean(workspaceId && hostId && project),
+    retry: false,
+    placeholderData: (previous) => previous,
+  })
+
+/** Removes a volume (its data is gone); the project's volume lists are read again. */
+export const useDeleteDockerVolume = (workspaceId?: string, options?: ActionOptions) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ hostId, name }: { hostId: string; name: string }) =>
+      dockerVolumeService.remove(workspaceId!, hostId, name),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["UseGetDockerVolumes", workspaceId] }),
     meta: options?.meta,
   })
 }

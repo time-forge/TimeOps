@@ -1375,7 +1375,7 @@ needed; global roles stay as they are.
 | `docker_hosts` | unique `(workspace_id, name)` (now) | Name uniqueness; hosts list in name order |
 | `docker_hosts` | unique `(workspace_id, server_id)` (now) | One host per server; "is this server a Docker host?" (server delete 409, provisioning lock); FK index |
 | `docker_hosts` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `docker_applications` |
-| `docker_applications` | unique `(workspace_id, docker_host_id, name)` (now) | Name uniqueness per host; host filter of the list; "host has applications"; per-host counts; FK index |
+| `docker_applications` | unique `(workspace_id, docker_host_id, name)` (now) | Name uniqueness per host; the application of a compose project on a host (`FindByNameAsync`: the volume delete guard); host filter of the list; "host has applications"; per-host counts; FK index |
 | `docker_applications` | `(workspace_id, name)` (now) | Docker apps page in name order (default), paged |
 | `docker_applications` | unique `(docker_host_id)` where `role = 'proxy'` (`ux_docker_applications_proxy_host`, now) | One proxy per host; `FindProxyAsync` |
 | `docker_application_domains` | unique `(docker_host_id, hostname, path)` (now) | A hostname + path is routed once per proxy; `FindDomainOwnerAsync`; host-wide lists of the route sync |

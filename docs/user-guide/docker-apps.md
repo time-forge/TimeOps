@@ -31,6 +31,44 @@ versions, or why the check failed (no Docker, no access). **Check** again after 
 The compose file is stored encrypted. On the server it is written to `~/.timeops/docker/<name>/compose.yaml` (only
 the login user can read it): relative paths and bind mounts (`./data:/data`) are inside that directory.
 
+#### Data, directories and config files in a compose file
+
+A compose app keeps its data the way Docker Compose does; TimeOps adds nothing in between:
+
+```yaml
+services:
+  web:
+    image: nginx:1.27
+    volumes:
+      - data:/var/lib/app            # a named volume: Docker manages it (recommended for app data)
+      - ./uploads:/app/uploads       # a directory of the server: ~/.timeops/docker/<name>/uploads
+    configs:
+      - source: site
+        target: /etc/nginx/conf.d/default.conf
+configs:
+  site:
+    content: |                       # a config file written from the compose file itself
+      server {
+        listen 80;
+        location / { root /usr/share/nginx/html; }
+      }
+volumes:
+  data:
+```
+
+- **Named volume** (`data:`): Docker keeps it under its own storage and copies the image's files into it the first
+  time. Best for an app's data; it shows in the **Volumes** tab, with its size, a backup command and delete.
+- **Directory** (`./uploads`, a bind mount): a folder of the server inside the app's directory, handy to put files in
+  or take them out over SSH. Docker creates a missing folder **owned by root**: when the app runs as another user and
+  cannot write there, create it first on the server (`mkdir -p ~/.timeops/docker/<name>/uploads`) and give it to that
+  user (`sudo chown 1000:1000 …`, the user id the image documents). It shows under **Bind mounts** in the Volumes tab;
+  TimeOps never deletes it.
+- **Config file** (`configs:` with `content:`, Docker Compose 2.23 or later): the file's text lives in the compose file,
+  so it is stored encrypted with it, applied with it and shown in Plan. `${{ secrets.NAME }}` works inside it (the
+  value comes from the secret at apply time, never stored in the file). For small text files only: the whole compose
+  file is limited to 64,000 bytes. Large or binary files (images, models, data sets) go in a volume or a directory.
+- Avoid absolute host paths (`/etc:/etc`, `/:/host`): a container then reads or changes the server itself.
+
 ### From a template
 
 **From a template** creates a ready-made app from a form instead of a compose file: choose the template in the
@@ -262,6 +300,23 @@ for any domain. TimeOps does not appear in the Docker apps list (it is a system 
 you cannot use for your own apps), but its domain shows under Networking → Domains. **Remove** in the same card stops
 routing the domain; TimeOps keeps running and stays reachable on its port.
 
+## Volumes
+
+The **Volumes** tab lists where the app keeps its data, read from the server when you open it:
+
+- **Named volumes**: Docker volumes named `<app name>_<volume>` (e.g. `n8n_data`), the **service** that mounts each and
+  the path in its container (a kept volume shows "Not mounted" and its compose name), and when it was created. **Show sizes** measures them (slow on large volumes). Uninstalling keeps them; an app created again **with
+  the same name** uses them again (with the old passwords and keys).
+- **Bind mounts** (compose apps that mount a host directory, e.g. `./html`): the path on the server. TimeOps never deletes
+  them.
+- **Backup…** (row menu ⋮): the commands to run yourself, each with a copy button: back up on the server (SSH; writes
+  `<volume>-<date>.tgz`, every file of the volume compressed, owned by your login user, in the current directory), copy
+  it to your computer (`scp`), and restore it (after an uninstall: empties the volume, then unpacks the archive with
+  the files' owners). Scheduled backups and a backup history come later. Back up each volume of the app; for a database volume,
+  uninstall the app first or use the database's own dump tool (`pg_dump`, `mysqldump`) so the copy is consistent.
+- **Delete**: only after the app is uninstalled (a container that still exists, even stopped, keeps its volumes), and
+  only volumes of this app. Type the volume's name to confirm; the data cannot be recovered.
+
 ## Delete
 
 Uninstall first, then delete. Deleting a deployed app is possible ("Forget"): TimeOps forgets it and the containers
@@ -293,5 +348,5 @@ services:
 
 ## Not yet
 
-Secret groups with scopes for Docker hosts, "save and apply" from the Secrets page, more templates, environments, compose files from a Git repository, Docker Swarm and image builds come later. For domains: a shared app domain per host
+Scheduled volume backups and restore, secret groups with scopes for Docker hosts, "save and apply" from the Secrets page, more templates, environments, compose files from a Git repository, Docker Swarm and image builds come later. For domains: a shared app domain per host
 (`*.apps.example.com`), DNS records created through a DNS provider, wildcard certificates and your own (bought) certificates come later.

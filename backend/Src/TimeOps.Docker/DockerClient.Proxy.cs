@@ -162,7 +162,7 @@ public sealed partial class DockerClient
 }
 
 /// <summary>Docker API calls on one relay (<see cref="DockerClient.OpenApiSessionAsync"/>); one request at a time.</summary>
-public sealed class DockerApiSession : IAsyncDisposable
+public sealed partial class DockerApiSession : IAsyncDisposable
 {
     private const string HostMode = "host";
     private const string AlreadyExists = "already exists";

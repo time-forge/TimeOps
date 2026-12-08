@@ -57,6 +57,21 @@ Design: `docs/superpowers/specs/2026-12-04-docker-target-design.md`; API: `docs/
   before writing, so every apply records its changes.
 - Every command has a timeout and the run's `CancellationToken`.
 
+## Volumes
+
+Spec: `docs/superpowers/specs/2026-12-08-docker-volumes-tab-design.md`.
+
+- Volumes are read from the daemon on demand through the Docker API (`DockerClient.Volumes.cs`: a project's volumes by
+  the compose label `DockerLabels.ComposeProject`, its containers' mounts with one `GET /containers/json?all=true`, sizes
+  from `/system/df?type=volume` only when asked), never stored. Host-level service `IDockerVolumeService`; the app page
+  passes its name as the project.
+- **Deletion guard** (`DockerVolumeService.DeleteAsync`): the volume's compose project must be a `DockerAppRole.App`
+  application of the workspace on that host (never TimeOps' instance, the proxy, or a project TimeOps did not create),
+  and no container may use it (Docker answers 409; stopped containers count). Audited `docker.volume.delete` after the
+  removal. Bind mounts are shown only, never removed. The trust anchor is the volume's `com.docker.compose.project` label:
+  someone with Docker access could label a volume with an application's name, which only ever exposes volumes of that
+  workspace's own application.
+
 ## Runs
 
 - `DockerAppRunExecutionService` (Infra) runs the run's snapshot; locks: one active run per Docker host (filtered

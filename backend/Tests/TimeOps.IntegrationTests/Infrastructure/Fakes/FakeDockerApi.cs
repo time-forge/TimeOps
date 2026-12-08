@@ -50,6 +50,63 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
     /// <summary>Everything the shells received (to check what reached the container).</summary>
     public ConcurrentQueue<string> Input { get; } = new();
 
+    /// <summary>(host, volume) → removed through the API (<c>DELETE /volumes/{name}</c>).</summary>
+    public ConcurrentDictionary<(string Host, string Volume), bool> RemovedVolumes { get; } = new();
+
+    /// <summary>The size every fake volume reports (<c>/system/df</c>).</summary>
+    public const long VolumeSize = 4096;
+
+    /// <summary>The project's named volumes (from its compose file) that were not removed.</summary>
+    private IEnumerable<(string Name, string Destination)> VolumesOf(string host, string project) =>
+        daemon.DeclaredMounts(host, project).Where(m => m.Volume && !RemovedVolumes.ContainsKey((host, m.Source))).Select(m => (m.Source, m.Destination));
+
+    private object VolumeJson(string project, string name) => new
+    {
+        Name = name, Driver = "local", Mountpoint = $"/var/lib/docker/volumes/{name}/_data", CreatedAt = "2026-12-08T07:00:00Z",
+        Labels = new Dictionary<string, string> { ["com.docker.compose.project"] = project, ["com.docker.compose.volume"] = name[(project.Length + 1)..] },
+    };
+
+    /// <summary>The project owning <paramref name="volume"/> on the host (longest project name first), if any.</summary>
+    private string? VolumeProject(string host, string volume) =>
+        daemon.Projects(host).Select(p => p.Project).OrderByDescending(p => p.Length)
+            .FirstOrDefault(p => VolumesOf(host, p).Any(v => v.Name == volume));
+
+    /// <summary>The value of a <c>filters</c> query (<c>{"key":["value"]}</c>) for <paramref name="key"/>.</summary>
+    private static string? FilterValue(string path, string key)
+    {
+        var query = path.Contains('?') ? path[(path.IndexOf('?') + 1)..] : "";
+        var filters = query.Split('&').Select(p => p.Split('=', 2)).FirstOrDefault(p => p[0] == "filters");
+        if (filters is null) return null;
+        var json = JsonDocument.Parse(Uri.UnescapeDataString(filters[1])).RootElement;
+        return json.TryGetProperty(key, out var values) ? values[0].GetString() : null;
+    }
+
+    /// <summary>The running containers <c>/containers/json</c> lists for a project label or a volume filter, with their mounts.</summary>
+    private List<object> ContainerList(string host, string path)
+    {
+        var projects = FilterValue(path, "label") is { } label && label.StartsWith("com.docker.compose.project=", StringComparison.Ordinal)
+            ? [label["com.docker.compose.project=".Length..]]
+            : FilterValue(path, "volume") is { } volume && VolumeProject(host, volume) is { } owner ? [owner] : new List<string>();
+        var list = new List<object>();
+        foreach (var project in projects)
+        {
+            if (daemon.RunningContainer(host, project) is not { } running) continue;
+            var mounts = daemon.DeclaredMounts(host, project)
+                .Where(m => !m.Volume || !RemovedVolumes.ContainsKey((host, m.Source)))
+                .Select(m => m.Volume
+                    ? (object)new { Type = "volume", Name = m.Source, Source = $"/var/lib/docker/volumes/{m.Source}/_data", Destination = m.Destination, RW = true }
+                    : new { Type = "bind", Source = m.Source, Destination = m.Destination, RW = false })
+                .ToList();
+            list.Add(new
+            {
+                Id = "id-" + running.Container, Names = new[] { "/" + running.Container },
+                Labels = new Dictionary<string, string> { ["com.docker.compose.project"] = project, ["com.docker.compose.service"] = running.Service },
+                Mounts = mounts,
+            });
+        }
+        return list;
+    }
+
     public IRemoteStream Open(string host) => new ApiStream(this, host);
 
     private static string Prefix(string host) => host.Split('.')[0].ToLowerInvariant();
@@ -159,6 +216,35 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
             var segments = route.Split('?')[0].Split('/', StringSplitOptions.RemoveEmptyEntries);
             switch (segments)
             {
+                case ["containers", "json"] when method == "GET":
+                    Respond(200, JsonSerializer.Serialize(_api.ContainerList(_host, path)));
+                    return;
+                case ["volumes"] when method == "GET":
+                    var labelled = FilterValue(path, "label") ?? "";
+                    var volumesProject = labelled[(labelled.IndexOf('=') + 1)..];
+                    Respond(200, JsonSerializer.Serialize(new
+                    {
+                        Volumes = _api.VolumesOf(_host, volumesProject).Select(v => _api.VolumeJson(volumesProject, v.Name)).ToList(),
+                        Warnings = (string[]?)null,
+                    }));
+                    return;
+                case ["volumes", var volumeName]:
+                    var volume = Uri.UnescapeDataString(volumeName);
+                    var owner = _api.VolumeProject(_host, volume);
+                    if (owner is null) Respond(404, """{"message":"no such volume"}""");
+                    else if (method == "GET") Respond(200, JsonSerializer.Serialize(_api.VolumeJson(owner, volume)));
+                    else if (_api.daemon.RunningContainer(_host, owner) is not null) Respond(409, """{"message":"volume is in use"}""");
+                    else
+                    {
+                        _api.RemovedVolumes[(_host, volume)] = true;
+                        Respond(204);
+                    }
+                    return;
+                case ["system", "df"]:
+                    var everyVolume = _api.daemon.Projects(_host).SelectMany(p => _api.VolumesOf(_host, p.Project))
+                        .Select(v => new { v.Name, UsageData = new { Size = VolumeSize, RefCount = 1 } }).ToList();
+                    Respond(200, JsonSerializer.Serialize(new { Volumes = everyVolume }));
+                    return;
                 case ["containers", var name, "json"]:
                     var running = _api.ContainerRunning(_host, Uri.UnescapeDataString(name));
                     if (running is null) Respond(404, """{"message":"No such container"}""");

@@ -171,6 +171,52 @@ public sealed class RealDockerTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// A project with a named volume and a bind mount: the volume is listed by the compose label with its key, the running
+    /// container's mounts show both, sizes come back, removing the mounted volume answers "in use", and after <c>down</c> it
+    /// is removed (then "not found").
+    /// </summary>
+    [Fact]
+    public async Task Volumes_OnRealDocker_ListMountsSizesAndRemove()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable(EnableVariable) == "1", $"Set {EnableVariable}=1 to run against the local Docker.");
+        Directory.CreateDirectory(_home);
+        var client = new DockerClient(new LocalShell(_home), Timeout);
+        const string compose = "services:\n  web:\n    image: nginx:alpine\n    volumes:\n      - data:/data\n      - ./html:/usr/share/nginx/html:ro\nvolumes:\n  data:\n";
+        var project = new ComposeProject(ProjectName + "-vol");
+        var volume = project.Name + "_data";
+        void Log(string line, bool _) { }
+        try
+        {
+            await client.WriteAsync(project, compose, null, Ct);
+            await client.UpAsync(project, 120, Log, Ct);
+            await using var api = await client.OpenApiSessionAsync(Ct);
+
+            var listed = Assert.Single(await api.ListVolumesAsync(project.Name, Ct));
+            Assert.Equal((volume, "data", project.Name, "local"), (listed.Name, listed.ComposeVolume, listed.Project, listed.Driver));
+            Assert.NotNull(listed.CreatedAt);
+            var container = Assert.Single(await api.ListProjectMountsAsync(project.Name, Ct));
+            Assert.Equal("web", container.Service);
+            Assert.Contains(container.Mounts, m => m is { Type: ContainerMount.VolumeType, Destination: "/data", ReadOnly: false } && m.Name == volume);
+            Assert.Contains(container.Mounts, m => m is { Type: ContainerMount.BindType, Destination: "/usr/share/nginx/html", ReadOnly: true }
+                && m.Source!.EndsWith("/html", StringComparison.Ordinal));
+            Assert.True((await api.VolumeSizesAsync(Ct)).ContainsKey(volume));
+            Assert.Equal(VolumeRemoval.InUse, await api.RemoveVolumeAsync(volume, Ct));
+            Assert.Equal([container.Container], await api.ListVolumeUsersAsync(volume, Ct));
+
+            await client.DownAsync(project, Timeout, Log, Ct);
+            Assert.Empty(await api.ListProjectMountsAsync(project.Name, Ct));
+            Assert.Equal(VolumeRemoval.Removed, await api.RemoveVolumeAsync(volume, Ct));
+            Assert.Equal(VolumeRemoval.NotFound, await api.RemoveVolumeAsync(volume, Ct));
+            Assert.Null(await api.InspectVolumeAsync(volume, Ct));
+        }
+        finally
+        {
+            await client.DownAsync(project, Timeout, Log, Ct);
+            await DockerExitAsync("volume", "rm", "-f", volume);
+        }
+    }
+
     private static async Task<int> DockerExitAsync(params string[] args)
     {
         using var process = Process.Start(new ProcessStartInfo("docker", args) { RedirectStandardOutput = true, RedirectStandardError = true })!;

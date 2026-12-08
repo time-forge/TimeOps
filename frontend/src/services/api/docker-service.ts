@@ -11,6 +11,7 @@ import type {
   DockerAppRunPage,
   DockerContainerLog,
   DockerContainerLogQuery,
+  DockerVolumeList,
   DnsEntries,
   DockerDomain,
   DockerDomainList,
@@ -130,6 +131,19 @@ export const dockerContainerService = {
         { params: query }
       )
       .then((res) => unwrapApiResponse(res.data)),
+}
+
+/** Volumes of a Docker host, a compose project's at a time (read from the daemon on demand). */
+export const dockerVolumeService = {
+  getList: (workspaceId: string, hostId: string, project: string, sizes: boolean) =>
+    api
+      .get<ApiResponse<DockerVolumeList>>(`${hostsUrl(workspaceId)}/${hostId}/volumes`, {
+        params: sizes ? { project, sizes } : { project },
+      })
+      .then((res) => unwrapApiResponse(res.data)),
+
+  remove: (workspaceId: string, hostId: string, name: string) =>
+    api.delete(`${hostsUrl(workspaceId)}/${hostId}/volumes/${encodeURIComponent(name)}`),
 }
 
 export const dockerTemplateService = {

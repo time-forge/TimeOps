@@ -91,6 +91,30 @@ public sealed partial class FakeDockerDaemon
     public IEnumerable<(string Project, bool Running)> Projects(string host) =>
         Files.GetValueOrDefault(host)?.Keys.Select(p => (p, Running.GetValueOrDefault(host)?.ContainsKey(p) == true)) ?? [];
 
+    /// <summary>The running container of <paramref name="project"/> (as <c>compose ps</c> lists it); null when it does not run.</summary>
+    public (string Service, string Container)? RunningContainer(string host, string project)
+    {
+        if (Running.GetValueOrDefault(host)?.ContainsKey(project) != true) return null;
+        var line = System.Text.Json.JsonDocument.Parse(PsLine(project, Files.GetValueOrDefault(host)?.GetValueOrDefault(project) ?? "")).RootElement;
+        return (line.GetProperty("Service").GetString()!, line.GetProperty("Name").GetString()!);
+    }
+
+    /// <summary>
+    /// The mounts a project's compose file declares (<c>- source:/path</c> list items): a named volume when the source is a
+    /// plain name (the volume <c>&lt;project&gt;_&lt;name&gt;</c>), else a bind mount (<c>./dir</c> under the project directory).
+    /// </summary>
+    public IReadOnlyList<(string Source, string Destination, bool Volume)> DeclaredMounts(string host, string project)
+    {
+        var compose = Files.GetValueOrDefault(host)?.GetValueOrDefault(project);
+        if (compose is null || compose == InstanceMarker) return [];
+        return [.. MountLine().Matches(compose).Select(m => m.Groups[1].Value.StartsWith('.')
+            ? ($"{Home}/.timeops/docker/{project}/{m.Groups[1].Value.TrimStart('.', '/')}", m.Groups[2].Value, false)
+            : ($"{project}_{m.Groups[1].Value}", m.Groups[2].Value, true))];
+    }
+
+    [GeneratedRegex("""^\s*-\s*"?([A-Za-z0-9_][A-Za-z0-9_.-]*|\./[^\s":]+):(/[^\s":]*)""", RegexOptions.Multiline)]
+    private static partial Regex MountLine();
+
     /// <summary>Runs TimeOps itself on the host, as install.sh would (compose project <c>timeops</c>, not written by TimeOps).</summary>
     public void StartInstance(string host)
     {

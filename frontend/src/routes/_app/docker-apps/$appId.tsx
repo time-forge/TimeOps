@@ -14,6 +14,7 @@ import {
 import { dockerAppState, formatPorts } from "@/lib/docker-app"
 import { DockerRunModeBadge } from "@/components/docker/docker-badges"
 import { DockerConnectionCard } from "@/components/docker/docker-connection-card"
+import { DockerVolumesTab } from "@/components/docker/docker-volumes-tab"
 import { DockerContainerLogs } from "@/components/docker/docker-container-logs"
 import { DockerDomainsTab } from "@/components/docker/docker-domains"
 import { DockerContainerShell } from "@/components/docker/docker-container-shell"
@@ -79,7 +80,7 @@ import { secretReference } from "@/lib/secret-name"
 import { cn } from "@/lib/utils"
 import { PageTabs } from "@/components/shared/page-tabs"
 
-const TABS = ["containers", "domains", "logs", "exec", "configuration", "runs"] as const
+const TABS = ["containers", "domains", "logs", "exec", "volumes", "configuration", "runs"] as const
 type Tab = (typeof TABS)[number]
 
 const searchSchema = z.object({
@@ -340,6 +341,7 @@ function DockerAppPage() {
           { value: "domains", label: "Domains" },
           { value: "logs", label: "Logs" },
           { value: "exec", label: "Exec" },
+          { value: "volumes", label: "Volumes" },
           { value: "configuration", label: "Configuration" },
           { value: "runs", label: `Runs (${runs?.total ?? "…"})` },
         ]}
@@ -495,6 +497,15 @@ function DockerAppPage() {
         />
       )}
 
+      {tab === "volumes" && workspaceId && (
+        <DockerVolumesTab
+          workspaceId={workspaceId}
+          hostId={app.dockerHostId}
+          hostName={app.dockerHostName}
+          project={app.name}
+        />
+      )}
+
       {tab === "configuration" && (
         <ConfigurationForm
           // A new form after each save (or a change elsewhere) starts from the stored values.
@@ -567,7 +578,7 @@ function DockerAppPage() {
         title={confirmMode === "uninstall" ? `Uninstall ${app.name}` : `Apply ${app.name}`}
         description={
           confirmMode === "uninstall"
-            ? "Runs docker compose down on the host: the containers stop and are removed. Volumes and the project directory are kept."
+            ? "Runs docker compose down on the host: the containers stop and are removed. Volumes and the project directory are kept: delete volumes in the Volumes tab."
             : "Writes the compose file on the host, pulls the images and starts the services (docker compose up)."
         }
         confirmLabel={confirmMode === "uninstall" ? "Uninstall" : "Apply"}
