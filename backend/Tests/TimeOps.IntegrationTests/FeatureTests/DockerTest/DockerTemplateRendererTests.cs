@@ -346,4 +346,18 @@ public sealed class DockerTemplateRendererTests
         var error = Assert.Throws<DockerTemplateException>(() => DockerTemplateParser.Parse(yaml, "t.yaml"));
         Assert.Contains("metadata.category", error.Message);
     }
+
+    /// <summary>
+    /// A generated value passes its input's pattern every time: SQL Server's policy wants three character kinds, which a
+    /// random 32-character draw from letters and digits misses now and then (no digit); <c>Generate</c> draws again.
+    /// </summary>
+    [Fact]
+    public void Generate_WithComplexityPattern_AlwaysPassesIt()
+    {
+        var password = DockerTemplateCatalog.BuiltIn.Find("sqlserver")!.Inputs.Single(i => i.Name == "password");
+
+        for (var i = 0; i < 1000; i++) Assert.Null(DockerTemplateRenderer.Problem(password, DockerTemplateRenderer.Generate(password)));
+        Assert.NotNull(DockerTemplateRenderer.Problem(password, "abcdefghijklmnopQRST")); // two kinds: refused, like SQL Server does
+        Assert.Null(DockerTemplateRenderer.Problem(password, "abcdefghijklmnopQRS1"));
+    }
 }

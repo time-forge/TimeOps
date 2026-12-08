@@ -60,6 +60,11 @@ The other templates work the same way (empty password = generated; the port is o
 | **MariaDB** | version `11.8` or `11.4` (both LTS); database and user (default `app`, not `root`); password and root password (any character) | `mysql://app:…@host:3306/app` |
 | **Dragonfly** | Redis-compatible, faster; version `v1.34.2`; password; a snapshot every 5 minutes and on stop. Needs **more than 256 MB per CPU core** it uses: with a memory limit, set a CPU limit too (e.g. 1 core with 512 MB), or it refuses to start | `redis://:…@host:6379` |
 | **ClickHouse** | analytics database; version `25.8` or `25.3` (both LTS); database and user (default `app`, not `default`); password (without `]]>`); two optional ports: native (9000) and HTTP (8123). Give it 1 GB of memory or more for real queries | `clickhouse://app:…@host:9000/app` (HTTP clients: port 8123) |
+| **Qdrant** | vector database; version `v1.20.3`; API key (clients send it in the `api-key` header); optional ports: HTTP and dashboard (6333, dashboard at `/dashboard`) and gRPC (6334) | `http://host:6333` |
+| **Chroma** | vector database; version `1.5.9`. **No authentication**: anyone who reaches its port can read and change every collection, so leave the port empty unless a firewall or VPN protects it (apps on the same server reach it without a port) | `http://host:8000` |
+| **Valkey** | the open-source fork of Redis (same clients); version `8-alpine` or `9-alpine`; password; append-only persistence | `redis://:…@host:6379` |
+| **Elasticsearch** | search engine, one node; version `9.2.3` (full versions only); password of the `elastic` user; plain HTTP. **Set a memory limit** (1 GB or more): without one it takes half of the server's memory | `http://elastic:…@host:9200` |
+| **SQL Server** | Microsoft SQL Server; **x86_64 servers only**; deploying it accepts Microsoft's license terms; edition **Express** (free for production, 10 GB per database) or **Developer** (development only); SA password of 8+ characters from three of upper case, lower case, digits, symbols | `sqlserver://sa:…@host:1433` |
 
 The data lives in the Docker volume `<name>_data` and survives an uninstall.
 
@@ -99,7 +104,7 @@ A template app can be capped under **Resource limits** (in the form, and on the 
 
 - **Memory limit** (MB or GB): a container that needs more is killed by the system (out of memory) and restarted.
   PostgreSQL, MySQL, MariaDB and MongoDB need at least 256 MB; Redis needs room for all its data; Dragonfly needs more
-  than 256 MB per CPU core; ClickHouse 1 GB or more.
+  than 256 MB per CPU core; ClickHouse and Elasticsearch 1 GB or more; SQL Server about 2 GB for real work.
 - **CPU limit** (cores, e.g. `0.5` or `2`): the container never uses more; a low limit only slows it down.
 
 **Advanced** (empty = Docker's default):

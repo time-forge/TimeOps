@@ -1,0 +1,55 @@
+# Chroma in one container: a vector database. Chroma 1.x has no authentication of its own (its auth settings are
+# ignored): anyone who reaches the port can read and change every collection. The host port is the user's choice, empty
+# by default; its description says so. The image has bash but no curl or wget: the health check speaks HTTP through
+# bash's /dev/tcp. Data in a named volume, logs capped. The latest tag lags behind releases: suggestions are versions.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: chroma
+  title: Chroma
+  description: Vector database for AI apps (official chroma image) with a persistent volume. No authentication.
+  version: 1
+  category: database
+  icon: chroma
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["1.5.9"]
+      default: "1.5.9"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of chromadb/chroma: pick a suggestion or type any tag (latest is often an older release)."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes Chroma (8000) on this port of the server; empty = not published. Chroma has no authentication: anyone who reaches this port can read and change every collection. Leave it empty unless a firewall or VPN protects it."
+  compose: |
+    services:
+      chroma:
+        image: "chromadb/chroma:{{ inputs.version }}"
+        restart: unless-stopped
+        ports:
+          - "{{ inputs.port }}:8000"
+        volumes:
+          - data:/data
+        healthcheck:
+          test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /api/v2/heartbeat HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
+          interval: 5s
+          timeout: 5s
+          retries: 20
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  connection:
+    scheme: http
+    service: chroma
+    port: 8000
+    url: "http://{host}:{port}"

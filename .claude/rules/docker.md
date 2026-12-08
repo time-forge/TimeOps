@@ -139,6 +139,8 @@ Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`.
 - Built-in templates are embedded YAML (`TimeOps.Application/Features/Docker/Templates/*.yaml`, `DockerTemplateCatalog`),
   parsed strictly; adding a template is adding a file (and a test that renders it). Bump `metadata.version` when its
   compose changes.
+- A generated secret is drawn again until it passes the input's own checks (`DockerTemplateRenderer.Generate`): a
+  template may give a secret input a pattern (SQL Server's password policy) and leave it empty by default.
 - `DockerTemplateRenderer` is the one renderer: `{{ inputs.NAME }}` only inside parsed string scalars (written double
   quoted), never by text substitution; an entry using an empty optional input is dropped.
 - A secret input is a workspace secret when its whole value is `${{ secrets.NAME }}` (`DockerTemplateRenderer.ReferencedSecret`,

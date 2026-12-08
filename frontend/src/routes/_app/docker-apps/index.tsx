@@ -11,6 +11,7 @@ import {
 } from "@/components/shared/data-list"
 import { Icon } from "@/components/shared/icons"
 import { AppStateText, LastRunText, NeedsApplyBadge } from "@/components/docker/docker-app-status"
+import { DockerAppLogo } from "@/components/docker/template-logo"
 import { AppHealthBadge, HealthCheckedAt } from "@/components/health/app-health-badge"
 import { dockerAppState } from "@/lib/docker-app"
 import { Button } from "@/components/ui/button"
@@ -73,6 +74,8 @@ function DockerAppsPage() {
   const { data: hosts } = useGetDockerHostList(workspaceId)
   const { data: templates } = useGetDockerTemplateList(workspaceId, true)
   const templateTitle = (name: string) => templates?.find((t) => t.name === name)?.title ?? name
+  const templateIcon = (name: string | null) =>
+    (name && templates?.find((t) => t.name === name)?.icon) || null
   const { data, isLoading, error } = useGetDockerAppList(workspaceId, {
     page,
     pageSize,
@@ -266,9 +269,14 @@ function DockerAppsPage() {
                   }
                 >
                   <TableCell className="px-4 py-3">
-                    <div className="font-semibold">{app.name}</div>
-                    <div className="max-w-md truncate text-xs text-subtle-foreground">
-                      {app.template ? templateTitle(app.template) : "Compose file"}
+                    <div className="flex items-center gap-3">
+                      <DockerAppLogo icon={templateIcon(app.template)} className="size-7" />
+                      <div className="min-w-0">
+                        <div className="font-semibold">{app.name}</div>
+                        <div className="max-w-md truncate text-xs text-subtle-foreground">
+                          {app.template ? templateTitle(app.template) : "Compose file"}
+                        </div>
+                      </div>
                     </div>
                   </TableCell>
                   <TableCell className="px-4 font-mono text-xs whitespace-nowrap text-subtle-foreground">

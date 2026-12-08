@@ -1,0 +1,71 @@
+# Valkey in one container: the open-source (BSD) fork of Redis, same protocol and clients. Append-only persistence in a
+# named volume, password required, health checked with valkey-cli ping, logs capped. The password reaches valkey-server
+# through a config file the container writes at start (printf is a shell builtin), never on its command line. The port
+# input publishes it on the host; empty = reachable only from containers on the same Docker network.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: valkey
+  title: Valkey
+  description: Redis-compatible in-memory key-value store (official valkey image, BSD licensed) with append-only persistence.
+  version: 1
+  category: database
+  icon: valkey
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["8-alpine", "9-alpine"]
+      default: 8-alpine
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of valkey/valkey: pick a suggestion or type any tag."
+    password:
+      label: Password
+      type: secret
+      generate: 32
+      description: "Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }} to use a workspace secret."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes Valkey on this port of the server; empty = not published.
+  compose: |
+    services:
+      valkey:
+        image: "valkey/valkey:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          VALKEY_PASSWORD: "{{ inputs.password }}"
+        # requirepass is written double quoted with \ and " escaped (config file quoting), so any password works.
+        command:
+          - sh
+          - -c
+          - |
+            pw=$$(printf '%s' "$$VALKEY_PASSWORD" | sed 's/[\\"]/\\&/g')
+            printf 'requirepass "%s"\nappendonly yes\ndir /data\n' "$$pw" > /tmp/valkey.conf
+            exec valkey-server /tmp/valkey.conf
+        ports:
+          - "{{ inputs.port }}:6379"
+        volumes:
+          - data:/data
+        healthcheck:
+          test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$VALKEY_PASSWORD\" valkey-cli ping | grep -q PONG"]
+          interval: 5s
+          timeout: 5s
+          retries: 10
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  connection:
+    scheme: redis
+    service: valkey
+    port: 6379
+    password: password
+    url: "redis://:{password}@{host}:{port}"

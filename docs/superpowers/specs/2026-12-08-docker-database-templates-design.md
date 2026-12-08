@@ -1,6 +1,6 @@
-# Docker database templates: MariaDB, Dragonfly, ClickHouse
+# Docker database templates: MariaDB, Dragonfly, ClickHouse, Qdrant, Chroma, Valkey, Elasticsearch, SQL Server
 
-Status: built (2026-12-08). Builds on `2026-12-04-docker-templates-design.md` and `2026-12-08-docker-resource-limits-design.md`.
+Status: built (2026-12-08), in two batches (the second: "Second batch" below). Builds on `2026-12-04-docker-templates-design.md` and `2026-12-08-docker-resource-limits-design.md`.
 
 ## Problem
 
@@ -69,10 +69,44 @@ The entrypoint writes the password into an XML file inside `CDATA`, so every cha
 another container on the network worked (25.8.33). It idles at about 320 MB; 5 million rows inserted within a 512 MB
 limit. The description suggests at least 1 GB for real queries.
 
+## Second batch: Qdrant, Chroma, Valkey, Elasticsearch, SQL Server
+
+Tested on a real x86_64 server (Ubuntu, Docker 29, 8 GB) on 2026-12-08 with a password holding `" $ \` and a space;
+Qdrant, Chroma, Valkey and Elasticsearch also through the opt-in real-Docker test locally (arm64).
+
+| Template | Image (suggestion) | Ports (all optional) | Password / key | Health | Connection |
+|---|---|---|---|---|---|
+| **Qdrant** (`qdrant`) | `qdrant/qdrant:v1.20.3` | 6333 HTTP + dashboard, 6334 gRPC | API key `QDRANT__SERVICE__API_KEY`: every call needs it (401 without, tested), `/readyz` does not | bash `/dev/tcp` GET `/readyz` (the image has bash, no curl or wget) | `http://{host}:6333`, key in the `api-key` header |
+| **Chroma** (`chroma`) | `chromadb/chroma:1.5.9` (`latest` pointed at the older 1.4.4) | 8000 | **none**: Chroma 1.x ignores its auth settings (an unauthenticated list answered 200, tested) | bash `/dev/tcp` GET `/api/v2/heartbeat` | `http://{host}:8000` |
+| **Valkey** (`valkey`) | `valkey/valkey:8-alpine` (`9-alpine`) | 6379 | written into a config file at start, like the Redis template | `valkey-cli ping` with `REDISCLI_AUTH` | `redis://:{password}@{host}:6379` |
+| **Elasticsearch** (`elasticsearch`) | `docker.elastic.co/elasticsearch/elasticsearch:9.2.3` (full versions only) | 9200 (plain HTTP) | `ELASTIC_PASSWORD` for the `elastic` user (wrong password → 401) | HTTP answers 200 or 401 (no password on a command line) | `http://elastic:{password}@{host}:9200` |
+| **SQL Server** (`sqlserver`) | `mcr.microsoft.com/mssql/server:2022-latest` | 1433 | `MSSQL_SA_PASSWORD` for `sa`, pattern = SQL Server's policy | `sqlcmd` with `SQLCMDPASSWORD` | `sqlserver://sa:{password}@{host}:1433` |
+
+Decisions of this batch:
+
+| Topic | Decision | Why |
+|---|---|---|
+| Chroma without authentication | The template keeps the **optional host port** (empty by default); its description and the template's say that anyone reaching the port can read and change everything | Publishing is the user's choice; the template informs, it does not decide for them |
+| Elasticsearch memory | Single node, security on, TLS off; the description asks for a memory limit of 1 GB or more | Without a limit the JVM heap takes half of the host (4.3 GB used on the 8 GB server); with 1 GB the heap is 512 MB and it stays healthy (958 MB used). The server's `vm.max_map_count` (1048576 on current Ubuntu) already meets the 262144 it needs |
+| SQL Server license and edition | `ACCEPT_EULA=Y` (deploying accepts Microsoft's terms, said in the description); an **Edition** select, `Express` (default: free for production, 10 GB per database) or `Developer` (free, not for production) | Express is the safe default to run real data on |
+| SQL Server password | Pattern = SQL Server's policy (8+ characters from three of: upper, lower, digits, symbols). `DockerTemplateRenderer.Generate` now draws again until a value passes the input's own checks (at most 100 draws) | A weak password makes the container exit at start (exit 255, "not complex enough", tested); a random 32-character draw from letters and digits has no digit about 0.4% of the time |
+| SQL Server on ARM | The description says "x86_64 servers only"; the real-Docker test skips it on other architectures | Microsoft publishes no arm64 image |
+
+Measured idle memory: SQL Server 634 MB, Elasticsearch 958 MB of a 1 GB limit. The user guide's "about 2 GB for real work" for SQL Server is Microsoft's documented minimum, not a measurement.
+
+## Logos
+
+`public/icons/db/<icon>.svg`. MariaDB, Dragonfly, ClickHouse, Chroma, Elasticsearch: SVG files of the same source as the
+data (recoloured where they were white or light grey, a `viewBox` added where missing). Qdrant: the source has only a
+PNG, embedded in an SVG. Valkey: the Valkey mark taken out of a combined Redis + Valkey icon. SQL Server: devicon (MIT).
+
 ## Tests
 
-- `BuiltInTemplates_RenderWithDefaults_AndDescribeAConnection`: the three new names (service, port, category, icon).
-- `Template_StartsHealthy_AndLogsIn_OnRealDocker` (opt-in, `TIMEOPS_DOCKER_E2E=1`): the three new templates.
+- `BuiltInTemplates_RenderWithDefaults_AndDescribeAConnection`: every new name (service, port, category, icon; the
+  connection names a password whenever the template has a secret input, so not for Chroma).
+- `Template_StartsHealthy_AndLogsIn_OnRealDocker` (opt-in, `TIMEOPS_DOCKER_E2E=1`): every new template (SQL Server
+  skipped off x86_64); the pattern password now has upper case, lower case, digits and symbols.
+- `Generate_WithComplexityPattern_AlwaysPassesIt`: 1000 generated SQL Server passwords pass the pattern.
 
 ## Docs
 

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Runtime.InteropServices;
 using TimeOps.Api.Endpoints;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Docker;
@@ -283,8 +284,14 @@ public sealed class DockerTemplateTests(DockerApiFactory api) : IClassFixture<Do
     /// <summary>A password with every character a shell, compose, YAML or a config file could misread.</summary>
     private const string HardPassword = "pa$$-\"w o\\rd'`$(x)";
 
-    /// <summary>The same without ' and \ for templates whose secret inputs refuse them (pattern: the mysql image does not escape them).</summary>
-    private const string PatternPassword = "pa$$-\"w o`$(x)";
+    /// <summary>The template skipped off x86_64 (Microsoft publishes no arm64 image).</summary>
+    private const string SqlServerTemplate = "sqlserver";
+
+    /// <summary>
+    /// For templates whose secret inputs have a pattern: without ' and \ (the mysql image does not escape them), with upper
+    /// case, lower case, digits and symbols (SQL Server's password policy).
+    /// </summary>
+    private const string PatternPassword = "Pa$$-\"w o`$(x)9";
 
     /// <summary>
     /// Each built-in template rendered with its defaults on this machine's Docker (opt-in: TIMEOPS_DOCKER_E2E=1): it starts,
@@ -298,9 +305,15 @@ public sealed class DockerTemplateTests(DockerApiFactory api) : IClassFixture<Do
     [InlineData("mariadb", "db", "MYSQL_PWD", "mariadb -h 127.0.0.1 -uapp app -e 'select 1'")]
     [InlineData("dragonfly", "dragonfly", "REDISCLI_AUTH", "redis-cli ping | grep -q PONG")]
     [InlineData("clickhouse", "clickhouse", "PASS", "clickhouse-client --user app --password \"$PASS\" --database app --query 'select 1'")]
+    [InlineData("qdrant", "qdrant", "KEY", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333 && printf \"GET /collections HTTP/1.0\\r\\napi-key: %s\\r\\n\\r\\n\" \"$KEY\" >&3 && head -1 <&3 | grep -q \" 200 \"'")]
+    [InlineData("chroma", "chroma", "UNUSED", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8000 && printf \"GET /api/v2/heartbeat HTTP/1.0\\r\\n\\r\\n\" >&3 && head -1 <&3 | grep -q \" 200 \"'")]
+    [InlineData("valkey", "valkey", "REDISCLI_AUTH", "valkey-cli ping | grep -q PONG")]
+    [InlineData("elasticsearch", "elasticsearch", "PASS", "curl -sf -o /dev/null -u \"elastic:$PASS\" http://127.0.0.1:9200")]
+    [InlineData("sqlserver", "mssql", "SQLCMDPASSWORD", "/opt/mssql-tools18/bin/sqlcmd -S 127.0.0.1 -U sa -C -Q 'select 1' -b")]
     public async Task Template_StartsHealthy_AndLogsIn_OnRealDocker(string name, string service, string passwordVariable, string login)
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("TIMEOPS_DOCKER_E2E") == "1", "Set TIMEOPS_DOCKER_E2E=1 to run against the local Docker.");
+        Assert.SkipWhen(name == SqlServerTemplate && RuntimeInformation.OSArchitecture != Architecture.X64, "The SQL Server image runs on x86_64 only.");
         var dir = Directory.CreateTempSubdirectory($"timeops-{name}-template-").FullName;
         var project = $"timeops-e2e-{name}";
         try

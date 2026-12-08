@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { Layers } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -23,6 +24,30 @@ export function TemplateLogo({
       alt=""
       className={cn("shrink-0 object-contain", className)}
       onError={() => setFailed(true)}
+    />
+  )
+}
+
+/**
+ * A Docker application's logo: its template's (`TemplateLogo`), else a generic muted icon of the same size, so names stay
+ * aligned in lists (compose applications, templates without a logo).
+ */
+export function DockerAppLogo({ icon, className }: { icon: string | null; className?: string }) {
+  return (
+    <TemplateLogo
+      icon={icon}
+      className={className}
+      fallback={
+        <span
+          className={cn(
+            "flex shrink-0 items-center justify-center text-muted-foreground",
+            className
+          )}
+          aria-hidden
+        >
+          <Layers className="size-[70%]" />
+        </span>
+      }
     />
   )
 }

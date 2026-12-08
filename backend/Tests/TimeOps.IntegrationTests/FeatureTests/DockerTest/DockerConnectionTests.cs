@@ -62,6 +62,11 @@ public sealed class DockerConnectionTests
     [InlineData("mariadb", "db", 3306, "database", "mariadb")]
     [InlineData("dragonfly", "dragonfly", 6379, "database", "dragonfly")]
     [InlineData("clickhouse", "clickhouse", 9000, "database", "clickhouse")]
+    [InlineData("qdrant", "qdrant", 6333, "database", "qdrant")]
+    [InlineData("chroma", "chroma", 8000, "database", "chroma")]
+    [InlineData("valkey", "valkey", 6379, "database", "valkey")]
+    [InlineData("elasticsearch", "elasticsearch", 9200, "database", "elasticsearch")]
+    [InlineData("sqlserver", "mssql", 1433, "database", "sqlserver")]
     public void BuiltInTemplates_RenderWithDefaults_AndDescribeAConnection(string name, string service, int port, string category, string icon)
     {
         var template = DockerTemplateCatalog.BuiltIn.Find(name)!;
@@ -74,7 +79,8 @@ public sealed class DockerConnectionTests
         Assert.All(secrets, s => Assert.Contains($"${{TIMEOPS_INPUT_{s.ToUpperInvariant()}}}", compose, StringComparison.Ordinal));
         Assert.DoesNotContain("ports:", compose, StringComparison.Ordinal); // the optional port input is empty
         Assert.Equal((service, port, category, icon), (template.Connection!.Service, template.Connection.Port, template.Category, template.Icon));
-        Assert.NotNull(template.Connection.Password);
+        // The connection names the password whenever the template has one (Chroma has no authentication).
+        Assert.Equal(secrets.Count > 0, template.Connection.Password is not null);
         // A generated value must pass the input's own checks (a secret pattern included).
         Assert.All(template.Inputs.Where(i => i.Type == TemplateInputType.Secret),
             i => Assert.Null(DockerTemplateRenderer.Problem(i, DockerTemplateRenderer.Generate(i))));

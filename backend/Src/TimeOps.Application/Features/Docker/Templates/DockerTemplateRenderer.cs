@@ -35,6 +35,9 @@ public static partial class DockerTemplateRenderer
     private const string UnknownMessage = "is not an input of this template";
     private const string GeneratedAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
+    /// <summary>Draws before <see cref="Generate"/> gives up (a pattern the alphabet cannot meet is a template bug).</summary>
+    private const int MaxGenerateAttempts = 100;
+
     /// <summary>Compose keys of a service's resource limits (<c>deploy.resources.limits</c>), applied by Compose v2 without Swarm.</summary>
     public const string ServicesKey = "services";
     public const string DeployKey = "deploy";
@@ -136,8 +139,17 @@ public static partial class DockerTemplateRenderer
     }
 
     /// <summary>A random secret value of the input's length (letters and digits: safe in any client and URL).</summary>
-    public static string Generate(TemplateInput input) =>
-        System.Security.Cryptography.RandomNumberGenerator.GetString(GeneratedAlphabet, input.Generate ?? DockerTemplateParser.MinGenerate);
+    public static string Generate(TemplateInput input)
+    {
+        // Drawn again until the value passes the input's own checks: a pattern may ask for a digit, an upper-case and a
+        // lower-case letter (SQL Server's password policy), which a random draw misses now and then.
+        for (var attempt = 0; attempt < MaxGenerateAttempts; attempt++)
+        {
+            var value = System.Security.Cryptography.RandomNumberGenerator.GetString(GeneratedAlphabet, input.Generate ?? DockerTemplateParser.MinGenerate);
+            if (Problem(input, value) is null) return value;
+        }
+        throw new InvalidOperationException($"No generated value passes the checks of input '{input.Name}'.");
+    }
 
     /// <summary>
     /// The compose YAML with <paramref name="values"/> filled in, the secret inputs referencing a workspace secret

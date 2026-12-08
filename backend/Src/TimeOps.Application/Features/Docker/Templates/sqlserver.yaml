@@ -1,0 +1,75 @@
+# Microsoft SQL Server in one container (Linux image, x86_64 hosts only). Deploying it accepts Microsoft's license terms
+# (ACCEPT_EULA); Express is free for production (10 GB per database), Developer is free for development only. The sa
+# password must meet SQL Server's policy (8+ characters from three of: upper case, lower case, digits, symbols) or the
+# container exits at start: the input's pattern checks it, and generated values are drawn until they pass. The health
+# check logs in with sqlcmd, the password through SQLCMDPASSWORD (never on its command line). Data in a named volume,
+# logs capped. The port input publishes it on the host; empty = reachable only from containers on the same network.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: sqlserver
+  title: SQL Server
+  description: Microsoft SQL Server (official image, x86_64 servers only); deploying it accepts Microsoft's license terms. Express is free for production.
+  version: 1
+  category: database
+  icon: sqlserver
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["2022-latest"]
+      default: 2022-latest
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of mssql/server: pick a suggestion or type any tag."
+    edition:
+      label: Edition
+      type: select
+      options: ["Express", "Developer"]
+      default: Express
+      description: "Express: free for production, 10 GB per database. Developer: every feature, free for development and test only."
+    password:
+      label: SA password
+      type: secret
+      generate: 32
+      pattern: "^(?:(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])|(?=.*[a-z])(?=.*[A-Z])(?=.*[^A-Za-z0-9])|(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9])|(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9])).{8,128}$"
+      description: "8 or more characters from three of: upper case, lower case, digits, symbols (SQL Server refuses weaker ones). Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }}."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes SQL Server (1433) on this port of the server; empty = not published.
+  compose: |
+    services:
+      mssql:
+        image: "mcr.microsoft.com/mssql/server:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: "{{ inputs.edition }}"
+          MSSQL_SA_PASSWORD: "{{ inputs.password }}"
+        ports:
+          - "{{ inputs.port }}:1433"
+        volumes:
+          - data:/var/opt/mssql
+        healthcheck:
+          test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S 127.0.0.1 -U sa -C -Q 'select 1' -b -o /dev/null"]
+          interval: 10s
+          timeout: 5s
+          retries: 30
+          start_period: 30s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  connection:
+    scheme: sqlserver
+    service: mssql
+    port: 1433
+    password: password
+    url: "sqlserver://sa:{password}@{host}:{port}"

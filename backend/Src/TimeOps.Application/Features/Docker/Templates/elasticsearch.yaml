@@ -1,0 +1,77 @@
+# Elasticsearch in one container: single node, security on (user elastic, password from ELASTIC_PASSWORD), plain HTTP
+# (no TLS: reach it through the Docker network, or put a domain with HTTPS in front). The health check only asks whether
+# HTTP answers (200 or 401), so no password is used on a command line. Data in a named volume, memlock and open-file
+# limits as Elastic documents, logs capped. The JVM heap is half the container's memory: without a memory limit it takes
+# half of the host's (4 GB on an 8 GB server, tested), so the description asks for a limit. Needs vm.max_map_count >=
+# 262144 on the host (Ubuntu 24.04 and later already set more). The port input publishes it on the host.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: elasticsearch
+  title: Elasticsearch
+  description: "Search and analytics engine (official Elastic image), single node with a password. Set a memory limit (1 GB or more): without one it takes half of the server's memory."
+  version: 1
+  category: database
+  icon: elasticsearch
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["9.2.3"]
+      default: "9.2.3"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of elasticsearch (a full version, e.g. 9.2.3: Elastic publishes no short tags)."
+    password:
+      label: Password
+      type: secret
+      generate: 32
+      description: "The password of the elastic user. Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }}."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes the HTTP API (9200, plain HTTP) on this port of the server; empty = not published.
+  compose: |
+    services:
+      elasticsearch:
+        image: "docker.elastic.co/elasticsearch/elasticsearch:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          discovery.type: "single-node"
+          ELASTIC_PASSWORD: "{{ inputs.password }}"
+          xpack.security.enabled: "true"
+          xpack.security.http.ssl.enabled: "false"
+          xpack.security.transport.ssl.enabled: "false"
+        ulimits:
+          memlock:
+            soft: -1
+            hard: -1
+          nofile:
+            soft: 65536
+            hard: 65536
+        ports:
+          - "{{ inputs.port }}:9200"
+        volumes:
+          - data:/usr/share/elasticsearch/data
+        healthcheck:
+          test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9200 | grep -qE '^(200|401)$$'"]
+          interval: 10s
+          timeout: 5s
+          retries: 30
+          start_period: 30s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  connection:
+    scheme: http
+    service: elasticsearch
+    port: 9200
+    password: password
+    url: "http://elastic:{password}@{host}:{port}"

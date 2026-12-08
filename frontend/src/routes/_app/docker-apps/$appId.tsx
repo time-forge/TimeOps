@@ -21,6 +21,7 @@ import { DockerRunInspector } from "@/components/docker/docker-run-inspector"
 import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
 import { TemplateInputsForm } from "@/components/docker/template-inputs-form"
 import { ResourceLimitsFields } from "@/components/docker/resource-limits-fields"
+import { DockerAppLogo } from "@/components/docker/template-logo"
 import { YamlEditor } from "@/components/runs/yaml-editor"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { ErrorBanner } from "@/components/shared/error-banner"
@@ -205,6 +206,10 @@ function DockerAppPage() {
               >
                 <Icon name="back" />
               </Button>
+              <DockerAppLogo
+                icon={templates?.find((t) => t.name === app.template)?.icon ?? null}
+                className="size-8"
+              />
               <h1 className="truncate text-page-title">{app.name}</h1>
               <AppStateText state={state} />
               {app.needsApply && <NeedsApplyBadge />}
