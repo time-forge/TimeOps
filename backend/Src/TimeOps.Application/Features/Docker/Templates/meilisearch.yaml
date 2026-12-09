@@ -1,0 +1,66 @@
+# Meilisearch in one container: a search engine for applications. Production mode: every API call needs a key, and the
+# master key (MEILI_MASTER_KEY, at least 16 bytes; environment only) creates the others (GET /keys). Analytics off. Health
+# checked with curl on /health (no key), data in a named volume, logs capped. The port input publishes the API on the
+# host; empty = reachable only from containers on the same Docker network.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: meilisearch
+  title: Meilisearch
+  description: Search engine for applications (official meilisearch image) in production mode with a master key and a persistent volume.
+  version: 1
+  category: database
+  icon: meilisearch
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["v1.60", "v1.59"]
+      default: "v1.60"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of getmeili/meilisearch: pick a suggestion or type any tag. A newer version may need a dump to migrate its data."
+    master_key:
+      label: Master key
+      type: secret
+      generate: 32
+      description: "Sent as 'Authorization: Bearer <key>'; at least 16 characters. Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }}. Give applications the search or admin keys it creates (GET /keys), not this one."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes the API (7700) on this port of the server; empty = not published.
+  compose: |
+    services:
+      meilisearch:
+        image: "getmeili/meilisearch:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          MEILI_ENV: production
+          MEILI_NO_ANALYTICS: "true"
+          MEILI_MASTER_KEY: "{{ inputs.master_key }}"
+        ports:
+          - "{{ inputs.port }}:7700"
+        volumes:
+          - data:/meili_data
+        healthcheck:
+          test: ["CMD", "curl", "-sf", "http://127.0.0.1:7700/health"]
+          interval: 5s
+          timeout: 5s
+          retries: 20
+          start_period: 10s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  connection:
+    scheme: http
+    service: meilisearch
+    port: 7700
+    password: master_key
+    url: "http://{host}:{port}"

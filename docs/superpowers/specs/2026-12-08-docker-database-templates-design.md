@@ -81,6 +81,8 @@ Qdrant, Chroma, Valkey and Elasticsearch also through the opt-in real-Docker tes
 | **Valkey** (`valkey`) | `valkey/valkey:8-alpine` (`9-alpine`) | 6379 | written into a config file at start, like the Redis template | `valkey-cli ping` with `REDISCLI_AUTH` | `redis://:{password}@{host}:6379` |
 | **Elasticsearch** (`elasticsearch`) | `docker.elastic.co/elasticsearch/elasticsearch:9.2.3` (full versions only) | 9200 (plain HTTP) | `ELASTIC_PASSWORD` for the `elastic` user (wrong password → 401) | HTTP answers 200 or 401 (no password on a command line) | `http://elastic:{password}@{host}:9200` |
 | **SQL Server** (`sqlserver`) | `mcr.microsoft.com/mssql/server:2022-latest` | 1433 | `MSSQL_SA_PASSWORD` for `sa`, pattern = SQL Server's policy | `sqlcmd` with `SQLCMDPASSWORD` | `sqlserver://sa:{password}@{host}:1433` |
+| **RabbitMQ** (`rabbitmq`) | `rabbitmq:4.3-management` (`4.2-management`) | 5672 AMQP, 15672 management UI (also the `web` section) | `RABBITMQ_DEFAULT_USER` / `_PASS`, first start only; `hostname: rabbitmq` fixed (data lives under the node name) | `rabbitmq-diagnostics -q ping` | `amqp://{user}:{password}@{host}:{port}` |
+| **Meilisearch** (`meilisearch`) | `getmeili/meilisearch:v1.60` (`v1.59`) | 7700 | `MEILI_MASTER_KEY` (production mode, analytics off) | `curl /health` (no key) | `http://{host}:{port}`, key named |
 
 Decisions of this batch:
 

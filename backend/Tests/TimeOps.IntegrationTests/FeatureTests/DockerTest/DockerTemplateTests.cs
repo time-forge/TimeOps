@@ -310,6 +310,8 @@ public sealed class DockerTemplateTests(DockerApiFactory api) : IClassFixture<Do
     [InlineData("valkey", "valkey", "REDISCLI_AUTH", "valkey-cli ping | grep -q PONG")]
     [InlineData("elasticsearch", "elasticsearch", "PASS", "curl -sf -o /dev/null -u \"elastic:$PASS\" http://127.0.0.1:9200")]
     [InlineData("sqlserver", "mssql", "SQLCMDPASSWORD", "/opt/mssql-tools18/bin/sqlcmd -S 127.0.0.1 -U sa -C -Q 'select 1' -b")]
+    [InlineData("rabbitmq", "rabbitmq", "PASS", "rabbitmqctl authenticate_user app \"$PASS\"")]
+    [InlineData("meilisearch", "meilisearch", "KEY", "curl -sf -o /dev/null -H \"Authorization: Bearer $KEY\" http://127.0.0.1:7700/keys")]
     public async Task Template_StartsHealthy_AndLogsIn_OnRealDocker(string name, string service, string passwordVariable, string login)
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("TIMEOPS_DOCKER_E2E") == "1", "Set TIMEOPS_DOCKER_E2E=1 to run against the local Docker.");

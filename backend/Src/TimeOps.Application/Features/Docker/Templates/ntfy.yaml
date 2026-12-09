@@ -1,0 +1,85 @@
+# ntfy in one container: push notifications to phones and browsers over HTTP (curl -d "done" https://ntfy.example.com/backups).
+# Access is closed by default (NTFY_AUTH_DEFAULT_ACCESS deny-all, sign-up off): create the first user in the Exec tab with
+# `ntfy user add --role=admin <name>`, then sign in on the web app or the phone app. NTFY_BASE_URL (the public address) is
+# needed by the iOS app and in links; empty until a domain exists. Attachments are off (no attachment directory). Behind the proxy (NTFY_BEHIND_PROXY: the client
+# address comes from X-Forwarded-For, for rate limits). Message cache and users in two named volumes; health checked with
+# wget on /v1/health, logs capped.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: ntfy
+  title: ntfy
+  description: Push notifications to phones and browsers with a plain HTTP call (official ntfy image). Closed by default; create the first user in the Exec tab.
+  version: 1
+  category: application
+  icon: ntfy
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["v2.38.4", "v2"]
+      default: "v2.38.4"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of binwiederhier/ntfy: pick a suggestion or type any tag."
+    url:
+      label: Public URL
+      type: text
+      required: false
+      pattern: "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$"
+      description: "The address phones use, e.g. https://ntfy.example.com (the iOS app, links). Empty until you add a domain; set it then and apply."
+    default_access:
+      label: Access without sign-in
+      type: select
+      options: ["deny-all", "read-only", "write-only", "read-write"]
+      default: "deny-all"
+      description: "deny-all: only signed-in users (create them in the Exec tab: ntfy user add --role=admin <name>). read-write: anyone who reaches it can publish and subscribe to any topic."
+    timezone:
+      label: Timezone
+      type: text
+      default: UTC
+      pattern: "^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$"
+      description: The server timezone, e.g. Asia/Ho_Chi_Minh.
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes ntfy (80) on this port of the server; empty = not published (use a domain).
+  compose: |
+    services:
+      ntfy:
+        image: "binwiederhier/ntfy:{{ inputs.version }}"
+        command: ["serve"]
+        restart: unless-stopped
+        environment:
+          NTFY_BASE_URL: "{{ inputs.url }}"
+          NTFY_AUTH_DEFAULT_ACCESS: "{{ inputs.default_access }}"
+          NTFY_AUTH_FILE: /var/lib/ntfy/auth.db
+          NTFY_CACHE_FILE: /var/cache/ntfy/cache.db
+          NTFY_ENABLE_LOGIN: "true"
+          NTFY_BEHIND_PROXY: "true"
+          TZ: "{{ inputs.timezone }}"
+        ports:
+          - "{{ inputs.port }}:80"
+        volumes:
+          - cache:/var/cache/ntfy
+          - users:/var/lib/ntfy
+        healthcheck:
+          test: ["CMD-SHELL", "wget -q --tries=1 -O - http://127.0.0.1:80/v1/health | grep -q '\"healthy\":true'"]
+          interval: 10s
+          timeout: 5s
+          retries: 10
+          start_period: 10s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      cache:
+      users:
+  web:
+    service: ntfy
+    port: 80

@@ -68,6 +68,8 @@ public sealed class DockerConnectionTests
     [InlineData("valkey", "valkey", 6379, "database", "valkey")]
     [InlineData("elasticsearch", "elasticsearch", 9200, "database", "elasticsearch")]
     [InlineData("sqlserver", "mssql", 1433, "database", "sqlserver")]
+    [InlineData("rabbitmq", "rabbitmq", 5672, "database", "rabbitmq")]
+    [InlineData("meilisearch", "meilisearch", 7700, "database", "meilisearch")]
     public void BuiltInTemplates_RenderWithDefaults_AndDescribeAConnection(string name, string service, int port, string category, string icon)
     {
         var template = DockerTemplateCatalog.BuiltIn.Find(name)!;
@@ -119,6 +121,7 @@ public sealed class DockerConnectionTests
     [InlineData("grist", "grist", 8484, "grist")]
     [InlineData("appsmith", "appsmith", 80, "appsmith")]
     [InlineData("databasus", "databasus", 4005, "databasus")]
+    [InlineData("ntfy", "ntfy", 80, "ntfy")]
     public void BuiltInAppTemplates_RenderWithDefaults_AndDescribeTheirWebInterface(string name, string service, int port, string icon)
     {
         var template = DockerTemplateCatalog.BuiltIn.Find(name)!;

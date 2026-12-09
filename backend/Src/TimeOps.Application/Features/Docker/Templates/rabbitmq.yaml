@@ -1,0 +1,86 @@
+# RabbitMQ in one container with the management plugin: a message broker (AMQP on 5672) and its web UI (15672). The
+# user and password are created on the first start (RABBITMQ_DEFAULT_USER / _PASS); the password is stored encrypted on
+# the application or a workspace secret. The hostname is fixed: RabbitMQ keeps its data under its node name, which
+# follows the hostname, so a recreated container with another hostname would start empty. Health checked with
+# rabbitmq-diagnostics, data in a named volume, logs capped. Two optional host ports: AMQP and the management UI; empty =
+# reachable only from containers on the same Docker network (the UI through a domain).
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: rabbitmq
+  title: RabbitMQ
+  description: Message broker (official rabbitmq image with the management UI) with a user, a persistent volume and a fixed node name.
+  version: 1
+  category: database
+  icon: rabbitmq
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["4.3-management", "4.2-management"]
+      default: "4.3-management"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of rabbitmq: pick a suggestion or type any tag (keep a -management tag for the web UI)."
+    user:
+      label: User
+      type: text
+      default: app
+      pattern: "^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$"
+      description: The administrator created on the first start (AMQP and the management UI).
+    password:
+      label: Password
+      type: secret
+      generate: 32
+      description: "Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }} to use a workspace secret. Read on the first start only: change it later in the management UI."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes AMQP (5672) on this port of the server; empty = not published.
+    ui_port:
+      label: Management UI host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes the management UI (15672) on this port of the server; empty = not published (use a domain).
+  compose: |
+    services:
+      rabbitmq:
+        image: "rabbitmq:{{ inputs.version }}"
+        hostname: rabbitmq
+        restart: unless-stopped
+        environment:
+          RABBITMQ_DEFAULT_USER: "{{ inputs.user }}"
+          RABBITMQ_DEFAULT_PASS: "{{ inputs.password }}"
+        ports:
+          - "{{ inputs.port }}:5672"
+          - "{{ inputs.ui_port }}:15672"
+        volumes:
+          - data:/var/lib/rabbitmq
+        healthcheck:
+          test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+          interval: 10s
+          timeout: 30s
+          retries: 20
+          start_period: 30s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  connection:
+    scheme: amqp
+    service: rabbitmq
+    port: 5672
+    user: user
+    password: password
+    url: "amqp://{user}:{password}@{host}:{port}"
+  web:
+    service: rabbitmq
+    port: 15672
