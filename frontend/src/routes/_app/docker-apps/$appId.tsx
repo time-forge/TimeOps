@@ -30,7 +30,8 @@ import { Icon } from "@/components/shared/icons"
 import { IconButton } from "@/components/shared/icon-button"
 import { RunStatusBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import {
@@ -65,6 +66,7 @@ import {
 import { isActive } from "@/hooks/api/use-run"
 import { useGetSecretList } from "@/hooks/api/use-secret"
 import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
+import { useCopy } from "@/hooks/use-copy"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorCode, getErrorDetails, getErrorMessage } from "@/lib/api-response"
 import {
@@ -133,6 +135,8 @@ function DockerAppPage() {
   const revealValue = useRevealDockerTemplateValue(workspaceId)
   const [confirmMode, setConfirmMode] = useState<DockerAppRunMode | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [deleteVolumes, setDeleteVolumes] = useState(false)
+  const [uninstallFirst, setUninstallFirst] = useState(true)
   const [runError, setRunError] = useState<Failure | null>(null)
   const [refreshError, setRefreshError] = useState<Failure | null>(null)
   const [inspectBusy, setInspectBusy] = useState(false)
@@ -183,6 +187,8 @@ function DockerAppPage() {
   const selectedRun = search.run ?? runs?.items[0]?.id
   // Start / stop / restart: an app with containers, never a system app (the proxy; TimeOps is hidden anyway).
   const controllable = app.containers.length > 0 && template?.category !== "system"
+  // Something may run on the host: deployed, or containers left by a failed first apply.
+  const onHost = app.deployed || app.containers.length > 0
   const controlApp = (action: "start" | "stop" | "restart") => {
     setRunError(null)
     control.mutate(
@@ -256,6 +262,8 @@ function DockerAppPage() {
                     {app.dockerHostName ?? "deleted host"}
                   </span>
                 </span>
+                <span aria-hidden>·</span>
+                <ComposeProjectText project={app.composeProject} />
                 <span aria-hidden>·</span>
                 <span className="text-subtle-foreground">
                   {app.template
@@ -339,7 +347,7 @@ function DockerAppPage() {
                     </Button>
                   </>
                 ))}
-              {app.deployed && (
+              {onHost && (
                 <Button
                   variant="outline"
                   disabled={start.isPending}
@@ -352,7 +360,13 @@ function DockerAppPage() {
               <Button
                 variant="outline"
                 className="text-destructive hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => setDeleting(true)}
+                onClick={() => {
+                  setDeleteVolumes(false)
+                  setUninstallFirst(true)
+                  setDeleting(true)
+                  // Read the containers again: the choice below depends on what really runs on the host.
+                  refresh.mutate(appId)
+                }}
               >
                 <Icon name="delete" data-icon="inline-start" />
                 Delete
@@ -607,7 +621,7 @@ function DockerAppPage() {
           workspaceId={workspaceId}
           hostId={app.dockerHostId}
           hostName={app.dockerHostName}
-          project={app.name}
+          project={app.composeProject}
         />
       )}
 
@@ -715,17 +729,56 @@ function DockerAppPage() {
         destructive
         title={`Delete ${app.name}`}
         description={
-          app.deployed
-            ? "The app is deployed: this forgets it in TimeOps and leaves its containers running on the host. Uninstall it first to stop them."
-            : "Removes the Docker app from TimeOps. Its run history stays."
+          !onHost
+            ? "Removes the Docker app from TimeOps. Its run history stays."
+            : uninstallFirst
+              ? "Its containers still run on the host: TimeOps uninstalls it first (docker compose down, a run you can follow in Runs), then removes it. If the uninstall fails, nothing is deleted."
+              : "Forgets the app in TimeOps and leaves its containers running on the host."
         }
-        confirmLabel={app.deployed ? "Forget" : "Delete"}
+        confirmLabel={!onHost ? "Delete" : uninstallFirst ? "Uninstall and delete" : "Forget"}
         confirmText={app.name}
-        pendingLabel="Deleting…"
+        pendingLabel={onHost && uninstallFirst ? "Uninstalling…" : "Deleting…"}
         isPending={remove.isPending}
+        extra={
+          <FieldGroup className="gap-3">
+            {onHost && (
+              <Field orientation="horizontal">
+                <Checkbox
+                  id="uninstall-first"
+                  checked={uninstallFirst}
+                  disabled={remove.isPending}
+                  onCheckedChange={(checked) => setUninstallFirst(checked === true)}
+                />
+                <FieldLabel htmlFor="uninstall-first" className="text-xs font-normal">
+                  Uninstall first (stop and remove its containers)
+                </FieldLabel>
+              </Field>
+            )}
+            <Field orientation="horizontal">
+              <Checkbox
+                id="delete-volumes"
+                checked={deleteVolumes}
+                disabled={remove.isPending}
+                onCheckedChange={(checked) => setDeleteVolumes(checked === true)}
+              />
+              <FieldLabel htmlFor="delete-volumes" className="text-xs font-normal">
+                <span>
+                  Also delete its volumes{" "}
+                  <span className="font-mono text-subtle-foreground">{app.composeProject}_*</span>
+                  <span className="text-destructive"> (their data is lost)</span>
+                </span>
+              </FieldLabel>
+            </Field>
+          </FieldGroup>
+        }
         onConfirm={() =>
           remove.mutate(
-            { appId, forget: app.deployed },
+            {
+              appId,
+              forget: onHost && !uninstallFirst,
+              uninstall: onHost && uninstallFirst,
+              deleteVolumes,
+            },
             { onSuccess: () => void navigate({ to: "/docker-apps" }) }
           )
         }
@@ -1170,5 +1223,22 @@ function ExecTab({
         </div>
       )}
     </div>
+  )
+}
+
+/** The app's compose project on the host (containers and volumes carry it), with a copy button. */
+function ComposeProjectText({ project }: { project: string }) {
+  const { copied, copy } = useCopy()
+  return (
+    <span className="inline-flex items-center gap-1">
+      Project: <span className="font-mono text-subtle-foreground">{project}</span>
+      <IconButton
+        icon={copied ? "copied" : "copy"}
+        label={copied ? "Copied" : `Copy ${project}`}
+        size="xs"
+        iconClassName={copied ? "text-success" : undefined}
+        onClick={() => copy(project)}
+      />
+    </span>
   )
 }

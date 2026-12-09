@@ -108,10 +108,10 @@ public sealed class DockerHostObjectTests(DockerApiFactory api) : IClassFixture<
         var app = await AppliedPostgresAsync(ws, hostId);
         api.Docker.StartInstance(hostName);
 
-        var pg = await ContainerAsync(ws, hostId, "pg-db-1");
+        var pg = await ContainerAsync(ws, hostId, $"{app.ComposeProject}-db-1");
         Assert.Equal(("running", "postgres:18-alpine", FakeDockerApi.ImageId("postgres:18-alpine")), (pg.State, pg.Image, pg.ImageId));
-        Assert.Equal(new DockerManagedBy(DockerManagedKind.App, app.Id, "pg", "pg"), pg.ManagedBy);
-        Assert.Equal(("pg", "db"), (pg.Project, pg.Service));
+        Assert.Equal(new DockerManagedBy(DockerManagedKind.App, app.Id, "pg", app.ComposeProject), pg.ManagedBy);
+        Assert.Equal((app.ComposeProject, "db"), (pg.Project, pg.Service));
         Assert.Equal(DockerManagedKind.Instance, (await ContainerAsync(ws, hostId, "timeops-timeops-1")).ManagedBy.Kind);
     }
 
@@ -119,16 +119,16 @@ public sealed class DockerHostObjectTests(DockerApiFactory api) : IClassFixture<
     public async Task Act_StopThenStart_ChangesTheState_AndAuditsEachAction()
     {
         var (ws, hostId, hostName) = await HostAsync();
-        await AppliedPostgresAsync(ws, hostId);
+        var app = await AppliedPostgresAsync(ws, hostId);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await ActAsync(ws, hostId, DockerContainerAction.Stop, "pg-db-1")).StatusCode);
-        Assert.Equal("exited", (await ContainerAsync(ws, hostId, "pg-db-1")).State);
-        Assert.Equal(HttpStatusCode.NoContent, (await ActAsync(ws, hostId, DockerContainerAction.Stop, "pg-db-1")).StatusCode); // already stopped
-        Assert.Equal(HttpStatusCode.NoContent, (await ActAsync(ws, hostId, DockerContainerAction.Start, "pg-db-1")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await ActAsync(ws, hostId, DockerContainerAction.Stop, $"{app.ComposeProject}-db-1")).StatusCode);
+        Assert.Equal("exited", (await ContainerAsync(ws, hostId, $"{app.ComposeProject}-db-1")).State);
+        Assert.Equal(HttpStatusCode.NoContent, (await ActAsync(ws, hostId, DockerContainerAction.Stop, $"{app.ComposeProject}-db-1")).StatusCode); // already stopped
+        Assert.Equal(HttpStatusCode.NoContent, (await ActAsync(ws, hostId, DockerContainerAction.Start, $"{app.ComposeProject}-db-1")).StatusCode);
 
-        Assert.Equal("running", (await ContainerAsync(ws, hostId, "pg-db-1")).State);
+        Assert.Equal("running", (await ContainerAsync(ws, hostId, $"{app.ComposeProject}-db-1")).State);
         Assert.Equal(["stop", "start"], api.DockerApi.ContainerActions.Where(a => a.Host == hostName).Select(a => a.Action));
-        var audits = await AuditAsync(ws.Id, $"{DockerAudit.ContainerTargetType}/{hostId}/pg-db-1");
+        var audits = await AuditAsync(ws.Id, $"{DockerAudit.ContainerTargetType}/{hostId}/{app.ComposeProject}-db-1");
         Assert.Equal([AuditActions.DockerContainerStop, AuditActions.DockerContainerStop, AuditActions.DockerContainerStart],
             audits.Select(a => a.Action));
     }
@@ -153,7 +153,7 @@ public sealed class DockerHostObjectTests(DockerApiFactory api) : IClassFixture<
         var app = await AppliedPostgresAsync(ws, hostId);
         await HoldRunActiveAsync(app.Id);
 
-        await ApiAssert.Error(await ActAsync(ws, hostId, DockerContainerAction.Restart, "pg-db-1"), HttpStatusCode.Conflict,
+        await ApiAssert.Error(await ActAsync(ws, hostId, DockerContainerAction.Restart, $"{app.ComposeProject}-db-1"), HttpStatusCode.Conflict,
             DockerAppErrors.Codes.RunActive);
         await ApiAssert.Error(await ws.Client.PostAsync($"{AppUrl(ws, app.Id)}/restart", null, Ct), HttpStatusCode.Conflict,
             DockerAppErrors.Codes.RunActive);
@@ -207,7 +207,7 @@ public sealed class DockerHostObjectTests(DockerApiFactory api) : IClassFixture<
         var app = await AppliedPostgresAsync(ws, hostId);
         await HoldRunActiveAsync(app.Id);
 
-        await ApiAssert.Error(await DeleteContainerAsync(ws, hostId, "pg-db-1"), HttpStatusCode.Conflict, DockerAppErrors.Codes.RunActive);
+        await ApiAssert.Error(await DeleteContainerAsync(ws, hostId, $"{app.ComposeProject}-db-1"), HttpStatusCode.Conflict, DockerAppErrors.Codes.RunActive);
         Assert.DoesNotContain(api.DockerApi.ContainerActions, a => a.Host == hostName);
     }
 
@@ -230,14 +230,14 @@ public sealed class DockerHostObjectTests(DockerApiFactory api) : IClassFixture<
         var (ws, hostId, hostName) = await HostAsync();
         var app = await AppliedPostgresAsync(ws, hostId);
 
-        var response = await ws.Client.DeleteAsync($"{ContainersUrl(ws, hostId)}/pg-db-1", Ct);
+        var response = await ws.Client.DeleteAsync($"{ContainersUrl(ws, hostId)}/{app.ComposeProject}-db-1", Ct);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Contains((hostName, "pg-db-1", "delete"), api.DockerApi.ContainerActions);
+        Assert.Contains((hostName, $"{app.ComposeProject}-db-1", "delete"), api.DockerApi.ContainerActions);
         Assert.DoesNotContain((await ApiAssert.Success<DockerHostContainerListResponse>(await ws.Client.GetAsync(ContainersUrl(ws, hostId), Ct))).Items,
-            c => c.Name == "pg-db-1");
+            c => c.Name == $"{app.ComposeProject}-db-1");
         Assert.Equal(AuditActions.DockerContainerDelete,
-            Assert.Single(await AuditAsync(ws.Id, $"{DockerAudit.ContainerTargetType}/{hostId}/pg-db-1")).Action);
+            Assert.Single(await AuditAsync(ws.Id, $"{DockerAudit.ContainerTargetType}/{hostId}/{app.ComposeProject}-db-1")).Action);
         await ApiAssert.Error(await ws.Client.PostAsync($"{AppUrl(ws, app.Id)}/start", null, Ct), HttpStatusCode.Conflict,
             DockerAppErrors.Codes.NoContainers);
     }
@@ -246,13 +246,13 @@ public sealed class DockerHostObjectTests(DockerApiFactory api) : IClassFixture<
     public async Task Images_List_ShowsTheContainersUsingEach()
     {
         var (ws, hostId, _) = await HostAsync();
-        await AppliedPostgresAsync(ws, hostId);
+        var app = await AppliedPostgresAsync(ws, hostId);
 
         var images = (await ApiAssert.Success<DockerImageListResponse>(await ws.Client.GetAsync(ImagesUrl(ws, hostId), Ct))).Items;
 
         var postgres = Assert.Single(images, i => i.Tags.Contains("postgres:18-alpine"));
         Assert.Equal((FakeDockerApi.ImageId("postgres:18-alpine"), FakeDockerApi.ImageSize), (postgres.Id, postgres.SizeBytes));
-        Assert.Equal(["pg-db-1"], postgres.Containers);
+        Assert.Equal([$"{app.ComposeProject}-db-1"], postgres.Containers);
         Assert.Empty(Assert.Single(images, i => i.Tags.Contains(FakeDockerApi.UnusedImage)).Containers);
     }
 
@@ -260,13 +260,13 @@ public sealed class DockerHostObjectTests(DockerApiFactory api) : IClassFixture<
     public async Task DeleteImage_Used_IsInUse_Unused_IsRemovedAndAudited()
     {
         var (ws, hostId, hostName) = await HostAsync();
-        await AppliedPostgresAsync(ws, hostId);
+        var app = await AppliedPostgresAsync(ws, hostId);
         var used = FakeDockerApi.ImageId("postgres:18-alpine");
         var unused = FakeDockerApi.ImageId(FakeDockerApi.UnusedImage);
 
         var error = await ApiAssert.Error(await ws.Client.DeleteAsync($"{ImagesUrl(ws, hostId)}/{used}", Ct), HttpStatusCode.Conflict,
             DockerImageErrors.Codes.InUse);
-        Assert.Contains("pg-db-1", error.Message, StringComparison.Ordinal);
+        Assert.Contains($"{app.ComposeProject}-db-1", error.Message, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NoContent, (await ws.Client.DeleteAsync($"{ImagesUrl(ws, hostId)}/{unused}", Ct)).StatusCode);
 
         Assert.True(api.DockerApi.RemovedImages.ContainsKey((hostName, unused)));
@@ -282,7 +282,7 @@ public sealed class DockerHostObjectTests(DockerApiFactory api) : IClassFixture<
     public async Task PruneImages_RemovesOnlyUnusedOnes_AndReportsTheSpace()
     {
         var (ws, hostId, hostName) = await HostAsync();
-        await AppliedPostgresAsync(ws, hostId);
+        var app = await AppliedPostgresAsync(ws, hostId);
 
         var pruned = await ApiAssert.Success<DockerImagePruneResponse>(
             await ws.Client.PostAsync($"{ImagesUrl(ws, hostId)}{DockerImageEndpoints.Prune}", null, Ct));

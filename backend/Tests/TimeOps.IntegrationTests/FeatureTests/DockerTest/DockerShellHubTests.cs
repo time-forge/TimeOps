@@ -22,6 +22,7 @@ namespace TimeOps.IntegrationTests.FeatureTests.DockerTest;
 public sealed class DockerShellHubTests(DockerApiFactory api) : IClassFixture<DockerApiFactory>
 {
     private const string Compose = "services:\n  web:\n    image: nginx:1.27\n";
+    /// <summary>Any valid container name, for checks that fail before a container is looked up.</summary>
     private const string Container = "shop-web-1";
     private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(20);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -35,13 +36,14 @@ public sealed class DockerShellHubTests(DockerApiFactory api) : IClassFixture<Do
         return (ws, host);
     }
 
-    /// <summary>An app <c>shop</c> applied on the host (its container <see cref="Container"/> runs), or uninstalled again.</summary>
-    private async Task AppAsync(TestWorkspace ws, Guid hostId, bool uninstall = false)
+    /// <summary>An app <c>shop</c> applied on the host, or uninstalled again: its container's name (<c>&lt;project&gt;-web-1</c>).</summary>
+    private async Task<string> AppAsync(TestWorkspace ws, Guid hostId, bool uninstall = false)
     {
         var app = await ApiAssert.Success<DockerAppResponse>(await ws.Client.PostAsJsonAsync(ws.Url(DockerAppEndpoints.Group),
             new CreateDockerAppRequest(hostId, "shop", Compose, null), TestJson.Options, Ct));
         await RunAsync(ws, app.Id, DockerAppRunMode.Apply);
         if (uninstall) await RunAsync(ws, app.Id, DockerAppRunMode.Uninstall);
+        return $"{app.ComposeProject}-web-1";
     }
 
     private static async Task RunAsync(TestWorkspace ws, Guid appId, DockerAppRunMode mode)
@@ -78,10 +80,10 @@ public sealed class DockerShellHubTests(DockerApiFactory api) : IClassFixture<Do
     public async Task Open_RunningContainer_EchoesResizesAudits_AndCleansUpOnClose()
     {
         var (ws, host) = await HostAsync();
-        await AppAsync(ws, host.Id);
+        var container = await AppAsync(ws, host.Id);
         await using var client = await TerminalHubClient.ConnectAsync(api);
 
-        var opened = await client.OpenDockerContainerAsync(ws, host.Id, Container, columns: 100, rows: 30);
+        var opened = await client.OpenDockerContainerAsync(ws, host.Id, container, columns: 100, rows: 30);
 
         Assert.Null(opened.ErrorCode);
         var id = opened.SessionId!.Value;
@@ -93,7 +95,7 @@ public sealed class DockerShellHubTests(DockerApiFactory api) : IClassFixture<Do
         await WaitUntilAsync(() => api.DockerApi.Resizes.Any(r => r is { Columns: 120, Rows: 40 } && r.ExecId == exec));
         Assert.Contains(api.DockerApi.Resizes, r => r is { Columns: 100, Rows: 30 } && r.ExecId == exec);
 
-        var audit = Assert.Single(await AuditAsync(ws.Id, $"{DockerAudit.ContainerTargetType}/{host.Id}/{Container}"));
+        var audit = Assert.Single(await AuditAsync(ws.Id, $"{DockerAudit.ContainerTargetType}/{host.Id}/{container}"));
         Assert.Equal((AuditActions.DockerExec, AuditCategory.Docker, TimeOpsApiFactory.AdminEmail), (audit.Action, audit.Category, audit.ActorName));
         Assert.DoesNotContain("ls", audit.Details ?? "", StringComparison.Ordinal);
 
@@ -107,9 +109,9 @@ public sealed class DockerShellHubTests(DockerApiFactory api) : IClassFixture<Do
     public async Task ShellExits_SessionClosesAsExited_AndStillCleansUp()
     {
         var (ws, host) = await HostAsync();
-        await AppAsync(ws, host.Id);
+        var container = await AppAsync(ws, host.Id);
         await using var client = await TerminalHubClient.ConnectAsync(api);
-        var id = (await client.OpenDockerContainerAsync(ws, host.Id, Container)).SessionId!.Value;
+        var id = (await client.OpenDockerContainerAsync(ws, host.Id, container)).SessionId!.Value;
         await client.WaitForOutputAsync(id, FakeDockerApi.Prompt);
         var before = api.DockerApi.CleanedMarkers.Count;
 
@@ -130,8 +132,8 @@ public sealed class DockerShellHubTests(DockerApiFactory api) : IClassFixture<Do
         Assert.Equal(DockerContainerErrors.Codes.NotFound, (await client.OpenDockerContainerAsync(ws, host.Id, "bad;name")).ErrorCode);
         Assert.Equal(TerminalErrors.Codes.InvalidSize, (await client.OpenDockerContainerAsync(ws, host.Id, Container, columns: 0)).ErrorCode);
 
-        await AppAsync(ws, host.Id, uninstall: true);
-        Assert.Equal(TerminalErrors.Codes.ContainerNotRunning, (await client.OpenDockerContainerAsync(ws, host.Id, Container)).ErrorCode);
+        var stopped = await AppAsync(ws, host.Id, uninstall: true);
+        Assert.Equal(TerminalErrors.Codes.ContainerNotRunning, (await client.OpenDockerContainerAsync(ws, host.Id, stopped)).ErrorCode);
     }
 
     [Theory]

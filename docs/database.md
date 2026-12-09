@@ -308,7 +308,8 @@ erDiagram
         uuid id PK
         uuid workspace_id FK
         uuid docker_host_id FK
-        string name "DNS label <= 63 = compose project; UK per host"
+        string name "DNS label <= 63; UK per host"
+        string compose_project "name + random suffix; UK per host"
         string compose_ciphertext "encrypted compose file"
         int timeout_seconds
         int revision
@@ -372,6 +373,7 @@ erDiagram
         uuid app_id "no FK"
         uuid docker_host_id "lock scope, no FK"
         string app_name
+        string compose_project "snapshot"
         string mode "plan | apply | uninstall"
         string compose_ciphertext "snapshot"
         int timeout_seconds
@@ -821,7 +823,8 @@ A Docker Compose project on a Docker host (C# `DockerApp`).
 | `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
 | `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
 | `docker_host_id` | uuid | no | Composite FK → `docker_hosts`, cascade in the database only; the host delete answers 409 `DOCKER_HOST_HAS_APPLICATIONS` first |
-| `name` | string(63) | no | DNS label = compose project name on the host; unique per host; never changes |
+| `name` | string(63) | no | DNS label; unique per host; never changes. The alias on the shared network and the route file name |
+| `compose_project` | string(63) | no | The compose project on the host (`docker compose -p`, `~/.timeops/docker/<project>`, containers, volumes): the name plus `-` and 6 random `[a-z0-9]` (`DockerApp.NewComposeProject`), so a new application never starts on a deleted one's volumes; system applications and rows older than 2026-12-09 = the name. Unique per host `(docker_host_id, compose_project)`; never changes (spec `2026-12-09-docker-compose-project-names-design.md`) |
 | `compose_ciphertext` | string(90000) | no | The compose file (≤ 64000 UTF-8 bytes) through `ISecretProtector` (purpose `docker-compose`); decrypted for the UI and the run's script only |
 | `timeout_seconds` | int | no | `compose up --wait` timeout, 30–3600 (default 300) |
 | `revision` | int | no | Increments on each successful apply |
@@ -924,10 +927,10 @@ domains made from it are plain hostnames; nothing refers back to this row, so de
 ### `docker_application_runs`
 
 One plan / apply / uninstall of a Docker application. Same lease/owner/interrupted rules as `application_runs`. No FK
-to the application or the host: history survives their deletion (`app_name` is a snapshot). The run executes its
+to the application or the host: history survives their deletion (`app_name`, `compose_project` are snapshots). The run executes its
 snapshot `compose_ciphertext` (the application's ciphertext copied as is) and `timeout_seconds`.
 
-Other columns: `workspace_id` (FK, cascade), `app_id`, `docker_host_id` (lock scope), `app_name` (63), `mode`
+Other columns: `workspace_id` (FK, cascade), `app_id`, `docker_host_id` (lock scope), `app_name` (63), `compose_project` (63, the project the run acts on), `mode`
 (`plan | apply | uninstall`), `status`, `triggered_by` (500), `owner_id` (200), `lease_expires_at`, `queued_at`,
 `started_at`, `finished_at`, `revision` (written by a successful apply), `config_version` (the application's, or the
 repeated run's; default 1 for older runs), `error_message` (4000), `steps_json` (32000:

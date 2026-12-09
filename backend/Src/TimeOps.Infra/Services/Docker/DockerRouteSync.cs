@@ -71,7 +71,7 @@ public sealed class DockerRouteSync(
                 return;
             }
 
-            var project = new ComposeProject(proxyApp.Name);
+            var project = new ComposeProject(proxyApp.ComposeProject);
             await client.WriteProxyFileAsync(project, DockerProxy.SharedFile, renderer.RenderShared(), ct);
             var expected = new PublicAddresses(host.PublicIpv4, host.PublicIpv6);
             var wanted = new HashSet<string>(StringComparer.Ordinal) { DockerProxy.SharedFile };
@@ -108,7 +108,7 @@ public sealed class DockerRouteSync(
     private async Task<bool> SyncAppAsync(DockerApp app, DockerClient client, DockerApiSession api, ComposeProject proxyProject, string proxyContainer,
         string file, PublicAddresses expected, CancellationToken ct)
     {
-        var containers = await client.PsAsync(new ComposeProject(app.Name), ct);
+        var containers = await client.PsAsync(new ComposeProject(app.ComposeProject), ct);
         var upstreams = new Dictionary<string, (List<string> Hosts, string? Error)>(StringComparer.Ordinal);
         foreach (var service in app.Domains.Where(d => d.RedirectToId is null).Select(d => d.Service).Distinct(StringComparer.Ordinal))
         {
@@ -204,7 +204,7 @@ public sealed class DockerRouteSync(
             await client.RemoveProxyFileAsync(new ComposeProject(proxy.AppName), DockerProxy.AppFile(app.Name), ct);
             log(Format(RemovedRoutesFormat, DockerProxy.AppFile(app.Name)));
             if (proxy.ContainerName is null) return;
-            var containers = await client.PsAsync(new ComposeProject(app.Name), ct);
+            var containers = await client.PsAsync(new ComposeProject(app.ComposeProject), ct);
             await using var api = await client.OpenApiSessionAsync(ct);
             var networks = new HashSet<string>(StringComparer.Ordinal);
             foreach (var container in containers)

@@ -31,7 +31,7 @@ public sealed class DockerVolumeService(
         if (!validation.IsValid) return AppError.Validation(validation);
         var host = await hosts.FindAsync(workspaceId, dockerHostId, ct);
         if (host is null) return DockerHostErrors.NotFound(dockerHostId);
-        var appsByName = DockerOwnership.ByName(await apps.ListOnHostAsync(workspaceId, dockerHostId, ct));
+        var appsByProject = DockerOwnership.ByProject(await apps.ListOnHostAsync(workspaceId, dockerHostId, ct));
         try
         {
             await using var session = await sessions.OpenAsync(host, ct);
@@ -47,7 +47,7 @@ public sealed class DockerVolumeService(
                     .SelectMany(c => c.Mounts.Where(m => m.Type == ContainerMount.VolumeType && m.Name == v.Name)
                         .Select(m => new DockerVolumeMountResponse(c.Service, c.Container, m.Destination, m.ReadOnly)))
                     .ToList();
-                var owner = DockerOwnership.ManagedBy(v.Project, appsByName);
+                var owner = DockerOwnership.ManagedBy(v.Project, appsByProject);
                 return new DockerVolumeResponse(v.Name, v.ComposeVolume, v.Driver, v.CreatedAt, v.Mountpoint,
                     sizes?.GetValueOrDefault(v.Name), mounts, mounts.Count == 0 && !DockerOwnership.IsProtected(owner), owner);
             }).ToList();
@@ -77,7 +77,7 @@ public sealed class DockerVolumeService(
             var volume = await api.InspectVolumeAsync(request.Name, ct);
             if (volume is null) return DockerVolumeErrors.NotFound(request.Name, host.Name);
             // Never TimeOps' own volume (its database); anything else is the person's call (Docker refuses one in use).
-            var owner = DockerOwnership.ManagedBy(volume.Project, DockerOwnership.ByName(await apps.ListOnHostAsync(workspaceId, dockerHostId, ct)));
+            var owner = DockerOwnership.ManagedBy(volume.Project, DockerOwnership.ByProject(await apps.ListOnHostAsync(workspaceId, dockerHostId, ct)));
             if (DockerOwnership.IsProtected(owner)) return DockerVolumeErrors.NotDeletable(request.Name);
             project = volume.Project;
             switch (await api.RemoveVolumeAsync(request.Name, ct))

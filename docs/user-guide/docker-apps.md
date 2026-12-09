@@ -118,6 +118,7 @@ port:
 | **Redis Insight** | version; encryption key (encrypts the connection passwords it saves; keep it) | **No login**: leave the port empty and use it only behind a firewall or VPN. Add a database with the Redis / Valkey / Dragonfly app's name as host, port 6379 |
 | **Uptime Kuma** | version `2` or `1` | **Whoever opens it first creates the administrator**: open it right after the first apply, before adding a public domain |
 | **WordPress** | version (`7.1`, `7`, `6.9`); database password and root password (generated) | Two containers: WordPress and **its own MariaDB**. **Whoever opens it first runs the installer and creates the administrator**: do it right after the first apply, before adding a public domain. Themes, plugins and uploads live in the volume `<name>_data` |
+| **Teable** | version; public URL (required, `http://localhost:3000` until you add a domain); timezone; secret key, sandbox secret, database password and Redis password (generated; the passwords only letters, digits and `. _ ~ -`) | A no-code database with a spreadsheet interface. Three containers: Teable, **its own PostgreSQL and its own Redis**. **Keep the secret key**: it encrypts the credentials Teable stores. Create your account on the sign-up page right after the first apply, before adding a public domain; change the public URL to the domain when you add one, then apply |
 | **Umami** | version; app secret and database password (generated; the password only letters, digits and `. _ ~ -`) | Web analytics. Two containers: Umami and **its own PostgreSQL**. **First sign-in is `admin` / `umami`: change the password right after the first apply**, before adding a public domain |
 | **NocoDB** | version; public URL; JWT secret and database password (generated; the password only letters, digits and `. _ ~ -`) | A spreadsheet interface, like Airtable. Two containers: NocoDB and **its own PostgreSQL**. Add other apps' databases as data sources by app name (e.g. host `postgres`, port 5432). **Whoever opens it first creates the super admin**: do it right after the first apply |
 | **n8n** | version; public URL; secure cookie; timezone; encryption key, database password and runner token (generated) | Three containers: n8n, its task runners and **its own PostgreSQL**. After the first apply: add a domain (it points at n8n, port 5678), put `https://<domain>` in **Public URL**, apply again. **Keep the encryption key**: n8n's saved credentials cannot be read with another one. A resource limit applies to each of the three containers |
@@ -214,7 +215,24 @@ saved after the last apply (apply to put it on the server). Then **Apply**, **Pl
 **Restart** and **Stop**, **Uninstall** and **Delete**. Start, Stop and Restart act on the app's containers in dependency
 order (a database before the app using it) and keep the same containers: saved changes need **Apply**. A stopped app
 stays stopped, also after the server reboots, until Start or Apply. When
-the Docker host is busy with another run, **Inspect active run** shows that run (and lets you cancel it). Below it, the tabs:
+the Docker host is busy with another run, **Inspect active run** shows that run (and lets you cancel it).
+
+**Project** (next to the host) is the app's name on the server: the name plus a random suffix, e.g. `shop-3f9a2k`. Its
+containers are `<project>-<service>-1` and its volumes `<project>_<volume>`; the copy button helps to find them with
+`docker ps` or `docker volume ls`. Other apps still reach it by its name (`shop`). The suffix means a new app never
+starts on the volumes of a deleted app with the same name (a database there would keep its old password).
+
+**Delete** asks you to type the app's name. When its containers still run on the server (also after a failed first
+apply), **Uninstall first** is ticked: the button becomes **Uninstall and delete**, TimeOps runs an uninstall (you can
+follow it in **Runs**) and removes the app once it succeeded. If the uninstall fails or takes too long, nothing is
+deleted: read its log and delete again. Untick it to **Forget** the app instead (its containers keep running). Tick
+**Also delete its volumes** to remove its data too; by default the volumes stay on the server (they show in the
+server's **Volumes** page and can be deleted there later). The delete stops, and the app stays, when a volume is still
+in use or the server cannot be reached.
+
+**Uninstall** also shows for an app that was never applied successfully but left containers on the server.
+
+Below it, the tabs:
 
 - **Containers**: the containers seen after the last run, with their image, state, ports (`5433→5432` = published on
   the server's port 5433; `5432` alone = only reachable from containers of the same app) and status. TimeOps reads them again

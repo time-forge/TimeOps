@@ -58,7 +58,7 @@ public sealed class DockerResourceLimitsTests(DockerApiFactory api) : IClassFixt
         var (ws, hostId, hostName) = await HostWithNameAsync();
         var app = await ApiAssert.Success<DockerAppResponse>(await CreateTemplateAsync(ws, hostId, null));
         Assert.Equal(RunStatus.Succeeded, (await ApplyAsync(ws, app.Id)).Run.Status);
-        Assert.DoesNotContain("deploy:", api.Docker.Files[hostName]["pg"], StringComparison.Ordinal);
+        Assert.DoesNotContain("deploy:", api.Docker.Files[hostName][app.ComposeProject], StringComparison.Ordinal);
 
         var untouched = await ApiAssert.Success<DockerAppResponse>(await UpdateTemplateAsync(ws, app.Id, null));
         Assert.Equal(new DockerResourceLimits(null, null), untouched.Limits);
@@ -67,10 +67,10 @@ public sealed class DockerResourceLimitsTests(DockerApiFactory api) : IClassFixt
         var limited = await ApiAssert.Success<DockerAppResponse>(
             await UpdateTemplateAsync(ws, app.Id, new DockerResourceLimits(512, 500, 256, 0, 512, "0")));
         Assert.True(limited.NeedsApply);
-        Assert.DoesNotContain("deploy:", api.Docker.Files[hostName]["pg"], StringComparison.Ordinal); // the host changes only on apply
+        Assert.DoesNotContain("deploy:", api.Docker.Files[hostName][app.ComposeProject], StringComparison.Ordinal); // the host changes only on apply
 
         Assert.Equal(RunStatus.Succeeded, (await ApplyAsync(ws, app.Id)).Run.Status);
-        var onHost = api.Docker.Files[hostName]["pg"];
+        var onHost = api.Docker.Files[hostName][app.ComposeProject];
         Assert.Contains("memory: \"512m\"", onHost, StringComparison.Ordinal);
         Assert.Contains("cpus: \"0.5\"", onHost, StringComparison.Ordinal);
         Assert.Contains("memswap_limit: \"512m\"", onHost, StringComparison.Ordinal); // no swap = memory + 0

@@ -53,6 +53,7 @@ public sealed class DockerAppConfiguration : IEntityTypeConfiguration<DockerApp>
         builder.HasAlternateKey(a => new { a.WorkspaceId, a.Id });
 
         builder.Property(a => a.Name).HasMaxLength(DockerApp.NameMaxLength);
+        builder.Property(a => a.ComposeProject).HasMaxLength(DockerApp.ComposeProjectMaxLength);
         builder.Property(a => a.ComposeCiphertext).HasMaxLength(DockerApp.ComposeCiphertextMaxLength);
         builder.Property(a => a.ContainersJson).HasMaxLength(DockerApp.ContainersJsonMaxLength).HasDefaultValue(DockerApp.EmptyList);
         builder.Property(a => a.SecretRefsJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(DockerApp.EmptyList);
@@ -87,6 +88,8 @@ public sealed class DockerAppConfiguration : IEntityTypeConfiguration<DockerApp>
 
         // One compose project per name on a host; also the host filter, the FK index and the host delete check.
         builder.HasIndex(a => new { a.WorkspaceId, a.DockerHostId, a.Name }).IsUnique();
+        // One application per compose project on a host (a random suffix clash is refused, not overwritten).
+        builder.HasIndex(a => new { a.DockerHostId, a.ComposeProject }).IsUnique();
         // Docker applications page sorted by name (default order).
         builder.HasIndex(a => new { a.WorkspaceId, a.Name });
         // At most one proxy per host (partial unique index; same SQL on SQLite and Postgres); also the proxy lookup.
@@ -141,6 +144,7 @@ public sealed class DockerAppRunConfiguration : IEntityTypeConfiguration<DockerA
         builder.HasAlternateKey(r => new { r.WorkspaceId, r.Id });
 
         builder.Property(r => r.AppName).HasMaxLength(DockerApp.NameMaxLength);
+        builder.Property(r => r.ComposeProject).HasMaxLength(DockerApp.ComposeProjectMaxLength);
         builder.Property(r => r.Mode).HasSnakeCaseConversion();
         builder.Property(r => r.ComposeCiphertext).HasMaxLength(DockerApp.ComposeCiphertextMaxLength);
         builder.Property(r => r.Status).HasSnakeCaseConversion();

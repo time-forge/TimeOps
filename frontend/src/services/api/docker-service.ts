@@ -88,10 +88,23 @@ export const dockerAppService = {
         `${appsUrl(workspaceId)}/${appId}/template-values/${encodeURIComponent(input)}/reveal`
       )
       .then((res) => unwrapApiResponse(res.data)),
-  /** `forget`: remove it from TimeOps without touching the host. */
-  remove: async (workspaceId: string, appId: string, forget: boolean): Promise<void> => {
+  /**
+   * `uninstall`: an uninstall run first, awaited (the request lasts until it ends; a failure keeps the app). `forget`:
+   * remove it from TimeOps without touching the host. `deleteVolumes`: remove its compose project's volumes first (data
+   * is lost); a volume in use keeps the app.
+   */
+  remove: async (
+    workspaceId: string,
+    appId: string,
+    options: { forget: boolean; uninstall: boolean; deleteVolumes: boolean }
+  ): Promise<void> => {
+    const { forget, uninstall, deleteVolumes } = options
     await api.delete(`${appsUrl(workspaceId)}/${appId}`, {
-      params: forget ? { forget } : undefined,
+      params: {
+        ...(forget ? { forget } : {}),
+        ...(uninstall ? { uninstall } : {}),
+        ...(deleteVolumes ? { deleteVolumes } : {}),
+      },
     })
   },
 

@@ -40,7 +40,7 @@ public sealed class DockerAppControlService(
         var rank = ComposeOrder.StartOrder(secrets.RevealCompose(workspaceId, app.ComposeCiphertext))
             .Select((service, index) => (service, index)).ToDictionary(p => p.service, p => p.index, StringComparer.Ordinal);
         int Rank(string? service) => service is not null && rank.TryGetValue(service, out var index) ? index : int.MaxValue;
-        var startOrder = listed.Value.Items.Where(c => c.Project == app.Name)
+        var startOrder = listed.Value.Items.Where(c => c.Project == app.ComposeProject)
             .OrderBy(c => Rank(c.Service)).ThenBy(c => c.Name, StringComparer.Ordinal).Select(c => c.Name).ToList();
         if (startOrder.Count == 0) return DockerAppErrors.NoContainers(app.Name);
 

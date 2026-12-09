@@ -55,6 +55,8 @@ public static class DockerAppErrors
         public const string System = "DOCKER_APP_SYSTEM";
         public const string NameReserved = "DOCKER_APP_NAME_RESERVED";
         public const string NoContainers = "DOCKER_APP_NO_CONTAINERS";
+        public const string UninstallFailed = "DOCKER_APP_UNINSTALL_FAILED";
+        public const string UninstallStillRunning = "DOCKER_APP_UNINSTALL_STILL_RUNNING";
     }
 
     public static AppError NotFound(Guid appId) =>
@@ -66,6 +68,24 @@ public static class DockerAppErrors
     public static AppError Deployed(string name) =>
         AppError.Conflict(Codes.Deployed,
             $"Docker application '{name}' is deployed. Uninstall it first, or forget it (removes it from TimeOps only).");
+
+    /// <summary>Key of the run id in <see cref="AppError.Details"/> of the uninstall-before-delete errors.</summary>
+    public const string RunIdDetail = "runId";
+
+    /// <summary>Delete with uninstall: the uninstall run did not succeed (failed, cancelled, interrupted); nothing was deleted.</summary>
+    public static AppError UninstallFailed(string name, Guid? runId) =>
+        AppError.WithDetails(409, Codes.UninstallFailed,
+            $"Uninstalling Docker application '{name}' did not succeed, so it was not deleted. See the uninstall run's log, then try again.",
+            RunDetails(runId));
+
+    /// <summary>Delete with uninstall: the uninstall run did not end in time; it goes on, nothing was deleted yet.</summary>
+    public static AppError UninstallStillRunning(string name, Guid runId) =>
+        AppError.WithDetails(409, Codes.UninstallStillRunning,
+            $"Docker application '{name}' is still uninstalling, so it was not deleted yet. Delete it again once the run finished.",
+            RunDetails(runId));
+
+    private static Dictionary<string, string[]> RunDetails(Guid? runId) =>
+        runId is { } id ? new() { [RunIdDetail] = [id.ToString()] } : [];
 
     public static AppError RunActive(string name) =>
         AppError.Conflict(Codes.RunActive, $"Docker application '{name}' has a queued or running run. Wait for it or cancel it first.");

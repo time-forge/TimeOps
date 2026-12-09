@@ -5,13 +5,19 @@ namespace TimeOps.Domains.Entities;
 
 /// <summary>
 /// A Docker Compose application on a <see cref="DockerHost"/> (C# <c>DockerApp</c>, table <c>docker_applications</c>).
-/// The name is the compose project name and never changes. The compose file is stored only as
+/// The name never changes; on the host the application is the compose project <see cref="ComposeProject"/> (the name plus a
+/// random suffix, spec 2026-12-09-docker-compose-project-names-design). The compose file is stored only as
 /// <c>ISecretProtector</c> ciphertext (purpose <c>docker-compose</c>); each run copies it.
 /// </summary>
 public sealed partial class DockerApp : AggregateRoot
 {
-    /// <summary>A DNS label: the compose project name on the host.</summary>
+    /// <summary>A DNS label.</summary>
     public const int NameMaxLength = 63;
+    /// <summary>A DNS label: the compose project on the host.</summary>
+    public const int ComposeProjectMaxLength = 63;
+    /// <summary>Random characters after the name in a new application's compose project.</summary>
+    public const int ComposeProjectSuffixLength = 6;
+    private const string ComposeProjectSuffixAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
     /// <summary>Compose file limit in UTF-8 bytes.</summary>
     public const int ComposeMaxBytes = 64000;
     /// <summary>Ciphertext of the largest compose file (base64 of the bytes plus the Data Protection header).</summary>
@@ -57,8 +63,10 @@ public sealed partial class DockerApp : AggregateRoot
     private readonly List<DockerAppSecretGroup> _secretGroups = [];
     private readonly List<DockerAppDomain> _domains = [];
 
+    /// <param name="composeProject">The compose project on the host; null = the name (system applications, whose project is fixed).
+    /// User applications pass <see cref="NewComposeProject"/>.</param>
     public DockerApp(Guid workspaceId, Guid dockerHostId, string name, string composeCiphertext, int timeoutSeconds, string createdBy, DateTime now,
-        DockerAppRole role = DockerAppRole.App)
+        DockerAppRole role = DockerAppRole.App, string? composeProject = null)
         : base(createdBy, now)
     {
         if (workspaceId == Guid.Empty) throw new ArgumentException("Workspace id is required.", nameof(workspaceId));
@@ -67,6 +75,9 @@ public sealed partial class DockerApp : AggregateRoot
         WorkspaceId = workspaceId;
         DockerHostId = dockerHostId;
         Name = name;
+        composeProject ??= name;
+        if (!IsValidName(composeProject)) throw new ArgumentException("The compose project must be a lowercase DNS label.", nameof(composeProject));
+        ComposeProject = composeProject;
         Role = role;
         ContainersJson = EmptyList;
         SecretRefsJson = EmptyList;
@@ -83,6 +94,13 @@ public sealed partial class DockerApp : AggregateRoot
     public Guid DockerHostId { get; private set; }
 
     public string Name { get; private set; } = null!;
+
+    /// <summary>
+    /// The compose project on the host (containers, networks, volumes, <c>~/.timeops/docker/&lt;project&gt;</c>); never changes.
+    /// A new user application's is <see cref="NewComposeProject"/>, so it never starts on the volumes of a deleted application
+    /// of the same name; system applications and rows older than 2026-12-09 have their name.
+    /// </summary>
+    public string ComposeProject { get; private set; } = null!;
 
     /// <summary>
     /// <see cref="DockerAppRole.Proxy"/>: the host's proxy (system app, at most one per host, no domains of its own);
@@ -118,6 +136,15 @@ public sealed partial class DockerApp : AggregateRoot
     public bool NeedsApply => Deployed && AppliedConfigVersion != ConfigVersion;
 
     public string ContainersJson { get; private set; } = EmptyList;
+
+    /// <summary>
+    /// Containers were seen on the host at the last read (a run, a refresh): also after a failed first apply, which leaves
+    /// its containers but never marks the application deployed. Uninstall is allowed then, and delete treats it as deployed.
+    /// </summary>
+    public bool HasContainers => ContainersJson != EmptyList;
+
+    /// <summary>Something of it may run on the host: <see cref="Deployed"/> or <see cref="HasContainers"/>.</summary>
+    public bool OnHost => Deployed || HasContainers;
 
     public DateTime? ContainersAt { get; private set; }
 
@@ -259,6 +286,17 @@ public sealed partial class DockerApp : AggregateRoot
     public string SecretGroupIdsJson() => System.Text.Json.JsonSerializer.Serialize(SecretGroupIds());
 
     public static bool IsValidName(string? name) => name is { Length: > 0 and <= NameMaxLength } && NameRegex().IsMatch(name);
+
+    /// <summary>
+    /// A new user application's compose project: the name (cut to leave room, trailing '-' removed), '-' and
+    /// <see cref="ComposeProjectSuffixLength"/> random lowercase letters or digits.
+    /// </summary>
+    public static string NewComposeProject(string name)
+    {
+        var room = ComposeProjectMaxLength - ComposeProjectSuffixLength - 1;
+        var prefix = (name.Length <= room ? name : name[..room]).TrimEnd('-');
+        return $"{prefix}-{System.Security.Cryptography.RandomNumberGenerator.GetString(ComposeProjectSuffixAlphabet, ComposeProjectSuffixLength)}";
+    }
 
     public void Update(string composeCiphertext, int timeoutSeconds, string actor, DateTime now)
     {

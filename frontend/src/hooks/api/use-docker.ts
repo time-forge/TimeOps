@@ -202,8 +202,15 @@ export const useRevealDockerTemplateValue = (workspaceId?: string, options?: Act
 export const useDeleteDockerApp = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateApps()
   return useMutation({
-    mutationFn: ({ appId, forget }: { appId: string; forget: boolean }) =>
-      dockerAppService.remove(workspaceId!, appId, forget),
+    mutationFn: ({
+      appId,
+      ...options
+    }: {
+      appId: string
+      forget: boolean
+      uninstall: boolean
+      deleteVolumes: boolean
+    }) => dockerAppService.remove(workspaceId!, appId, options),
     onSuccess: invalidate,
     meta: options?.meta,
   })

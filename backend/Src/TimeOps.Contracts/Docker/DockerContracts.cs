@@ -147,6 +147,7 @@ public sealed record DockerTemplateValueResponse(string Input, string Value);
 /// <param name="Compose">Null when it cannot be decrypted (<paramref name="ComposeUnreadable"/>).</param>
 /// <param name="SecretGroupIds">Attached secret groups in resolution order.</param>
 /// <param name="SecretRefs">Workspace secret names the compose file references.</param>
+/// <param name="ComposeProject">The compose project on the host (containers <c>&lt;project&gt;-&lt;service&gt;-1</c>, volumes <c>&lt;project&gt;_&lt;volume&gt;</c>): the name plus a random suffix; never changes.</param>
 /// <param name="Template">The template it was created from; null = a pasted compose file.</param>
 /// <param name="Inputs">Template applications: input → value (non-secret inputs).</param>
 /// <param name="TemplateSecrets">Template applications: the secret inputs given as a reference → workspace secret name (the others are stored on the application; never a value).</param>
@@ -157,6 +158,7 @@ public sealed record DockerTemplateValueResponse(string Input, string Value);
 public sealed record DockerAppResponse(
     Guid Id,
     string Name,
+    string ComposeProject,
     Guid DockerHostId,
     string? DockerHostName,
     string? Compose,

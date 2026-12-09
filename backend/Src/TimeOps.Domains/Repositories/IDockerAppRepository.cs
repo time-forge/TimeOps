@@ -60,6 +60,12 @@ public interface IDockerAppRepository : IRepository<DockerApp>
     /// <summary>Tracked; null when missing or in another workspace.</summary>
     Task<DockerAppRun?> FindRunAsync(Guid workspaceId, Guid runId, CancellationToken ct);
 
+    /// <summary>A run's status read from the database now (not tracked: another process updates it); null when it does not exist.</summary>
+    Task<RunStatus?> FindRunStatusAsync(Guid workspaceId, Guid runId, CancellationToken ct);
+
+    /// <summary>The application read from the database again: forgets every tracked entity first (another process changed it).</summary>
+    Task<DockerApp?> FindFreshAsync(Guid workspaceId, Guid appId, CancellationToken ct);
+
     /// <summary>The runs with these ids (no tracking): the last run of each application in a list.</summary>
     Task<IReadOnlyList<DockerAppRun>> ListRunsByIdsAsync(Guid workspaceId, IReadOnlyCollection<Guid> runIds, CancellationToken ct);
 

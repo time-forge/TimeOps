@@ -29,6 +29,8 @@ export type ConfirmDialogProps = {
    * Leave unset for low-risk confirmations.
    */
   confirmText?: string
+  /** Extra controls under the description (an option of the action, e.g. a checkbox). */
+  extra?: React.ReactNode
 }
 
 /** Confirmation for risky actions; optionally "type the name to confirm". */
@@ -55,6 +57,7 @@ function ConfirmBody({
   isPending,
   destructive = false,
   confirmText,
+  extra,
 }: ConfirmDialogProps) {
   const [typed, setTyped] = useState("")
   const { copied, copy } = useCopy()
@@ -84,6 +87,8 @@ function ConfirmBody({
       </div>
 
       <DialogDescription className="text-xs leading-relaxed">{description}</DialogDescription>
+
+      {extra}
 
       {confirmText !== undefined && (
         <Field>

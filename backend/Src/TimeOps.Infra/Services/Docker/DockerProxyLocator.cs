@@ -25,7 +25,7 @@ public sealed class DockerProxyLocator(IDockerAppRepository apps) : IDockerProxy
         DateTime? checkedAt = proxy.ContainersAt;
         if (live is not null)
         {
-            containers = (await live.PsAsync(new ComposeProject(proxy.Name), ct)).Select(c => (c.Service, c.Name, c.State, c.Health)).ToList();
+            containers = (await live.PsAsync(new ComposeProject(proxy.ComposeProject), ct)).Select(c => (c.Service, c.Name, c.State, c.Health)).ToList();
             checkedAt = null;
         }
         else

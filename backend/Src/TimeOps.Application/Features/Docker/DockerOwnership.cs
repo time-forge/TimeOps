@@ -10,10 +10,10 @@ namespace TimeOps.Application.Features.Docker;
 /// </summary>
 public static class DockerOwnership
 {
-    public static DockerManagedBy ManagedBy(string? project, IReadOnlyDictionary<string, DockerApp> appsByName)
+    public static DockerManagedBy ManagedBy(string? project, IReadOnlyDictionary<string, DockerApp> appsByProject)
     {
         if (string.IsNullOrEmpty(project)) return new DockerManagedBy(DockerManagedKind.None, null, null, null);
-        appsByName.TryGetValue(project, out var app);
+        appsByProject.TryGetValue(project, out var app);
         if (project == InstanceDomain.AppName || app?.Role == DockerAppRole.Instance)
             return new DockerManagedBy(DockerManagedKind.Instance, app?.Id, app?.Name ?? project, project);
         if (project == DockerProxy.Project || app?.Role == DockerAppRole.Proxy)
@@ -23,9 +23,9 @@ public static class DockerOwnership
             : new DockerManagedBy(DockerManagedKind.App, app.Id, app.Name, project);
     }
 
-    /// <summary>The applications of a host by name (= compose project), the input of <see cref="ManagedBy"/>.</summary>
-    public static IReadOnlyDictionary<string, DockerApp> ByName(IEnumerable<DockerApp> apps) =>
-        apps.ToDictionary(a => a.Name, StringComparer.Ordinal);
+    /// <summary>The applications of a host by compose project (<see cref="DockerApp.ComposeProject"/>), the input of <see cref="ManagedBy"/>.</summary>
+    public static IReadOnlyDictionary<string, DockerApp> ByProject(IEnumerable<DockerApp> apps) =>
+        apps.ToDictionary(a => a.ComposeProject, StringComparer.Ordinal);
 
     /// <summary>TimeOps' own container or volume: never stopped, restarted or deleted from TimeOps.</summary>
     public static bool IsProtected(DockerManagedBy owner) => owner.Kind == DockerManagedKind.Instance;

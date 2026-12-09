@@ -42,11 +42,17 @@ public interface IDockerAppService
     Task<Result<DockerTemplateValueResponse>> RevealTemplateValueAsync(Guid workspaceId, Guid appId, string input, CancellationToken ct);
 
     /// <summary>
-    /// Allowed when nothing is deployed (never applied, or uninstalled). Otherwise only with <paramref name="forget"/>,
-    /// which removes it from TimeOps without touching the host. Run history stays.
+    /// Allowed when nothing runs on the host (never applied, or uninstalled; <see cref="DockerApp.OnHost"/> false). Otherwise
+    /// with <see cref="DeleteDockerAppOptions.Uninstall"/> (an uninstall run first, awaited; any failure keeps the application)
+    /// or <see cref="DeleteDockerAppOptions.Forget"/> (removes it from TimeOps without touching the host). Run history stays.
+    /// With <see cref="DeleteDockerAppOptions.DeleteVolumes"/> the volumes of its compose project are removed before the row
+    /// (each audited); a host that cannot be reached or a volume in use keeps the application.
     /// </summary>
-    Task<Result> DeleteAsync(Guid workspaceId, Guid appId, bool forget, CancellationToken ct);
+    Task<Result> DeleteAsync(Guid workspaceId, Guid appId, DeleteDockerAppOptions options, string actor, CancellationToken ct);
 }
+
+/// <summary>What a Docker application delete does besides removing the row (spec 2026-12-09-docker-compose-project-names-design).</summary>
+public sealed record DeleteDockerAppOptions(bool Forget = false, bool Uninstall = false, bool DeleteVolumes = false);
 
 public interface IDockerAppRunService
 {

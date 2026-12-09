@@ -1410,6 +1410,12 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("compose_ciphertext");
 
+                    b.Property<string>("ComposeProject")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("compose_project");
+
                     b.Property<int>("ConfigVersion")
                         .HasColumnType("INTEGER")
                         .HasColumnName("config_version");
@@ -1560,6 +1566,10 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_docker_applications_proxy_host")
                         .HasFilter("role = 'proxy'");
+
+                    b.HasIndex("DockerHostId", "ComposeProject")
+                        .IsUnique()
+                        .HasDatabaseName("ix_docker_applications_docker_host_id_compose_project");
 
                     b.HasIndex("WorkspaceId", "Name")
                         .HasDatabaseName("ix_docker_applications_workspace_id_name");
@@ -1762,6 +1772,12 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasMaxLength(90000)
                         .HasColumnType("TEXT")
                         .HasColumnName("compose_ciphertext");
+
+                    b.Property<string>("ComposeProject")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("compose_project");
 
                     b.Property<int>("ConfigVersion")
                         .HasColumnType("INTEGER")

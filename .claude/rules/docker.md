@@ -48,6 +48,10 @@ Design: `docs/superpowers/specs/2026-12-04-docker-target-design.md`; API: `docs/
 - Two levels of services: host level (`IDockerContainerService`: any container of a host, by name or id; later images
   in their own service) and application level (`IDockerAppService`). Application pages call the host-level services
   with their containers' names; never duplicate a host-level read in an application service.
+- The compose project is `DockerApp.ComposeProject`, never the name (spec `2026-12-09-docker-compose-project-names-design.md`):
+  a new user application's is its name plus a random suffix, set on create and never changed; system applications
+  (`timeops-proxy`, `timeops`) keep their name. Every host-side lookup (runs, `compose ps`, start / stop / restart,
+  volumes, `DockerOwnership.ByProject`) reads it; the name stays for display, the shared network alias and route files.
 - Project files live in `$HOME/.timeops/docker/<project>/compose.yaml` (directory 700, file 600, temp file + rename).
   Uninstall is `compose down --remove-orphans`: volumes and the directory are kept (they may hold data).
 - A project of the same name not started from TimeOps' file is never taken over (`EnsureOwnedAsync`).
@@ -64,11 +68,16 @@ Spec: `docs/superpowers/specs/2026-12-08-docker-volumes-tab-design.md`.
 - Volumes are read from the daemon on demand through the Docker API (`DockerClient.Volumes.cs`: a project's volumes by
   the compose label `DockerLabels.ComposeProject`, its containers' mounts with one `GET /containers/json?all=true`, sizes
   from `/system/df?type=volume` only when asked), never stored. Host-level service `IDockerVolumeService`; the app page
-  passes its name as the project.
+  passes its compose project.
 - **Deletion rule** (changed 2026-12-08 with the host pages): any volume no container uses may be deleted, the person
   is responsible; Docker answers 409 for one in use (stopped containers count). **TimeOps' own** volumes (project
   `timeops`, its database) are never deleted (`DOCKER_VOLUME_NOT_DELETABLE`). Audited `docker.volume.delete` after the
   removal. Bind mounts are shown only, never removed.
+- Deleting an application may remove its compose project's volumes (`?deleteVolumes=true`, before the row; any failure
+  keeps the application). Uninstall alone never does.
+- `DockerApp.OnHost` (deployed, or containers seen: a failed first apply leaves them) is the one rule for "something may
+  run on the host": uninstall is allowed, and delete needs `?uninstall=true` or `?forget=true`. Delete with uninstall
+  queues the ordinary uninstall run and waits for it (status read untracked); never a `compose down` outside a run.
 
 ## Host pages: containers, images; app start / stop / restart
 

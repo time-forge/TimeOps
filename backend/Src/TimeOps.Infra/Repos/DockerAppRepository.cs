@@ -80,6 +80,15 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
     public Task<DockerAppRun?> FindRunAsync(Guid workspaceId, Guid runId, CancellationToken ct) =>
         Runs.FirstOrDefaultAsync(r => r.WorkspaceId == workspaceId && r.Id == runId, ct);
 
+    public Task<RunStatus?> FindRunStatusAsync(Guid workspaceId, Guid runId, CancellationToken ct) =>
+        Runs.AsNoTracking().Where(r => r.WorkspaceId == workspaceId && r.Id == runId).Select(r => (RunStatus?)r.Status).FirstOrDefaultAsync(ct);
+
+    public Task<DockerApp?> FindFreshAsync(Guid workspaceId, Guid appId, CancellationToken ct)
+    {
+        DbContext.ChangeTracker.Clear();
+        return FindAsync(workspaceId, appId, ct);
+    }
+
     public async Task<(IReadOnlyList<DockerAppRun> Items, int Total)> ListRunsAsync(Guid workspaceId, DockerAppRunFilter filter, int skip, int take,
         CancellationToken ct)
     {

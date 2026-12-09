@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace TimeOps.Docker;
 
 /// <summary>
-/// A Docker Compose project managed by TimeOps: the name is the application's name (a DNS label), the files live in
+/// A Docker Compose project managed by TimeOps: the name is the application's compose project (a DNS label), the files live in
 /// <c>$HOME/.timeops/docker/&lt;name&gt;</c> of the login user on the Docker host.
 /// </summary>
 public sealed partial record ComposeProject

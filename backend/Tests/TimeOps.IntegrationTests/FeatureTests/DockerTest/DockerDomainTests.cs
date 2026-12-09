@@ -323,10 +323,10 @@ public sealed class DockerDomainTests(DockerApiFactory api) : IClassFixture<Dock
         var file = ProxyFile(host, "app-shop.yaml");
         Assert.NotNull(file);
         Assert.Contains("Host(`shop.example.com`)", file);
-        Assert.Contains("http://shop-web-1:80", file);
+        Assert.Contains($"http://{app.ComposeProject}-web-1:80", file);
         Assert.Contains("certResolver: letsencrypt", file);
         Assert.Contains(DockerProxy.HttpsRedirectMiddleware, ProxyFile(host, DockerProxy.SharedFile));
-        Assert.Contains($"{DockerProxy.Project}-traefik-1", api.DockerApi.Connections[(host.Address, "shop_default")].Keys);
+        Assert.Contains($"{DockerProxy.Project}-traefik-1", api.DockerApi.Connections[(host.Address, $"{app.ComposeProject}_default")].Keys);
         // The app run never knew about domains: no change to its state.
         Assert.False((await ApiAssert.Success<DockerAppResponse>(await host.Ws.Client.GetAsync(AppUrl(host.Ws, app.Id), Ct))).NeedsApply);
     }
@@ -407,7 +407,7 @@ public sealed class DockerDomainTests(DockerApiFactory api) : IClassFixture<Dock
         await RunAsync(host.Ws, app.Id, DockerAppRunMode.Uninstall);
 
         Assert.Null(ProxyFile(host, "app-shop.yaml"));
-        Assert.Empty(api.DockerApi.Connections[(host.Address, "shop_default")]);
+        Assert.Empty(api.DockerApi.Connections[(host.Address, $"{app.ComposeProject}_default")]);
         // The run marks them pending; the route sync records them inactive (and removes a file a racing sync wrote).
         Assert.Equal(DomainRouteStatus.Inactive, Assert.Single((await SettledAsync(host.Ws, app.Id)).Domains).RouteStatus);
         Assert.Null(ProxyFile(host, "app-shop.yaml"));
@@ -536,7 +536,7 @@ public sealed class DockerDomainTests(DockerApiFactory api) : IClassFixture<Dock
 
         var file = ProxyFile(host, "app-shop.yaml")!;
         Assert.Contains("PathPrefix(`/api`)", file);
-        Assert.Contains("http://shop-web-1:8080", file);
+        Assert.Contains($"http://{app.ComposeProject}-web-1:8080", file);
         Assert.DoesNotContain("certResolver", file);
     }
 }

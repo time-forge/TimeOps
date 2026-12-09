@@ -31,7 +31,7 @@ public sealed class DockerContainerService(
     {
         var host = await hosts.FindAsync(workspaceId, dockerHostId, ct);
         if (host is null) return DockerHostErrors.NotFound(dockerHostId);
-        var appsByName = await AppsByNameAsync(workspaceId, dockerHostId, ct);
+        var appsByProject = await AppsByProjectAsync(workspaceId, dockerHostId, ct);
         try
         {
             await using var session = await sessions.OpenAsync(host, ct);
@@ -39,7 +39,7 @@ public sealed class DockerContainerService(
             var containers = await api.ListContainersAsync(ct);
             return new DockerHostContainerListResponse([.. containers.Select(c => new DockerHostContainerResponse(c.Id, c.Name, c.Image, c.ImageId, c.State,
                 c.Status, c.CreatedAt, [.. c.Ports.Select(p => new DockerPortResponse(p.HostIp, p.HostPort, p.ContainerPort, p.Protocol))],
-                c.Project, c.Service, DockerOwnership.ManagedBy(c.Project, appsByName)))]);
+                c.Project, c.Service, DockerOwnership.ManagedBy(c.Project, appsByProject)))]);
         }
         catch (Exception error) when (error is DockerHostConnectException or DockerCommandException or TimeoutException or IOException)
         {
@@ -108,7 +108,7 @@ public sealed class DockerContainerService(
     {
         var host = await hosts.FindAsync(workspaceId, dockerHostId, ct);
         if (host is null) return DockerHostErrors.NotFound(dockerHostId);
-        var appsByName = await AppsByNameAsync(workspaceId, dockerHostId, ct);
+        var appsByProject = await AppsByProjectAsync(workspaceId, dockerHostId, ct);
         try
         {
             await using var session = await sessions.OpenAsync(host, ct);
@@ -119,7 +119,7 @@ public sealed class DockerContainerService(
             {
                 var container = containers.FirstOrDefault(c => c.Name == name || c.Id == name);
                 if (container is null) return DockerContainerErrors.NotFound(name, host.Name);
-                var owner = DockerOwnership.ManagedBy(container.Project, appsByName);
+                var owner = DockerOwnership.ManagedBy(container.Project, appsByProject);
                 if (DockerOwnership.IsProtected(owner)) return DockerContainerErrors.Protected(container.Name);
                 if (owner.AppId is { } appId && await apps.HasActiveRunAsync(workspaceId, appId, ct))
                     return DockerAppErrors.RunActive(owner.AppName ?? container.Name);
@@ -138,6 +138,6 @@ public sealed class DockerContainerService(
         }
     }
 
-    private async Task<IReadOnlyDictionary<string, DockerApp>> AppsByNameAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct) =>
-        DockerOwnership.ByName(await apps.ListOnHostAsync(workspaceId, dockerHostId, ct));
+    private async Task<IReadOnlyDictionary<string, DockerApp>> AppsByProjectAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct) =>
+        DockerOwnership.ByProject(await apps.ListOnHostAsync(workspaceId, dockerHostId, ct));
 }

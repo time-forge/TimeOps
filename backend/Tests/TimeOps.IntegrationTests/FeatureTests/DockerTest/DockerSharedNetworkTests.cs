@@ -103,8 +103,8 @@ public sealed class DockerSharedNetworkTests(DockerApiFactory api) : IClassFixtu
 
         Assert.Equal(RunStatus.Succeeded, apply.Run.Status);
         Assert.Contains(apply.Steps, s => s.Name == DockerAppRunSteps.JoinNetwork);
-        Assert.Contains($"pg-db-1 joined {DockerNetworks.Shared} as pg", await LogAsync(ws, apply.Run.Id));
-        Assert.Equal(["pg"], api.Docker.AttachedTo(hostName, "pg-db-1")[DockerNetworks.Shared]);
+        Assert.Contains($"{app.ComposeProject}-db-1 joined {DockerNetworks.Shared} as pg", await LogAsync(ws, apply.Run.Id));
+        Assert.Equal(["pg"], api.Docker.AttachedTo(hostName, $"{app.ComposeProject}-db-1")[DockerNetworks.Shared]);
         var applied = await AppAsync(ws, app.Id);
         Assert.Contains(DockerNetworks.Shared, Assert.Single(applied.Containers).Networks!);
         Assert.Equal((DockerNetworks.Shared, "pg"), (applied.Connection!.SharedNetwork, applied.Connection.SharedHost));
@@ -123,7 +123,7 @@ public sealed class DockerSharedNetworkTests(DockerApiFactory api) : IClassFixtu
 
         Assert.Equal((RunStatus.Succeeded, (string?)null), (apply.Run.Status, apply.Run.ErrorMessage));
         Assert.Contains(apply.Steps, s => s.Name == DockerAppRunSteps.JoinNetwork);
-        Assert.Equal(["admin"], api.Docker.AttachedTo(hostName, "admin-pgadmin-1")[DockerNetworks.Shared]);
+        Assert.Equal(["admin"], api.Docker.AttachedTo(hostName, $"{app.ComposeProject}-pgadmin-1")[DockerNetworks.Shared]);
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed class DockerSharedNetworkTests(DockerApiFactory api) : IClassFixtu
         var second = await RunAsync(ws, app.Id, DockerAppRunMode.Apply);
 
         Assert.Equal(RunStatus.Succeeded, second.Run.Status);
-        Assert.Equal(["pg"], api.Docker.AttachedTo(hostName, "pg-db-1")[DockerNetworks.Shared]);
+        Assert.Equal(["pg"], api.Docker.AttachedTo(hostName, $"{app.ComposeProject}-db-1")[DockerNetworks.Shared]);
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class DockerSharedNetworkTests(DockerApiFactory api) : IClassFixtu
 
         Assert.Equal(RunStatus.Succeeded, apply.Run.Status);
         Assert.DoesNotContain(apply.Steps, s => s.Name == DockerAppRunSteps.JoinNetwork);
-        Assert.Empty(api.Docker.AttachedTo(hostName, "shop-web-1"));
+        Assert.Empty(api.Docker.AttachedTo(hostName, $"{app.ComposeProject}-web-1"));
         Assert.Null((await AppAsync(ws, app.Id)).Connection);
     }
 

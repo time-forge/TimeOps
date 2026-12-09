@@ -107,7 +107,7 @@ public sealed class DockerTemplateTests(DockerApiFactory api) : IClassFixture<Do
         Assert.DoesNotContain(password, app.Compose);
 
         var runId = await ApplyAsync(ws, app.Id);
-        Assert.Equal($"TIMEOPS_INPUT_PASSWORD=\"{password}\"\n", api.Docker.EnvFiles[hostName]["shop"]);
+        Assert.Equal($"TIMEOPS_INPUT_PASSWORD=\"{password}\"\n", api.Docker.EnvFiles[hostName][app.ComposeProject]);
         Assert.All(api.Docker.Calls.Where(c => c.Host == hostName), c => Assert.DoesNotContain(password, c.Script));
         var logs = await ApiAssert.Success<List<RunLogLine>>(await ws.Client.GetAsync(ws.Url($"{DockerAppRunEndpoints.Group}/{runId}/logs"), Ct));
         Assert.Contains(logs, l => l.Text.StartsWith("env:", StringComparison.Ordinal) && l.Text.Contains("****", StringComparison.Ordinal));
@@ -189,9 +189,9 @@ public sealed class DockerTemplateTests(DockerApiFactory api) : IClassFixture<Do
 
         await ApplyAsync(ws, app.Id, fromRunId: first);
 
-        Assert.Equal("TIMEOPS_INPUT_PASSWORD=\"first-pa55\"\n", api.Docker.EnvFiles[hostName]["shop"]);
+        Assert.Equal("TIMEOPS_INPUT_PASSWORD=\"first-pa55\"\n", api.Docker.EnvFiles[hostName][app.ComposeProject]);
         await ApplyAsync(ws, app.Id);
-        Assert.Equal("TIMEOPS_INPUT_PASSWORD=\"second-pa55\"\n", api.Docker.EnvFiles[hostName]["shop"]);
+        Assert.Equal("TIMEOPS_INPUT_PASSWORD=\"second-pa55\"\n", api.Docker.EnvFiles[hostName][app.ComposeProject]);
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public sealed class DockerTemplateTests(DockerApiFactory api) : IClassFixture<Do
             DockerAppErrors.Codes.TemplateValueNotFound);
 
         await ApplyAsync(ws, app.Id);
-        Assert.Equal("TIMEOPS_SECRET_DB_PASS=\"from-the-store\"\n", api.Docker.EnvFiles[hostName]["shop"]);
+        Assert.Equal("TIMEOPS_SECRET_DB_PASS=\"from-the-store\"\n", api.Docker.EnvFiles[hostName][app.ComposeProject]);
     }
 
     [Fact]

@@ -71,10 +71,10 @@ public sealed class DockerSecretTests(DockerApiFactory api) : IClassFixture<Dock
         Assert.Equal(RunStatus.Succeeded, done.Run.Status);
         Assert.Equal(1, done.SecretVersions["DB_PASSWORD"]);
         Assert.Equal("default", done.SecretGroups["DB_PASSWORD"]);
-        var hostCompose = api.Docker.Files[hostName]["shop"];
+        var hostCompose = api.Docker.Files[hostName][app.ComposeProject];
         Assert.Contains("${TIMEOPS_SECRET_DB_PASSWORD}", hostCompose);
         Assert.Contains("$${{ not.a.secret }}", hostCompose); // compose reads $$ as a literal $
-        Assert.Equal("TIMEOPS_SECRET_DB_PASSWORD=\"p\\\"a$$$$w-ord\"\n", api.Docker.EnvFiles[hostName]["shop"]);
+        Assert.Equal("TIMEOPS_SECRET_DB_PASSWORD=\"p\\\"a$$$$w-ord\"\n", api.Docker.EnvFiles[hostName][app.ComposeProject]);
         Assert.All(api.Docker.Calls.Where(c => c.Host == hostName), c => Assert.DoesNotContain(Value, c.Script));
         Assert.All(api.Docker.Calls.Where(c => c.Host == hostName),
             c => Assert.DoesNotContain(Convert.ToBase64String(Encoding.UTF8.GetBytes(Value)), c.Script));

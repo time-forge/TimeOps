@@ -1421,6 +1421,12 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("character varying(90000)")
                         .HasColumnName("compose_ciphertext");
 
+                    b.Property<string>("ComposeProject")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("compose_project");
+
                     b.Property<int>("ConfigVersion")
                         .HasColumnType("integer")
                         .HasColumnName("config_version");
@@ -1571,6 +1577,10 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_docker_applications_proxy_host")
                         .HasFilter("role = 'proxy'");
+
+                    b.HasIndex("DockerHostId", "ComposeProject")
+                        .IsUnique()
+                        .HasDatabaseName("ix_docker_applications_docker_host_id_compose_project");
 
                     b.HasIndex("WorkspaceId", "Name")
                         .HasDatabaseName("ix_docker_applications_workspace_id_name");
@@ -1773,6 +1783,12 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasMaxLength(90000)
                         .HasColumnType("character varying(90000)")
                         .HasColumnName("compose_ciphertext");
+
+                    b.Property<string>("ComposeProject")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("compose_project");
 
                     b.Property<int>("ConfigVersion")
                         .HasColumnType("integer")

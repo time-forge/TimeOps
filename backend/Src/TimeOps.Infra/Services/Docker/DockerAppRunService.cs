@@ -46,7 +46,8 @@ public sealed class DockerAppRunService(
         var host = await hosts.FindAsync(workspaceId, app.DockerHostId, ct);
         if (host is null) return DockerHostErrors.NotFound(app.DockerHostId);
         var mode = request.Mode.ToDomain();
-        if (mode == DomainMode.Uninstall && !app.Deployed) return DockerAppErrors.NothingToUninstall(app.Name);
+        // A failed first apply leaves its containers without marking the application deployed: they can be uninstalled too.
+        if (mode == DomainMode.Uninstall && !app.OnHost) return DockerAppErrors.NothingToUninstall(app.Name);
 
         var compose = app.ComposeCiphertext;
         var groupIds = app.SecretGroupIdsJson();

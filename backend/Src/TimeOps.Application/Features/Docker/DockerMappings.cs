@@ -63,7 +63,7 @@ public static class DockerMappings
         var inputs = ReadMap(app.InputsJson);
         var templateSecrets = ReadMap(app.TemplateSecretsJson);
         var connection = template?.Connection is { } c ? Connection(c, app.Name, containers, inputs, templateSecrets, serverHost) : null;
-        return new DockerAppResponse(app.Id, app.Name, app.DockerHostId, hostName, compose, compose is null, app.TimeoutSeconds, app.Deployed,
+        return new DockerAppResponse(app.Id, app.Name, app.ComposeProject, app.DockerHostId, hostName, compose, compose is null, app.TimeoutSeconds, app.Deployed,
             app.Revision, app.LastAppliedAt, app.LastRunId, containers, app.ContainersAt, app.CreatedAt, app.CreatedBy, app.UpdatedAt,
             app.SecretGroupIds(), app.SecretRefs(), app.Template, app.TemplateVersion, inputs, templateSecrets, connection,
             lastRun?.ToLastRun(), app.NeedsApply, app.Limits());

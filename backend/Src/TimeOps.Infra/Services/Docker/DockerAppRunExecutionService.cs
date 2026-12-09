@@ -243,7 +243,7 @@ public sealed class DockerAppRunExecutionService(
         await using var session = await sessions.OpenAsync(host, ct);
         reporter.Line(Format(ConnectedFormat, session.Server.Name, session.Server.Host, session.Server.Username));
         var client = session.Client;
-        var project = new ComposeProject(run.AppName);
+        var project = new ComposeProject(run.ComposeProject);
         void Log(string line, bool isError) => reporter.Line(isError ? ErrorPrefix + line : line);
 
         await reporter.StepAsync(DockerAppRunSteps.CheckDocker, ct);
@@ -276,14 +276,24 @@ public sealed class DockerAppRunExecutionService(
                 await reporter.StepAsync(DockerAppRunSteps.Pull, ct);
                 await client.PullAsync(project, longTimeout, Log, ct);
                 await reporter.StepAsync(DockerAppRunSteps.Up, ct);
-                await client.UpAsync(project, run.TimeoutSeconds, Log, ct);
+                try
+                {
+                    await client.UpAsync(project, run.TimeoutSeconds, Log, ct);
+                }
+                catch (DockerCommandException)
+                {
+                    // A failed up (a container unhealthy) may leave the others running: record them, so the application
+                    // shows them and can be uninstalled although it never became deployed.
+                    outcome.Containers = await TryPsAsync(client, project, ct);
+                    throw;
+                }
                 // Template databases, and template tools with a web interface (they reach the databases), join the shared
                 // network under the application's name (never their service name).
                 if (app.Template is { } templateName && templates.Find(templateName)?.SharedNetworkService is { } shared)
                 {
                     await reporter.StepAsync(DockerAppRunSteps.JoinNetwork, ct);
                     var started = await client.PsAsync(project, ct);
-                    if (!await DockerSharedNetwork.JoinAsync(client, started, shared, project.Name, reporter.Line, ct))
+                    if (!await DockerSharedNetwork.JoinAsync(client, started, shared, run.AppName, reporter.Line, ct))
                         return (RunStatus.Failed, Format(NothingToJoinFormat, shared, DockerNetworks.Shared));
                 }
                 break;
@@ -305,6 +315,19 @@ public sealed class DockerAppRunExecutionService(
             reporter.Line(Format(ContainerFormat, c.Service, c.State, c.Health.Length > 0 ? Format(HealthFormat, c.Health) : "", c.Image, c.Status));
         if (containers.Count == 0) reporter.Line(NoContainersLine);
         return (RunStatus.Succeeded, null);
+    }
+
+    /// <summary>The project's containers, or null when they cannot be read (best effort after a failure).</summary>
+    private static async Task<IReadOnlyList<ContainerInfo>?> TryPsAsync(DockerClient client, ComposeProject project, CancellationToken ct)
+    {
+        try
+        {
+            return await client.PsAsync(project, ct);
+        }
+        catch (Exception error) when (error is DockerCommandException or IOException or TimeoutException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The "Plan changes" step: <c>compose up --dry-run</c>, one log line per change (compose's own lines are not logged).</summary>

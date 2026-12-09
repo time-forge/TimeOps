@@ -37,6 +37,7 @@ public sealed class DockerAppRun : AggregateRoot
         AppId = app.Id;
         DockerHostId = app.DockerHostId;
         AppName = app.Name;
+        ComposeProject = app.ComposeProject;
         Mode = mode;
         ArgumentException.ThrowIfNullOrWhiteSpace(composeCiphertext);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(composeCiphertext.Length, DockerApp.ComposeCiphertextMaxLength, nameof(composeCiphertext));
@@ -66,6 +67,9 @@ public sealed class DockerAppRun : AggregateRoot
     public Guid DockerHostId { get; private set; }
 
     public string AppName { get; private set; } = null!;
+
+    /// <summary>The application's compose project when the run was queued (the application may be deleted meanwhile).</summary>
+    public string ComposeProject { get; private set; } = null!;
 
     public DockerAppRunMode Mode { get; private set; }
 

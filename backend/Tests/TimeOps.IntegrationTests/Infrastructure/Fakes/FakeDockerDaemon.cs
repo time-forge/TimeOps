@@ -7,17 +7,20 @@ namespace TimeOps.IntegrationTests.Infrastructure.Fakes;
 /// <summary>
 /// Answers the Docker engine's scripts (<c>TimeOps.Docker</c>) for <see cref="FakeSshConnector.ProfileRunner"/>: decodes the
 /// script's variables, recognizes the operation by its fixed body and keeps per-host projects in memory. Host prefixes:
-/// <see cref="NoDockerPrefix"/> (no docker command), <see cref="ForeignPrefix"/> (a project "shop" started from another file).
+/// <see cref="NoDockerPrefix"/> (no docker command), <see cref="ForeignPrefix"/> (every project asked for already runs from another file).
 /// </summary>
 public sealed partial class FakeDockerDaemon
 {
     public const string NoDockerPrefix = "nodocker";
     public const string ForeignPrefix = "foreign";
-    public const string ForeignProject = "shop";
     public const string DockerVersion = "27.5.1";
     public const string ComposeVersion = "2.30.0";
     /// <summary>A compose file containing it makes <c>compose up</c> fail.</summary>
     public const string FailUpMarker = "x-fail-up";
+    /// <summary>A compose file containing it makes <c>compose up</c> fail after starting the containers (one unhealthy): they keep running.</summary>
+    public const string UnhealthyUpMarker = "x-unhealthy-up";
+    /// <summary>A compose file containing it makes <c>compose down</c> fail (the containers keep running).</summary>
+    public const string FailDownMarker = "x-fail-down";
 
     /// <summary>Hosts with this prefix have ports 80 / 443 taken by a process (proxy install refuses).</summary>
     public const string BusyPortsPrefix = "busyports";
@@ -188,7 +191,7 @@ public sealed partial class FakeDockerDaemon
                 return (0, "service=web\nimage=nginx:1.27");
             case "ls":
                 var projects = Prefix(host) == ForeignPrefix
-                    ? $$"""[{"Name":"{{ForeignProject}}","Status":"running(1)","ConfigFiles":"/srv/shop/docker-compose.yml"}]"""
+                    ? $$"""[{"Name":"{{project}}","Status":"running(1)","ConfigFiles":"/srv/{{project}}/docker-compose.yml"}]"""
                     : "[" + string.Join(',', files.Keys.Select(p =>
                         $$"""{"Name":"{{p}}","Status":"running(1)","ConfigFiles":"{{Home}}/.timeops/docker/{{p}}/compose.yaml"}""")) + "]";
                 return (0, $"timeops_file={ours}\n{projects}");
@@ -202,10 +205,12 @@ public sealed partial class FakeDockerDaemon
             case "up":
                 if (files.TryGetValue(project!, out var file) && file.Contains(FailUpMarker, StringComparison.Ordinal)) return (1, "container shop-web-1 exited (1)");
                 running[project!] = true;
+                if (file?.Contains(UnhealthyUpMarker, StringComparison.Ordinal) == true) return (1, $"container {project}-web-1 is unhealthy");
                 ForgetApiChanges(host, project!);
                 // Echo the env file like a container log would: the run must mask the values.
                 return (0, "Container " + project + "-web-1  Healthy" + (envs.TryGetValue(project!, out var stored) ? "\nenv: " + EnvValues(stored) : ""));
             case "down":
+                if (files.GetValueOrDefault(project!)?.Contains(FailDownMarker, StringComparison.Ordinal) == true) return (1, "error while removing network");
                 running.TryRemove(project!, out _);
                 ForgetApiChanges(host, project!);
                 envs.TryRemove(project!, out _);

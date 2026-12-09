@@ -3160,6 +3160,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            composeProject: string;
             /** Format: uuid */
             dockerHostId: string;
             dockerHostName: null | string;
@@ -8898,6 +8899,8 @@ export interface operations {
         parameters: {
             query?: {
                 forget?: boolean;
+                uninstall?: boolean;
+                deleteVolumes?: boolean;
             };
             header?: never;
             path: {

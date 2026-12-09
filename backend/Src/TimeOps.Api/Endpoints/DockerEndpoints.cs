@@ -183,8 +183,10 @@ public sealed class DockerAppEndpoints : IEndpoint
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
 
-        apps.MapDelete(ById, async (Guid workspaceId, Guid appId, bool? forget, HttpContext http, IDockerAppService service, CancellationToken ct) =>
-                ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, appId, forget ?? false, ct)))
+        apps.MapDelete(ById, async (Guid workspaceId, Guid appId, bool? forget, bool? uninstall, bool? deleteVolumes, ClaimsPrincipal user,
+                    HttpContext http, IDockerAppService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, appId,
+                    new DeleteDockerAppOptions(forget ?? false, uninstall ?? false, deleteVolumes ?? false), user.Identity?.Name ?? UnknownUser, ct)))
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)

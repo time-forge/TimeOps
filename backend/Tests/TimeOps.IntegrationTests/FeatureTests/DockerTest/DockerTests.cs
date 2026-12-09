@@ -131,12 +131,12 @@ public sealed class DockerTests(DockerApiFactory api) : IClassFixture<DockerApiF
         Assert.Equal(1, done.Run.Revision);
         Assert.Equal([DockerAppRunSteps.Connect, DockerAppRunSteps.CheckDocker, DockerAppRunSteps.Validate, DockerAppRunSteps.Plan,
             DockerAppRunSteps.Write, DockerAppRunSteps.Pull, DockerAppRunSteps.Up, DockerAppRunSteps.Status], done.Steps.Select(s => s.Name));
-        Assert.Equal(new DockerPlannedChangeResponse(DockerPlannedKind.Container, "shop-web-1", "web", DockerPlannedAction.Create),
+        Assert.Equal(new DockerPlannedChangeResponse(DockerPlannedKind.Container, $"{app.ComposeProject}-web-1", "web", DockerPlannedAction.Create),
             Assert.Single(done.Changes));
         Assert.All(done.Steps, s => Assert.Equal("ok", s.Status));
         Assert.Equal("running", Assert.Single(done.Containers).State);
         var hostName = (await ServerHostAsync(ws, host.ServerId))!;
-        Assert.Equal(Compose, api.Docker.Files[hostName]["shop"]);
+        Assert.Equal(Compose, api.Docker.Files[hostName][app.ComposeProject]);
         // The compose file (and its password) only ever travels base64-encoded inside the script.
         Assert.All(api.Docker.Calls.Where(c => c.Host == hostName), c => Assert.DoesNotContain(Password, c.Script));
         Assert.Contains(api.Docker.Calls, c => c.Host == hostName && c.Script.Contains(Convert.ToBase64String(Encoding.UTF8.GetBytes(Compose))));
@@ -201,11 +201,24 @@ public sealed class DockerTests(DockerApiFactory api) : IClassFixture<DockerApiF
         Assert.Equal(HttpStatusCode.NoContent, (await ws.Client.DeleteAsync(AppUrl(ws, app.Id), Ct)).StatusCode);
     }
 
+    [Theory]
+    [InlineData("shop", "shop")]
+    [InlineData("a-very-long-application-name-that-fills-the-whole-dns-label-abc", "a-very-long-application-name-that-fills-the-whole-dns-la")]
+    [InlineData("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-cdefghi", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")] // cut right after a '-': it is dropped
+    public void NewComposeProject_IsTheNameAndASuffix_WithinADnsLabel(string name, string prefix)
+    {
+        var project = Domains.Entities.DockerApp.NewComposeProject(name);
+
+        Assert.Matches($"^{prefix}-[a-z0-9]{{{Domains.Entities.DockerApp.ComposeProjectSuffixLength}}}$", project);
+        Assert.True(project.Length <= Domains.Entities.DockerApp.ComposeProjectMaxLength);
+        Assert.True(Domains.Entities.DockerApp.IsValidName(project));
+    }
+
     [Fact]
     public async Task Apply_ProjectStartedFromAnotherFile_Fails()
     {
         var (ws, host) = await HostAsync(FakeDockerDaemon.ForeignPrefix);
-        var app = await AppAsync(ws, host.Id, FakeDockerDaemon.ForeignProject);
+        var app = await AppAsync(ws, host.Id);
 
         var done = await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
 
@@ -225,6 +238,92 @@ public sealed class DockerTests(DockerApiFactory api) : IClassFixture<DockerApiF
         Assert.Equal(RunStatus.Failed, done.Run.Status);
         Assert.Equal("failed", done.Steps.Single(s => s.Name == DockerAppRunSteps.Up).Status);
         Assert.False((await ApiAssert.Success<DockerAppResponse>(await ws.Client.GetAsync(AppUrl(ws, app.Id), Ct))).Deployed);
+    }
+
+    private static Task<HttpResponseMessage> DeleteAppAsync(TestWorkspace ws, Guid appId, string query = "") =>
+        ws.Client.DeleteAsync($"{AppUrl(ws, appId)}?{query}", Ct);
+
+    private static string ComposeWith(string marker) => $"services:\n  web:\n    image: nginx\n{marker}: true\n";
+
+    /// <summary>A failed first apply (one container unhealthy) leaves the others running: the app shows them and can be uninstalled.</summary>
+    [Fact]
+    public async Task Apply_UpFailsWithContainersLeft_RecordsThem_AndUninstallIsAllowed()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id, compose: ComposeWith(FakeDockerDaemon.UnhealthyUpMarker));
+
+        Assert.Equal(RunStatus.Failed, (await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply)).Run.Status);
+        var failed = await ApiAssert.Success<DockerAppResponse>(await ws.Client.GetAsync(AppUrl(ws, app.Id), Ct));
+        Assert.False(failed.Deployed);
+        Assert.NotEmpty(failed.Containers);
+
+        Assert.Equal(RunStatus.Succeeded, (await RunToEndAsync(ws, app.Id, DockerAppRunMode.Uninstall)).Run.Status);
+        var hostName = (await ServerHostAsync(ws, host.ServerId))!;
+        Assert.False(api.Docker.Running.GetValueOrDefault(hostName)?.ContainsKey(app.ComposeProject) ?? false);
+    }
+
+    /// <summary>Containers of a failed apply count as deployed: a plain delete would leave them unmanaged.</summary>
+    [Fact]
+    public async Task Delete_ContainersFromAFailedApply_IsRefused_ThenWithUninstall_StopsThemAndDeletes()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id, compose: ComposeWith(FakeDockerDaemon.UnhealthyUpMarker));
+        await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
+
+        await ApiAssert.Error(await DeleteAppAsync(ws, app.Id), HttpStatusCode.Conflict, DockerAppErrors.Codes.Deployed);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await DeleteAppAsync(ws, app.Id, "uninstall=true")).StatusCode);
+        var hostName = (await ServerHostAsync(ws, host.ServerId))!;
+        Assert.False(api.Docker.Running.GetValueOrDefault(hostName)?.ContainsKey(app.ComposeProject) ?? false);
+        Assert.Equal(HttpStatusCode.NotFound, (await ws.Client.GetAsync(AppUrl(ws, app.Id), Ct)).StatusCode);
+        // The uninstall was an ordinary run: its history stays after the delete.
+        var history = await ApiAssert.Success<PagedResponse<DockerAppRunResponse>>(
+            await ws.Client.GetAsync($"{ws.Url(DockerAppRunEndpoints.Group)}?appId={app.Id}", Ct));
+        Assert.Contains(history.Items, r => r is { Mode: DockerAppRunMode.Uninstall, Status: RunStatus.Succeeded });
+    }
+
+    [Fact]
+    public async Task Delete_WithUninstall_DeployedApp_UninstallsThenDeletes()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id);
+        Assert.Equal(RunStatus.Succeeded, (await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply)).Run.Status);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await DeleteAppAsync(ws, app.Id, "uninstall=true")).StatusCode);
+
+        var hostName = (await ServerHostAsync(ws, host.ServerId))!;
+        Assert.False(api.Docker.Running.GetValueOrDefault(hostName)?.ContainsKey(app.ComposeProject) ?? false);
+        Assert.Equal(HttpStatusCode.NotFound, (await ws.Client.GetAsync(AppUrl(ws, app.Id), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Delete_WithUninstall_UninstallFails_KeepsTheApp_AndNamesTheRun()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id, compose: ComposeWith(FakeDockerDaemon.FailDownMarker));
+        Assert.Equal(RunStatus.Succeeded, (await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply)).Run.Status);
+
+        var error = await ApiAssert.Error(await DeleteAppAsync(ws, app.Id, "uninstall=true"), HttpStatusCode.Conflict,
+            DockerAppErrors.Codes.UninstallFailed);
+
+        var runId = Guid.Parse(Assert.Single(error.Details![DockerAppErrors.RunIdDetail]));
+        var run = await ApiAssert.Success<DockerAppRunDetailResponse>(await ws.Client.GetAsync(RunUrl(ws, runId), Ct));
+        Assert.Equal((DockerAppRunMode.Uninstall, RunStatus.Failed), (run.Run.Mode, run.Run.Status));
+        Assert.True((await ApiAssert.Success<DockerAppResponse>(await ws.Client.GetAsync(AppUrl(ws, app.Id), Ct))).Deployed);
+    }
+
+    /// <summary>Nothing on the host: uninstall is skipped (no run), the app is deleted at once.</summary>
+    [Fact]
+    public async Task Delete_WithUninstall_NothingOnTheHost_DeletesWithoutARun()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await DeleteAppAsync(ws, app.Id, "uninstall=true")).StatusCode);
+
+        var history = await ApiAssert.Success<PagedResponse<DockerAppRunResponse>>(
+            await ws.Client.GetAsync($"{ws.Url(DockerAppRunEndpoints.Group)}?appId={app.Id}", Ct));
+        Assert.Empty(history.Items);
     }
 
     [Fact]

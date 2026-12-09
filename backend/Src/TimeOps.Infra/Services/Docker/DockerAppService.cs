@@ -1,5 +1,6 @@
 using FluentResults;
 using FluentValidation;
+using Microsoft.Extensions.Logging;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Apps;
@@ -33,9 +34,14 @@ public sealed class DockerAppService(
     IValidator<CreateDockerAppRequest> createValidator,
     IValidator<UpdateDockerAppRequest> updateValidator,
     IValidator<DockerAppListRequest> listValidator,
+    IDockerAppRunService runs,
+    ILogger<DockerAppService> logger,
     TimeProvider time) : IDockerAppService
 {
     private static readonly TimeSpan HealthReportTimeout = TimeSpan.FromSeconds(10);
+    /// <summary>Delete with uninstall: how often the uninstall run's status is read, and the wait on top of the app's timeout.</summary>
+    private static readonly TimeSpan UninstallPollInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan UninstallWaitMargin = TimeSpan.FromSeconds(60);
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
@@ -96,7 +102,7 @@ public sealed class DockerAppService(
         if (refs.IsFailed) return refs.ToResult<DockerAppResponse>();
 
         var app = new DockerApp(workspaceId, host.Id, request.Name, secrets.ProtectCompose(workspaceId, compose),
-            request.TimeoutSeconds ?? DockerApp.DefaultTimeoutSeconds, actor, Now);
+            request.TimeoutSeconds ?? DockerApp.DefaultTimeoutSeconds, actor, Now, composeProject: DockerApp.NewComposeProject(request.Name));
         app.SetSecretGroups(groupIds);
         app.SetSecretRefs(refs.Value);
         rendered?.Apply(app);
@@ -220,7 +226,7 @@ public sealed class DockerAppService(
         try
         {
             await using var session = await sessions.OpenAsync(host, ct);
-            containers = await session.Client.PsAsync(new ComposeProject(app.Name), ct);
+            containers = await session.Client.PsAsync(new ComposeProject(app.ComposeProject), ct);
             app.RecordContainers(DockerMappings.WriteContainers(containers), Now);
         }
         catch (Exception error) when (error is DockerHostConnectException or DockerCommandException or TimeoutException or IOException)
@@ -250,21 +256,106 @@ public sealed class DockerAppService(
     private const string AuditTargetType = "DockerApplication";
     private const string InputDetail = "input";
 
-    public async Task<Result> DeleteAsync(Guid workspaceId, Guid appId, bool forget, CancellationToken ct)
+    public async Task<Result> DeleteAsync(Guid workspaceId, Guid appId, DeleteDockerAppOptions options, string actor, CancellationToken ct)
     {
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return DockerAppErrors.NotFound(appId);
         if (app.Role == DockerAppRole.Instance) return DockerAppErrors.System(app.Name);
         // A run in progress would finish against a deleted application and leave its containers unmanaged.
         if (await apps.HasActiveRunAsync(workspaceId, appId, ct)) return DockerAppErrors.RunActive(app.Name);
-        if (app.Deployed && !forget) return DockerAppErrors.Deployed(app.Name);
+        if (options.Uninstall && app.OnHost)
+        {
+            // The same uninstall run as the Uninstall button (host lock, routes, log), awaited here; never a delete before it succeeded.
+            var uninstalled = await UninstallAndWaitAsync(app, actor, ct);
+            if (uninstalled.IsFailed) return uninstalled;
+            // The worker changed the application in its own context: read it again.
+            app = await apps.FindFreshAsync(workspaceId, appId, ct);
+            if (app is null) return Result.Ok();
+        }
+        // Containers left by a failed first apply count as deployed: deleting would leave them unmanaged.
+        if (app.OnHost && !options.Forget) return DockerAppErrors.Deployed(app.Name);
         // The proxy goes last: routed applications would lose their domains silently.
         if (app.Role == DockerAppRole.Proxy && await apps.HostHasDomainsAsync(workspaceId, app.DockerHostId, app.Id, ct))
             return DockerProxyErrors.InUse((await hosts.FindAsync(workspaceId, app.DockerHostId, ct))?.Name ?? app.DockerHostId.ToString());
+        if (options.DeleteVolumes)
+        {
+            // Before the row: a failure keeps the application, the only record of which volumes were its own.
+            var removed = await DeleteVolumesAsync(app, ct);
+            if (removed.IsFailed) return removed;
+        }
         apps.Delete(app);
         await apps.SaveChangesAsync(ct);
         // app_health has no foreign key to the application: its row goes here (the delete is done, not cancelled).
         await health.RemoveAsync(workspaceId, AppHealthKind.DockerApplication, appId, CancellationToken.None);
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// Queues an uninstall run through <see cref="IDockerAppRunService.StartAsync"/> (exactly like the Uninstall button) and
+    /// waits for its end by reading its status from the database. Any failure is an <see cref="AppError"/>: nothing here
+    /// may throw into the delete. A client that disconnects stops the wait only; the run goes on.
+    /// </summary>
+    private async Task<Result> UninstallAndWaitAsync(DockerApp app, string actor, CancellationToken ct)
+    {
+        Guid? runId = null;
+        try
+        {
+            var started = await runs.StartAsync(app.WorkspaceId, app.Id, new StartDockerAppRunRequest(TimeOps.Contracts.Docker.DockerAppRunMode.Uninstall), actor, ct);
+            if (started.IsFailed) return started.ToResult();
+            runId = started.Value.Id;
+            var deadline = time.GetUtcNow() + TimeSpan.FromSeconds(app.TimeoutSeconds) + UninstallWaitMargin;
+            while (true)
+            {
+                switch (await apps.FindRunStatusAsync(app.WorkspaceId, runId.Value, ct))
+                {
+                    case RunStatus.Succeeded:
+                        return Result.Ok();
+                    case RunStatus.Failed or RunStatus.Cancelled or RunStatus.Interrupted or null:
+                        return DockerAppErrors.UninstallFailed(app.Name, runId);
+                }
+                if (time.GetUtcNow() > deadline) return DockerAppErrors.UninstallStillRunning(app.Name, runId.Value);
+                await Task.Delay(UninstallPollInterval, time, ct);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception error)
+        {
+            logger.LogWarning(error, "Uninstall before deleting Docker application {App} failed", app.Name);
+            return DockerAppErrors.UninstallFailed(app.Name, runId);
+        }
+    }
+
+    /// <summary>
+    /// Removes the volumes of the application's compose project through the Docker API, each audited after its removal.
+    /// One already gone is skipped; one in use (a container still mounts it) stops with the containers that use it.
+    /// </summary>
+    private async Task<Result> DeleteVolumesAsync(DockerApp app, CancellationToken ct)
+    {
+        var host = await hosts.FindAsync(app.WorkspaceId, app.DockerHostId, ct);
+        if (host is null) return DockerHostErrors.NotFound(app.DockerHostId);
+        try
+        {
+            await using var session = await sessions.OpenAsync(host, ct);
+            await using var api = await session.Client.OpenApiSessionAsync(ct);
+            foreach (var volume in await api.ListVolumesAsync(app.ComposeProject, ct))
+            {
+                switch (await api.RemoveVolumeAsync(volume.Name, ct))
+                {
+                    case VolumeRemoval.NotFound:
+                        continue;
+                    case VolumeRemoval.InUse:
+                        return DockerVolumeErrors.InUse(volume.Name, await api.ListVolumeUsersAsync(volume.Name, ct));
+                }
+                await audit.RecordAsync(DockerAudit.VolumeDelete(app.WorkspaceId, app.DockerHostId, volume.Name, app.ComposeProject), ct);
+            }
+        }
+        catch (Exception error) when (error is DockerHostConnectException or DockerCommandException or TimeoutException or IOException)
+        {
+            return DockerHostErrors.Unreachable(host.Name, error.Message);
+        }
         return Result.Ok();
     }
 
