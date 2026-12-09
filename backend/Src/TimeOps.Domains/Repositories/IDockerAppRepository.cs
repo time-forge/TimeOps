@@ -36,8 +36,8 @@ public interface IDockerAppRepository : IRepository<DockerApp>
 
     Task<bool> NameExistsAsync(Guid workspaceId, Guid dockerHostId, string name, CancellationToken ct);
 
-    /// <summary>The application named <paramref name="name"/> (= its compose project) on the host; null when none.</summary>
-    Task<DockerApp?> FindByNameAsync(Guid workspaceId, Guid dockerHostId, string name, CancellationToken ct);
+    /// <summary>The applications of a Docker host (no tracking): who owns its containers, images and volumes.</summary>
+    Task<IReadOnlyList<DockerApp>> ListOnHostAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct);
 
     /// <summary>Number of applications per Docker host of the workspace (hosts without any are left out).</summary>
     Task<IReadOnlyDictionary<Guid, int>> CountByHostAsync(Guid workspaceId, CancellationToken ct);

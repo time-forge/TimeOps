@@ -53,6 +53,35 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
     /// <summary>(host, volume) → removed through the API (<c>DELETE /volumes/{name}</c>).</summary>
     public ConcurrentDictionary<(string Host, string Volume), bool> RemovedVolumes { get; } = new();
 
+    /// <summary>Container actions through the API, in order: (host, container, start | stop | restart | delete).</summary>
+    public ConcurrentQueue<(string Host, string Container, string Action)> ContainerActions { get; } = new();
+
+    /// <summary>(host, image id) → removed through the API (delete or prune).</summary>
+    public ConcurrentDictionary<(string Host, string Image), bool> RemovedImages { get; } = new();
+
+    /// <summary>(host, image id) → Docker answers 409 on delete although no container is listed (a container started meanwhile).</summary>
+    public ConcurrentDictionary<(string Host, string Image), bool> ConflictingImages { get; } = new();
+
+    /// <summary>An image every host has and no container uses (what "remove unused images" removes).</summary>
+    public const string UnusedImage = "busybox:old";
+
+    /// <summary>The size every fake image reports.</summary>
+    public const long ImageSize = 1_000_000;
+
+    /// <summary>The fake id of an image reference: <c>sha256:</c> + the SHA-256 of the reference.</summary>
+    public static string ImageId(string image) =>
+        "sha256:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(image)));
+
+    /// <summary>Every container of the host's projects that exists (up and not removed), running or stopped.</summary>
+    private List<(string Project, string Service, string Container, string Image, bool Stopped)> HostContainers(string host) =>
+        [.. daemon.Projects(host).Select(p => (p.Project, Container: daemon.RunningContainer(host, p.Project)))
+            .Where(p => p.Container is not null)
+            .Select(p => (p.Project, p.Container!.Value.Service, p.Container.Value.Container, p.Container.Value.Image, p.Container.Value.Stopped))];
+
+    /// <summary>The host's images: those of its containers and <see cref="UnusedImage"/>, minus the removed ones.</summary>
+    private List<string> HostImages(string host) =>
+        [.. HostContainers(host).Select(c => c.Image).Append(UnusedImage).Distinct().Where(i => !RemovedImages.ContainsKey((host, ImageId(i))))];
+
     /// <summary>The size every fake volume reports (<c>/system/df</c>).</summary>
     public const long VolumeSize = 4096;
 
@@ -84,7 +113,9 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
     /// <summary>The running containers <c>/containers/json</c> lists for a project label or a volume filter, with their mounts.</summary>
     private List<object> ContainerList(string host, string path)
     {
-        var projects = FilterValue(path, "label") is { } label && label.StartsWith("com.docker.compose.project=", StringComparison.Ordinal)
+        var filtered = path.Contains("filters=", StringComparison.Ordinal);
+        var projects = !filtered ? [.. daemon.Projects(host).Select(p => p.Project)]
+            : FilterValue(path, "label") is { } label && label.StartsWith("com.docker.compose.project=", StringComparison.Ordinal)
             ? [label["com.docker.compose.project=".Length..]]
             : FilterValue(path, "volume") is { } volume && VolumeProject(host, volume) is { } owner ? [owner] : new List<string>();
         var list = new List<object>();
@@ -100,6 +131,10 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
             list.Add(new
             {
                 Id = "id-" + running.Container, Names = new[] { "/" + running.Container },
+                Image = running.Image, ImageID = ImageId(running.Image),
+                State = running.Stopped ? "exited" : "running", Status = running.Stopped ? "Exited (0) 1 second ago" : "Up 1 second",
+                Created = 1_765_180_800L,
+                Ports = new[] { new { IP = "", PrivatePort = 80, PublicPort = 0, Type = "tcp" } },
                 Labels = new Dictionary<string, string> { ["com.docker.compose.project"] = project, ["com.docker.compose.service"] = running.Service },
                 Mounts = mounts,
             });
@@ -220,11 +255,14 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                     Respond(200, JsonSerializer.Serialize(_api.ContainerList(_host, path)));
                     return;
                 case ["volumes"] when method == "GET":
-                    var labelled = FilterValue(path, "label") ?? "";
-                    var volumesProject = labelled[(labelled.IndexOf('=') + 1)..];
+                    // A label filter = one project's volumes; none = every volume of the host.
+                    var labelled = FilterValue(path, "label");
+                    var volumeProjects = labelled is null
+                        ? _api.daemon.Projects(_host).Select(p => p.Project).ToList()
+                        : [labelled[(labelled.IndexOf('=') + 1)..]];
                     Respond(200, JsonSerializer.Serialize(new
                     {
-                        Volumes = _api.VolumesOf(_host, volumesProject).Select(v => _api.VolumeJson(volumesProject, v.Name)).ToList(),
+                        Volumes = volumeProjects.SelectMany(p => _api.VolumesOf(_host, p).Select(v => _api.VolumeJson(p, v.Name))).ToList(),
                         Warnings = (string[]?)null,
                     }));
                     return;
@@ -244,6 +282,63 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                     var everyVolume = _api.daemon.Projects(_host).SelectMany(p => _api.VolumesOf(_host, p.Project))
                         .Select(v => new { v.Name, UsageData = new { Size = VolumeSize, RefCount = 1 } }).ToList();
                     Respond(200, JsonSerializer.Serialize(new { Volumes = everyVolume }));
+                    return;
+                case ["containers", var acted, var verb and ("start" or "stop" or "restart")] when method == "POST":
+                    var actedName = Uri.UnescapeDataString(acted);
+                    var actedOn = _api.HostContainers(_host).FirstOrDefault(c => c.Container == actedName);
+                    if (actedOn.Container is null)
+                    {
+                        Respond(404, """{"message":"No such container"}""");
+                        return;
+                    }
+                    var stopped = _api.daemon.Stopped.GetOrAdd(_host, _ => new ConcurrentDictionary<string, bool>());
+                    if ((verb == "start" && !actedOn.Stopped) || (verb == "stop" && actedOn.Stopped))
+                    {
+                        Respond(304);
+                        return;
+                    }
+                    if (verb == "stop") stopped[actedName] = true;
+                    else stopped.TryRemove(actedName, out _);
+                    _api.ContainerActions.Enqueue((_host, actedName, verb));
+                    Respond(204);
+                    return;
+                case ["containers", var removedName] when method == "DELETE":
+                    var removing = Uri.UnescapeDataString(removedName);
+                    if (_api.HostContainers(_host).All(c => c.Container != removing))
+                    {
+                        Respond(404, """{"message":"No such container"}""");
+                        return;
+                    }
+                    _api.daemon.Removed.GetOrAdd(_host, _ => new ConcurrentDictionary<string, bool>())[removing] = true;
+                    _api.ContainerActions.Enqueue((_host, removing, "delete"));
+                    Respond(204);
+                    return;
+                case ["images", "json"]:
+                    Respond(200, JsonSerializer.Serialize(_api.HostImages(_host).Select(i => new
+                    {
+                        Id = ImageId(i), RepoTags = new[] { i }, Size = ImageSize, Created = 1_765_000_000L,
+                    })));
+                    return;
+                case ["images", "prune"] when method == "POST":
+                    var used = _api.HostContainers(_host).Select(c => ImageId(c.Image)).ToHashSet();
+                    var unused = _api.HostImages(_host).Where(i => !used.Contains(ImageId(i))).ToList();
+                    foreach (var image in unused) _api.RemovedImages[(_host, ImageId(image))] = true;
+                    Respond(200, JsonSerializer.Serialize(new
+                    {
+                        ImagesDeleted = unused.Select(i => new { Deleted = ImageId(i) }), SpaceReclaimed = unused.Count * ImageSize,
+                    }));
+                    return;
+                case ["images", var imageId] when method == "DELETE":
+                    var removedImage = Uri.UnescapeDataString(imageId);
+                    if (_api.HostImages(_host).All(i => ImageId(i) != removedImage)) Respond(404, """{"message":"No such image"}""");
+                    else if (_api.ConflictingImages.ContainsKey((_host, removedImage))
+                             || _api.HostContainers(_host).Any(c => !c.Stopped && ImageId(c.Image) == removedImage))
+                        Respond(409, """{"message":"image is being used by running container"}""");
+                    else
+                    {
+                        _api.RemovedImages[(_host, removedImage)] = true;
+                        Respond(200, "[]");
+                    }
                     return;
                 case ["containers", var name, "json"]:
                     var running = _api.ContainerRunning(_host, Uri.UnescapeDataString(name));

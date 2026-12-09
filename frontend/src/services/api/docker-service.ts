@@ -12,6 +12,10 @@ import type {
   DockerContainerLog,
   DockerContainerLogQuery,
   DockerVolumeList,
+  DockerContainerAction,
+  DockerHostContainerList,
+  DockerImageList,
+  DockerImagePrune,
   DnsEntries,
   DockerDomain,
   DockerDomainList,
@@ -90,6 +94,12 @@ export const dockerAppService = {
       params: forget ? { forget } : undefined,
     })
   },
+
+  /** Starts, stops or restarts the app's containers (dependency order); answers the app read again. */
+  control: (workspaceId: string, appId: string, action: DockerContainerAction) =>
+    api
+      .post<ApiResponse<DockerApp>>(`${appsUrl(workspaceId)}/${appId}/${action}`)
+      .then((res) => unwrapApiResponse(res.data)),
 }
 
 export const dockerAppRunService = {
@@ -133,17 +143,47 @@ export const dockerContainerService = {
       .then((res) => unwrapApiResponse(res.data)),
 }
 
-/** Volumes of a Docker host, a compose project's at a time (read from the daemon on demand). */
+/** Volumes of a Docker host: a compose project's, or every volume (no project); read from the daemon on demand. */
 export const dockerVolumeService = {
-  getList: (workspaceId: string, hostId: string, project: string, sizes: boolean) =>
+  getList: (workspaceId: string, hostId: string, project: string | undefined, sizes: boolean) =>
     api
       .get<ApiResponse<DockerVolumeList>>(`${hostsUrl(workspaceId)}/${hostId}/volumes`, {
-        params: sizes ? { project, sizes } : { project },
+        params: { ...(project ? { project } : {}), ...(sizes ? { sizes } : {}) },
       })
       .then((res) => unwrapApiResponse(res.data)),
 
   remove: (workspaceId: string, hostId: string, name: string) =>
     api.delete(`${hostsUrl(workspaceId)}/${hostId}/volumes/${encodeURIComponent(name)}`),
+}
+
+/** Every container of a Docker host: list, start / stop / restart (in the order given), delete. */
+export const dockerHostContainerService = {
+  getList: (workspaceId: string, hostId: string) =>
+    api
+      .get<ApiResponse<DockerHostContainerList>>(`${hostsUrl(workspaceId)}/${hostId}/containers`)
+      .then((res) => unwrapApiResponse(res.data)),
+
+  act: (workspaceId: string, hostId: string, action: DockerContainerAction, containers: string[]) =>
+    api.post(`${hostsUrl(workspaceId)}/${hostId}/containers/actions`, { action, containers }),
+
+  remove: (workspaceId: string, hostId: string, name: string) =>
+    api.delete(`${hostsUrl(workspaceId)}/${hostId}/containers/${encodeURIComponent(name)}`),
+}
+
+/** Images of a Docker host: list, delete one (by id), remove the unused ones. */
+export const dockerImageService = {
+  getList: (workspaceId: string, hostId: string) =>
+    api
+      .get<ApiResponse<DockerImageList>>(`${hostsUrl(workspaceId)}/${hostId}/images`)
+      .then((res) => unwrapApiResponse(res.data)),
+
+  remove: (workspaceId: string, hostId: string, id: string) =>
+    api.delete(`${hostsUrl(workspaceId)}/${hostId}/images/${encodeURIComponent(id)}`),
+
+  prune: (workspaceId: string, hostId: string) =>
+    api
+      .post<ApiResponse<DockerImagePrune>>(`${hostsUrl(workspaceId)}/${hostId}/images/prune`)
+      .then((res) => unwrapApiResponse(res.data)),
 }
 
 export const dockerTemplateService = {

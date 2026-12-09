@@ -18,6 +18,13 @@ export type DockerContainerLog = Schemas["DockerContainerLogResponse"]
 export type DockerVolumeList = Schemas["DockerVolumeListResponse"]
 export type DockerVolume = Schemas["DockerVolumeResponse"]
 export type DockerBindMount = Schemas["DockerBindMountResponse"]
+export type DockerManagedBy = Schemas["DockerManagedBy"]
+export type DockerHostContainer = Schemas["DockerHostContainerResponse"]
+export type DockerHostContainerList = Schemas["DockerHostContainerListResponse"]
+export type DockerContainerAction = Schemas["DockerContainerAction"]
+export type DockerImage = Schemas["DockerImageResponse"]
+export type DockerImageList = Schemas["DockerImageListResponse"]
+export type DockerImagePrune = Schemas["DockerImagePruneResponse"]
 export type DockerContainerLogQuery = NonNullable<
   operations["GetDockerContainerLogs"]["parameters"]["query"]
 >

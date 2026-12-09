@@ -213,3 +213,16 @@ export const clusterNav: { label: string; items: ClusterNavItem[] }[] = [
 export const clusterPages = clusterNav.flatMap((section) => section.items)
 
 export const findClusterPage = (page: string) => clusterPages.find((item) => item.page === page)
+
+// Docker host level: pages under /docker-hosts/$hostId, read from the host's daemon (Docker API over SSH).
+export type DockerHostNavItem = {
+  title: string
+  page: "containers" | "images" | "volumes"
+  icon: LucideIcon
+}
+
+export const dockerHostNav: DockerHostNavItem[] = [
+  { title: "Containers", page: "containers", icon: Container },
+  { title: "Images", page: "images", icon: Layers },
+  { title: "Volumes", page: "volumes", icon: HardDrive },
+]

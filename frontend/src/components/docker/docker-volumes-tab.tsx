@@ -2,6 +2,7 @@ import { useState } from "react"
 
 import type { DockerVolume } from "@/@types/models"
 import { DockerVolumeBackupDialog } from "@/components/docker/docker-volume-backup-dialog"
+import { ManagedByBadge } from "@/components/docker/managed-by-badge"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { ErrorBanner } from "@/components/shared/error-banner"
 import { Icon } from "@/components/shared/icons"
@@ -26,13 +27,14 @@ import {
 import { useDeleteDockerVolume, useGetDockerVolumes } from "@/hooks/api/use-docker"
 import { useCopy } from "@/hooks/use-copy"
 import { getErrorCode, getErrorMessage } from "@/lib/api-response"
+import { managedByLabel } from "@/lib/docker-host"
 import { formatAgo, formatBytes } from "@/lib/format"
 
 /**
- * The Volumes tab of a Docker app: its compose project's named volumes (kept ones too, after an uninstall) and its
- * containers' bind mounts, read from the host on open and on Refresh (no polling: an SSH session per read). Sizes are
- * measured on demand. A volume is deleted (type-to-confirm) only when the Api says it can be: no container uses it and it
- * belongs to this app.
+ * Volumes read from the host on open and on Refresh (no polling: an SSH session per read): a Docker app's (its compose
+ * `project`: named volumes, kept ones too after an uninstall, and its containers' bind mounts) or, without `project`,
+ * every volume of the host with a Managed by column. Sizes are measured on demand. A volume is deleted (type-to-confirm)
+ * when the Api says it can be: no container uses it and it is not TimeOps' own.
  */
 export function DockerVolumesTab({
   workspaceId,
@@ -43,8 +45,10 @@ export function DockerVolumesTab({
   workspaceId: string
   hostId: string
   hostName: string | null
-  project: string
+  /** An app's compose project; none = every volume of the host. */
+  project?: string
 }) {
+  const hostWide = project === undefined
   const [sizes, setSizes] = useState(false)
   const { data, isLoading, isFetching, error, refetch } = useGetDockerVolumes(
     workspaceId,
@@ -77,9 +81,16 @@ export function DockerVolumesTab({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-xs text-muted-foreground">
-          Volumes of project <span className="font-mono text-subtle-foreground">{project}</span> on{" "}
+          {hostWide ? (
+            <>Every volume of </>
+          ) : (
+            <>
+              Volumes of project <span className="font-mono text-subtle-foreground">{project}</span>{" "}
+              on{" "}
+            </>
+          )}
           <span className="font-mono text-subtle-foreground">{hostName ?? "—"}</span>, read from the
-          host. They are kept when the app is uninstalled; an app created again with the same name
+          host. They are kept when an app is uninstalled; an app created again with the same name
           uses them again.
         </p>
         <div className="flex items-center gap-2">
@@ -123,6 +134,7 @@ export function DockerVolumesTab({
           <TableHeader>
             <TableRow>
               <TableHead className="px-4">Volume</TableHead>
+              {hostWide && <TableHead className="px-4">Managed by</TableHead>}
               <TableHead className="px-4">Service</TableHead>
               <TableHead className="px-4">Path in the container</TableHead>
               <TableHead className="px-4 text-right">Size</TableHead>
@@ -135,14 +147,14 @@ export function DockerVolumesTab({
           <TableBody>
             {isLoading ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={6} className="px-4 py-3">
+                <TableCell colSpan={hostWide ? 7 : 6} className="px-4 py-3">
                   <Skeleton className="h-5 w-full" />
                 </TableCell>
               </TableRow>
             ) : !data || data.volumes.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell
-                  colSpan={6}
+                  colSpan={hostWide ? 7 : 6}
                   className="px-4 py-8 text-center text-sm text-muted-foreground"
                 >
                   {error
@@ -172,6 +184,11 @@ export function DockerVolumesTab({
                       </div>
                     )}
                   </TableCell>
+                  {hostWide && (
+                    <TableCell className="px-4 py-3">
+                      <ManagedByBadge owner={v.managedBy} />
+                    </TableCell>
+                  )}
                   {v.mounts.length === 0 ? (
                     <>
                       <TableCell className="px-4 py-3">
@@ -253,7 +270,7 @@ export function DockerVolumesTab({
                               <span className="text-xs text-muted-foreground">
                                 {v.mounts.length > 0
                                   ? "In use: uninstall the app first"
-                                  : "Not this app's volume"}
+                                  : "TimeOps itself: its database"}
                               </span>
                             )}
                           </span>
@@ -324,7 +341,14 @@ export function DockerVolumesTab({
         onOpenChange={(open) => !open && setDeleting(null)}
         onConfirm={confirmDelete}
         title={`Delete volume ${deleting?.name ?? ""}`}
-        description="Its data is deleted from the host and cannot be recovered. Back it up first if you may need it."
+        description={[
+          "Its data is deleted from the host and cannot be recovered. Back it up first if you may need it.",
+          deleting && deleting.managedBy.kind !== "none"
+            ? `It belongs to ${managedByLabel(deleting.managedBy)}.`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" ")}
         confirmLabel="Delete volume"
         pendingLabel="Deleting…"
         isPending={remove.isPending}

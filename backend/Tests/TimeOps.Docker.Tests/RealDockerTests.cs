@@ -217,6 +217,53 @@ public sealed class RealDockerTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// A project's container on the host list with its compose labels; stop (twice: already stopped), start, restart; its
+    /// running image listed by id and refused while in use; remove (twice: not found). No prune and no image removal: they
+    /// would touch the machine's own images.
+    /// </summary>
+    [Fact]
+    public async Task HostContainersAndImages_OnRealDocker_ListActAndRemove()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable(EnableVariable) == "1", $"Set {EnableVariable}=1 to run against the local Docker.");
+        Directory.CreateDirectory(_home);
+        var client = new DockerClient(new LocalShell(_home), Timeout);
+        var project = new ComposeProject(ProjectName + "-host");
+        void Log(string line, bool _) { }
+        try
+        {
+            await client.WriteAsync(project, "services:\n  web:\n    image: nginx:alpine\n", null, Ct);
+            await client.UpAsync(project, 120, Log, Ct);
+            await using var api = await client.OpenApiSessionAsync(Ct);
+
+            var container = Assert.Single(await api.ListContainersAsync(Ct), c => c.Project == project.Name);
+            Assert.Equal(("web", "running"), (container.Service, container.State));
+            Assert.Contains(container.Ports, p => p.ContainerPort == 80);
+            Assert.NotNull(container.CreatedAt);
+
+            Assert.Equal(ContainerActionResult.Done, await api.ContainerActionAsync(container.Name, ContainerAction.Stop, Ct));
+            Assert.Equal(ContainerActionResult.AlreadyDone, await api.ContainerActionAsync(container.Name, ContainerAction.Stop, Ct));
+            Assert.Equal("exited", (await api.ListContainersAsync(Ct)).Single(c => c.Name == container.Name).State);
+            Assert.Equal(ContainerActionResult.Done, await api.ContainerActionAsync(container.Name, ContainerAction.Start, Ct));
+            Assert.Equal(ContainerActionResult.Done, await api.ContainerActionAsync(container.Name, ContainerAction.Restart, Ct));
+            Assert.Equal("running", (await api.ListContainersAsync(Ct)).Single(c => c.Name == container.Name).State);
+
+            var image = Assert.Single(await api.ListImagesAsync(Ct), i => i.Id == container.ImageId);
+            Assert.Contains("nginx:alpine", image.Tags);
+            Assert.True(image.SizeBytes > 0);
+            Assert.True(ImageRef.IsValid(image.Id));
+            Assert.Equal(ImageRemoval.InUse, await api.RemoveImageAsync(image.Id, Ct)); // a running container's image
+
+            Assert.Equal(ContainerRemoval.Removed, await api.RemoveContainerAsync(container.Name, Ct));
+            Assert.Equal(ContainerRemoval.NotFound, await api.RemoveContainerAsync(container.Name, Ct));
+            Assert.Equal(ContainerActionResult.NotFound, await api.ContainerActionAsync(container.Name, ContainerAction.Start, Ct));
+        }
+        finally
+        {
+            await client.DownAsync(project, Timeout, Log, Ct);
+        }
+    }
+
     private static async Task<int> DockerExitAsync(params string[] args)
     {
         using var process = Process.Start(new ProcessStartInfo("docker", args) { RedirectStandardOutput = true, RedirectStandardError = true })!;

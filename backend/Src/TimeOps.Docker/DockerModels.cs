@@ -133,3 +133,51 @@ public enum VolumeRemoval
     /// <summary>A container (running or stopped) still uses it: Docker refuses.</summary>
     InUse,
 }
+
+/// <summary>A container of the host (any, running or not). <see cref="Project"/> / <see cref="Service"/>: its compose labels.</summary>
+public sealed record HostContainer(
+    string Id,
+    string Name,
+    string Image,
+    string ImageId,
+    string State,
+    string Status,
+    DateTime? CreatedAt,
+    string? Project,
+    string? Service,
+    IReadOnlyList<PortInfo> Ports);
+
+/// <summary>An image of the host. <see cref="Tags"/> empty = untagged.</summary>
+public sealed record HostImage(string Id, IReadOnlyList<string> Tags, long SizeBytes, DateTime? CreatedAt);
+
+public enum ContainerAction
+{
+    Start,
+    Stop,
+    Restart,
+}
+
+public enum ContainerActionResult
+{
+    Done,
+    /// <summary>Already started (start) or stopped (stop): nothing to do.</summary>
+    AlreadyDone,
+    NotFound,
+}
+
+public enum ContainerRemoval
+{
+    Removed,
+    NotFound,
+}
+
+public enum ImageRemoval
+{
+    Removed,
+    NotFound,
+    /// <summary>A container (running or stopped) uses it: Docker refuses.</summary>
+    InUse,
+}
+
+/// <summary>What an image prune removed: <see cref="Deleted"/> images, <see cref="ReclaimedBytes"/> freed.</summary>
+public sealed record ImagePrune(int Deleted, long ReclaimedBytes);

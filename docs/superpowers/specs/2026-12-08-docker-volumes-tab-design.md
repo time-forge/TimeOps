@@ -1,6 +1,6 @@
 # Docker app Volumes tab
 
-Status: built (2026-12-08). Builds on `2026-12-04-docker-target-design.md` (runs, projects) and
+Status: built (2026-12-08). The delete rule below was relaxed the same day by `2026-12-08-docker-host-pages-design.md`: any volume no container uses may be deleted, except TimeOps' own. Builds on `2026-12-04-docker-target-design.md` (runs, projects) and
 `2026-12-05-docker-container-exec-design.md` (Docker API over SSH).
 
 ## Problem
@@ -25,7 +25,7 @@ name silently reuses the old data and needs the old passwords and keys.
 | Where it is mounted | One `GET /containers/json?all=true` filtered by the project label: every container of the project, **running or stopped**, with its `Mounts` (service from the compose service label) | One call, no compose file needed; a stopped container still holds its volumes, so it counts for "in use". (Changed from "`compose ps` + inspect each" while building) |
 | Size | **On demand**: a "Show sizes" button calls `GET /system/df?type=volume` (API 1.42+; on 1.41 the full `/system/df`). Not on every tab open | Docker computes sizes by walking the files: slow on large volumes |
 | Host path | Named volume: `Mountpoint` as a secondary line ("Docker's storage, root only"); bind mount: the **source path** as the main value | A named volume is used by name; a bind mount's host path *is* the data |
-| Delete | Per volume, type-to-confirm with the volume name, **only when no container uses it** (Docker refuses with 409 anyway) and only for volumes of a **non-system** TimeOps application of this workspace (project label = an application's project, role not `proxy` / `instance`). Audited (`docker.volume.delete`, details: host, volume name) | A volume holds data that cannot be recovered; the host also holds TimeOps' own volume and the proxy's certificates |
+| Delete | **Superseded (2026-12-08, host pages spec): any volume no container uses, except TimeOps' own.** Originally: per volume, type-to-confirm with the volume name, **only when no container uses it** (Docker refuses with 409 anyway) and only for volumes of a **non-system** TimeOps application of this workspace (project label = an application's project, role not `proxy` / `instance`). Audited (`docker.volume.delete`, details: host, volume name) | A volume holds data that cannot be recovered; the host also holds TimeOps' own volume and the proxy's certificates |
 | Trust anchor | The volume's `com.docker.compose.project` label decides which application it belongs to | Compose sets it; a volume labelled by hand with an application's name can only expose that workspace's own application |
 | Bind mounts | Shown only; never deleted by TimeOps | A host directory may hold anything |
 | Manual backup | "Copy backup command" per named volume: `docker run --rm -v <name>:/data:ro -v "$PWD":/backup alpine tar czf /backup/<name>-<date>.tgz -C /data .` (a constant template, the name inserted after validation) | Useful before scheduled backups exist; nothing runs from TimeOps |
@@ -52,7 +52,7 @@ name silently reuses the old data and needs the old passwords and keys.
 `DELETE /workspaces/{workspaceId}/docker-hosts/{dockerHostId}/volumes/{name}` → 204.
 
 Errors (`DockerVolumeErrors`): `DOCKER_VOLUME_NOT_FOUND` (404), `DOCKER_VOLUME_IN_USE` (409, names the containers),
-`DOCKER_VOLUME_NOT_DELETABLE` (409: not a volume of a non-system application of this workspace), invalid name (400,
+`DOCKER_VOLUME_NOT_DELETABLE` (409; since the host pages spec: TimeOps' own volume only), invalid name (400,
 validation). Host unreachable: the existing Docker host errors.
 
 ## Engine (`TimeOps.Docker`)

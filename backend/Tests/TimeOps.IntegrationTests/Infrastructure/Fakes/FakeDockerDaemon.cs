@@ -38,6 +38,12 @@ public sealed partial class FakeDockerDaemon
     /// <summary>host → project → env file (<c>.timeops.env</c>) written by TimeOps.</summary>
     public ConcurrentDictionary<string, ConcurrentDictionary<string, string>> EnvFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>host → containers stopped through the Docker API (they exist; <c>compose ps</c> shows them exited).</summary>
+    public ConcurrentDictionary<string, ConcurrentDictionary<string, bool>> Stopped { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>host → containers removed through the Docker API (gone until the next <c>up</c>).</summary>
+    public ConcurrentDictionary<string, ConcurrentDictionary<string, bool>> Removed { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>host → projects with running containers.</summary>
     public ConcurrentDictionary<string, ConcurrentDictionary<string, bool>> Running { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -91,12 +97,27 @@ public sealed partial class FakeDockerDaemon
     public IEnumerable<(string Project, bool Running)> Projects(string host) =>
         Files.GetValueOrDefault(host)?.Keys.Select(p => (p, Running.GetValueOrDefault(host)?.ContainsKey(p) == true)) ?? [];
 
-    /// <summary>The running container of <paramref name="project"/> (as <c>compose ps</c> lists it); null when it does not run.</summary>
-    public (string Service, string Container)? RunningContainer(string host, string project)
+    /// <summary>
+    /// The container of <paramref name="project"/> (as <c>compose ps</c> lists it) while the project is up and the container
+    /// was not removed; <c>Stopped</c> = stopped through the Docker API. Null when there is none.
+    /// </summary>
+    public (string Service, string Container, string Image, bool Stopped)? RunningContainer(string host, string project)
     {
         if (Running.GetValueOrDefault(host)?.ContainsKey(project) != true) return null;
         var line = System.Text.Json.JsonDocument.Parse(PsLine(project, Files.GetValueOrDefault(host)?.GetValueOrDefault(project) ?? "")).RootElement;
-        return (line.GetProperty("Service").GetString()!, line.GetProperty("Name").GetString()!);
+        var container = line.GetProperty("Name").GetString()!;
+        if (Removed.GetValueOrDefault(host)?.ContainsKey(container) == true) return null;
+        return (line.GetProperty("Service").GetString()!, container, line.GetProperty("Image").GetString()!,
+            Stopped.GetValueOrDefault(host)?.ContainsKey(container) == true);
+    }
+
+    /// <summary>A new <c>up</c> or a <c>down</c> recreates or removes the project's containers: the API's stops and removals are forgotten.</summary>
+    private void ForgetApiChanges(string host, string project)
+    {
+        foreach (var set in new[] { Stopped.GetValueOrDefault(host), Removed.GetValueOrDefault(host) })
+            if (set is not null)
+                foreach (var container in set.Keys.Where(c => c.StartsWith(project + "-", StringComparison.Ordinal)))
+                    set.TryRemove(container, out _);
     }
 
     /// <summary>
@@ -181,10 +202,12 @@ public sealed partial class FakeDockerDaemon
             case "up":
                 if (files.TryGetValue(project!, out var file) && file.Contains(FailUpMarker, StringComparison.Ordinal)) return (1, "container shop-web-1 exited (1)");
                 running[project!] = true;
+                ForgetApiChanges(host, project!);
                 // Echo the env file like a container log would: the run must mask the values.
                 return (0, "Container " + project + "-web-1  Healthy" + (envs.TryGetValue(project!, out var stored) ? "\nenv: " + EnvValues(stored) : ""));
             case "down":
                 running.TryRemove(project!, out _);
+                ForgetApiChanges(host, project!);
                 envs.TryRemove(project!, out _);
                 if (Attached.TryGetValue(host, out var attached))
                     foreach (var gone in attached.Keys.Where(c => c.StartsWith(project + "-", StringComparison.Ordinal)))
@@ -212,6 +235,10 @@ public sealed partial class FakeDockerDaemon
     {
         var line = PsLine(project, compose);
         var container = System.Text.Json.JsonDocument.Parse(line).RootElement.GetProperty("Name").GetString()!;
+        if (Removed.GetValueOrDefault(host)?.ContainsKey(container) == true) return "";
+        if (Stopped.GetValueOrDefault(host)?.ContainsKey(container) == true)
+            line = line.Replace("\"State\":\"running\"", "\"State\":\"exited\"", StringComparison.Ordinal)
+                .Replace("\"Status\":\"Up 1 second\"", "\"Status\":\"Exited (0) 1 second ago\"", StringComparison.Ordinal);
         var networks = string.Join(',', new[] { project + "_default" }.Concat(AttachedTo(host, container).Keys.Order(StringComparer.Ordinal)));
         return line[..^1] + $$""","Networks":"{{networks}}"}""";
     }

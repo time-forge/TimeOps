@@ -365,5 +365,12 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         public const string VolumeRemove = "Docker API volume remove";
         public const string VolumeSizes = "Docker API disk usage";
         public const string ContainerList = "Docker API container list";
+        public const string ContainerStart = "Docker API container start";
+        public const string ContainerStop = "Docker API container stop";
+        public const string ContainerRestart = "Docker API container restart";
+        public const string ContainerRemove = "Docker API container remove";
+        public const string ImageList = "Docker API image list";
+        public const string ImageRemove = "Docker API image remove";
+        public const string ImagePrune = "Docker API image prune";
     }
 }

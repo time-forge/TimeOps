@@ -55,6 +55,8 @@ import {
   useGetDockerAppById,
   useGetDockerAppRunList,
   useGetDockerTemplateList,
+  useControlDockerApp,
+  useDockerContainerAction,
   useRefreshDockerApp,
   useRevealDockerTemplateValue,
   useStartDockerAppRun,
@@ -79,6 +81,12 @@ import { resolvedSecrets } from "@/lib/secret-group"
 import { secretReference } from "@/lib/secret-name"
 import { cn } from "@/lib/utils"
 import { PageTabs } from "@/components/shared/page-tabs"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 const TABS = ["containers", "domains", "logs", "exec", "volumes", "configuration", "runs"] as const
 type Tab = (typeof TABS)[number]
@@ -117,6 +125,9 @@ function DockerAppPage() {
   const { data: templates } = useGetDockerTemplateList(workspaceId, true)
   const start = useStartDockerAppRun(workspaceId, { meta: { skipErrorToast: true } })
   const refresh = useRefreshDockerApp(workspaceId, { meta: { skipErrorToast: true } })
+  const control = useControlDockerApp(workspaceId, { meta: { skipErrorToast: true } })
+  const containerAction = useDockerContainerAction(workspaceId, { meta: { skipErrorToast: true } })
+  const [controlConfirm, setControlConfirm] = useState<"stop" | "restart" | null>(null)
   const remove = useDeleteDockerApp(workspaceId)
   const revealValue = useRevealDockerTemplateValue(workspaceId)
   const [confirmMode, setConfirmMode] = useState<DockerAppRunMode | null>(null)
@@ -169,6 +180,26 @@ function DockerAppPage() {
   })
   const running = app.containers.filter((c) => c.state === "running").length
   const selectedRun = search.run ?? runs?.items[0]?.id
+  // Start / stop / restart: an app with containers, never a system app (the proxy; TimeOps is hidden anyway).
+  const controllable = app.containers.length > 0 && template?.category !== "system"
+  const controlApp = (action: "start" | "stop" | "restart") => {
+    setRunError(null)
+    control.mutate(
+      { appId, action },
+      {
+        onSettled: () => setControlConfirm(null),
+        onError: (e) => setRunError(failure(e)),
+      }
+    )
+  }
+  /** One container of the app, through the host's container actions; then the stored containers are read again. */
+  const actOnContainer = (name: string, action: "start" | "stop" | "restart") => {
+    setRunError(null)
+    containerAction.mutate(
+      { hostId: app.dockerHostId, action, containers: [name] },
+      { onSuccess: readContainers, onError: (e) => setRunError(failure(e)) }
+    )
+  }
 
   const run = (mode: DockerAppRunMode) => {
     setRunError(null)
@@ -275,6 +306,36 @@ function DockerAppPage() {
               <Icon name="plan" data-icon="inline-start" />
               Plan
             </Button>
+            {controllable &&
+              (running === 0 ? (
+                <Button
+                  variant="outline"
+                  disabled={control.isPending}
+                  onClick={() => controlApp("start")}
+                >
+                  <Icon name="play" data-icon="inline-start" />
+                  {control.isPending ? "Starting…" : "Start"}
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    variant="outline"
+                    disabled={control.isPending}
+                    onClick={() => setControlConfirm("restart")}
+                  >
+                    <Icon name="restart" data-icon="inline-start" />
+                    Restart
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={control.isPending}
+                    onClick={() => setControlConfirm("stop")}
+                  >
+                    <Icon name="stop" data-icon="inline-start" />
+                    Stop
+                  </Button>
+                </>
+              ))}
             {app.deployed && (
               <Button
                 variant="outline"
@@ -452,6 +513,46 @@ function DockerAppPage() {
                           {c.status || "—"}
                         </TableCell>
                         <TableCell className="px-2 text-right">
+                          {controllable && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    className="mr-1.5"
+                                    aria-label={`Start, stop or restart ${c.name}`}
+                                    disabled={containerAction.isPending}
+                                  />
+                                }
+                              >
+                                <Icon name="more" />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-44">
+                                {c.state !== "running" ? (
+                                  <DropdownMenuItem onClick={() => actOnContainer(c.name, "start")}>
+                                    <Icon name="play" />
+                                    Start
+                                  </DropdownMenuItem>
+                                ) : (
+                                  <>
+                                    <DropdownMenuItem
+                                      onClick={() => actOnContainer(c.name, "restart")}
+                                    >
+                                      <Icon name="restart" />
+                                      Restart
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() => actOnContainer(c.name, "stop")}
+                                    >
+                                      <Icon name="stop" />
+                                      Stop
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
                           <Button
                             variant="outline"
                             size="xs"
@@ -571,6 +672,24 @@ function DockerAppPage() {
         </div>
       )}
 
+      <ConfirmDialog
+        open={controlConfirm !== null}
+        onOpenChange={(open) => !open && setControlConfirm(null)}
+        destructive={controlConfirm === "stop"}
+        title={controlConfirm === "stop" ? `Stop ${app.name}` : `Restart ${app.name}`}
+        description={[
+          controlConfirm === "stop"
+            ? "Stops the app's containers (dependents first). It stays stopped, also after a server reboot, until Start or Apply."
+            : "Stops the app's containers and starts them again in dependency order: the same containers, so saved changes are not applied.",
+          app.needsApply ? "This app has changes not applied: use Apply for them." : null,
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        confirmLabel={controlConfirm === "stop" ? "Stop" : "Restart"}
+        pendingLabel={controlConfirm === "stop" ? "Stopping…" : "Restarting…"}
+        isPending={control.isPending}
+        onConfirm={() => controlConfirm && controlApp(controlConfirm)}
+      />
       <ConfirmDialog
         open={confirmMode !== null}
         onOpenChange={(open) => !open && setConfirmMode(null)}

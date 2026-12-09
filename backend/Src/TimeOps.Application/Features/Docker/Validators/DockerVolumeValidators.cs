@@ -10,7 +10,9 @@ public sealed class DockerVolumeListRequestValidator : AbstractValidator<DockerV
 
     public DockerVolumeListRequestValidator()
     {
-        RuleFor(x => x.Project).NotEmpty().MaximumLength(ComposeProject.NameMaxLength).Must(ComposeProject.IsValidName).WithMessage(ProjectMessage);
+        // No project = every volume of the host.
+        RuleFor(x => x.Project).MaximumLength(ComposeProject.NameMaxLength).Must(ComposeProject.IsValidName).WithMessage(ProjectMessage)
+            .When(x => x.Project is not null);
     }
 }
 

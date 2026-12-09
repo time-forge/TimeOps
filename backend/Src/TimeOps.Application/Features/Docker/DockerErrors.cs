@@ -54,6 +54,7 @@ public static class DockerAppErrors
         public const string TemplateValuesUnreadable = "DOCKER_APP_TEMPLATE_VALUES_UNREADABLE";
         public const string System = "DOCKER_APP_SYSTEM";
         public const string NameReserved = "DOCKER_APP_NAME_RESERVED";
+        public const string NoContainers = "DOCKER_APP_NO_CONTAINERS";
     }
 
     public static AppError NotFound(Guid appId) =>
@@ -127,6 +128,10 @@ public static class DockerAppErrors
     public static AppError NothingToUninstall(string name) =>
         AppError.BadRequest(Codes.NothingToUninstall, $"Docker application '{name}' has nothing deployed to uninstall.");
 
+    /// <summary>Start / stop / restart of an application whose project has no container on its host (never applied, or removed).</summary>
+    public static AppError NoContainers(string name) =>
+        AppError.Conflict(Codes.NoContainers, $"Docker application '{name}' has no containers on its host: apply it first.");
+
     /// <summary>The instance application (TimeOps itself) is managed from Settings → Instance domain only.</summary>
     public static AppError System(string name) =>
         AppError.Conflict(Codes.System,
@@ -161,10 +166,31 @@ public static class DockerContainerErrors
     public static class Codes
     {
         public const string NotFound = "DOCKER_CONTAINER_NOT_FOUND";
+        public const string Protected = "DOCKER_CONTAINER_PROTECTED";
     }
 
     public static AppError NotFound(string container, string host) =>
         AppError.NotFound(Codes.NotFound, $"No container '{container}' on Docker host '{host}'.");
+
+    public static AppError Protected(string container) =>
+        AppError.Conflict(Codes.Protected, $"Container '{container}' is TimeOps itself: it is not stopped, restarted or deleted from TimeOps.");
+}
+
+public static class DockerImageErrors
+{
+    public static class Codes
+    {
+        public const string NotFound = "DOCKER_IMAGE_NOT_FOUND";
+        public const string InUse = "DOCKER_IMAGE_IN_USE";
+    }
+
+    public static AppError NotFound(string image, string host) =>
+        AppError.NotFound(Codes.NotFound, $"No image '{image}' on Docker host '{host}'.");
+
+    public static AppError InUse(string image, IReadOnlyCollection<string> containers) =>
+        AppError.Conflict(Codes.InUse, containers.Count > 0
+            ? $"Image '{image}' is used by {string.Join(", ", containers)}. Delete those containers first (stopped ones count)."
+            : $"Image '{image}' is used by a running container.");
 }
 
 public static class DockerVolumeErrors
@@ -185,6 +211,5 @@ public static class DockerVolumeErrors
             : $"Volume '{volume}' is in use. Uninstall the application first.");
 
     public static AppError NotDeletable(string volume) =>
-        AppError.Conflict(Codes.NotDeletable,
-            $"Volume '{volume}' does not belong to a Docker application of this workspace (or belongs to a system application): TimeOps does not remove it.");
+        AppError.Conflict(Codes.NotDeletable, $"Volume '{volume}' belongs to TimeOps itself (its database): it is not removed from TimeOps.");
 }

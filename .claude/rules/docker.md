@@ -65,12 +65,29 @@ Spec: `docs/superpowers/specs/2026-12-08-docker-volumes-tab-design.md`.
   the compose label `DockerLabels.ComposeProject`, its containers' mounts with one `GET /containers/json?all=true`, sizes
   from `/system/df?type=volume` only when asked), never stored. Host-level service `IDockerVolumeService`; the app page
   passes its name as the project.
-- **Deletion guard** (`DockerVolumeService.DeleteAsync`): the volume's compose project must be a `DockerAppRole.App`
-  application of the workspace on that host (never TimeOps' instance, the proxy, or a project TimeOps did not create),
-  and no container may use it (Docker answers 409; stopped containers count). Audited `docker.volume.delete` after the
-  removal. Bind mounts are shown only, never removed. The trust anchor is the volume's `com.docker.compose.project` label:
-  someone with Docker access could label a volume with an application's name, which only ever exposes volumes of that
-  workspace's own application.
+- **Deletion rule** (changed 2026-12-08 with the host pages): any volume no container uses may be deleted, the person
+  is responsible; Docker answers 409 for one in use (stopped containers count). **TimeOps' own** volumes (project
+  `timeops`, its database) are never deleted (`DOCKER_VOLUME_NOT_DELETABLE`). Audited `docker.volume.delete` after the
+  removal. Bind mounts are shown only, never removed.
+
+## Host pages: containers, images; app start / stop / restart
+
+Spec: `docs/superpowers/specs/2026-12-08-docker-host-pages-design.md`.
+
+- Host-level services read and change the daemon through the Docker API (`DockerClient.HostObjects.cs`), nothing stored:
+  `IDockerContainerService` (list, actions, delete, logs), `IDockerImageService` (list, delete, prune),
+  `IDockerVolumeService`. Containers by `ContainerRef`, images by id only (`ImageRef`, `sha256:` + 64 hex), all in the
+  HTTP path; 404 / 409 / 304 are results, not exceptions.
+- **Who owns what** is decided in one place, `DockerOwnership.ManagedBy` (Application): the compose project label against
+  the workspace's applications on that host (`IDockerAppRepository.ListOnHostAsync`); project `timeops` = TimeOps itself
+  and `timeops-proxy` = the proxy even before they exist as applications.
+- **TimeOps itself is protected** (`DockerOwnership.IsProtected`): its container is never started, stopped, restarted or
+  deleted and its volumes never deleted from TimeOps. Everything else is allowed (the UI confirms, the consequence explained; delete is
+  type-to-confirm); a container of an application with an active run is refused (`DOCKER_APP_RUN_ACTIVE`).
+- Every change is audited after it happened (`docker.container.*`, `docker.image.delete` / `prune`).
+- Application start / stop / restart (`IDockerAppControlService`) reuse the container actions: the app's containers in
+  `ComposeOrder.StartOrder` (`depends_on`), stop reversed, restart = stop all then start all, then `RefreshAsync`. Not
+  runs (no log, no host lock); system applications refused.
 
 ## Runs
 

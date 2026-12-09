@@ -42,6 +42,12 @@ public static class AuditActions
     public const string DockerProxyInstall = "docker.proxy.install";
     public const string DockerProxyCaChange = "docker.proxy.ca_change";
     public const string DockerVolumeDelete = "docker.volume.delete";
+    public const string DockerContainerStart = "docker.container.start";
+    public const string DockerContainerStop = "docker.container.stop";
+    public const string DockerContainerRestart = "docker.container.restart";
+    public const string DockerContainerDelete = "docker.container.delete";
+    public const string DockerImageDelete = "docker.image.delete";
+    public const string DockerImagePrune = "docker.image.prune";
     public const string BaseDomainCreate = "docker.base_domain.create";
     public const string BaseDomainUpdate = "docker.base_domain.update";
     public const string BaseDomainDelete = "docker.base_domain.delete";

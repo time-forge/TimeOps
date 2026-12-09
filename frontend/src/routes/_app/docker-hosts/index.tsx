@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { createFileRoute } from "@tanstack/react-router"
+import { Link, createFileRoute } from "@tanstack/react-router"
 import { Container, Plus } from "lucide-react"
 
 import type { DockerHost } from "@/@types/models"
@@ -108,7 +108,16 @@ function DockerHostsPage() {
             ) : (
               hosts.map((host) => (
                 <TableRow key={host.id}>
-                  <TableCell className="px-4 py-3 font-semibold">{host.name}</TableCell>
+                  <TableCell className="px-4 py-3 font-semibold">
+                    <Link
+                      to="/docker-hosts/$hostId/containers"
+                      params={{ hostId: host.id }}
+                      className="hover:text-primary hover:underline"
+                      title="Containers, images and volumes of this host"
+                    >
+                      {host.name}
+                    </Link>
+                  </TableCell>
                   <TableCell className="px-4">
                     {host.serverName ?? "—"}
                     {host.serverHost && (

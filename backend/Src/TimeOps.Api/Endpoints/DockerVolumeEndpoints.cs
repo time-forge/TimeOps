@@ -22,7 +22,7 @@ public sealed class DockerVolumeEndpoints : IEndpoint
     {
         var volumes = group.MapGroup(WorkspaceGroup + Group).WithTags(Tag);
 
-        volumes.MapGet("", async (Guid workspaceId, Guid hostId, string project, bool? sizes, HttpContext http, IDockerVolumeService service,
+        volumes.MapGet("", async (Guid workspaceId, Guid hostId, string? project, bool? sizes, HttpContext http, IDockerVolumeService service,
                     CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.ListAsync(workspaceId, hostId, new DockerVolumeListRequest(project, sizes), ct)))
             .WithName(Operations.List)

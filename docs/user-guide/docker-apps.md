@@ -208,7 +208,10 @@ server from another file, the run fails. Rename the app, or stop that project fi
 
 The header shows the app's state: **Error** when its last run failed, else from its containers **Running** (all up),
 **Degraded** (some up), **Stopped** (none up) or **Not deployed**; **changes not applied** when the configuration was
-saved after the last apply (apply to put it on the server). Then **Apply**, **Plan**, **Uninstall** and **Delete**. When
+saved after the last apply (apply to put it on the server). Then **Apply**, **Plan**, **Start** (when nothing runs) or
+**Restart** and **Stop**, **Uninstall** and **Delete**. Start, Stop and Restart act on the app's containers in dependency
+order (a database before the app using it) and keep the same containers: saved changes need **Apply**. A stopped app
+stays stopped, also after the server reboots, until Start or Apply. When
 the Docker host is busy with another run, **Inspect active run** shows that run (and lets you cancel it). Below it, the tabs:
 
 - **Containers**: the containers seen after the last run, with their image, state, ports (`5433→5432` = published on
@@ -300,6 +303,19 @@ for any domain. TimeOps does not appear in the Docker apps list (it is a system 
 you cannot use for your own apps), but its domain shows under Networking → Domains. **Remove** in the same card stops
 routing the domain; TimeOps keeps running and stays reachable on its port.
 
+## Docker host pages
+
+Click a host's name on **Docker hosts** to open its own menu, for people who know Docker:
+
+- **Containers**: every container of the server, not only TimeOps' apps, with who manages it (an app, the proxy,
+  TimeOps, another compose project, or nothing). Start, stop, restart or delete any of them; the confirmation says what
+  happens (an app shows Degraded until its next apply; stopping the proxy stops every domain of the host). **TimeOps'
+  own container cannot be changed from here.** Live reads the server every 15 seconds.
+- **Images**: every image with the containers using it. Delete one no container uses, or **Remove unused images** to
+  free disk space (apps pull what they need again on their next apply).
+- **Volumes**: every volume of the server with who manages it, the same table, backup guide and delete as an app's
+  Volumes tab.
+
 ## Volumes
 
 The **Volumes** tab lists where the app keeps its data, read from the server when you open it:
@@ -314,8 +330,9 @@ The **Volumes** tab lists where the app keeps its data, read from the server whe
   it to your computer (`scp`), and restore it (after an uninstall: empties the volume, then unpacks the archive with
   the files' owners). Scheduled backups and a backup history come later. Back up each volume of the app; for a database volume,
   uninstall the app first or use the database's own dump tool (`pg_dump`, `mysqldump`) so the copy is consistent.
-- **Delete**: only after the app is uninstalled (a container that still exists, even stopped, keeps its volumes), and
-  only volumes of this app. Type the volume's name to confirm; the data cannot be recovered.
+- **Delete**: only once no container uses it (uninstall the app first; a container that still exists, even stopped,
+  keeps its volumes). Type the volume's name to confirm; the data cannot be recovered. TimeOps' own volume (its
+  database) cannot be deleted.
 
 ## Delete
 

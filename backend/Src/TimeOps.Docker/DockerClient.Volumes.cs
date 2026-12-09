@@ -8,12 +8,15 @@ public sealed partial class DockerApiSession
 {
     private const string Delete = "DELETE";
 
-    /// <summary>The volumes compose created for <paramref name="project"/> (label filter), kept ones included.</summary>
-    public async Task<IReadOnlyList<VolumeInfo>> ListVolumesAsync(string project, CancellationToken ct)
+    /// <summary>
+    /// The volumes compose created for <paramref name="project"/> (label filter), kept ones included; null = every volume
+    /// of the host.
+    /// </summary>
+    public async Task<IReadOnlyList<VolumeInfo>> ListVolumesAsync(string? project, CancellationToken ct)
     {
-        if (!ComposeProject.IsValidName(project)) throw new ArgumentException("Not a compose project name.", nameof(project));
-        var response = await _client.SendApiAsync(_connection, Get,
-            $"{DockerApiConnection.ApiPrefix}/volumes?filters={LabelFilter(DockerLabels.ComposeProject, project)}", null, ct);
+        if (project is not null && !ComposeProject.IsValidName(project)) throw new ArgumentException("Not a compose project name.", nameof(project));
+        var query = project is null ? "" : $"?filters={LabelFilter(DockerLabels.ComposeProject, project)}";
+        var response = await _client.SendApiAsync(_connection, Get, $"{DockerApiConnection.ApiPrefix}/volumes{query}", null, ct);
         DockerClient.EnsureApiOk(response, DockerClient.Operations.VolumeList);
         var body = JsonSerializer.Deserialize<VolumeListBody>(response.Body, Json) ?? throw DockerClient.ApiUnreadable(DockerClient.Operations.VolumeList);
         return [.. (body.Volumes ?? []).Where(v => v.Name is { Length: > 0 }).Select(ToVolume).OrderBy(v => v.Name, StringComparer.Ordinal)];
@@ -39,6 +42,9 @@ public sealed partial class DockerApiSession
         if (!ComposeProject.IsValidName(project)) throw new ArgumentException("Not a compose project name.", nameof(project));
         return ListContainerMountsAsync(LabelFilter(DockerLabels.ComposeProject, project), ct);
     }
+
+    /// <summary>Every container of the host (running or stopped) with its mounts.</summary>
+    public Task<IReadOnlyList<ProjectContainerMounts>> ListAllMountsAsync(CancellationToken ct) => ListContainerMountsAsync(null, ct);
 
     /// <summary>The containers (running or stopped) that mount volume <paramref name="name"/>.</summary>
     public async Task<IReadOnlyList<string>> ListVolumeUsersAsync(string name, CancellationToken ct)
@@ -81,9 +87,10 @@ public sealed partial class DockerApiSession
     private static string Filter(string key, string value) =>
         Uri.EscapeDataString(JsonSerializer.Serialize(new Dictionary<string, string[]> { [key] = [value] }));
 
-    private async Task<IReadOnlyList<ProjectContainerMounts>> ListContainerMountsAsync(string filter, CancellationToken ct)
+    private async Task<IReadOnlyList<ProjectContainerMounts>> ListContainerMountsAsync(string? filter, CancellationToken ct)
     {
-        var response = await _client.SendApiAsync(_connection, Get, $"{DockerApiConnection.ApiPrefix}/containers/json?all=true&filters={filter}", null, ct);
+        var query = filter is null ? "" : $"&filters={filter}";
+        var response = await _client.SendApiAsync(_connection, Get, $"{DockerApiConnection.ApiPrefix}/containers/json?all=true{query}", null, ct);
         DockerClient.EnsureApiOk(response, DockerClient.Operations.ContainerList);
         var body = JsonSerializer.Deserialize<List<ContainerListItem>>(response.Body, Json)
             ?? throw DockerClient.ApiUnreadable(DockerClient.Operations.ContainerList);

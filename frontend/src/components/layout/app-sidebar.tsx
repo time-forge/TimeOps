@@ -16,22 +16,76 @@ import {
 import { Badge } from "@/components/ui/badge"
 import {
   clusterNav,
+  dockerHostNav,
   globalFooterNav,
   isNavLink,
   visibleGlobalNav,
   type GlobalNavItem,
 } from "@/config/navigation"
 import { useGetClusterById } from "@/hooks/api/use-cluster"
+import { useGetDockerHostList } from "@/hooks/api/use-docker"
 import { useRuntimeMode } from "@/hooks/api/use-navigation-settings"
 import { useClusterContext } from "@/hooks/use-cluster-context"
+import { useDockerHostContext } from "@/hooks/use-docker-host-context"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 
 export function AppSidebar() {
   const clusterId = useClusterContext()
+  const dockerHostId = useDockerHostContext()
   return (
     <Sidebar className="top-(--header-height) h-[calc(100svh-var(--header-height))]!">
-      {clusterId ? <ClusterSidebarContent clusterId={clusterId} /> : <GlobalSidebarContent />}
+      {clusterId ? (
+        <ClusterSidebarContent clusterId={clusterId} />
+      ) : dockerHostId ? (
+        <DockerHostSidebarContent hostId={dockerHostId} />
+      ) : (
+        <GlobalSidebarContent />
+      )}
     </Sidebar>
+  )
+}
+
+/** A Docker host's own menu (like a cluster's): back to the hosts list, then its pages. */
+function DockerHostSidebarContent({ hostId }: { hostId: string }) {
+  const { pathname } = useLocation()
+  const { data: hosts } = useGetDockerHostList(useWorkspaceId())
+  const host = hosts?.find((h) => h.id === hostId)
+  const base = `/docker-hosts/${hostId}`
+
+  return (
+    <SidebarContent>
+      <SidebarGroup>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              render={<Link to="/docker-hosts" />}
+              className="text-muted-foreground"
+            >
+              <ChevronLeft />
+              <span>All Docker hosts</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarGroup>
+      <SidebarGroup>
+        <SidebarGroupLabel className="truncate">{host?.name ?? "Docker host"}</SidebarGroupLabel>
+        <SidebarGroupContent>
+          <SidebarMenu>
+            {dockerHostNav.map((item) => (
+              <SidebarMenuItem key={item.page}>
+                <SidebarMenuButton
+                  isActive={pathname.startsWith(`${base}/${item.page}`)}
+                  render={<Link to={`/docker-hosts/$hostId/${item.page}`} params={{ hostId }} />}
+                >
+                  <item.icon />
+                  <span>{item.title}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarGroupContent>
+      </SidebarGroup>
+    </SidebarContent>
   )
 }
 

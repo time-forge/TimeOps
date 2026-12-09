@@ -150,23 +150,52 @@ public sealed class DockerVolumeTests(DockerApiFactory api) : IClassFixture<Dock
         Assert.Contains("pg", audit.Details ?? "", StringComparison.Ordinal);
     }
 
+    /// <summary>A project someone runs without TimeOps: shown as another project's, and deletable (the person's call).</summary>
     [Fact]
-    public async Task Delete_VolumeOfNoApplication_IsNotDeletable()
+    public async Task Delete_VolumeOfAnotherProject_IsDeleted()
     {
         var (ws, hostId, hostName) = await HostAsync();
-        // A project someone runs on the host without TimeOps: its volume is never TimeOps' to remove.
         api.Docker.Files.GetOrAdd(hostName, _ => new())["other"] = "services:\n  x:\n    image: x:1\n    volumes:\n      - data:/data\nvolumes:\n  data:\n";
 
-        var list = await ApiAssert.Success<DockerVolumeListResponse>(await ListAsync(ws, hostId, "other"));
-        Assert.False(Assert.Single(list.Volumes).Deletable);
+        var volume = Assert.Single((await ApiAssert.Success<DockerVolumeListResponse>(await ListAsync(ws, hostId, "other"))).Volumes);
+        Assert.Equal((true, DockerManagedKind.Project, "other"), (volume.Deletable, volume.ManagedBy.Kind, volume.ManagedBy.Project));
 
-        await ApiAssert.Error(await DeleteAsync(ws, hostId, "other_data"), HttpStatusCode.Conflict, DockerVolumeErrors.Codes.NotDeletable);
-        Assert.False(api.DockerApi.RemovedVolumes.ContainsKey((hostName, "other_data")));
+        Assert.Equal(HttpStatusCode.NoContent, (await DeleteAsync(ws, hostId, "other_data")).StatusCode);
+        Assert.True(api.DockerApi.RemovedVolumes.ContainsKey((hostName, "other_data")));
     }
 
-    /// <summary>The proxy is a system application: a volume of its project is never removed, even when nothing mounts it.</summary>
+    /// <summary>TimeOps' own volume holds its database: never deletable, even when nothing mounts it.</summary>
     [Fact]
-    public async Task Delete_VolumeOfTheProxy_IsNotDeletable()
+    public async Task Delete_VolumeOfTimeOpsItself_IsNotDeletable()
+    {
+        var (ws, hostId, hostName) = await HostAsync();
+        api.Docker.Files.GetOrAdd(hostName, _ => new())["timeops"] = "services:\n  timeops:\n    image: x:1\n    volumes:\n      - data:/data\nvolumes:\n  data:\n";
+
+        var volume = Assert.Single((await ApiAssert.Success<DockerVolumeListResponse>(await ListAsync(ws, hostId, "timeops"))).Volumes);
+        Assert.Equal((false, DockerManagedKind.Instance), (volume.Deletable, volume.ManagedBy.Kind));
+
+        await ApiAssert.Error(await DeleteAsync(ws, hostId, "timeops_data"), HttpStatusCode.Conflict, DockerVolumeErrors.Codes.NotDeletable);
+        Assert.False(api.DockerApi.RemovedVolumes.ContainsKey((hostName, "timeops_data")));
+    }
+
+    [Fact]
+    public async Task List_WithoutProject_ListsEveryVolumeOfTheHost_WithItsOwner()
+    {
+        var (ws, hostId, hostName) = await HostAsync();
+        var app = await AppliedPostgresAsync(ws, hostId);
+        api.Docker.Files.GetOrAdd(hostName, _ => new())["other"] = "services:\n  x:\n    image: x:1\n    volumes:\n      - data:/data\nvolumes:\n  data:\n";
+
+        var list = await ApiAssert.Success<DockerVolumeListResponse>(await ws.Client.GetAsync(VolumesUrl(ws, hostId), Ct));
+
+        Assert.Null(list.Project);
+        var pg = Assert.Single(list.Volumes, v => v.Name == "pg_data");
+        Assert.Equal(new DockerManagedBy(DockerManagedKind.App, app.Id, "pg", "pg"), pg.ManagedBy);
+        Assert.Equal(DockerManagedKind.Project, Assert.Single(list.Volumes, v => v.Name == "other_data").ManagedBy.Kind);
+    }
+
+    /// <summary>The proxy's volume is the person's call too (the page warns): deletable once nothing mounts it.</summary>
+    [Fact]
+    public async Task Delete_VolumeOfTheProxy_NotMounted_IsDeleted()
     {
         var (ws, hostId, hostName) = await HostAsync();
         var installed = await ApiAssert.Success<DockerProxyInstallResponse>(await ws.Client.PostAsJsonAsync(
@@ -185,11 +214,11 @@ public sealed class DockerVolumeTests(DockerApiFactory api) : IClassFixture<Dock
         api.Docker.Running[hostName].TryRemove(DockerProxy.Project, out _);
 
         var listed = Assert.Single((await ApiAssert.Success<DockerVolumeListResponse>(await ListAsync(ws, hostId, DockerProxy.Project))).Volumes);
-        Assert.Equal(($"{DockerProxy.Project}_certs", false), (listed.Name, listed.Deletable));
+        Assert.Equal(($"{DockerProxy.Project}_certs", true, DockerManagedKind.Proxy), (listed.Name, listed.Deletable, listed.ManagedBy.Kind));
         Assert.Empty(listed.Mounts);
 
-        await ApiAssert.Error(await DeleteAsync(ws, hostId, $"{DockerProxy.Project}_certs"), HttpStatusCode.Conflict, DockerVolumeErrors.Codes.NotDeletable);
-        Assert.False(api.DockerApi.RemovedVolumes.ContainsKey((hostName, $"{DockerProxy.Project}_certs")));
+        Assert.Equal(HttpStatusCode.NoContent, (await DeleteAsync(ws, hostId, $"{DockerProxy.Project}_certs")).StatusCode);
+        Assert.True(api.DockerApi.RemovedVolumes.ContainsKey((hostName, $"{DockerProxy.Project}_certs")));
     }
 
     [Fact]

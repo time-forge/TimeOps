@@ -13,8 +13,8 @@ namespace TimeOps.Infra.Services.Docker;
 
 /// <summary>
 /// Volumes of a Docker host through the Docker API over its SSH session (<see cref="DockerHostSessions"/>): read on demand,
-/// nothing stored. A volume is removed only when it belongs to a non-system application of the workspace (its compose
-/// project label = the application's name on that host) and no container uses it.
+/// nothing stored; a compose project's or every volume of the host. Any volume no container uses may be removed (the
+/// person is responsible), except TimeOps' own (its database).
 /// </summary>
 public sealed class DockerVolumeService(
     IDockerHostRepository hosts,
@@ -31,13 +31,14 @@ public sealed class DockerVolumeService(
         if (!validation.IsValid) return AppError.Validation(validation);
         var host = await hosts.FindAsync(workspaceId, dockerHostId, ct);
         if (host is null) return DockerHostErrors.NotFound(dockerHostId);
-        var removable = IsRemovable(await apps.FindByNameAsync(workspaceId, dockerHostId, request.Project, ct));
+        var appsByName = DockerOwnership.ByName(await apps.ListOnHostAsync(workspaceId, dockerHostId, ct));
         try
         {
             await using var session = await sessions.OpenAsync(host, ct);
             await using var api = await session.Client.OpenApiSessionAsync(ct);
             var volumes = await api.ListVolumesAsync(request.Project, ct);
-            var containers = await api.ListProjectMountsAsync(request.Project, ct);
+            // Every container of the host for a host-wide list: a volume may be mounted by another project's container.
+            var containers = request.Project is { } project ? await api.ListProjectMountsAsync(project, ct) : await api.ListAllMountsAsync(ct);
             var sizes = request.Sizes == true ? await api.VolumeSizesAsync(ct) : null;
 
             var items = volumes.Select(v =>
@@ -46,8 +47,9 @@ public sealed class DockerVolumeService(
                     .SelectMany(c => c.Mounts.Where(m => m.Type == ContainerMount.VolumeType && m.Name == v.Name)
                         .Select(m => new DockerVolumeMountResponse(c.Service, c.Container, m.Destination, m.ReadOnly)))
                     .ToList();
+                var owner = DockerOwnership.ManagedBy(v.Project, appsByName);
                 return new DockerVolumeResponse(v.Name, v.ComposeVolume, v.Driver, v.CreatedAt, v.Mountpoint,
-                    sizes?.GetValueOrDefault(v.Name), mounts, removable && mounts.Count == 0);
+                    sizes?.GetValueOrDefault(v.Name), mounts, mounts.Count == 0 && !DockerOwnership.IsProtected(owner), owner);
             }).ToList();
             var binds = containers
                 .SelectMany(c => c.Mounts.Where(m => m.Type == ContainerMount.BindType && m.Source is { Length: > 0 })
@@ -67,18 +69,17 @@ public sealed class DockerVolumeService(
         if (!validation.IsValid) return AppError.Validation(validation);
         var host = await hosts.FindAsync(workspaceId, dockerHostId, ct);
         if (host is null) return DockerHostErrors.NotFound(dockerHostId);
-        string project;
+        string? project;
         try
         {
             await using var session = await sessions.OpenAsync(host, ct);
             await using var api = await session.Client.OpenApiSessionAsync(ct);
             var volume = await api.InspectVolumeAsync(request.Name, ct);
             if (volume is null) return DockerVolumeErrors.NotFound(request.Name, host.Name);
-            // Only a compose volume of one of this workspace's non-system applications on this host: never TimeOps' own,
-            // the proxy's certificates, or a volume someone made by hand.
-            if (volume.Project is not { } owner || !IsRemovable(await apps.FindByNameAsync(workspaceId, dockerHostId, owner, ct)))
-                return DockerVolumeErrors.NotDeletable(request.Name);
-            project = owner;
+            // Never TimeOps' own volume (its database); anything else is the person's call (Docker refuses one in use).
+            var owner = DockerOwnership.ManagedBy(volume.Project, DockerOwnership.ByName(await apps.ListOnHostAsync(workspaceId, dockerHostId, ct)));
+            if (DockerOwnership.IsProtected(owner)) return DockerVolumeErrors.NotDeletable(request.Name);
+            project = volume.Project;
             switch (await api.RemoveVolumeAsync(request.Name, ct))
             {
                 case VolumeRemoval.NotFound:
@@ -94,6 +95,4 @@ public sealed class DockerVolumeService(
         await audit.RecordAsync(DockerAudit.VolumeDelete(workspaceId, dockerHostId, request.Name, project), ct);
         return Result.Ok();
     }
-
-    private static bool IsRemovable(DockerApp? app) => app is { Role: DockerAppRole.App };
 }

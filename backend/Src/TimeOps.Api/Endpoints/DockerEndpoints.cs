@@ -95,6 +95,9 @@ public sealed class DockerAppEndpoints : IEndpoint
     public const string Root = "/";
     public const string ById = "/{appId:guid}";
     public const string Refresh = ById + "/refresh";
+    public const string Start = ById + "/start";
+    public const string Stop = ById + "/stop";
+    public const string Restart = ById + "/restart";
     public const string RevealTemplateValue = ById + "/template-values/{input}/reveal";
     private const string WorkspaceGroup = WorkspaceEndpoints.Group + WorkspaceEndpoints.ById;
     private const string UnknownUser = "unknown";
@@ -106,6 +109,9 @@ public sealed class DockerAppEndpoints : IEndpoint
         public const string Create = "CreateDockerApp";
         public const string Update = "UpdateDockerApp";
         public const string Refresh = "RefreshDockerApp";
+        public const string Start = "StartDockerApp";
+        public const string Stop = "StopDockerApp";
+        public const string Restart = "RestartDockerApp";
         public const string RevealTemplateValue = "RevealDockerAppTemplateValue";
         public const string Delete = "DeleteDockerApp";
     }
@@ -153,6 +159,21 @@ public sealed class DockerAppEndpoints : IEndpoint
             .Produces<ApiResponse<DockerAppResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
+
+        // Start / stop / restart the application's containers in dependency order (not runs; saved changes are not applied).
+        foreach (var (route, name, action) in new (string, string, Func<IDockerAppControlService, Guid, Guid, CancellationToken, Task<FluentResults.Result<DockerAppResponse>>>)[]
+                 {
+                     (Start, Operations.Start, (s, w, a, ct) => s.StartAsync(w, a, ct)),
+                     (Stop, Operations.Stop, (s, w, a, ct) => s.StopAsync(w, a, ct)),
+                     (Restart, Operations.Restart, (s, w, a, ct) => s.RestartAsync(w, a, ct)),
+                 })
+            apps.MapPost(route, async (Guid workspaceId, Guid appId, HttpContext http, IDockerAppControlService service, CancellationToken ct) =>
+                    ApiResults.FromResult(http, await action(service, workspaceId, appId, ct)))
+                .WithName(name)
+                .Produces<ApiResponse<DockerAppResponse>>()
+                .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+                .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict)
+                .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
 
         // POST: a read that exposes a secret is an action (audited), never cached or prefetched like a GET.
         apps.MapPost(RevealTemplateValue, async (Guid workspaceId, Guid appId, string input, HttpContext http, IDockerAppService service,

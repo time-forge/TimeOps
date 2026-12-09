@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import type {
+  DockerContainerAction,
   CreateDockerAppRequest,
   CreateDockerHostRequest,
   DockerAppListQuery,
@@ -19,6 +20,8 @@ import {
   dockerAppRunService,
   dockerAppService,
   dockerContainerService,
+  dockerHostContainerService,
+  dockerImageService,
   dockerDomainService,
   dockerHostService,
   dockerProxyService,
@@ -45,6 +48,16 @@ export const DOCKER_QUERY_KEYS = {
     project?: string,
     sizes?: boolean
   ) => ["UseGetDockerVolumes", workspaceId, hostId, project, sizes ?? false],
+  UseGetDockerHostContainers: (workspaceId?: string, hostId?: string) => [
+    "UseGetDockerHostContainers",
+    workspaceId,
+    hostId,
+  ],
+  UseGetDockerImages: (workspaceId?: string, hostId?: string) => [
+    "UseGetDockerImages",
+    workspaceId,
+    hostId,
+  ],
   UseGetDockerAppList: (workspaceId?: string, query?: DockerAppListQuery) =>
     query ? ["UseGetDockerAppList", workspaceId, query] : ["UseGetDockerAppList", workspaceId],
   UseGetDockerAppById: (workspaceId?: string, appId?: string) => [
@@ -421,8 +434,8 @@ export const useDetectDockerHostAddresses = (workspaceId?: string, options?: Act
 }
 
 /**
- * A compose project's volumes and bind mounts, read from the host (an SSH session per read: no polling). `sizes` measures
- * the volumes too (Docker walks the files: slow on large volumes).
+ * A compose project's volumes and bind mounts (no `project`: every volume of the host), read from the host (an SSH
+ * session per read: no polling). `sizes` measures the volumes too (Docker walks the files: slow on large volumes).
  */
 export const useGetDockerVolumes = (
   workspaceId: string | undefined,
@@ -432,8 +445,8 @@ export const useGetDockerVolumes = (
 ) =>
   useQuery({
     queryKey: DOCKER_QUERY_KEYS.UseGetDockerVolumes(workspaceId, hostId, project, sizes),
-    queryFn: () => dockerVolumeService.getList(workspaceId!, hostId!, project!, sizes),
-    enabled: Boolean(workspaceId && hostId && project),
+    queryFn: () => dockerVolumeService.getList(workspaceId!, hostId!, project, sizes),
+    enabled: Boolean(workspaceId && hostId),
     retry: false,
     placeholderData: (previous) => previous,
   })
@@ -446,6 +459,119 @@ export const useDeleteDockerVolume = (workspaceId?: string, options?: ActionOpti
       dockerVolumeService.remove(workspaceId!, hostId, name),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["UseGetDockerVolumes", workspaceId] }),
+    meta: options?.meta,
+  })
+}
+
+/** Host pages read the daemon again this often while Live is on (an SSH session per read). */
+export const DOCKER_HOST_POLL_MS = 15_000
+
+/** Every container of a Docker host, with who owns it; reads again while `live`. */
+export const useGetDockerHostContainers = (
+  workspaceId: string | undefined,
+  hostId: string | undefined,
+  live: boolean
+) =>
+  useQuery({
+    queryKey: DOCKER_QUERY_KEYS.UseGetDockerHostContainers(workspaceId, hostId),
+    queryFn: () => dockerHostContainerService.getList(workspaceId!, hostId!),
+    enabled: Boolean(workspaceId && hostId),
+    refetchInterval: live ? DOCKER_HOST_POLL_MS : false,
+    refetchIntervalInBackground: false,
+    retry: false,
+    placeholderData: (previous) => previous,
+  })
+
+/** What a container or image change can make stale: host lists, volumes, and the apps (their stored containers). */
+const useInvalidateHostObjects = () => {
+  const queryClient = useQueryClient()
+  return () =>
+    Promise.all([
+      // Each key's first element: every host, project and app at once.
+      queryClient.invalidateQueries({
+        queryKey: DOCKER_QUERY_KEYS.UseGetDockerHostContainers().slice(0, 1),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: DOCKER_QUERY_KEYS.UseGetDockerImages().slice(0, 1),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: DOCKER_QUERY_KEYS.UseGetDockerVolumes().slice(0, 1),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: DOCKER_QUERY_KEYS.UseGetDockerAppById().slice(0, 1),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: DOCKER_QUERY_KEYS.UseGetDockerAppList().slice(0, 1),
+      }),
+    ])
+}
+
+/** Starts, stops or restarts containers of a host, one by one in the order given. */
+export const useDockerContainerAction = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateHostObjects()
+  return useMutation({
+    mutationFn: ({
+      hostId,
+      action,
+      containers,
+    }: {
+      hostId: string
+      action: DockerContainerAction
+      containers: string[]
+    }) => dockerHostContainerService.act(workspaceId!, hostId, action, containers),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+/** Removes a container (running or not); its named volumes stay. */
+export const useDeleteDockerContainer = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateHostObjects()
+  return useMutation({
+    mutationFn: ({ hostId, name }: { hostId: string; name: string }) =>
+      dockerHostContainerService.remove(workspaceId!, hostId, name),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+/** Every image of a Docker host with the containers using it. */
+export const useGetDockerImages = (workspaceId: string | undefined, hostId: string | undefined) =>
+  useQuery({
+    queryKey: DOCKER_QUERY_KEYS.UseGetDockerImages(workspaceId, hostId),
+    queryFn: () => dockerImageService.getList(workspaceId!, hostId!),
+    enabled: Boolean(workspaceId && hostId),
+    retry: false,
+    placeholderData: (previous) => previous,
+  })
+
+export const useDeleteDockerImage = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateHostObjects()
+  return useMutation({
+    mutationFn: ({ hostId, id }: { hostId: string; id: string }) =>
+      dockerImageService.remove(workspaceId!, hostId, id),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+/** Removes every image no container uses; answers how many and the space reclaimed. */
+export const usePruneDockerImages = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateHostObjects()
+  return useMutation({
+    mutationFn: (hostId: string) => dockerImageService.prune(workspaceId!, hostId),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+/** Starts, stops or restarts an application (its containers in dependency order). */
+export const useControlDockerApp = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateHostObjects()
+  return useMutation({
+    mutationFn: ({ appId, action }: { appId: string; action: DockerContainerAction }) =>
+      dockerAppService.control(workspaceId!, appId, action),
+    onSuccess: invalidate,
     meta: options?.meta,
   })
 }
