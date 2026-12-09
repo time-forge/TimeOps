@@ -1,6 +1,7 @@
 using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.Docker.Templates;
 using TimeOps.Contracts.Docker;
+using TimeOps.Docker;
 using Xunit;
 
 namespace TimeOps.IntegrationTests.FeatureTests.DockerTest;
@@ -86,6 +87,24 @@ public sealed class DockerConnectionTests
             i => Assert.Null(DockerTemplateRenderer.Problem(i, DockerTemplateRenderer.Generate(i))));
     }
 
+    /// <summary>
+    /// The service on the shared network resolves names through both networks: another application's alias there (an
+    /// application name) would win over a private service of the same name (seen: WordPress reaching another app called
+    /// <c>mariadb</c>). So every other service of such a template has a name no application can have (e.g. <c>app_db</c>).
+    /// </summary>
+    [Fact]
+    public void BuiltInTemplates_PrivateServicesOfASharedNetworkTemplate_CannotBeAnApplicationName()
+    {
+        var offenders = DockerTemplateCatalog.BuiltIn.All
+            .Where(t => t.SharedNetworkService is not null)
+            .SelectMany(t => ComposeOrder.StartOrder(t.Compose)
+                .Where(service => service != t.SharedNetworkService && ComposeProject.IsValidName(service))
+                .Select(service => $"{t.Name}: {service}"))
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
+
     [Theory]
     [InlineData("pgadmin", "pgadmin", 80, "postgresql")]
     [InlineData("cloudbeaver", "cloudbeaver", 8978, "cloudbeaver")]
@@ -93,6 +112,8 @@ public sealed class DockerConnectionTests
     [InlineData("uptime-kuma", "uptime-kuma", 3001, "uptime-kuma")]
     [InlineData("n8n", "n8n", 5678, "n8n")]
     [InlineData("nocodb", "nocodb", 8080, "nocodb")]
+    [InlineData("umami", "umami", 3000, "umami")]
+    [InlineData("wordpress", "wordpress", 80, "wordpress")]
     public void BuiltInAppTemplates_RenderWithDefaults_AndDescribeTheirWebInterface(string name, string service, int port, string icon)
     {
         var template = DockerTemplateCatalog.BuiltIn.Find(name)!;

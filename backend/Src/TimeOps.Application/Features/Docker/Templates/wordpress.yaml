@@ -1,0 +1,98 @@
+# WordPress with its own MariaDB: two containers in one application. WordPress waits for MariaDB to be healthy and reads
+# its database settings from the environment (WORDPRESS_DB_*), so passwords take any character (the MariaDB entrypoint
+# escapes its SQL too). Behind the host's proxy the official image trusts X-Forwarded-Proto, so a domain with HTTPS works
+# without extra settings. Whoever opens the site first runs the installer and creates the administrator: open it right
+# after the first apply, before a public domain. Only WordPress joins the host's shared network (web section); MariaDB
+# stays private to the application. Site files (themes, plugins, uploads) and the database in named volumes, logs capped.
+# The private database service is named app_db: an underscore, which an application name never has, so its name cannot
+# collide with another application's alias on the shared network (the web service is on both networks).
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: wordpress
+  title: WordPress
+  description: "Websites and blogs (official wordpress image) with its own MariaDB. Whoever opens it first creates the administrator."
+  version: 1
+  category: application
+  icon: wordpress
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["7.1", "7", "6.9"]
+      default: "7.1"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of wordpress (e.g. 7.1, or 7.1-php8.3-apache): pick a suggestion or type any tag."
+    db_password:
+      label: Database password
+      type: secret
+      generate: 32
+      description: "The password of the app's own MariaDB user wordpress, set on the first start only. Empty = generated, stored encrypted on this app."
+    root_password:
+      label: Database root password
+      type: secret
+      generate: 32
+      description: "MariaDB's root password, set on the first start only. Empty = generated, stored encrypted on this app."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes WordPress (80) on this port of the server; empty = not published (use a domain). Whoever opens it first runs the installer: do that right after the first apply."
+  compose: |
+    services:
+      wordpress:
+        image: "wordpress:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          WORDPRESS_DB_HOST: "app_db"
+          WORDPRESS_DB_NAME: "wordpress"
+          WORDPRESS_DB_USER: "wordpress"
+          WORDPRESS_DB_PASSWORD: "{{ inputs.db_password }}"
+        ports:
+          - "{{ inputs.port }}:80"
+        volumes:
+          - data:/var/www/html
+        depends_on:
+          app_db:
+            condition: service_healthy
+        healthcheck:
+          test: ["CMD", "curl", "-f", "-o", "/dev/null", "http://127.0.0.1"]
+          interval: 5s
+          timeout: 10s
+          retries: 20
+          start_period: 30s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+      app_db:
+        image: "mariadb:11.8"
+        restart: unless-stopped
+        environment:
+          MARIADB_DATABASE: "wordpress"
+          MARIADB_USER: "wordpress"
+          MARIADB_PASSWORD: "{{ inputs.db_password }}"
+          MARIADB_ROOT_PASSWORD: "{{ inputs.root_password }}"
+        volumes:
+          - db:/var/lib/mysql
+        healthcheck:
+          test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+          interval: 5s
+          timeout: 20s
+          retries: 30
+          start_period: 30s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+      db:
+  web:
+    service: wordpress
+    port: 80

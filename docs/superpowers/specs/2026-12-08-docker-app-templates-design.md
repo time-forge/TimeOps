@@ -1,4 +1,4 @@
-# Docker app templates: pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n, NocoDB
+# Docker app templates: pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n, NocoDB, Umami, WordPress
 
 Status: built (2026-12-08). Builds on `2026-12-04-docker-templates-design.md` and
 `2026-12-08-docker-shared-network-design.md`.
@@ -13,7 +13,7 @@ single-container apps. Two things the database templates never needed: a databas
 
 | Topic | Decision | Why |
 |---|---|---|
-| Which | **pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n, NocoDB** (category `application`) | Tools for the database templates, the monitoring app most installs start with, workflow automation, and a spreadsheet interface on databases |
+| Which | **pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n, NocoDB, Umami, WordPress** (category `application`) | Tools for the database templates, the monitoring app most installs start with, workflow automation, and a spreadsheet interface on databases |
 | Source | The compose files of a public catalog of self-hosted templates, rewritten in the TimeOps template format (inputs, capped logs, optional host port, health check kept) | Known-good images, health checks and paths; not tested here before the user installs them |
 | `web` section | New optional template section `web: { service, port }`: the application's web interface | A domain defaults to that service and port (`DockerAppDomainService.DefaultPortFor`: web, then connection, then the first container port); pgAdmin's image exposes 80 and 443, so "first port" could pick 443 |
 | Shared network | A template joins `timeops-network` under the application name when it has a `connection` **or** a `web` section (`DockerTemplate.SharedNetworkService`: the connection's service, else the web's) | An admin UI must reach the databases by their app name (`postgres:5432`); Uptime Kuma monitors the other apps the same way |
@@ -30,7 +30,27 @@ single-container apps. Two things the database templates never needed: a databas
 | `redisinsight` | `redis/redisinsight:3.10` (`2.70`) | `redisinsight:5540` | version, encryption key, host port | `/data` |
 | `uptime-kuma` | `louislam/uptime-kuma:2` (`1`) | `uptime-kuma:3001` | version, host port | `/app/data` |
 | `nocodb` | `nocodb/nocodb:2026.11.0` (`2026.10.1`) + `postgres:16-alpine` | `nocodb:8080` | version, public URL, JWT secret, database password, host port | `/usr/app/data`, PostgreSQL data |
+| `wordpress` | `wordpress:7.1` (`7`, `6.9`) + `mariadb:11.8` | `wordpress:80` | version, database password, database root password, host port | `/var/www/html` (themes, plugins, uploads), MariaDB data |
+| `umami` | `ghcr.io/umami-software/umami:3.5.1` (`3.5.0`) + `postgres:16-alpine` | `umami:3000` | version, app secret, database password, host port | PostgreSQL data |
 | `n8n` | `n8nio/n8n:2.47.7` + `n8nio/runners` (same tag; `stable`) + `postgres:16-alpine` | `n8n:5678` | version, public URL, secure cookie, timezone, encryption key, database password, runner token, host port | `/home/node/.n8n`, PostgreSQL data |
+
+### WordPress
+
+| Topic | Decision | Why |
+|---|---|---|
+| Database | **Its own MariaDB 11.8** (user and database `wordpress`); WordPress waits for it to be healthy (`healthcheck.sh`) | WordPress needs MySQL or MariaDB; MariaDB escapes its SQL, so passwords need no pattern |
+| HTTPS behind the proxy | No extra setting | The official image's `wp-config.php` trusts `X-Forwarded-Proto` |
+| First visitor | Runs the installer and creates the administrator; the template and port descriptions say to do it right after the first apply | No setting for it in the image |
+| Health | `curl -f` on the site (the installer's redirect counts as up) | Same check as the public catalog's |
+
+### Umami
+
+| Topic | Decision | Why |
+|---|---|---|
+| Database | **Its own PostgreSQL** (user and database `umami`) through `DATABASE_URL`, password limited to `^[A-Za-z0-9._~-]{8,128}$` | Umami 3 runs on PostgreSQL only (the `mysql-*` image tags stop at 2.20); same shape as NocoDB |
+| App secret | Generated secret input, 64 characters (`APP_SECRET`) | Signs sessions |
+| First sign-in | Umami's own `admin` / `umami`; the template and port descriptions say to change it right after the first apply | No setting for it in the image |
+| Logo | Recoloured from white to a neutral grey | Readable in both themes |
 
 ### NocoDB
 
@@ -53,6 +73,17 @@ single-container apps. Two things the database templates never needed: a databas
 | Secure cookie | Select `true` (default) / `false` (`N8N_SECURE_COOKIE`) | n8n refuses sign-in over plain HTTP with secure cookies; `false` only for the HTTP host port |
 | Version | `2.47.7` by default (n8n 3.x exists; the runner settings follow the 2.x documentation) | Known-good with this runner configuration |
 | Resource limits | Apply to each of the three containers | The renderer writes them under every service |
+
+## Private service names (2026-12-09)
+
+The web service is on two networks, the app's own and `timeops-network`, and Docker's DNS answers a name from either.
+WordPress's private database service was called `mariadb`; on a host with another application named `mariadb` (its
+alias on the shared network), WordPress reached that application's database and failed to connect. The private
+services of the templates with a web or connection service are therefore named with an underscore, which no
+application name has: `app_db` (n8n, NocoDB, Umami, WordPress) and `task_runners` (n8n); n8n and NocoDB move to version 2 (Umami and WordPress were added with these names).
+The same `app_db` in several applications never mixes up: each one lives on its own application's network, and private
+services never join the shared network. An app already deployed recreates its database container under the new name on
+its next apply; the data stays (the volume `db` keeps its name). A test keeps every template to this rule.
 
 ## Tests
 

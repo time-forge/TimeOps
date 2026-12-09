@@ -1,16 +1,18 @@
 # NocoDB with its own PostgreSQL: two containers in one application. NocoDB keeps its own data (bases, tables, users,
 # metadata) in the application's PostgreSQL through NC_DB (pg://host:port?u=user&p=password&d=database, so the password
-# is limited to URL-safe characters); it waits for postgresql to be healthy. NocoDB can also open the databases of other
+# is limited to URL-safe characters); it waits for app_db to be healthy. NocoDB can also open the databases of other
 # applications as data sources: it joins the host's shared network (web section), so those are reached by their
 # application name (postgres:5432, mariadb:3306, ...). The JWT secret signs sign-in tokens; the first visitor creates
 # the super admin, so open it right after the first apply. Data in two named volumes, logs capped.
+# The private database service is named app_db: an underscore, which an application name never has, so its name cannot
+# collide with another application's alias on the shared network (the web service is on both networks).
 apiVersion: timeops/v1
 kind: DockerTemplate
 metadata:
   name: nocodb
   title: NocoDB
   description: Spreadsheet interface on databases, an open-source Airtable alternative (official nocodb image) with its own PostgreSQL.
-  version: 1
+  version: 2
   category: application
   icon: nocodb
 spec:
@@ -52,7 +54,7 @@ spec:
         image: "nocodb/nocodb:{{ inputs.version }}"
         restart: unless-stopped
         environment:
-          NC_DB: "pg://postgresql:5432?u=nocodb&p={{ inputs.db_password }}&d=nocodb"
+          NC_DB: "pg://app_db:5432?u=nocodb&p={{ inputs.db_password }}&d=nocodb"
           NC_AUTH_JWT_SECRET: "{{ inputs.jwt_secret }}"
           NC_PUBLIC_URL: "{{ inputs.url }}"
         ports:
@@ -60,7 +62,7 @@ spec:
         volumes:
           - data:/usr/app/data
         depends_on:
-          postgresql:
+          app_db:
             condition: service_healthy
         healthcheck:
           test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/api/v1/health"]
@@ -73,7 +75,7 @@ spec:
           options:
             max-size: "10m"
             max-file: "3"
-      postgresql:
+      app_db:
         image: "postgres:16-alpine"
         restart: unless-stopped
         environment:

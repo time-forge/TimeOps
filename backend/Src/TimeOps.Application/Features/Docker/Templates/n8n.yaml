@@ -1,18 +1,20 @@
-# n8n with its own PostgreSQL: three containers in one application. n8n (editor, API, webhooks) waits for postgresql to
-# be healthy; task-runners runs the Code node's JavaScript and Python outside the main process (n8n 2.x external
+# n8n with its own PostgreSQL: three containers in one application. n8n (editor, API, webhooks) waits for app_db to
+# be healthy; task_runners runs the Code node's JavaScript and Python outside the main process (n8n 2.x external
 # runners), talking to n8n on port 5679 with a shared token. The database password, the runner token and the encryption
 # key are generated secret inputs stored encrypted on the application. The encryption key protects the credentials n8n
 # stores: it is set here, not left to n8n, so it never depends on a file in the volume. The public URL (the domain added
 # after the first apply) makes webhook and editor links right; empty until a domain exists. n8n's own cookies need
 # HTTPS: the secure cookie input is false only to open it on the plain HTTP host port. Only n8n joins the host's shared
 # network (web section); PostgreSQL stays private to the application. Data in two named volumes, logs capped.
+# The private services are named app_db and task_runners: an underscore, which an application name never has, so its name cannot
+# collide with another application's alias on the shared network (the web service is on both networks).
 apiVersion: timeops/v1
 kind: DockerTemplate
 metadata:
   name: n8n
   title: n8n
   description: Workflow automation (official n8n images) with its own PostgreSQL and external task runners.
-  version: 1
+  version: 2
   category: application
   icon: n8n
 spec:
@@ -78,7 +80,7 @@ spec:
           TZ: "{{ inputs.timezone }}"
           N8N_ENCRYPTION_KEY: "{{ inputs.encryption_key }}"
           DB_TYPE: "postgresdb"
-          DB_POSTGRESDB_HOST: "postgresql"
+          DB_POSTGRESDB_HOST: "app_db"
           DB_POSTGRESDB_PORT: "5432"
           DB_POSTGRESDB_DATABASE: "n8n"
           DB_POSTGRESDB_USER: "n8n"
@@ -99,7 +101,7 @@ spec:
         volumes:
           - data:/home/node/.n8n
         depends_on:
-          postgresql:
+          app_db:
             condition: service_healthy
         healthcheck:
           test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz"]
@@ -112,7 +114,7 @@ spec:
           options:
             max-size: "10m"
             max-file: "3"
-      task-runners:
+      task_runners:
         image: "n8nio/runners:{{ inputs.version }}"
         restart: unless-stopped
         environment:
@@ -132,7 +134,7 @@ spec:
           options:
             max-size: "10m"
             max-file: "3"
-      postgresql:
+      app_db:
         image: "postgres:16-alpine"
         restart: unless-stopped
         environment:

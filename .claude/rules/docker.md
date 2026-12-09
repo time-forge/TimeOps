@@ -209,6 +209,11 @@ Spec: `docs/superpowers/specs/2026-12-08-docker-shared-network-design.md`.
   connection's service, else the web interface's; spec `2026-12-08-docker-app-templates-design.md`), after `up`, with
   `network connect` and the alias `<application name>` (step `DockerAppRunSteps.JoinNetwork`; a failure fails the run). Never add the network to a
   template's or a user's compose file (compose would register every service name on it).
+- That service resolves names through both networks, and another application's alias on the shared network wins over
+  a private service of the same name (seen 2026-12-09: WordPress reached another app called `mariadb`). So **every other
+  service of such a template has a name no application can have**: an underscore (`app_db`, `task_runners`;
+  application names are `[a-z0-9-]`). `BuiltInTemplates_PrivateServicesOfASharedNetworkTemplate_CannotBeAnApplicationName`
+  checks it.
 
 ## Tests
 
