@@ -82,7 +82,11 @@ src/
 - Copy to clipboard through `useCopy()` (`hooks/use-copy.ts`: `copied` state for the icon, a toast when the browser
   blocks the clipboard; on plain HTTP, where the Clipboard API does not exist, it copies through a hidden textarea).
 - **Page titles are `PageHeader`** (`components/shared/page-header.tsx`: `title`, `icon?`, `meta`, `description`,
-  `actions`), never a hand-written `<h1>` block; a list's count is `<PageCount>` in `meta`. List pages pass
+  `actions`, `toolbar` (a search box or filters under the title, part of the header), `sticky` (stays at the top while
+  the page scrolls as usual; it covers the page's `px-6 pt-5` padding)), never a hand-written `<h1>` block; any other
+  block that sticks while the page scrolls (a detail page's header card and tabs) is `StickyTop`
+  (`components/shared/sticky-top.tsx`, `padding="list" | "detail"`, classes in `lib/sticky.ts`), never its own
+  `sticky top-0` classes; a list's count is `<PageCount>` in `meta`. List pages pass
   `divider={false}` (the table's top border is the only line). Detail pages with a back link and status still
   build their own header.
 - **Page tabs are `PageTabs`** (`components/shared/page-tabs.tsx`: `value`, `onValueChange`, `tabs`), never a

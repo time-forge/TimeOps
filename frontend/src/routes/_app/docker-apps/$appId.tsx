@@ -81,6 +81,7 @@ import { resolvedSecrets } from "@/lib/secret-group"
 import { secretReference } from "@/lib/secret-name"
 import { cn } from "@/lib/utils"
 import { PageTabs } from "@/components/shared/page-tabs"
+import { StickyTop } from "@/components/shared/sticky-top"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -226,137 +227,154 @@ function DockerAppPage() {
     // The Exec tab's terminal takes the rest of the window: the page becomes a full-height column there only (the
     // other tabs grow with their content and the page scrolls).
     <div className={cn("flex flex-col gap-6 p-6", tab === "exec" && "h-full min-h-0")}>
-      <div className="rounded-xl border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Back to Docker apps"
-                render={<Link to="/docker-apps" />}
-              >
-                <Icon name="back" />
-              </Button>
-              <DockerAppLogo
-                icon={templates?.find((t) => t.name === app.template)?.icon ?? null}
-                className="size-8"
-              />
-              <h1 className="truncate text-page-title">{app.name}</h1>
-              <AppStateText state={state} />
-              {app.needsApply && <NeedsApplyBadge />}
-            </div>
-            <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-muted-foreground tabular-nums">
-              <span>
-                Host:{" "}
-                <span className="font-mono text-subtle-foreground">
-                  {app.dockerHostName ?? "deleted host"}
-                </span>
-              </span>
-              <span aria-hidden>·</span>
-              <span className="text-subtle-foreground">
-                {app.template
-                  ? `Template: ${template?.title ?? app.template} v${app.templateVersion}`
-                  : "Compose file"}
-              </span>
-              {limitsSummary(app.limits) && (
-                <>
-                  <span aria-hidden>·</span>
-                  <span>
-                    Limits:{" "}
-                    <span className="font-mono text-subtle-foreground">
-                      {limitsSummary(app.limits)}
-                    </span>
-                  </span>
-                </>
-              )}
-              <span aria-hidden>·</span>
-              <span>
-                Containers:{" "}
-                <span className="font-mono text-subtle-foreground">
-                  {running}/{app.containers.length} up
-                </span>
-              </span>
-              <span aria-hidden>·</span>
-              <span>
-                {app.lastAppliedAt
-                  ? `Rev ${app.revision} applied ${formatAgo(app.lastAppliedAt)}`
-                  : "Never applied"}
-              </span>
-              <span aria-hidden>·</span>
-              <span>
-                Last run: <LastRunText run={app.lastRun} />
-              </span>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Button
-              disabled={start.isPending || app.composeUnreadable}
-              onClick={() => setConfirmMode("apply")}
-            >
-              <Icon name="apply" data-icon="inline-start" />
-              Apply
-            </Button>
-            <Button
-              variant="outline"
-              disabled={start.isPending || app.composeUnreadable}
-              onClick={() => run("plan")}
-            >
-              <Icon name="plan" data-icon="inline-start" />
-              Plan
-            </Button>
-            {controllable &&
-              (running === 0 ? (
+      {/* The header card and the tabs stay at the top while the page scrolls: state, actions and tabs in reach. */}
+      <StickyTop padding="detail" className="gap-4">
+        <div className="rounded-xl border bg-card p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-3">
                 <Button
-                  variant="outline"
-                  disabled={control.isPending}
-                  onClick={() => controlApp("start")}
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Back to Docker apps"
+                  render={<Link to="/docker-apps" />}
                 >
-                  <Icon name="play" data-icon="inline-start" />
-                  {control.isPending ? "Starting…" : "Start"}
+                  <Icon name="back" />
                 </Button>
-              ) : (
-                <>
-                  <Button
-                    variant="outline"
-                    disabled={control.isPending}
-                    onClick={() => setControlConfirm("restart")}
-                  >
-                    <Icon name="restart" data-icon="inline-start" />
-                    Restart
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={control.isPending}
-                    onClick={() => setControlConfirm("stop")}
-                  >
-                    <Icon name="stop" data-icon="inline-start" />
-                    Stop
-                  </Button>
-                </>
-              ))}
-            {app.deployed && (
+                <DockerAppLogo
+                  icon={templates?.find((t) => t.name === app.template)?.icon ?? null}
+                  className="size-8"
+                />
+                <h1 className="truncate text-page-title">{app.name}</h1>
+                <AppStateText state={state} />
+                {app.needsApply && <NeedsApplyBadge />}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-muted-foreground tabular-nums">
+                <span>
+                  Host:{" "}
+                  <span className="font-mono text-subtle-foreground">
+                    {app.dockerHostName ?? "deleted host"}
+                  </span>
+                </span>
+                <span aria-hidden>·</span>
+                <span className="text-subtle-foreground">
+                  {app.template
+                    ? `Template: ${template?.title ?? app.template} v${app.templateVersion}`
+                    : "Compose file"}
+                </span>
+                {limitsSummary(app.limits) && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span>
+                      Limits:{" "}
+                      <span className="font-mono text-subtle-foreground">
+                        {limitsSummary(app.limits)}
+                      </span>
+                    </span>
+                  </>
+                )}
+                <span aria-hidden>·</span>
+                <span>
+                  Containers:{" "}
+                  <span className="font-mono text-subtle-foreground">
+                    {running}/{app.containers.length} up
+                  </span>
+                </span>
+                <span aria-hidden>·</span>
+                <span>
+                  {app.lastAppliedAt
+                    ? `Rev ${app.revision} applied ${formatAgo(app.lastAppliedAt)}`
+                    : "Never applied"}
+                </span>
+                <span aria-hidden>·</span>
+                <span>
+                  Last run: <LastRunText run={app.lastRun} />
+                </span>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Button
+                disabled={start.isPending || app.composeUnreadable}
+                onClick={() => setConfirmMode("apply")}
+              >
+                <Icon name="apply" data-icon="inline-start" />
+                Apply
+              </Button>
               <Button
                 variant="outline"
-                disabled={start.isPending}
-                onClick={() => setConfirmMode("uninstall")}
+                disabled={start.isPending || app.composeUnreadable}
+                onClick={() => run("plan")}
               >
-                <Icon name="pause" data-icon="inline-start" />
-                Uninstall
+                <Icon name="plan" data-icon="inline-start" />
+                Plan
               </Button>
-            )}
-            <Button
-              variant="outline"
-              className="text-destructive hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
-              onClick={() => setDeleting(true)}
-            >
-              <Icon name="delete" data-icon="inline-start" />
-              Delete
-            </Button>
+              {controllable &&
+                (running === 0 ? (
+                  <Button
+                    variant="outline"
+                    disabled={control.isPending}
+                    onClick={() => controlApp("start")}
+                  >
+                    <Icon name="play" data-icon="inline-start" />
+                    {control.isPending ? "Starting…" : "Start"}
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      variant="outline"
+                      disabled={control.isPending}
+                      onClick={() => setControlConfirm("restart")}
+                    >
+                      <Icon name="restart" data-icon="inline-start" />
+                      Restart
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={control.isPending}
+                      onClick={() => setControlConfirm("stop")}
+                    >
+                      <Icon name="stop" data-icon="inline-start" />
+                      Stop
+                    </Button>
+                  </>
+                ))}
+              {app.deployed && (
+                <Button
+                  variant="outline"
+                  disabled={start.isPending}
+                  onClick={() => setConfirmMode("uninstall")}
+                >
+                  <Icon name="pause" data-icon="inline-start" />
+                  Uninstall
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                className="text-destructive hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => setDeleting(true)}
+              >
+                <Icon name="delete" data-icon="inline-start" />
+                Delete
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
+
+        <PageTabs
+          value={tab}
+          onValueChange={(next) => setSearch({ tab: next })}
+          tabs={[
+            { value: "containers", label: `Containers (${app.containers.length})` },
+            { value: "domains", label: "Domains" },
+            { value: "logs", label: "Logs" },
+            { value: "exec", label: "Exec" },
+            { value: "volumes", label: "Volumes" },
+            { value: "configuration", label: "Configuration" },
+            { value: "runs", label: `Runs (${runs?.total ?? "…"})` },
+          ]}
+        />
+      </StickyTop>
 
       {app.composeUnreadable && (
         <ErrorBanner
@@ -392,20 +410,6 @@ function DockerAppPage() {
         onOpenChange={setInspectBusy}
         workspaceId={workspaceId}
         dockerHostId={app.dockerHostId}
-      />
-
-      <PageTabs
-        value={tab}
-        onValueChange={(next) => setSearch({ tab: next })}
-        tabs={[
-          { value: "containers", label: `Containers (${app.containers.length})` },
-          { value: "domains", label: "Domains" },
-          { value: "logs", label: "Logs" },
-          { value: "exec", label: "Exec" },
-          { value: "volumes", label: "Volumes" },
-          { value: "configuration", label: "Configuration" },
-          { value: "runs", label: `Runs (${runs?.total ?? "…"})` },
-        ]}
       />
 
       {tab === "domains" && (
@@ -844,7 +848,6 @@ function ConfigurationForm({
             <Input
               id="docker-app-timeout"
               type="number"
-              className="max-w-40"
               value={timeout}
               onChange={(e) => setTimeoutSeconds(e.target.value)}
             />

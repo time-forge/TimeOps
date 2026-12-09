@@ -4,6 +4,7 @@ import { Layers } from "lucide-react"
 import type { DockerTemplate } from "@/@types/models"
 import { TemplateLogo } from "@/components/docker/template-logo"
 import { Icon } from "@/components/shared/icons"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { EmptyState, QueryState } from "@/components/shared/query-state"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -18,16 +19,16 @@ import {
 } from "@/components/ui/select"
 import { useGetDockerTemplateList } from "@/hooks/api/use-docker"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
-import { VERSION_INPUT } from "@/lib/docker-template"
+import {
+  ALL_CATEGORIES,
+  categoryLabel,
+  templateCategoryItems,
+  VERSION_INPUT,
+} from "@/lib/docker-template"
 import { cn } from "@/lib/utils"
-import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
-
-const ALL_CATEGORIES = "all"
 
 const versionsOf = (template: DockerTemplate) =>
   template.inputs.find((i) => i.name === VERSION_INPUT)?.options ?? []
-
-const categoryLabel = (category: string) => category.charAt(0).toUpperCase() + category.slice(1)
 
 type TemplateCardProps = {
   template: DockerTemplate
@@ -114,28 +115,32 @@ export function TemplateGallery({
   actionLabel,
   onPick,
   selectedName: initialSelected,
+  search: searchProp,
+  category: categoryProp,
   className,
 }: {
   actionLabel: string
   onPick: (template: DockerTemplate) => void
   /** The card selected first (e.g. the form's current template); the first one when unset. */
   selectedName?: string
+  /**
+   * Search and category from outside (a page that shows `TemplateSearch` in its sticky header); the gallery then shows
+   * no search box of its own. Unset: the gallery keeps them and shows the box (the picker dialog).
+   */
+  search?: string
+  category?: string
   className?: string
 }) {
   const workspaceId = useWorkspaceId()
   const { data: templates, isLoading, error } = useGetDockerTemplateList(workspaceId)
   const [selectedName, setSelectedName] = useState<string | null>(initialSelected ?? null)
-  const [search, setSearch] = useState("")
-  const [category, setCategory] = useState<string>(ALL_CATEGORIES)
+  const [ownSearch, setSearch] = useState("")
+  const [ownCategory, setCategory] = useState<string>(ALL_CATEGORIES)
+  const controlled = searchProp !== undefined
+  const search = searchProp ?? ownSearch
+  const category = categoryProp ?? ownCategory
 
   const list = templates ?? []
-  const categoryItems = [
-    { value: ALL_CATEGORIES, label: "All categories" },
-    ...Array.from(new Set(list.flatMap((t) => (t.category ? [t.category] : [])))).map((c) => ({
-      value: c,
-      label: categoryLabel(c),
-    })),
-  ]
   const term = search.trim().toLowerCase()
   const filtered = list.filter(
     (t) =>
@@ -146,34 +151,14 @@ export function TemplateGallery({
 
   return (
     <div className={cn("flex min-h-0 flex-col gap-6", className)}>
-      <div className="flex shrink-0 flex-col gap-3 md:flex-row md:items-center">
-        <InputGroup className="md:flex-1">
-          <InputGroupAddon>
-            <Icon name="search" />
-          </InputGroupAddon>
-          <InputGroupInput
-            placeholder="Search templates"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </InputGroup>
-        <Select
-          items={categoryItems}
-          value={category}
-          onValueChange={(v) => setCategory(v ?? ALL_CATEGORIES)}
-        >
-          <SelectTrigger className="w-full md:w-52">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {categoryItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {!controlled && (
+        <TemplateSearch
+          search={search}
+          onSearchChange={setSearch}
+          category={category}
+          onCategoryChange={setCategory}
+        />
+      )}
 
       {/* The cards' own shape while loading; QueryState only for the error. */}
       {isLoading ? (
@@ -203,6 +188,56 @@ export function TemplateGallery({
             </div>
           </div>
         ))}
+    </div>
+  )
+}
+
+/**
+ * The search box and category select of the template gallery: inside the gallery by default, or in a page's sticky
+ * header (`PageHeader toolbar`) with the gallery given the same `search` and `category`.
+ */
+export function TemplateSearch({
+  search,
+  onSearchChange,
+  category,
+  onCategoryChange,
+}: {
+  search: string
+  onSearchChange: (search: string) => void
+  category: string
+  onCategoryChange: (category: string) => void
+}) {
+  const workspaceId = useWorkspaceId()
+  const { data: templates } = useGetDockerTemplateList(workspaceId)
+  const categoryItems = templateCategoryItems(templates ?? [])
+  return (
+    <div className="flex shrink-0 flex-col gap-3 md:flex-row md:items-center">
+      <InputGroup className="md:flex-1">
+        <InputGroupAddon>
+          <Icon name="search" />
+        </InputGroupAddon>
+        <InputGroupInput
+          placeholder="Search templates"
+          value={search}
+          onChange={(e) => onSearchChange(e.target.value)}
+        />
+      </InputGroup>
+      <Select
+        items={categoryItems}
+        value={category}
+        onValueChange={(v) => onCategoryChange(v ?? ALL_CATEGORIES)}
+      >
+        <SelectTrigger className="w-full md:w-52">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {categoryItems.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   )
 }

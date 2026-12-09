@@ -205,7 +205,11 @@ export function ResourceLimitsFields({
                   onValueChange={(v) => set({ swapMode: (v ?? "default") as SwapMode })}
                   disabled={disabled}
                 >
-                  <SelectTrigger className="w-40" aria-label="Swap">
+                  {/* Full width, except "Up to": then the amount takes the rest of the row. */}
+                  <SelectTrigger
+                    className={value.swapMode === "amount" ? "w-40" : "w-full"}
+                    aria-label="Swap"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router"
-import { KeyRound } from "lucide-react"
 
 import type { WorkspaceSecret } from "@/@types/models"
+import { Icon } from "@/components/shared/icons"
+import { IconButton } from "@/components/shared/icon-button"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -14,24 +15,35 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { secretReference } from "@/lib/secret-name"
 
-/** "Insert secret": puts `${{ secrets.NAME }}` at the editor's cursor. */
+/**
+ * "Insert secret": a menu of the workspace's secrets that inserts `${{ secrets.NAME }}`. `button` (default): a labelled
+ * button, for an editor's toolbar. `icon`: an icon button, next to a field with its other icon actions (show, copy).
+ */
 export function SecretPicker({
   secrets,
   onInsert,
   disabled,
+  variant = "button",
 }: {
   secrets: WorkspaceSecret[]
   onInsert: (reference: string) => void
   disabled?: boolean
+  variant?: "button" | "icon"
 }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button type="button" variant="outline" size="sm" disabled={disabled} />}
-      >
-        <KeyRound data-icon="inline-start" />
-        Insert secret
-      </DropdownMenuTrigger>
+      {variant === "icon" ? (
+        <DropdownMenuTrigger
+          render={<IconButton icon="secret" label="Insert secret" disabled={disabled} />}
+        />
+      ) : (
+        <DropdownMenuTrigger
+          render={<Button type="button" variant="outline" size="sm" disabled={disabled} />}
+        >
+          <Icon name="secret" data-icon="inline-start" />
+          Insert secret
+        </DropdownMenuTrigger>
+      )}
       <DropdownMenuContent align="end" className="max-h-80 w-72 overflow-y-auto">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="text-xs text-muted-foreground">

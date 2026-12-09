@@ -267,6 +267,7 @@ function SecretInput({
   // The stored value is shown read-only in place of the empty field; typing replaces it.
   const showStored = Boolean(reveal) && showing && revealed !== null && !value
   return (
+    // The field, then its actions as icon buttons of one size: show, copy, insert secret.
     <div className="flex items-center gap-1.5">
       <Input
         id={id}
@@ -301,7 +302,12 @@ function SecretInput({
         </>
       )}
       {workspaceSecrets && (
-        <SecretPicker secrets={workspaceSecrets} onInsert={onChange} disabled={disabled} />
+        <SecretPicker
+          variant="icon"
+          secrets={workspaceSecrets}
+          onInsert={onChange}
+          disabled={disabled}
+        />
       )}
     </div>
   )

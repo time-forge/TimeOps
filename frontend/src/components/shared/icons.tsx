@@ -70,6 +70,7 @@ export const ICONS = {
   hide: EyeOff,
   add: Plus,
   addKey: KeyRound,
+  secret: KeyRound,
   undo: Undo2,
   copy: Copy,
   copied: Check,
