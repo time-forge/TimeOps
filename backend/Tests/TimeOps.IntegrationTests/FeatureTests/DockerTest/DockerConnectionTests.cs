@@ -115,6 +115,10 @@ public sealed class DockerConnectionTests
     [InlineData("umami", "umami", 3000, "umami")]
     [InlineData("wordpress", "wordpress", 80, "wordpress")]
     [InlineData("teable", "teable", 3000, "teable")]
+    [InlineData("nocobase", "nocobase", 80, "nocobase")]
+    [InlineData("grist", "grist", 8484, "grist")]
+    [InlineData("appsmith", "appsmith", 80, "appsmith")]
+    [InlineData("databasus", "databasus", 4005, "databasus")]
     public void BuiltInAppTemplates_RenderWithDefaults_AndDescribeTheirWebInterface(string name, string service, int port, string icon)
     {
         var template = DockerTemplateCatalog.BuiltIn.Find(name)!;

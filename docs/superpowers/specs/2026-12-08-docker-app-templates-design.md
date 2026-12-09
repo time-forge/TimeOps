@@ -1,4 +1,4 @@
-# Docker app templates: pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n, NocoDB, Umami, WordPress, Teable
+# Docker app templates: pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n, NocoDB, Umami, WordPress, Teable, NocoBase, Grist
 
 Status: built (2026-12-08). Builds on `2026-12-04-docker-templates-design.md` and
 `2026-12-08-docker-shared-network-design.md`.
@@ -13,7 +13,7 @@ single-container apps. Two things the database templates never needed: a databas
 
 | Topic | Decision | Why |
 |---|---|---|
-| Which | **pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n, NocoDB, Umami, WordPress, Teable** (category `application`) | Tools for the database templates, the monitoring app most installs start with, workflow automation, and a spreadsheet interface on databases |
+| Which | **pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n, NocoDB, Umami, WordPress, Teable, NocoBase, Grist** (category `application`) | Tools for the database templates, the monitoring app most installs start with, workflow automation, and a spreadsheet interface on databases |
 | Source | The compose files of a public catalog of self-hosted templates, rewritten in the TimeOps template format (inputs, capped logs, optional host port, health check kept) | Known-good images, health checks and paths; not tested here before the user installs them |
 | `web` section | New optional template section `web: { service, port }`: the application's web interface | A domain defaults to that service and port (`DockerAppDomainService.DefaultPortFor`: web, then connection, then the first container port); pgAdmin's image exposes 80 and 443, so "first port" could pick 443 |
 | Shared network | A template joins `timeops-network` under the application name when it has a `connection` **or** a `web` section (`DockerTemplate.SharedNetworkService`: the connection's service, else the web's) | An admin UI must reach the databases by their app name (`postgres:5432`); Uptime Kuma monitors the other apps the same way |
@@ -32,6 +32,10 @@ single-container apps. Two things the database templates never needed: a databas
 | `nocodb` | `nocodb/nocodb:2026.11.0` (`2026.10.1`) + `postgres:16-alpine` | `nocodb:8080` | version, public URL, JWT secret, database password, host port | `/usr/app/data`, PostgreSQL data |
 | `wordpress` | `wordpress:7.1` (`7`, `6.9`) + `mariadb:11.8` | `wordpress:80` | version, database password, database root password, host port | `/var/www/html` (themes, plugins, uploads), MariaDB data |
 | `umami` | `ghcr.io/umami-software/umami:3.5.1` (`3.5.0`) + `postgres:16-alpine` | `umami:3000` | version, app secret, database password, host port | PostgreSQL data |
+| `nocobase` | `nocobase/nocobase:2.2.57` (`2.2`, `latest`) + `postgres:16-alpine` (`wal_level=logical`) | `nocobase:80` | version, administrator email, administrator password, timezone, app key, database password, host port | `/app/nocobase/storage`, PostgreSQL data |
+| `grist` | `gristlabs/grist:1.7.23` (`1`, `stable`) | `grist:8484` | version, administrator email, public URL, boot key, session secret, formula sandbox, timezone, host port | `/persist` (documents and the SQLite home database) |
+| `appsmith` | `appsmith/appsmith-ce:v2.7.3` (`latest`) | `appsmith:80` | version, host port | `/appsmith-stacks` (built-in database, Redis, generated keys, configuration); about 2 GB of memory; administrator on the first visit |
+| `databasus` | `databasus/databasus:v3.78.0` (`latest`) | `databasus:4005` | version, host port | `/databasus-data` (its own state; backups too when stored locally); administrator = first sign-up; reaches other applications' databases over the shared network |
 | `teable` | `ghcr.io/teableio/teable:release.2026-12-08T14-03-22Z.4257` (`latest`; tags are `release.<date>.<build>`) + `postgres:16-alpine` + `redis:7-alpine` | `teable:3000` | version, public URL, timezone, secret key, sandbox secret, database password, Redis password, host port | `/app/.assets`, PostgreSQL data, Redis data |
 | `n8n` | `n8nio/n8n:2.47.7` + `n8nio/runners` (same tag; `stable`) + `postgres:16-alpine` | `n8n:5678` | version, public URL, secure cookie, timezone, encryption key, database password, runner token, host port | `/home/node/.n8n`, PostgreSQL data |
 
@@ -43,6 +47,26 @@ single-container apps. Two things the database templates never needed: a databas
 | HTTPS behind the proxy | No extra setting | The official image's `wp-config.php` trusts `X-Forwarded-Proto` |
 | First visitor | Runs the installer and creates the administrator; the template and port descriptions say to do it right after the first apply | No setting for it in the image |
 | Health | `curl -f` on the site (the installer's redirect counts as up) | Same check as the public catalog's |
+
+### NocoBase
+
+| Topic | Decision | Why |
+|---|---|---|
+| Database | **Its own PostgreSQL 16** (`app_db`, `wal_level=logical` like NocoBase's own setup) through `DB_HOST` / `DB_USER` / `DB_PASSWORD` (separate variables: no password pattern) | NocoBase's recommended database |
+| Administrator | `INIT_ROOT_EMAIL` / `INIT_ROOT_PASSWORD` from inputs (email, generated password); NocoBase's users plugin reads them on its first install | Without them every install would sign in with the published default `admin@nocobase.com` / `admin123` |
+| App key | Generated secret input, `APP_KEY` | Signs user tokens |
+| Health | None (no documented endpoint); `compose up --wait` waits for the container to run | No check rather than a guessed one |
+
+### Grist
+
+| Topic | Decision | Why |
+|---|---|---|
+| Containers | **One**: the home database is SQLite in `/persist`; the title says it ("Grist (SQLite)") and the description names what is missing | PostgreSQL and Redis are optional for Grist (Redis adds webhooks and notifications); later inputs if asked |
+| Sign-in | None at first (Grist's own default); a generated **boot key** (`GRIST_BOOT_KEY`) opens the Admin Panel to configure it; the template, its description and the port's description say so | Grist configures authentication in its Admin Panel; a known boot key avoids reading container logs |
+| Administrator | `GRIST_DEFAULT_EMAIL` from an input | The address that holds the admin rights |
+| Session secret | Generated secret input, `GRIST_SESSION_SECRET` | Signs sessions |
+| Sandbox | Select `gvisor` (default) / `pyodide` | gVisor needs XSAVE on x86-64; pyodide runs everywhere |
+| Health | `node` GET `/status` | Same check as the public catalog's |
 
 ### Teable
 
@@ -93,7 +117,7 @@ The web service is on two networks, the app's own and `timeops-network`, and Doc
 WordPress's private database service was called `mariadb`; on a host with another application named `mariadb` (its
 alias on the shared network), WordPress reached that application's database and failed to connect. The private
 services of the templates with a web or connection service are therefore named with an underscore, which no
-application name has: `app_db` (n8n, NocoDB, Umami, WordPress, Teable), `app_cache` (Teable) and `task_runners` (n8n); n8n and NocoDB move to version 2 (Umami, WordPress and Teable were added with these names).
+application name has: `app_db` (n8n, NocoDB, Umami, WordPress, Teable, NocoBase), `app_cache` (Teable) and `task_runners` (n8n); n8n and NocoDB move to version 2 (Umami, WordPress, Teable and NocoBase were added with these names).
 The same `app_db` in several applications never mixes up: each one lives on its own application's network, and private
 services never join the shared network. An app already deployed recreates its database container under the new name on
 its next apply; the data stays (the volume `db` keeps its name). A test keeps every template to this rule.

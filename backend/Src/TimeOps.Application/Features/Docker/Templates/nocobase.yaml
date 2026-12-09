@@ -1,0 +1,115 @@
+# NocoBase with its own PostgreSQL: two containers in one application. NocoBase reaches its database through DB_HOST /
+# DB_USER / DB_PASSWORD (separate variables, so the password needs no pattern) and waits for it to be healthy; PostgreSQL
+# runs with wal_level=logical, as NocoBase's own setup does. APP_KEY signs user tokens: a generated secret input (a new
+# one signs everyone out). NocoBase installs itself on the first start and creates the administrator from
+# INIT_ROOT_EMAIL / INIT_ROOT_PASSWORD (read on that start only; without them it would be admin@nocobase.com / admin123).
+# The image's own web server listens on 80. Only NocoBase joins the host's shared network (web section); PostgreSQL stays
+# private to the application. Data in named volumes, logs capped.
+# The private database service is named app_db: an underscore, which an application name never has, so its name cannot
+# collide with another application's alias on the shared network (the web service is on both networks).
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: nocobase
+  title: NocoBase
+  description: "No-code / low-code platform for business apps (official nocobase image) with its own PostgreSQL."
+  version: 1
+  category: application
+  icon: nocobase
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["2.2.57", "2.2", "latest"]
+      default: "2.2.57"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of nocobase/nocobase (-full tags add the PostgreSQL client and LibreOffice): pick a suggestion or type any tag."
+    admin_email:
+      label: Administrator email
+      type: text
+      default: admin@example.com
+      pattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+      description: The administrator NocoBase creates on its first start (read on that start only; change it in NocoBase afterwards).
+    admin_password:
+      label: Administrator password
+      type: secret
+      generate: 24
+      description: "Read on the first start only; change it in NocoBase afterwards. Empty = generated, stored encrypted on this app (reveal it to sign in)."
+    timezone:
+      label: Timezone
+      type: text
+      default: UTC
+      pattern: "^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$"
+      description: The server timezone, e.g. Asia/Ho_Chi_Minh.
+    app_key:
+      label: App key
+      type: secret
+      generate: 64
+      description: "Signs user tokens; changing it signs everyone out. Empty = generated, stored encrypted on this app."
+    db_password:
+      label: Database password
+      type: secret
+      generate: 32
+      description: "The password of the app's own PostgreSQL (user nocobase), set on the first start only. Empty = generated, stored encrypted on this app."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes NocoBase (80) on this port of the server; empty = not published (use a domain). Sign in with the administrator email and password."
+  compose: |
+    services:
+      nocobase:
+        image: "nocobase/nocobase:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          APP_KEY: "{{ inputs.app_key }}"
+          DB_DIALECT: "postgres"
+          DB_HOST: "app_db"
+          DB_PORT: "5432"
+          DB_DATABASE: "nocobase"
+          DB_USER: "nocobase"
+          DB_PASSWORD: "{{ inputs.db_password }}"
+          INIT_ROOT_EMAIL: "{{ inputs.admin_email }}"
+          INIT_ROOT_PASSWORD: "{{ inputs.admin_password }}"
+          TZ: "{{ inputs.timezone }}"
+        ports:
+          - "{{ inputs.port }}:80"
+        volumes:
+          - storage:/app/nocobase/storage
+        depends_on:
+          app_db:
+            condition: service_healthy
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+      app_db:
+        image: "postgres:16-alpine"
+        restart: unless-stopped
+        command: ["postgres", "-c", "wal_level=logical"]
+        environment:
+          POSTGRES_USER: "nocobase"
+          POSTGRES_DB: "nocobase"
+          POSTGRES_PASSWORD: "{{ inputs.db_password }}"
+        volumes:
+          - db:/var/lib/postgresql/data
+        healthcheck:
+          test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+          interval: 5s
+          timeout: 20s
+          retries: 10
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      storage:
+      db:
+  web:
+    service: nocobase
+    port: 80

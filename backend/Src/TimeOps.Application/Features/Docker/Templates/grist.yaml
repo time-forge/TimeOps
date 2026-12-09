@@ -1,0 +1,98 @@
+# Grist in one container: its home database (SQLite) and the documents live in /persist, a named volume; PostgreSQL and
+# Redis are optional for Grist and left out (Redis would add webhooks and notifications). A fresh Grist has no
+# authentication: anyone who reaches it can read and edit documents until the administrator configures sign-in in the
+# Admin Panel, which opens with the boot key (GRIST_BOOT_KEY, a generated secret input the person reveals in TimeOps).
+# GRIST_DEFAULT_EMAIL is the administrator's address; GRIST_SESSION_SECRET signs sessions (generated). APP_HOME_URL is the
+# address users open, empty until a domain exists. Formulas run in the gVisor sandbox (pyodide on CPUs without it).
+# Health checked with node on /status, logs capped.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: grist
+  title: Grist (SQLite)
+  description: "Relational spreadsheet (official grist image), lite setup: one container, SQLite, no PostgreSQL or Redis (so no webhooks or notifications). No sign-in until you configure it: open the Admin Panel with the boot key first."
+  version: 1
+  category: application
+  icon: grist
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["1.7.23", "1", "stable"]
+      default: "1.7.23"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of gristlabs/grist: pick a suggestion or type any tag."
+    admin_email:
+      label: Administrator email
+      type: text
+      default: admin@example.com
+      pattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+      description: "The administrator's address (GRIST_DEFAULT_EMAIL). Use the one you will sign in with once sign-in is configured; changing it moves the admin rights."
+    url:
+      label: Public URL
+      type: text
+      required: false
+      pattern: "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$"
+      description: "The address users open, e.g. https://grist.example.com (links and sign-in redirects). Empty until you add a domain; set it then and apply."
+    boot_key:
+      label: Boot key
+      type: secret
+      generate: 32
+      description: "Opens the Admin Panel (/admin, 'Sign in with boot key') to configure sign-in. Reveal it in TimeOps. Empty = generated, stored encrypted on this app."
+    session_secret:
+      label: Session secret
+      type: secret
+      generate: 64
+      description: "Signs sign-in sessions; changing it signs everyone out. Empty = generated, stored encrypted on this app."
+    sandbox:
+      label: Formula sandbox
+      type: select
+      options: ["gvisor", "pyodide"]
+      default: "gvisor"
+      description: "gvisor: the recommended sandbox (x86-64 CPUs with XSAVE, most servers). pyodide: portable, slower; pick it when formulas fail to run."
+    timezone:
+      label: Timezone
+      type: text
+      default: UTC
+      pattern: "^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$"
+      description: The server timezone, e.g. Asia/Ho_Chi_Minh.
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes Grist (8484) on this port of the server; empty = not published (use a domain). Anyone who reaches it can edit until sign-in is configured."
+  compose: |
+    services:
+      grist:
+        image: "gristlabs/grist:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          GRIST_DEFAULT_EMAIL: "{{ inputs.admin_email }}"
+          APP_HOME_URL: "{{ inputs.url }}"
+          GRIST_BOOT_KEY: "{{ inputs.boot_key }}"
+          GRIST_SESSION_SECRET: "{{ inputs.session_secret }}"
+          GRIST_SANDBOX_FLAVOR: "{{ inputs.sandbox }}"
+          TZ: "{{ inputs.timezone }}"
+        ports:
+          - "{{ inputs.port }}:8484"
+        volumes:
+          - data:/persist
+        healthcheck:
+          test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8484/status', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+          interval: 5s
+          timeout: 20s
+          retries: 30
+          start_period: 30s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  web:
+    service: grist
+    port: 8484

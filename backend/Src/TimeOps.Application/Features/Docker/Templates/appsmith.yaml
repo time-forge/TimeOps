@@ -1,0 +1,51 @@
+# Appsmith in one container: the image runs its own database, Redis and web server (Caddy) inside, so no other service
+# is needed; everything (data, generated encryption keys, configuration) lives in /appsmith-stacks, a named volume. Its
+# administrator is created on the first visit (the sign-up page): open it right after the first apply, before adding a
+# public domain. The proxy terminates HTTPS, so Appsmith serves plain HTTP on 80 (no APPSMITH_CUSTOM_DOMAIN: its Caddy
+# would ask for certificates itself). Needs about 2 GB of memory (4 GB recommended). Logs capped.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: appsmith
+  title: Appsmith
+  description: Low-code internal tools and admin panels (official appsmith-ce image, database built in). Needs about 2 GB of memory. The administrator is created on the first visit.
+  version: 1
+  category: application
+  icon: appsmith
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["v2.7.3", "latest"]
+      default: "v2.7.3"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of appsmith/appsmith-ce: pick a suggestion or type any tag."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes Appsmith (80) on this port of the server; empty = not published (use a domain). Whoever opens it first creates the administrator: do that right after the first apply."
+  compose: |
+    services:
+      appsmith:
+        image: "appsmith/appsmith-ce:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          APPSMITH_DISABLE_TELEMETRY: "true"
+        ports:
+          - "{{ inputs.port }}:80"
+        volumes:
+          - stacks:/appsmith-stacks
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      stacks:
+  web:
+    service: appsmith
+    port: 80

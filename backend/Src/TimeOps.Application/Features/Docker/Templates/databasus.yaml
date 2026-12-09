@@ -1,0 +1,56 @@
+# Databasus in one container: scheduled backups of PostgreSQL (with point-in-time recovery), MySQL, MariaDB and MongoDB
+# to local disk, S3, Azure, FTP / SFTP and more, with notifications. Its own state lives in /databasus-data, a named
+# volume (it needs no other database). The first account that signs up administers the instance: create it right after
+# the first apply, before adding a public domain. It joins the host's shared network (web section), so it reaches the
+# databases of the other applications by their application name (e.g. postgres:5432) without publishing their ports.
+# Health checked with its own command, logs capped.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: databasus
+  title: Databasus
+  description: Scheduled backups of PostgreSQL, MySQL, MariaDB and MongoDB to local disk or S3-compatible storage, with notifications (official databasus image). The first account to sign up is the administrator.
+  version: 1
+  category: application
+  icon: databasus
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["v3.78.0", "latest"]
+      default: "v3.78.0"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of databasus/databasus: pick a suggestion or type any tag."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes Databasus (4005) on this port of the server; empty = not published (use a domain). Whoever signs up first administers it: do that right after the first apply."
+  compose: |
+    services:
+      databasus:
+        image: "databasus/databasus:{{ inputs.version }}"
+        restart: unless-stopped
+        ports:
+          - "{{ inputs.port }}:4005"
+        volumes:
+          - data:/databasus-data
+        healthcheck:
+          test: ["CMD", "databasus", "healthcheck"]
+          interval: 5s
+          timeout: 10s
+          retries: 20
+          start_period: 20s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  web:
+    service: databasus
+    port: 4005
