@@ -1,4 +1,4 @@
-# Docker app templates: pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n, NocoDB, Umami, WordPress
+# Docker app templates: pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n, NocoDB, Umami, WordPress, Teable
 
 Status: built (2026-12-08). Builds on `2026-12-04-docker-templates-design.md` and
 `2026-12-08-docker-shared-network-design.md`.
@@ -13,7 +13,7 @@ single-container apps. Two things the database templates never needed: a databas
 
 | Topic | Decision | Why |
 |---|---|---|
-| Which | **pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n, NocoDB, Umami, WordPress** (category `application`) | Tools for the database templates, the monitoring app most installs start with, workflow automation, and a spreadsheet interface on databases |
+| Which | **pgAdmin, CloudBeaver, Redis Insight, Uptime Kuma, n8n, NocoDB, Umami, WordPress, Teable** (category `application`) | Tools for the database templates, the monitoring app most installs start with, workflow automation, and a spreadsheet interface on databases |
 | Source | The compose files of a public catalog of self-hosted templates, rewritten in the TimeOps template format (inputs, capped logs, optional host port, health check kept) | Known-good images, health checks and paths; not tested here before the user installs them |
 | `web` section | New optional template section `web: { service, port }`: the application's web interface | A domain defaults to that service and port (`DockerAppDomainService.DefaultPortFor`: web, then connection, then the first container port); pgAdmin's image exposes 80 and 443, so "first port" could pick 443 |
 | Shared network | A template joins `timeops-network` under the application name when it has a `connection` **or** a `web` section (`DockerTemplate.SharedNetworkService`: the connection's service, else the web's) | An admin UI must reach the databases by their app name (`postgres:5432`); Uptime Kuma monitors the other apps the same way |
@@ -32,6 +32,7 @@ single-container apps. Two things the database templates never needed: a databas
 | `nocodb` | `nocodb/nocodb:2026.11.0` (`2026.10.1`) + `postgres:16-alpine` | `nocodb:8080` | version, public URL, JWT secret, database password, host port | `/usr/app/data`, PostgreSQL data |
 | `wordpress` | `wordpress:7.1` (`7`, `6.9`) + `mariadb:11.8` | `wordpress:80` | version, database password, database root password, host port | `/var/www/html` (themes, plugins, uploads), MariaDB data |
 | `umami` | `ghcr.io/umami-software/umami:3.5.1` (`3.5.0`) + `postgres:16-alpine` | `umami:3000` | version, app secret, database password, host port | PostgreSQL data |
+| `teable` | `ghcr.io/teableio/teable:release.2026-12-08T14-03-22Z.4257` (`latest`; tags are `release.<date>.<build>`) + `postgres:16-alpine` + `redis:7-alpine` | `teable:3000` | version, public URL, timezone, secret key, sandbox secret, database password, Redis password, host port | `/app/.assets`, PostgreSQL data, Redis data |
 | `n8n` | `n8nio/n8n:2.47.7` + `n8nio/runners` (same tag; `stable`) + `postgres:16-alpine` | `n8n:5678` | version, public URL, secure cookie, timezone, encryption key, database password, runner token, host port | `/home/node/.n8n`, PostgreSQL data |
 
 ### WordPress
@@ -42,6 +43,18 @@ single-container apps. Two things the database templates never needed: a databas
 | HTTPS behind the proxy | No extra setting | The official image's `wp-config.php` trusts `X-Forwarded-Proto` |
 | First visitor | Runs the installer and creates the administrator; the template and port descriptions say to do it right after the first apply | No setting for it in the image |
 | Health | `curl -f` on the site (the installer's redirect counts as up) | Same check as the public catalog's |
+
+### Teable
+
+| Topic | Decision | Why |
+|---|---|---|
+| Database and cache | **Its own PostgreSQL and Redis** (`app_db`, `app_cache`) through `PRISMA_DATABASE_URL` and `BACKEND_CACHE_REDIS_URI`, both passwords limited to `^[A-Za-z0-9._~-]{8,128}$`; Teable waits for both to be healthy | Teable's standalone setup always runs both; both passwords travel inside a URL |
+| Redis password | Written to a config file inside the container at start, like the Redis and Valkey templates | Never on a command line (`ps` shows it) |
+| Secret key | Generated secret input, `SECRET_KEY` | Signs sessions and encrypts stored credentials; changing it makes them unreadable, so the description says to keep it |
+| Public URL | `PUBLIC_ORIGIN`, **required**, default `http://localhost:3000`; changed when a domain is added | Teable refuses to start without it (config validation; seen 2026-12-09) |
+| Sandbox secret | Generated secret input, `SANDBOX_JWT_SECRET` (the script sandbox runs in the same container, so one variable serves both sides) | Unset, Teable falls back to a value published in its source history, so anyone could forge sandbox tokens |
+| Mail | Not in the template | Optional; added later as inputs if asked |
+| Health | `curl -f` on port 3000 | Same check as the public catalog's |
 
 ### Umami
 
@@ -80,7 +93,7 @@ The web service is on two networks, the app's own and `timeops-network`, and Doc
 WordPress's private database service was called `mariadb`; on a host with another application named `mariadb` (its
 alias on the shared network), WordPress reached that application's database and failed to connect. The private
 services of the templates with a web or connection service are therefore named with an underscore, which no
-application name has: `app_db` (n8n, NocoDB, Umami, WordPress) and `task_runners` (n8n); n8n and NocoDB move to version 2 (Umami and WordPress were added with these names).
+application name has: `app_db` (n8n, NocoDB, Umami, WordPress, Teable), `app_cache` (Teable) and `task_runners` (n8n); n8n and NocoDB move to version 2 (Umami, WordPress and Teable were added with these names).
 The same `app_db` in several applications never mixes up: each one lives on its own application's network, and private
 services never join the shared network. An app already deployed recreates its database container under the new name on
 its next apply; the data stays (the volume `db` keeps its name). A test keeps every template to this rule.

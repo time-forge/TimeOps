@@ -1,0 +1,155 @@
+# Teable with its own PostgreSQL and Redis: three containers in one application. Teable reaches its database through
+# PRISMA_DATABASE_URL and its cache through BACKEND_CACHE_REDIS_URI (both URLs, so those two passwords are limited to
+# URL-safe characters) and waits for both to be healthy. SECRET_KEY signs sessions and encrypts the credentials Teable
+# stores: a generated secret input that must be kept for the life of the application. SANDBOX_JWT_SECRET signs the tokens
+# of the script sandbox inside the same container (unset, Teable uses a publicly known value): generated too.
+# PUBLIC_ORIGIN is the address users open (links in e-mails and shares); Teable refuses to start without it, so it
+# defaults to http://localhost:3000 until a domain exists. The first account is created on the sign-up page.
+# Only Teable joins the host's shared network (web section); PostgreSQL and Redis stay private to the application. The
+# Redis password reaches redis-server through a config file the container writes at start, never on its command line.
+# Data in named volumes, logs capped.
+# The private services are named app_db and app_cache: an underscore, which an application name never has, so their names
+# cannot collide with another application's alias on the shared network (the web service is on both networks).
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: teable
+  title: Teable
+  description: "No-code database on PostgreSQL with a spreadsheet interface (official teable image), with its own PostgreSQL and Redis."
+  version: 1
+  category: application
+  icon: teable
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["release.2026-12-08T14-03-22Z.4257", "latest"]
+      default: "release.2026-12-08T14-03-22Z.4257"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of teableio/teable (release.<date>.<build> or latest): pick a suggestion or type any tag."
+    url:
+      label: Public URL
+      type: text
+      default: "http://localhost:3000"
+      pattern: "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$"
+      description: "The address users open, e.g. https://teable.example.com (links in shares and e-mails; Teable does not start without it). Change it when you add a domain, then apply."
+    timezone:
+      label: Timezone
+      type: text
+      default: UTC
+      pattern: "^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$"
+      description: The server timezone, e.g. Asia/Ho_Chi_Minh.
+    secret_key:
+      label: Secret key
+      type: secret
+      generate: 64
+      description: "Signs sessions and encrypts the credentials Teable stores. Keep it: with another key they cannot be read. Empty = generated, stored encrypted on this app."
+    sandbox_secret:
+      label: Sandbox secret
+      type: secret
+      generate: 64
+      description: "Signs the tokens of Teable's built-in script sandbox (without it Teable falls back to a publicly known value). Empty = generated, stored encrypted on this app."
+    db_password:
+      label: Database password
+      type: secret
+      generate: 32
+      pattern: "^[A-Za-z0-9._~-]{8,128}$"
+      description: "The password of the app's own PostgreSQL (user teable), set on the first start only. Letters, digits and . _ ~ - (it travels inside a URL). Empty = generated, stored encrypted on this app."
+    redis_password:
+      label: Redis password
+      type: secret
+      generate: 32
+      pattern: "^[A-Za-z0-9._~-]{8,128}$"
+      description: "The password of the app's own Redis. Letters, digits and . _ ~ - (it travels inside a URL). Empty = generated, stored encrypted on this app."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes Teable (3000) on this port of the server; empty = not published (use a domain). Create the first account on the sign-up page."
+  compose: |
+    services:
+      teable:
+        image: "ghcr.io/teableio/teable:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          PUBLIC_ORIGIN: "{{ inputs.url }}"
+          TZ: "{{ inputs.timezone }}"
+          SECRET_KEY: "{{ inputs.secret_key }}"
+          SANDBOX_JWT_SECRET: "{{ inputs.sandbox_secret }}"
+          PRISMA_DATABASE_URL: "postgresql://teable:{{ inputs.db_password }}@app_db:5432/teable"
+          BACKEND_CACHE_PROVIDER: "redis"
+          BACKEND_CACHE_REDIS_URI: "redis://default:{{ inputs.redis_password }}@app_cache:6379/0"
+        ports:
+          - "{{ inputs.port }}:3000"
+        volumes:
+          - data:/app/.assets
+        depends_on:
+          app_db:
+            condition: service_healthy
+          app_cache:
+            condition: service_healthy
+        healthcheck:
+          test: ["CMD", "curl", "-f", "http://127.0.0.1:3000"]
+          interval: 5s
+          timeout: 20s
+          retries: 30
+          start_period: 60s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+      app_db:
+        image: "postgres:16-alpine"
+        restart: unless-stopped
+        environment:
+          POSTGRES_USER: "teable"
+          POSTGRES_DB: "teable"
+          POSTGRES_PASSWORD: "{{ inputs.db_password }}"
+        volumes:
+          - db:/var/lib/postgresql/data
+        healthcheck:
+          test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+          interval: 5s
+          timeout: 20s
+          retries: 10
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+      app_cache:
+        image: "redis:7-alpine"
+        restart: unless-stopped
+        environment:
+          REDIS_PASSWORD: "{{ inputs.redis_password }}"
+        # requirepass is written double quoted with \ and " escaped (config file quoting).
+        command:
+          - sh
+          - -c
+          - |
+            pw=$$(printf '%s' "$$REDIS_PASSWORD" | sed 's/[\\"]/\\&/g')
+            printf 'requirepass "%s"\nappendonly yes\ndir /data\n' "$$pw" > /tmp/redis.conf
+            exec redis-server /tmp/redis.conf
+        volumes:
+          - cache:/data
+        healthcheck:
+          test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+          interval: 5s
+          timeout: 5s
+          retries: 10
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+      db:
+      cache:
+  web:
+    service: teable
+    port: 3000
