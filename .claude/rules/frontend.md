@@ -90,6 +90,11 @@ src/
   underline colour (primary) is set once in `components/ui/tabs.tsx`.
 - **A card header's link or button goes in `CardAction`** (title left, action right). `CardHeader` is a grid, so
   `flex-row justify-between` on it does nothing and the action wraps under the title.
+- **Loading state of a table or a grid of cards is `LoadingSkeleton`** (`components/shared/loading-skeleton.tsx`):
+  `type="table"` renders rows inside `<TableBody>` (`columns` = the header's count; `actions` for a trailing actions
+  column, `selectable` for a leading checkbox, `cellClassName` to match the cells' padding, `twoLineName` for a name with
+  a subline); `type="grid"` renders cards (`items`, `columns`). Never a hand-made `animate-pulse` row or one bar across
+  the table.
 - **List pages** use `ListPage` / `DataListCard` / `TablePagination` (`components/shared/data-list.tsx`): full
   height, full-width borderless table (`DataListCard` bleeds to the page edges; no card border), sticky header
   (`STICKY_HEADER`, `Table containerClassName`), pagination footer flush at the bottom; search, filters and page in

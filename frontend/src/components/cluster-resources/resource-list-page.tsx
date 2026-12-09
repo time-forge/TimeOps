@@ -39,6 +39,7 @@ import { DEFAULT_PAGE_SIZE, STICKY_HEADER } from "@/lib/data-list"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 import { PageCount, PageHeader } from "@/components/shared/page-header"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 
 export type ResourceColumn<T> = {
   id: string
@@ -345,15 +346,14 @@ export function ResourceListPage<K extends ResourceKind>({
           </TableHeader>
           <TableBody>
             {isLoading || !workspaceId ? (
-              Array.from({ length: SKELETON_ROWS }).map((_, i) => (
-                <TableRow key={i} className="animate-pulse">
-                  {Array.from({ length: columnCount }).map((__, j) => (
-                    <TableCell key={j} className="px-4 py-3.5">
-                      <div className="h-4 w-20 rounded-md bg-muted" />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
+              <LoadingSkeleton
+                type="table"
+                columns={columnCount}
+                rows={SKELETON_ROWS}
+                cellClassName="px-4"
+                actions
+                selectable={selectable}
+              />
             ) : rows.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell

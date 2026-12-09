@@ -35,6 +35,9 @@ bottom dock" below.
     `localStorage` (`timeops.theme`, default dark); an inline script in `index.html` sets the `dark` class before the
     first paint (no flash). Toasts, the YAML editor and the run log follow the theme (the log has its own ANSI palette
     per theme, `run-log.tsx`).
+- **Loading placeholders keep the shape of what loads**: tables and card grids show `LoadingSkeleton` (rows with the
+  table's columns: a two-line name, bars of varied widths, a square for the actions column; or cards with a logo, a
+  title, two lines and badges), never one bar across the table.
 - **Controls are shadcn components** (Button, Input / InputGroup, Select, Tabs, DropdownMenu, Badge, Skeleton) with
   their own size and radius, on every page: no hand-written pills, segmented
   switches or chips. Variants carry the meaning (`default` = the main action, `outline` = the others, `destructive` =

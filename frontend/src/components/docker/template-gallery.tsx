@@ -20,6 +20,7 @@ import { useGetDockerTemplateList } from "@/hooks/api/use-docker"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { VERSION_INPUT } from "@/lib/docker-template"
 import { cn } from "@/lib/utils"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 
 const ALL_CATEGORIES = "all"
 
@@ -174,7 +175,12 @@ export function TemplateGallery({
         </Select>
       </div>
 
-      <QueryState isLoading={isLoading} error={error} />
+      {/* The cards' own shape while loading; QueryState only for the error. */}
+      {isLoading ? (
+        <LoadingSkeleton type="grid" items={6} columns={3} className="gap-x-6 gap-y-8 pt-1" />
+      ) : (
+        <QueryState isLoading={false} error={error} />
+      )}
 
       {templates &&
         (filtered.length === 0 ? (

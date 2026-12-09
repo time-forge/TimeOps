@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { DataListCard, ListPage, TablePagination } from "@/components/shared/data-list"
 import { Icon } from "@/components/shared/icons"
 import { IconButton } from "@/components/shared/icon-button"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { PageCount, PageHeader } from "@/components/shared/page-header"
 import { ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
@@ -26,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -235,11 +235,7 @@ function DockerHostContainersPage() {
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={7} className="py-3">
-                  <Skeleton className="h-5 w-full" />
-                </TableCell>
-              </TableRow>
+              <LoadingSkeleton type="table" columns={7} actions />
             ) : rows.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">

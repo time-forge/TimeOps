@@ -36,6 +36,7 @@ import { STICKY_HEADER } from "@/lib/data-list"
 import { formatAgo } from "@/lib/format"
 import { secretReference } from "@/lib/secret-name"
 import { PageHeader, PageCount } from "@/components/shared/page-header"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 
 const searchSchema = z.object({
   /** The group filter (a group id); every group when unset. */
@@ -147,15 +148,13 @@ function SecretsPage() {
           </TableHeader>
           <TableBody>
             {isLoading || !workspaceId ? (
-              Array.from({ length: SKELETON_ROWS }).map((_, i) => (
-                <TableRow key={i} className="animate-pulse">
-                  {Array.from({ length: COLUMNS }).map((__, j) => (
-                    <TableCell key={j} className="px-4 py-3.5">
-                      <div className="h-4 w-20 rounded-md bg-muted" />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
+              <LoadingSkeleton
+                type="table"
+                columns={COLUMNS}
+                rows={SKELETON_ROWS}
+                cellClassName="px-4"
+                actions
+              />
             ) : secrets.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={COLUMNS} className="py-12 text-center text-muted-foreground">

@@ -43,6 +43,7 @@ import {
 import { STICKY_HEADER } from "@/lib/data-list"
 import { formatAgo } from "@/lib/format"
 import { PageHeader } from "@/components/shared/page-header"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 
 const searchSchema = z.object({
   q: z.string().optional().catch(undefined),
@@ -196,15 +197,12 @@ function AuditPage() {
           </TableHeader>
           <TableBody>
             {events.isLoading || !workspaceId ? (
-              Array.from({ length: SKELETON_ROWS }).map((_, i) => (
-                <TableRow key={i} className="animate-pulse">
-                  {Array.from({ length: COLUMNS }).map((__, j) => (
-                    <TableCell key={j} className="px-4 py-3.5">
-                      <div className="h-4 w-20 rounded-md bg-muted" />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
+              <LoadingSkeleton
+                type="table"
+                columns={COLUMNS}
+                rows={SKELETON_ROWS}
+                cellClassName="px-4"
+              />
             ) : rows.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={COLUMNS} className="py-12 text-center text-muted-foreground">

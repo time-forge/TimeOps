@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { ErrorBanner } from "@/components/shared/error-banner"
 import { Icon } from "@/components/shared/icons"
 import { IconButton } from "@/components/shared/icon-button"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
 import {
@@ -15,7 +16,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -146,11 +146,13 @@ export function DockerVolumesTab({
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={hostWide ? 7 : 6} className="px-4 py-3">
-                  <Skeleton className="h-5 w-full" />
-                </TableCell>
-              </TableRow>
+              <LoadingSkeleton
+                type="table"
+                columns={hostWide ? 7 : 6}
+                rows={3}
+                cellClassName="px-4"
+                actions
+              />
             ) : !data || data.volumes.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell

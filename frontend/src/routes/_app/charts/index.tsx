@@ -38,6 +38,7 @@ import { chartIconUrl, normalizeRepoUrl } from "@/lib/chart"
 import { STICKY_HEADER } from "@/lib/data-list"
 import { formatAgo } from "@/lib/format"
 import { PageCount, PageHeader } from "@/components/shared/page-header"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 
 const searchSchema = z.object({
   repo: z.string().optional().catch(undefined),
@@ -209,15 +210,12 @@ function ChartsPage() {
                 text="Choose one of the suggestions or a repository your applications use, or type the URL of any public Helm repository."
               />
             ) : list.isLoading ? (
-              Array.from({ length: SKELETON_ROWS }).map((_, i) => (
-                <TableRow key={i} className="animate-pulse">
-                  {Array.from({ length: COLUMNS }).map((__, j) => (
-                    <TableCell key={j} className="px-4 py-3.5">
-                      <div className="h-4 w-20 rounded-md bg-muted" />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
+              <LoadingSkeleton
+                type="table"
+                columns={COLUMNS}
+                rows={SKELETON_ROWS}
+                cellClassName="px-4"
+              />
             ) : list.data && charts.length === 0 ? (
               <EmptyRow
                 title={query ? "No chart matches" : "This repository has no charts"}
