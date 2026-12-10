@@ -1,0 +1,117 @@
+# Alloy in one container: ships the logs of every container on this Docker host to Loki. It reads Docker's json-file logs
+# through a read-only bind mount of /var/lib/docker/containers (no docker.sock): the entrypoint lists the containers every
+# 15 seconds from their config.v2.json (name and compose project / service labels, only [A-Za-z0-9_.-] kept) into a
+# file-discovery target file, so each line in Loki carries container, container_id, compose_project, compose_service and
+# the host label. The configuration names no input value (the Loki URL and host label come from the environment through
+# sys.env). Read positions in a named volume, so a restart sends nothing twice. One per Docker host; a Loki on the same
+# host is reached by application name over the shared network (web section: Alloy's own UI on 12345, no login: no host
+# port, no domain). A Docker with another data root (rootless, a moved data-root) has its logs elsewhere: edit the mount.
+# Health checked with bash /dev/tcp on /-/ready (no wget or curl in the image), logs capped.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: alloy
+  title: Alloy (logs)
+  description: Sends the logs of every container on this host to Loki, labelled by container and compose project (official alloy image). One per Docker host.
+  version: 1
+  category: application
+  icon: alloy
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["v1.22.1", "v1.22"]
+      default: "v1.22.1"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of grafana/alloy: pick a suggestion or type any tag (not a -distroless one: the start script needs bash)."
+    loki_url:
+      label: Loki URL
+      type: text
+      default: "http://loki:3100"
+      pattern: "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$"
+      description: "Where logs are pushed: the Loki application's name on this host's shared network (http://<name>:3100), or a Loki elsewhere."
+    host_label:
+      label: Host label
+      type: text
+      default: docker-host
+      pattern: "^[A-Za-z0-9_.-]{1,63}$"
+      description: "The host label on every line, to tell servers apart when several send to one Loki, e.g. the server's name."
+  compose: |
+    services:
+      alloy:
+        image: "grafana/alloy:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          LOKI_URL: "{{ inputs.loki_url }}"
+          HOST_LABEL: "{{ inputs.host_label }}"
+        entrypoint:
+          - /bin/bash
+          - -c
+          - |
+            set -u
+            cat > /etc/alloy/timeops.alloy <<'ALLOY'
+            discovery.file "containers" {
+              files            = ["/tmp/timeops-targets.json"]
+              refresh_interval = "15s"
+            }
+            loki.source.file "containers" {
+              targets    = discovery.file.containers.targets
+              forward_to = [loki.process.containers.receiver]
+            }
+            loki.process "containers" {
+              stage.docker {}
+              stage.static_labels {
+                values = { host = sys.env("HOST_LABEL") }
+              }
+              forward_to = [loki.relabel.containers.receiver]
+            }
+            loki.relabel "containers" {
+              rule {
+                action = "labeldrop"
+                regex  = "filename"
+              }
+              forward_to = [loki.write.default.receiver]
+            }
+            loki.write "default" {
+              endpoint {
+                url = sys.env("LOKI_URL") + "/loki/api/v1/push"
+              }
+            }
+            ALLOY
+            targets() {
+              out='['; sep=''
+              for dir in /var/lib/docker/containers/*/; do
+                id=$$(basename "$$dir"); log="$$dir$$id-json.log"; cfg="$${dir}config.v2.json"
+                [ -f "$$log" ] && [ -f "$$cfg" ] || continue
+                json=$$(cat "$$cfg")
+                name=$$(grep -o '"Name": *"/[A-Za-z0-9_.-]*"' <<<"$$json" | head -n1 | cut -d/ -f2 | tr -d '"')
+                project=$$(grep -o '"com.docker.compose.project": *"[A-Za-z0-9_.-]*"' <<<"$$json" | head -n1 | cut -d'"' -f4)
+                service=$$(grep -o '"com.docker.compose.service": *"[A-Za-z0-9_.-]*"' <<<"$$json" | head -n1 | cut -d'"' -f4)
+                out+="$$sep{\"targets\":[\"localhost\"],\"labels\":{\"__path__\":\"$$log\",\"container\":\"$$name\",\"container_id\":\"$${id:0:12}\",\"compose_project\":\"$$project\",\"compose_service\":\"$$service\"}}"
+                sep=','
+              done
+              printf '%s]' "$$out" > /tmp/timeops-targets.json.new && mv /tmp/timeops-targets.json.new /tmp/timeops-targets.json
+            }
+            targets
+            ( while sleep 15; do targets; done ) &
+            exec /bin/alloy run /etc/alloy/timeops.alloy --storage.path=/var/lib/alloy/data --server.http.listen-addr=0.0.0.0:12345
+        volumes:
+          - /var/lib/docker/containers:/var/lib/docker/containers:ro
+          - data:/var/lib/alloy/data
+        healthcheck:
+          test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+          interval: 10s
+          timeout: 5s
+          retries: 10
+          start_period: 10s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  web:
+    service: alloy
+    port: 12345

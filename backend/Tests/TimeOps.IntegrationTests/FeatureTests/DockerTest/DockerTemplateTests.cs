@@ -314,6 +314,7 @@ public sealed class DockerTemplateTests(DockerApiFactory api) : IClassFixture<Do
     [InlineData("meilisearch", "meilisearch", "KEY", "curl -sf -o /dev/null -H \"Authorization: Bearer $KEY\" http://127.0.0.1:7700/keys")]
     [InlineData("prometheus", "prometheus", "UNUSED", "wget -q -O - http://127.0.0.1:9090/api/v1/status/config | grep -q 'job_name: prometheus'")]
     [InlineData("grafana", "grafana", "PASS", "wget -q -O /dev/null --header \"Authorization: Basic $(printf 'admin:%s' \"$PASS\" | base64 | tr -d '\\n')\" http://127.0.0.1:3000/api/user")]
+    [InlineData("node-exporter", "node-exporter", "UNUSED", "wget -q -O - http://127.0.0.1:9100/metrics | grep -q '^node_cpu_seconds_total'")]
     public async Task Template_StartsHealthy_AndLogsIn_OnRealDocker(string name, string service, string passwordVariable, string login)
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("TIMEOPS_DOCKER_E2E") == "1", "Set TIMEOPS_DOCKER_E2E=1 to run against the local Docker.");

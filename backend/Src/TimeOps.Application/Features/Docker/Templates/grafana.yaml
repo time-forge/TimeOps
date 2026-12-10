@@ -1,17 +1,18 @@
 # Grafana in one container: dashboards and alerts over data sources such as Prometheus (metrics) or Loki (logs). Its own
 # settings, users and dashboards live in an embedded SQLite database in a named volume (no external database). The
 # administrator is set from the inputs on the first start (generated password when empty); GF_SERVER_ROOT_URL is the
-# public address, used in links and alert messages. With a Prometheus URL, a "Prometheus" data source is provisioned on
-# every start (Grafana expands $PROMETHEUS_URL itself, so no value is written into the file); without one the file is
-# empty: a source provisioned earlier stays until deleted in Grafana, sources added by hand are never touched. Health
-# checked with wget on /api/health, logs capped.
+# public address, used in links and alert messages. With a Prometheus URL and / or a Loki URL, a "Prometheus" (the
+# default) and a "Loki" data source are provisioned on every start, each in its own file (Grafana expands $PROMETHEUS_URL
+# and $LOKI_URL itself, so no value is written into the files); without one its file is empty: a source provisioned
+# earlier stays until deleted in Grafana, sources added by hand are never touched. Health checked with wget on
+# /api/health, logs capped.
 apiVersion: timeops/v1
 kind: DockerTemplate
 metadata:
   name: grafana
   title: Grafana
-  description: Dashboards and alerts for metrics and logs (official grafana image). Give it a Prometheus URL to get the data source on start.
-  version: 1
+  description: Dashboards and alerts for metrics and logs (official grafana image). Give it a Prometheus and a Loki URL to get the data sources on start.
+  version: 2
   category: application
   icon: grafana
 spec:
@@ -40,6 +41,12 @@ spec:
       required: false
       pattern: "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$"
       description: "Adds a Prometheus data source, e.g. http://prometheus:9090 (the Prometheus application's name on the host's shared network). Empty = none."
+    loki_url:
+      label: Loki URL
+      type: text
+      required: false
+      pattern: "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$"
+      description: "Adds a Loki data source for logs, e.g. http://loki:3100 (the Loki application's name on the host's shared network). Empty = none."
     url:
       label: Public URL
       type: text
@@ -65,16 +72,22 @@ spec:
           GF_USERS_ALLOW_SIGN_UP: "false"
           GF_ANALYTICS_REPORTING_ENABLED: "false"
           PROMETHEUS_URL: "{{ inputs.prometheus_url }}"
+          LOKI_URL: "{{ inputs.loki_url }}"
         entrypoint:
           - /bin/sh
           - -c
           - |
             set -eu
-            file=/etc/grafana/provisioning/datasources/timeops-prometheus.yaml
+            dir=/etc/grafana/provisioning/datasources
             if [ -n "$${PROMETHEUS_URL:-}" ]; then
-              printf 'apiVersion: 1\ndatasources:\n  - name: Prometheus\n    uid: timeops-prometheus\n    type: prometheus\n    access: proxy\n    url: $$PROMETHEUS_URL\n    isDefault: true\n' > "$$file"
+              printf 'apiVersion: 1\ndatasources:\n  - name: Prometheus\n    uid: timeops-prometheus\n    type: prometheus\n    access: proxy\n    url: $$PROMETHEUS_URL\n    isDefault: true\n' > "$$dir/timeops-prometheus.yaml"
             else
-              printf 'apiVersion: 1\n' > "$$file"
+              printf 'apiVersion: 1\n' > "$$dir/timeops-prometheus.yaml"
+            fi
+            if [ -n "$${LOKI_URL:-}" ]; then
+              printf 'apiVersion: 1\ndatasources:\n  - name: Loki\n    uid: timeops-loki\n    type: loki\n    access: proxy\n    url: $$LOKI_URL\n' > "$$dir/timeops-loki.yaml"
+            else
+              printf 'apiVersion: 1\n' > "$$dir/timeops-loki.yaml"
             fi
             exec /run.sh
         ports:

@@ -42,7 +42,7 @@ YAML, with your values.
 
 ## Observe
 
-- [Monitoring](monitoring.md): servers, clusters and applications now; what needs attention
+- [Monitoring](monitoring.md): servers, clusters and applications now; what needs attention; metrics and logs of your apps with Prometheus, Grafana, Loki and Alloy
 - [Audit log](audit-log.md): who changed what and when; filters, details, trace ids
 
 ## Walkthroughs

@@ -1,0 +1,58 @@
+# Node exporter in one container: the server's own numbers (CPU, memory, disks, file systems, load) on /metrics for
+# Prometheus. It reads the host's /proc, /sys and root file system through a read-only bind mount (--path.rootfs) and sees
+# the host's processes (pid: host); it stores nothing and needs no database. It joins the host's shared network (web
+# section), so a Prometheus application on the same host scrapes it as <application name>:9100. Network interface numbers
+# are the container's own (it does not use the host network, so it can stay on the shared network), and a file system
+# mounted after it started shows after a restart (no rslave propagation: it needs / to be a shared mount, which not every
+# host has). No login: leave the host port empty. One per Docker host. Health checked with wget on /metrics, logs capped.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: node-exporter
+  title: Node exporter
+  description: The server's CPU, memory, disk and load numbers for Prometheus (official node-exporter image). One per Docker host.
+  version: 1
+  category: application
+  icon: prometheus
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["v1.13.1", "v1"]
+      default: "v1.13.1"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of prom/node-exporter: pick a suggestion or type any tag."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes the metrics (9100) on this port of the server; empty = not published (Prometheus on the same host reaches it by application name). No login."
+  compose: |
+    services:
+      node-exporter:
+        image: "prom/node-exporter:{{ inputs.version }}"
+        restart: unless-stopped
+        command:
+          - --path.rootfs=/host
+        pid: host
+        ports:
+          - "{{ inputs.port }}:9100"
+        volumes:
+          - /:/host:ro
+        healthcheck:
+          test: ["CMD-SHELL", "wget -q --tries=1 -O /dev/null http://127.0.0.1:9100/metrics"]
+          interval: 10s
+          timeout: 5s
+          retries: 10
+          start_period: 5s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+  web:
+    service: node-exporter
+    port: 9100

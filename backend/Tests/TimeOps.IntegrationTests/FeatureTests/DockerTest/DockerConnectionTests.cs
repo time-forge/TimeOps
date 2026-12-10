@@ -124,6 +124,9 @@ public sealed class DockerConnectionTests
     [InlineData("ntfy", "ntfy", 80, "ntfy")]
     [InlineData("prometheus", "prometheus", 9090, "prometheus")]
     [InlineData("grafana", "grafana", 3000, "grafana")]
+    [InlineData("node-exporter", "node-exporter", 9100, "prometheus")]
+    [InlineData("loki", "loki", 3100, "loki")]
+    [InlineData("alloy", "alloy", 12345, "alloy")]
     public void BuiltInAppTemplates_RenderWithDefaults_AndDescribeTheirWebInterface(string name, string service, int port, string icon)
     {
         var template = DockerTemplateCatalog.BuiltIn.Find(name)!;

@@ -1,0 +1,62 @@
+# Loki in one container: stores logs pushed to it (by Alloy) and answers Grafana's queries. Single-binary mode with the
+# image's own local configuration (file system storage in a named volume, no external database or object store); old logs
+# are deleted by the compactor after the retention period (flags only: the image has no shell). Usage reporting off. It
+# joins the host's shared network (web section), so Alloy and Grafana reach it as http://<application name>:3100. No
+# login: leave the host port empty. The image is distroless (no shell, no HTTP client), so it has no health check; compose
+# waits for it to run. Logs capped.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: loki
+  title: Loki
+  description: Log storage and search for Grafana, fed by Alloy (official loki image). No login; use it from Grafana.
+  version: 1
+  category: application
+  icon: loki
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["3.7.11", "3.7"]
+      default: "3.7.11"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of grafana/loki: pick a suggestion or type any tag."
+    retention:
+      label: Retention
+      type: text
+      default: 15d
+      pattern: "^[1-9][0-9]{0,3}(h|d|w|y)$"
+      description: How long logs are kept, e.g. 15d or 4w; older logs are deleted.
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes Loki (3100) on this port of the server; empty = not published. It has no login: anyone who reaches the port reads and writes every log."
+  compose: |
+    services:
+      loki:
+        image: "grafana/loki:{{ inputs.version }}"
+        restart: unless-stopped
+        command:
+          - -config.file=/etc/loki/local-config.yaml
+          - "-store.retention={{ inputs.retention }}"
+          - -compactor.retention-enabled=true
+          - -compactor.delete-request-store=filesystem
+          - -reporting.enabled=false
+        ports:
+          - "{{ inputs.port }}:3100"
+        volumes:
+          - data:/loki
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  web:
+    service: loki
+    port: 3100
