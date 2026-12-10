@@ -12,6 +12,8 @@ public static class DockerAudit
     public const string ProjectDetail = "project";
     public const string ImageTargetType = "DockerImage";
     public const string HostTargetType = "DockerHost";
+    public const string NetworkTargetType = "DockerNetwork";
+    public const string NetworkIdDetail = "networkId";
     public const string TagsDetail = "tags";
     public const string DeletedDetail = "deleted";
     public const string ReclaimedBytesDetail = "reclaimedBytes";
@@ -46,4 +48,10 @@ public static class DockerAudit
         new(workspaceId, AuditCategory.Docker, AuditActions.DockerImagePrune, AuditOutcome.Succeeded, HostTargetType,
             $"{HostTargetType}{Separator}{dockerHostId}", hostName,
             Details: new Dictionary<string, object?> { [DeletedDetail] = deleted, [ReclaimedBytesDetail] = reclaimedBytes });
+
+    /// <summary>A network deleted (alone or by "remove unused"): target <c>DockerNetwork/&lt;hostId&gt;/&lt;name&gt;</c>; details: id, project.</summary>
+    public static AuditEntry NetworkDelete(Guid workspaceId, Guid dockerHostId, string network, string id, string? project) =>
+        new(workspaceId, AuditCategory.Docker, AuditActions.DockerNetworkDelete, AuditOutcome.Succeeded, NetworkTargetType,
+            $"{NetworkTargetType}{Separator}{dockerHostId}{Separator}{network}", network,
+            Details: new Dictionary<string, object?> { [NetworkIdDetail] = id, [ProjectDetail] = project });
 }

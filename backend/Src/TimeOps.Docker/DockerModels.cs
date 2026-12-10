@@ -230,3 +230,13 @@ public sealed record HostNetwork(
     IReadOnlyList<HostNetworkMember> Containers);
 
 public sealed record HostNetworkMember(string Container, string? IpAddress);
+
+public enum NetworkRemoval
+{
+    Removed,
+    NotFound,
+    /// <summary>Containers are attached ("active endpoints"): Docker refuses.</summary>
+    InUse,
+    /// <summary>A built-in network (<c>bridge</c>, <c>host</c>, <c>none</c>): Docker refuses.</summary>
+    Predefined,
+}

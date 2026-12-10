@@ -621,6 +621,26 @@ export const usePruneDockerImages = (workspaceId?: string, options?: ActionOptio
   })
 }
 
+export const useDeleteDockerNetwork = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateHostObjects()
+  return useMutation({
+    mutationFn: ({ hostId, id }: { hostId: string; id: string }) =>
+      dockerNetworkService.remove(workspaceId!, hostId, id),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+/** Removes every network of the host no container uses (TimeOps' and Docker's own are kept). */
+export const usePruneDockerNetworks = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateHostObjects()
+  return useMutation({
+    mutationFn: (hostId: string) => dockerNetworkService.prune(workspaceId!, hostId),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
 /** Starts, stops or restarts an application (its containers in dependency order). */
 export const useControlDockerApp = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateHostObjects()

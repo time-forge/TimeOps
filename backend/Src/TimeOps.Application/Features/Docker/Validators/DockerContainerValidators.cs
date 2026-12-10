@@ -63,3 +63,13 @@ public sealed class DeleteDockerImageRequestValidator : AbstractValidator<Delete
         RuleFor(x => x.Id).NotEmpty().Must(ImageRef.IsValid).WithMessage(ImageMessage);
     }
 }
+
+public sealed class DeleteDockerNetworkRequestValidator : AbstractValidator<DeleteDockerNetworkRequest>
+{
+    private const string NetworkMessage = "Use a network id (12 to 64 lowercase hexadecimal digits).";
+
+    public DeleteDockerNetworkRequestValidator()
+    {
+        RuleFor(x => x.Id).NotEmpty().Must(NetworkRef.IsValid).WithMessage(NetworkMessage);
+    }
+}

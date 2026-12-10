@@ -96,7 +96,11 @@ Spec: `docs/superpowers/specs/2026-12-08-docker-host-pages-design.md`.
 
 - Host-level services read and change the daemon through the Docker API (`DockerClient.HostObjects.cs`), nothing stored:
   `IDockerContainerService` (list, get (inspect), actions, delete, logs), `IDockerImageService` (list, delete, prune),
-  `IDockerVolumeService`, `IDockerNetworkService` (list with attached containers; read only). **A container's
+  `IDockerVolumeService`, `IDockerNetworkService` (list with attached containers and address pool use, delete, remove
+  unused). Networks by id only (`NetworkRef`); **unused** = no container attached, running or stopped (TimeOps decides,
+  never `docker network prune`); Docker's built-in networks and TimeOps' own (owner label) are protected
+  (`DockerOwnership.IsProtectedNetwork`); no network is deleted while an application run is active on the host
+  (`DOCKER_APP_HOST_BUSY`: compose creates a project's network before its containers). **A container's
   environment, command, entrypoint, arguments and health-check output are never read**: the inspect body records
   (`DockerClient.Inspect.cs`) have no such properties, so the values are never even deserialized (spec
   `2026-12-10-docker-container-detail-and-networks-design.md`). Containers by `ContainerRef`, images by id only (`ImageRef`, `sha256:` + 64 hex), all in the
@@ -107,7 +111,7 @@ Spec: `docs/superpowers/specs/2026-12-08-docker-host-pages-design.md`.
 - **TimeOps itself is protected** (`DockerOwnership.IsProtected`): its container is never started, stopped, restarted or
   deleted and its volumes never deleted from TimeOps. Everything else is allowed (the UI confirms, the consequence explained; delete is
   type-to-confirm); a container of an application with an active run is refused (`DOCKER_APP_RUN_ACTIVE`).
-- Every change is audited after it happened (`docker.container.*`, `docker.image.delete` / `prune`).
+- Every change is audited after it happened (`docker.container.*`, `docker.image.delete` / `prune`, `docker.network.delete`).
 - Application start / stop / restart (`IDockerAppControlService`) reuse the container actions: the app's containers in
   `ComposeOrder.StartOrder` (`depends_on`), stop reversed, restart = stop all then start all, then `RefreshAsync`. Not
   runs (no log, no host lock); system applications refused.

@@ -12,6 +12,9 @@ public sealed partial class DockerApiSession
     private const string NetworksPath = "/networks";
     private const string InspectSuffix = "/json";
     private const char PortSeparator = '/';
+    private const string InfoPath = "/info";
+    /// <summary>Docker's refusal of a network with containers attached.</summary>
+    private const string ActiveEndpoints = "active endpoints";
     private const string ExitedState = "exited";
     private const string DeadState = "dead";
     /// <summary>Docker's restart policy when none is set.</summary>
@@ -117,6 +120,28 @@ public sealed partial class DockerApiSession
         list.Add(member);
     }
 
+    /// <summary>Removes a network by id; Docker refuses one with containers attached or a built-in one.</summary>
+    public async Task<NetworkRemoval> RemoveNetworkAsync(string id, CancellationToken ct)
+    {
+        if (!NetworkRef.IsValid(id)) throw new ArgumentException("Not a network id.", nameof(id));
+        var response = await _client.SendApiAsync(_connection, Delete, $"{DockerApiConnection.ApiPrefix}{NetworksPath}/{Uri.EscapeDataString(id)}", null, ct);
+        if (response.Status == 404) return NetworkRemoval.NotFound;
+        if (response.Status is 403 or 409 or 500 && response.Body.Contains(ActiveEndpoints, StringComparison.OrdinalIgnoreCase))
+            return NetworkRemoval.InUse;
+        if (response.Status == 403) return NetworkRemoval.Predefined;
+        DockerClient.EnsureApiOk(response, DockerClient.Operations.NetworkRemove);
+        return NetworkRemoval.Removed;
+    }
+
+    /// <summary>The daemon's default address pools (<c>daemon.json</c> <c>default-address-pools</c>); empty = none configured.</summary>
+    public async Task<IReadOnlyList<AddressPool>> AddressPoolsAsync(CancellationToken ct)
+    {
+        var response = await _client.SendApiAsync(_connection, Get, $"{DockerApiConnection.ApiPrefix}{InfoPath}", null, ct);
+        DockerClient.EnsureApiOk(response, DockerClient.Operations.Info);
+        var body = JsonSerializer.Deserialize<InfoBody>(response.Body, Json) ?? throw DockerClient.ApiUnreadable(DockerClient.Operations.Info);
+        return [.. (body.DefaultAddressPools ?? []).Where(p => p.Base is { Length: > 0 } && p.Size is > 0).Select(p => new AddressPool(p.Base!, p.Size!.Value))];
+    }
+
     /// <summary>Docker's RFC 3339 times as UTC; its zero time (<c>0001-01-01</c>, never started) is null.</summary>
     private static DateTime? ParseTime(string? value) =>
         DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var time)
@@ -150,6 +175,10 @@ public sealed partial class DockerApiSession
     private sealed record IpamBody(List<IpamConfigBody>? Config);
 
     private sealed record IpamConfigBody(string? Subnet);
+
+    private sealed record InfoBody(List<PoolBody>? DefaultAddressPools);
+
+    private sealed record PoolBody(string? Base, int? Size);
 
     private sealed record NetworkedContainerBody(string? Id, List<string>? Names, NetworkedSettings? NetworkSettings);
 

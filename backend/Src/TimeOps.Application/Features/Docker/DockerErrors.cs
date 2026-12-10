@@ -218,6 +218,27 @@ public static class DockerImageErrors
             : $"Image '{image}' is used by a running container.");
 }
 
+public static class DockerNetworkErrors
+{
+    public static class Codes
+    {
+        public const string NotFound = "DOCKER_NETWORK_NOT_FOUND";
+        public const string Protected = "DOCKER_NETWORK_PROTECTED";
+        public const string InUse = "DOCKER_NETWORK_IN_USE";
+    }
+
+    public static AppError NotFound(string network, string host) =>
+        AppError.NotFound(Codes.NotFound, $"No network '{network}' on Docker host '{host}'.");
+
+    public static AppError Protected(string network) =>
+        AppError.Conflict(Codes.Protected, $"Network '{network}' is Docker's or TimeOps' own: it is not deleted from TimeOps.");
+
+    public static AppError InUse(string network, IReadOnlyCollection<string> containers) =>
+        AppError.Conflict(Codes.InUse, containers.Count > 0
+            ? $"Network '{network}' is used by {string.Join(", ", containers)}. Delete those containers first (stopped ones count)."
+            : $"Network '{network}' has containers attached.");
+}
+
 public static class DockerVolumeErrors
 {
     public static class Codes

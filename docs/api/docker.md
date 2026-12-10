@@ -26,13 +26,15 @@ Docker API over SSH on each request; nothing is stored. Service: `IDockerContain
 
 `managedBy` (containers, volumes): `{ kind, appId, appName, project }`, `kind` = `app` (a Docker application of this
 workspace: its compose project is the app's name on that host), `proxy`, `instance` (TimeOps itself, project `timeops`:
-protected), `project` (a compose project TimeOps does not manage) or `none`.
+protected), `project` (a compose project TimeOps does not manage), `docker` (Docker's built-in networks) or `none`. A
+network with TimeOps' owner label (`timeops-network`) is `instance`.
 
 | Method | Route | Body → success | Errors |
 |---|---|---|---|
 | GET | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/containers` | `DockerHostContainerListResponse { items }`: every container, running or not: `id`, `name`, `image`, `imageId`, `state` (Docker's: `running`, `exited`, …), `status`, `createdAt`, `ports`, `project`, `service` (compose labels), `managedBy` | 404 `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
 | POST | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/containers/actions` | `DockerContainerActionRequest { action: start \| stop \| restart, containers: [1–50 names, in order] }` → 204. Every container is checked first (exists, not TimeOps itself, its application has no active run), then each runs in order (stop / restart give 10 s before a kill; already started / stopped is fine). Audited per container `docker.container.start` / `stop` / `restart` (target `DockerContainer/<hostId>/<name>`, details: project) | 400 `VALIDATION_FAILED`, 404 `DOCKER_HOST_NOT_FOUND` / `DOCKER_CONTAINER_NOT_FOUND`, 409 `DOCKER_CONTAINER_PROTECTED` / `DOCKER_APP_RUN_ACTIVE`, 502 `DOCKER_HOST_UNREACHABLE` |
 | DELETE | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/containers/{name}` | 204. Removes the container, running or not; its named volumes stay. Same checks; audited `docker.container.delete` | as above |
+| GET | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/containers/{container}` | `DockerContainerDetailResponse`: Docker's inspect without what may hold secrets (**environment, command, entrypoint, arguments and health-check output are never read**): `id`, `name`, `image`, `imageId`, `state`, `exitCode` (exited / dead only), `restartCount`, `createdAt`, `startedAt`, `finishedAt` (null = never), `restartPolicy { name, maximumRetryCount }`, `health { status, failingStreak }` (null = no health check), `memoryLimitBytes` / `nanoCpus` (null = no limit), `ports`, `mounts [{ type, name, source, destination, readOnly }]`, `networks [{ name, ipAddress, aliases }]`, `labels`, `project`, `service`, `managedBy`. Not audited | 400 `VALIDATION_FAILED`, 404 `DOCKER_HOST_NOT_FOUND` / `DOCKER_CONTAINER_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
 | GET | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/containers/{container}/logs?tailLines=&sinceSeconds=&timestamps=` | `DockerContainerLogResponse { text, truncated }`: the last `tailLines` (1–5000, default 500) lines of `docker logs`, stdout and stderr merged as they came; `sinceSeconds` (1–2592000) = only that recent; `timestamps` prefixes each line. At most 1 MiB: `truncated` = the start was cut. No follow: the page reads again while Live (every 10 s, one SSH session per read). Shown only, never logged or stored by TimeOps | 400 `VALIDATION_FAILED` (`container` not a docker name or id: letters, digits, `_ . -`, starting with a letter or digit; ranges), 404 `DOCKER_HOST_NOT_FOUND` / `DOCKER_CONTAINER_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
 
 ## Volumes of a Docker host
@@ -55,6 +57,21 @@ Service: `IDockerImageService` (Docker API over SSH, nothing stored).
 | GET | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/images` | `DockerImageListResponse { items }`: `id` (`sha256:…`), `tags` (empty = untagged), `sizeBytes`, `createdAt`, `containers` (the containers, running or stopped, made from it) | 404 `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
 | DELETE | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/images/{id}` | 204. Removes the image with every tag of it when no container uses it. Audited `docker.image.delete` (target `DockerImage/<hostId>/<id>`, details: tags) | 400 `VALIDATION_FAILED` (not `sha256:` + 64 hex), 404 `DOCKER_HOST_NOT_FOUND` / `DOCKER_IMAGE_NOT_FOUND`, 409 `DOCKER_IMAGE_IN_USE` (names the containers), 502 `DOCKER_HOST_UNREACHABLE` |
 | POST | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/images/prune` | `DockerImagePruneResponse { deleted, reclaimedBytes }`: removes every image no container uses (tagged ones too). Audited `docker.image.prune` (target `DockerHost/<hostId>`, details: deleted, reclaimedBytes) | 404 `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
+
+## Networks of a Docker host
+
+Service: `IDockerNetworkService` (Docker API over SSH, nothing stored). Specs:
+`docs/superpowers/specs/2026-12-10-docker-container-detail-and-networks-design.md`,
+`docs/superpowers/specs/2026-12-10-docker-network-cleanup-design.md`. **Protected** networks are never deleted: Docker's
+built-in `bridge` / `host` / `none` and those with TimeOps' owner label (`timeops-network`). **Unused** = no container
+attached (running or stopped) and not protected. Deleting refuses while an application run is queued or running on the
+host (compose creates a project's network before its containers).
+
+| Method | Route | Body → success | Errors |
+|---|---|---|---|
+| GET | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/networks` | `DockerHostNetworkListResponse { items, addressPools }`: `id`, `name`, `driver`, `scope`, `internal`, `createdAt`, `subnets`, `managedBy`, `containers [{ container, ipAddress }]`, `unused`, `protected`; `addressPools { configured, subnets, used }` (the daemon's default address pools, else Docker's built-in ones: 31 subnets; `used` = networks with a subnet inside them; null when the daemon's info cannot be read) | 404 `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
+| DELETE | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/networks/{id}` | 204. Removes an unused network by id (full or a prefix of at least 12 hex digits). Audited `docker.network.delete` (target `DockerNetwork/<hostId>/<name>`, details: networkId, project) | 400 `VALIDATION_FAILED` (not 12–64 lowercase hex), 404 `DOCKER_HOST_NOT_FOUND` / `DOCKER_NETWORK_NOT_FOUND`, 409 `DOCKER_NETWORK_PROTECTED` / `DOCKER_NETWORK_IN_USE` (names the containers; also Docker's "active endpoints") / `DOCKER_APP_HOST_BUSY`, 502 `DOCKER_HOST_UNREACHABLE` |
+| POST | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/networks/prune` | `DockerNetworkPruneResponse { deleted }` (names; empty when none): the networks unused when the request runs (read again on the host), deleted one by one; one Docker refuses meanwhile is skipped. Each audited `docker.network.delete` | 404 `DOCKER_HOST_NOT_FOUND`, 409 `DOCKER_APP_HOST_BUSY`, 502 `DOCKER_HOST_UNREACHABLE` |
 
 ## Docker applications
 

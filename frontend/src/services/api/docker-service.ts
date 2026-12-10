@@ -16,6 +16,7 @@ import type {
   DockerHostContainerList,
   DockerContainerDetail,
   DockerHostNetworkList,
+  DockerNetworkPrune,
   DockerImageList,
   DockerImagePrune,
   DnsEntries,
@@ -199,11 +200,19 @@ export const dockerHostContainerService = {
     api.delete(`${hostsUrl(workspaceId)}/${hostId}/containers/${encodeURIComponent(name)}`),
 }
 
-/** Networks of a Docker host with the containers attached: read only. */
+/** Networks of a Docker host with the containers attached: list, delete one (by id), remove the unused ones. */
 export const dockerNetworkService = {
   getList: (workspaceId: string, hostId: string) =>
     api
       .get<ApiResponse<DockerHostNetworkList>>(`${hostsUrl(workspaceId)}/${hostId}/networks`)
+      .then((res) => unwrapApiResponse(res.data)),
+
+  remove: (workspaceId: string, hostId: string, id: string) =>
+    api.delete(`${hostsUrl(workspaceId)}/${hostId}/networks/${encodeURIComponent(id)}`),
+
+  prune: (workspaceId: string, hostId: string) =>
+    api
+      .post<ApiResponse<DockerNetworkPrune>>(`${hostsUrl(workspaceId)}/${hostId}/networks/prune`)
       .then((res) => unwrapApiResponse(res.data)),
 }
 

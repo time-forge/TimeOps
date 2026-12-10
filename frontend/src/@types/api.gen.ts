@@ -1428,6 +1428,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/docker-hosts/{hostId}/networks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DeleteDockerNetwork"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/docker-hosts/{hostId}/networks/prune": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PruneDockerNetworks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/docker-hosts/{hostId}/volumes": {
         parameters: {
             query?: never;
@@ -2223,6 +2255,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["DockerImagePruneResponse"];
+        };
+        ApiResponseOfDockerNetworkPruneResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["DockerNetworkPruneResponse"];
         };
         ApiResponseOfDockerProxyCaResponse: {
             success: boolean;
@@ -3200,6 +3237,13 @@ export interface components {
             name: string;
             value: string;
         };
+        DockerAddressPoolsResponse: {
+            configured: boolean;
+            /** Format: int32 */
+            subnets: number;
+            /** Format: int32 */
+            used: number;
+        };
         DockerAppResponse: {
             /** Format: uuid */
             id: string;
@@ -3470,6 +3514,7 @@ export interface components {
         DockerHostKind: "standalone";
         DockerHostNetworkListResponse: {
             items: components["schemas"]["DockerHostNetworkResponse"][];
+            addressPools: null | components["schemas"]["DockerAddressPoolsResponse"];
         };
         DockerHostNetworkResponse: {
             id: string;
@@ -3482,6 +3527,8 @@ export interface components {
             subnets: string[];
             managedBy: components["schemas"]["DockerManagedBy"];
             containers: components["schemas"]["DockerNetworkMemberResponse"][];
+            unused: boolean;
+            protected: boolean;
         };
         DockerHostResponse: {
             /** Format: uuid */
@@ -3541,6 +3588,9 @@ export interface components {
         DockerNetworkMemberResponse: {
             container: string;
             ipAddress: null | string;
+        };
+        DockerNetworkPruneResponse: {
+            deleted: string[];
         };
         /** @enum {unknown} */
         DockerPlannedAction: "unchanged" | "start" | "pull" | "create" | "recreate" | "remove";
@@ -9741,6 +9791,114 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteDockerNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                hostId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    PruneDockerNetworks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerNetworkPruneResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

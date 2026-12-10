@@ -7,6 +7,7 @@ using TimeOps.Application.Common;
 using TimeOps.Application.Features.Docker;
 using TimeOps.Contracts.Docker;
 using TimeOps.Contracts.Runs;
+using TimeOps.Docker;
 using TimeOps.IntegrationTests.FeatureTests.ServerTest;
 using TimeOps.IntegrationTests.Infrastructure;
 using TimeOps.IntegrationTests.Infrastructure.Fakes;
@@ -43,13 +44,13 @@ public sealed class DockerHostObjectTests(DockerApiFactory api) : IClassFixture<
         return (ws, host.Id, hostName);
     }
 
-    private static async Task<DockerAppResponse> CreatePostgresAsync(TestWorkspace ws, Guid hostId) =>
+    private static async Task<DockerAppResponse> CreatePostgresAsync(TestWorkspace ws, Guid hostId, string name = "pg") =>
         await ApiAssert.Success<DockerAppResponse>(await ws.Client.PostAsJsonAsync(ws.Url(DockerAppEndpoints.Group),
-            new CreateDockerAppRequest(hostId, "pg", null, null, null, "postgres", new Dictionary<string, string?>(), null), TestJson.Options, Ct));
+            new CreateDockerAppRequest(hostId, name, null, null, null, "postgres", new Dictionary<string, string?>(), null), TestJson.Options, Ct));
 
-    private static async Task<DockerAppResponse> AppliedPostgresAsync(TestWorkspace ws, Guid hostId)
+    private static async Task<DockerAppResponse> AppliedPostgresAsync(TestWorkspace ws, Guid hostId, string name = "pg")
     {
-        var app = await CreatePostgresAsync(ws, hostId);
+        var app = await CreatePostgresAsync(ws, hostId, name);
         Assert.Equal(RunStatus.Succeeded, (await RunAsync(ws, app.Id, DockerAppRunMode.Apply)).Run.Status);
         return app;
     }
@@ -202,6 +203,134 @@ public sealed class DockerHostObjectTests(DockerApiFactory api) : IClassFixture<
         await ApiAssert.Error(await other.Client.GetAsync($"{ContainersUrl(other, hostId)}/pg-db-1", Ct), HttpStatusCode.NotFound,
             DockerHostErrors.Codes.NotFound);
         await ApiAssert.Error(await other.Client.GetAsync(NetworksUrl(other, hostId), Ct), HttpStatusCode.NotFound, DockerHostErrors.Codes.NotFound);
+        await ApiAssert.Error(await DeleteNetworkAsync(other, hostId, FakeDockerApi.NetworkId("bridge")), HttpStatusCode.NotFound,
+            DockerHostErrors.Codes.NotFound);
+        await ApiAssert.Error(await PruneNetworksAsync(other, hostId), HttpStatusCode.NotFound, DockerHostErrors.Codes.NotFound);
+    }
+
+    private static Task<HttpResponseMessage> DeleteNetworkAsync(TestWorkspace ws, Guid hostId, string id) =>
+        ws.Client.DeleteAsync($"{NetworksUrl(ws, hostId)}/{id}", Ct);
+
+    private static Task<HttpResponseMessage> PruneNetworksAsync(TestWorkspace ws, Guid hostId) =>
+        ws.Client.PostAsync($"{NetworksUrl(ws, hostId)}{DockerNetworkEndpoints.Prune}", null, Ct);
+
+    private static async Task<DockerHostNetworkListResponse> NetworksAsync(TestWorkspace ws, Guid hostId) =>
+        await ApiAssert.Success<DockerHostNetworkListResponse>(await ws.Client.GetAsync(NetworksUrl(ws, hostId), Ct));
+
+    /// <summary>A network no container uses, made on the host by hand.</summary>
+    private void SeedNetwork(string hostName, string network) => api.DockerApi.Networks[(hostName, network)] = [];
+
+    [Fact]
+    public async Task Networks_List_FlagsUnusedAndProtected_AndCountsTheBuiltInAddressPools()
+    {
+        var (ws, hostId, hostName) = await HostAsync();
+        var app = await AppliedPostgresAsync(ws, hostId);
+        SeedNetwork(hostName, "orphan");
+
+        var list = await NetworksAsync(ws, hostId);
+
+        Assert.Equal((true, false), Flags(list, "orphan"));
+        Assert.Equal((false, true), Flags(list, "bridge"));
+        Assert.Equal((false, true), Flags(list, DockerNetworks.Shared));
+        Assert.Equal((false, false), Flags(list, $"{app.ComposeProject}_default"));
+        Assert.Equal(new DockerAddressPoolsResponse(false, 31, list.Items.Count(n => n.Subnets.Count > 0)), list.AddressPools);
+    }
+
+    private static (bool Unused, bool Protected) Flags(DockerHostNetworkListResponse list, string name)
+    {
+        var network = Assert.Single(list.Items, n => n.Name == name);
+        return (network.Unused, network.Protected);
+    }
+
+    [Fact]
+    public async Task Networks_List_ConfiguredPools_AreCounted_UnreadableInfo_HidesThemOnly()
+    {
+        var (pools, poolsHost, _) = await HostAsync(FakeDockerApi.PoolsPrefix);
+        Assert.Equal(new DockerAddressPoolsResponse(true, 256, 0), (await NetworksAsync(pools, poolsHost)).AddressPools);
+
+        var (ws, hostId, _) = await HostAsync(FakeDockerApi.NoInfoPrefix);
+        var list = await NetworksAsync(ws, hostId);
+        Assert.Null(list.AddressPools);
+        Assert.Contains(list.Items, n => n.Name == "bridge");
+    }
+
+    [Fact]
+    public async Task DeleteNetwork_Unused_RemovesIt_AndAuditsIt()
+    {
+        var (ws, hostId, hostName) = await HostAsync();
+        SeedNetwork(hostName, "orphan");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await DeleteNetworkAsync(ws, hostId, FakeDockerApi.NetworkId("orphan"))).StatusCode);
+
+        Assert.DoesNotContain((await NetworksAsync(ws, hostId)).Items, n => n.Name == "orphan");
+        var audit = Assert.Single(await AuditAsync(ws.Id, $"{DockerAudit.NetworkTargetType}/{hostId}/orphan"));
+        Assert.Equal(AuditActions.DockerNetworkDelete, audit.Action);
+    }
+
+    [Fact]
+    public async Task DeleteNetwork_ProtectedOrInUse_IsRefused()
+    {
+        var (ws, hostId, hostName) = await HostAsync();
+        var app = await AppliedPostgresAsync(ws, hostId);
+        SeedNetwork(hostName, "attached-meanwhile");
+        api.DockerApi.BusyNetworks[(hostName, "attached-meanwhile")] = true;
+
+        await ApiAssert.Error(await DeleteNetworkAsync(ws, hostId, FakeDockerApi.NetworkId("bridge")), HttpStatusCode.Conflict,
+            DockerNetworkErrors.Codes.Protected);
+        await ApiAssert.Error(await DeleteNetworkAsync(ws, hostId, FakeDockerApi.NetworkId(DockerNetworks.Shared)), HttpStatusCode.Conflict,
+            DockerNetworkErrors.Codes.Protected);
+        var inUse = await ApiAssert.Error(await DeleteNetworkAsync(ws, hostId, FakeDockerApi.NetworkId($"{app.ComposeProject}_default")),
+            HttpStatusCode.Conflict, DockerNetworkErrors.Codes.InUse);
+        Assert.Contains($"{app.ComposeProject}-db-1", inUse.Message, StringComparison.Ordinal);
+        await ApiAssert.Error(await DeleteNetworkAsync(ws, hostId, FakeDockerApi.NetworkId("attached-meanwhile")), HttpStatusCode.Conflict,
+            DockerNetworkErrors.Codes.InUse);
+        Assert.Empty(api.DockerApi.RemovedNetworks.Keys.Where(k => k.Host == hostName));
+    }
+
+    [Fact]
+    public async Task DeleteNetwork_UnknownOrBadId_ReturnsNotFoundOrBadRequest()
+    {
+        var (ws, hostId, _) = await HostAsync();
+
+        await ApiAssert.Error(await DeleteNetworkAsync(ws, hostId, FakeDockerApi.NetworkId("nope")), HttpStatusCode.NotFound,
+            DockerNetworkErrors.Codes.NotFound);
+        await ApiAssert.Error(await DeleteNetworkAsync(ws, hostId, "not-an-id"), HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+    }
+
+    [Fact]
+    public async Task NetworkChanges_WhileAnAppRunIsActive_AreRefused()
+    {
+        var (ws, hostId, hostName) = await HostAsync();
+        var app = await AppliedPostgresAsync(ws, hostId);
+        SeedNetwork(hostName, "orphan");
+        await HoldRunActiveAsync(app.Id);
+
+        await ApiAssert.Error(await DeleteNetworkAsync(ws, hostId, FakeDockerApi.NetworkId("orphan")), HttpStatusCode.Conflict,
+            DockerAppErrors.Codes.HostBusy);
+        await ApiAssert.Error(await PruneNetworksAsync(ws, hostId), HttpStatusCode.Conflict, DockerAppErrors.Codes.HostBusy);
+        Assert.Empty(api.DockerApi.RemovedNetworks.Keys.Where(k => k.Host == hostName));
+    }
+
+    [Fact]
+    public async Task PruneNetworks_RemovesOnlyTheUnused_AuditsEach_ThenHasNothingLeft()
+    {
+        var (ws, hostId, hostName) = await HostAsync();
+        var app = await AppliedPostgresAsync(ws, hostId);
+        var other = await AppliedPostgresAsync(ws, hostId, "pg2");
+        SeedNetwork(hostName, "orphan-a");
+        SeedNetwork(hostName, "orphan-b");
+        Assert.Equal(HttpStatusCode.NoContent, (await DeleteContainerAsync(ws, hostId, $"{other.ComposeProject}-db-1")).StatusCode);
+
+        var pruned = await ApiAssert.Success<DockerNetworkPruneResponse>(await PruneNetworksAsync(ws, hostId));
+
+        Assert.Equal(["orphan-a", "orphan-b", $"{other.ComposeProject}_default"], pruned.Deleted.Order(StringComparer.Ordinal));
+        var left = await NetworksAsync(ws, hostId);
+        Assert.Contains(left.Items, n => n.Name == $"{app.ComposeProject}_default");
+        Assert.Contains(left.Items, n => n.Name == DockerNetworks.Shared);
+        Assert.Contains(left.Items, n => n.Name == "bridge");
+        Assert.DoesNotContain(left.Items, n => n.Unused);
+        Assert.Single(await AuditAsync(ws.Id, $"{DockerAudit.NetworkTargetType}/{hostId}/orphan-a"));
+        Assert.Empty((await ApiAssert.Success<DockerNetworkPruneResponse>(await PruneNetworksAsync(ws, hostId))).Deleted);
     }
 
     [Fact]

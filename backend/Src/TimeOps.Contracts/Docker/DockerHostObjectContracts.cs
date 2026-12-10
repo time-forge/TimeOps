@@ -79,7 +79,11 @@ public sealed record DockerContainerDetailResponse(
 
 public sealed record DockerNetworkMemberResponse(string Container, string? IpAddress);
 
-/// <summary>A network of the host and the containers attached to it (running or not).</summary>
+/// <summary>
+/// A network of the host and the containers attached to it (running or not). <paramref name="Protected"/>: never deleted
+/// (Docker's built-in networks, TimeOps' own); <paramref name="Unused"/>: no container attached and not protected, so
+/// "Remove unused networks" deletes it.
+/// </summary>
 public sealed record DockerHostNetworkResponse(
     string Id,
     string Name,
@@ -89,9 +93,24 @@ public sealed record DockerHostNetworkResponse(
     DateTime? CreatedAt,
     IReadOnlyList<string> Subnets,
     DockerManagedBy ManagedBy,
-    IReadOnlyList<DockerNetworkMemberResponse> Containers);
+    IReadOnlyList<DockerNetworkMemberResponse> Containers,
+    bool Unused,
+    bool Protected);
 
-public sealed record DockerHostNetworkListResponse(IReadOnlyList<DockerHostNetworkResponse> Items);
+/// <summary>
+/// How much of the daemon's default address pools is used: <paramref name="Subnets"/> networks fit, <paramref name="Used"/>
+/// networks have a subnet from them. <paramref name="Configured"/> false = Docker's built-in pools (31 subnets).
+/// </summary>
+public sealed record DockerAddressPoolsResponse(bool Configured, int Subnets, int Used);
+
+/// <param name="AddressPools">Null when the daemon's info could not be read.</param>
+public sealed record DockerHostNetworkListResponse(IReadOnlyList<DockerHostNetworkResponse> Items, DockerAddressPoolsResponse? AddressPools);
+
+/// <summary>Removes a network by id; refused for a protected network or one with containers attached.</summary>
+public sealed record DeleteDockerNetworkRequest(string Id);
+
+/// <summary>What "Remove unused networks" removed (names).</summary>
+public sealed record DockerNetworkPruneResponse(IReadOnlyList<string> Deleted);
 
 public enum DockerContainerAction
 {

@@ -370,10 +370,16 @@ Click a host's name on **Docker hosts** to open its own menu, for people who kno
   free disk space (apps pull what they need again on their next apply).
 - **Volumes**: every volume of the server with who manages it, the same table, backup guide and delete as an app's
   Volumes tab.
-- **Networks** (read only): every network with its driver, subnet, who manages it (an app's compose network, TimeOps'
-  shared network `timeops-network`, or Docker's built-in `bridge` / `host` / `none`) and the containers on it with their
+- **Networks**: every network with its driver, subnet, who manages it (an app's compose network, TimeOps' shared
+  network `timeops-network`, or Docker's built-in `bridge` / `host` / `none`) and the containers on it with their
   addresses. Useful when an app cannot reach another, or a domain does not answer: the proxy must share a network with
   the app it routes to.
+  - A network no container uses (running or stopped) is **Unused**: delete it from its row menu, or click **Remove
+    unused networks**. An app's network comes back on its next apply. Docker's and TimeOps' own networks are never
+    deleted, and nothing is deleted while an app is being applied on the host.
+  - **Address pools** under the title: how many networks Docker can still create. Each network takes a subnet; with
+    Docker's built-in pools a server holds about 30, and then applying a new app fails. Remove unused networks, or run
+    the **docker** profile with its `address_pool` input on the server (256 networks).
 
 ## Volumes
 

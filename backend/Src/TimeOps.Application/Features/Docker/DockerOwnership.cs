@@ -37,6 +37,11 @@ public static class DockerOwnership
         return ManagedBy(labels.GetValueOrDefault(DockerLabels.ComposeProject), appsByProject);
     }
 
+    /// <summary>A network never deleted from TimeOps: Docker's built-in ones and those TimeOps created (the shared network).</summary>
+    public static bool IsProtectedNetwork(string name, IReadOnlyDictionary<string, string> labels) =>
+        DockerApiSession.BuiltInNetworks.Contains(name)
+        || (labels.TryGetValue(DockerNetworks.OwnerLabel, out var owner) && owner == DockerNetworks.OwnerValue);
+
     /// <summary>The applications of a host by compose project (<see cref="DockerApp.ComposeProject"/>), the input of <see cref="ManagedBy"/>.</summary>
     public static IReadOnlyDictionary<string, DockerApp> ByProject(IEnumerable<DockerApp> apps) =>
         apps.ToDictionary(a => a.ComposeProject, StringComparer.Ordinal);

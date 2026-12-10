@@ -65,6 +65,35 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
     /// <summary>An image every host has and no container uses (what "remove unused images" removes).</summary>
     public const string UnusedImage = "busybox:old";
 
+    /// <summary>Hosts with this prefix answer 500 to <c>GET /info</c>; with <see cref="PoolsPrefix"/> they report <see cref="ConfiguredPool"/>.</summary>
+    public const string NoInfoPrefix = "noinfo";
+    public const string PoolsPrefix = "pools";
+    public const string ConfiguredPool = "10.200.0.0/16";
+    public const int ConfiguredPoolSize = 24;
+
+    /// <summary>(host, network) → removed through the API (<c>DELETE /networks/{id}</c>).</summary>
+    public ConcurrentDictionary<(string Host, string Network), bool> RemovedNetworks { get; } = new();
+
+    /// <summary>(host, network) → Docker answers "active endpoints" on delete although no container is listed (one attached meanwhile).</summary>
+    public ConcurrentDictionary<(string Host, string Network), bool> BusyNetworks { get; } = new();
+
+    /// <summary>The fake id of a network: 64 hex digits from its name.</summary>
+    public static string NetworkId(string name) => IdOf("network:" + name);
+
+    /// <summary>The host's networks: Docker's built-in ones, each project's <c>_default</c>, those created through the API; minus the removed ones.</summary>
+    private List<(string Name, Dictionary<string, string> Labels)> HostNetworks(string host)
+    {
+        var projectNetworks = daemon.Projects(host).Select(p => (Name: p.Project + "_default",
+            Labels: new Dictionary<string, string> { ["com.docker.compose.project"] = p.Project, ["com.docker.compose.network"] = "default" }));
+        var made = Networks.Where(n => n.Key.Host == host).Select(n => (Name: n.Key.Network, Labels: n.Value));
+        var builtIn = new[] { "bridge", "host", "none" }.Select(n => (Name: n, Labels: new Dictionary<string, string>()));
+        return [.. builtIn.Concat(projectNetworks).Concat(made).DistinctBy(n => n.Name).Where(n => !RemovedNetworks.ContainsKey((host, n.Name)))];
+    }
+
+    /// <summary>The containers (running or stopped) attached to a network of the host.</summary>
+    private List<string> NetworkMembers(string host, string network) =>
+        [.. HostContainers(host).Where(c => c.Project + "_default" == network || daemon.AttachedTo(host, c.Container).ContainsKey(network)).Select(c => c.Container)];
+
     /// <summary>A secret in every inspect body (env, command, arguments, health-check output): must never reach a response.</summary>
     public const string LeakedSecret = "leak-me-7f3a";
 
@@ -150,8 +179,8 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                 NetworkSettings = new
                 {
                     Networks = daemon.AttachedTo(host, running.Container).Keys
-                        .ToDictionary(n => n, n => (object)new { NetworkID = "net-" + n, IPAddress = SharedIp })
-                        .Append(new KeyValuePair<string, object>(project + "_default", new { NetworkID = "", IPAddress = ContainerIp }))
+                        .ToDictionary(n => n, n => (object)new { NetworkID = NetworkId(n), IPAddress = SharedIp })
+                        .Append(new KeyValuePair<string, object>(project + "_default", new { NetworkID = NetworkId(project + "_default"), IPAddress = ContainerIp }))
                         .ToDictionary(),
                 },
             });
@@ -423,16 +452,32 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                     else Respond(201, """{"Id":"n1","Warning":""}""");
                     return;
                 case ["networks"] when method == "GET":
-                    var projectNetworks = _api.daemon.Projects(_host).Select(p => (Name: p.Project + "_default",
-                        Labels: new Dictionary<string, string> { ["com.docker.compose.project"] = p.Project, ["com.docker.compose.network"] = "default" }));
-                    var made = _api.Networks.Where(n => n.Key.Host == _host).Select(n => (Name: n.Key.Network, Labels: n.Value));
-                    var builtIn = new[] { "bridge", "host", "none" }.Select(n => (Name: n, Labels: new Dictionary<string, string>()));
-                    Respond(200, JsonSerializer.Serialize(builtIn.Concat(projectNetworks).Concat(made).DistinctBy(n => n.Name).Select(n => new
+                    Respond(200, JsonSerializer.Serialize(_api.HostNetworks(_host).Select(n => new
                     {
-                        n.Name, Id = "net-" + n.Name, Driver = n.Name is "host" or "none" ? n.Name : "bridge", Scope = "local", Internal = false,
-                        Created = "2026-12-08T07:00:00Z", IPAM = new { Config = n.Name == "none" ? [] : new[] { new { Subnet = "172.18.0.0/16" } } },
+                        n.Name, Id = NetworkId(n.Name), Driver = n.Name is "host" or "none" ? n.Name : "bridge", Scope = "local", Internal = false,
+                        Created = "2026-12-08T07:00:00Z",
+                        IPAM = new { Config = n.Name is "none" or "host" ? [] : new[] { new { Subnet = "172.18.0.0/16" } } },
                         n.Labels,
                     })));
+                    return;
+                case ["networks", var removedNetworkId] when method == "DELETE":
+                    var removedNetwork = _api.HostNetworks(_host).FirstOrDefault(n => NetworkId(n.Name) == Uri.UnescapeDataString(removedNetworkId));
+                    if (removedNetwork.Name is null) Respond(404, """{"message":"network not found"}""");
+                    else if (removedNetwork.Name is "bridge" or "host" or "none")
+                        Respond(403, $$"""{"message":"{{removedNetwork.Name}} is a pre-defined network and cannot be removed"}""");
+                    else if (_api.BusyNetworks.ContainsKey((_host, removedNetwork.Name)) || _api.NetworkMembers(_host, removedNetwork.Name).Count > 0)
+                        Respond(403, $$"""{"message":"error while removing network: network {{removedNetwork.Name}} has active endpoints"}""");
+                    else
+                    {
+                        _api.RemovedNetworks[(_host, removedNetwork.Name)] = true;
+                        Respond(204);
+                    }
+                    return;
+                case ["info"] when method == "GET":
+                    if (Prefix(_host) == NoInfoPrefix) Respond(500, """{"message":"info failed"}""");
+                    else if (Prefix(_host) == PoolsPrefix)
+                        Respond(200, JsonSerializer.Serialize(new { DefaultAddressPools = new[] { new { Base = ConfiguredPool, Size = ConfiguredPoolSize } } }));
+                    else Respond(200, """{"ServerVersion":"27.5.1"}""");
                     return;
                 case ["networks", var inspectedNetwork] when method == "GET":
                     if (_api.Networks.ContainsKey((_host, Uri.UnescapeDataString(inspectedNetwork)))) Respond(200, """{"Id":"n1"}""");
