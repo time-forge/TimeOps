@@ -358,11 +358,22 @@ Click a host's name on **Docker hosts** to open its own menu, for people who kno
 - **Containers**: every container of the server, not only TimeOps' apps, with who manages it (an app, the proxy,
   TimeOps, another compose project, or nothing). Start, stop, restart or delete any of them; the confirmation says what
   happens (an app shows Degraded until its next apply; stopping the proxy stops every domain of the host). **TimeOps'
-  own container cannot be changed from here.** Live reads the server every 15 seconds.
+  own container cannot be changed from here.** Live reads the server every 15 seconds. Click a container's name (or
+  **Logs** / **Exec** in its row menu) to open its page:
+  - **Overview**: image, state and exit code, health, restart policy, memory and CPU limits, ports, mounts, networks
+    (with its address on each) and labels. **Environment variables and the command line are never shown**, because
+    they may hold passwords: open **Exec** and run `env` when you need them.
+  - **Logs**: the container's log, live while it runs.
+  - **Exec**: a shell in the container (bash, else sh), opened only when you click **Connect**.
+  - Start, Restart, Stop and Delete, with the same confirmations as the list.
 - **Images**: every image with the containers using it. Delete one no container uses, or **Remove unused images** to
   free disk space (apps pull what they need again on their next apply).
 - **Volumes**: every volume of the server with who manages it, the same table, backup guide and delete as an app's
   Volumes tab.
+- **Networks** (read only): every network with its driver, subnet, who manages it (an app's compose network, TimeOps'
+  shared network `timeops-network`, or Docker's built-in `bridge` / `host` / `none`) and the containers on it with their
+  addresses. Useful when an app cannot reach another, or a domain does not answer: the proxy must share a network with
+  the app it routes to.
 
 ## Volumes
 

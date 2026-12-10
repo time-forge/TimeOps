@@ -14,6 +14,8 @@ import type {
   DockerVolumeList,
   DockerContainerAction,
   DockerHostContainerList,
+  DockerContainerDetail,
+  DockerHostNetworkList,
   DockerImageList,
   DockerImagePrune,
   DnsEntries,
@@ -175,11 +177,19 @@ export const dockerVolumeService = {
     api.delete(`${hostsUrl(workspaceId)}/${hostId}/volumes/${encodeURIComponent(name)}`),
 }
 
-/** Every container of a Docker host: list, start / stop / restart (in the order given), delete. */
+/** Every container of a Docker host: list, one in detail, start / stop / restart (in the order given), delete. */
 export const dockerHostContainerService = {
   getList: (workspaceId: string, hostId: string) =>
     api
       .get<ApiResponse<DockerHostContainerList>>(`${hostsUrl(workspaceId)}/${hostId}/containers`)
+      .then((res) => unwrapApiResponse(res.data)),
+
+  /** One container (Docker's inspect, without environment, command or health-check output). */
+  get: (workspaceId: string, hostId: string, container: string) =>
+    api
+      .get<ApiResponse<DockerContainerDetail>>(
+        `${hostsUrl(workspaceId)}/${hostId}/containers/${encodeURIComponent(container)}`
+      )
       .then((res) => unwrapApiResponse(res.data)),
 
   act: (workspaceId: string, hostId: string, action: DockerContainerAction, containers: string[]) =>
@@ -187,6 +197,14 @@ export const dockerHostContainerService = {
 
   remove: (workspaceId: string, hostId: string, name: string) =>
     api.delete(`${hostsUrl(workspaceId)}/${hostId}/containers/${encodeURIComponent(name)}`),
+}
+
+/** Networks of a Docker host with the containers attached: read only. */
+export const dockerNetworkService = {
+  getList: (workspaceId: string, hostId: string) =>
+    api
+      .get<ApiResponse<DockerHostNetworkList>>(`${hostsUrl(workspaceId)}/${hostId}/networks`)
+      .then((res) => unwrapApiResponse(res.data)),
 }
 
 /** Images of a Docker host: list, delete one (by id), remove the unused ones. */

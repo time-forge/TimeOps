@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router"
 import type { DockerManagedBy } from "@/@types/models"
 import { ToneBadge } from "@/components/shared/status"
 
-/** Who owns a container, image or volume of a host: a link to the Docker app, or a badge for the others. */
+/** Who owns a container, image, volume or network of a host: a link to the Docker app, or a badge for the others. */
 export function ManagedByBadge({ owner }: { owner: DockerManagedBy }) {
   switch (owner.kind) {
     case "app":
@@ -22,6 +22,8 @@ export function ManagedByBadge({ owner }: { owner: DockerManagedBy }) {
       return <ToneBadge tone="warning">Proxy</ToneBadge>
     case "instance":
       return <ToneBadge tone="danger">TimeOps</ToneBadge>
+    case "docker":
+      return <ToneBadge tone="muted">Docker</ToneBadge>
     case "project":
       return (
         <span

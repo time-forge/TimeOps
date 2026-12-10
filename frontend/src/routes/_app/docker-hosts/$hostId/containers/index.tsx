@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react"
-import { createFileRoute } from "@tanstack/react-router"
+import { Link, createFileRoute } from "@tanstack/react-router"
 import { Container } from "lucide-react"
 
-import type { DockerContainerAction, DockerHostContainer } from "@/@types/models"
+import type { DockerHostContainer } from "@/@types/models"
+import { useContainerActions } from "@/components/docker/docker-container-actions"
 import { ManagedByBadge } from "@/components/docker/managed-by-badge"
-import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { DataListCard, ListPage, TablePagination } from "@/components/shared/data-list"
 import { Icon } from "@/components/shared/icons"
 import { IconButton } from "@/components/shared/icon-button"
@@ -37,20 +37,18 @@ import {
 } from "@/components/ui/table"
 import {
   DOCKER_HOST_POLL_MS,
-  useDeleteDockerContainer,
-  useDockerContainerAction,
   useGetDockerHostContainers,
   useGetDockerHostList,
 } from "@/hooks/api/use-docker"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
 import { DEFAULT_PAGE_SIZE, STICKY_HEADER } from "@/lib/data-list"
-import { isProtected, managedByLabel, ownerConsequence } from "@/lib/docker-host"
+import { containerStateTone, isProtected } from "@/lib/docker-host"
 import { formatAgo } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
-export const Route = createFileRoute("/_app/docker-hosts/$hostId/containers")({
+export const Route = createFileRoute("/_app/docker-hosts/$hostId/containers/")({
   component: DockerHostContainersPage,
 })
 
@@ -68,15 +66,9 @@ const matchesOwner = (c: DockerHostContainer, filter: OwnerFilter) =>
   (filter === "system" && (c.managedBy.kind === "proxy" || c.managedBy.kind === "instance")) ||
   (filter === "other" && (c.managedBy.kind === "project" || c.managedBy.kind === "none"))
 
-const stateTone = (state: string) =>
-  state === "running" ? "success" : state === "exited" || state === "created" ? "muted" : "warning"
-
-/** What the action does, for its confirmation (stop and restart interrupt the container; start does not need one). */
-type Pending = { container: DockerHostContainer; action: DockerContainerAction | "delete" }
-
 /**
  * Every container of the Docker host (any, not only TimeOps' apps), read from the daemon: who owns it, image, state,
- * ports. Start, stop, restart and delete (the person is responsible; TimeOps itself is protected). The search, filter and
+ * ports. A name opens the container's page (overview, logs, exec). Start, stop, restart and delete (the person is responsible; TimeOps itself is protected). The search, filter and
  * paging happen here (the Api returns the whole list, like the cluster pages).
  */
 function DockerHostContainersPage() {
@@ -90,13 +82,11 @@ function DockerHostContainersPage() {
     hostId,
     live
   )
-  const act = useDockerContainerAction(workspaceId)
-  const remove = useDeleteDockerContainer(workspaceId)
+  const actions = useContainerActions(hostId)
   const [search, setSearch] = useState("")
   const [owner, setOwner] = useState<OwnerFilter>("all")
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE)
-  const [pending, setPending] = useState<Pending | null>(null)
 
   const all = useMemo(() => data?.items ?? [], [data])
   const visible = useMemo(() => {
@@ -114,12 +104,7 @@ function DockerHostContainersPage() {
   const currentPage = Math.min(page, pageCount)
   const rows = visible.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 
-  const run = (container: DockerHostContainer, action: DockerContainerAction | "delete") => {
-    const done = { onSettled: () => setPending(null) }
-    if (action === "delete") remove.mutate({ hostId, name: container.name }, done)
-    else act.mutate({ hostId, action, containers: [container.name] }, done)
-  }
-  const busy = act.isPending || remove.isPending
+  const busy = actions.busy
 
   return (
     <ListPage>
@@ -249,7 +234,13 @@ function DockerHostContainersPage() {
                 return (
                   <TableRow key={c.id}>
                     <TableCell className="py-3">
-                      <div className="font-mono text-sm">{c.name}</div>
+                      <Link
+                        to="/docker-hosts/$hostId/containers/$container"
+                        params={{ hostId, container: c.name }}
+                        className="font-mono text-sm text-primary hover:underline"
+                      >
+                        {c.name}
+                      </Link>
                       {c.service && (
                         <div className="text-xs text-muted-foreground">service {c.service}</div>
                       )}
@@ -261,7 +252,7 @@ function DockerHostContainersPage() {
                       {c.image}
                     </TableCell>
                     <TableCell>
-                      <ToneBadge tone={stateTone(c.state)}>{c.state}</ToneBadge>
+                      <ToneBadge tone={containerStateTone(c.state)}>{c.state}</ToneBadge>
                       <div className="mt-1 text-xs text-muted-foreground">{c.status}</div>
                     </TableCell>
                     <TableCell className="font-mono text-xs text-subtle-foreground">
@@ -294,6 +285,32 @@ function DockerHostContainersPage() {
                           <Icon name="more" />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-56">
+                          <DropdownMenuItem
+                            render={
+                              <Link
+                                to="/docker-hosts/$hostId/containers/$container"
+                                params={{ hostId, container: c.name }}
+                                search={{ tab: "logs" }}
+                              />
+                            }
+                          >
+                            <Icon name="logs" />
+                            Logs
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            disabled={!running}
+                            render={
+                              <Link
+                                to="/docker-hosts/$hostId/containers/$container"
+                                params={{ hostId, container: c.name }}
+                                search={{ tab: "exec" }}
+                              />
+                            }
+                          >
+                            <Icon name="shell" />
+                            Exec
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
                           {locked && (
                             <div className="px-2 py-1.5 text-xs text-muted-foreground">
                               TimeOps itself: not changed from here.
@@ -302,7 +319,7 @@ function DockerHostContainersPage() {
                           {!running && (
                             <DropdownMenuItem
                               disabled={locked || busy}
-                              onClick={() => run(c, "start")}
+                              onClick={() => actions.request(c, "start")}
                             >
                               <Icon name="play" />
                               Start
@@ -311,7 +328,7 @@ function DockerHostContainersPage() {
                           {running && (
                             <DropdownMenuItem
                               disabled={locked || busy}
-                              onClick={() => setPending({ container: c, action: "restart" })}
+                              onClick={() => actions.request(c, "restart")}
                             >
                               <Icon name="restart" />
                               Restart
@@ -320,7 +337,7 @@ function DockerHostContainersPage() {
                           {running && (
                             <DropdownMenuItem
                               disabled={locked || busy}
-                              onClick={() => setPending({ container: c, action: "stop" })}
+                              onClick={() => actions.request(c, "stop")}
                             >
                               <Icon name="stop" />
                               Stop
@@ -330,7 +347,7 @@ function DockerHostContainersPage() {
                           <DropdownMenuItem
                             variant="destructive"
                             disabled={locked || busy}
-                            onClick={() => setPending({ container: c, action: "delete" })}
+                            onClick={() => actions.request(c, "delete")}
                           >
                             <Icon name="delete" />
                             Delete
@@ -346,41 +363,7 @@ function DockerHostContainersPage() {
         </Table>
       </DataListCard>
 
-      <ConfirmDialog
-        open={pending !== null}
-        onOpenChange={(open) => !open && setPending(null)}
-        onConfirm={() => pending && run(pending.container, pending.action)}
-        title={
-          pending
-            ? `${pending.action === "delete" ? "Delete" : pending.action === "stop" ? "Stop" : "Restart"} ${pending.container.name}`
-            : ""
-        }
-        description={
-          pending
-            ? [
-                pending.action === "delete"
-                  ? "Removes the container (stopped first if it runs). Its named volumes stay."
-                  : pending.action === "stop"
-                    ? "Stops the container (10 seconds to shut down, then killed). It stays stopped until started again."
-                    : "Stops the container and starts it again (the same container: saved app changes are not applied).",
-                ownerConsequence(
-                  pending.container.managedBy,
-                  pending.action === "delete" ? "delete" : "stop"
-                ),
-              ]
-                .filter(Boolean)
-                .join(" ")
-            : ""
-        }
-        subtitle={pending ? `Managed by ${managedByLabel(pending.container.managedBy)}` : undefined}
-        confirmLabel={
-          pending?.action === "delete" ? "Delete" : pending?.action === "stop" ? "Stop" : "Restart"
-        }
-        pendingLabel="Working…"
-        isPending={busy}
-        destructive={pending?.action === "delete" || pending?.action === "stop"}
-        confirmText={pending?.action === "delete" ? pending.container.name : undefined}
-      />
+      {actions.dialog}
     </ListPage>
   )
 }

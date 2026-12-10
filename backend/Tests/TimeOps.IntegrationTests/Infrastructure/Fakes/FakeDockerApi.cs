@@ -65,6 +65,16 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
     /// <summary>An image every host has and no container uses (what "remove unused images" removes).</summary>
     public const string UnusedImage = "busybox:old";
 
+    /// <summary>A secret in every inspect body (env, command, arguments, health-check output): must never reach a response.</summary>
+    public const string LeakedSecret = "leak-me-7f3a";
+
+    /// <summary>A container's address on its project's default network, and on networks it joined.</summary>
+    public const string ContainerIp = "172.18.0.2";
+    public const string SharedIp = "172.20.0.5";
+
+    /// <summary>The memory limit every inspected container reports (512 MiB).</summary>
+    public const long MemoryLimit = 512L * 1024 * 1024;
+
     /// <summary>The size every fake image reports.</summary>
     public const long ImageSize = 1_000_000;
 
@@ -137,6 +147,13 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                 Ports = new[] { new { IP = "", PrivatePort = 80, PublicPort = 0, Type = "tcp" } },
                 Labels = new Dictionary<string, string> { ["com.docker.compose.project"] = project, ["com.docker.compose.service"] = running.Service },
                 Mounts = mounts,
+                NetworkSettings = new
+                {
+                    Networks = daemon.AttachedTo(host, running.Container).Keys
+                        .ToDictionary(n => n, n => (object)new { NetworkID = "net-" + n, IPAddress = SharedIp })
+                        .Append(new KeyValuePair<string, object>(project + "_default", new { NetworkID = "", IPAddress = ContainerIp }))
+                        .ToDictionary(),
+                },
             });
         }
         return list;
@@ -349,15 +366,50 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                         var container = Uri.UnescapeDataString(name);
                         var network = container[..container.LastIndexOf('-')];
                         network = network[..network.LastIndexOf('-')] + "_default";
-                        var endpoints = new Dictionary<string, object> { [network] = new { } };
+                        var endpoints = new Dictionary<string, object> { [network] = new { IPAddress = ContainerIp, Aliases = Array.Empty<string>() } };
                         foreach (var (attached, aliases) in _api.daemon.AttachedTo(_host, container)) endpoints[attached] = new { Aliases = aliases };
+                        var listed = _api.HostContainers(_host).FirstOrDefault(c => c.Container == container);
+                        var project = network[..^"_default".Length];
+                        var up = running.Value && !(listed.Container is not null && listed.Stopped);
                         Respond(200, JsonSerializer.Serialize(new
                         {
                             Id = IdOf(container),
                             Name = "/" + container,
-                            State = new { Running = running.Value },
-                            HostConfig = new { NetworkMode = network },
-                            NetworkSettings = new { Networks = endpoints },
+                            Created = "2026-12-08T07:00:00.123456789Z",
+                            RestartCount = 0,
+                            Image = listed.Image is null ? "" : ImageId(listed.Image),
+                            State = new
+                            {
+                                Status = up ? "running" : "exited", Running = running.Value, ExitCode = up ? 0 : 137,
+                                StartedAt = "2026-12-08T07:00:01Z", FinishedAt = "0001-01-01T00:00:00Z",
+                                Health = new { Status = "healthy", FailingStreak = 0, Log = new[] { new { Output = LeakedSecret } } },
+                            },
+                            // What a real daemon returns and TimeOps must never pass on.
+                            Config = new
+                            {
+                                Image = listed.Image ?? "",
+                                Env = new[] { $"POSTGRES_PASSWORD={LeakedSecret}" },
+                                Cmd = new[] { $"--password={LeakedSecret}" },
+                                Entrypoint = new[] { "docker-entrypoint.sh" },
+                                Labels = new Dictionary<string, string>
+                                {
+                                    ["com.docker.compose.project"] = project, ["com.docker.compose.service"] = listed.Service ?? "",
+                                },
+                            },
+                            Args = new[] { $"--password={LeakedSecret}" },
+                            HostConfig = new
+                            {
+                                NetworkMode = network, RestartPolicy = new { Name = "unless-stopped", MaximumRetryCount = 0 },
+                                Memory = MemoryLimit, NanoCpus = 0L,
+                            },
+                            Mounts = _api.daemon.DeclaredMounts(_host, project).Select(m => m.Volume
+                                ? (object)new { Type = "volume", Name = m.Source, Source = $"/var/lib/docker/volumes/{m.Source}/_data", m.Destination, RW = true }
+                                : new { Type = "bind", m.Source, m.Destination, RW = false }),
+                            NetworkSettings = new
+                            {
+                                Networks = endpoints,
+                                Ports = new Dictionary<string, object?> { ["80/tcp"] = new[] { new { HostIp = "0.0.0.0", HostPort = "8080" } }, ["443/tcp"] = null },
+                            },
                         }));
                     }
                     return;
@@ -369,6 +421,18 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                     if (!_api.Networks.TryAdd((_host, createdName), labels))
                         Respond(409, $$"""{"message":"network with name {{createdName}} already exists"}""");
                     else Respond(201, """{"Id":"n1","Warning":""}""");
+                    return;
+                case ["networks"] when method == "GET":
+                    var projectNetworks = _api.daemon.Projects(_host).Select(p => (Name: p.Project + "_default",
+                        Labels: new Dictionary<string, string> { ["com.docker.compose.project"] = p.Project, ["com.docker.compose.network"] = "default" }));
+                    var made = _api.Networks.Where(n => n.Key.Host == _host).Select(n => (Name: n.Key.Network, Labels: n.Value));
+                    var builtIn = new[] { "bridge", "host", "none" }.Select(n => (Name: n, Labels: new Dictionary<string, string>()));
+                    Respond(200, JsonSerializer.Serialize(builtIn.Concat(projectNetworks).Concat(made).DistinctBy(n => n.Name).Select(n => new
+                    {
+                        n.Name, Id = "net-" + n.Name, Driver = n.Name is "host" or "none" ? n.Name : "bridge", Scope = "local", Internal = false,
+                        Created = "2026-12-08T07:00:00Z", IPAM = new { Config = n.Name == "none" ? [] : new[] { new { Subnet = "172.18.0.0/16" } } },
+                        n.Labels,
+                    })));
                     return;
                 case ["networks", var inspectedNetwork] when method == "GET":
                     if (_api.Networks.ContainsKey((_host, Uri.UnescapeDataString(inspectedNetwork)))) Respond(200, """{"Id":"n1"}""");

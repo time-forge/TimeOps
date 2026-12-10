@@ -9,6 +9,8 @@ export function managedByLabel(owner: DockerManagedBy): string {
       return "the host's proxy"
     case "instance":
       return "TimeOps itself"
+    case "docker":
+      return "Docker itself (a built-in network)"
     case "project":
       return `compose project ${owner.project ?? ""}`.trim()
     default:
@@ -34,3 +36,14 @@ export function ownerConsequence(owner: DockerManagedBy, verb: "stop" | "delete"
       return null
   }
 }
+
+/** A container state's badge tone: running green, stopped grey, anything else (restarting, paused, dead) amber. */
+export const containerStateTone = (state: string) =>
+  state === "running"
+    ? ("success" as const)
+    : state === "exited" || state === "created"
+      ? ("muted" as const)
+      : ("warning" as const)
+
+/** The Api's answer for a container that does not exist (deleted, or recreated under another name). */
+export const CONTAINER_NOT_FOUND = "DOCKER_CONTAINER_NOT_FOUND"

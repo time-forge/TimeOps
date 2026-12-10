@@ -4,7 +4,7 @@ using TimeOps.Contracts.Docker;
 
 namespace TimeOps.Api.Endpoints;
 
-/// <summary>Containers of a Docker host (any container of the daemon, not only Docker applications'). Reads only.</summary>
+/// <summary>Containers of a Docker host (any container of the daemon, not only Docker applications'). Read, start / stop / restart, delete, logs.</summary>
 public sealed class DockerContainerEndpoints : IEndpoint
 {
     public const string Group = DockerHostEndpoints.Group + DockerHostEndpoints.ById + "/containers";
@@ -18,6 +18,7 @@ public sealed class DockerContainerEndpoints : IEndpoint
     {
         public const string Logs = "GetDockerContainerLogs";
         public const string List = "ListDockerHostContainers";
+        public const string Get = "GetDockerContainer";
         public const string Act = "ActOnDockerContainers";
         public const string Delete = "DeleteDockerContainer";
     }
@@ -30,6 +31,15 @@ public sealed class DockerContainerEndpoints : IEndpoint
                 ApiResults.FromResult(http, await service.ListAsync(workspaceId, hostId, ct)))
             .WithName(Operations.List)
             .Produces<ApiResponse<DockerHostContainerListResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
+
+        containers.MapGet(ByName, async (Guid workspaceId, Guid hostId, string container, HttpContext http, IDockerContainerService service,
+                    CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.GetAsync(workspaceId, hostId, new GetDockerContainerRequest(container), ct)))
+            .WithName(Operations.Get)
+            .Produces<ApiResponse<DockerContainerDetailResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
 

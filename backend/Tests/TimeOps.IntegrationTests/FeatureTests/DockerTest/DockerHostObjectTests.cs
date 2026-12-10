@@ -30,6 +30,7 @@ public sealed class DockerHostObjectTests(DockerApiFactory api) : IClassFixture<
     private static string HostUrl(TestWorkspace ws, Guid hostId, string group) => ws.Url(group.Replace("{hostId:guid}", hostId.ToString()));
     private static string ContainersUrl(TestWorkspace ws, Guid hostId) => HostUrl(ws, hostId, DockerContainerEndpoints.Group);
     private static string ImagesUrl(TestWorkspace ws, Guid hostId) => HostUrl(ws, hostId, DockerImageEndpoints.Group);
+    private static string NetworksUrl(TestWorkspace ws, Guid hostId) => HostUrl(ws, hostId, DockerNetworkEndpoints.Group);
     private static string AppUrl(TestWorkspace ws, Guid id) => ws.Url($"{DockerAppEndpoints.Group}/{id}");
 
     private async Task<(TestWorkspace Ws, Guid HostId, string HostName)> HostAsync(string prefix = "docker")
@@ -198,6 +199,80 @@ public sealed class DockerHostObjectTests(DockerApiFactory api) : IClassFixture<
             HttpStatusCode.NotFound, DockerHostErrors.Codes.NotFound);
         await ApiAssert.Error(await other.Client.PostAsync($"{ImagesUrl(other, hostId)}{DockerImageEndpoints.Prune}", null, Ct),
             HttpStatusCode.NotFound, DockerHostErrors.Codes.NotFound);
+        await ApiAssert.Error(await other.Client.GetAsync($"{ContainersUrl(other, hostId)}/pg-db-1", Ct), HttpStatusCode.NotFound,
+            DockerHostErrors.Codes.NotFound);
+        await ApiAssert.Error(await other.Client.GetAsync(NetworksUrl(other, hostId), Ct), HttpStatusCode.NotFound, DockerHostErrors.Codes.NotFound);
+    }
+
+    [Fact]
+    public async Task Container_Get_ReturnsItsDetails_WithoutEnvironmentCommandOrHealthOutput()
+    {
+        var (ws, hostId, _) = await HostAsync();
+        var app = await AppliedPostgresAsync(ws, hostId);
+        var name = $"{app.ComposeProject}-db-1";
+
+        var response = await ws.Client.GetAsync($"{ContainersUrl(ws, hostId)}/{name}", Ct);
+        var raw = await response.Content.ReadAsStringAsync(Ct);
+        var detail = await ApiAssert.Success<DockerContainerDetailResponse>(response);
+
+        Assert.DoesNotContain(FakeDockerApi.LeakedSecret, raw, StringComparison.Ordinal);
+        Assert.Equal((name, "postgres:18-alpine", FakeDockerApi.ImageId("postgres:18-alpine"), "running", (int?)null),
+            (detail.Name, detail.Image, detail.ImageId, detail.State, detail.ExitCode));
+        Assert.Equal(new DockerRestartPolicyResponse("unless-stopped", 0), detail.RestartPolicy);
+        Assert.Equal(new DockerContainerHealthResponse("healthy", 0), detail.Health);
+        Assert.Equal((FakeDockerApi.MemoryLimit, (long?)null), (detail.MemoryLimitBytes, detail.NanoCpus));
+        Assert.Equal(new DateTime(2026, 12, 8, 7, 0, 1, DateTimeKind.Utc), detail.StartedAt);
+        Assert.Equal(DateTimeKind.Utc, detail.CreatedAt!.Value.Kind);
+        Assert.Null(detail.FinishedAt); // Docker's zero time
+        Assert.Equal([new DockerPortResponse("0.0.0.0", 8080, 80, "tcp"), new DockerPortResponse("", null, 443, "tcp")], detail.Ports);
+        Assert.Contains(detail.Mounts, m => m.Type == "volume" && m.Name is not null && !m.ReadOnly);
+        Assert.Contains(detail.Networks, n => n.Name == $"{app.ComposeProject}_default" && n.IpAddress == FakeDockerApi.ContainerIp);
+        Assert.Equal((app.ComposeProject, "db"), (detail.Project, detail.Service));
+        Assert.Equal(new DockerManagedBy(DockerManagedKind.App, app.Id, "pg", app.ComposeProject), detail.ManagedBy);
+        Assert.Equal(app.ComposeProject, detail.Labels["com.docker.compose.project"]);
+    }
+
+    [Fact]
+    public async Task Container_Get_Stopped_ReportsItsExitCode()
+    {
+        var (ws, hostId, _) = await HostAsync();
+        var app = await AppliedPostgresAsync(ws, hostId);
+        var name = $"{app.ComposeProject}-db-1";
+        Assert.Equal(HttpStatusCode.NoContent, (await ActAsync(ws, hostId, DockerContainerAction.Stop, name)).StatusCode);
+
+        var detail = await ApiAssert.Success<DockerContainerDetailResponse>(await ws.Client.GetAsync($"{ContainersUrl(ws, hostId)}/{name}", Ct));
+
+        Assert.Equal(("exited", (int?)137), (detail.State, detail.ExitCode));
+    }
+
+    [Fact]
+    public async Task Container_Get_UnknownOrBadName_ReturnsNotFoundOrBadRequest()
+    {
+        var (ws, hostId, _) = await HostAsync();
+
+        await ApiAssert.Error(await ws.Client.GetAsync($"{ContainersUrl(ws, hostId)}/nope-1", Ct), HttpStatusCode.NotFound,
+            DockerContainerErrors.Codes.NotFound);
+        await ApiAssert.Error(await ws.Client.GetAsync($"{ContainersUrl(ws, hostId)}/-bad", Ct), HttpStatusCode.BadRequest,
+            CommonErrors.Codes.ValidationFailed);
+    }
+
+    [Fact]
+    public async Task Networks_List_ShowsOwnersAndAttachedContainers()
+    {
+        var (ws, hostId, _) = await HostAsync();
+        var app = await AppliedPostgresAsync(ws, hostId);
+
+        var networks = (await ApiAssert.Success<DockerHostNetworkListResponse>(await ws.Client.GetAsync(NetworksUrl(ws, hostId), Ct))).Items;
+
+        Assert.Equal(networks.Select(n => n.Name).Order(StringComparer.Ordinal), networks.Select(n => n.Name));
+        Assert.Equal(DockerManagedKind.Docker, Assert.Single(networks, n => n.Name == "bridge").ManagedBy.Kind);
+        var shared = Assert.Single(networks, n => n.Name == "timeops-network");
+        Assert.Equal(DockerManagedKind.Instance, shared.ManagedBy.Kind);
+        var own = Assert.Single(networks, n => n.Name == $"{app.ComposeProject}_default");
+        Assert.Equal(new DockerManagedBy(DockerManagedKind.App, app.Id, "pg", app.ComposeProject), own.ManagedBy);
+        Assert.Equal([new DockerNetworkMemberResponse($"{app.ComposeProject}-db-1", FakeDockerApi.ContainerIp)], own.Containers);
+        Assert.Equal(["172.18.0.0/16"], own.Subnets);
+        Assert.Empty(Assert.Single(networks, n => n.Name == "none").Subnets);
     }
 
     [Fact]

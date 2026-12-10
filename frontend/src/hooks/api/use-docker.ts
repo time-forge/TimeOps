@@ -22,6 +22,7 @@ import {
   dockerContainerService,
   dockerHostContainerService,
   dockerImageService,
+  dockerNetworkService,
   dockerDomainService,
   dockerHostService,
   dockerProxyService,
@@ -50,6 +51,17 @@ export const DOCKER_QUERY_KEYS = {
   ) => ["UseGetDockerVolumes", workspaceId, hostId, project, sizes ?? false],
   UseGetDockerHostContainers: (workspaceId?: string, hostId?: string) => [
     "UseGetDockerHostContainers",
+    workspaceId,
+    hostId,
+  ],
+  UseGetDockerContainer: (workspaceId?: string, hostId?: string, container?: string) => [
+    "UseGetDockerContainer",
+    workspaceId,
+    hostId,
+    container,
+  ],
+  UseGetDockerNetworks: (workspaceId?: string, hostId?: string) => [
+    "UseGetDockerNetworks",
     workspaceId,
     hostId,
   ],
@@ -493,6 +505,33 @@ export const useGetDockerHostContainers = (
     placeholderData: (previous) => previous,
   })
 
+/** One container of a Docker host in detail; reads again while `live`. */
+export const useGetDockerContainer = (
+  workspaceId: string | undefined,
+  hostId: string | undefined,
+  container: string | undefined,
+  live: boolean
+) =>
+  useQuery({
+    queryKey: DOCKER_QUERY_KEYS.UseGetDockerContainer(workspaceId, hostId, container),
+    queryFn: () => dockerHostContainerService.get(workspaceId!, hostId!, container!),
+    enabled: Boolean(workspaceId && hostId && container),
+    refetchInterval: live ? DOCKER_HOST_POLL_MS : false,
+    refetchIntervalInBackground: false,
+    retry: false,
+    placeholderData: (previous) => previous,
+  })
+
+/** Every network of a Docker host with the containers attached; read on open and Refresh (networks rarely change). */
+export const useGetDockerNetworks = (workspaceId: string | undefined, hostId: string | undefined) =>
+  useQuery({
+    queryKey: DOCKER_QUERY_KEYS.UseGetDockerNetworks(workspaceId, hostId),
+    queryFn: () => dockerNetworkService.getList(workspaceId!, hostId!),
+    enabled: Boolean(workspaceId && hostId),
+    retry: false,
+    placeholderData: (previous) => previous,
+  })
+
 /** What a container or image change can make stale: host lists, volumes, and the apps (their stored containers). */
 const useInvalidateHostObjects = () => {
   const queryClient = useQueryClient()
@@ -501,6 +540,12 @@ const useInvalidateHostObjects = () => {
       // Each key's first element: every host, project and app at once.
       queryClient.invalidateQueries({
         queryKey: DOCKER_QUERY_KEYS.UseGetDockerHostContainers().slice(0, 1),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: DOCKER_QUERY_KEYS.UseGetDockerContainer().slice(0, 1),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: DOCKER_QUERY_KEYS.UseGetDockerNetworks().slice(0, 1),
       }),
       queryClient.invalidateQueries({
         queryKey: DOCKER_QUERY_KEYS.UseGetDockerImages().slice(0, 1),

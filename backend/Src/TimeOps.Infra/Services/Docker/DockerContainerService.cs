@@ -23,6 +23,7 @@ public sealed class DockerContainerService(
     IValidator<DockerContainerLogRequest> logValidator,
     IValidator<DockerContainerActionRequest> actionValidator,
     IValidator<DeleteDockerContainerRequest> deleteValidator,
+    IValidator<GetDockerContainerRequest> getValidator,
     IAuditService audit) : IDockerContainerService
 {
     public const int DefaultTailLines = 500;
@@ -40,6 +41,36 @@ public sealed class DockerContainerService(
             return new DockerHostContainerListResponse([.. containers.Select(c => new DockerHostContainerResponse(c.Id, c.Name, c.Image, c.ImageId, c.State,
                 c.Status, c.CreatedAt, [.. c.Ports.Select(p => new DockerPortResponse(p.HostIp, p.HostPort, p.ContainerPort, p.Protocol))],
                 c.Project, c.Service, DockerOwnership.ManagedBy(c.Project, appsByProject)))]);
+        }
+        catch (Exception error) when (error is DockerHostConnectException or DockerCommandException or TimeoutException or IOException)
+        {
+            return DockerHostErrors.Unreachable(host.Name, error.Message);
+        }
+    }
+
+    public async Task<Result<DockerContainerDetailResponse>> GetAsync(Guid workspaceId, Guid dockerHostId, GetDockerContainerRequest request,
+        CancellationToken ct)
+    {
+        var validation = await getValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid) return AppError.Validation(validation);
+        var host = await hosts.FindAsync(workspaceId, dockerHostId, ct);
+        if (host is null) return DockerHostErrors.NotFound(dockerHostId);
+        var appsByProject = await AppsByProjectAsync(workspaceId, dockerHostId, ct);
+        try
+        {
+            await using var session = await sessions.OpenAsync(host, ct);
+            await using var api = await session.Client.OpenApiSessionAsync(ct);
+            var c = await api.InspectContainerAsync(request.Container, ct);
+            if (c is null) return DockerContainerErrors.NotFound(request.Container, host.Name);
+            var project = c.Labels.GetValueOrDefault(DockerLabels.ComposeProject);
+            return new DockerContainerDetailResponse(c.Id, c.Name, c.Image, c.ImageId, c.State, c.ExitCode, c.RestartCount, c.CreatedAt,
+                c.StartedAt, c.FinishedAt, new DockerRestartPolicyResponse(c.RestartPolicy, c.RestartMaxRetries),
+                c.HealthStatus is { Length: > 0 } health ? new DockerContainerHealthResponse(health, c.HealthFailingStreak ?? 0) : null,
+                c.MemoryLimitBytes, c.NanoCpus,
+                [.. c.Ports.Select(p => new DockerPortResponse(p.HostIp, p.HostPort, p.ContainerPort, p.Protocol))],
+                [.. c.Mounts.Select(m => new DockerContainerMountResponse(m.Type, m.Name, m.Source, m.Destination, m.ReadOnly))],
+                [.. c.Networks.Select(n => new DockerContainerNetworkResponse(n.Network, n.IpAddress, n.Aliases))],
+                c.Labels, project, c.Labels.GetValueOrDefault(DockerLabels.ComposeService), DockerOwnership.ManagedBy(project, appsByProject));
         }
         catch (Exception error) when (error is DockerHostConnectException or DockerCommandException or TimeoutException or IOException)
         {

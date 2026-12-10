@@ -55,10 +55,12 @@ import { Route as AppClustersClusterIdSecretsRouteImport } from './routes/_app/c
 import { Route as AppClustersClusterIdServicesRouteImport } from './routes/_app/clusters/$clusterId/services'
 import { Route as AppClustersClusterIdStatefulsetsRouteImport } from './routes/_app/clusters/$clusterId/statefulsets'
 import { Route as AppDockerHostsHostIdIndexRouteImport } from './routes/_app/docker-hosts/$hostId/index'
-import { Route as AppDockerHostsHostIdContainersRouteImport } from './routes/_app/docker-hosts/$hostId/containers'
 import { Route as AppDockerHostsHostIdImagesRouteImport } from './routes/_app/docker-hosts/$hostId/images'
+import { Route as AppDockerHostsHostIdNetworksRouteImport } from './routes/_app/docker-hosts/$hostId/networks'
 import { Route as AppDockerHostsHostIdVolumesRouteImport } from './routes/_app/docker-hosts/$hostId/volumes'
 import { Route as AppServersServerIdTerminalRouteImport } from './routes/_app/servers/$serverId_.terminal'
+import { Route as AppDockerHostsHostIdContainersIndexRouteImport } from './routes/_app/docker-hosts/$hostId/containers/index'
+import { Route as AppDockerHostsHostIdContainersContainerRouteImport } from './routes/_app/docker-hosts/$hostId/containers/$container'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -307,16 +309,16 @@ const AppDockerHostsHostIdIndexRoute =
     path: '/',
     getParentRoute: () => AppDockerHostsHostIdRouteRoute,
   } as any)
-const AppDockerHostsHostIdContainersRoute =
-  AppDockerHostsHostIdContainersRouteImport.update({
-    id: '/containers',
-    path: '/containers',
-    getParentRoute: () => AppDockerHostsHostIdRouteRoute,
-  } as any)
 const AppDockerHostsHostIdImagesRoute =
   AppDockerHostsHostIdImagesRouteImport.update({
     id: '/images',
     path: '/images',
+    getParentRoute: () => AppDockerHostsHostIdRouteRoute,
+  } as any)
+const AppDockerHostsHostIdNetworksRoute =
+  AppDockerHostsHostIdNetworksRouteImport.update({
+    id: '/networks',
+    path: '/networks',
     getParentRoute: () => AppDockerHostsHostIdRouteRoute,
   } as any)
 const AppDockerHostsHostIdVolumesRoute =
@@ -330,6 +332,18 @@ const AppServersServerIdTerminalRoute =
     id: '/servers/$serverId_/terminal',
     path: '/servers/$serverId/terminal',
     getParentRoute: () => AppRoute,
+  } as any)
+const AppDockerHostsHostIdContainersIndexRoute =
+  AppDockerHostsHostIdContainersIndexRouteImport.update({
+    id: '/containers/',
+    path: '/containers/',
+    getParentRoute: () => AppDockerHostsHostIdRouteRoute,
+  } as any)
+const AppDockerHostsHostIdContainersContainerRoute =
+  AppDockerHostsHostIdContainersContainerRouteImport.update({
+    id: '/containers/$container',
+    path: '/containers/$container',
+    getParentRoute: () => AppDockerHostsHostIdRouteRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -376,12 +390,14 @@ export interface FileRoutesByFullPath {
   '/clusters/$clusterId/secrets': typeof AppClustersClusterIdSecretsRoute
   '/clusters/$clusterId/services': typeof AppClustersClusterIdServicesRoute
   '/clusters/$clusterId/statefulsets': typeof AppClustersClusterIdStatefulsetsRoute
-  '/docker-hosts/$hostId/containers': typeof AppDockerHostsHostIdContainersRoute
   '/docker-hosts/$hostId/images': typeof AppDockerHostsHostIdImagesRoute
+  '/docker-hosts/$hostId/networks': typeof AppDockerHostsHostIdNetworksRoute
   '/docker-hosts/$hostId/volumes': typeof AppDockerHostsHostIdVolumesRoute
   '/servers/$serverId/terminal': typeof AppServersServerIdTerminalRoute
   '/clusters/$clusterId/': typeof AppClustersClusterIdIndexRoute
   '/docker-hosts/$hostId/': typeof AppDockerHostsHostIdIndexRoute
+  '/docker-hosts/$hostId/containers/$container': typeof AppDockerHostsHostIdContainersContainerRoute
+  '/docker-hosts/$hostId/containers/': typeof AppDockerHostsHostIdContainersIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -425,12 +441,14 @@ export interface FileRoutesByTo {
   '/clusters/$clusterId/secrets': typeof AppClustersClusterIdSecretsRoute
   '/clusters/$clusterId/services': typeof AppClustersClusterIdServicesRoute
   '/clusters/$clusterId/statefulsets': typeof AppClustersClusterIdStatefulsetsRoute
-  '/docker-hosts/$hostId/containers': typeof AppDockerHostsHostIdContainersRoute
   '/docker-hosts/$hostId/images': typeof AppDockerHostsHostIdImagesRoute
+  '/docker-hosts/$hostId/networks': typeof AppDockerHostsHostIdNetworksRoute
   '/docker-hosts/$hostId/volumes': typeof AppDockerHostsHostIdVolumesRoute
   '/servers/$serverId/terminal': typeof AppServersServerIdTerminalRoute
   '/clusters/$clusterId': typeof AppClustersClusterIdIndexRoute
   '/docker-hosts/$hostId': typeof AppDockerHostsHostIdIndexRoute
+  '/docker-hosts/$hostId/containers/$container': typeof AppDockerHostsHostIdContainersContainerRoute
+  '/docker-hosts/$hostId/containers': typeof AppDockerHostsHostIdContainersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -478,12 +496,14 @@ export interface FileRoutesById {
   '/_app/clusters/$clusterId/secrets': typeof AppClustersClusterIdSecretsRoute
   '/_app/clusters/$clusterId/services': typeof AppClustersClusterIdServicesRoute
   '/_app/clusters/$clusterId/statefulsets': typeof AppClustersClusterIdStatefulsetsRoute
-  '/_app/docker-hosts/$hostId/containers': typeof AppDockerHostsHostIdContainersRoute
   '/_app/docker-hosts/$hostId/images': typeof AppDockerHostsHostIdImagesRoute
+  '/_app/docker-hosts/$hostId/networks': typeof AppDockerHostsHostIdNetworksRoute
   '/_app/docker-hosts/$hostId/volumes': typeof AppDockerHostsHostIdVolumesRoute
   '/_app/servers/$serverId_/terminal': typeof AppServersServerIdTerminalRoute
   '/_app/clusters/$clusterId/': typeof AppClustersClusterIdIndexRoute
   '/_app/docker-hosts/$hostId/': typeof AppDockerHostsHostIdIndexRoute
+  '/_app/docker-hosts/$hostId/containers/$container': typeof AppDockerHostsHostIdContainersContainerRoute
+  '/_app/docker-hosts/$hostId/containers/': typeof AppDockerHostsHostIdContainersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -531,12 +551,14 @@ export interface FileRouteTypes {
     | '/clusters/$clusterId/secrets'
     | '/clusters/$clusterId/services'
     | '/clusters/$clusterId/statefulsets'
-    | '/docker-hosts/$hostId/containers'
     | '/docker-hosts/$hostId/images'
+    | '/docker-hosts/$hostId/networks'
     | '/docker-hosts/$hostId/volumes'
     | '/servers/$serverId/terminal'
     | '/clusters/$clusterId/'
     | '/docker-hosts/$hostId/'
+    | '/docker-hosts/$hostId/containers/$container'
+    | '/docker-hosts/$hostId/containers/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -580,12 +602,14 @@ export interface FileRouteTypes {
     | '/clusters/$clusterId/secrets'
     | '/clusters/$clusterId/services'
     | '/clusters/$clusterId/statefulsets'
-    | '/docker-hosts/$hostId/containers'
     | '/docker-hosts/$hostId/images'
+    | '/docker-hosts/$hostId/networks'
     | '/docker-hosts/$hostId/volumes'
     | '/servers/$serverId/terminal'
     | '/clusters/$clusterId'
     | '/docker-hosts/$hostId'
+    | '/docker-hosts/$hostId/containers/$container'
+    | '/docker-hosts/$hostId/containers'
   id:
     | '__root__'
     | '/_app'
@@ -632,12 +656,14 @@ export interface FileRouteTypes {
     | '/_app/clusters/$clusterId/secrets'
     | '/_app/clusters/$clusterId/services'
     | '/_app/clusters/$clusterId/statefulsets'
-    | '/_app/docker-hosts/$hostId/containers'
     | '/_app/docker-hosts/$hostId/images'
+    | '/_app/docker-hosts/$hostId/networks'
     | '/_app/docker-hosts/$hostId/volumes'
     | '/_app/servers/$serverId_/terminal'
     | '/_app/clusters/$clusterId/'
     | '/_app/docker-hosts/$hostId/'
+    | '/_app/docker-hosts/$hostId/containers/$container'
+    | '/_app/docker-hosts/$hostId/containers/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -970,18 +996,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDockerHostsHostIdIndexRouteImport
       parentRoute: typeof AppDockerHostsHostIdRouteRoute
     }
-    '/_app/docker-hosts/$hostId/containers': {
-      id: '/_app/docker-hosts/$hostId/containers'
-      path: '/containers'
-      fullPath: '/docker-hosts/$hostId/containers'
-      preLoaderRoute: typeof AppDockerHostsHostIdContainersRouteImport
-      parentRoute: typeof AppDockerHostsHostIdRouteRoute
-    }
     '/_app/docker-hosts/$hostId/images': {
       id: '/_app/docker-hosts/$hostId/images'
       path: '/images'
       fullPath: '/docker-hosts/$hostId/images'
       preLoaderRoute: typeof AppDockerHostsHostIdImagesRouteImport
+      parentRoute: typeof AppDockerHostsHostIdRouteRoute
+    }
+    '/_app/docker-hosts/$hostId/networks': {
+      id: '/_app/docker-hosts/$hostId/networks'
+      path: '/networks'
+      fullPath: '/docker-hosts/$hostId/networks'
+      preLoaderRoute: typeof AppDockerHostsHostIdNetworksRouteImport
       parentRoute: typeof AppDockerHostsHostIdRouteRoute
     }
     '/_app/docker-hosts/$hostId/volumes': {
@@ -997,6 +1023,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/servers/$serverId/terminal'
       preLoaderRoute: typeof AppServersServerIdTerminalRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/_app/docker-hosts/$hostId/containers/': {
+      id: '/_app/docker-hosts/$hostId/containers/'
+      path: '/containers'
+      fullPath: '/docker-hosts/$hostId/containers/'
+      preLoaderRoute: typeof AppDockerHostsHostIdContainersIndexRouteImport
+      parentRoute: typeof AppDockerHostsHostIdRouteRoute
+    }
+    '/_app/docker-hosts/$hostId/containers/$container': {
+      id: '/_app/docker-hosts/$hostId/containers/$container'
+      path: '/containers/$container'
+      fullPath: '/docker-hosts/$hostId/containers/$container'
+      preLoaderRoute: typeof AppDockerHostsHostIdContainersContainerRouteImport
+      parentRoute: typeof AppDockerHostsHostIdRouteRoute
     }
   }
 }
@@ -1045,18 +1085,24 @@ const AppClustersClusterIdRouteRouteWithChildren =
   )
 
 interface AppDockerHostsHostIdRouteRouteChildren {
-  AppDockerHostsHostIdContainersRoute: typeof AppDockerHostsHostIdContainersRoute
   AppDockerHostsHostIdImagesRoute: typeof AppDockerHostsHostIdImagesRoute
+  AppDockerHostsHostIdNetworksRoute: typeof AppDockerHostsHostIdNetworksRoute
   AppDockerHostsHostIdVolumesRoute: typeof AppDockerHostsHostIdVolumesRoute
   AppDockerHostsHostIdIndexRoute: typeof AppDockerHostsHostIdIndexRoute
+  AppDockerHostsHostIdContainersContainerRoute: typeof AppDockerHostsHostIdContainersContainerRoute
+  AppDockerHostsHostIdContainersIndexRoute: typeof AppDockerHostsHostIdContainersIndexRoute
 }
 
 const AppDockerHostsHostIdRouteRouteChildren: AppDockerHostsHostIdRouteRouteChildren =
   {
-    AppDockerHostsHostIdContainersRoute: AppDockerHostsHostIdContainersRoute,
     AppDockerHostsHostIdImagesRoute: AppDockerHostsHostIdImagesRoute,
+    AppDockerHostsHostIdNetworksRoute: AppDockerHostsHostIdNetworksRoute,
     AppDockerHostsHostIdVolumesRoute: AppDockerHostsHostIdVolumesRoute,
     AppDockerHostsHostIdIndexRoute: AppDockerHostsHostIdIndexRoute,
+    AppDockerHostsHostIdContainersContainerRoute:
+      AppDockerHostsHostIdContainersContainerRoute,
+    AppDockerHostsHostIdContainersIndexRoute:
+      AppDockerHostsHostIdContainersIndexRoute,
   }
 
 const AppDockerHostsHostIdRouteRouteWithChildren =

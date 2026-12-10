@@ -44,6 +44,16 @@ public sealed class DeleteDockerContainerRequestValidator : AbstractValidator<De
     }
 }
 
+public sealed class GetDockerContainerRequestValidator : AbstractValidator<GetDockerContainerRequest>
+{
+    private const string ContainerMessage = "Use a container name or id (letters, digits, '_', '.', '-').";
+
+    public GetDockerContainerRequestValidator()
+    {
+        RuleFor(x => x.Container).NotEmpty().MaximumLength(ContainerRef.MaxLength).Must(ContainerRef.IsValid).WithMessage(ContainerMessage);
+    }
+}
+
 public sealed class DeleteDockerImageRequestValidator : AbstractValidator<DeleteDockerImageRequest>
 {
     private const string ImageMessage = "Use an image id (sha256: and 64 hexadecimal digits).";

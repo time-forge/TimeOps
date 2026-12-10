@@ -19,7 +19,7 @@ Design: `docs/superpowers/specs/2026-12-04-docker-target-design.md`; API: `docs/
   byte stream, exec channel without a PTY, for `docker system dial-stdio`).
 - **Docker API only over SSH** (spec `2026-12-05-docker-container-exec-design.md`): `DockerApiConnection` (a minimal
   HTTP/1.1 client, no NuGet) talks to the daemon's unix socket through `dial-stdio`; never over TCP (no daemon setting,
-  no port). Used for container shells (`DockerClient.Exec.cs`); later stats / events / inspect / images. Compose stays on
+  no port). Used for container shells (`DockerClient.Exec.cs`), host containers / images / volumes / networks and container inspect; later stats / events. Compose stays on
   scripts. Container shells are their own service, `IDockerContainerShellService` (host lookup, `ContainerRef`, audit), which
   opens through `IContainerShellOpener` (Application) / `DockerApiContainerShellOpener` (Infra: replace that class to
   change the transport) and hands the session to `ITerminalService.AttachAsync` (generic: limits, events, close).
@@ -45,8 +45,8 @@ Design: `docs/superpowers/specs/2026-12-04-docker-target-design.md`; API: `docs/
   compose plugin / container map to fixed exit codes and messages (`DockerFailure`). Container scripts
   (`DockerClient.Containers.cs`: logs, later list / inspect / images) run without the compose check
   (`DockerScripts.Build(compose: false)`) and take a container only as a validated `ContainerRef`.
-- Two levels of services: host level (`IDockerContainerService`: any container of a host, by name or id; later images
-  in their own service) and application level (`IDockerAppService`). Application pages call the host-level services
+- Two levels of services: host level (`IDockerContainerService`: any container of a host, by name or id;
+  images, volumes and networks in their own services) and application level (`IDockerAppService`). Application pages call the host-level services
   with their containers' names; never duplicate a host-level read in an application service.
 - The compose project is `DockerApp.ComposeProject`, never the name (spec `2026-12-09-docker-compose-project-names-design.md`):
   a new user application's is its name plus a random suffix, set on create and never changed; system applications
@@ -95,8 +95,11 @@ Spec: `docs/superpowers/specs/2026-12-08-docker-volumes-tab-design.md`.
 Spec: `docs/superpowers/specs/2026-12-08-docker-host-pages-design.md`.
 
 - Host-level services read and change the daemon through the Docker API (`DockerClient.HostObjects.cs`), nothing stored:
-  `IDockerContainerService` (list, actions, delete, logs), `IDockerImageService` (list, delete, prune),
-  `IDockerVolumeService`. Containers by `ContainerRef`, images by id only (`ImageRef`, `sha256:` + 64 hex), all in the
+  `IDockerContainerService` (list, get (inspect), actions, delete, logs), `IDockerImageService` (list, delete, prune),
+  `IDockerVolumeService`, `IDockerNetworkService` (list with attached containers; read only). **A container's
+  environment, command, entrypoint, arguments and health-check output are never read**: the inspect body records
+  (`DockerClient.Inspect.cs`) have no such properties, so the values are never even deserialized (spec
+  `2026-12-10-docker-container-detail-and-networks-design.md`). Containers by `ContainerRef`, images by id only (`ImageRef`, `sha256:` + 64 hex), all in the
   HTTP path; 404 / 409 / 304 are results, not exceptions.
 - **Who owns what** is decided in one place, `DockerOwnership.ManagedBy` (Application): the compose project label against
   the workspace's applications on that host (`IDockerAppRepository.ListOnHostAsync`); project `timeops` = TimeOps itself

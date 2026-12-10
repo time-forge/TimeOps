@@ -1,4 +1,5 @@
 using TimeOps.Contracts.Docker;
+using TimeOps.Docker;
 using TimeOps.Domains.Entities;
 
 namespace TimeOps.Application.Features.Docker;
@@ -21,6 +22,19 @@ public static class DockerOwnership
         return app is null
             ? new DockerManagedBy(DockerManagedKind.Project, null, null, project)
             : new DockerManagedBy(DockerManagedKind.App, app.Id, app.Name, project);
+    }
+
+    /// <summary>
+    /// Who owns a network: Docker's built-in ones are Docker's, a network with TimeOps' owner label (the shared network)
+    /// is TimeOps', a compose network goes by its project like a container.
+    /// </summary>
+    public static DockerManagedBy NetworkManagedBy(string name, IReadOnlyDictionary<string, string> labels,
+        IReadOnlyDictionary<string, DockerApp> appsByProject)
+    {
+        if (DockerApiSession.BuiltInNetworks.Contains(name)) return new DockerManagedBy(DockerManagedKind.Docker, null, null, null);
+        if (labels.TryGetValue(DockerNetworks.OwnerLabel, out var owner) && owner == DockerNetworks.OwnerValue)
+            return new DockerManagedBy(DockerManagedKind.Instance, null, null, null);
+        return ManagedBy(labels.GetValueOrDefault(DockerLabels.ComposeProject), appsByProject);
     }
 
     /// <summary>The applications of a host by compose project (<see cref="DockerApp.ComposeProject"/>), the input of <see cref="ManagedBy"/>.</summary>

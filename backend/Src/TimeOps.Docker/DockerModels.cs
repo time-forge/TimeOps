@@ -187,3 +187,46 @@ public enum ImageRemoval
 
 /// <summary>What an image prune removed: <see cref="Deleted"/> images, <see cref="ReclaimedBytes"/> freed.</summary>
 public sealed record ImagePrune(int Deleted, long ReclaimedBytes);
+
+/// <summary>
+/// One container's inspect, without what may hold secrets: environment, command, entrypoint, arguments and health-check
+/// output are never read. <see cref="NanoCpus"/> / <see cref="MemoryLimitBytes"/>: null when unlimited.
+/// </summary>
+public sealed record ContainerDetails(
+    string Id,
+    string Name,
+    string Image,
+    string ImageId,
+    string State,
+    int? ExitCode,
+    int RestartCount,
+    DateTime? CreatedAt,
+    DateTime? StartedAt,
+    DateTime? FinishedAt,
+    string RestartPolicy,
+    int RestartMaxRetries,
+    string? HealthStatus,
+    int? HealthFailingStreak,
+    long? MemoryLimitBytes,
+    long? NanoCpus,
+    IReadOnlyList<PortInfo> Ports,
+    IReadOnlyList<ContainerMount> Mounts,
+    IReadOnlyList<ContainerNetworkEndpoint> Networks,
+    IReadOnlyDictionary<string, string> Labels);
+
+/// <summary>A container's place on a network: its address there and the names it answers to.</summary>
+public sealed record ContainerNetworkEndpoint(string Network, string? IpAddress, IReadOnlyList<string> Aliases);
+
+/// <summary>A network of the host with the containers attached (from the container list).</summary>
+public sealed record HostNetwork(
+    string Id,
+    string Name,
+    string Driver,
+    string Scope,
+    bool Internal,
+    DateTime? CreatedAt,
+    IReadOnlyList<string> Subnets,
+    IReadOnlyDictionary<string, string> Labels,
+    IReadOnlyList<HostNetworkMember> Containers);
+
+public sealed record HostNetworkMember(string Container, string? IpAddress);

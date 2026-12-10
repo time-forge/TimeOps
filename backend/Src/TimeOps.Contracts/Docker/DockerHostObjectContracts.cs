@@ -13,6 +13,8 @@ public enum DockerManagedKind
     Instance,
     /// <summary>A compose project TimeOps does not manage (<c>Project</c>).</summary>
     Project,
+    /// <summary>Docker itself: its built-in networks (<c>bridge</c>, <c>host</c>, <c>none</c>).</summary>
+    Docker,
 }
 
 public sealed record DockerManagedBy(DockerManagedKind Kind, Guid? AppId, string? AppName, string? Project);
@@ -32,6 +34,64 @@ public sealed record DockerHostContainerResponse(
     DockerManagedBy ManagedBy);
 
 public sealed record DockerHostContainerListResponse(IReadOnlyList<DockerHostContainerResponse> Items);
+
+/// <summary>One container to read (name or id).</summary>
+public sealed record GetDockerContainerRequest(string Container);
+
+/// <summary>A container's restart policy (<c>no</c>, <c>always</c>, <c>unless-stopped</c>, <c>on-failure</c>).</summary>
+public sealed record DockerRestartPolicyResponse(string Name, int MaximumRetryCount);
+
+/// <summary>The container's health check, when it has one: <c>starting</c>, <c>healthy</c>, <c>unhealthy</c>.</summary>
+public sealed record DockerContainerHealthResponse(string Status, int FailingStreak);
+
+/// <summary>A mount: <paramref name="Type"/> <c>volume</c> (<paramref name="Name"/>), <c>bind</c> (<paramref name="Source"/> = host path) or <c>tmpfs</c>.</summary>
+public sealed record DockerContainerMountResponse(string Type, string? Name, string? Source, string Destination, bool ReadOnly);
+
+public sealed record DockerContainerNetworkResponse(string Name, string? IpAddress, IReadOnlyList<string> Aliases);
+
+/// <summary>
+/// One container in detail (Docker's inspect). Environment variables, command, entrypoint, arguments and health-check
+/// output are never read: they may hold secrets. <paramref name="ExitCode"/>: only for an exited container.
+/// <paramref name="MemoryLimitBytes"/> / <paramref name="NanoCpus"/>: null = no limit.
+/// </summary>
+public sealed record DockerContainerDetailResponse(
+    string Id,
+    string Name,
+    string Image,
+    string ImageId,
+    string State,
+    int? ExitCode,
+    int RestartCount,
+    DateTime? CreatedAt,
+    DateTime? StartedAt,
+    DateTime? FinishedAt,
+    DockerRestartPolicyResponse RestartPolicy,
+    DockerContainerHealthResponse? Health,
+    long? MemoryLimitBytes,
+    long? NanoCpus,
+    IReadOnlyList<DockerPortResponse> Ports,
+    IReadOnlyList<DockerContainerMountResponse> Mounts,
+    IReadOnlyList<DockerContainerNetworkResponse> Networks,
+    IReadOnlyDictionary<string, string> Labels,
+    string? Project,
+    string? Service,
+    DockerManagedBy ManagedBy);
+
+public sealed record DockerNetworkMemberResponse(string Container, string? IpAddress);
+
+/// <summary>A network of the host and the containers attached to it (running or not).</summary>
+public sealed record DockerHostNetworkResponse(
+    string Id,
+    string Name,
+    string Driver,
+    string Scope,
+    bool Internal,
+    DateTime? CreatedAt,
+    IReadOnlyList<string> Subnets,
+    DockerManagedBy ManagedBy,
+    IReadOnlyList<DockerNetworkMemberResponse> Containers);
+
+public sealed record DockerHostNetworkListResponse(IReadOnlyList<DockerHostNetworkResponse> Items);
 
 public enum DockerContainerAction
 {
