@@ -125,6 +125,8 @@ port:
 | **Appsmith** | version | Low-code internal tools and admin panels. One container with its database built in (no separate PostgreSQL or Redis); everything lives in the volume `<project>_stacks`. Needs about **2 GB of memory** (4 GB recommended). **Whoever opens it first creates the administrator**: do that right after the first apply, before adding a public domain |
 | **Databasus** | version | Scheduled backups of PostgreSQL (point-in-time recovery), MySQL, MariaDB and MongoDB to local disk, S3-compatible storage, Azure or FTP / SFTP, with notifications. One container; its state (and local backups) in the volume `<project>_data`. It reaches your other applications' databases by their application name (e.g. host `postgres`, port 5432) without publishing them. **Whoever signs up first administers it**: do that right after the first apply, before adding a public domain |
 | **ntfy** | version; public URL; access without sign-in (default **deny-all**); timezone | Push notifications to phones and browsers with a plain HTTP call (`curl -d "Backup done" https://ntfy.example.com/backups`). **Closed by default**: after the first apply, open the **Exec** tab and run `ntfy user add --role=admin <name>` (it asks for the password), then sign in on the web app or the phone app. Set the public URL once a domain exists (the iOS app needs it) and apply. Attachments are off |
+| **Prometheus** | version; scrape targets (`host:port` list, e.g. `my-api:8080,node-exporter:9100`); scrape interval (default `30s`); retention (default `15d`) | Collects metrics: every interval it calls `/metrics` on itself and on each target and keeps the numbers (its own storage in the volume `<project>_data`, no database). Targets are other apps by their **app name** on the shared network; an app must expose `/metrics` itself (or through an exporter). To change the targets, edit them and apply. **No login**: leave the port empty and read it from Grafana |
+| **Grafana** | version; administrator user and password (password generated: reveal it to sign in; read on the first start only); Prometheus URL (optional); public URL | Dashboards and alerts. One container, its own SQLite in the volume `<project>_data`. With a **Prometheus URL** such as `http://prometheus:9090` (the Prometheus app's name) it gets a **Prometheus** data source on every start; without one, add data sources in Grafana. Set the public URL once a domain exists and apply |
 | **Teable** | version; public URL (required, `http://localhost:3000` until you add a domain); timezone; secret key, sandbox secret, database password and Redis password (generated; the passwords only letters, digits and `. _ ~ -`) | A no-code database with a spreadsheet interface. Three containers: Teable, **its own PostgreSQL and its own Redis**. **Keep the secret key**: it encrypts the credentials Teable stores. Create your account on the sign-up page right after the first apply, before adding a public domain; change the public URL to the domain when you add one, then apply |
 | **Umami** | version; app secret and database password (generated; the password only letters, digits and `. _ ~ -`) | Web analytics. Two containers: Umami and **its own PostgreSQL**. **First sign-in is `admin` / `umami`: change the password right after the first apply**, before adding a public domain |
 | **NocoDB** | version; public URL; JWT secret and database password (generated; the password only letters, digits and `. _ ~ -`) | A spreadsheet interface, like Airtable. Two containers: NocoDB and **its own PostgreSQL**. Add other apps' databases as data sources by app name (e.g. host `postgres`, port 5432). **Whoever opens it first creates the super admin**: do it right after the first apply |
@@ -214,6 +216,16 @@ a provisioning run is working on the same server.
 TimeOps never takes over a compose project it did not start: if a project with the same name already runs on the
 server from another file, the run fails. Rename the app, or stop that project first.
 
+Every app gets its own Docker network, and Docker's default address ranges hold only about 30 networks per server.
+When they are used up, an apply fails with **"Docker on the host has no free address range for a new network"**. Plan
+cannot see it: it does not create networks. To fix it, on the server:
+
+- remove networks no container uses: `docker network prune`, then apply again; or
+- give Docker smaller ranges, which lasts: run the **`docker` provisioning profile** again (it adds
+  `default-address-pools` to `/etc/docker/daemon.json`; input `address_pool`, default `10.200.0.0/16` = 256 networks),
+  then restart Docker (`systemctl restart docker`: the containers restart). Servers that get Docker from that profile
+  have the ranges from the start.
+
 ## The app page
 
 The header shows the app's state: **Error** when its last run failed, else from its containers **Running** (all up),
@@ -299,9 +311,10 @@ Docker host (Check DNS tells you when the wildcard answers). The Add domain dial
 **default** one is offered first. Each name still gets its own certificate. Deleting a base domain keeps the domains
 already made from it.
 
-**Generate domain** makes `shop.apps.example.com` from the host's default base domain, with HTTPS. Without a base
-domain the button reads **Generate test domain** and makes `shop-abc123.203-0-113-10.sslip.io` from the host's public
-IPv4: it works without any DNS setup, over HTTP only. A hostname + path can be used once per Docker host; the same hostname on another host is
+**Add domain** starts with the app's name under the host's default base domain (`shop.apps.example.com`, HTTPS on) and
+the app's main service (its web interface): save it as is, or change any field first. **Generate test domain** makes
+`shop-abc123.203-0-113-10.sslip.io` from the host's public IPv4 in one click: it works without any DNS setup, over HTTP
+only, next to a real domain or before you have one. A hostname + path can be used once per Docker host; the same hostname on another host is
 allowed with a warning (DNS can point to one place only). An app has at most 20 domains.
 
 The **Certificate** column shows what the proxy serves for each HTTPS domain: **pending** (Let's Encrypt has not

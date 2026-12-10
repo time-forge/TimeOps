@@ -63,9 +63,10 @@ public interface IDockerAppDomainService
 
     /// <summary>
     /// Adds a domain for the application's main service: <c>&lt;app&gt;.&lt;base&gt;</c> with HTTPS when the Docker host has a
-    /// default base domain, else a generated <c>sslip.io</c> name (HTTP only).
+    /// default base domain, else a generated <c>sslip.io</c> name (HTTP only). <paramref name="test"/> always makes the
+    /// <c>sslip.io</c> name, base domain or not.
     /// </summary>
-    Task<Result<DockerDomainResponse>> GenerateAsync(Guid workspaceId, Guid appId, string actor, CancellationToken ct);
+    Task<Result<DockerDomainResponse>> GenerateAsync(Guid workspaceId, Guid appId, bool test, string actor, CancellationToken ct);
 
     /// <summary>"Sync now": every domain of the application back to pending, the route sync woken.</summary>
     Task<Result<DockerDomainListResponse>> SyncAsync(Guid workspaceId, Guid appId, CancellationToken ct);

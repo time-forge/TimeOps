@@ -24,6 +24,12 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
     private const string ProxyAcmeMessage =
         "The proxy's certificate store (~/.timeops/docker/<proxy>/acme/acme.json) belongs to root and sudo -n is not allowed. On the host run: " +
         "sudo mv ~/.timeops/docker/<proxy>/acme/acme.json ~/.timeops/docker/<proxy>/acme/acme.json.bak, then switch again.";
+    /// <summary>Docker's own error text when no address range is left for a new network (compose and the API both quote it).</summary>
+    internal const string AddressPoolsExhaustedMarker = "all predefined address pools have been fully subnetted";
+    internal const string AddressPoolsExhaustedMessage =
+        "Docker on the host has no free address range for a new network (each compose project gets its own; Docker's default pools hold about 30). " +
+        "On the host, remove unused networks with `docker network prune`, or give Docker smaller pools: run the `docker` provisioning profile " +
+        "again (it adds \"default-address-pools\" to /etc/docker/daemon.json), or add it yourself, then restart Docker.";
     private const string UnreadableMessage = "The output of `{0}` could not be read (unexpected Docker version?).";
     private const string ForeignMessage =
         "A compose project named '{0}' already runs on the host from another file ({1}). TimeOps does not take over projects it did not start: rename the application or remove that project.";
@@ -313,6 +319,8 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         DockerScripts.ContainerMissingExit => new DockerCommandException(DockerFailure.ContainerMissing, NoSuchContainerMessage),
         DockerScripts.ProxyDirectoryExit => new DockerCommandException(DockerFailure.ProxyDirectoryUnwritable, ProxyDirectoryMessage),
         DockerScripts.ProxyAcmeExit => new DockerCommandException(DockerFailure.ProxyAcmeUnwritable, ProxyAcmeMessage),
+        _ when lastError?.Contains(AddressPoolsExhaustedMarker, StringComparison.OrdinalIgnoreCase) == true =>
+            new DockerCommandException(DockerFailure.AddressPoolsExhausted, AddressPoolsExhaustedMessage),
         _ => new DockerCommandException(DockerFailure.CommandFailed, lastError is null
             ? $"`{operation}` failed (exit {exit})."
             : $"`{operation}` failed (exit {exit}): {Bound(lastError.Trim())}"),

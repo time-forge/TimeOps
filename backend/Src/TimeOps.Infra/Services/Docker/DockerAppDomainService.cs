@@ -100,7 +100,7 @@ public sealed class DockerAppDomainService(
         return Result.Ok();
     }
 
-    public async Task<Result<DockerDomainResponse>> GenerateAsync(Guid workspaceId, Guid appId, string actor, CancellationToken ct)
+    public async Task<Result<DockerDomainResponse>> GenerateAsync(Guid workspaceId, Guid appId, bool test, string actor, CancellationToken ct)
     {
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return DockerAppErrors.NotFound(appId);
@@ -109,9 +109,9 @@ public sealed class DockerAppDomainService(
         if (app.Domains.Count >= DockerApp.MaxDomains) return DomainErrors.Limit(DockerApp.MaxDomains);
         var dockerHost = await hosts.FindAsync(workspaceId, app.DockerHostId, ct);
         if (dockerHost is null) return DockerHostErrors.NotFound(app.DockerHostId);
-        // The host's default base domain gives a real name with HTTPS; without one, an sslip.io name (HTTP only).
+        // The host's default base domain gives a real name with HTTPS; without one (or for a test name), an sslip.io name (HTTP only).
         Hostname host;
-        var fromBase = await baseDomains.FindDefaultForHostAsync(workspaceId, app.DockerHostId, ct);
+        var fromBase = test ? null : await baseDomains.FindDefaultForHostAsync(workspaceId, app.DockerHostId, ct);
         if (fromBase is not null)
         {
             if (!fromBase.TryMakeHostname(app.Name, out host, out var problem)) return DomainErrors.Invalid(problem!);
@@ -121,7 +121,7 @@ public sealed class DockerAppDomainService(
 
         var services = DockerDomainMappings.ComposeServices(secrets.RevealCompose(workspaceId, app.ComposeCiphertext));
         var template = app.Template is { } t ? templates.Find(t) : null;
-        var service = template?.Connection?.Service is { } main && services.Contains(main) ? main : services.FirstOrDefault();
+        var service = MainServiceFirst(services, template).FirstOrDefault();
         if (service is null) return DomainErrors.ServiceUnknown("", services);
         var owner = await apps.FindDomainOwnerAsync(workspaceId, app.DockerHostId, host.Value, DockerAppDomain.RootPath, null, ct);
         if (owner is not null) return DomainErrors.Taken(host.Value, DockerAppDomain.RootPath, owner);
@@ -220,7 +220,18 @@ public sealed class DockerAppDomainService(
         var domains = new List<DockerDomainResponse>(app.Domains.Count);
         foreach (var domain in app.Domains.OrderBy(d => d.CreatedAt).ThenBy(d => d.Id))
             domains.Add(domain.ToResponse(Now, await WarningsAsync(app, domain.Hostname, ct)));
-        return new DockerDomainListResponse(domains, DockerDomainMappings.ComposeServices(secrets.RevealCompose(app.WorkspaceId, app.ComposeCiphertext)),
-            proxy.ToResponse(), dockerHost?.PublicIpv4, dockerHost?.PublicIpv6, DockerApp.MaxDomains);
+        var services = DockerDomainMappings.ComposeServices(secrets.RevealCompose(app.WorkspaceId, app.ComposeCiphertext));
+        var template = app.Template is { } t ? templates.Find(t) : null;
+        return new DockerDomainListResponse(domains, MainServiceFirst(services, template), proxy.ToResponse(), dockerHost?.PublicIpv4,
+            dockerHost?.PublicIpv6, DockerApp.MaxDomains);
     }
+
+    /// <summary>
+    /// The compose services with the template's main one first (its web interface, else its connection): the service a new
+    /// domain targets by default (generate, and the add form's first choice).
+    /// </summary>
+    private static IReadOnlyList<string> MainServiceFirst(IReadOnlyList<string> services, DockerTemplate? template) =>
+        (template?.Web?.Service ?? template?.Connection?.Service) is { } main && services.Contains(main)
+            ? [main, .. services.Where(s => s != main)]
+            : services;
 }

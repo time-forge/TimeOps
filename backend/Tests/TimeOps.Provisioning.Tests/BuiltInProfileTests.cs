@@ -70,18 +70,22 @@ public sealed class BuiltInProfileTests
     }
 
     [Fact]
-    public void Docker_PinsAVersion_ChecksTheKey_KeepsPodTrafficOnKubernetesNodes()
+    public void Docker_PinsAVersion_ChecksTheKey_KeepsPodTrafficOnKubernetesNodes_AndSetsSmallAddressPools()
     {
         var profile = Catalog.Find("docker")!;
         var steps = profile.Steps;
 
         Assert.Equal("29.10.1", profile.Inputs.Single(i => i.Name == "version").Default);
-        Assert.Equal([PackageModule.ModuleName, null, null, null, null, ShellModule.ModuleName], steps.Select(ModuleOf));
+        Assert.Equal("10.200.0.0/16", profile.Inputs.Single(i => i.Name == "address_pool").Default);
+        Assert.Equal([PackageModule.ModuleName, null, null, null, null, null, ShellModule.ModuleName], steps.Select(ModuleOf));
         Assert.Contains("ip-forward-no-drop", steps[1].Run, StringComparison.Ordinal);
         Assert.Contains("/var/lib/kubelet", steps[1].Check, StringComparison.Ordinal);
-        Assert.Contains("9DC858229FC7DD38854AE2D88D81803C0EBFCD88", steps[2].Run, StringComparison.Ordinal);
-        Assert.Contains("apt-mark hold", steps[3].Run, StringComparison.Ordinal);
-        Assert.All(steps.Skip(1).Take(4), s => Assert.NotNull(s.Check));
+        Assert.Contains("default-address-pools", steps[2].Check, StringComparison.Ordinal);
+        Assert.Contains("setdefault(\"default-address-pools\"", steps[2].Run, StringComparison.Ordinal);
+        Assert.Contains("docker ps -q", steps[2].Run, StringComparison.Ordinal);
+        Assert.Contains("9DC858229FC7DD38854AE2D88D81803C0EBFCD88", steps[3].Run, StringComparison.Ordinal);
+        Assert.Contains("apt-mark hold", steps[4].Run, StringComparison.Ordinal);
+        Assert.All(steps.Skip(1).Take(5), s => Assert.NotNull(s.Check));
         Assert.True(steps[^1].ChangedWhenFalse);
         Assert.All(steps, s => Assert.True(s.Become));
     }

@@ -1,0 +1,91 @@
+# Prometheus in one container: collects metrics by calling each target's /metrics over HTTP and keeps them as time series
+# (its own database in a named volume; no external database). The configuration is written on every start from the inputs:
+# it scrapes itself and the targets listed (host:port, e.g. another application by its application name on the host's
+# shared network). Prometheus has no login: leave the host port empty and reach it from Grafana (http://<application
+# name>:9090). Health checked with wget on /-/healthy, logs capped.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: prometheus
+  title: Prometheus
+  description: Metrics collection and storage, scraping /metrics of the targets you list (official prometheus image). No login; use it from Grafana.
+  version: 1
+  category: application
+  icon: prometheus
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["v3.16.0", "v3"]
+      default: "v3.16.0"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of prom/prometheus: pick a suggestion or type any tag (not a -distroless one: the start script needs a shell)."
+    targets:
+      label: Scrape targets
+      type: text
+      required: false
+      pattern: "^[A-Za-z0-9.-]+:[0-9]{1,5}(,[A-Za-z0-9.-]+:[0-9]{1,5})*$"
+      description: "Comma-separated host:port list whose /metrics is collected, e.g. node-exporter:9100,my-api:8080 (application names on the host's shared network). Empty = Prometheus only."
+    scrape_interval:
+      label: Scrape interval
+      type: text
+      default: 30s
+      pattern: "^[1-9][0-9]{0,3}(s|m)$"
+      description: How often each target is called, e.g. 15s or 1m.
+    retention:
+      label: Retention
+      type: text
+      default: 15d
+      pattern: "^[1-9][0-9]{0,3}(h|d|w|y)$"
+      description: How long metrics are kept, e.g. 15d or 6w; older data is deleted.
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes Prometheus (9090) on this port of the server; empty = not published. It has no login: anyone who reaches the port reads every metric."
+  compose: |
+    services:
+      prometheus:
+        image: "prom/prometheus:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          TARGETS: "{{ inputs.targets }}"
+          SCRAPE_INTERVAL: "{{ inputs.scrape_interval }}"
+          RETENTION: "{{ inputs.retention }}"
+        # The configuration is generated from the inputs on every start; their patterns allow no quote, space or newline.
+        entrypoint:
+          - /bin/sh
+          - -c
+          - |
+            set -eu
+            {
+              printf 'global:\n  scrape_interval: %s\nscrape_configs:\n  - job_name: prometheus\n    static_configs:\n      - targets: ["127.0.0.1:9090"]\n' "$$SCRAPE_INTERVAL"
+              if [ -n "$${TARGETS:-}" ]; then
+                printf '  - job_name: targets\n    static_configs:\n      - targets:\n'
+                for t in $$(printf '%s' "$$TARGETS" | tr ',' ' '); do printf '          - "%s"\n' "$$t"; done
+              fi
+            } > /tmp/prometheus.yml
+            exec /bin/prometheus --config.file=/tmp/prometheus.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time="$$RETENTION"
+        ports:
+          - "{{ inputs.port }}:9090"
+        volumes:
+          - data:/prometheus
+        healthcheck:
+          test: ["CMD-SHELL", "wget -q --tries=1 -O /dev/null http://127.0.0.1:9090/-/healthy"]
+          interval: 5s
+          timeout: 5s
+          retries: 20
+          start_period: 10s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  web:
+    service: prometheus
+    port: 9090

@@ -69,9 +69,9 @@ public sealed class DockerAppDomainEndpoints : IEndpoint
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
 
-        domains.MapPost(Generate, async (Guid workspaceId, Guid appId, ClaimsPrincipal user, HttpContext http, IDockerAppDomainService service,
-                    CancellationToken ct) =>
-                ApiResults.FromResult(http, await service.GenerateAsync(workspaceId, appId, user.Identity?.Name ?? UnknownUser, ct)))
+        domains.MapPost(Generate, async (Guid workspaceId, Guid appId, bool? test, ClaimsPrincipal user, HttpContext http,
+                    IDockerAppDomainService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.GenerateAsync(workspaceId, appId, test ?? false, user.Identity?.Name ?? UnknownUser, ct)))
             .WithName(Operations.Generate)
             .Produces<ApiResponse<DockerDomainResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)

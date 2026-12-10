@@ -10,7 +10,8 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
 {
     /// <summary>
     /// <c>FAKE_DOCKER_DENY=1</c>: <c>docker info</c> fails (no daemon access) and so does sudo (no sudo on the PATH);
-    /// <c>FAKE_DOCKER_LS</c>: what <c>compose ls</c> prints; <c>FAKE_DOCKER_FAIL</c>: a compose subcommand that fails;
+    /// <c>FAKE_DOCKER_LS</c>: what <c>compose ls</c> prints; <c>FAKE_DOCKER_FAIL</c>: a compose subcommand that fails
+    /// (with <c>FAKE_DOCKER_FAIL_MESSAGE</c> as its error line, if set);
     /// <c>FAKE_DOCKER_PUBLISHED</c>: the port container <c>edge</c> publishes (<c>ps --filter publish=</c>);
     /// <c>FAKE_DOCKER_LOGS</c>: what <c>logs</c> prints (on stderr, like a container logging to stderr).
     /// </summary>
@@ -26,7 +27,7 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
         esac
         if [ "$1" = compose ]; then
           for a in "$@"; do
-            if [ -n "${FAKE_DOCKER_FAIL:-}" ] && [ "$a" = "$FAKE_DOCKER_FAIL" ]; then echo "boom: $a failed" >&2; exit 3; fi
+            if [ -n "${FAKE_DOCKER_FAIL:-}" ] && [ "$a" = "$FAKE_DOCKER_FAIL" ]; then echo "${FAKE_DOCKER_FAIL_MESSAGE:-boom: $a failed}" >&2; exit 3; fi
           done
           case "$*" in
             *"--dry-run"*) cat > /dev/null; echo " DRY-RUN MODE -  Container shop-web-1  Creating" >&2; echo " DRY-RUN MODE -  Container shop-web-1  Created" >&2 ;;

@@ -357,7 +357,8 @@ export const useDeleteDockerDomain = (workspaceId?: string, options?: ActionOpti
 export const useGenerateDockerDomain = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateDomains()
   return useMutation({
-    mutationFn: (appId: string) => dockerDomainService.generate(workspaceId!, appId),
+    mutationFn: ({ appId, test = false }: { appId: string; test?: boolean }) =>
+      dockerDomainService.generate(workspaceId!, appId, test),
     onSuccess: invalidate,
     meta: options?.meta,
   })

@@ -79,6 +79,12 @@ public enum DockerFailure
     /// <summary>A docker command failed (its exit code and last error line in the message).</summary>
     CommandFailed,
 
+    /// <summary>
+    /// The daemon has no address range left for a new network (Docker's default pools hold about 30 networks; every compose
+    /// project adds one). Fixed on the host: prune unused networks or configure smaller <c>default-address-pools</c>.
+    /// </summary>
+    AddressPoolsExhausted,
+
     /// <summary>No container of that name or id on the host.</summary>
     ContainerMissing,
 

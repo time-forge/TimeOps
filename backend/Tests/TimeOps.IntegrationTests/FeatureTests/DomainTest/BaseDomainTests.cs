@@ -223,4 +223,24 @@ public sealed class BaseDomainTests(DockerApiFactory api) : IClassFixture<Docker
         // The same name again: already routed.
         await ApiAssert.Error(await host.Ws.Client.PostAsync(generateUrl, null, Ct), HttpStatusCode.Conflict, DomainErrors.Codes.Taken);
     }
+
+    [Fact]
+    public async Task GenerateTest_WithDefaultBaseDomain_StillMakesAnHttpOnlySslipName()
+    {
+        var host = await HostAsync();
+        await CreateAsync(host, Unique("gen"));
+        var app = await ApiAssert.Success<DockerAppResponse>(await host.Ws.Client.PostAsJsonAsync(host.Ws.Url(DockerAppEndpoints.Group),
+            new CreateDockerAppRequest(host.Docker.Id, "shop", Compose, null), TestJson.Options, Ct));
+        var generateUrl = host.Ws.Url($"{DockerAppEndpoints.Group}/{app.Id}/domains{DockerAppDomainEndpoints.Generate}");
+
+        var test = await ApiAssert.Success<DockerDomainResponse>(await host.Ws.Client.PostAsync($"{generateUrl}?test=true", null, Ct));
+        var fromBase = await ApiAssert.Success<DockerDomainResponse>(await host.Ws.Client.PostAsync(generateUrl, null, Ct));
+
+        Assert.StartsWith("shop-", test.Hostname, StringComparison.Ordinal);
+        Assert.EndsWith($"{FakeDockerDaemon.PublicIpv4.Replace('.', '-')}{TimeOps.Domains.Entities.Hostname.SslipSuffix}", test.Hostname, StringComparison.Ordinal);
+        Assert.False(test.Https);
+        Assert.True(test.Generated);
+        Assert.True(fromBase.Https);
+        Assert.False(fromBase.Generated);
+    }
 }

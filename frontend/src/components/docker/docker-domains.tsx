@@ -8,6 +8,7 @@ import type { BaseDomain, DockerDomain, DockerProxyState } from "@/@types/models
 import { CertificateStatus } from "@/components/domains/certificate-status"
 import { DomainHostnameField, DomainHttpsFields } from "@/components/domains/domain-name-fields"
 import {
+  CUSTOM_SUFFIX,
   dnsLabel,
   dnsTone,
   HOSTNAME_MAX,
@@ -136,7 +137,7 @@ export function DockerDomainsTab({
     )
 
   const full = data.domains.length >= data.maxDomains
-  // "Generate" uses the host's default base domain (listed first), else a test domain on sslip.io.
+  // A real name comes from Add domain (it starts with <app>.<default base domain>); generate makes only sslip.io test names.
   const defaultBase = baseDomains.find((b) => b.isDefault)
   const proxyWarning = proxyText[data.proxy.status]
   const byId = new Map(data.domains.map((d) => [d.id, d]))
@@ -188,10 +189,16 @@ export function DockerDomainsTab({
             disabled={generate.isPending || full}
             onClick={() => {
               setGenerateError(null)
-              generate.mutate(appId, {
-                onError: (e) =>
-                  setGenerateError({ code: getErrorCode(e) ?? null, message: getErrorMessage(e) }),
-              })
+              generate.mutate(
+                { appId, test: true },
+                {
+                  onError: (e) =>
+                    setGenerateError({
+                      code: getErrorCode(e) ?? null,
+                      message: getErrorMessage(e),
+                    }),
+                }
+              )
             }}
           >
             {generate.isPending ? (
@@ -199,7 +206,7 @@ export function DockerDomainsTab({
             ) : (
               <Icon name="add" data-icon="inline-start" />
             )}
-            {defaultBase ? "Generate domain" : "Generate test domain"}
+            Generate test domain
           </Button>
           <Button size="sm" disabled={full} onClick={() => setEditing("new")}>
             <Icon name="add" data-icon="inline-start" />
@@ -240,7 +247,7 @@ export function DockerDomainsTab({
                   className="px-4 py-10 text-center text-xs whitespace-normal text-muted-foreground"
                 >
                   {defaultBase
-                    ? `No domains. Add one, or generate ${appName}.${defaultBase.name} from the default base domain.`
+                    ? `No domains. Add one (it suggests ${appName}.${defaultBase.name}) or generate a test domain on sslip.io.`
                     : "No domains. Add one (point its DNS record to this Docker host) or generate a test domain on sslip.io."}
                 </TableCell>
               </TableRow>
@@ -419,10 +426,17 @@ function DomainDialog({
 }) {
   const save = useSaveDockerDomain(workspaceId, { meta: { skipErrorToast: true } })
   const [apiError, setApiError] = useState<string | null>(null)
+  // A new domain under a base domain starts as <app name>.<base>, unless the app already has that name.
+  const split = splitHostname(domain?.hostname, baseDomains)
+  const suggested = `${appName}.${split.suffix}`
+  const initialName =
+    domain || split.suffix === CUSTOM_SUFFIX || domains.some((d) => d.hostname === suggested)
+      ? split
+      : { ...split, hostname: appName }
   const form = useForm<DomainForm>({
     resolver: zodResolver(schema),
     defaultValues: {
-      ...splitHostname(domain?.hostname, baseDomains),
+      ...initialName,
       path: domain && domain.path !== "/" ? domain.path : "",
       stripPath: domain?.stripPath ?? false,
       service: domain?.service ?? services[0] ?? "",

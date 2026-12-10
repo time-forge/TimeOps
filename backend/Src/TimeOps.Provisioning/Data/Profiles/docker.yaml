@@ -1,8 +1,10 @@
 # Installs Docker Engine (pinned, from Docker's apt repository, its signing key checked) and starts it. On a machine that
 # is also a Kubernetes node (k3s, kubeadm, rke2, k0s, microk8s: /var/lib/kubelet or their binaries), Docker is configured
 # with "ip-forward-no-drop" (Docker 28+) so it does not set the FORWARD policy to DROP, which would cut pod traffic;
-# Docker still drops traffic to its unpublished ports with its own rules. Elsewhere Docker keeps its defaults. Safe to
-# re-run: a machine with these versions installed reports ok; run it again with other inputs to upgrade or downgrade.
+# Docker still drops traffic to its unpublished ports with its own rules. Network address pools: Docker's defaults hold
+# about 30 networks (a /16 or /20 each) and every compose project takes one, so the profile adds "default-address-pools"
+# (/24 networks cut from the address_pool range: 256 for a /16) when daemon.json has none; pools set by hand are kept.
+# Safe to re-run: a machine with these versions installed reports ok; run it again with other inputs to upgrade or downgrade.
 #
 # Container logs: Docker's default json-file log driver keeps every line, with no size limit, and a chatty container
 # can fill the disk. This profile leaves /etc/docker/daemon.json's log settings alone; limit logs per service in the
@@ -29,6 +31,10 @@ spec:
       type: string
       default: 5.8.1
       description: Docker Compose plugin version, e.g. 5.8.1 (the upstream version, without the apt suffix)
+    address_pool:
+      type: string
+      default: 10.200.0.0/16
+      description: IPv4 range (/20 or larger) Docker cuts into /24 networks, one per compose project; pick one your LAN and VPN do not use. Only written when /etc/docker/daemon.json has no default-address-pools
   steps:
     - name: Install repository tools
       module:
@@ -57,6 +63,38 @@ spec:
         with open(tmp, "w") as f: json.dump(cfg, f, indent=2); f.write("\n")
         os.replace(tmp, path)'
         if systemctl is-active --quiet docker; then systemctl restart docker; fi
+      become: true
+    # Written before Docker is installed when possible (the daemon reads daemon.json when it starts). On a running Docker
+    # it is restarted only when no container runs; otherwise the pools apply at its next restart (upgrade, reboot).
+    - name: Give Docker networks small address ranges
+      check: |
+        python3 -c '
+        import json, sys
+        try: cfg = json.load(open("/etc/docker/daemon.json"))
+        except FileNotFoundError: sys.exit(1)
+        sys.exit(0 if "default-address-pools" in cfg else 1)'
+      run: |
+        set -e
+        install -m 0755 -d /etc/docker
+        python3 -c '
+        import ipaddress, json, os, sys
+        given = sys.argv[1]
+        try: net = ipaddress.ip_network(given, strict=True)
+        except ValueError: sys.exit("address_pool must be an IPv4 range such as 10.200.0.0/16, not " + given)
+        if net.version != 4 or net.prefixlen > 20: sys.exit("address_pool must be an IPv4 range of /20 or larger, not " + given)
+        path = "/etc/docker/daemon.json"
+        cfg = json.load(open(path)) if os.path.exists(path) else {}
+        cfg.setdefault("default-address-pools", [{"base": str(net), "size": 24}])
+        tmp = path + ".timeops"
+        with open(tmp, "w") as f: json.dump(cfg, f, indent=2); f.write("\n")
+        os.replace(tmp, path)' "$TIMEOPS_INPUT_ADDRESS_POOL"
+        if systemctl is-active --quiet docker; then
+          if [ -z "$(docker ps -q)" ]; then
+            systemctl restart docker
+          else
+            echo "Containers are running, so Docker was not restarted: the new address pools apply at its next restart (upgrade, reboot or systemctl restart docker)."
+          fi
+        fi
       become: true
     - name: Add Docker's apt repository
       check: test -s /etc/apt/keyrings/docker.asc && test -s /etc/apt/sources.list.d/docker.list

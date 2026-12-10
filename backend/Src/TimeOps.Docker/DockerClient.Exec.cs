@@ -175,6 +175,8 @@ public sealed partial class DockerClient
         if (response.Status is >= 200 and < 300) return;
         var message = JsonSerializer.Deserialize<MessageBody>(response.Body.Length > 0 && response.Body.TrimStart().StartsWith('{') ? response.Body : "{}", ApiJson)
             ?.Message ?? response.Body;
+        if (message.Contains(AddressPoolsExhaustedMarker, StringComparison.OrdinalIgnoreCase))
+            throw new DockerCommandException(DockerFailure.AddressPoolsExhausted, AddressPoolsExhaustedMessage);
         throw new DockerCommandException(DockerFailure.CommandFailed,
             string.Format(CultureInfo.InvariantCulture, ApiFailedMessage, response.Status, operation, Bound(message.Trim())));
     }

@@ -8120,7 +8120,9 @@ export interface operations {
     };
     GenerateDockerAppDomain: {
         parameters: {
-            query?: never;
+            query?: {
+                test?: boolean;
+            };
             header?: never;
             path: {
                 workspaceId: string;

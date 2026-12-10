@@ -240,10 +240,15 @@ export const dockerDomainService = {
   remove: async (workspaceId: string, appId: string, domainId: string): Promise<void> => {
     await api.delete(`${domainsUrl(workspaceId, appId)}/${domainId}`)
   },
-  /** An sslip.io name from the host's public address (HTTP only). */
-  generate: (workspaceId: string, appId: string) =>
+  /**
+   * `<app>.<default base domain>` with HTTPS, else (or with `test`) an sslip.io name from the host's public address
+   * (HTTP only).
+   */
+  generate: (workspaceId: string, appId: string, test = false) =>
     api
-      .post<ApiResponse<DockerDomain>>(`${domainsUrl(workspaceId, appId)}/generate`)
+      .post<ApiResponse<DockerDomain>>(`${domainsUrl(workspaceId, appId)}/generate`, null, {
+        params: test ? { test: true } : undefined,
+      })
       .then((res) => unwrapApiResponse(res.data)),
   /** Marks every domain pending: the route sync writes them again. */
   sync: (workspaceId: string, appId: string) =>

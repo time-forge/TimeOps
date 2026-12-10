@@ -73,6 +73,16 @@ public sealed class DockerApiSessionNetworkTests : IDisposable
     }
 
     [Fact]
+    public async Task EnsureNetwork_NoAddressPoolLeft_ThrowsTheAddressPoolFailure()
+    {
+        var (session, _) = Session(Answer(404, "{}"), Answer(400, """{"message":"all predefined address pools have been fully subnetted"}"""));
+
+        var error = await Assert.ThrowsAsync<DockerCommandException>(() => session.EnsureNetworkAsync(DockerNetworks.Shared, Ct));
+
+        Assert.Equal(DockerFailure.AddressPoolsExhausted, error.Failure);
+    }
+
+    [Fact]
     public async Task ConnectNetwork_WithAlias_SendsTheEndpointAliases()
     {
         var (session, stream) = Session(Answer(200));

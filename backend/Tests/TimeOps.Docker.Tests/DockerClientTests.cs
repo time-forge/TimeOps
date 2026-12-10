@@ -140,6 +140,21 @@ public sealed class DockerClientTests : IDisposable
     }
 
     [Fact]
+    public async Task Up_WhenDockerHasNoAddressPoolLeft_ExplainsHowToFreeOrEnlargeThePools()
+    {
+        await Client.WriteAsync(_project, Compose, null, Ct);
+        _host.Environment["FAKE_DOCKER_FAIL"] = "up";
+        _host.Environment["FAKE_DOCKER_FAIL_MESSAGE"] =
+            "failed to create network shop_default: Error response from daemon: all predefined address pools have been fully subnetted";
+
+        var error = await Assert.ThrowsAsync<DockerCommandException>(() => Client.UpAsync(_project, 120, (_, _) => { }, Ct));
+
+        Assert.Equal(DockerFailure.AddressPoolsExhausted, error.Failure);
+        Assert.Contains("docker network prune", error.Message, StringComparison.Ordinal);
+        Assert.Contains("default-address-pools", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Down_WithoutComposeFile_UsesTheProjectName()
     {
         await Client.DownAsync(_project, Timeout, (_, _) => { }, Ct);
