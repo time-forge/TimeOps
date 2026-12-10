@@ -17,6 +17,8 @@ import type {
   DockerContainerDetail,
   DockerHostNetworkList,
   DockerNetworkPrune,
+  DockerHostOverview,
+  DockerBuildCachePrune,
   DockerImageList,
   DockerImagePrune,
   DnsEntries,
@@ -213,6 +215,23 @@ export const dockerNetworkService = {
   prune: (workspaceId: string, hostId: string) =>
     api
       .post<ApiResponse<DockerNetworkPrune>>(`${hostsUrl(workspaceId)}/${hostId}/networks/prune`)
+      .then((res) => unwrapApiResponse(res.data)),
+}
+
+/** A Docker host's overview (daemon facts, disk use by kind, server disk) and build cache removal. */
+export const dockerHostOverviewService = {
+  get: (workspaceId: string, hostId: string, volumes: boolean) =>
+    api
+      .get<ApiResponse<DockerHostOverview>>(`${hostsUrl(workspaceId)}/${hostId}/overview`, {
+        params: volumes ? { volumes: true } : undefined,
+      })
+      .then((res) => unwrapApiResponse(res.data)),
+
+  pruneBuildCache: (workspaceId: string, hostId: string) =>
+    api
+      .post<ApiResponse<DockerBuildCachePrune>>(
+        `${hostsUrl(workspaceId)}/${hostId}/build-cache/prune`
+      )
       .then((res) => unwrapApiResponse(res.data)),
 }
 

@@ -111,10 +111,10 @@ function DockerHostsPage() {
                 <TableRow key={host.id}>
                   <TableCell className="px-4 py-3 font-semibold">
                     <Link
-                      to="/docker-hosts/$hostId/containers"
+                      to="/docker-hosts/$hostId/overview"
                       params={{ hostId: host.id }}
                       className="hover:text-primary hover:underline"
-                      title="Containers, images and volumes of this host"
+                      title="Disk use, containers, images, volumes and networks of this host"
                     >
                       {host.name}
                     </Link>

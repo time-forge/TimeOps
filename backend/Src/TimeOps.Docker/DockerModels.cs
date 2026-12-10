@@ -240,3 +240,26 @@ public enum NetworkRemoval
     /// <summary>A built-in network (<c>bridge</c>, <c>host</c>, <c>none</c>): Docker refuses.</summary>
     Predefined,
 }
+
+/// <summary>The daemon's facts (<c>/info</c>); <see cref="DataRoot"/> = <c>DockerRootDir</c>.</summary>
+public sealed record DaemonInfo(
+    string Version,
+    string Os,
+    string Kernel,
+    string StorageDriver,
+    string DataRoot,
+    int Cpus,
+    long MemoryBytes,
+    int ContainersRunning,
+    int ContainersPaused,
+    int ContainersStopped,
+    int Images,
+    IReadOnlyList<AddressPool> AddressPools);
+
+/// <summary>One kind of Docker's disk use: how many (<see cref="Active"/> in use), their size, what removing the unused frees.</summary>
+public sealed record UsageKind(int Count, int Active, long SizeBytes, long ReclaimableBytes);
+
+/// <summary>Docker's disk use; <see cref="Volumes"/> null when not measured.</summary>
+public sealed record DiskUsage(UsageKind Images, UsageKind Containers, UsageKind? Volumes, UsageKind BuildCache);
+
+public sealed record BuildCachePrune(int Deleted, long ReclaimedBytes);

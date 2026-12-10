@@ -222,11 +222,12 @@ export const findClusterPage = (page: string) => clusterPages.find((item) => ite
 // Docker host level: pages under /docker-hosts/$hostId, read from the host's daemon (Docker API over SSH).
 export type DockerHostNavItem = {
   title: string
-  page: "containers" | "images" | "volumes" | "networks"
+  page: "overview" | "containers" | "images" | "volumes" | "networks"
   icon: LucideIcon
 }
 
 export const dockerHostNav: DockerHostNavItem[] = [
+  { title: "Overview", page: "overview", icon: LayoutDashboard },
   { title: "Containers", page: "containers", icon: Container },
   { title: "Images", page: "images", icon: Layers },
   { title: "Volumes", page: "volumes", icon: HardDrive },

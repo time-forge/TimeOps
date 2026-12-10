@@ -1364,6 +1364,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/docker-hosts/{hostId}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDockerHostOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/docker-hosts/{hostId}/build-cache/prune": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PruneDockerBuildCache"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/docker-hosts/{hostId}/images": {
         parameters: {
             query?: never;
@@ -2211,6 +2243,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["DockerAppRunResponse"];
         };
+        ApiResponseOfDockerBuildCachePruneResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["DockerBuildCachePruneResponse"];
+        };
         ApiResponseOfDockerContainerDetailResponse: {
             success: boolean;
             traceId: string;
@@ -2240,6 +2277,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["DockerHostNetworkListResponse"];
+        };
+        ApiResponseOfDockerHostOverviewResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["DockerHostOverviewResponse"];
         };
         ApiResponseOfDockerHostResponse: {
             success: boolean;
@@ -3359,6 +3401,12 @@ export interface components {
             destination: string;
             readOnly: boolean;
         };
+        DockerBuildCachePruneResponse: {
+            /** Format: int32 */
+            deleted: number;
+            /** Format: int64 */
+            reclaimedBytes: number;
+        };
         DockerConnectionResponse: {
             scheme: string;
             service: string;
@@ -3445,6 +3493,25 @@ export interface components {
             ports: components["schemas"]["DockerPortResponse"][];
             networks?: null | string[];
         };
+        DockerDaemonResponse: {
+            version: string;
+            os: string;
+            kernel: string;
+            storageDriver: string;
+            dataRoot: string;
+            /** Format: int32 */
+            cpus: number;
+            /** Format: int64 */
+            memoryBytes: number;
+            /** Format: int32 */
+            containersRunning: number;
+            /** Format: int32 */
+            containersPaused: number;
+            /** Format: int32 */
+            containersStopped: number;
+            /** Format: int32 */
+            images: number;
+        };
         DockerDomainListResponse: {
             domains: components["schemas"]["DockerDomainResponse"][];
             services: string[];
@@ -3510,6 +3577,15 @@ export interface components {
             service: null | string;
             managedBy: components["schemas"]["DockerManagedBy"];
         };
+        DockerHostDiskResponse: {
+            mountPoint: string;
+            /** Format: int64 */
+            totalBytes: number;
+            /** Format: int64 */
+            usedBytes: number;
+            /** Format: date-time */
+            sampledAt: string;
+        };
         /** @enum {unknown} */
         DockerHostKind: "standalone";
         DockerHostNetworkListResponse: {
@@ -3529,6 +3605,14 @@ export interface components {
             containers: components["schemas"]["DockerNetworkMemberResponse"][];
             unused: boolean;
             protected: boolean;
+        };
+        DockerHostOverviewResponse: {
+            /** Format: uuid */
+            serverId: string;
+            daemon: components["schemas"]["DockerDaemonResponse"];
+            addressPools: null | components["schemas"]["DockerAddressPoolsResponse"];
+            usage: components["schemas"]["DockerUsageResponse"][];
+            disk: null | components["schemas"]["DockerHostDiskResponse"];
         };
         DockerHostResponse: {
             /** Format: uuid */
@@ -3693,6 +3777,17 @@ export interface components {
         DockerTemplateValueResponse: {
             input: string;
             value: string;
+        };
+        DockerUsageResponse: {
+            kind: string;
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            active: number;
+            /** Format: int64 */
+            sizeBytes: null | number;
+            /** Format: int64 */
+            reclaimableBytes: null | number;
         };
         DockerVolumeListResponse: {
             project: null | string;
@@ -9619,6 +9714,99 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetDockerHostOverview: {
+        parameters: {
+            query?: {
+                volumes?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerHostOverviewResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    PruneDockerBuildCache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                hostId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerBuildCachePruneResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

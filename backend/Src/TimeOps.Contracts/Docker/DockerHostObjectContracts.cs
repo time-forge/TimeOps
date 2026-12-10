@@ -136,3 +136,45 @@ public sealed record DeleteDockerImageRequest(string Id);
 
 /// <summary>What "Remove unused images" removed.</summary>
 public sealed record DockerImagePruneResponse(int Deleted, long ReclaimedBytes);
+
+/// <summary>The daemon's facts (<c>docker info</c>); <see cref="DataRoot"/> = Docker's data directory.</summary>
+public sealed record DockerDaemonResponse(
+    string Version,
+    string Os,
+    string Kernel,
+    string StorageDriver,
+    string DataRoot,
+    int Cpus,
+    long MemoryBytes,
+    int ContainersRunning,
+    int ContainersPaused,
+    int ContainersStopped,
+    int Images);
+
+/// <summary>Kinds of Docker's disk use on the overview.</summary>
+public static class DockerUsageKind
+{
+    public const string Images = "images";
+    public const string Containers = "containers";
+    public const string Volumes = "volumes";
+    public const string BuildCache = "build_cache";
+}
+
+/// <summary>One kind of Docker's disk use; sizes null when not measured (volumes unless asked).</summary>
+/// <param name="Kind">A <see cref="DockerUsageKind"/> value.</param>
+/// <param name="Active">How many are in use (images used by a container, running containers, volumes used, cache in use).</param>
+public sealed record DockerUsageResponse(string Kind, int Count, int Active, long? SizeBytes, long? ReclaimableBytes);
+
+/// <summary>The server filesystem holding Docker's data, from the server's latest monitoring sample.</summary>
+public sealed record DockerHostDiskResponse(string MountPoint, long TotalBytes, long UsedBytes, DateTime SampledAt);
+
+/// <param name="AddressPools">Null when the daemon's pools could not be read.</param>
+/// <param name="Disk">Null when the server has no monitoring sample yet.</param>
+public sealed record DockerHostOverviewResponse(
+    Guid ServerId,
+    DockerDaemonResponse Daemon,
+    DockerAddressPoolsResponse? AddressPools,
+    IReadOnlyList<DockerUsageResponse> Usage,
+    DockerHostDiskResponse? Disk);
+
+public sealed record DockerBuildCachePruneResponse(int Deleted, long ReclaimedBytes);

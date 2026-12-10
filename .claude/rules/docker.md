@@ -19,7 +19,7 @@ Design: `docs/superpowers/specs/2026-12-04-docker-target-design.md`; API: `docs/
   byte stream, exec channel without a PTY, for `docker system dial-stdio`).
 - **Docker API only over SSH** (spec `2026-12-05-docker-container-exec-design.md`): `DockerApiConnection` (a minimal
   HTTP/1.1 client, no NuGet) talks to the daemon's unix socket through `dial-stdio`; never over TCP (no daemon setting,
-  no port). Used for container shells (`DockerClient.Exec.cs`), host containers / images / volumes / networks and container inspect; later stats / events. Compose stays on
+  no port). Used for container shells (`DockerClient.Exec.cs`), host containers / images / volumes / networks, the host overview (`/info`, `/system/df` without volumes unless asked, build cache prune) and container inspect; later stats / events. Compose stays on
   scripts. Container shells are their own service, `IDockerContainerShellService` (host lookup, `ContainerRef`, audit), which
   opens through `IContainerShellOpener` (Application) / `DockerApiContainerShellOpener` (Infra: replace that class to
   change the transport) and hands the session to `ITerminalService.AttachAsync` (generic: limits, events, close).

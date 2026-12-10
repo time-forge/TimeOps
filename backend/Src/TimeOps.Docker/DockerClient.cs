@@ -376,6 +376,8 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         public const string NetworkList = "Docker API network list";
         public const string NetworkRemove = "Docker API network remove";
         public const string Info = "Docker API info";
+        public const string DiskUsage = "Docker API disk usage";
+        public const string BuildCachePrune = "Docker API build cache prune";
         public const string ContainerStart = "Docker API container start";
         public const string ContainerStop = "Docker API container stop";
         public const string ContainerRestart = "Docker API container restart";

@@ -21,6 +21,7 @@ import {
   dockerAppService,
   dockerContainerService,
   dockerHostContainerService,
+  dockerHostOverviewService,
   dockerImageService,
   dockerNetworkService,
   dockerDomainService,
@@ -59,6 +60,12 @@ export const DOCKER_QUERY_KEYS = {
     workspaceId,
     hostId,
     container,
+  ],
+  UseGetDockerHostOverview: (workspaceId?: string, hostId?: string, volumes?: boolean) => [
+    "UseGetDockerHostOverview",
+    workspaceId,
+    hostId,
+    volumes ?? false,
   ],
   UseGetDockerNetworks: (workspaceId?: string, hostId?: string) => [
     "UseGetDockerNetworks",
@@ -548,6 +555,9 @@ const useInvalidateHostObjects = () => {
         queryKey: DOCKER_QUERY_KEYS.UseGetDockerNetworks().slice(0, 1),
       }),
       queryClient.invalidateQueries({
+        queryKey: DOCKER_QUERY_KEYS.UseGetDockerHostOverview().slice(0, 1),
+      }),
+      queryClient.invalidateQueries({
         queryKey: DOCKER_QUERY_KEYS.UseGetDockerImages().slice(0, 1),
       }),
       queryClient.invalidateQueries({
@@ -647,6 +657,30 @@ export const useControlDockerApp = (workspaceId?: string, options?: ActionOption
   return useMutation({
     mutationFn: ({ appId, action }: { appId: string; action: DockerContainerAction }) =>
       dockerAppService.control(workspaceId!, appId, action),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+/** A Docker host's overview; volume sizes only when asked (measuring them can take minutes). Read on open and Refresh. */
+export const useGetDockerHostOverview = (
+  workspaceId: string | undefined,
+  hostId: string | undefined,
+  volumes: boolean
+) =>
+  useQuery({
+    queryKey: DOCKER_QUERY_KEYS.UseGetDockerHostOverview(workspaceId, hostId, volumes),
+    queryFn: () => dockerHostOverviewService.get(workspaceId!, hostId!, volumes),
+    enabled: Boolean(workspaceId && hostId),
+    retry: false,
+    placeholderData: (previous) => previous,
+  })
+
+/** Removes every build cache entry not in use; answers how many and the space reclaimed. */
+export const usePruneDockerBuildCache = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateHostObjects()
+  return useMutation({
+    mutationFn: (hostId: string) => dockerHostOverviewService.pruneBuildCache(workspaceId!, hostId),
     onSuccess: invalidate,
     meta: options?.meta,
   })

@@ -355,6 +355,12 @@ routing the domain; TimeOps keeps running and stays reachable on its port.
 
 Click a host's name on **Docker hosts** to open its own menu, for people who know Docker:
 
+- **Overview** (the first page): the disk holding Docker's data (used by Docker, used by the rest, free; from the
+  server's latest monitoring sample, amber from 80 %, red from 90 %), what Docker takes by kind (images, containers,
+  volumes, build cache) and how much removing the unused would free, and the daemon's facts (version, OS, storage
+  driver, data directory, address pools). Clean up from here: **Remove unused** images, **Prune** the build cache (the
+  next build starts without cache), **Remove unused networks**. Volumes are not measured until you click **Measure**
+  (it can take minutes on large volumes) and are deleted one by one on the Volumes page, because they hold data.
 - **Containers**: every container of the server, not only TimeOps' apps, with who manages it (an app, the proxy,
   TimeOps, another compose project, or nothing). Start, stop, restart or delete any of them; the confirmation says what
   happens (an app shows Degraded until its next apply; stopping the proxy stops every domain of the host). **TimeOps'

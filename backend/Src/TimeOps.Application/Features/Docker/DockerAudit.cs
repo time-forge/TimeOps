@@ -49,6 +49,12 @@ public static class DockerAudit
             $"{HostTargetType}{Separator}{dockerHostId}", hostName,
             Details: new Dictionary<string, object?> { [DeletedDetail] = deleted, [ReclaimedBytesDetail] = reclaimedBytes });
 
+    /// <summary>Build cache removed: target <c>DockerHost/&lt;hostId&gt;</c>; details: how many entries, bytes reclaimed.</summary>
+    public static AuditEntry BuildCachePrune(Guid workspaceId, Guid dockerHostId, string hostName, int deleted, long reclaimedBytes) =>
+        new(workspaceId, AuditCategory.Docker, AuditActions.DockerBuildCachePrune, AuditOutcome.Succeeded, HostTargetType,
+            $"{HostTargetType}{Separator}{dockerHostId}", hostName,
+            Details: new Dictionary<string, object?> { [DeletedDetail] = deleted, [ReclaimedBytesDetail] = reclaimedBytes });
+
     /// <summary>A network deleted (alone or by "remove unused"): target <c>DockerNetwork/&lt;hostId&gt;/&lt;name&gt;</c>; details: id, project.</summary>
     public static AuditEntry NetworkDelete(Guid workspaceId, Guid dockerHostId, string network, string id, string? project) =>
         new(workspaceId, AuditCategory.Docker, AuditActions.DockerNetworkDelete, AuditOutcome.Succeeded, NetworkTargetType,

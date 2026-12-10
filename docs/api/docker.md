@@ -48,6 +48,16 @@ Service: `IDockerVolumeService` (host level: the app page passes its app name as
 | GET | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/volumes?project=&sizes=` | `DockerVolumeListResponse { project, volumes, binds }`; no `project` = every volume of the host. `volumes`: the named volumes labelled with the project (kept ones after an uninstall too), with `managedBy`: `name`, `volume` (compose key), `driver`, `createdAt`, `mountpoint` (host path, root only), `sizeBytes` (only with `sizes=true`: Docker walks the files, slow on large volumes), `mounts` (service, container, destination, readOnly: every container of the project, running or stopped), `deletable` (no container uses it and it is not TimeOps' own). `binds`: the containers' bind mounts (host `source`, `destination`, `readOnly`) | 400 `VALIDATION_FAILED` (`project` not an application name), 404 `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
 | DELETE | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/volumes/{name}` | 204. Removes the volume (its data is gone): any volume no container uses (the person is responsible), except TimeOps' own (its database). Audited `docker.volume.delete` (target `DockerVolume/<hostId>/<name>`, details: project) | 400 `VALIDATION_FAILED` (not a volume name), 404 `DOCKER_HOST_NOT_FOUND` / `DOCKER_VOLUME_NOT_FOUND`, 409 `DOCKER_VOLUME_IN_USE` (names the containers; uninstall first) / `DOCKER_VOLUME_NOT_DELETABLE` (TimeOps' own volume), 502 `DOCKER_HOST_UNREACHABLE` |
 
+## Overview of a Docker host
+
+Service: `IDockerHostOverviewService` (Docker API over SSH + the server's latest monitoring sample, nothing stored).
+Spec: `docs/superpowers/specs/2026-12-10-docker-host-overview-design.md`.
+
+| Method | Route | Body → success | Errors |
+|---|---|---|---|
+| GET | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/overview?volumes=` | `DockerHostOverviewResponse`: `serverId`; `daemon { version, os, kernel, storageDriver, dataRoot, cpus, memoryBytes, containersRunning, containersPaused, containersStopped, images }` (`/info`); `addressPools` (as on the Networks list; null when unreadable); `usage [{ kind, count, active, sizeBytes, reclaimableBytes }]` for `images`, `containers`, `volumes`, `build_cache` (`/system/df` without volumes; volume sizes null unless `volumes=true`, which can take minutes on large volumes). Reclaimable as `docker system df`: images not used by a container, writable layers of stopped containers, volumes no container uses, build cache not in use; `disk { mountPoint, totalBytes, usedBytes, sampledAt }`: the sampled filesystem holding `dataRoot` (longest mount point that is a prefix of it), null without a sample | 404 `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
+| POST | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/build-cache/prune` | `DockerBuildCachePruneResponse { deleted, reclaimedBytes }`: removes every build cache entry not in use (`/build/prune?all=true`). Audited `docker.build_cache.prune` (target `DockerHost/<hostId>`, details: deleted, reclaimedBytes) | 404 `DOCKER_HOST_NOT_FOUND`, 409 `DOCKER_APP_HOST_BUSY` (a run may be building), 502 `DOCKER_HOST_UNREACHABLE` |
+
 ## Images of a Docker host
 
 Service: `IDockerImageService` (Docker API over SSH, nothing stored).

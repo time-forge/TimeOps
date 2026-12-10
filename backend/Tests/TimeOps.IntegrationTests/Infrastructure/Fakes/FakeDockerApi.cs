@@ -71,6 +71,32 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
     public const string ConfiguredPool = "10.200.0.0/16";
     public const int ConfiguredPoolSize = 24;
 
+    /// <summary>Hosts whose unused build cache was removed (<c>POST /build/prune</c>).</summary>
+    public ConcurrentDictionary<string, bool> PrunedBuildCache { get; } = new();
+
+    /// <summary>Build cache sizes: the entry a build uses, and the unused one a prune removes.</summary>
+    public const long BuildCacheInUse = 100_000;
+    public const long BuildCacheUnused = 300_000;
+
+    /// <summary>The writable-layer size every container reports (<c>/system/df</c>).</summary>
+    public const long ContainerRwSize = 2048;
+
+    /// <summary>Docker's data directory every fake daemon reports.</summary>
+    public const string DataRoot = "/var/lib/docker";
+    public const string ServerVersion = "27.5.1";
+
+    private object Info(string host, object[]? pools)
+    {
+        var containers = HostContainers(host);
+        return new
+        {
+            ServerVersion, OperatingSystem = "Ubuntu 24.04.1 LTS", KernelVersion = "6.8.0-49-generic", Driver = "overlay2",
+            DockerRootDir = DataRoot, NCPU = 4, MemTotal = 8L * 1024 * 1024 * 1024,
+            ContainersRunning = containers.Count(c => !c.Stopped), ContainersPaused = 0, ContainersStopped = containers.Count(c => c.Stopped),
+            Images = HostImages(host).Count, DefaultAddressPools = pools,
+        };
+    }
+
     /// <summary>(host, network) → removed through the API (<c>DELETE /networks/{id}</c>).</summary>
     public ConcurrentDictionary<(string Host, string Network), bool> RemovedNetworks { get; } = new();
 
@@ -325,9 +351,36 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                     }
                     return;
                 case ["system", "df"]:
-                    var everyVolume = _api.daemon.Projects(_host).SelectMany(p => _api.VolumesOf(_host, p.Project))
-                        .Select(v => new { v.Name, UsageData = new { Size = VolumeSize, RefCount = 1 } }).ToList();
-                    Respond(200, JsonSerializer.Serialize(new { Volumes = everyVolume }));
+                    // Kinds asked by type= (none = every kind, as Docker does).
+                    var types = System.Web.HttpUtility.ParseQueryString(path.Contains('?') ? path[(path.IndexOf('?') + 1)..] : "").GetValues("type") ?? [];
+                    bool Wants(string type) => types.Length == 0 || types.Contains(type);
+                    var dfContainers = _api.HostContainers(_host);
+                    var dfImages = _api.HostImages(_host);
+                    Respond(200, JsonSerializer.Serialize(new
+                    {
+                        LayersSize = Wants("image") ? dfImages.Count * ImageSize : (long?)null,
+                        Images = Wants("image")
+                            ? dfImages.Select(i => new { Size = ImageSize, SharedSize = 0L, Containers = dfContainers.Count(c => c.Image == i) }).ToList()
+                            : null,
+                        Containers = Wants("container")
+                            ? dfContainers.Select(c => new { State = c.Stopped ? "exited" : "running", SizeRw = ContainerRwSize }).ToList()
+                            : null,
+                        Volumes = Wants("volume")
+                            ? _api.daemon.Projects(_host).SelectMany(p => _api.VolumesOf(_host, p.Project).Select(v => new
+                            {
+                                v.Name,
+                                UsageData = new { Size = VolumeSize, RefCount = dfContainers.Any(c => c.Project == p.Project && !c.Stopped) ? 1 : 0 },
+                            })).ToList()
+                            : null,
+                        BuildCache = Wants("build-cache")
+                            ? new[] { new { Size = BuildCacheInUse, InUse = true, Shared = false } }
+                                .Concat(_api.PrunedBuildCache.ContainsKey(_host) ? [] : [new { Size = BuildCacheUnused, InUse = false, Shared = false }]).ToList()
+                            : null,
+                    }));
+                    return;
+                case ["build", "prune"] when method == "POST":
+                    var hadCache = _api.PrunedBuildCache.TryAdd(_host, true);
+                    Respond(200, JsonSerializer.Serialize(new { CachesDeleted = hadCache ? new[] { "cache1" } : [], SpaceReclaimed = hadCache ? BuildCacheUnused : 0 }));
                     return;
                 case ["containers", var acted, var verb and ("start" or "stop" or "restart")] when method == "POST":
                     var actedName = Uri.UnescapeDataString(acted);
@@ -476,8 +529,8 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                 case ["info"] when method == "GET":
                     if (Prefix(_host) == NoInfoPrefix) Respond(500, """{"message":"info failed"}""");
                     else if (Prefix(_host) == PoolsPrefix)
-                        Respond(200, JsonSerializer.Serialize(new { DefaultAddressPools = new[] { new { Base = ConfiguredPool, Size = ConfiguredPoolSize } } }));
-                    else Respond(200, """{"ServerVersion":"27.5.1"}""");
+                        Respond(200, JsonSerializer.Serialize(_api.Info(_host, [new { Base = ConfiguredPool, Size = ConfiguredPoolSize }])));
+                    else Respond(200, JsonSerializer.Serialize(_api.Info(_host, null)));
                     return;
                 case ["networks", var inspectedNetwork] when method == "GET":
                     if (_api.Networks.ContainsKey((_host, Uri.UnescapeDataString(inspectedNetwork)))) Respond(200, """{"Id":"n1"}""");

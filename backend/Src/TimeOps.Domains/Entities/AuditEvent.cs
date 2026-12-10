@@ -49,6 +49,7 @@ public static class AuditActions
     public const string DockerImageDelete = "docker.image.delete";
     public const string DockerImagePrune = "docker.image.prune";
     public const string DockerNetworkDelete = "docker.network.delete";
+    public const string DockerBuildCachePrune = "docker.build_cache.prune";
     public const string BaseDomainCreate = "docker.base_domain.create";
     public const string BaseDomainUpdate = "docker.base_domain.update";
     public const string BaseDomainDelete = "docker.base_domain.delete";
