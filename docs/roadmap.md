@@ -31,13 +31,14 @@ Database: SQLite first for every host (desktop, CLI, Api); the Api switches to P
 The global menu (`docs/ui.md` "Navigation", `frontend/src/config/navigation.ts`) lists every module; planned ones are
 shown as **Soon**. The **workspace is the project**: no project level above it. Status as of 2026-11-13. Since
 2026-12-07 the menu groups the runtimes into a **Docker** section (hosts, apps, templates since 2026-12-08) and a **Kubernetes** section (clusters,
-applications, environments, charts, catalog); the table below keeps its module groups.
+applications, charts, catalog); since 2026-12-09 **Environments** sit under Overview, shared by both runtimes. The
+table below keeps its module groups.
 
 | Group | Module | Status | Plan |
 |---|---|---|---|
 | Infrastructure | Servers, Clusters | built | §5, `docs/kubernetes.md` |
 | Applications | Applications | built (Helm repo, OCI, plain YAML, Git; plan / apply / uninstall; live tree) | `docs/application-delivery.md` |
-| | Environments | built (level 1: labels, order, protection, placement rules, scopes by environment) | `docs/api/environments.md`; promotion is level 2 |
+| | Environments | built (level 1: labels, order, protection, placement rules, scopes by environment; Docker apps too since 2026-12-09: Docker host rules, protected apply / uninstall) | `docs/api/environments.md`, spec `2026-12-09-docker-app-environments-design.md`; promotion is level 2; secret scopes by environment for Docker apps with phase 2b |
 | | Charts | built (public Helm repositories by URL: list, versions, README, values; create application) | `docs/api/charts.md`; private repositories, OCI, Artifact Hub later |
 | | Catalog | soon | Ready-made applications (n8n, PostgreSQL…) installed in one click from templates, on top of Charts |
 | | Docker templates | built (2026-12-08): Docker → Templates, the built-in templates as cards, Deploy opens the new app form on one; a template's `version` takes any image tag (suggestions or typed, `latest` with a warning) | `docs/api/docker.md`; more templates (n8n…) by adding files; the Kubernetes Catalog stays separate |
@@ -482,7 +483,8 @@ Push each log line to the UI via SignalR to watch the build in realtime.
   Docker API exposed over TCP, which has no auth). Engine `TimeOps.Docker`; Docker hosts and Docker applications in
   tables of their own. Phase 1 (compose YAML, plan / apply / uninstall runs, plan = `compose up --dry-run`) built
   2026-12-04. Phase 2: secrets (`docs/superpowers/specs/2026-12-04-docker-secrets-design.md`: 2a references and
-  attached groups, 2b Docker host scopes and save and apply), then environments, Git source; phase 3: images from
+  attached groups, 2b Docker host scopes and save and apply), then environments (level 1 built 2026-12-09:
+  `docs/superpowers/specs/2026-12-09-docker-app-environments-design.md`), Git source; phase 3: images from
   releases, Swarm. Templates (form instead of a compose file, PostgreSQL first:
   `docs/superpowers/specs/2026-12-04-docker-templates-design.md`) built 2026-12-04; container ports, the connection
   block, MySQL / Redis / MongoDB templates, last run and "needs apply" (configuration versions), and the new Docker

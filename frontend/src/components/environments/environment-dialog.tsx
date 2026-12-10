@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useState } from "react"
-import { Controller, useFieldArray, useForm } from "react-hook-form"
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
@@ -30,22 +30,31 @@ import { Input } from "@/components/ui/input"
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { useGetClusterList } from "@/hooks/api/use-cluster"
+import { useGetDockerHostList } from "@/hooks/api/use-docker"
+import { useRuntimeMode } from "@/hooks/api/use-navigation-settings"
 import { useCreateEnvironment, useUpdateEnvironment } from "@/hooks/api/use-environment"
 import { HEX, isTone } from "@/lib/color"
 import {
+  ANY_PLACE,
   ENVIRONMENT_DESCRIPTION_MAX,
   ENVIRONMENT_NAME_MAX,
   ENVIRONMENT_RULES_MAX,
   RULE_MODES,
+  placeValue,
+  readPlace,
 } from "@/lib/environment"
 import { applyApiErrors } from "@/lib/form-errors"
-import { ANY_CLUSTER, NAMESPACE_PATTERN, NAMESPACE_PATTERN_MESSAGE } from "@/lib/secret-group"
+import { showsRuntime } from "@/lib/runtime-mode"
+import { NAMESPACE_PATTERN, NAMESPACE_PATTERN_MESSAGE } from "@/lib/secret-group"
 
 const schema = z.object({
   name: z.string().trim().min(1, "Enter a name.").max(ENVIRONMENT_NAME_MAX),
@@ -55,7 +64,9 @@ const schema = z.object({
   rules: z
     .array(
       z.object({
-        clusterId: z.string(),
+        /** `placeValue`: a cluster or a Docker host, or any of either. */
+        place: z.string(),
+        /** Cluster rules only; Docker host rules send `*`. */
         namespacePattern: z.string().trim().regex(NAMESPACE_PATTERN, NAMESPACE_PATTERN_MESSAGE),
         mode: z.enum(["default", "only"]),
       })
@@ -67,23 +78,28 @@ const FIELDS = ["name", "description", "color", "protected", "rules"] as const
 
 /**
  * Create an environment or change one (renaming is allowed). Rules say where it applies: "Default" pre-fills the
- * application form for a matching cluster + namespace, "Only" refuses other environments there.
+ * application form for a matching cluster + namespace (or Docker host), "Only" refuses other environments there.
  */
 export function EnvironmentDialog({
   open,
   environment,
   onOpenChange,
   workspaceId,
+  onSaved,
 }: {
   open: boolean
   /** Null = create. */
   environment: Environment | null
   onOpenChange: (open: boolean) => void
   workspaceId?: string
+  /** Called with the saved environment (an application form selects the one it just created). */
+  onSaved?: (environment: Environment) => void
 }) {
   const create = useCreateEnvironment(workspaceId, { meta: { skipErrorToast: true } })
   const update = useUpdateEnvironment(workspaceId, { meta: { skipErrorToast: true } })
   const { data: clusters } = useGetClusterList(workspaceId)
+  const { data: dockerHosts } = useGetDockerHostList(workspaceId)
+  const runtimeMode = useRuntimeMode(workspaceId)
   const [apiError, setApiError] = useState<string | null>(null)
   const form = useForm<EnvironmentForm>({
     resolver: zodResolver(schema),
@@ -94,19 +110,31 @@ export function EnvironmentDialog({
       color: environment?.color ?? "muted",
       protected: environment?.protected ?? false,
       rules: (environment?.rules ?? []).map((r) => ({
-        clusterId: r.clusterId ?? ANY_CLUSTER,
+        place: placeValue(r.target, r.target === "docker_host" ? r.dockerHostId : r.clusterId),
         namespacePattern: r.namespacePattern,
         mode: r.mode,
       })),
     },
   })
   const rules = useFieldArray({ control: form.control, name: "rules" })
+  const watchedRules = useWatch({ control: form.control, name: "rules" })
   const { errors } = form.formState
   const pending = create.isPending || update.isPending
+  // A runtime's places are offered when its menus are shown or it has some (a rule on it may exist already).
+  const showClusters = showsRuntime(runtimeMode, "kubernetes") || (clusters?.length ?? 0) > 0
+  const showDocker = showsRuntime(runtimeMode, "docker") || (dockerHosts?.length ?? 0) > 0
   const clusterItems = [
-    { value: ANY_CLUSTER, label: "Any cluster" },
-    ...(clusters ?? []).map((c) => ({ value: c.id, label: c.name })),
+    { value: placeValue("cluster", null), label: "Any cluster" },
+    ...(clusters ?? []).map((c) => ({ value: placeValue("cluster", c.id), label: c.name })),
   ]
+  const dockerItems = [
+    { value: placeValue("docker_host", null), label: "Any Docker host" },
+    ...(dockerHosts ?? []).map((h) => ({ value: placeValue("docker_host", h.id), label: h.name })),
+  ]
+  const newRulePlace = placeValue(
+    showClusters && runtimeMode !== "docker" ? "cluster" : "docker_host",
+    null
+  )
   const modeItems = RULE_MODES.map((m) => ({ value: m.value, label: m.label }))
 
   const onSubmit = form.handleSubmit((values) => {
@@ -116,19 +144,37 @@ export function EnvironmentDialog({
       description: values.description.trim() || null,
       color: values.color,
       protected: values.protected,
-      rules: values.rules.map((r) => ({
-        clusterId: r.clusterId === ANY_CLUSTER ? null : r.clusterId,
-        namespacePattern: r.namespacePattern,
-        mode: r.mode,
-      })),
+      rules: values.rules.map((r) => {
+        const place = readPlace(r.place)
+        return place.target === "docker_host"
+          ? {
+              target: place.target,
+              clusterId: null,
+              dockerHostId: place.id,
+              namespacePattern: ANY_PLACE,
+              mode: r.mode,
+            }
+          : {
+              target: place.target,
+              clusterId: place.id,
+              dockerHostId: null,
+              namespacePattern: r.namespacePattern,
+              mode: r.mode,
+            }
+      }),
     }
     const onError = (error: unknown) =>
       setApiError(
         applyApiErrors(error, FIELDS, form.setError, {
-          codeFields: { ENVIRONMENT_NAME_TAKEN: "name", CLUSTER_NOT_FOUND: "rules" },
+          codeFields: {
+            ENVIRONMENT_NAME_TAKEN: "name",
+            CLUSTER_NOT_FOUND: "rules",
+            DOCKER_HOST_NOT_FOUND: "rules",
+          },
         })
       )
     const onSuccess = (saved: Environment) => {
+      onSaved?.(saved)
       toast.success(`Environment ${saved.name} saved`)
       onOpenChange(false)
     }
@@ -159,7 +205,15 @@ export function EnvironmentDialog({
             {apiError}
           </div>
         )}
-        <form onSubmit={onSubmit} noValidate>
+        {/* The dialog may open from an application form: React events bubble through the portal, so the submit stops
+            here and never submits that form too. */}
+        <form
+          onSubmit={(e) => {
+            e.stopPropagation()
+            void onSubmit(e)
+          }}
+          noValidate
+        >
           <FieldSet disabled={pending}>
             <FieldGroup className="gap-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
@@ -226,8 +280,8 @@ export function EnvironmentDialog({
                     disabled={rules.fields.length >= ENVIRONMENT_RULES_MAX}
                     onClick={() =>
                       rules.append({
-                        clusterId: ANY_CLUSTER,
-                        namespacePattern: "*",
+                        place: newRulePlace,
+                        namespacePattern: ANY_PLACE,
                         mode: "default",
                       })
                     }
@@ -239,44 +293,73 @@ export function EnvironmentDialog({
                 <FieldDescription className="text-xs">
                   {rules.fields.length === 0
                     ? "No rule: pick this environment by hand on each application."
-                    : "Default: new applications in a matching cluster and namespace start with this environment. Only: applications there must use it. '*' matches anything (prd-*, *)."}
+                    : "Default: new applications in a matching place (cluster and namespace, or Docker host) start with this environment. Only: applications there must use it. '*' matches any namespace (prd-*, *)."}
                 </FieldDescription>
                 <div className="space-y-2">
                   {rules.fields.map((field, index) => (
                     <div key={field.id} className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
                       <Controller
                         control={form.control}
-                        name={`rules.${index}.clusterId`}
-                        render={({ field: cluster }) => (
+                        name={`rules.${index}.place`}
+                        render={({ field: place }) => (
                           <Select
-                            items={clusterItems}
-                            value={cluster.value}
-                            onValueChange={(v) => v && cluster.onChange(v)}
+                            items={[...clusterItems, ...dockerItems]}
+                            value={place.value}
+                            onValueChange={(v) => {
+                              if (!v) return
+                              place.onChange(v)
+                              // A Docker host has no namespaces.
+                              if (readPlace(v).target === "docker_host")
+                                form.setValue(`rules.${index}.namespacePattern`, ANY_PLACE)
+                            }}
                           >
-                            <SelectTrigger className="w-40" aria-label="Cluster">
+                            <SelectTrigger className="w-44" aria-label="Where">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              {clusterItems.map((c) => (
-                                <SelectItem key={c.value} value={c.value}>
-                                  {c.label}
-                                </SelectItem>
-                              ))}
+                              {showClusters && (
+                                <SelectGroup>
+                                  <SelectLabel>Kubernetes</SelectLabel>
+                                  {clusterItems.map((c) => (
+                                    <SelectItem key={c.value} value={c.value}>
+                                      {c.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              )}
+                              {showClusters && showDocker && <SelectSeparator />}
+                              {showDocker && (
+                                <SelectGroup>
+                                  <SelectLabel>Docker</SelectLabel>
+                                  {dockerItems.map((h) => (
+                                    <SelectItem key={h.value} value={h.value}>
+                                      {h.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              )}
                             </SelectContent>
                           </Select>
                         )}
                       />
-                      <div className="min-w-24 flex-1">
-                        <Input
-                          aria-label="Namespace pattern"
-                          placeholder="prd-*"
-                          className="font-mono"
-                          spellCheck={false}
-                          aria-invalid={Boolean(errors.rules?.[index]?.namespacePattern)}
-                          {...form.register(`rules.${index}.namespacePattern`)}
-                        />
-                        <FieldError errors={[errors.rules?.[index]?.namespacePattern]} />
-                      </div>
+                      {readPlace(watchedRules?.[index]?.place ?? field.place).target ===
+                      "docker_host" ? (
+                        <p className="min-w-24 flex-1 self-center text-xs text-muted-foreground">
+                          Every app on the host
+                        </p>
+                      ) : (
+                        <div className="min-w-24 flex-1">
+                          <Input
+                            aria-label="Namespace pattern"
+                            placeholder="prd-*"
+                            className="font-mono"
+                            spellCheck={false}
+                            aria-invalid={Boolean(errors.rules?.[index]?.namespacePattern)}
+                            {...form.register(`rules.${index}.namespacePattern`)}
+                          />
+                          <FieldError errors={[errors.rules?.[index]?.namespacePattern]} />
+                        </div>
+                      )}
                       <Controller
                         control={form.control}
                         name={`rules.${index}.mode`}

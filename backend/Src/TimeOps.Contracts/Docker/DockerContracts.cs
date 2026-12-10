@@ -1,3 +1,4 @@
+using TimeOps.Contracts.Apps;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Runs;
 
@@ -57,9 +58,10 @@ public sealed record DockerResourceLimits(int? MemoryLimitMib, int? CpuLimitMill
 /// stored encrypted on the application; empty or missing = generated.
 /// </param>
 /// <param name="Limits">Template applications only; null = no limits.</param>
+/// <param name="EnvironmentId">The environment it belongs to (null = none); placement rules of the Docker host apply.</param>
 public sealed record CreateDockerAppRequest(Guid DockerHostId, string Name, string? Compose, int? TimeoutSeconds,
     IReadOnlyList<Guid>? SecretGroupIds = null, string? Template = null, IReadOnlyDictionary<string, string?>? Inputs = null,
-    IReadOnlyDictionary<string, string?>? SecretInputs = null, DockerResourceLimits? Limits = null);
+    IReadOnlyDictionary<string, string?>? SecretInputs = null, DockerResourceLimits? Limits = null, Guid? EnvironmentId = null);
 
 /// <param name="Compose">Compose applications only.</param>
 /// <param name="SecretGroupIds">null = keep the attached groups.</param>
@@ -69,9 +71,10 @@ public sealed record CreateDockerAppRequest(Guid DockerHostId, string Name, stri
 /// stored value, empty or missing = keep.
 /// </param>
 /// <param name="Limits">Template applications only; null = keep the current ones, a field null = no limit.</param>
+/// <param name="EnvironmentId">The environment it belongs to; <b>null = none</b> (like Kubernetes applications).</param>
 public sealed record UpdateDockerAppRequest(string? Compose, int? TimeoutSeconds, IReadOnlyList<Guid>? SecretGroupIds = null,
     IReadOnlyDictionary<string, string?>? Inputs = null, IReadOnlyDictionary<string, string?>? SecretInputs = null,
-    DockerResourceLimits? Limits = null);
+    DockerResourceLimits? Limits = null, Guid? EnvironmentId = null);
 
 public enum DockerTemplateInputType
 {
@@ -136,7 +139,8 @@ public sealed record DockerAppSummaryResponse(
     DateTime CreatedAt,
     string? Template,
     DockerLastRunResponse? LastRun,
-    bool NeedsApply);
+    bool NeedsApply,
+    AppEnvironmentResponse? Environment = null);
 
 /// <summary>The application's latest run (any mode); <paramref name="At"/> = finished, else started, else queued.</summary>
 public sealed record DockerLastRunResponse(Guid Id, DockerAppRunMode Mode, RunStatus Status, DateTime At);
@@ -182,10 +186,13 @@ public sealed record DockerAppResponse(
     DockerConnectionResponse? Connection,
     DockerLastRunResponse? LastRun,
     bool NeedsApply,
-    DockerResourceLimits Limits);
+    DockerResourceLimits Limits,
+    AppEnvironmentResponse? Environment = null);
 
 /// <summary>Docker applications list. <see cref="Search"/> matches the name.</summary>
-public sealed record DockerAppListRequest(int? Page, int? PageSize, Guid? DockerHostId, string? Search, string? SortBy = null, bool? SortDesc = null);
+/// <param name="EnvironmentId">Only applications of this environment.</param>
+public sealed record DockerAppListRequest(int? Page, int? PageSize, Guid? DockerHostId, string? Search, string? SortBy = null, bool? SortDesc = null,
+    Guid? EnvironmentId = null);
 
 public enum DockerAppRunMode
 {
@@ -198,7 +205,8 @@ public enum DockerAppRunMode
 }
 
 /// <param name="FromRunId">Run again with that run's compose file instead of the application's current one.</param>
-public sealed record StartDockerAppRunRequest(DockerAppRunMode Mode, Guid? FromRunId = null);
+/// <param name="ConfirmEnvironment">The environment's name (ignoring case), required for apply / uninstall in a protected environment.</param>
+public sealed record StartDockerAppRunRequest(DockerAppRunMode Mode, Guid? FromRunId = null, string? ConfirmEnvironment = null);
 
 public sealed record DockerAppRunResponse(
     Guid Id,

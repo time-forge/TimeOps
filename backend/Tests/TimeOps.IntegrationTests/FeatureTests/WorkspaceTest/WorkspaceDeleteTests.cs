@@ -65,6 +65,7 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         // An API token selecting this workspace (and the kept one): only its link row goes.
         var now = DateTime.UtcNow;
         ApiToken token;
+        Guid dockerHostId;
         using (var setup = api.Services.CreateScope())
         {
             var owner = new User($"{Guid.NewGuid():N}@timeops.test", now);
@@ -81,6 +82,8 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
             await dockerHosts.AddAsync(dockerHost, Ct);
             await dockerHosts.SaveChangesAsync(Ct);
             var dockerApp = new DockerApp(ws.Id, dockerHost.Id, "shop", "dp1:ciphertext", DockerApp.DefaultTimeoutSeconds, "tester", now);
+            dockerApp.SetEnvironment(prod.Id);
+            dockerHostId = dockerHost.Id;
             dockerApp.AddDomain(Hostname.Parse("shop.example.com"), DockerAppDomain.RootPath, false, "web", 80, true, null, false, "tester", now);
             var dockerApps = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IDockerAppRepository>();
             await dockerApps.AddAsync(dockerApp, Ct);
@@ -100,6 +103,16 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
             await settings.AddAsync(new Setting(ws.Id, "navigation", "{}", "tester", now), Ct);
             await settings.SaveChangesAsync(Ct);
         }
+
+        // A rule on the Docker host too (composite FK from environment_rules to docker_hosts).
+        await ApiAssert.Success<TimeOps.Contracts.Environments.EnvironmentResponse>(await ws.Client.PutAsJsonAsync(
+            EnvironmentTest.EnvironmentRequests.Url(ws, $"/{prod.Id}"),
+            new TimeOps.Contracts.Environments.UpdateEnvironmentRequest("prod", null, null, false,
+            [
+                new TimeOps.Contracts.Environments.EnvironmentRuleRequest(fromServer.Id, "*", TimeOps.Contracts.Environments.EnvironmentRuleMode.Default),
+                new TimeOps.Contracts.Environments.EnvironmentRuleRequest(null, "*", TimeOps.Contracts.Environments.EnvironmentRuleMode.Only,
+                    TimeOps.Contracts.Environments.EnvironmentRuleTarget.DockerHost, dockerHostId),
+            ]), TestJson.Options, Ct));
 
         Assert.Equal(HttpStatusCode.NoContent, (await keep.Client.DeleteAsync($"/api/v1/workspaces/{ws.Id}", Ct)).StatusCode);
 

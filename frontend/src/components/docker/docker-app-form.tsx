@@ -6,6 +6,7 @@ import { z } from "zod"
 
 import type { DockerHost } from "@/@types/models"
 import { SecretPicker } from "@/components/apps/secret-picker"
+import { DockerEnvironmentField } from "@/components/docker/docker-environment-field"
 import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
 import { YamlEditor } from "@/components/runs/yaml-editor"
 import { Button } from "@/components/ui/button"
@@ -59,9 +60,18 @@ const schema = z.object({
   timeoutSeconds: z.coerce.number().int().min(TIMEOUT_MIN).max(TIMEOUT_MAX),
   compose: z.string().trim().min(1, "Paste a compose file."),
   secretGroupIds: z.array(z.string()).min(1),
+  /** "" = none. */
+  environmentId: z.string(),
 })
 export type DockerAppFormValues = z.infer<typeof schema>
-const FIELDS = ["dockerHostId", "name", "timeoutSeconds", "compose", "secretGroupIds"] as const
+const FIELDS = [
+  "dockerHostId",
+  "name",
+  "timeoutSeconds",
+  "compose",
+  "secretGroupIds",
+  "environmentId",
+] as const
 
 /** Create form of a Docker application: target, compose project name, compose file. */
 export function DockerAppForm({
@@ -81,6 +91,8 @@ export function DockerAppForm({
   const { data: allSecrets } = useGetSecretList(workspaceId)
   const { data: groups } = useGetSecretGroupList(workspaceId)
   const editor = useRef<EditorView | null>(null)
+  /** The user picked an environment: the host's rules stop pre-filling it. */
+  const [environmentPicked, setEnvironmentPicked] = useState(false)
   /** Inserts a reference at the cursor of the compose editor, replacing a selection. */
   const insert = (text: string) => {
     const view = editor.current
@@ -96,10 +108,12 @@ export function DockerAppForm({
       name: "",
       timeoutSeconds: DEFAULT_TIMEOUT,
       compose: COMPOSE_EXAMPLE,
+      environmentId: "",
     },
   })
   const { errors } = form.formState
   const groupIds = useWatch({ control: form.control, name: "secretGroupIds" })
+  const hostId = useWatch({ control: form.control, name: "dockerHostId" })
   /** What the compose file can reference: one secret per name, from the last attached group holding it. */
   const secrets = resolvedSecrets(allSecrets ?? [], groupIds)
   const items = hosts.map((h) => ({ value: h.id, label: h.name }))
@@ -118,6 +132,8 @@ export function DockerAppForm({
               DOCKER_APP_SECRET_UNKNOWN: "compose",
               DOCKER_APP_SECRET_GROUP_UNKNOWN: "secretGroupIds",
               DOCKER_APP_SECRET_GROUP_SCOPED: "secretGroupIds",
+              ENVIRONMENT_NOT_ALLOWED: "environmentId",
+              ENVIRONMENT_NOT_FOUND: "environmentId",
             },
           })
         )
@@ -194,23 +210,44 @@ export function DockerAppForm({
             </Field>
           </div>
           {workspaceId && (
-            <Field data-invalid={Boolean(errors.secretGroupIds)}>
-              <FieldLabel>Secret group</FieldLabel>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field data-invalid={Boolean(errors.secretGroupIds)}>
+                <FieldLabel>Secret group</FieldLabel>
+                <Controller
+                  control={form.control}
+                  name="secretGroupIds"
+                  render={({ field }) => (
+                    <DockerSecretGroupField
+                      groups={groups ?? []}
+                      workspaceId={workspaceId}
+                      value={field.value}
+                      onChange={field.onChange}
+                      disabled={isPending}
+                    />
+                  )}
+                />
+                <FieldError errors={[errors.secretGroupIds]} />
+              </Field>
               <Controller
                 control={form.control}
-                name="secretGroupIds"
+                name="environmentId"
                 render={({ field }) => (
-                  <DockerSecretGroupField
-                    groups={groups ?? []}
+                  <DockerEnvironmentField
                     workspaceId={workspaceId}
+                    dockerHostId={hostId}
                     value={field.value}
-                    onChange={field.onChange}
+                    onChange={(next) => {
+                      field.onChange(next)
+                      setEnvironmentPicked(true)
+                    }}
+                    onPrefill={field.onChange}
+                    prefill={!environmentPicked}
                     disabled={isPending}
+                    error={errors.environmentId?.message}
                   />
                 )}
               />
-              <FieldError errors={[errors.secretGroupIds]} />
-            </Field>
+            </div>
           )}
           <Field data-invalid={Boolean(errors.compose)}>
             <div className="flex items-end justify-between gap-2">

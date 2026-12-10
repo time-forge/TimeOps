@@ -121,9 +121,9 @@ public sealed class DockerAppEndpoints : IEndpoint
         var apps = group.MapGroup(WorkspaceGroup + Group).WithTags(Tag);
 
         apps.MapGet(Root, async (Guid workspaceId, int? page, int? pageSize, Guid? dockerHostId, string? search, string? sortBy, bool? sortDesc,
-                    HttpContext http, IDockerAppService service, CancellationToken ct) =>
+                    Guid? environmentId, HttpContext http, IDockerAppService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.ListAsync(workspaceId,
-                    new DockerAppListRequest(page, pageSize, dockerHostId, search, sortBy, sortDesc), ct)))
+                    new DockerAppListRequest(page, pageSize, dockerHostId, search, sortBy, sortDesc, environmentId), ct)))
             .WithName(Operations.List)
             .Produces<ApiResponse<PagedResponse<DockerAppSummaryResponse>>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -183,12 +183,14 @@ public sealed class DockerAppEndpoints : IEndpoint
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
 
-        apps.MapDelete(ById, async (Guid workspaceId, Guid appId, bool? forget, bool? uninstall, bool? deleteVolumes, ClaimsPrincipal user,
-                    HttpContext http, IDockerAppService service, CancellationToken ct) =>
+        apps.MapDelete(ById, async (Guid workspaceId, Guid appId, bool? forget, bool? uninstall, bool? deleteVolumes, string? confirmEnvironment,
+                    ClaimsPrincipal user, HttpContext http, IDockerAppService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, appId,
-                    new DeleteDockerAppOptions(forget ?? false, uninstall ?? false, deleteVolumes ?? false), user.Identity?.Name ?? UnknownUser, ct)))
+                    new DeleteDockerAppOptions(forget ?? false, uninstall ?? false, deleteVolumes ?? false, confirmEnvironment),
+                    user.Identity?.Name ?? UnknownUser, ct)))
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
     }

@@ -5,7 +5,7 @@ An **environment** is a stage your applications belong to: `dev`, `staging`, `pr
 
 - filter applications by stage;
 - protect production from a careless click;
-- keep applications in the right cluster or namespace;
+- keep applications in the right cluster, namespace or Docker host;
 - keep production secrets away from everything else.
 
 The same chart can run in every environment. Create one application per environment, each with:
@@ -15,11 +15,12 @@ The same chart can run in every environment. Create one application per environm
 - its own values (domain, replicas…);
 - its own secret group (same secret names, other values).
 
-Your workspace is the project: environments live directly in it.
+Your workspace is the project: environments live directly in it. Kubernetes applications and Docker apps use the same
+environments: `production` can label a chart on a cluster and a compose app on a Docker host.
 
 ## The environment dialog, field by field
 
-Open **Applications → Environments** and click **New environment** (or the pencil on a row).
+Open **Environments** (under **Overview** in the menu) and click **New environment** (or the pencil on a row).
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -36,8 +37,9 @@ Open **Applications → Environments** and click **New environment** (or the pen
 │     environment's name. Plan never does.                             │
 │                                                                      │
 │ Where it applies                                   [ + Add rule ]    │
-│  cluster          namespace pattern      kind                        │
+│  where            namespace pattern      kind                        │
 │ [ Any cluster ▾ ] [ prd-*            ]  [ Only    ▾ ]  ✕   ← ④     │
+│ [ docker-prod ▾ ]   Every app on the host [ Only    ▾ ]  ✕           │
 │    (a)               (b)                   (c)                       │
 │                                                                      │
 │                                          [ Cancel ]  [ Create ]      │
@@ -61,10 +63,12 @@ A safety lock for environments where a mistake is expensive, usually production.
 
 | Action on an application of this environment | Protected | Not protected |
 |---|---|---|
-| **Plan** (only reads the cluster) | runs at once | runs at once |
+| **Plan** (only reads the cluster or the Docker host) | runs at once | runs at once |
 | **Apply / Install** | type the environment's name | click to confirm |
 | **Uninstall** | type the environment's name | type the application's name |
-| **Rollback** (history) and **Apply again** (run page) | type the environment's name | click to confirm |
+| **Rollback** (history) and **Apply again** (run page); Docker: **Apply this plan** | type the environment's name | click to confirm |
+| Docker: **Delete** with **Uninstall first** | type the environment's name | type the app's name |
+| Docker: **Start**, **Stop**, **Restart** | click to confirm (not a run) | click to confirm |
 | **Save and apply** a changed secret | listed but **unchecked**; tick it on purpose (that tick is the confirmation) | checked by default |
 
 The name is compared ignoring case: for `Production` you can type `production`.
@@ -75,8 +79,8 @@ A rule links a **place** where applications run to this environment. Each row ha
 
 | Part | Meaning | Examples |
 |---|---|---|
-| **(a) Cluster** | Which cluster the rule looks at. **Any cluster** = all clusters of the workspace. | `Any cluster`, `prod-cluster` |
-| **(b) Namespace pattern** | Which namespaces. `*` stands for "any characters". The whole name must match. | `*` = every namespace · `prd-*` = `prd-apps`, `prd-n8n`… · `n8n` = exactly `n8n` · `*-prd` = `shop-prd`, `crm-prd`… |
+| **(a) Where** | A cluster (Kubernetes) or a Docker host. **Any cluster** = all clusters of the workspace; **Any Docker host** = all Docker hosts. Clusters show when the Kubernetes menus are on (or you have clusters), Docker hosts when the Docker menus are on (or you have hosts). | `Any cluster`, `prod-cluster`, `Any Docker host`, `docker-prod` |
+| **(b) Namespace pattern** | Cluster rules: which namespaces. `*` stands for "any characters". The whole name must match. A Docker host has no namespaces: the rule covers every app on it. | `*` = every namespace · `prd-*` = `prd-apps`, `prd-n8n`… · `n8n` = exactly `n8n` · `*-prd` = `shop-prd`, `crm-prd`… |
 | **(c) Kind** | What the rule does there. | **Default** or **Only** |
 
 The two kinds:
@@ -100,15 +104,17 @@ starting with `prd-` must be production."*
 | **One cluster, a namespace per environment** (`dev-apps`, `prd-apps`) | On `dev`: `main`, `dev-*`, **Default**. On `production`: `main`, `prd-*`, **Only** |
 | **Mostly dev, a few production apps** | On `dev`: `Any cluster`, `*`, **Default**. Pick `production` by hand where needed |
 | **Production must never be outside its namespaces** | On `production`: `Any cluster`, `prd-*`, **Only**, plus **Protected** |
+| **One Docker host per environment** | On `production`: `docker-prod`, **Only**. On `dev`: `docker-dev`, **Default** |
 
 #### When several rules match
 
 - **Default**: the most specific rule wins.
   1. An exact namespace (`prd-apps`) beats a pattern (`prd-*`).
   2. Among patterns, a longer fixed part beats a shorter one (`prd-*` beats `*`).
-  3. A rule naming a cluster beats **Any cluster**.
+  3. A rule naming a cluster (or Docker host) beats **Any cluster** (or **Any Docker host**).
   4. If it is still a tie, the environment higher in the list wins.
 - **Only**: every matching Only rule counts. The application may use any of those environments.
+- Cluster rules never apply to Docker apps, and Docker host rules never apply to Kubernetes applications.
 
 #### Rules are checked when an application is saved
 
@@ -121,8 +127,8 @@ application, pick an allowed environment and save.
 | Column | Meaning |
 |---|---|
 | **Environment** | Badge in its colour; a lock when protected; the description below |
-| **Rules** | Every rule as `Kind: cluster / pattern` (hover for the full list) |
-| **Applications** | How many applications use it. An amber **outside its rules** badge counts the ones an Only rule now refuses |
+| **Rules** | Every rule as `Kind: cluster / pattern` or `Kind: Docker host` (hover for the full list) |
+| **Applications** | How many applications use it, per runtime (`2 Kubernetes · 1 Docker`). An amber **outside its rules** badge counts the ones an Only rule now refuses |
 | **Order** | Arrows to move it up or down. The order is the promotion path, dev first and production last; later releases promote versions along it |
 
 ## Pick an environment on an application
@@ -133,12 +139,19 @@ In **New application** (or the application's **Details**), use the **Environment
   pick a value yourself, the rules stop changing it.
 - Where an Only rule matches, only the allowed environments are offered.
 - **No environment** is allowed where no Only rule matches.
+- **New environment…** (last item) opens the environment dialog without leaving the form; the new environment is
+  selected once created.
 
 The applications list has an **Environment** column (`—` = none) and an environment filter next to the cluster filter.
 
+Docker apps work the same way: the **Environment** field of a new Docker app (and of its **Configuration** tab)
+follows the rules of the chosen Docker host, and the Docker apps list has the same column and filter. See
+[Docker apps](docker-apps.md#environment).
+
 ## Secret groups by environment
 
-In **Security → Secrets → Groups**, a scope of a group can name an environment (the **Environment** column of the
+In **Security → Secrets → Groups**, a scope of a group can name an environment (Kubernetes applications only for now;
+Docker apps attach only groups without scopes) (the **Environment** column of the
 scope row; **Any environment** = no limit). A group scoped to `production` can only be attached to applications of
 `production`, so a dev application can never read production passwords. The check runs when the application is saved
 and again before every run.

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import {
   useCancelDockerAppRun,
+  useGetDockerAppById,
   useGetDockerAppRunById,
   useStartDockerAppRun,
 } from "@/hooks/api/use-docker"
@@ -28,6 +29,9 @@ function DockerAppRunPage() {
   const { runId } = Route.useParams()
   const workspaceId = useWorkspaceId()
   const { data, isLoading } = useGetDockerAppRunById(workspaceId, runId)
+  // Its environment decides whether applying this plan asks for the environment's name.
+  const { data: app } = useGetDockerAppById(workspaceId, data?.run.appId)
+  const protectedName = app?.environment?.protected ? app.environment.name : undefined
   const cancel = useCancelDockerAppRun(workspaceId)
   const start = useStartDockerAppRun(workspaceId)
   const navigate = useNavigate()
@@ -56,7 +60,14 @@ function DockerAppRunPage() {
   const recreated = changes.filter((c) => c.action === "recreate").length
   const applyThisPlan = () =>
     start.mutate(
-      { appId: run.appId, request: { mode: "apply", fromRunId: run.id } },
+      {
+        appId: run.appId,
+        request: {
+          mode: "apply",
+          fromRunId: run.id,
+          confirmEnvironment: app?.environment?.name ?? null,
+        },
+      },
       {
         onSuccess: (next) => {
           setConfirmApply(false)
@@ -228,8 +239,9 @@ function DockerAppRunPage() {
         open={confirmApply}
         onOpenChange={setConfirmApply}
         title={`Apply ${run.appName}`}
-        description="Applies this plan's compose file: writes it on the host, pulls the images and starts the services. The host may have changed since the plan; the apply plans again first."
+        description={`Applies this plan's compose file: writes it on the host, pulls the images and starts the services. The host may have changed since the plan; the apply plans again first.${protectedName ? ` ${protectedName} is a protected environment: type its name.` : ""}`}
         confirmLabel="Apply"
+        confirmText={protectedName}
         pendingLabel="Starting…"
         isPending={start.isPending}
         onConfirm={applyThisPlan}

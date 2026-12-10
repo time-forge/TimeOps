@@ -12,6 +12,12 @@ export const ENVIRONMENT_QUERY_KEYS = {
     clusterId,
     namespace,
   ],
+  UseDockerHostEnvironmentMatch: (workspaceId?: string, dockerHostId?: string) => [
+    "UseEnvironmentMatch",
+    workspaceId,
+    "docker-host",
+    dockerHostId,
+  ],
 }
 
 export const useGetEnvironmentList = (workspaceId?: string) =>
@@ -29,6 +35,14 @@ export const useEnvironmentMatch = (workspaceId?: string, clusterId?: string, na
     enabled: Boolean(workspaceId && clusterId && namespace),
   })
 
+/** The rules' answer for a Docker host (Docker app form pre-fill); off until the host is known. */
+export const useDockerHostEnvironmentMatch = (workspaceId?: string, dockerHostId?: string) =>
+  useQuery({
+    queryKey: ENVIRONMENT_QUERY_KEYS.UseDockerHostEnvironmentMatch(workspaceId, dockerHostId),
+    queryFn: () => environmentService.matchDockerHost(workspaceId!, dockerHostId!),
+    enabled: Boolean(workspaceId && dockerHostId),
+  })
+
 /** Applications show their environment's name and colour, and the match depends on the rules. */
 const useInvalidateEnvironments = (workspaceId?: string) => {
   const queryClient = useQueryClient()
@@ -40,6 +54,8 @@ const useInvalidateEnvironments = (workspaceId?: string) => {
       queryClient.invalidateQueries({ queryKey: ["UseEnvironmentMatch"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetAppList"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetAppById"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetDockerAppList"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetDockerAppById"] }),
     ])
 }
 

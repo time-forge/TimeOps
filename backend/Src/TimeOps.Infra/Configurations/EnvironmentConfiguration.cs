@@ -48,6 +48,9 @@ public sealed class EnvironmentRuleConfiguration : IEntityTypeConfiguration<Envi
         builder.Property(r => r.Id).ValueGeneratedNever();
         builder.Property(r => r.NamespacePattern).HasMaxLength(SecretGroupScope.NamespacePatternMaxLength);
         builder.Property(r => r.Mode).HasSnakeCaseConversion().HasMaxLength(EnvironmentRule.ModeMaxLength);
+        // Rules older than Docker applications are cluster rules.
+        builder.Property(r => r.Target).HasSnakeCaseConversion().HasMaxLength(EnvironmentRule.TargetMaxLength)
+            .HasDefaultValue(EnvironmentRuleTarget.Cluster);
         builder.Ignore(r => r.Specificity);
 
         // Deleting a cluster removes the rules naming it (a rule only guides placement; nothing widens).
@@ -56,8 +59,15 @@ public sealed class EnvironmentRuleConfiguration : IEntityTypeConfiguration<Envi
             .HasPrincipalKey(c => new { c.WorkspaceId, c.Id })
             .OnDelete(DeleteBehavior.Cascade);
 
-        // The environment's rules (FK) and the cluster FK.
+        // Deleting a Docker host removes the rules naming it, like a cluster.
+        builder.HasOne<DockerHost>().WithMany()
+            .HasForeignKey(r => new { r.WorkspaceId, r.DockerHostId })
+            .HasPrincipalKey(h => new { h.WorkspaceId, h.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // The environment's rules (FK), the cluster FK and the Docker host FK.
         builder.HasIndex(r => new { r.WorkspaceId, r.EnvironmentId });
         builder.HasIndex(r => new { r.WorkspaceId, r.ClusterId });
+        builder.HasIndex(r => new { r.WorkspaceId, r.DockerHostId });
     }
 }

@@ -3,6 +3,7 @@ using FluentValidation;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Docker;
+using TimeOps.Application.Features.Environments;
 using TimeOps.Application.Features.Runs;
 using TimeOps.Application.Features.Secrets;
 using TimeOps.Application.Features.Workspaces;
@@ -28,6 +29,7 @@ public sealed class DockerAppRunService(
     IRunEvents events,
     ISecretProtector secrets,
     ISecretGroupRepository secretGroups,
+    IEnvironmentRepository environments,
     IValidator<StartDockerAppRunRequest> startValidator,
     IValidator<DockerAppRunListRequest> listValidator,
     TimeProvider time) : IDockerAppRunService
@@ -48,6 +50,11 @@ public sealed class DockerAppRunService(
         var mode = request.Mode.ToDomain();
         // A failed first apply leaves its containers without marking the application deployed: they can be uninstalled too.
         if (mode == DomainMode.Uninstall && !app.OnHost) return DockerAppErrors.NothingToUninstall(app.Name);
+        // A protected environment: apply and uninstall change the host, so the user types the environment's name.
+        if (mode is DomainMode.Apply or DomainMode.Uninstall && app.EnvironmentId is { } environmentId
+            && await environments.FindAsync(workspaceId, environmentId, ct) is { Protected: true } environment
+            && !environment.NameMatches(request.ConfirmEnvironment))
+            return EnvironmentErrors.ConfirmationRequired(environment.Name);
 
         var compose = app.ComposeCiphertext;
         var groupIds = app.SecretGroupIdsJson();

@@ -53,6 +53,7 @@ public static class DockerAppErrors
         public const string TemplateValueNotFound = "DOCKER_APP_TEMPLATE_VALUE_NOT_FOUND";
         public const string TemplateValuesUnreadable = "DOCKER_APP_TEMPLATE_VALUES_UNREADABLE";
         public const string System = "DOCKER_APP_SYSTEM";
+        public const string SystemEnvironment = "DOCKER_APP_SYSTEM_ENVIRONMENT";
         public const string NameReserved = "DOCKER_APP_NAME_RESERVED";
         public const string NoContainers = "DOCKER_APP_NO_CONTAINERS";
         public const string UninstallFailed = "DOCKER_APP_UNINSTALL_FAILED";
@@ -153,6 +154,10 @@ public static class DockerAppErrors
         AppError.Conflict(Codes.NoContainers, $"Docker application '{name}' has no containers on its host: apply it first.");
 
     /// <summary>The instance application (TimeOps itself) is managed from Settings → Instance domain only.</summary>
+    public static AppError SystemEnvironment(string name) =>
+        AppError.BadRequest(Codes.SystemEnvironment,
+            $"Docker application '{name}' is run by TimeOps itself and has no environment.");
+
     public static AppError System(string name) =>
         AppError.Conflict(Codes.System,
             $"Docker application '{name}' is TimeOps itself: it is not edited, run or deleted here, and its one domain changes only in Settings → Instance domain.");

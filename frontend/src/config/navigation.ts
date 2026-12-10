@@ -75,7 +75,13 @@ export const isNavLink = (item: GlobalNavItem): item is GlobalNavLink => item.to
 export type GlobalNavSection = { label?: string; runtime?: Runtime; items: GlobalNavItem[] }
 
 export const globalNav: GlobalNavSection[] = [
-  { items: [{ title: "Overview", to: "/", icon: LayoutDashboard }] },
+  {
+    // Environments are shared by every runtime (Docker and Kubernetes apps pick one), so they sit with Overview.
+    items: [
+      { title: "Overview", to: "/", icon: LayoutDashboard },
+      { title: "Environments", to: "/environments", icon: SquareStack },
+    ],
+  },
   {
     label: "Infrastructure",
     items: [{ title: "Servers", to: "/servers", icon: Server }],
@@ -100,7 +106,6 @@ export const globalNav: GlobalNavSection[] = [
     items: [
       { title: "Clusters", to: "/clusters", icon: Boxes },
       { title: "Apps", commandTitle: "Kubernetes apps", to: "/applications", icon: LayoutGrid },
-      { title: "Environments", to: "/environments", icon: SquareStack },
       { title: "Charts", to: "/charts", icon: Package },
       { title: "Catalog", icon: Store, soon: "Ready-made applications installed in one click" },
     ],

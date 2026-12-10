@@ -6,6 +6,7 @@ using TimeOps.Application.Common;
 using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.Docker.Templates;
+using TimeOps.Application.Features.Environments;
 using TimeOps.Application.Features.Health;
 using TimeOps.Application.Services;
 using TimeOps.Application.Features.Workspaces;
@@ -35,6 +36,7 @@ public sealed class DockerAppService(
     IValidator<UpdateDockerAppRequest> updateValidator,
     IValidator<DockerAppListRequest> listValidator,
     IDockerAppRunService runs,
+    IEnvironmentRepository environments,
     ILogger<DockerAppService> logger,
     TimeProvider time) : IDockerAppService
 {
@@ -55,13 +57,15 @@ public sealed class DockerAppService(
         var pageSize = request.PageSize ?? Paging.DefaultPageSize;
         var search = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim().ToLowerInvariant();
         var sortBy = string.IsNullOrWhiteSpace(request.SortBy) ? null : request.SortBy;
-        var (items, total) = await apps.ListAsync(workspaceId, new DockerAppFilter(request.DockerHostId, search, sortBy, request.SortDesc ?? false),
-            (page - 1) * pageSize, pageSize, ct);
+        var (items, total) = await apps.ListAsync(workspaceId,
+            new DockerAppFilter(request.DockerHostId, search, sortBy, request.SortDesc ?? false, request.EnvironmentId), (page - 1) * pageSize, pageSize, ct);
         var names = (await hosts.ListAsync(workspaceId, ct)).ToDictionary(h => h.Id, h => h.Name);
         var lastRuns = (await apps.ListRunsByIdsAsync(workspaceId, [.. items.Where(a => a.LastRunId is not null).Select(a => a.LastRunId!.Value)], ct))
             .ToDictionary(r => r.Id);
+        var labels = (await environments.ListAsync(workspaceId, ct)).ToDictionary(e => e.Id);
         return new PagedResponse<DockerAppSummaryResponse>(
-            items.Select(a => a.ToSummary(names.GetValueOrDefault(a.DockerHostId), a.LastRunId is { } id ? lastRuns.GetValueOrDefault(id) : null))
+            items.Select(a => a.ToSummary(names.GetValueOrDefault(a.DockerHostId), a.LastRunId is { } id ? lastRuns.GetValueOrDefault(id) : null,
+                    a.EnvironmentId is { } environmentId ? labels.GetValueOrDefault(environmentId) : null))
                 .ToList(),
             total, page, pageSize);
     }
@@ -82,6 +86,8 @@ public sealed class DockerAppService(
         // The compose project install.sh runs TimeOps in: a user application of that name would take it over.
         if (request.Name == InstanceDomain.AppName) return DockerAppErrors.NameReserved(request.Name);
         if (await apps.NameExistsAsync(workspaceId, host.Id, request.Name, ct)) return DockerAppErrors.NameTaken(request.Name, host.Name);
+        var placed = await PlaceAsync(workspaceId, request.EnvironmentId, host, ct);
+        if (placed.IsFailed) return placed;
 
         // No groups = the default group, whose id is the workspace id.
         var groupIds = request.SecretGroupIds ?? [workspaceId];
@@ -105,6 +111,7 @@ public sealed class DockerAppService(
             request.TimeoutSeconds ?? DockerApp.DefaultTimeoutSeconds, actor, Now, composeProject: DockerApp.NewComposeProject(request.Name));
         app.SetSecretGroups(groupIds);
         app.SetSecretRefs(refs.Value);
+        app.SetEnvironment(request.EnvironmentId);
         rendered?.Apply(app);
         await apps.AddAsync(app, ct);
         await apps.SaveChangesAsync(ct);
@@ -123,6 +130,14 @@ public sealed class DockerAppService(
         if (app.Template is not null != (request.Inputs is not null) || app.Template is not null && request.Compose is not null)
             return DockerAppErrors.TemplateMismatch(app.Template is not null);
         if (app.Template is null && HasLimit(request.Limits)) return DockerAppErrors.LimitsTemplateOnly;
+        if (app.Role != DockerAppRole.App && request.EnvironmentId is not null) return DockerAppErrors.SystemEnvironment(app.Name);
+        if (app.Role == DockerAppRole.App)
+        {
+            var host = await hosts.FindAsync(workspaceId, app.DockerHostId, ct);
+            if (host is null) return DockerHostErrors.NotFound(app.DockerHostId);
+            var placed = await PlaceAsync(workspaceId, request.EnvironmentId, host, ct);
+            if (placed.IsFailed) return placed;
+        }
 
         var groupIds = request.SecretGroupIds ?? app.SecretGroupIds();
         Rendered? rendered = null;
@@ -142,9 +157,24 @@ public sealed class DockerAppService(
         app.Update(secrets.ProtectCompose(workspaceId, compose), request.TimeoutSeconds ?? app.TimeoutSeconds, actor, Now);
         app.SetSecretGroups(groupIds);
         app.SetSecretRefs(refs.Value);
+        app.SetEnvironment(request.EnvironmentId);
         rendered?.Apply(app);
         await apps.SaveChangesAsync(ct);
         return await ResponseAsync(app, ct);
+    }
+
+    /// <summary>
+    /// The environment exists in the workspace and the Docker host's <c>only</c> rules allow it (null = none), like
+    /// Kubernetes applications. Checked on every save, never when a rule changes.
+    /// </summary>
+    private async Task<Result> PlaceAsync(Guid workspaceId, Guid? environmentId, DockerHost host, CancellationToken ct)
+    {
+        var all = await environments.ListAsync(workspaceId, ct);
+        var environment = environmentId is { } id ? all.FirstOrDefault(e => e.Id == id) : null;
+        if (environmentId is { } missing && environment is null) return EnvironmentErrors.NotFound(missing);
+        var match = EnvironmentPlacement.MatchDockerHost(all, host.Id);
+        return match.Allows(environmentId) ? Result.Ok()
+            : EnvironmentErrors.NotAllowedOnDockerHost(environment?.Name, host.Name, all.Where(e => match.AllowedIds.Contains(e.Id)).Select(e => e.Name));
     }
 
     private static readonly DockerResourceLimits NoLimits = new(null, null);
@@ -265,8 +295,9 @@ public sealed class DockerAppService(
         if (await apps.HasActiveRunAsync(workspaceId, appId, ct)) return DockerAppErrors.RunActive(app.Name);
         if (options.Uninstall && app.OnHost)
         {
-            // The same uninstall run as the Uninstall button (host lock, routes, log), awaited here; never a delete before it succeeded.
-            var uninstalled = await UninstallAndWaitAsync(app, actor, ct);
+            // The same uninstall run as the Uninstall button (host lock, routes, log, protected environment), awaited here;
+            // never a delete before it succeeded.
+            var uninstalled = await UninstallAndWaitAsync(app, options.ConfirmEnvironment, actor, ct);
             if (uninstalled.IsFailed) return uninstalled;
             // The worker changed the application in its own context: read it again.
             app = await apps.FindFreshAsync(workspaceId, appId, ct);
@@ -295,12 +326,13 @@ public sealed class DockerAppService(
     /// waits for its end by reading its status from the database. Any failure is an <see cref="AppError"/>: nothing here
     /// may throw into the delete. A client that disconnects stops the wait only; the run goes on.
     /// </summary>
-    private async Task<Result> UninstallAndWaitAsync(DockerApp app, string actor, CancellationToken ct)
+    private async Task<Result> UninstallAndWaitAsync(DockerApp app, string? confirmEnvironment, string actor, CancellationToken ct)
     {
         Guid? runId = null;
         try
         {
-            var started = await runs.StartAsync(app.WorkspaceId, app.Id, new StartDockerAppRunRequest(TimeOps.Contracts.Docker.DockerAppRunMode.Uninstall), actor, ct);
+            var started = await runs.StartAsync(app.WorkspaceId, app.Id, new StartDockerAppRunRequest(TimeOps.Contracts.Docker.DockerAppRunMode.Uninstall,
+                ConfirmEnvironment: confirmEnvironment), actor, ct);
             if (started.IsFailed) return started.ToResult();
             runId = started.Value.Id;
             var deadline = time.GetUtcNow() + TimeSpan.FromSeconds(app.TimeoutSeconds) + UninstallWaitMargin;
@@ -410,6 +442,7 @@ public sealed class DockerAppService(
         // The server's address is only needed for a connection block.
         var server = template?.Connection is not null && host is not null ? await servers.FindAsync(app.WorkspaceId, host.ServerId, ct) : null;
         var lastRun = app.LastRunId is { } runId ? await apps.FindRunAsync(app.WorkspaceId, runId, ct) : null;
-        return app.ToResponse(host?.Name, compose, template, server?.Host, lastRun);
+        var environment = app.EnvironmentId is { } environmentId ? await environments.FindAsync(app.WorkspaceId, environmentId, ct) : null;
+        return app.ToResponse(host?.Name, compose, template, server?.Host, lastRun, environment);
     }
 }

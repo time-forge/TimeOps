@@ -1,6 +1,7 @@
 import { useState } from "react"
 
 import type { DockerHost, DockerResourceLimits, DockerTemplate } from "@/@types/models"
+import { DockerEnvironmentField } from "@/components/docker/docker-environment-field"
 import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
 import { ResourceLimitsFields } from "@/components/docker/resource-limits-fields"
 import { TemplateInputsForm } from "@/components/docker/template-inputs-form"
@@ -27,6 +28,7 @@ import { defaultGroupId, resolvedSecrets } from "@/lib/secret-group"
 const NAME_MAX = 63
 const DNS_LABEL = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/
 const NAME_TAKEN = "DOCKER_APP_NAME_TAKEN"
+const ENVIRONMENT_ERRORS = ["ENVIRONMENT_NOT_ALLOWED", "ENVIRONMENT_NOT_FOUND"]
 
 export type DockerTemplateFormValues = {
   dockerHostId: string
@@ -36,6 +38,8 @@ export type DockerTemplateFormValues = {
   secretInputs: TemplateValues
   secretGroupIds: string[]
   limits: DockerResourceLimits
+  /** null = none. */
+  environmentId: string | null
 }
 
 /** A new Docker application from a template: target, name, then the template's own form. */
@@ -69,6 +73,10 @@ export function DockerTemplateForm({
     workspaceId ? [defaultGroupId(workspaceId)] : []
   )
   const [problems, setProblems] = useState<Record<string, string>>({})
+  const [environmentId, setEnvironmentId] = useState("")
+  /** The user picked an environment: the host's rules stop pre-filling it. */
+  const [environmentPicked, setEnvironmentPicked] = useState(false)
+  const [environmentError, setEnvironmentError] = useState<string | null>(null)
   const [limits, setLimits] = useState<LimitsForm>(() => limitsForm(null))
   const [limitProblems, setLimitProblems] = useState<Record<string, string>>({})
   const [nameError, setNameError] = useState<string | null>(null)
@@ -87,6 +95,7 @@ export function DockerTemplateForm({
     if (!template) return
     setApiError(null)
     setProblems({})
+    setEnvironmentError(null)
     const badName = !DNS_LABEL.test(name)
       ? "Lowercase letters, digits and '-', starting and ending with a letter or digit."
       : null
@@ -105,12 +114,15 @@ export function DockerTemplateForm({
           secretInputs: secrets,
           secretGroupIds: groupIds,
           limits: parsed.limits,
+          environmentId: environmentId || null,
         },
         plan
       )
     } catch (error) {
       const code = getErrorCode(error)
       if (code === NAME_TAKEN) setNameError(getErrorMessage(error))
+      else if (code && ENVIRONMENT_ERRORS.includes(code))
+        setEnvironmentError(getErrorMessage(error))
       else if (code === "DOCKER_APP_TEMPLATE_INPUT_INVALID")
         setProblems(templateProblems(getErrorDetails(error)))
       else if (Object.keys(limitsProblems(getErrorDetails(error))).length > 0)
@@ -208,16 +220,32 @@ export function DockerTemplateForm({
           />
 
           {workspaceId && (
-            <Field>
-              <FieldLabel>Secret group</FieldLabel>
-              <DockerSecretGroupField
-                groups={groups ?? []}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field>
+                <FieldLabel>Secret group</FieldLabel>
+                <DockerSecretGroupField
+                  groups={groups ?? []}
+                  workspaceId={workspaceId}
+                  value={groupIds}
+                  onChange={setGroupIds}
+                  disabled={isPending}
+                />
+              </Field>
+              <DockerEnvironmentField
                 workspaceId={workspaceId}
-                value={groupIds}
-                onChange={setGroupIds}
+                dockerHostId={hostId}
+                value={environmentId}
+                onChange={(next) => {
+                  setEnvironmentId(next)
+                  setEnvironmentPicked(true)
+                  setEnvironmentError(null)
+                }}
+                onPrefill={setEnvironmentId}
+                prefill={!environmentPicked}
                 disabled={isPending}
+                error={environmentError}
               />
-            </Field>
+            </div>
           )}
         </fieldset>
       )}

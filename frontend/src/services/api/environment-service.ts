@@ -38,4 +38,11 @@ export const environmentService = {
         params: { clusterId, namespace },
       })
       .then((res) => unwrapApiResponse(res.data)),
+  /** The same for a Docker host (Docker app form). */
+  matchDockerHost: (workspaceId: string, dockerHostId: string) =>
+    api
+      .get<ApiResponse<EnvironmentMatch>>(`${environmentsUrl(workspaceId)}/match/docker-host`, {
+        params: { dockerHostId },
+      })
+      .then((res) => unwrapApiResponse(res.data)),
 }

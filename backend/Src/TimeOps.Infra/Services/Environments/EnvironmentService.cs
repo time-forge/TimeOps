@@ -2,6 +2,7 @@ using FluentResults;
 using FluentValidation;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Clusters;
+using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.Environments;
 using TimeOps.Application.Features.Workspaces;
 using TimeOps.Application.Services;
@@ -15,6 +16,8 @@ public sealed class EnvironmentService(
     IEnvironmentRepository environments,
     IClusterRepository clusters,
     IAppRepository apps,
+    IDockerHostRepository dockerHosts,
+    IDockerAppRepository dockerApps,
     ISecretGroupRepository secretGroups,
     IWorkspaceRepository workspaces,
     IAuditService audit,
@@ -46,8 +49,8 @@ public sealed class EnvironmentService(
         if (await environments.CountAsync(workspaceId, ct) >= AppEnvironment.MaxPerWorkspace) return EnvironmentErrors.Limit(AppEnvironment.MaxPerWorkspace);
         var name = request.Name.Trim();
         if (await environments.NameExistsAsync(workspaceId, AppEnvironment.Normalize(name), null, ct)) return EnvironmentErrors.NameTaken(name);
-        var clusterCheck = await CheckClustersAsync(workspaceId, request.Rules, ct);
-        if (clusterCheck.IsFailed) return clusterCheck;
+        var placeCheck = await CheckPlacesAsync(workspaceId, request.Rules, ct);
+        if (placeCheck.IsFailed) return placeCheck;
 
         var environment = new AppEnvironment(workspaceId, name, request.Description, request.Color, request.Protected,
             await environments.MaxSortOrderAsync(workspaceId, ct) + 1, (request.Rules ?? []).ToRules(), actor, Now);
@@ -66,8 +69,8 @@ public sealed class EnvironmentService(
         if (environment is null) return EnvironmentErrors.NotFound(environmentId);
         var name = request.Name.Trim();
         if (await environments.NameExistsAsync(workspaceId, AppEnvironment.Normalize(name), environmentId, ct)) return EnvironmentErrors.NameTaken(name);
-        var clusterCheck = await CheckClustersAsync(workspaceId, request.Rules, ct);
-        if (clusterCheck.IsFailed) return clusterCheck;
+        var placeCheck = await CheckPlacesAsync(workspaceId, request.Rules, ct);
+        if (placeCheck.IsFailed) return placeCheck;
 
         // Null keeps the rules: an omitted field must never drop them silently.
         environment.Update(name, request.Description, request.Color, request.Protected, request.Rules?.ToRules(), actor, Now);
@@ -112,22 +115,36 @@ public sealed class EnvironmentService(
         return new EnvironmentMatchResponse(match.DefaultId, match.AllowedIds);
     }
 
-    /// <summary>Every cluster a rule names exists in the workspace.</summary>
-    private async Task<Result> CheckClustersAsync(Guid workspaceId, IReadOnlyList<EnvironmentRuleRequest>? rules, CancellationToken ct)
+    public async Task<Result<EnvironmentMatchResponse>> MatchDockerHostAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct)
+    {
+        if (await workspaces.FindAsync(workspaceId, ct) is null) return WorkspaceErrors.NotFound(workspaceId);
+        var match = EnvironmentPlacement.MatchDockerHost(await environments.ListAsync(workspaceId, ct), dockerHostId);
+        return new EnvironmentMatchResponse(match.DefaultId, match.AllowedIds);
+    }
+
+    /// <summary>Every cluster and Docker host a rule names exists in the workspace.</summary>
+    private async Task<Result> CheckPlacesAsync(Guid workspaceId, IReadOnlyList<EnvironmentRuleRequest>? rules, CancellationToken ct)
     {
         foreach (var clusterId in (rules ?? []).Select(r => r.ClusterId).OfType<Guid>().Distinct())
             if (await clusters.FindAsync(workspaceId, clusterId, ct) is null) return ClusterErrors.NotFound(clusterId);
+        foreach (var hostId in (rules ?? []).Select(r => r.DockerHostId).OfType<Guid>().Distinct())
+            if (await dockerHosts.FindAsync(workspaceId, hostId, ct) is null) return DockerHostErrors.NotFound(hostId);
         return Result.Ok();
     }
 
     private async Task<EnvironmentResponse> ResponseAsync(AppEnvironment environment, CancellationToken ct) =>
         (await ResponsesAsync(environment.WorkspaceId, [environment], ct))[0];
 
-    /// <summary>Responses with cluster names, application counts and rule violations (one query each for the whole list).</summary>
+    /// <summary>
+    /// Responses with cluster and Docker host names, application counts per runtime and rule violations (one query each
+    /// for the whole list).
+    /// </summary>
     private async Task<IReadOnlyList<EnvironmentResponse>> ResponsesAsync(Guid workspaceId, IReadOnlyList<AppEnvironment> items, CancellationToken ct)
     {
         var clusterNames = (await clusters.ListAsync(workspaceId, ct)).ToDictionary(c => c.Id, c => c.Name);
+        var hostNames = (await dockerHosts.ListAsync(workspaceId, ct)).ToDictionary(h => h.Id, h => h.Name);
         var placements = await apps.ListPlacementsAsync(workspaceId, ct);
+        var dockerPlacements = await dockerApps.ListPlacementsAsync(workspaceId, ct);
         var all = await environments.ListAsync(workspaceId, ct);
         var labelled = placements.Where(p => p.EnvironmentId is not null).ToList();
         return
@@ -135,8 +152,10 @@ public sealed class EnvironmentService(
             .. items.Select(environment =>
             {
                 var own = labelled.Where(p => p.EnvironmentId == environment.Id).ToList();
-                var violations = own.Count(p => !EnvironmentPlacement.Match(all, p.ClusterId, p.Namespace).Allows(p.EnvironmentId));
-                return environment.ToResponse(clusterNames, own.Count, violations);
+                var ownDocker = dockerPlacements.Where(p => p.EnvironmentId == environment.Id).ToList();
+                var violations = own.Count(p => !EnvironmentPlacement.Match(all, p.ClusterId, p.Namespace).Allows(p.EnvironmentId))
+                    + ownDocker.Count(p => !EnvironmentPlacement.MatchDockerHost(all, p.DockerHostId).Allows(p.EnvironmentId));
+                return environment.ToResponse(clusterNames, hostNames, own.Count, ownDocker.Count, violations);
             }),
         ];
     }

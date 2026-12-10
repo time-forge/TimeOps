@@ -16,7 +16,11 @@ public sealed record DockerDomainFilter(string? Search, DomainCertStatus? CertSt
 public sealed record DockerDomainListItem(DockerAppDomain Domain, string AppName);
 
 /// <summary>Docker applications list filter; <see cref="Search"/> (lowercase) matches the name. Default order: name.</summary>
-public sealed record DockerAppFilter(Guid? DockerHostId, string? Search, string? SortBy = null, bool Descending = false);
+public sealed record DockerAppFilter(Guid? DockerHostId, string? Search, string? SortBy = null, bool Descending = false,
+    Guid? EnvironmentId = null);
+
+/// <summary>Where a labelled Docker application runs (environment counts and rule violations).</summary>
+public sealed record DockerAppPlacement(Guid AppId, Guid DockerHostId, Guid EnvironmentId);
 
 /// <summary>Docker application runs filter. Default order: queued at, newest first.</summary>
 public sealed record DockerAppRunFilter(Guid? AppId, RunStatus? Status, DockerAppRunMode? Mode, string? SortBy = null, bool Descending = true,
@@ -35,6 +39,9 @@ public interface IDockerAppRepository : IRepository<DockerApp>
     Task<(IReadOnlyList<DockerApp> Items, int Total)> ListAsync(Guid workspaceId, DockerAppFilter filter, int skip, int take, CancellationToken ct);
 
     Task<bool> NameExistsAsync(Guid workspaceId, Guid dockerHostId, string name, CancellationToken ct);
+
+    /// <summary>The applications labelled with an environment (no tracking): environment counts and rule violations.</summary>
+    Task<IReadOnlyList<DockerAppPlacement>> ListPlacementsAsync(Guid workspaceId, CancellationToken ct);
 
     /// <summary>The applications of a Docker host (no tracking): who owns its containers, images and volumes.</summary>
     Task<IReadOnlyList<DockerApp>> ListOnHostAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct);

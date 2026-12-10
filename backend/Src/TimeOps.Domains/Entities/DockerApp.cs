@@ -93,6 +93,12 @@ public sealed partial class DockerApp : AggregateRoot
 
     public Guid DockerHostId { get; private set; }
 
+    /// <summary>
+    /// The stage it belongs to (<see cref="AppEnvironment"/>), null = none. A label, not part of a run's snapshot: deleting
+    /// the environment sets it back to null. System applications have none.
+    /// </summary>
+    public Guid? EnvironmentId { get; private set; }
+
     public string Name { get; private set; } = null!;
 
     /// <summary>
@@ -303,6 +309,15 @@ public sealed partial class DockerApp : AggregateRoot
         Apply(composeCiphertext, timeoutSeconds);
         ConfigVersion++;
         SetUpdatedBy(actor, now);
+    }
+
+    /// <summary>Labels the application with an environment (null = none); placement rules are checked by the service.</summary>
+    public void SetEnvironment(Guid? environmentId)
+    {
+        if (environmentId == Guid.Empty) throw new ArgumentException("Use null for no environment.", nameof(environmentId));
+        if (environmentId is not null && Role != DockerAppRole.App)
+            throw new InvalidOperationException("System applications have no environment.");
+        EnvironmentId = environmentId;
     }
 
     public void StartedRun(Guid runId) => LastRunId = runId;

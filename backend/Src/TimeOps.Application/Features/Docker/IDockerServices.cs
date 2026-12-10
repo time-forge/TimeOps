@@ -52,7 +52,8 @@ public interface IDockerAppService
 }
 
 /// <summary>What a Docker application delete does besides removing the row (spec 2026-12-09-docker-compose-project-names-design).</summary>
-public sealed record DeleteDockerAppOptions(bool Forget = false, bool Uninstall = false, bool DeleteVolumes = false);
+/// <param name="ConfirmEnvironment">With <paramref name="Uninstall"/>: the protected environment's name, passed to the uninstall run.</param>
+public sealed record DeleteDockerAppOptions(bool Forget = false, bool Uninstall = false, bool DeleteVolumes = false, string? ConfirmEnvironment = null);
 
 public interface IDockerAppRunService
 {

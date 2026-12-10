@@ -22,4 +22,7 @@ public interface IEnvironmentService
 
     /// <summary>What the rules say about a place: the default to pre-fill and the allowed set (empty = any).</summary>
     Task<Result<EnvironmentMatchResponse>> MatchAsync(Guid workspaceId, Guid clusterId, string @namespace, CancellationToken ct);
+
+    /// <summary>The same for a Docker host (Docker application form).</summary>
+    Task<Result<EnvironmentMatchResponse>> MatchDockerHostAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct);
 }

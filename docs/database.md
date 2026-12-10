@@ -76,7 +76,9 @@ erDiagram
     workspaces ||--o{ environments : "stages (dev, prod…)"
     environments ||--o{ environment_rules : "where it applies"
     clusters |o--o{ environment_rules : "named by (cascade)"
+    docker_hosts |o--o{ environment_rules : "named by (cascade)"
     environments |o--o{ applications : "labels (SET NULL on delete)"
+    environments |o--o{ docker_applications : "labels (SET NULL on delete)"
     environments |o--o{ secret_group_scopes : "named by (service refuses the delete)"
     workspace_secrets ||--o{ secret_apply_items : "save and apply queue"
     applications |o--o{ secret_apply_items : "re-applied (no FK)"
@@ -184,8 +186,10 @@ erDiagram
         uuid id PK
         uuid workspace_id FK
         uuid environment_id FK
+        string target "cluster | docker_host"
         uuid cluster_id FK "nullable = any cluster"
-        string namespace_pattern "<= 63"
+        uuid docker_host_id FK "nullable = any Docker host"
+        string namespace_pattern "<= 63; * for docker_host"
         string mode "default | only"
     }
     app_secret_groups {
@@ -308,6 +312,7 @@ erDiagram
         uuid id PK
         uuid workspace_id FK
         uuid docker_host_id FK
+        uuid environment_id FK "nullable; SET NULL"
         string name "DNS label <= 63; UK per host"
         string compose_project "name + random suffix; UK per host"
         string compose_ciphertext "encrypted compose file"
@@ -823,6 +828,7 @@ A Docker Compose project on a Docker host (C# `DockerApp`).
 | `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
 | `workspace_id` | uuid | no | FK → `workspaces`, cascade delete |
 | `docker_host_id` | uuid | no | Composite FK → `docker_hosts`, cascade in the database only; the host delete answers 409 `DOCKER_HOST_HAS_APPLICATIONS` first |
+| `environment_id` | uuid | yes | Its stage, like `applications.environment_id`: **single-column** FK → `environments.id`, `ON DELETE SET NULL`; the service checks the workspace and the Docker host's rules. Always null for system applications (spec `2026-12-09-docker-app-environments-design.md`) |
 | `name` | string(63) | no | DNS label; unique per host; never changes. The alias on the shared network and the route file name |
 | `compose_project` | string(63) | no | The compose project on the host (`docker compose -p`, `~/.timeops/docker/<project>`, containers, volumes): the name plus `-` and 6 random `[a-z0-9]` (`DockerApp.NewComposeProject`), so a new application never starts on a deleted one's volumes; system applications and rows older than 2026-12-09 = the name. Unique per host `(docker_host_id, compose_project)`; never changes (spec `2026-12-09-docker-compose-project-names-design.md`) |
 | `compose_ciphertext` | string(90000) | no | The compose file (≤ 64000 UTF-8 bytes) through `ISecretProtector` (purpose `docker-compose`); decrypted for the UI and the run's script only |
@@ -996,9 +1002,13 @@ name. C# `AppEnvironment`. At most 50 per workspace.
 ### `environment_rules`
 
 Where an environment applies; replaced as a whole with the environment; at most 50 per environment. `id`,
-`workspace_id` + `environment_id` (composite FK → `environments`, cascade), `workspace_id` + `cluster_id` (nullable =
-any cluster; composite FK → `clusters`, cascade: a rule only guides placement), `namespace_pattern` (63, same syntax as
-scopes), `mode` (20: `default` pre-fills the application form, `only` refuses other environments there).
+`workspace_id` + `environment_id` (composite FK → `environments`, cascade), `target` (20: `cluster` for Kubernetes
+applications, `docker_host` for Docker applications; default `cluster` for rows older than 2026-12-09; spec
+`2026-12-09-docker-app-environments-design.md`), `workspace_id` + `cluster_id` (`cluster` rules: nullable = any
+cluster; composite FK → `clusters`, cascade: a rule only guides placement), `workspace_id` + `docker_host_id`
+(`docker_host` rules: nullable = any Docker host; composite FK → `docker_hosts`, cascade), `namespace_pattern` (63, same
+syntax as scopes; always `*` for `docker_host` rules), `mode` (20: `default` pre-fills the application form, `only`
+refuses other environments there). A rule never matches a place of the other target.
 
 ### `source_repositories`
 
@@ -1380,6 +1390,8 @@ needed; global roles stay as they are.
 | `docker_hosts` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `docker_applications` |
 | `docker_applications` | unique `(workspace_id, docker_host_id, name)` (now) | Name uniqueness per host; the applications of a host (`ListOnHostAsync`: who owns its containers, images and volumes); host filter of the list; "host has applications"; per-host counts; FK index |
 | `docker_applications` | `(workspace_id, name)` (now) | Docker apps page in name order (default), paged |
+| `docker_applications` | `(workspace_id, environment_id)` (now) | Docker apps filtered by environment; environment counts and violations (`ListPlacementsAsync`) |
+| `docker_applications` | `(environment_id)` (now) | FK index of the single-column FK (environment delete sets it null) |
 | `docker_applications` | unique `(docker_host_id)` where `role = 'proxy'` (`ux_docker_applications_proxy_host`, now) | One proxy per host; `FindProxyAsync` |
 | `docker_application_domains` | unique `(docker_host_id, hostname, path)` (now) | A hostname + path is routed once per proxy; `FindDomainOwnerAsync`; host-wide lists of the route sync |
 | `docker_application_domains` | `(workspace_id, hostname)` (now) | `ListHostnameUsersElsewhereAsync`: the same hostname on another host (warning) |
@@ -1422,6 +1434,7 @@ needed; global roles stay as they are.
 | `environments` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `environment_rules`, `secret_group_scopes` |
 | `environment_rules` | `(workspace_id, environment_id)` | An environment's rules (loaded with it); FK index |
 | `environment_rules` | `(workspace_id, cluster_id)` | FK index (cluster delete cascade) |
+| `environment_rules` | `(workspace_id, docker_host_id)` | FK index (Docker host delete cascade) |
 | `applications` | `(workspace_id, environment_id)` | Applications filtered by environment; environment counts |
 | `applications` | `(environment_id)` | Single-column FK index (the `SET NULL` on environment delete) |
 | `app_secret_groups` | unique `(workspace_id, app_id, group_id)` (now) | A group once per application; the application's links (loaded with it); FK index |

@@ -16,7 +16,7 @@ export const RUNTIME_MODES: { value: RuntimeMode; label: string; description: st
   {
     value: "kubernetes",
     label: "Kubernetes",
-    description: "Clusters, apps, environments and charts; Docker menus hidden.",
+    description: "Clusters, apps and charts; Docker menus hidden.",
   },
   { value: "all", label: "All", description: "Docker and Kubernetes menus." },
 ]

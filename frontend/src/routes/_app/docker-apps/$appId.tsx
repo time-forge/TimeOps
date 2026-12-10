@@ -24,6 +24,8 @@ import { TemplateInputsForm } from "@/components/docker/template-inputs-form"
 import { ResourceLimitsFields } from "@/components/docker/resource-limits-fields"
 import { DockerAppLogo } from "@/components/docker/template-logo"
 import { YamlEditor } from "@/components/runs/yaml-editor"
+import { DockerEnvironmentField } from "@/components/docker/docker-environment-field"
+import { EnvironmentBadge } from "@/components/environments/environment-badge"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { ErrorBanner } from "@/components/shared/error-banner"
 import { Icon } from "@/components/shared/icons"
@@ -189,6 +191,8 @@ function DockerAppPage() {
   const controllable = app.containers.length > 0 && template?.category !== "system"
   // Something may run on the host: deployed, or containers left by a failed first apply.
   const onHost = app.deployed || app.containers.length > 0
+  /** Apply and uninstall in a protected environment: the name to type. */
+  const protectedName = app.environment?.protected ? app.environment.name : undefined
   const controlApp = (action: "start" | "stop" | "restart") => {
     setRunError(null)
     control.mutate(
@@ -211,7 +215,11 @@ function DockerAppPage() {
   const run = (mode: DockerAppRunMode) => {
     setRunError(null)
     start.mutate(
-      { appId, request: { mode, fromRunId: null } },
+      // The dialogs below made the user type a protected environment's name before this call.
+      {
+        appId,
+        request: { mode, fromRunId: null, confirmEnvironment: app.environment?.name ?? null },
+      },
       {
         onSuccess: (started) => {
           setConfirmMode(null)
@@ -254,6 +262,7 @@ function DockerAppPage() {
                 <h1 className="truncate text-page-title">{app.name}</h1>
                 <AppStateText state={state} />
                 {app.needsApply && <NeedsApplyBadge />}
+                {app.environment && <EnvironmentBadge environment={app.environment} />}
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-muted-foreground tabular-nums">
                 <span>
@@ -713,12 +722,16 @@ function DockerAppPage() {
         onOpenChange={(open) => !open && setConfirmMode(null)}
         destructive={confirmMode === "uninstall"}
         title={confirmMode === "uninstall" ? `Uninstall ${app.name}` : `Apply ${app.name}`}
-        description={
+        description={[
           confirmMode === "uninstall"
             ? "Runs docker compose down on the host: the containers stop and are removed. Volumes and the project directory are kept: delete volumes in the Volumes tab."
-            : "Writes the compose file on the host, pulls the images and starts the services (docker compose up)."
-        }
+            : "Writes the compose file on the host, pulls the images and starts the services (docker compose up).",
+          protectedName && `${protectedName} is a protected environment: type its name.`,
+        ]
+          .filter(Boolean)
+          .join(" ")}
         confirmLabel={confirmMode === "uninstall" ? "Uninstall" : "Apply"}
+        confirmText={protectedName}
         pendingLabel="Starting…"
         isPending={start.isPending}
         onConfirm={() => confirmMode && run(confirmMode)}
@@ -732,11 +745,12 @@ function DockerAppPage() {
           !onHost
             ? "Removes the Docker app from TimeOps. Its run history stays."
             : uninstallFirst
-              ? "Its containers still run on the host: TimeOps uninstalls it first (docker compose down, a run you can follow in Runs), then removes it. If the uninstall fails, nothing is deleted."
+              ? `Its containers still run on the host: TimeOps uninstalls it first (docker compose down, a run you can follow in Runs), then removes it. If the uninstall fails, nothing is deleted.${protectedName ? ` ${protectedName} is a protected environment: type its name.` : ""}`
               : "Forgets the app in TimeOps and leaves its containers running on the host."
         }
         confirmLabel={!onHost ? "Delete" : uninstallFirst ? "Uninstall and delete" : "Forget"}
-        confirmText={app.name}
+        // Uninstalling in a protected environment: its name confirms both the uninstall and the delete.
+        confirmText={onHost && uninstallFirst && protectedName ? protectedName : app.name}
         pendingLabel={onHost && uninstallFirst ? "Uninstalling…" : "Deleting…"}
         isPending={remove.isPending}
         extra={
@@ -778,6 +792,7 @@ function DockerAppPage() {
               forget: onHost && !uninstallFirst,
               uninstall: onHost && uninstallFirst,
               deleteVolumes,
+              confirmEnvironment: app.environment?.name ?? null,
             },
             { onSuccess: () => void navigate({ to: "/docker-apps" }) }
           )
@@ -808,6 +823,8 @@ function ConfigurationForm({
   const [compose, setCompose] = useState(app.compose ?? "")
   const [timeout, setTimeoutSeconds] = useState(String(app.timeoutSeconds))
   const [groupIds, setGroupIds] = useState<string[]>(app.secretGroupIds)
+  const [environmentId, setEnvironmentId] = useState(app.environment?.id ?? "")
+  const [environmentError, setEnvironmentError] = useState<string | null>(null)
   const [values, setValues] = useState<TemplateValues>(app.inputs)
   // Inputs referencing a workspace secret show their reference; stored values stay empty = keep.
   const [secrets, setSecrets] = useState<TemplateValues>(() =>
@@ -840,6 +857,7 @@ function ConfigurationForm({
     e.preventDefault()
     setSaveError(null)
     setProblems({})
+    setEnvironmentError(null)
     setSaved(false)
     const parsed = app.template ? parseLimits(limits) : null
     setLimitProblems(parsed?.problems ?? {})
@@ -860,15 +878,25 @@ function ConfigurationForm({
                 )
               ),
               limits: parsed?.limits ?? null,
+              // Null = none: the field always sends the current pick.
+              environmentId: environmentId || null,
             }
-          : { compose, timeoutSeconds: Number(timeout) || null, secretGroupIds: groupIds },
+          : {
+              compose,
+              timeoutSeconds: Number(timeout) || null,
+              secretGroupIds: groupIds,
+              environmentId: environmentId || null,
+            },
       },
       {
         onSuccess: () => setSaved(true),
         onError: (error) => {
           const limitErrors = limitsProblems(getErrorDetails(error))
-          if (getErrorCode(error) === "DOCKER_APP_TEMPLATE_INPUT_INVALID")
+          const code = getErrorCode(error)
+          if (code === "DOCKER_APP_TEMPLATE_INPUT_INVALID")
             setProblems(templateProblems(getErrorDetails(error)))
+          else if (code === "ENVIRONMENT_NOT_ALLOWED" || code === "ENVIRONMENT_NOT_FOUND")
+            setEnvironmentError(getErrorMessage(error))
           else if (Object.keys(limitErrors).length > 0) setLimitProblems(limitErrors)
           else setSaveError(failure(error))
         },
@@ -918,6 +946,22 @@ function ConfigurationForm({
               disabled={update.isPending}
             />
           </Field>
+          {/* System apps (the proxy) are run by TimeOps itself and take no environment. */}
+          {template?.category !== "system" && (
+            <DockerEnvironmentField
+              workspaceId={workspaceId}
+              dockerHostId={app.dockerHostId}
+              value={environmentId}
+              onChange={(next) => {
+                setEnvironmentId(next)
+                setEnvironmentError(null)
+              }}
+              onPrefill={() => {}}
+              prefill={false}
+              disabled={update.isPending}
+              error={environmentError}
+            />
+          )}
         </div>
 
         {template ? (
@@ -1014,6 +1058,8 @@ function ConfigurationForm({
               )
               setTimeoutSeconds(String(app.timeoutSeconds))
               setGroupIds(app.secretGroupIds)
+              setEnvironmentId(app.environment?.id ?? "")
+              setEnvironmentError(null)
               setProblems({})
               setLimits(limitsForm(app.limits))
               setLimitProblems({})

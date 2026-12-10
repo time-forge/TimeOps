@@ -239,6 +239,14 @@ in use or the server cannot be reached.
 
 **Uninstall** also shows for an app that was never applied successfully but left containers on the server.
 
+### Environment
+
+The new app form and **Configuration** have an **Environment** field ([environments](environments.md)). Its last
+item, **New environment…**, opens the environment dialog; the environment you create is selected at once. Its Docker host's rules fill it in (Default) or limit the choice (Only). The app shows the
+environment's badge in its header and in the apps list, which can filter by it. In a **protected** environment,
+**Apply**, **Uninstall**, **Uninstall and delete** and **Apply this plan** ask you to type the environment's name;
+**Plan**, **Start**, **Stop** and **Restart** do not.
+
 Below it, the tabs:
 
 - **Containers**: the containers seen after the last run, with their image, state, ports (`5433→5432` = published on
@@ -392,5 +400,5 @@ services:
 
 ## Not yet
 
-Scheduled volume backups and restore, secret groups with scopes for Docker hosts, "save and apply" from the Secrets page, more templates, environments, compose files from a Git repository, Docker Swarm and image builds come later. For domains: a shared app domain per host
+Scheduled volume backups and restore, secret groups with scopes for Docker hosts, "save and apply" from the Secrets page, more templates, secret groups scoped to an environment, compose files from a Git repository, Docker Swarm and image builds come later. For domains: a shared app domain per host
 (`*.apps.example.com`), DNS records created through a DNS provider, wildcard certificates and your own (bought) certificates come later.

@@ -61,6 +61,17 @@ Design: `docs/superpowers/specs/2026-12-04-docker-target-design.md`; API: `docs/
   before writing, so every apply records its changes.
 - Every command has a timeout and the run's `CancellationToken`.
 
+## Environments
+
+Spec: `docs/superpowers/specs/2026-12-09-docker-app-environments-design.md`.
+
+- Docker applications use the workspace's one `environments` list (never an environment table per runtime):
+  `DockerApp.EnvironmentId` (single-column FK `SET NULL`), placement through `EnvironmentPlacement.MatchDockerHost`
+  (rules with `target = docker_host`; cluster rules never match a host), checked on every save like Kubernetes apps.
+- Apply and uninstall runs of a protected environment need `StartDockerAppRunRequest.ConfirmEnvironment` (delete with
+  uninstall passes it to its run). System applications have no environment (`DOCKER_APP_SYSTEM_ENVIRONMENT`), so
+  TimeOps' own runs (proxy) never wait for a confirmation.
+
 ## Volumes
 
 Spec: `docs/superpowers/specs/2026-12-08-docker-volumes-tab-design.md`.

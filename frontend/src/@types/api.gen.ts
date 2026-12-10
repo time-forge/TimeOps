@@ -1492,6 +1492,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/environments/match/docker-host": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MatchEnvironmentForDockerHost"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/environments/{environmentId}": {
         parameters: {
             query?: never;
@@ -3009,6 +3025,8 @@ export interface components {
                 [key: string]: string;
             };
             limits?: null | components["schemas"]["DockerResourceLimits"];
+            /** Format: uuid */
+            environmentId?: null | string;
         };
         CreateDockerHostRequest: {
             /** Format: uuid */
@@ -3198,6 +3216,7 @@ export interface components {
             lastRun: null | components["schemas"]["DockerLastRunResponse"];
             needsApply: boolean;
             limits: components["schemas"]["DockerResourceLimits"];
+            environment?: null | components["schemas"]["AppEnvironmentResponse"];
         };
         DockerAppRunDetailResponse: {
             run: components["schemas"]["DockerAppRunResponse"];
@@ -3261,6 +3280,7 @@ export interface components {
             template: null | string;
             lastRun: null | components["schemas"]["DockerLastRunResponse"];
             needsApply: boolean;
+            environment?: null | components["schemas"]["AppEnvironmentResponse"];
         };
         DockerBindMountResponse: {
             service: string;
@@ -3607,6 +3627,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: null | string;
+            /** Format: int32 */
+            dockerApplicationCount: number;
         };
         /** @enum {unknown} */
         EnvironmentRuleMode: "default" | "only";
@@ -3615,6 +3637,9 @@ export interface components {
             clusterId: null | string;
             namespacePattern: string;
             mode: components["schemas"]["EnvironmentRuleMode"];
+            target?: components["schemas"]["EnvironmentRuleTarget"];
+            /** Format: uuid */
+            dockerHostId?: null | string;
         };
         EnvironmentRuleResponse: {
             /** Format: uuid */
@@ -3622,7 +3647,13 @@ export interface components {
             clusterName: null | string;
             namespacePattern: string;
             mode: components["schemas"]["EnvironmentRuleMode"];
+            target: components["schemas"]["EnvironmentRuleTarget"];
+            /** Format: uuid */
+            dockerHostId: null | string;
+            dockerHostName: null | string;
         };
+        /** @enum {unknown} */
+        EnvironmentRuleTarget: "cluster" | "docker_host";
         EventSummary: {
             meta: components["schemas"]["ResourceMeta"];
             type: null | string;
@@ -4528,6 +4559,7 @@ export interface components {
             mode: components["schemas"]["DockerAppRunMode"];
             /** Format: uuid */
             fromRunId?: null | string;
+            confirmEnvironment?: null | string;
         };
         StartRunRequest: {
             yaml: string;
@@ -4633,6 +4665,8 @@ export interface components {
                 [key: string]: string;
             };
             limits?: null | components["schemas"]["DockerResourceLimits"];
+            /** Format: uuid */
+            environmentId?: null | string;
         };
         UpdateEnvironmentRequest: {
             name: string;
@@ -8727,6 +8761,7 @@ export interface operations {
                 search?: string;
                 sortBy?: string;
                 sortDesc?: boolean;
+                environmentId?: string;
             };
             header?: never;
             path: {
@@ -8901,6 +8936,7 @@ export interface operations {
                 forget?: boolean;
                 uninstall?: boolean;
                 deleteVolumes?: boolean;
+                confirmEnvironment?: string;
             };
             header?: never;
             path: {
@@ -8917,6 +8953,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
             };
             /** @description Not Found */
             404: {
@@ -9770,6 +9815,39 @@ export interface operations {
             query: {
                 clusterId: string;
                 namespace: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfEnvironmentMatchResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    MatchEnvironmentForDockerHost: {
+        parameters: {
+            query: {
+                dockerHostId: string;
             };
             header?: never;
             path: {

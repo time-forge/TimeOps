@@ -15,12 +15,17 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
     public Task<DockerApp?> FindAsync(Guid workspaceId, Guid appId, CancellationToken ct) =>
         Set.FirstOrDefaultAsync(a => a.WorkspaceId == workspaceId && a.Id == appId, ct);
 
+    public async Task<IReadOnlyList<DockerAppPlacement>> ListPlacementsAsync(Guid workspaceId, CancellationToken ct) =>
+        await Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId && a.EnvironmentId != null)
+            .Select(a => new DockerAppPlacement(a.Id, a.DockerHostId, a.EnvironmentId!.Value)).ToListAsync(ct);
+
     public async Task<(IReadOnlyList<DockerApp> Items, int Total)> ListAsync(Guid workspaceId, DockerAppFilter filter, int skip, int take,
         CancellationToken ct)
     {
         // TimeOps itself is shown in Settings → Instance domain, not among the applications.
         var query = Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId && a.Role != DockerAppRole.Instance);
         if (filter.DockerHostId is { } hostId) query = query.Where(a => a.DockerHostId == hostId);
+        if (filter.EnvironmentId is { } environmentId) query = query.Where(a => a.EnvironmentId == environmentId);
         // Names are lowercase DNS labels: Contains is exact on both providers.
         if (filter.Search is { } search) query = query.Where(a => a.Name.Contains(search));
         var total = await query.CountAsync(ct);

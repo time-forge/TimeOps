@@ -1463,6 +1463,10 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("docker_host_id");
 
+                    b.Property<Guid?>("EnvironmentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("environment_id");
+
                     b.Property<string>("InputsJson")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1567,9 +1571,15 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasDatabaseName("ux_docker_applications_proxy_host")
                         .HasFilter("role = 'proxy'");
 
+                    b.HasIndex("EnvironmentId")
+                        .HasDatabaseName("ix_docker_applications_environment_id");
+
                     b.HasIndex("DockerHostId", "ComposeProject")
                         .IsUnique()
                         .HasDatabaseName("ix_docker_applications_docker_host_id_compose_project");
+
+                    b.HasIndex("WorkspaceId", "EnvironmentId")
+                        .HasDatabaseName("ix_docker_applications_workspace_id_environment_id");
 
                     b.HasIndex("WorkspaceId", "Name")
                         .HasDatabaseName("ix_docker_applications_workspace_id_name");
@@ -2123,6 +2133,10 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("cluster_id");
 
+                    b.Property<Guid?>("DockerHostId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("docker_host_id");
+
                     b.Property<Guid>("EnvironmentId")
                         .HasColumnType("TEXT")
                         .HasColumnName("environment_id");
@@ -2139,6 +2153,14 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("namespace_pattern");
 
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("cluster")
+                        .HasColumnName("target");
+
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("TEXT")
                         .HasColumnName("workspace_id");
@@ -2148,6 +2170,9 @@ namespace TimeOps.Migrations.Sqlite.Migrations
 
                     b.HasIndex("WorkspaceId", "ClusterId")
                         .HasDatabaseName("ix_environment_rules_workspace_id_cluster_id");
+
+                    b.HasIndex("WorkspaceId", "DockerHostId")
+                        .HasDatabaseName("ix_environment_rules_workspace_id_docker_host_id");
 
                     b.HasIndex("WorkspaceId", "EnvironmentId")
                         .HasDatabaseName("ix_environment_rules_workspace_id_environment_id");
@@ -3615,6 +3640,12 @@ namespace TimeOps.Migrations.Sqlite.Migrations
 
             modelBuilder.Entity("TimeOps.Domains.Entities.DockerApp", b =>
                 {
+                    b.HasOne("TimeOps.Domains.Entities.AppEnvironment", null)
+                        .WithMany()
+                        .HasForeignKey("EnvironmentId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_docker_applications_app_environment_environment_id");
+
                     b.HasOne("TimeOps.Domains.Entities.Workspace", null)
                         .WithMany()
                         .HasForeignKey("WorkspaceId")
@@ -3708,6 +3739,13 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_environment_rules_clusters_workspace_id_cluster_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.DockerHost", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "DockerHostId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_environment_rules_docker_hosts_workspace_id_docker_host_id");
 
                     b.HasOne("TimeOps.Domains.Entities.AppEnvironment", null)
                         .WithMany("Rules")

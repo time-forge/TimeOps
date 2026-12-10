@@ -40,7 +40,23 @@ const SKELETON_ROWS = 3
 const COLUMNS = 5
 
 const ruleLabel = (rule: Environment["rules"][number]) =>
-  `${RULE_MODES.find((m) => m.value === rule.mode)?.label ?? rule.mode}: ${rule.clusterName ?? "any cluster"} / ${rule.namespacePattern}`
+  `${RULE_MODES.find((m) => m.value === rule.mode)?.label ?? rule.mode}: ${
+    rule.target === "docker_host"
+      ? (rule.dockerHostName ?? "any Docker host")
+      : `${rule.clusterName ?? "any cluster"} / ${rule.namespacePattern}`
+  }`
+
+/** Applications labelled with it, per runtime ("2 Kubernetes · 1 Docker"); "0" when none. */
+const countLabel = (environment: Environment) =>
+  [
+    environment.applicationCount > 0 && `${environment.applicationCount} Kubernetes`,
+    environment.dockerApplicationCount > 0 && `${environment.dockerApplicationCount} Docker`,
+  ]
+    .filter(Boolean)
+    .join(" · ") || "0"
+
+const totalApps = (environment: Environment) =>
+  environment.applicationCount + environment.dockerApplicationCount
 
 /**
  * Environments of the workspace (docs/api/environments.md), in promotion order: move rows up and down. Small list, not
@@ -145,7 +161,7 @@ function EnvironmentsPage() {
                   </TableCell>
                   <TableCell className="px-4">
                     <div className="flex items-center gap-1.5">
-                      <span className="font-mono">{environment.applicationCount}</span>
+                      <span className="whitespace-nowrap">{countLabel(environment)}</span>
                       {environment.violations > 0 && (
                         <span title="Applications placed where an 'Only' rule now refuses them (saved before the rule). Edit them to fix.">
                           <ToneBadge tone="warning">
@@ -209,8 +225,8 @@ function EnvironmentsPage() {
         destructive
         title={`Delete ${deleting?.name ?? ""}`}
         description={
-          deleting && deleting.applicationCount > 0
-            ? `${deleting.applicationCount} application(s) keep running and lose this environment. Their rules and protection no longer apply.`
+          deleting && totalApps(deleting) > 0
+            ? `${totalApps(deleting)} application(s) keep running and lose this environment. Their rules and protection no longer apply.`
             : "No application uses it."
         }
         confirmLabel="Delete"

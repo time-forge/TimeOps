@@ -5,6 +5,7 @@ type Schemas = components["schemas"]
 
 export type Environment = Schemas["EnvironmentResponse"]
 export type EnvironmentRuleMode = Schemas["EnvironmentRuleMode"]
+export type EnvironmentRuleTarget = Schemas["EnvironmentRuleTarget"]
 export type EnvironmentRule = Schemas["EnvironmentRuleResponse"]
 export type EnvironmentRuleRequest = Schemas["EnvironmentRuleRequest"]
 export type CreateEnvironmentRequest = Schemas["CreateEnvironmentRequest"]

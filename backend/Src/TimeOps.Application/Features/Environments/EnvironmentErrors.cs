@@ -35,6 +35,10 @@ public static class EnvironmentErrors
         AppError.BadRequest(Codes.NotAllowed,
             $"Namespace '{@namespace}' of this cluster only takes environment(s) {string.Join(", ", allowed)}; {(environment is null ? "no environment" : $"'{environment}'")} is not allowed there.");
 
+    public static AppError NotAllowedOnDockerHost(string? environment, string dockerHost, IEnumerable<string> allowed) =>
+        AppError.BadRequest(Codes.NotAllowed,
+            $"Docker host '{dockerHost}' only takes environment(s) {string.Join(", ", allowed)}; {(environment is null ? "no environment" : $"'{environment}'")} is not allowed there.");
+
     public static AppError ConfirmationRequired(string environment) =>
         AppError.BadRequest(Codes.ConfirmationRequired,
             $"'{environment}' is a protected environment: type its name to confirm.");

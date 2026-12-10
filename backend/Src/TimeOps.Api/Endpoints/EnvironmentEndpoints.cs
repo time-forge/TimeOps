@@ -14,6 +14,7 @@ public sealed class EnvironmentEndpoints : IEndpoint
     public const string ById = "/{environmentId:guid}";
     public const string Order = "/order";
     public const string Match = "/match";
+    public const string MatchDockerHost = "/match/docker-host";
     /// <summary>Audit column value when the request has no user name (never happens behind the session cookie).</summary>
     private const string UnknownUser = "unknown";
     private const string WorkspaceGroup = WorkspaceEndpoints.Group + WorkspaceEndpoints.ById;
@@ -27,6 +28,7 @@ public sealed class EnvironmentEndpoints : IEndpoint
         public const string Reorder = "ReorderEnvironments";
         public const string Delete = "DeleteEnvironment";
         public const string Match = "MatchEnvironment";
+        public const string MatchDockerHost = "MatchEnvironmentForDockerHost";
     }
 
     public void Map(RouteGroupBuilder group)
@@ -43,6 +45,13 @@ public sealed class EnvironmentEndpoints : IEndpoint
                     CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.MatchAsync(workspaceId, clusterId, @namespace, ct)))
             .WithName(Operations.Match)
+            .Produces<ApiResponse<EnvironmentMatchResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
+
+        environments.MapGet(MatchDockerHost, async (Guid workspaceId, Guid dockerHostId, HttpContext http, IEnvironmentService service,
+                    CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.MatchDockerHostAsync(workspaceId, dockerHostId, ct)))
+            .WithName(Operations.MatchDockerHost)
             .Produces<ApiResponse<EnvironmentMatchResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
 

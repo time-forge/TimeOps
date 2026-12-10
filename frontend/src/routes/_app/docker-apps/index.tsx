@@ -36,6 +36,7 @@ import {
   useGetDockerHostList,
   useGetDockerTemplateList,
 } from "@/hooks/api/use-docker"
+import { useGetEnvironmentList } from "@/hooks/api/use-environment"
 import { useGetAppHealth } from "@/hooks/api/use-app-health"
 import { useDebouncedSearch } from "@/hooks/use-debounced"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
@@ -43,6 +44,7 @@ import { getErrorMessage } from "@/lib/api-response"
 import { DEFAULT_PAGE_SIZE, MAX_PAGE, STICKY_HEADER, isPageSize } from "@/lib/data-list"
 import { formatAgo } from "@/lib/format"
 import { PageHeader } from "@/components/shared/page-header"
+import { EnvironmentBadge } from "@/components/environments/environment-badge"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 
 const ALL = "all"
@@ -52,6 +54,7 @@ const SORT_FIELDS = ["name", "createdAt"] as const
 const searchSchema = z.object({
   q: z.string().optional().catch(undefined),
   dockerHostId: z.string().optional().catch(undefined),
+  environmentId: z.string().optional().catch(undefined),
   page: z.coerce.number().int().min(1).max(MAX_PAGE).optional().catch(undefined),
   pageSize: z.coerce.number().int().refine(isPageSize).optional().catch(undefined),
   sortBy: z.enum(SORT_FIELDS).optional().catch(undefined),
@@ -64,7 +67,7 @@ export const Route = createFileRoute("/_app/docker-apps/")({
 })
 
 const SKELETON_ROWS = 4
-const COLUMNS = 6
+const COLUMNS = 7
 
 function DockerAppsPage() {
   const workspaceId = useWorkspaceId()
@@ -73,6 +76,7 @@ function DockerAppsPage() {
   const pageSize = search.pageSize ?? DEFAULT_PAGE_SIZE
   const page = search.page ?? 1
   const { data: hosts } = useGetDockerHostList(workspaceId)
+  const { data: environments } = useGetEnvironmentList(workspaceId)
   const { data: templates } = useGetDockerTemplateList(workspaceId, true)
   const templateTitle = (name: string) => templates?.find((t) => t.name === name)?.title ?? name
   const templateIcon = (name: string | null) =>
@@ -81,6 +85,7 @@ function DockerAppsPage() {
     page,
     pageSize,
     dockerHostId: search.dockerHostId,
+    environmentId: search.environmentId,
     search: search.q,
     sortBy: search.sortBy,
     sortDesc: search.sortDesc,
@@ -93,10 +98,14 @@ function DockerAppsPage() {
     visible.map((app) => app.id)
   )
   const healthById = new Map((health ?? []).map((h) => [h.appId, h]))
-  const filtering = Boolean(search.q || search.dockerHostId)
+  const filtering = Boolean(search.q || search.dockerHostId || search.environmentId)
   const hostItems = [
     { value: ALL, label: "All Docker hosts" },
     ...(hosts ?? []).map((h) => ({ value: h.id, label: h.name })),
+  ]
+  const environmentItems = [
+    { value: ALL, label: "All environments" },
+    ...(environments ?? []).map((e) => ({ value: e.id, label: e.name })),
   ]
 
   const setSearch = (next: Partial<z.infer<typeof searchSchema>>, resetPage = true) =>
@@ -105,6 +114,9 @@ function DockerAppsPage() {
       search: (prev) => ({ ...prev, ...next, ...(resetPage ? { page: undefined } : {}) }),
       replace: true,
     })
+
+  const clearFilters = () =>
+    setSearch({ q: undefined, dockerHostId: undefined, environmentId: undefined })
 
   const [text, setText] = useDebouncedSearch(search.q, (q) => setSearch({ q }))
   const pages = data ? Math.max(1, Math.ceil(data.total / pageSize)) : 1
@@ -158,11 +170,28 @@ function DockerAppsPage() {
             ))}
           </SelectContent>
         </Select>
-        {filtering && (
-          <Button
-            variant="ghost"
-            onClick={() => setSearch({ q: undefined, dockerHostId: undefined })}
+        {(environments?.length ?? 0) > 0 && (
+          <Select
+            items={environmentItems}
+            value={search.environmentId ?? ALL}
+            onValueChange={(value) =>
+              setSearch({ environmentId: value && value !== ALL ? value : undefined })
+            }
           >
+            <SelectTrigger className="w-48" aria-label="Environment">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {environmentItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {filtering && (
+          <Button variant="ghost" onClick={clearFilters}>
             <Icon name="close" data-icon="inline-start" />
             Reset
           </Button>
@@ -205,6 +234,7 @@ function DockerAppsPage() {
                 Application
               </SortableHead>
               <TableHead className="px-4">Host</TableHead>
+              <TableHead className="px-4">Environment</TableHead>
               <TableHead className="px-4">State</TableHead>
               <TableHead className="px-4 text-right">Containers</TableHead>
               <TableHead className="px-4">Last run</TableHead>
@@ -242,10 +272,7 @@ function DockerAppsPage() {
                         : "Create your first Compose app from a template or your own compose file."}
                     </p>
                     {filtering ? (
-                      <Button
-                        variant="outline"
-                        onClick={() => setSearch({ q: undefined, dockerHostId: undefined })}
-                      >
+                      <Button variant="outline" onClick={clearFilters}>
                         Clear filters
                       </Button>
                     ) : (
@@ -279,6 +306,13 @@ function DockerAppsPage() {
                   </TableCell>
                   <TableCell className="px-4 font-mono text-xs whitespace-nowrap text-subtle-foreground">
                     {app.dockerHostName ?? "—"}
+                  </TableCell>
+                  <TableCell className="px-4">
+                    {app.environment ? (
+                      <EnvironmentBadge environment={app.environment} />
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
                   </TableCell>
                   <TableCell className="px-4">
                     <div className="flex flex-wrap items-center gap-2">

@@ -1,7 +1,8 @@
 # Choose the menus your team sees
 
 TimeOps manages two runtimes: **Docker** (Docker hosts and Docker apps) and **Kubernetes** (clusters, applications,
-environments, charts). A new workspace shows the Docker menus only; an admin turns on Kubernetes (or both) when the team needs it.
+charts). A new workspace shows the Docker menus only; an admin turns on Kubernetes (or both) when the team needs it.
+**Environments** sit under Overview and show in every mode: Docker and Kubernetes apps share them.
 
 ## Change it
 

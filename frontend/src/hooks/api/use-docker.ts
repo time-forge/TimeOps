@@ -160,6 +160,8 @@ const useInvalidateApps = () => {
       queryClient.invalidateQueries({ queryKey: ["UseGetDockerAppList"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetDockerAppById"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetDockerHostList"] }),
+      // Environments count their Docker apps.
+      queryClient.invalidateQueries({ queryKey: ["UseGetEnvironmentList"] }),
     ])
 }
 
@@ -210,6 +212,7 @@ export const useDeleteDockerApp = (workspaceId?: string, options?: ActionOptions
       forget: boolean
       uninstall: boolean
       deleteVolumes: boolean
+      confirmEnvironment?: string | null
     }) => dockerAppService.remove(workspaceId!, appId, options),
     onSuccess: invalidate,
     meta: options?.meta,

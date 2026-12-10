@@ -1,5 +1,6 @@
 using System.Text.Json;
 using TimeOps.Application.Abstractions;
+using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.Runs;
 using TimeOps.Contracts.Docker;
 using TimeOps.Docker;
@@ -40,12 +41,13 @@ public static class DockerMappings
         new(run.Id, run.Mode.ToContract(), run.Status.ToContract(), run.FinishedAt ?? run.StartedAt ?? run.QueuedAt);
 
     /// <param name="lastRun">The run of <see cref="DockerApp.LastRunId"/>; null when none.</param>
-    public static DockerAppSummaryResponse ToSummary(this DockerApp app, string? hostName, DockerAppRun? lastRun)
+    /// <param name="environment">The environment of <see cref="DockerApp.EnvironmentId"/>; null when none.</param>
+    public static DockerAppSummaryResponse ToSummary(this DockerApp app, string? hostName, DockerAppRun? lastRun, AppEnvironment? environment)
     {
         var containers = ReadContainers(app.ContainersJson);
         return new DockerAppSummaryResponse(app.Id, app.Name, app.DockerHostId, hostName, app.Deployed, app.Revision, app.LastAppliedAt,
             app.LastRunId, containers.Count, containers.Count(c => c.State == ContainerStates.Running), app.CreatedAt, app.Template,
-            lastRun?.ToLastRun(), app.NeedsApply);
+            lastRun?.ToLastRun(), app.NeedsApply, environment.ToAppEnvironment());
     }
 
     /// <summary>The application's resource limits (both null for compose applications and unlimited ones).</summary>
@@ -56,8 +58,9 @@ public static class DockerMappings
     /// <param name="template">The application's template (from the catalog); null for a pasted compose file.</param>
     /// <param name="serverHost">The address of the Docker host's server; null when it is gone.</param>
     /// <param name="lastRun">The run of <see cref="DockerApp.LastRunId"/>; null when none.</param>
+    /// <param name="environment">The environment of <see cref="DockerApp.EnvironmentId"/>; null when none.</param>
     public static DockerAppResponse ToResponse(this DockerApp app, string? hostName, string? compose, Templates.DockerTemplate? template,
-        string? serverHost, DockerAppRun? lastRun)
+        string? serverHost, DockerAppRun? lastRun, AppEnvironment? environment)
     {
         var containers = ReadContainers(app.ContainersJson);
         var inputs = ReadMap(app.InputsJson);
@@ -66,7 +69,7 @@ public static class DockerMappings
         return new DockerAppResponse(app.Id, app.Name, app.ComposeProject, app.DockerHostId, hostName, compose, compose is null, app.TimeoutSeconds, app.Deployed,
             app.Revision, app.LastAppliedAt, app.LastRunId, containers, app.ContainersAt, app.CreatedAt, app.CreatedBy, app.UpdatedAt,
             app.SecretGroupIds(), app.SecretRefs(), app.Template, app.TemplateVersion, inputs, templateSecrets, connection,
-            lastRun?.ToLastRun(), app.NeedsApply, app.Limits());
+            lastRun?.ToLastRun(), app.NeedsApply, app.Limits(), environment.ToAppEnvironment());
     }
 
     /// <summary>

@@ -1,24 +1,32 @@
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 
 import { EnvironmentBadge } from "@/components/environments/environment-badge"
+import { EnvironmentDialog } from "@/components/environments/environment-dialog"
+import { Icon } from "@/components/shared/icons"
 import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { useEnvironmentMatch, useGetEnvironmentList } from "@/hooks/api/use-environment"
-import { NO_ENVIRONMENT } from "@/lib/environment"
+import {
+  useDockerHostEnvironmentMatch,
+  useEnvironmentMatch,
+  useGetEnvironmentList,
+} from "@/hooks/api/use-environment"
+import { NEW_ENVIRONMENT, NO_ENVIRONMENT } from "@/lib/environment"
 
 /**
- * The application's environment. For a new application the rules pre-fill it when cluster and namespace change (until
- * the user picks one); where "Only" rules match, only their environments are offered.
+ * The application's environment; "New environment…" opens the environment dialog and selects the one created. For a new application the rules pre-fill it when the place changes (cluster and
+ * namespace, or the Docker host; until the user picks one); where "Only" rules match, only their environments are offered.
  */
 export function EnvironmentField({
   workspaceId,
   clusterId,
   namespace,
+  dockerHostId,
   value,
   onChange,
   onPrefill,
@@ -29,6 +37,8 @@ export function EnvironmentField({
   workspaceId?: string
   clusterId?: string
   namespace?: string
+  /** A Docker app's host: its rules instead of a cluster's. */
+  dockerHostId?: string
   /** "" = none. */
   value: string
   /** The user's pick. */
@@ -41,11 +51,14 @@ export function EnvironmentField({
   invalid?: boolean
 }) {
   const { data: environments } = useGetEnvironmentList(workspaceId)
-  const { data: match } = useEnvironmentMatch(
+  const [creating, setCreating] = useState(false)
+  const { data: clusterMatch } = useEnvironmentMatch(
     workspaceId,
-    clusterId,
+    dockerHostId ? undefined : clusterId,
     namespace?.trim() || undefined
   )
+  const { data: hostMatch } = useDockerHostEnvironmentMatch(workspaceId, dockerHostId)
+  const match = dockerHostId ? hostMatch : clusterMatch
   const allowed = match?.allowedEnvironmentIds ?? []
 
   useEffect(() => {
@@ -62,25 +75,46 @@ export function EnvironmentField({
   ]
 
   return (
-    <Select
-      items={items}
-      value={value || NO_ENVIRONMENT}
-      onValueChange={(v) => v && onChange(v === NO_ENVIRONMENT ? "" : v)}
-      disabled={disabled}
-    >
-      <SelectTrigger className="w-full" aria-label="Environment" aria-invalid={invalid}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((item) => {
-          const environment = offered.find((e) => e.id === item.value)
-          return (
-            <SelectItem key={item.value} value={item.value}>
-              {environment ? <EnvironmentBadge environment={environment} /> : item.label}
-            </SelectItem>
-          )
-        })}
-      </SelectContent>
-    </Select>
+    <>
+      <Select
+        items={[...items, { value: NEW_ENVIRONMENT, label: "New environment…" }]}
+        value={value || NO_ENVIRONMENT}
+        onValueChange={(v) => {
+          if (!v) return
+          if (v === NEW_ENVIRONMENT) setCreating(true)
+          else onChange(v === NO_ENVIRONMENT ? "" : v)
+        }}
+        disabled={disabled}
+      >
+        <SelectTrigger className="w-full" aria-label="Environment" aria-invalid={invalid}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => {
+            const environment = offered.find((e) => e.id === item.value)
+            return (
+              <SelectItem key={item.value} value={item.value}>
+                {environment ? <EnvironmentBadge environment={environment} /> : item.label}
+              </SelectItem>
+            )
+          })}
+          <SelectSeparator />
+          <SelectItem value={NEW_ENVIRONMENT}>
+            <Icon name="add" />
+            New environment…
+          </SelectItem>
+        </SelectContent>
+      </Select>
+      {/* Remounted per opening: a fresh form each time. */}
+      {creating && (
+        <EnvironmentDialog
+          open
+          environment={null}
+          workspaceId={workspaceId}
+          onOpenChange={(open) => !open && setCreating(false)}
+          onSaved={(saved) => onChange(saved.id)}
+        />
+      )}
+    </>
   )
 }

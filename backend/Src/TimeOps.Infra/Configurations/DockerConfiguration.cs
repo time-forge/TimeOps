@@ -72,6 +72,13 @@ public sealed class DockerAppConfiguration : IEntityTypeConfiguration<DockerApp>
             .HasPrincipalKey(h => new { h.WorkspaceId, h.Id })
             .OnDelete(DeleteBehavior.Cascade);
 
+        // Environment label: single-column FK with SET NULL, like applications.environment_id (deleting an environment keeps
+        // its applications; a composite key cannot null only environment_id). The service checks the workspace.
+        builder.HasOne<AppEnvironment>().WithMany()
+            .HasForeignKey(a => a.EnvironmentId)
+            .HasPrincipalKey(e => e.Id)
+            .OnDelete(DeleteBehavior.SetNull);
+
         // Attached secret groups, always loaded with the application (resolution order); replaced as a whole.
         builder.HasMany(a => a.SecretGroups).WithOne()
             .HasForeignKey(l => new { l.WorkspaceId, l.DockerAppId })
@@ -92,6 +99,8 @@ public sealed class DockerAppConfiguration : IEntityTypeConfiguration<DockerApp>
         builder.HasIndex(a => new { a.DockerHostId, a.ComposeProject }).IsUnique();
         // Docker applications page sorted by name (default order).
         builder.HasIndex(a => new { a.WorkspaceId, a.Name });
+        // Environment filter of the list, and the FK.
+        builder.HasIndex(a => new { a.WorkspaceId, a.EnvironmentId });
         // At most one proxy per host (partial unique index; same SQL on SQLite and Postgres); also the proxy lookup.
         builder.HasIndex(a => a.DockerHostId).IsUnique().HasFilter(ProxyFilter).HasDatabaseName(ProxyHostIndex);
     }
