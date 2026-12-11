@@ -130,6 +130,13 @@ public sealed class DockerConnectionTests
     [InlineData("alloy", "alloy", 12345, "alloy")]
     [InlineData("gitea", "gitea", 3000, "gitea")]
     [InlineData("keycloak", "keycloak", 8080, "keycloak")]
+    [InlineData("phpmyadmin", "phpmyadmin", 80, "phpmyadmin")]
+    [InlineData("ghost", "ghost", 2368, "ghost")]
+    [InlineData("directus", "directus", 8055, "directus")]
+    [InlineData("healthchecks", "healthchecks", 8000, "healthchecks")]
+    [InlineData("metabase", "metabase", 3000, "metabase")]
+    [InlineData("vaultwarden", "vaultwarden", 80, "vaultwarden")]
+    [InlineData("docker-registry", "registry", 5000, "docker-registry")]
     public void BuiltInAppTemplates_RenderWithDefaults_AndDescribeTheirWebInterface(string name, string service, int port, string icon)
     {
         var template = DockerTemplateCatalog.BuiltIn.Find(name)!;

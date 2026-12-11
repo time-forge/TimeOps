@@ -1,0 +1,70 @@
+# Vaultwarden in one container: a password manager server that the Bitwarden apps (phone, browser, desktop) sign in to.
+# Data (SQLite, attachments, keys) in a named volume. The web vault encrypts in the browser, which browsers allow only
+# over HTTPS: use a domain with HTTPS (the host port alone is for checks). DOMAIN is that public address (links, passkeys);
+# empty until the domain exists. Sign-up is open while signups is "true": create your accounts, then set it to "false"
+# and apply. The admin page stays off (no ADMIN_TOKEN). Health checked with the image's own /healthcheck.sh, logs capped.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: vaultwarden
+  title: Vaultwarden
+  description: "Password manager server for the Bitwarden apps (vaultwarden/server image). Needs a domain with HTTPS."
+  version: 1
+  category: application
+  icon: vaultwarden
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["1.37.5", "1.37.5-alpine"]
+      default: "1.37.5"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of vaultwarden/server: pick a suggestion or type any tag."
+    url:
+      label: Public URL
+      type: text
+      required: false
+      pattern: "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$"
+      description: "The HTTPS address the apps use, e.g. https://vault.example.com. Empty until you add a domain; set it then and apply."
+    signups:
+      label: Open sign-up
+      type: select
+      options: ["true", "false"]
+      default: "true"
+      description: "true: anyone who reaches it can create an account. Create yours, then set false and apply."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes Vaultwarden (80) on this port of the server; empty = not published. The web vault works only over HTTPS: use a domain."
+  compose: |
+    services:
+      vaultwarden:
+        image: "vaultwarden/server:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          DOMAIN: "{{ inputs.url }}"
+          SIGNUPS_ALLOWED: "{{ inputs.signups }}"
+        ports:
+          - "{{ inputs.port }}:80"
+        volumes:
+          - data:/data
+        healthcheck:
+          test: ["CMD", "/healthcheck.sh"]
+          interval: 10s
+          timeout: 10s
+          retries: 10
+          start_period: 10s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  web:
+    service: vaultwarden
+    port: 80

@@ -1,0 +1,106 @@
+# A private Docker registry (the official registry image) with a login. The registry reads its users from an htpasswd
+# file in bcrypt form, which neither the registry image nor TimeOps can write, so a small sidecar (app_auth, httpd image:
+# it ships htpasswd) writes /auth/htpasswd from the username and password inputs, then sleeps; it stays running so the
+# application stays healthy (a container that exited counts as failing). The registry waits for that file (sidecar
+# healthy). The password travels in the sidecar's environment only. A changed username or password recreates the sidecar
+# and the registry (TIMEOPS_AUTH_CHANGED carries both, so the registry reads the new file; a REGISTRY_ name would be read as registry configuration). Images in a named volume;
+# deleting a tag frees space only after garbage collection (`registry garbage-collect /etc/distribution/config.yml` in
+# the Exec tab). Docker pushes only to HTTPS registries (or localhost): use a domain with HTTPS. Health checked with wget
+# on /, logs capped.
+# The sidecar is named app_auth: an underscore, which an application name never has, so its name cannot collide with
+# another application's alias on the shared network (the registry is on both networks).
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: docker-registry
+  title: Docker Registry
+  description: "Private image registry with a login (official registry image). docker push needs a domain with HTTPS."
+  version: 1
+  category: application
+  icon: docker-registry
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["3.1.4", "3"]
+      default: "3.1.4"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of registry: pick a suggestion or type any tag."
+    username:
+      label: Username
+      type: text
+      default: registry
+      pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+      description: "The login for docker login."
+    password:
+      label: Password
+      type: secret
+      generate: 32
+      pattern: "^[^\\r\\n:]{8,128}$"
+      description: "The login's password (no colon). Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }}."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes the registry (5000) on this port of the server; empty = not published. docker push needs HTTPS: use a domain."
+  compose: |
+    services:
+      registry:
+        image: "registry:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          REGISTRY_AUTH: "htpasswd"
+          REGISTRY_AUTH_HTPASSWD_REALM: "Registry"
+          REGISTRY_AUTH_HTPASSWD_PATH: "/auth/htpasswd"
+          TIMEOPS_AUTH_CHANGED: "{{ inputs.username }}:{{ inputs.password }}"
+          REGISTRY_STORAGE_DELETE_ENABLED: "true"
+          REGISTRY_LOG_LEVEL: "info"
+        ports:
+          - "{{ inputs.port }}:5000"
+        volumes:
+          - data:/var/lib/registry
+          - auth:/auth:ro
+        depends_on:
+          app_auth:
+            condition: service_healthy
+        healthcheck:
+          test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5000/"]
+          interval: 5s
+          timeout: 10s
+          retries: 10
+          start_period: 5s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+      app_auth:
+        image: "httpd:2.4-alpine"
+        restart: unless-stopped
+        entrypoint: ["/bin/sh", "-c"]
+        command:
+          - "htpasswd -Bbn \"$$REGISTRY_USER\" \"$$REGISTRY_PASSWORD\" > /auth/htpasswd.new && mv /auth/htpasswd.new /auth/htpasswd && exec sleep 2147483647"
+        environment:
+          REGISTRY_USER: "{{ inputs.username }}"
+          REGISTRY_PASSWORD: "{{ inputs.password }}"
+        volumes:
+          - auth:/auth
+        healthcheck:
+          test: ["CMD", "test", "-s", "/auth/htpasswd"]
+          interval: 2s
+          timeout: 5s
+          retries: 15
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+      auth:
+  web:
+    service: registry
+    port: 5000

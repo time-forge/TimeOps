@@ -1,0 +1,125 @@
+# Directus with its own PostgreSQL: two containers in one application. Directus reads its settings from the environment
+# (DB_*, SECRET, ADMIN_*), creates its tables and the first administrator (ADMIN_EMAIL / ADMIN_PASSWORD) on the first
+# start, and waits for PostgreSQL to be healthy. SECRET signs access tokens: a generated secret input. PUBLIC_URL (the
+# public address, used in links, emails and SSO callbacks) is optional until a domain exists. Only Directus joins the
+# host's shared network (web section); PostgreSQL stays private to the application. Uploads, extensions and the database
+# in named volumes; health checked with wget on /server/ping (Directus 12 answers /server/health with 403 without a
+# sign-in; it listens only after its migrations), logs capped. Read the Directus license before offering it to others commercially.
+# The private database service is named app_db: an underscore, which an application name never has, so its name cannot
+# collide with another application's alias on the shared network (the web service is on both networks).
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: directus
+  title: Directus
+  description: "Admin app and REST / GraphQL API over your data (official directus image) with its own PostgreSQL."
+  version: 1
+  category: application
+  icon: directus
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["12.7.0", "12"]
+      default: "12.7.0"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of directus/directus: pick a suggestion or type any tag."
+    admin_email:
+      label: Admin email
+      type: text
+      default: admin@example.com
+      pattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+      description: The first administrator's sign-in, created on the first start only.
+    admin_password:
+      label: Admin password
+      type: secret
+      generate: 32
+      pattern: "^[^\\r\\n]{8,128}$"
+      description: "Read on the first start only; change it in Directus afterwards. Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }}."
+    secret:
+      label: Token secret
+      type: secret
+      generate: 64
+      description: "Signs access tokens; changing it signs everyone out. Empty = generated, stored encrypted on this app."
+    url:
+      label: Public URL
+      type: text
+      required: false
+      pattern: "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$"
+      description: "The address people use, e.g. https://cms.example.com (links, emails, SSO). Empty until you add a domain; set it then and apply."
+    db_password:
+      label: Database password
+      type: secret
+      generate: 32
+      pattern: "^[^\\r\\n]{8,128}$"
+      description: "The password of the app's own PostgreSQL (user directus), set on the first start only. Empty = generated, stored encrypted on this app."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes Directus (8055) on this port of the server; empty = not published (use a domain).
+  compose: |
+    services:
+      directus:
+        image: "directus/directus:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          SECRET: "{{ inputs.secret }}"
+          ADMIN_EMAIL: "{{ inputs.admin_email }}"
+          ADMIN_PASSWORD: "{{ inputs.admin_password }}"
+          DB_CLIENT: "pg"
+          DB_HOST: "app_db"
+          DB_PORT: "5432"
+          DB_DATABASE: "directus"
+          DB_USER: "directus"
+          DB_PASSWORD: "{{ inputs.db_password }}"
+          PUBLIC_URL: "{{ inputs.url }}"
+          WEBSOCKETS_ENABLED: "true"
+        ports:
+          - "{{ inputs.port }}:8055"
+        volumes:
+          - uploads:/directus/uploads
+          - extensions:/directus/extensions
+        depends_on:
+          app_db:
+            condition: service_healthy
+        healthcheck:
+          test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8055/server/ping | grep -qx pong"]
+          interval: 5s
+          timeout: 10s
+          retries: 30
+          start_period: 30s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+      app_db:
+        image: "postgres:16-alpine"
+        restart: unless-stopped
+        environment:
+          POSTGRES_USER: "directus"
+          POSTGRES_DB: "directus"
+          POSTGRES_PASSWORD: "{{ inputs.db_password }}"
+        volumes:
+          - db:/var/lib/postgresql/data
+        healthcheck:
+          test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+          interval: 5s
+          timeout: 20s
+          retries: 10
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      uploads:
+      extensions:
+      db:
+  web:
+    service: directus
+    port: 8055

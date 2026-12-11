@@ -1,0 +1,100 @@
+# Healthchecks in one container: cron job monitoring. Each job calls its ping URL when it runs; a job that stays silent
+# past its schedule raises an alert (ntfy, webhooks, email...). SQLite in a named volume (/data belongs to the image's
+# user), which is enough for one team. Before the image's own start (migrations, the web server, the alert sender), the
+# command creates the administrator from ADMIN_EMAIL / ADMIN_PASSWORD; on later starts that email exists and the command
+# only prints "already taken". Sign-up is closed (REGISTRATION_OPEN). Sign-in by password works without email; sign-in
+# links, invites and email alerts need mail settings (not configured here). SITE_ROOT is the public address written into
+# ping URLs and links: set it to the domain and apply again once the domain exists. ALLOWED_HOSTS accepts any name, so
+# the host port and the domain both work; behind the host's proxy X-Forwarded-Proto marks HTTPS requests
+# (SECURE_PROXY_SSL_HEADER, needed for sign-in forms over HTTPS). Two web workers (GUNICORN_WORKERS; the image starts
+# four, about 400 MiB) are plenty for one team. Health checked with the image's own probe of /health,
+# logs capped.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: healthchecks
+  title: Healthchecks
+  description: "Cron job monitoring (official healthchecks image): jobs ping a URL, a silent job raises an alert."
+  version: 1
+  category: application
+  icon: healthchecks
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["v5.0.3", "v5.0"]
+      default: "v5.0.3"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of healthchecks/healthchecks: pick a suggestion or type any tag."
+    url:
+      label: Public URL
+      type: text
+      default: "http://localhost:8000"
+      pattern: "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$"
+      description: "The address jobs and people use, e.g. https://hc.example.com: written into every ping URL. Set it when you add a domain, then apply."
+    admin_email:
+      label: Admin email
+      type: text
+      default: admin@example.com
+      pattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+      description: The administrator's sign-in, created on the first start.
+    admin_password:
+      label: Admin password
+      type: secret
+      generate: 32
+      pattern: "^[^\\r\\n]{8,128}$"
+      description: "Used when the administrator is created (first start); change it in Healthchecks afterwards. Empty = generated, stored encrypted on this app. Or ${{ secrets.NAME }}."
+    secret_key:
+      label: Secret key
+      type: secret
+      generate: 64
+      description: "Signs sessions; changing it signs everyone out. Empty = generated, stored encrypted on this app."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes Healthchecks (8000) on this port of the server; empty = not published (use a domain).
+  compose: |
+    services:
+      healthchecks:
+        image: "healthchecks/healthchecks:{{ inputs.version }}"
+        restart: unless-stopped
+        command:
+          - "/bin/bash"
+          - "-c"
+          - "./manage.py migrate && { ./manage.py createsuperuser --email \"$$ADMIN_EMAIL\" --password \"$$ADMIN_PASSWORD\" || true; } && exec ./run.sh"
+        environment:
+          SITE_ROOT: "{{ inputs.url }}"
+          ALLOWED_HOSTS: "*"
+          SECURE_PROXY_SSL_HEADER: "HTTP_X_FORWARDED_PROTO,https"
+          SECRET_KEY: "{{ inputs.secret_key }}"
+          DEBUG: "False"
+          REGISTRATION_OPEN: "False"
+          DB: "sqlite"
+          DB_NAME: "/data/hc.sqlite"
+          GUNICORN_WORKERS: "2"
+          ADMIN_EMAIL: "{{ inputs.admin_email }}"
+          ADMIN_PASSWORD: "{{ inputs.admin_password }}"
+        ports:
+          - "{{ inputs.port }}:8000"
+        volumes:
+          - data:/data
+        healthcheck:
+          test: ["CMD", "python", "/opt/healthchecks/fetchstatus.py"]
+          interval: 10s
+          timeout: 5s
+          retries: 20
+          start_period: 20s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+  web:
+    service: healthchecks
+    port: 8000

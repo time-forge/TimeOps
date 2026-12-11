@@ -1,0 +1,112 @@
+# Ghost with its own MySQL: two containers in one application. The official image runs in production mode, which needs
+# MySQL 8 (SQLite is development only), so the app has its own mysql:8.4. Ghost reads its settings from the environment
+# (database__connection__*, url: two underscores per level) and waits for MySQL to be healthy. url is the public address
+# Ghost writes into every link, redirect and email: set it to the domain (https://blog.example.com) and apply again once
+# the domain exists. Whoever opens /ghost first creates the owner account: do that right after the first apply, before a
+# public domain. Email (newsletters, staff invites) needs mail settings and is not configured here. Only Ghost joins the
+# host's shared network (web section); MySQL stays private to the application. Content (images, themes) and the database
+# in named volumes; health checked with node (no curl in the image): the admin site endpoint answers 200 when asked as
+# url's host and scheme (otherwise Ghost redirects to url), logs capped.
+# The private database service is named app_db: an underscore, which an application name never has, so its name cannot
+# collide with another application's alias on the shared network (the web service is on both networks).
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: ghost
+  title: Ghost
+  description: "Blogs and newsletters (official ghost image) with its own MySQL. Whoever opens /ghost first creates the owner."
+  version: 1
+  category: application
+  icon: ghost
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["6.83.0", "6"]
+      default: "6.83.0"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of ghost (e.g. 6.83.0 or 6-alpine): pick a suggestion or type any tag."
+    url:
+      label: Public URL
+      type: text
+      default: "http://localhost:2368"
+      pattern: "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$"
+      description: "The address readers use, e.g. https://blog.example.com: Ghost writes it into every link and redirects to it. Set it when you add a domain, then apply."
+    db_password:
+      label: Database password
+      type: secret
+      generate: 32
+      pattern: "^[^\\r\\n]{8,128}$"
+      description: "The password of the app's own MySQL user ghost, set on the first start only. Empty = generated, stored encrypted on this app."
+    root_password:
+      label: Database root password
+      type: secret
+      generate: 32
+      pattern: "^[^\\r\\n]{8,128}$"
+      description: "MySQL's root password, set on the first start only. Empty = generated, stored encrypted on this app."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes Ghost (2368) on this port of the server; empty = not published (use a domain). Open /ghost right after the first apply to create the owner."
+  compose: |
+    services:
+      ghost:
+        image: "ghost:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          url: "{{ inputs.url }}"
+          database__client: "mysql"
+          database__connection__host: "app_db"
+          database__connection__port: "3306"
+          database__connection__user: "ghost"
+          database__connection__password: "{{ inputs.db_password }}"
+          database__connection__database: "ghost"
+        ports:
+          - "{{ inputs.port }}:2368"
+        volumes:
+          - content:/var/lib/ghost/content
+        depends_on:
+          app_db:
+            condition: service_healthy
+        healthcheck:
+          test: ["CMD", "node", "-e", "const u = new URL(process.env.url); require('http').get({ host: '127.0.0.1', port: 2368, path: u.pathname.replace(/\\/$/, '') + '/ghost/api/admin/site/', headers: { host: u.host, 'x-forwarded-proto': u.protocol.slice(0, -1) } }, r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+          interval: 5s
+          timeout: 10s
+          retries: 30
+          start_period: 30s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+      app_db:
+        image: "mysql:8.4"
+        restart: unless-stopped
+        environment:
+          MYSQL_DATABASE: "ghost"
+          MYSQL_USER: "ghost"
+          MYSQL_PASSWORD: "{{ inputs.db_password }}"
+          MYSQL_ROOT_PASSWORD: "{{ inputs.root_password }}"
+        volumes:
+          - db:/var/lib/mysql
+        healthcheck:
+          test: ["CMD-SHELL", "MYSQL_PWD=\"$${MYSQL_PASSWORD}\" mysql -h 127.0.0.1 -u ghost -e 'SELECT 1' ghost > /dev/null 2>&1"]
+          interval: 5s
+          timeout: 20s
+          retries: 30
+          start_period: 30s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      content:
+      db:
+  web:
+    service: ghost
+    port: 2368

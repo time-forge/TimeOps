@@ -1,0 +1,106 @@
+# Metabase with its own PostgreSQL: two containers in one application. PostgreSQL holds Metabase's own data (questions,
+# dashboards, users), not the data you analyse: connect your databases in Metabase (the database apps of this host by
+# their app name, Metabase joins the shared network through the web section). MB_ENCRYPTION_SECRET_KEY encrypts the
+# connection details Metabase stores: a generated secret input, never changed afterwards (stored connections would no
+# longer decrypt). The JVM heap is capped (JAVA_OPTS -Xmx, java_heap input): without a container limit Java sizes its heap
+# from the host's RAM. Whoever opens Metabase first runs the setup and creates the administrator: do that right after the
+# first apply, before a public domain. Health checked with curl on /api/health, logs capped.
+# The private database service is named app_db: an underscore, which an application name never has, so its name cannot
+# collide with another application's alias on the shared network (the web service is on both networks).
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: metabase
+  title: Metabase
+  description: "Questions, charts and dashboards over your databases (official metabase image) with its own PostgreSQL. Whoever opens it first creates the administrator."
+  version: 1
+  category: application
+  icon: metabase
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["v0.65.9.3", "v0.65.x"]
+      default: "v0.65.9.3"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of metabase/metabase: pick a suggestion or type any tag."
+    java_heap:
+      label: Java heap (MiB)
+      type: number
+      default: "1024"
+      min: 512
+      max: 32768
+      description: "The most memory Metabase's JVM uses for its heap; the container uses a few hundred MiB more. 1024 suits a small team."
+    encryption_key:
+      label: Encryption key
+      type: secret
+      generate: 64
+      description: "Encrypts the database connections Metabase stores. Never change it afterwards. Empty = generated, stored encrypted on this app."
+    db_password:
+      label: Database password
+      type: secret
+      generate: 32
+      pattern: "^[^\\r\\n]{8,128}$"
+      description: "The password of the app's own PostgreSQL (user metabase), set on the first start only. Empty = generated, stored encrypted on this app."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes Metabase (3000) on this port of the server; empty = not published (use a domain). Open it right after the first apply to create the administrator."
+  compose: |
+    services:
+      metabase:
+        image: "metabase/metabase:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          JAVA_OPTS: "-Xmx{{ inputs.java_heap }}m"
+          MB_DB_TYPE: "postgres"
+          MB_DB_HOST: "app_db"
+          MB_DB_PORT: "5432"
+          MB_DB_DBNAME: "metabase"
+          MB_DB_USER: "metabase"
+          MB_DB_PASS: "{{ inputs.db_password }}"
+          MB_ENCRYPTION_SECRET_KEY: "{{ inputs.encryption_key }}"
+        ports:
+          - "{{ inputs.port }}:3000"
+        depends_on:
+          app_db:
+            condition: service_healthy
+        healthcheck:
+          test: ["CMD-SHELL", "curl -fs http://127.0.0.1:3000/api/health | grep -q '\"ok\"'"]
+          interval: 10s
+          timeout: 10s
+          retries: 30
+          start_period: 60s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+      app_db:
+        image: "postgres:16-alpine"
+        restart: unless-stopped
+        environment:
+          POSTGRES_USER: "metabase"
+          POSTGRES_DB: "metabase"
+          POSTGRES_PASSWORD: "{{ inputs.db_password }}"
+        volumes:
+          - db:/var/lib/postgresql/data
+        healthcheck:
+          test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+          interval: 5s
+          timeout: 20s
+          retries: 10
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      db:
+  web:
+    service: metabase
+    port: 3000
