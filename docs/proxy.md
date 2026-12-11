@@ -298,7 +298,9 @@ application; nothing in the sync knows about it. Saving checks over SSH that the
 ### Ownership of `dynamic/`
 
 A bind mount source that does not exist at `compose up` is created by Docker **as root**, and the SSH user could then
-not write routes. Install therefore writes `dynamic/timeops.yaml` before the proxy's first `up`. A directory that
+not write routes. Install therefore writes `dynamic/timeops.yaml` before the proxy's first `up`, and every apply run of
+the proxy app writes it again before `up` (a server reinstalled under an installed proxy, the dialog's **Apply proxy**
+when the proxy is stopped or unhealthy). A directory that
 already belongs to root is taken back with `sudo -n chown`; without passwordless sudo the domains stay `pending` with
 a `routeError` giving the command to run.
 

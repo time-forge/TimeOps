@@ -240,6 +240,21 @@ public sealed class DockerTests(DockerApiFactory api) : IClassFixture<DockerApiF
         Assert.False((await ApiAssert.Success<DockerAppResponse>(await ws.Client.GetAsync(AppUrl(ws, app.Id), Ct))).Deployed);
     }
 
+    /// <summary>An SSH command timeout (the server stops answering during up) is a run failure with its reason, not "failed unexpectedly".</summary>
+    [Fact]
+    public async Task Apply_WhenUpOutlastsTheSshTimeout_FailsTheRun_WithTheConnectionReason()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id, compose: ComposeWith(FakeDockerDaemon.TimeoutUpMarker));
+
+        var done = await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
+
+        Assert.Equal(RunStatus.Failed, done.Run.Status);
+        Assert.Equal("failed", done.Steps.Single(s => s.Name == DockerAppRunSteps.Up).Status);
+        Assert.Contains("did not finish the command in time", done.Run.ErrorMessage);
+        Assert.DoesNotContain("unexpectedly", done.Run.ErrorMessage);
+    }
+
     private static Task<HttpResponseMessage> DeleteAppAsync(TestWorkspace ws, Guid appId, string query = "") =>
         ws.Client.DeleteAsync($"{AppUrl(ws, appId)}?{query}", Ct);
 

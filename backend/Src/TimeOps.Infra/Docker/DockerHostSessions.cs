@@ -51,11 +51,28 @@ public sealed class DockerHostSessions(IServerRepository servers, ICredentialRep
     }
 }
 
-/// <summary>The engine's shell port over an SSH.NET session.</summary>
+/// <summary>
+/// The engine's shell port over an SSH.NET session. A command's SSH failure leaves as the exceptions every caller of the
+/// engine already handles: a command not finished in time as <see cref="TimeoutException"/>, any other as
+/// <see cref="IOException"/> (the engine does not know <see cref="SshConnectException"/>).
+/// </summary>
 internal sealed class SshDockerShell(IRemoteShell shell) : IDockerShell
 {
-    public Task<int> RunAsync(string command, string stdin, TimeSpan timeout, Action<string, bool> onLine, CancellationToken ct) =>
-        shell.RunStreamingAsync(command, stdin, timeout, onLine, ct);
+    public async Task<int> RunAsync(string command, string stdin, TimeSpan timeout, Action<string, bool> onLine, CancellationToken ct)
+    {
+        try
+        {
+            return await shell.RunStreamingAsync(command, stdin, timeout, onLine, ct);
+        }
+        catch (SshConnectException error) when (error.Failure == SshFailure.Timeout)
+        {
+            throw new TimeoutException(error.Message, error);
+        }
+        catch (SshConnectException error)
+        {
+            throw new IOException(error.Message, error);
+        }
+    }
 
     public async Task<IDockerStream> OpenStreamAsync(string command, CancellationToken ct) =>
         new SshDockerStream(await shell.OpenStreamAsync(command, ct));

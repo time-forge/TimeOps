@@ -26,6 +26,7 @@ import {
   useInstallDockerProxy,
   useSetDockerHostAddresses,
   useSetDockerProxyCa,
+  useStartDockerAppRun,
 } from "@/hooks/api/use-docker"
 import { useGetBaseDomainList } from "@/hooks/api/use-domain"
 import { getErrorCode, getErrorMessage } from "@/lib/api-response"
@@ -74,7 +75,8 @@ const failure = (e: unknown): Failure => ({
 
 /**
  * The host's proxy (a Traefik system app routing the domains of its Docker apps on ports 80 / 443) and the public
- * addresses DNS records point to. Installing starts an apply run of the proxy app.
+ * addresses DNS records point to. Installing starts an apply run of the proxy app; a proxy that is installed but stopped
+ * or unhealthy (e.g. its server was reinstalled) is applied again from here with an ordinary apply run.
  */
 function DockerProxyDialog({
   workspaceId,
@@ -92,7 +94,9 @@ function DockerProxyDialog({
   const setAddresses = useSetDockerHostAddresses(workspaceId, { meta: { skipErrorToast: true } })
   const detect = useDetectDockerHostAddresses(workspaceId, { meta: { skipErrorToast: true } })
   const setCa = useSetDockerProxyCa(workspaceId, { meta: { skipErrorToast: true } })
+  const apply = useStartDockerAppRun(workspaceId, { meta: { skipErrorToast: true } })
   const [switchingCa, setSwitchingCa] = useState(false)
+  const [applying, setApplying] = useState(false)
   const [email, setEmail] = useState("")
   const [staging, setStaging] = useState(false)
   const [ipv4, setIpv4] = useState<string | null>(null)
@@ -103,7 +107,14 @@ function DockerProxyDialog({
   const installed = data.state.status !== "not_installed"
   const v4 = ipv4 ?? data.publicIpv4 ?? ""
   const v6 = ipv6 ?? data.publicIpv6 ?? ""
-  const busy = install.isPending || setAddresses.isPending || detect.isPending || setCa.isPending
+  const busy =
+    install.isPending ||
+    setAddresses.isPending ||
+    detect.isPending ||
+    setCa.isPending ||
+    apply.isPending
+  const canApply =
+    (data.state.status === "stopped" || data.state.status === "unhealthy") && !!data.state.appId
 
   const saveAddresses = () => {
     setError(null)
@@ -140,6 +151,29 @@ function DockerProxyDialog({
             search: { tab: "runs", run: result.runId },
           }),
         onError: (e) => setError(failure(e)),
+      }
+    )
+  }
+
+  const applyProxy = () => {
+    const appId = data.state.appId
+    if (!appId) return
+    setError(null)
+    apply.mutate(
+      { appId, request: { mode: "apply" } },
+      {
+        onSuccess: (run) => {
+          setApplying(false)
+          void navigate({
+            to: "/docker-apps/$appId",
+            params: { appId },
+            search: { tab: "runs", run: run.id },
+          })
+        },
+        onError: (e) => {
+          setApplying(false)
+          setError(failure(e))
+        },
       }
     )
   }
@@ -326,6 +360,12 @@ function DockerProxyDialog({
               Install proxy
             </Button>
           )}
+          {canApply && (
+            <Button onClick={() => setApplying(true)} disabled={busy}>
+              {apply.isPending && <Spinner data-icon="inline-start" />}
+              Apply proxy
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
       <ConfirmDialog
@@ -337,6 +377,16 @@ function DockerProxyDialog({
         pendingLabel="Switching…"
         isPending={setCa.isPending}
         onConfirm={switchCa}
+      />
+      <ConfirmDialog
+        open={applying}
+        onOpenChange={(next) => !next && !apply.isPending && setApplying(false)}
+        title="Apply the proxy"
+        description={`Starts an apply run of the proxy on ${host.name}: TimeOps writes its files again and (re)creates the Traefik container. Every domain of ${host.name} is down while it restarts; certificates kept on the host are reused, missing ones are requested again.`}
+        confirmLabel="Apply"
+        pendingLabel="Starting…"
+        isPending={apply.isPending}
+        onConfirm={applyProxy}
       />
     </Dialog>
   )

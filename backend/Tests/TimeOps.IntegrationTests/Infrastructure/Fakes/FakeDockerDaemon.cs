@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.RegularExpressions;
+using TimeOps.Provisioning.Ssh;
 
 namespace TimeOps.IntegrationTests.Infrastructure.Fakes;
 
@@ -19,6 +20,8 @@ public sealed partial class FakeDockerDaemon
     public const string FailUpMarker = "x-fail-up";
     /// <summary>A compose file containing it makes <c>compose up</c> fail after starting the containers (one unhealthy): they keep running.</summary>
     public const string UnhealthyUpMarker = "x-unhealthy-up";
+    /// <summary>A compose file containing it makes <c>compose up</c> outlast the SSH command timeout (the server stops answering).</summary>
+    public const string TimeoutUpMarker = "x-timeout-up";
     /// <summary>A compose file containing it makes <c>compose down</c> fail (the containers keep running).</summary>
     public const string FailDownMarker = "x-fail-down";
 
@@ -204,6 +207,8 @@ public sealed partial class FakeDockerDaemon
                 return (0, "web Pulled");
             case "up":
                 if (files.TryGetValue(project!, out var file) && file.Contains(FailUpMarker, StringComparison.Ordinal)) return (1, "container shop-web-1 exited (1)");
+                if (file?.Contains(TimeoutUpMarker, StringComparison.Ordinal) == true)
+                    throw new SshConnectException(SshFailure.Timeout, "The server did not finish the command in time.");
                 running[project!] = true;
                 if (file?.Contains(UnhealthyUpMarker, StringComparison.Ordinal) == true) return (1, $"container {project}-web-1 is unhealthy");
                 ForgetApiChanges(host, project!);

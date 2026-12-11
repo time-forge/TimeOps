@@ -1,0 +1,152 @@
+# Gitea in two containers: a self-hosted Git server (repositories, pull requests, issues, wiki, packages) and its own
+# PostgreSQL. The install page is skipped (INSTALL_LOCK) and everything comes from GITEA__section__KEY variables; the
+# entrypoint derives DOMAIN / SSH_DOMAIN from the public URL, hides SSH clone URLs when no SSH host port is published, and
+# creates the administrator once Gitea answers (gitea admin user create, run as the git user, only when that user does
+# not exist yet), so nobody else can claim the instance. Sign-up is off: the administrator adds users (or turns sign-up on
+# under Site administration). Repositories and settings in a named volume, the database in another. Health checked with
+# curl on /api/healthz, logs capped. Gitea Actions runners are not part of it (a runner needs the Docker socket).
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: gitea
+  title: Gitea
+  description: Self-hosted Git server with pull requests, issues and packages (official gitea image), with its own PostgreSQL. The administrator is created from the form.
+  version: 1
+  category: application
+  icon: gitea
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["28.4.0", "28.4"]
+      default: "28.4.0"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of gitea/gitea: pick a suggestion or type any tag (not a -rootless one: this template uses the standard image)."
+    admin_user:
+      label: Administrator user
+      type: text
+      default: gitadmin
+      pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,38}$"
+      description: "Created on the first start. Not admin (a name Gitea reserves)."
+    admin_email:
+      label: Administrator email
+      type: text
+      default: admin@example.com
+      pattern: "^[^@\\s\"]+@[^@\\s\"]+\\.[^@\\s\"]+$"
+      description: The administrator's email address.
+    admin_password:
+      label: Administrator password
+      type: secret
+      generate: 32
+      pattern: "^[^\\r\\n]{8,128}$"
+      description: "Set when the administrator is created (first start only); change it in Gitea afterwards. Empty = generated, stored encrypted on this app; reveal it to sign in. Or ${{ secrets.NAME }}."
+    url:
+      label: Public URL
+      type: text
+      required: false
+      pattern: "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$"
+      description: "The address people open, e.g. https://git.example.com: used in clone URLs, links and emails. Empty until you add a domain; set it then and apply."
+    ssh_port:
+      label: SSH host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes Gitea's SSH server (22) on this port of the server, e.g. 2222, for git clone over SSH (ssh://git@host:2222/owner/repo.git). Empty = HTTPS clone only."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: Publishes the web interface (3000) on this port of the server; empty = not published (use a domain).
+    db_password:
+      label: Database password
+      type: secret
+      generate: 32
+      pattern: "^[A-Za-z0-9._~-]{8,128}$"
+      description: "The password of the app's own PostgreSQL (user gitea), set on the first start only. Letters, digits and . _ ~ -. Empty = generated, stored encrypted on this app."
+  compose: |
+    services:
+      gitea:
+        image: "gitea/gitea:{{ inputs.version }}"
+        restart: unless-stopped
+        environment:
+          USER_UID: "1000"
+          USER_GID: "1000"
+          GITEA__database__DB_TYPE: postgres
+          GITEA__database__HOST: "app_db:5432"
+          GITEA__database__NAME: gitea
+          GITEA__database__USER: gitea
+          GITEA__database__PASSWD: "{{ inputs.db_password }}"
+          GITEA__security__INSTALL_LOCK: "true"
+          GITEA__service__DISABLE_REGISTRATION: "true"
+          GITEA__server__ROOT_URL: "{{ inputs.url }}"
+          GITEA__server__SSH_PORT: "{{ inputs.ssh_port }}"
+          ADMIN_USER: "{{ inputs.admin_user }}"
+          ADMIN_EMAIL: "{{ inputs.admin_email }}"
+          ADMIN_PASSWORD: "{{ inputs.admin_password }}"
+        # Values reach gitea admin only as quoted arguments; the URL's host (pattern: letters, digits, '.', '-') becomes the domain.
+        entrypoint:
+          - /bin/bash
+          - -c
+          - |
+            set -eu
+            if [ -n "$${GITEA__server__ROOT_URL:-}" ]; then
+              host=$${GITEA__server__ROOT_URL#*://}; host=$${host%%[:/]*}
+              export GITEA__server__DOMAIN="$$host" GITEA__server__SSH_DOMAIN="$$host"
+            fi
+            [ -n "$${GITEA__server__SSH_PORT:-}" ] || export GITEA__server__DISABLE_SSH=true
+            (
+              for _ in $$(seq 1 150); do curl -fs -o /dev/null http://127.0.0.1:3000/api/healthz && break; sleep 2; done
+              if ! su-exec git gitea admin user list --admin 2>/dev/null | awk 'NR > 1 { print $$2 }' | grep -qxF "$$ADMIN_USER"; then
+                su-exec git gitea admin user create --admin --username "$$ADMIN_USER" --email "$$ADMIN_EMAIL" \
+                  --password "$$ADMIN_PASSWORD" --must-change-password=false
+              fi
+            ) &
+            exec /usr/bin/entrypoint /usr/bin/s6-svscan /etc/s6
+        depends_on:
+          app_db:
+            condition: service_healthy
+        ports:
+          - "{{ inputs.port }}:3000"
+          - "{{ inputs.ssh_port }}:22"
+        volumes:
+          - data:/data
+        healthcheck:
+          test: ["CMD-SHELL", "curl -fs -o /dev/null http://127.0.0.1:3000/api/healthz"]
+          interval: 5s
+          timeout: 5s
+          retries: 30
+          start_period: 20s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+      app_db:
+        image: "postgres:16-alpine"
+        restart: unless-stopped
+        environment:
+          POSTGRES_USER: "gitea"
+          POSTGRES_DB: "gitea"
+          POSTGRES_PASSWORD: "{{ inputs.db_password }}"
+        volumes:
+          - db:/var/lib/postgresql/data
+        healthcheck:
+          test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+          interval: 5s
+          timeout: 20s
+          retries: 10
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      data:
+      db:
+  web:
+    service: gitea
+    port: 3000

@@ -136,6 +136,27 @@ public sealed class DockerDomainTests(DockerApiFactory api) : IClassFixture<Dock
             TestJson.Options, Ct), HttpStatusCode.Conflict, DockerProxyErrors.Codes.Exists);
     }
 
+    /// <summary>
+    /// A proxy applied again on a wiped host (reinstalled server) writes <c>dynamic/timeops.yaml</c> before <c>compose up</c>,
+    /// so the bind mount's source is the login user's like after Install, not a directory Docker creates as root.
+    /// </summary>
+    [Fact]
+    public async Task ApplyProxy_OnAWipedHost_WritesTheSharedFile_BeforeUp()
+    {
+        var host = await HostAsync();
+        var installed = await InstallProxyAsync(host);
+        api.Docker.ProxyFiles[host.Address].Clear();
+        var before = api.Ssh.Scripts.Count;
+
+        await RunAsync(host.Ws, installed.AppId, DockerAppRunMode.Apply);
+
+        Assert.NotNull(ProxyFile(host, DockerProxy.SharedFile));
+        var scripts = api.Ssh.Scripts.Skip(before).Where(s => s.Host == host.Address).Select(s => s.Script).ToList();
+        var written = scripts.FindIndex(s => s.Contains(".route.XXXXXX", StringComparison.Ordinal));
+        var up = scripts.FindIndex(s => s.Contains(" up -d ", StringComparison.Ordinal) && !s.Contains("--dry-run", StringComparison.Ordinal));
+        Assert.InRange(written, 0, up - 1);
+    }
+
     private static string CaUrl(Host host) =>
         host.Ws.Url($"{DockerHostEndpoints.Group}/{host.Docker.Id}{DockerProxyEndpoints.CertificateAuthority}");
 

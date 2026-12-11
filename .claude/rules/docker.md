@@ -168,8 +168,9 @@ How it works (diagrams): `docs/proxy.md`. Spec: `docs/superpowers/specs/2026-12-
   (`IOutbox.PublishAsync`); uninstall removes
   the app's routes first as well (best effort). The sync saves through `TrySaveDomainsAsync`
   (`change_token`), so it never overwrites a newer user change.
-- `dynamic/` must belong to the login user: install writes `timeops.yaml` before the proxy's first `compose up` (a
-  missing bind mount source is created by Docker as root). The file scripts take a root-owned directory back with
+- `dynamic/` must belong to the login user: install writes `timeops.yaml` before the proxy's first `compose up`, and
+  every apply run of the proxy app writes it again before `up` (a reinstalled host, the proxy dialog's **Apply proxy**
+  for a stopped / unhealthy proxy; a missing bind mount source is created by Docker as root). The file scripts take a root-owned directory back with
   `sudo -n chown`, else fail with exit 95 (`DockerFailure.ProxyDirectoryUnwritable`, message with the manual fix).
 - DNS checks go through `IDnsResolver` (DnsClient, resolvers from `ISettingsService.GetDomains()`); never block a save.
 - Certificate status (spec `2026-12-06-certificates-design.md`): `DockerCertificateProbe` does a TLS handshake with SNI

@@ -1,0 +1,123 @@
+# Keycloak in two containers: single sign-on and identity (OpenID Connect, SAML, users, groups, social and LDAP login)
+# and its own PostgreSQL. Production mode (kc.sh start, built on the first start), plain HTTP on 8080 behind the proxy,
+# which terminates TLS and sends X-Forwarded-* headers. The administrator of the master realm is created from the form on
+# the first start only (Keycloak's bootstrap admin: it is skipped once the realm has an administrator); its password may
+# not hold '$', because Keycloak's configuration expands expressions in values ('$$' becomes '$'). Health = the master
+# realm answers 200 on 8080 (its /health/ready says UP while the first start still sets up the database and answers
+# 503), checked with bash's /dev/tcp (the image has no curl or wget). The Java heap is capped (JAVA_OPTS_KC_HEAP): with no
+# container limit the image sizes it from the whole host's memory (70 %, starting at 50 %), which froze a shared 8 GB
+# server on the first start. Logs capped.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: keycloak
+  title: Keycloak
+  description: Single sign-on and identity management with OpenID Connect and SAML (official keycloak image), with its own PostgreSQL.
+  version: 1
+  category: application
+  icon: keycloak
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["26.8.2", "26.8"]
+      default: "26.8.2"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+      description: "Image tag of quay.io/keycloak/keycloak: pick a suggestion or type any tag."
+    admin_user:
+      label: Administrator user
+      type: text
+      default: admin
+      pattern: "^[A-Za-z0-9][A-Za-z0-9_.@-]{0,63}$"
+      description: The administrator of the master realm, created on the first start.
+    admin_password:
+      label: Administrator password
+      type: secret
+      generate: 32
+      pattern: "^[^\\r\\n$]{8,128}$"
+      description: "Set when the administrator is created (first start only); change it in Keycloak afterwards. No $ (Keycloak reads it as an expression). Empty = generated, stored encrypted on this app; reveal it to sign in. Or ${{ secrets.NAME }}."
+    url:
+      label: Public URL
+      type: text
+      required: false
+      pattern: "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*/?$"
+      description: "The address people and applications use, e.g. https://auth.example.com: it is the issuer in every token. Empty = taken from each request; set it once you add a domain and apply."
+    java_heap:
+      label: Java heap (MiB)
+      type: number
+      default: "768"
+      min: 256
+      max: 32768
+      description: "The most memory Keycloak's Java heap may take; the container needs about 300 MB more. Without it Java sizes the heap from the whole server's memory (up to 70 %), which can starve a shared server."
+    port:
+      label: Host port
+      type: number
+      required: false
+      min: 1
+      max: 65535
+      description: "Publishes Keycloak (8080, plain HTTP) on this port of the server; empty = not published (use a domain). The admin console refuses plain HTTP from a public address."
+    db_password:
+      label: Database password
+      type: secret
+      generate: 32
+      pattern: "^[A-Za-z0-9._~-]{8,128}$"
+      description: "The password of the app's own PostgreSQL (user keycloak), set on the first start only. Letters, digits and . _ ~ -. Empty = generated, stored encrypted on this app."
+  compose: |
+    services:
+      keycloak:
+        image: "quay.io/keycloak/keycloak:{{ inputs.version }}"
+        restart: unless-stopped
+        command: ["start"]
+        environment:
+          KC_DB: postgres
+          KC_DB_URL: "jdbc:postgresql://app_db:5432/keycloak"
+          KC_DB_USERNAME: keycloak
+          KC_DB_PASSWORD: "{{ inputs.db_password }}"
+          KC_HOSTNAME: "{{ inputs.url }}"
+          KC_HOSTNAME_STRICT: "false"
+          KC_HTTP_ENABLED: "true"
+          KC_PROXY_HEADERS: xforwarded
+          JAVA_OPTS_KC_HEAP: "-Xms64m -Xmx{{ inputs.java_heap }}m"
+          KC_BOOTSTRAP_ADMIN_USERNAME: "{{ inputs.admin_user }}"
+          KC_BOOTSTRAP_ADMIN_PASSWORD: "{{ inputs.admin_password }}"
+        depends_on:
+          app_db:
+            condition: service_healthy
+        ports:
+          - "{{ inputs.port }}:8080"
+        healthcheck:
+          test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /realms/master HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
+          interval: 5s
+          timeout: 5s
+          retries: 30
+          start_period: 60s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+      app_db:
+        image: "postgres:16-alpine"
+        restart: unless-stopped
+        environment:
+          POSTGRES_USER: "keycloak"
+          POSTGRES_DB: "keycloak"
+          POSTGRES_PASSWORD: "{{ inputs.db_password }}"
+        volumes:
+          - db:/var/lib/postgresql/data
+        healthcheck:
+          test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+          interval: 5s
+          timeout: 20s
+          retries: 10
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+    volumes:
+      db:
+  web:
+    service: keycloak
+    port: 8080

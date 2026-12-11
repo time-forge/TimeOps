@@ -34,6 +34,7 @@ public sealed class DockerAppRunExecutionService(
     ISecretResolutionService resolution,
     IAppHealthService health,
     IDockerRouteSync routeSync,
+    IProxyRouteRenderer routes,
     DockerTemplateCatalog templates,
     IOutbox outbox,
     IOptions<ProvisioningOptions> options,
@@ -73,6 +74,7 @@ public sealed class DockerAppRunExecutionService(
     private const string ImagesFormat = "Images: {0}";
     private const string ProjectFreeFormat = "Project '{0}' is free or already managed by TimeOps.";
     private const string WrittenFormat = "~/{0}/{1}/{2} written (mode 600)";
+    private const string ProxyFileWrittenFormat = "~/{0}/{1}/dynamic/{2} written (mode 600)";
     private const string KeptLine = "Volumes and the project directory were kept.";
     private const string ContainerFormat = "{0}: {1}{2}, {3}, {4}";
     private const string HealthFormat = " ({0})";
@@ -273,6 +275,14 @@ public sealed class DockerAppRunExecutionService(
                 await reporter.StepAsync(DockerAppRunSteps.Write, ct);
                 await client.WriteAsync(project, compose!, envFile, ct);
                 reporter.Line(Format(WrittenFormat, ComposeProject.BaseDirectory, project.Name, ComposeProject.ComposeFileName));
+                if (app.Role == DockerAppRole.Proxy)
+                {
+                    // dynamic/ must belong to the login user before compose bind-mounts it (a missing source becomes root's
+                    // and the route sync could only take it back with sudo). Install does this first; a proxy applied
+                    // again (a reinstalled host, the proxy dialog's Apply) gets it here.
+                    await client.WriteProxyFileAsync(project, DockerProxy.SharedFile, routes.RenderShared(), ct);
+                    reporter.Line(Format(ProxyFileWrittenFormat, ComposeProject.BaseDirectory, project.Name, DockerProxy.SharedFile));
+                }
                 await reporter.StepAsync(DockerAppRunSteps.Pull, ct);
                 await client.PullAsync(project, longTimeout, Log, ct);
                 await reporter.StepAsync(DockerAppRunSteps.Up, ct);
