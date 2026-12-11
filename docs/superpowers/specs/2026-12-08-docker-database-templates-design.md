@@ -83,6 +83,7 @@ Qdrant, Chroma, Valkey and Elasticsearch also through the opt-in real-Docker tes
 | **SQL Server** (`sqlserver`) | `mcr.microsoft.com/mssql/server:2022-latest` | 1433 | `MSSQL_SA_PASSWORD` for `sa`, pattern = SQL Server's policy | `sqlcmd` with `SQLCMDPASSWORD` | `sqlserver://sa:{password}@{host}:1433` |
 | **RabbitMQ** (`rabbitmq`) | `rabbitmq:4.3-management` (`4.2-management`) | 5672 AMQP, 15672 management UI (also the `web` section) | `RABBITMQ_DEFAULT_USER` / `_PASS`, first start only; `hostname: rabbitmq` fixed (data lives under the node name) | `rabbitmq-diagnostics -q ping` | `amqp://{user}:{password}@{host}:{port}` |
 | **Meilisearch** (`meilisearch`) | `getmeili/meilisearch:v1.60` (`v1.59`) | 7700 | `MEILI_MASTER_KEY` (production mode, analytics off) | `curl /health` (no key) | `http://{host}:{port}`, key named |
+| **ObjectStore** (`objectstore`, added 2026-12-11) | `ghcr.io/time-forge/objectstore:0.1.0-dev.9` (public; tags have no `v`) | 9000 S3 API, 9001 admin UI (the `web` section) | root access key pair `ObjectStore__S3__RootAccessKey` / `RootSecretKey`; master key written by the entrypoint to `/tmp/master.key` (600, no newline) for `ObjectStore__MasterKeyFile`: a generated key (32 letters and digits) is read as 32 raw bytes, a typed `openssl rand -base64 32` (44 characters) as Base64; `MASTER_KEY` unset before `exec`; public S3 URL, secure cookies | bash `/dev/tcp` on `/health/live` (no wget or curl) | `http://{host}:{port}`, user = access key, secret key named |
 
 Decisions of this batch:
 
