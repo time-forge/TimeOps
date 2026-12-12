@@ -26,6 +26,10 @@ API: `docs/api/builds.md`.
 - **Cancellation contract**: on timeout or cancel an `IBuildShell` sends `TERM` first (an SSH `signal` request), waits a
   few seconds, then closes the channel. Closing alone leaves docker (and secret files) running on the host. The script
   runs docker in the background, forwards INT/TERM/HUP to it and removes its work directory in an EXIT trap.
+  The runner starts with `exec`: sshd runs it in the login shell, and dash (Debian's `/bin/sh`) does not replace itself
+  with the last command of `-c`, so without it a signal reaches only that shell and the build goes on.
+- Engine tests put no system directory on the PATH (`FakeDockerHost` links the tools the scripts need): a real docker on
+  the test machine (CI runners have one) must never answer for the fake.
 - **docker writes nothing into the work dir**: through `sudo -n docker` it runs as root, and the login user could not
   read or remove its files. No `--iidfile` / `--metadata-file` / `--config` on the build: always `--load`, the id from
   `image inspect`; push is a separate `docker push` with a private `--config` holding only the login (push only reads

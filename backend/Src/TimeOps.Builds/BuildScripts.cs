@@ -11,13 +11,15 @@ namespace TimeOps.Builds;
 internal static class BuildScripts
 {
     /// <summary>
-    /// Reads the script length, copies exactly that many bytes (<c>dd bs=1</c> never reads ahead) into a private temp file and
+    /// Starts with <c>exec</c>: sshd runs the command in the login shell, and dash (unlike bash) does not replace itself with
+    /// the last command of <c>-c</c>, so a signal would reach only that outer shell and the build would go on. Then reads
+    /// the script length, copies exactly that many bytes (<c>dd bs=1</c> never reads ahead) into a private temp file and
     /// <c>exec</c>s it with the file's path as <c>$1</c> (the script deletes it first): a signal sent to the command (SSH
     /// <c>signal</c> request) reaches the script itself, whose traps stop docker and clean up. The rest of stdin stays for
     /// <c>docker buildx build -</c>.
     /// </summary>
     public const string Runner =
-        "sh -c 'umask 077; f=$(mktemp) || exit 125; trap \"rm -f \\\"$f\\\"\" EXIT; trap \"exit 129\" HUP INT TERM; " +
+        "exec sh -c 'umask 077; f=$(mktemp) || exit 125; trap \"rm -f \\\"$f\\\"\" EXIT; trap \"exit 129\" HUP INT TERM; " +
         "IFS= read -r n || exit 126; case \"$n\" in \"\"|*[!0-9]*) exit 126;; esac; " +
         "dd bs=1 count=\"$n\" of=\"$f\" 2>/dev/null || exit 126; trap - EXIT HUP INT TERM; exec sh \"$f\" \"$f\"'";
 

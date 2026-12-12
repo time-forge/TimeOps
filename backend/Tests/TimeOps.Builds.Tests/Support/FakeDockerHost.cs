@@ -108,7 +108,9 @@ internal sealed class FakeDockerHost : IDisposable
         Directory.CreateDirectory(Home);
         if (withDocker) WriteExecutable("docker", FakeDocker);
         WriteExecutable("sudo", FakeSudo);
-        Environment["PATH"] = $"{Bin}:/usr/bin:/bin";
+        // No system directory on the PATH: a real docker (CI runners have one) must never answer for the fake or its absence.
+        LinkTools();
+        Environment["PATH"] = $"{Bin}:{Tools}";
         Environment["HOME"] = Home;
         Environment["FAKE_ROOT"] = _root;
         Environment["TMPDIR"] = Temp;
@@ -123,6 +125,27 @@ internal sealed class FakeDockerHost : IDisposable
     public string Temp => Path.Combine(_root, "tmp");
 
     private string Bin => Path.Combine(_root, "bin");
+
+    private string Tools => Path.Combine(_root, "tools");
+
+    /// <summary>Every command the scripts and the fakes use, except docker and sudo.</summary>
+    private static readonly string[] ToolNames =
+    [
+        "sh", "mktemp", "rm", "dd", "cat", "base64", "mkdir", "ln", "tail", "head", "tr", "sed", "cp", "cut", "grep", "chmod", "sleep",
+        "kill", "printf", "echo", "env", "ls", "true", "false", "test", "[",
+    ];
+
+    private static readonly string[] SystemDirectories = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
+
+    private void LinkTools()
+    {
+        Directory.CreateDirectory(Tools);
+        foreach (var tool in ToolNames)
+        {
+            var found = SystemDirectories.Select(d => Path.Combine(d, tool)).FirstOrDefault(File.Exists);
+            if (found is not null) File.CreateSymbolicLink(Path.Combine(Tools, tool), found);
+        }
+    }
 
     public LocalBuildShell CreateShell() => new(Environment);
 
