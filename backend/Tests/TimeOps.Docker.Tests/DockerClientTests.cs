@@ -26,6 +26,38 @@ public sealed class DockerClientTests : IDisposable
         Assert.False(versions.UsesSudo);
     }
 
+    /// <summary>
+    /// A cancelled run stops the compose command it is in: TERM to the command reaches the script (the runner execs it,
+    /// also when the login shell is dash), which passes it on to docker and exits; its script file is already gone.
+    /// </summary>
+    [Fact]
+    public async Task Up_Cancelled_PassesTheSignalToCompose_AndLeavesNoScriptFile()
+    {
+        await Client.WriteAsync(_project, Compose, null, Ct);
+        _host.Environment["FAKE_DOCKER_SLEEP_ON"] = "up";
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        void CancelWhenUp(string line, bool _)
+        {
+            if (line == "#sleeping") cts.Cancel();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Client.UpAsync(_project, 60, CancelWhenUp, cts.Token));
+
+        Assert.True(_host.ExitedAfterTerm);
+        Assert.Equal("cancelled\n", File.ReadAllText(_host.CancelledPath));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_host.Temp));
+    }
+
+    [Fact]
+    public async Task Scripts_RemoveTheirOwnFile_WhenTheyEnd()
+    {
+        await Client.WriteAsync(_project, Compose, "TOKEN=\"x\"\n", Ct);
+        await Client.CheckAsync(Ct);
+        await Client.UpAsync(_project, 60, (_, _) => { }, Ct);
+
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_host.Temp));
+    }
+
     [Fact]
     public async Task Check_WithoutDaemonAccess_FailsWithNoDaemonAccess()
     {

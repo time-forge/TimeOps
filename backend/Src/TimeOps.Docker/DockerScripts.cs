@@ -10,12 +10,15 @@ namespace TimeOps.Docker;
 internal static class DockerScripts
 {
     /// <summary>
-    /// The provisioning engine's runner, wrapped in <c>sh -c</c> so any login shell runs it the same, plus traps: the
-    /// script file (it may carry secret values, base64) is removed on exit, also when the SSH session drops (HUP) or the
-    /// run is stopped (INT, TERM).
+    /// The script arrives on stdin into a private temp file (it may carry secret values, base64), removed by traps until the
+    /// script runs; then the script is <c>exec</c>ed with its path as <c>$1</c> and removes it first (<see cref="Prelude"/>).
+    /// Both shells are <c>exec</c>ed: sshd runs the command in the login shell, and dash (Debian's <c>/bin/sh</c>), unlike
+    /// bash, does not replace itself with the last command of <c>-c</c>; a stop signal (SSH <c>signal</c> request) must
+    /// reach the script itself, whose traps pass it on to the docker command running (<c>timeops_run</c>).
     /// </summary>
     public const string Runner =
-        "sh -c 'umask 077; f=$(mktemp) || exit 125; trap \"rm -f \\\"$f\\\"\" EXIT; trap \"exit 129\" HUP INT TERM; cat > \"$f\"; sh \"$f\" < /dev/null'";
+        "exec sh -c 'umask 077; f=$(mktemp) || exit 125; trap \"rm -f \\\"$f\\\"\" EXIT; trap \"exit 129\" HUP INT TERM; cat > \"$f\"; " +
+        "trap - EXIT HUP INT TERM; exec sh \"$f\" \"$f\" < /dev/null'";
 
     public const string ProjectVariable = "TIMEOPS_DOCKER_PROJECT";
     public const string ComposeVariable = "TIMEOPS_DOCKER_COMPOSE_B64";
@@ -72,10 +75,20 @@ internal static class DockerScripts
     public const string FileKey = "file";
 
     /// <summary>
-    /// Finds docker and how to reach the daemon (<c>$D</c>: <c>docker</c>, or <c>sudo -n docker</c> when the login user is
-    /// not in the <c>docker</c> group).
+    /// Removes the script's own file (<c>$1</c>, from <see cref="Runner"/>). Then the stop traps: a long docker command runs
+    /// through <c>timeops_run</c>, in the background with the script <c>wait</c>ing (a shell runs a trap only once its
+    /// foreground command ends, but at once during <c>wait</c>), so INT / TERM / HUP is passed on to it (sudo relays it)
+    /// and the script exits once it stopped. Then finds docker and how to reach the daemon (<c>$D</c>: <c>docker</c>, or
+    /// <c>sudo -n docker</c> when the login user is not in the <c>docker</c> group).
     /// </summary>
     private const string Prelude = """
+        if [ -n "${1:-}" ]; then rm -f "$1"; fi
+        set --
+        CHILD=""
+        trap 'if [ -n "$CHILD" ]; then kill -TERM "$CHILD" 2>/dev/null; wait "$CHILD"; fi; exit 143' TERM
+        trap 'if [ -n "$CHILD" ]; then kill -INT "$CHILD" 2>/dev/null; wait "$CHILD"; fi; exit 130' INT
+        trap 'if [ -n "$CHILD" ]; then kill -HUP "$CHILD" 2>/dev/null; wait "$CHILD"; fi; exit 129' HUP
+        timeops_run() { "$@" </dev/null & CHILD=$!; wait "$CHILD"; rc=$?; CHILD=""; return "$rc"; }
         command -v docker >/dev/null 2>&1 || exit 91
         if docker info >/dev/null 2>&1; then D="docker"; S=0
         elif sudo -n docker info >/dev/null 2>&1; then D="sudo -n docker"; S=1
@@ -167,20 +180,20 @@ internal static class DockerScripts
 
     public const string Pull = StoredEnv + """
         cd "$DIR" || exit 94
-        $D compose "$@" -p "$P" -f compose.yaml pull --ignore-buildable
+        timeops_run $D compose "$@" -p "$P" -f compose.yaml pull --ignore-buildable
         """;
 
     public const string Up = StoredEnv + """
         cd "$DIR" || exit 94
-        $D compose "$@" -p "$P" -f compose.yaml up -d --remove-orphans --wait --wait-timeout "$TIMEOPS_DOCKER_WAIT"
+        timeops_run $D compose "$@" -p "$P" -f compose.yaml up -d --remove-orphans --wait --wait-timeout "$TIMEOPS_DOCKER_WAIT"
         """;
 
     /// <summary>Volumes and the project directory are kept (relative bind mounts hold data); the secret values file goes.</summary>
     public const string Down = StoredEnv + """
         if [ -f "$DIR/compose.yaml" ]; then
-          cd "$DIR" && $D compose "$@" -p "$P" -f compose.yaml down --remove-orphans || exit $?
+          cd "$DIR" && timeops_run $D compose "$@" -p "$P" -f compose.yaml down --remove-orphans || exit $?
         else
-          $D compose -p "$P" down --remove-orphans || exit $?
+          timeops_run $D compose -p "$P" down --remove-orphans || exit $?
         fi
         rm -f "$DIR/.timeops.env"
         """;

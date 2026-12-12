@@ -60,6 +60,11 @@ Design: `docs/superpowers/specs/2026-12-04-docker-target-design.md`; API: `docs/
   action wins; compose's own dry-run lines are not logged, one summary line per change is). Apply runs the same dry run
   before writing, so every apply records its changes.
 - Every command has a timeout and the run's `CancellationToken`.
+- **A stop reaches docker** (fixed 2026-12-12): the runner starts with `exec` (dash, Debian's `/bin/sh`, does not
+  replace itself with the last command of `-c`, so a signal would stop only the login shell), and long compose commands
+  (`pull`, `up`, `down`) run through the prelude's `timeops_run`: in the background with the script `wait`ing, so the
+  TERM / INT / HUP traps pass the signal on to compose (sudo relays it). Containers already started stay. Wrap any new
+  long command the same way; short reads (check, validate, dry run, ps, logs) run directly.
 
 ## Environments
 
@@ -140,8 +145,8 @@ Spec: `docs/superpowers/specs/2026-12-04-docker-secrets-design.md`.
   never in the compose file, a log line or the command line. `ComposeEnvFile` is the one encoder (double quoted;
   `\r` refused); change it only together with `RealDockerTests`.
 - Between runs `.timeops.env` holds the values in plain text (mode 600, login user only), like a compose file with
-  passwords would; uninstall removes it. The runner's script file (base64 values) is removed by traps on exit, HUP,
-  INT and TERM.
+  passwords would; uninstall removes it. The runner `exec`s the script with its own file as `$1`, and the
+  script removes that file (base64 values) first.
 - Masking has `ValueMask`'s limits: values shorter than `ValueMask.MinLength` are not masked, and a value echoed in
   another encoding (compose's `$$`) is not recognised.
 - "In use" checks for Docker applications use their **current** groups only (Kubernetes applications also check the

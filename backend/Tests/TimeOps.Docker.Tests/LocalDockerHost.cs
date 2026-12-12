@@ -13,7 +13,9 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
     /// <c>FAKE_DOCKER_LS</c>: what <c>compose ls</c> prints; <c>FAKE_DOCKER_FAIL</c>: a compose subcommand that fails
     /// (with <c>FAKE_DOCKER_FAIL_MESSAGE</c> as its error line, if set);
     /// <c>FAKE_DOCKER_PUBLISHED</c>: the port container <c>edge</c> publishes (<c>ps --filter publish=</c>);
-    /// <c>FAKE_DOCKER_LOGS</c>: what <c>logs</c> prints (on stderr, like a container logging to stderr).
+    /// <c>FAKE_DOCKER_LOGS</c>: what <c>logs</c> prints (on stderr, like a container logging to stderr);
+    /// <c>FAKE_DOCKER_SLEEP_ON</c>: a compose subcommand (<c>up</c>) that prints <c>#sleeping</c> and runs until a signal,
+    /// then writes <c>cancelled</c> to the file <c>cancelled</c>.
     /// </summary>
     private const string FakeDocker = """
         #!/bin/sh
@@ -26,6 +28,17 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
           logs) if [ -n "${FAKE_DOCKER_LOGS:-}" ]; then printf '%s\n' "$FAKE_DOCKER_LOGS" >&2; exit 0; fi; echo "line one"; echo "line two" >&2; echo "args: $*"; exit 0 ;;
         esac
         if [ "$1" = compose ]; then
+          if [ -n "${FAKE_DOCKER_SLEEP_ON:-}" ]; then
+            for a in "$@"; do
+              if [ "$a" = "$FAKE_DOCKER_SLEEP_ON" ]; then
+                echo "#sleeping" >&2
+                sleep 60 & s=$!
+                trap 'kill "$s" 2>/dev/null; echo cancelled > "$FAKE_DOCKER_CANCELLED"; exit 1' INT TERM HUP
+                wait "$s"
+                exit 0
+              fi
+            done
+          fi
           for a in "$@"; do
             if [ -n "${FAKE_DOCKER_FAIL:-}" ] && [ "$a" = "$FAKE_DOCKER_FAIL" ]; then echo "${FAKE_DOCKER_FAIL_MESSAGE:-boom: $a failed}" >&2; exit 3; fi
           done
@@ -50,6 +63,7 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
     {
         Directory.CreateDirectory(Bin);
         Directory.CreateDirectory(Home);
+        Directory.CreateDirectory(Temp);
         var docker = Path.Combine(Bin, "docker");
         File.WriteAllText(docker, FakeDocker.ReplaceLineEndings("\n") + "\n");
         File.SetUnixFileMode(docker, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -64,6 +78,20 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
     private string Bin => Path.Combine(_root, "bin");
 
     public string LogPath => Path.Combine(_root, "docker.log");
+
+    /// <summary>Where the fake writes <c>cancelled</c> when a sleeping compose command got a signal.</summary>
+    public string CancelledPath => Path.Combine(_root, "cancelled");
+
+    /// <summary>
+    /// The host side's temp directory (<c>mktemp</c>): empty again after every run, cancelled ones included. GNU mktemp
+    /// (Linux, CI) honours <c>TMPDIR</c>; macOS's ignores it, so there the emptiness checks prove nothing.
+    /// </summary>
+    public string Temp => Path.Combine(_root, "tmp");
+
+    /// <summary>A cancelled command exited after TERM alone, within the grace period (its traps stopped docker).</summary>
+    public bool ExitedAfterTerm { get; private set; }
+
+    private static readonly TimeSpan Grace = TimeSpan.FromSeconds(15);
 
     public Dictionary<string, string> Environment { get; } = new();
 
@@ -89,6 +117,8 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
         start.Environment["PATH"] = $"{Bin}:/usr/bin:/bin";
         start.Environment["HOME"] = Home;
         start.Environment["FAKE_DOCKER_LOG"] = LogPath;
+        start.Environment["FAKE_DOCKER_CANCELLED"] = CancelledPath;
+        start.Environment["TMPDIR"] = Temp;
         foreach (var (name, value) in Environment) start.Environment[name] = value;
 
         using var process = Process.Start(start)!;
@@ -100,9 +130,34 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
         process.StandardInput.Close();
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(timeout);
-        await process.WaitForExitAsync(limit.Token);
+        try
+        {
+            await process.WaitForExitAsync(limit.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // As an SSH session: TERM to the command only (its children get nothing from us), a grace period, then the tree.
+            await TerminateAsync(process);
+            throw;
+        }
         process.WaitForExit(); // flush the async readers
         return process.ExitCode;
+    }
+
+    private async Task TerminateAsync(Process process)
+    {
+        using (var kill = Process.Start(new ProcessStartInfo("kill", ["-TERM", process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)])))
+            if (kill is not null) await kill.WaitForExitAsync();
+        using var grace = new CancellationTokenSource(Grace);
+        try
+        {
+            await process.WaitForExitAsync(grace.Token);
+            ExitedAfterTerm = true;
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+        }
     }
 
     public void Dispose()
