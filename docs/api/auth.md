@@ -61,7 +61,7 @@ At most 50 active tokens per user. `ApiTokenResponse`: `id`, `name`, `displayPre
 | Code | Status | Meaning | Client action |
 |---|---|---|---|
 | `UNAUTHORIZED` | 401 | No valid session on any protected endpoint | Go to `/login?redirect=<page>` |
-| `FORBIDDEN` | 403 | Signed in, but the role is not allowed; or an unsafe request (POST/PUT/PATCH/DELETE) from another origin (`Sec-Fetch-Site` not `same-origin`) | Show "not allowed" |
+| `FORBIDDEN` | 403 | Signed in, but the role is not allowed; or an unsafe request (POST/PUT/PATCH/DELETE) from another origin (`Sec-Fetch-Site` not `same-origin`); or any request to a hub (`/hubs/*`, the WebSocket handshake included) from another origin (`Sec-Fetch-Site` not `same-origin`, or without it an `Origin` whose host and port differ from `Host`) | Show "not allowed" |
 | `AUTH_INVALID_CREDENTIALS` | 401 | Unknown email or wrong password (same answer for both) | Show the message on the login form |
 | `AUTH_LOCKED_OUT` | 403 | 5 failed attempts; locked for 5 minutes | Show the message; retry later |
 | `AUTH_SETUP_COMPLETED` | 409 | Setup was already done | Go to `/login` |

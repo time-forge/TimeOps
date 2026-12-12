@@ -41,6 +41,9 @@ paths:
   configuring, drop or seed the database inside `ConfigureServices`, or keep static mutable configuration.
 - `Conventions/ErrorCatalogTests` guards the error contract (UPPER_SNAKE_CASE, feature prefix, unique codes).
 - One folder per feature under `backend/Tests/TimeOps.IntegrationTests/FeatureTests/{Feature}Test/`.
+- Security tests go in `FeatureTests/SecurityTest/{Area}/` (`RequestForgery`, `Authentication`, `Tenancy`, ...; layout in
+  `docs/security.md` SEC-101) and carry `[Trait(TestTraits.Category, TestTraits.Security)]`, engine tests included;
+  run them alone with `dotnet test --solution TimeOps.slnx --filter-trait "Category=Security"`.
 - Test names: `Action_Condition_ExpectedResult` (e.g. `Create_WithTakenSlug_ReturnsConflict`).
 - Cover the success path and every error result a service or endpoint can return.
 - External systems are faked behind their ports (`IRemoteShell`, `IImageBuilder`, `IGitSourceProvider`, ...) or a
