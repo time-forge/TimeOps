@@ -100,6 +100,22 @@ public sealed class DockerDomainTests(DockerApiFactory api) : IClassFixture<Dock
         }
     }
 
+    /// <summary>Polls until the host has no open route sync message (the worker handled it and released the host's lease).</summary>
+    private async Task RouteSyncDoneAsync(Host host)
+    {
+        var deadline = DateTime.UtcNow + WaitLimit;
+        while (true)
+        {
+            await using (var scope = api.Services.CreateAsyncScope())
+            {
+                var outbox = scope.ServiceProvider.GetRequiredService<IOutboxMessageRepository>();
+                if (!await outbox.HasOpenAsync(host.Ws.Id, OutboxMessageTypes.DockerRouteSync, host.Docker.Id, Ct)) return;
+            }
+            if (DateTime.UtcNow > deadline) throw new TimeoutException("The host's route sync is still open.");
+            await Task.Delay(50, Ct); // polling the worker, not a timing assertion
+        }
+    }
+
     private async Task WaitAsync(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow + WaitLimit;
@@ -441,6 +457,8 @@ public sealed class DockerDomainTests(DockerApiFactory api) : IClassFixture<Dock
     {
         var host = await HostAsync();
         await InstallProxyAsync(host);
+        // The proxy's apply published a route sync of the host: the real outbox worker may hold the host's lease right now.
+        await RouteSyncDoneAsync(host);
         var work = new OutboxWork(host.Ws.Id, OutboxMessageTypes.DockerRouteSync, host.Docker.Id, "test-claim", 1);
         await using var scope = api.Services.CreateAsyncScope();
         var handler = scope.ServiceProvider.GetServices<IOutboxHandler>().OfType<DockerRouteSyncHandler>().Single();
