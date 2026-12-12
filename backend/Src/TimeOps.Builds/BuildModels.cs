@@ -30,3 +30,12 @@ public sealed class BuildException(BuildFailure failure, string message) : Excep
 {
     public BuildFailure Failure { get; } = failure;
 }
+
+/// <summary>Which images <see cref="ImageBuilder.ListImagesAsync"/> returns: tagged images of <see cref="Repository"/> (a name without tag) carrying every <see cref="LabelFilters"/> entry (<c>key</c> or <c>key=value</c>).</summary>
+public sealed record ImageQuery(string Repository, IReadOnlyList<string> LabelFilters);
+
+/// <summary>A tagged image of the host: <see cref="Reference"/> is <c>name:tag</c>; <see cref="CreatedAt"/> UTC.</summary>
+public sealed record HostImageRef(string Reference, DateTime CreatedAt);
+
+/// <summary>What <see cref="ImageBuilder.RemoveImagesAsync"/> did with one reference: removed, or kept with docker's reason (in use).</summary>
+public sealed record ImageRemovalResult(string Reference, bool Removed, string? Reason);

@@ -105,7 +105,7 @@ public sealed class BuildTests(BuildApiFactory api) : IClassFixture<BuildApiFact
         Assert.Equal(done.Run.SourcePath, api.Hosts.Labels[hostId][BuildLabels.Source]);
         Assert.True(done.Run.ContextBytes > 0);
         Assert.True(api.Hosts.ContextBytes[hostId] > 0);
-        Assert.Equal([BuildRunSteps.FetchSource, BuildRunSteps.Connect, BuildRunSteps.BuildImage], done.Steps.Select(s => s.Name));
+        Assert.Equal([BuildRunSteps.FetchSource, BuildRunSteps.Connect, BuildRunSteps.BuildImage, BuildRunSteps.CleanUpImages], done.Steps.Select(s => s.Name));
         Assert.All(done.Steps, s => Assert.Equal("ok", s.Status));
         var logs = await LogsAsync(ws, done.Run.Id);
         Assert.Contains(logs, l => l.Text == FakeBuildHosts.BuildLine);
@@ -247,6 +247,49 @@ public sealed class BuildTests(BuildApiFactory api) : IClassFixture<BuildApiFact
         await ApiAssert.Error(await ws.Client.GetAsync($"{BuildsUrl(ws)}?status=nope", Ct), HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
         await ApiAssert.Error(await ws.Client.PostAsync($"{BuildUrl(ws, Guid.NewGuid())}/rebuild", null, Ct), HttpStatusCode.NotFound,
             BuildErrors.Codes.NotFound);
+    }
+
+    [Fact]
+    public async Task Build_KeepsTheThreeNewestImagesOfItsName_AndNeverOthers()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var hostId = api.Hosts.Add("builder-11");
+        var dir = NewDirectory();
+        // Not TimeOps' (no labels), another workspace's, and another image name: never candidates.
+        api.Hosts.AddImage(hostId, new FakeBuildHosts.FakeImage("shop/web:by-hand", DateTime.UnixEpoch, new Dictionary<string, string>()));
+        api.Hosts.AddImage(hostId, new FakeBuildHosts.FakeImage("shop/web:elsewhere", DateTime.UnixEpoch, new Dictionary<string, string>
+        {
+            [BuildLabels.Build] = Guid.NewGuid().ToString(), [BuildLabels.Workspace] = Guid.NewGuid().ToString(),
+        }));
+        await BuildToEndAsync(ws, PathBuild(hostId, dir, imageName: "shop/api") with { ImageTag = "1" });
+        var tags = new[] { "1", "2", "3", "4", "5" };
+        BuildRunDetailResponse last = null!;
+        foreach (var tag in tags)
+            last = await BuildToEndAsync(ws, PathBuild(hostId, dir, imageName: "shop/web") with { ImageTag = tag });
+
+        Assert.Equal(RunStatus.Succeeded, last.Run.Status);
+        Assert.Equal(BuildRunSteps.CleanUpImages, last.Steps[^1].Name);
+        Assert.Equal(["shop/web:by-hand", "shop/web:elsewhere", "shop/api:1", "shop/web:3", "shop/web:4", "shop/web:5"],
+            api.Hosts.ImageReferences(hostId));
+        var logs = await LogsAsync(ws, last.Run.Id);
+        Assert.Contains(logs, l => l.Text == "Removed shop/web:2");
+    }
+
+    [Fact]
+    public async Task Build_ImageInUse_IsKept_AndTheBuildSucceeds()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var hostId = api.Hosts.Add("builder-12");
+        var dir = NewDirectory();
+        foreach (var tag in new[] { "1", "2", "3" })
+            await BuildToEndAsync(ws, PathBuild(hostId, dir, imageName: "shop/used") with { ImageTag = tag });
+        api.Hosts.InUse["shop/used:1"] = true;
+
+        var done = await BuildToEndAsync(ws, PathBuild(hostId, dir, imageName: "shop/used") with { ImageTag = "4" });
+
+        Assert.Equal(RunStatus.Succeeded, done.Run.Status);
+        Assert.Contains("shop/used:1", api.Hosts.ImageReferences(hostId));
+        Assert.Contains(await LogsAsync(ws, done.Run.Id), l => l.Text.StartsWith("Kept shop/used:1: ", StringComparison.Ordinal));
     }
 
     [Fact]

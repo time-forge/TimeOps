@@ -59,6 +59,7 @@ public static class BuildRunSteps
     public const string FetchSource = "Fetch source";
     public const string Connect = "Connect";
     public const string BuildImage = "Build image";
+    public const string CleanUpImages = "Clean up images";
 }
 
 /// <summary>The source cache's owner kind of a build's checkout (the cache worker asks the build whether it is still active).</summary>

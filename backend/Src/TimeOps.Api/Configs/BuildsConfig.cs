@@ -5,7 +5,8 @@ namespace TimeOps.Api.Configs;
 
 internal static class BuildsConfig
 {
-    private const string InvalidMessage = "Builds options are invalid: every PathRoots entry must be an absolute directory path.";
+    private const string InvalidMessage =
+        "Builds options are invalid: every PathRoots entry must be an absolute directory path, ImagesToKeep 0–100.";
 
     /// <summary>Host config of the Builds feature (section <c>Builds</c>) and its live events; services and ports are registered by Infra.</summary>
     public static IServiceCollection AddTimeOpsBuilds(this IServiceCollection services, IConfiguration configuration)

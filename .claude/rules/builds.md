@@ -41,7 +41,7 @@ API: `docs/api/builds.md`.
 - **Ports only**: the feature reaches sources and hosts through `IBuildSources` and `IBuildHosts` (Application); Infra
   implements them with the existing features (`Infra/Builds`). Never inject another feature's repository or service
   into a Builds service: if Builds moves to an application of its own, the ports become HTTP clients and nothing else changes.
-- Allowed besides the ports: the workspace check (`IWorkspaceRepository`: the tenant root, not a feature) and the shared
+- Allowed besides the ports: runtime settings through `ISettingsService.GetBuilds()`, the workspace check (`IWorkspaceRepository`: the tenant root, not a feature) and the shared
   run infrastructure every run kind uses (`IRunLogBuffer`, `IRunCancellation`, `RunLogChunker`, `StepStatuses`,
   `AppRunRecords` step JSON, `ProvisioningOptions` lease / log limits, `LeasedRunWorker`).
 - `build_runs` / `build_run_logs` have `workspace_id` and **no FK** to repositories or hosts (name snapshots).
@@ -55,4 +55,10 @@ API: `docs/api/builds.md`.
   `io.timeops.workspace`, `io.timeops.source`, `org.opencontainers.image.revision`); labels are set only at build time
   and are never a secret or a build value. The engine takes any labels (`BuildRequest.Labels`: lower-case reverse-DNS
   keys, one-line values, at most 100) as `--label` arguments built from the script's base64 list.
+- **Old images** (decided 2026-12-12): at the end of every successful build, step "Clean up images" keeps the
+  `Builds:ImagesToKeep` (default 3, 0 = off) newest images of the same image name that carry this workspace's build
+  labels, plus the image just built; older ones go with `docker rmi` without force, so one a container uses (running
+  or stopped) is kept. `BuildImageRetention` is the one rule; the engine only lists (`ListImagesAsync`, label and
+  reference filters) and removes (`RemoveImagesAsync`). A cleanup failure is a log line, never a failed build. Images
+  of another workspace, without the labels or of another name are never listed, so never removed.
 - Builds are not audited (as Docker application runs).

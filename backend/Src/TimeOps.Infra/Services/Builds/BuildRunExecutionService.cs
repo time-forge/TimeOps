@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Features.Builds;
 using TimeOps.Application.Features.Runs;
+using TimeOps.Application.Features.Settings;
 using TimeOps.Builds;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
@@ -22,6 +23,7 @@ public sealed class BuildRunExecutionService(
     IBuildEvents events,
     IRunLogBuffer buffer,
     IRunCancellation cancellation,
+    ISettingsService settings,
     IOptions<ProvisioningOptions> options,
     TimeProvider time,
     ILogger<BuildRunExecutionService> logger) : IBuildRunExecutionService
@@ -40,6 +42,13 @@ public sealed class BuildRunExecutionService(
     private const string NoCacheSuffix = ", no cache";
     private const string BuiltFormat = "Built {0}: {1} ({2:N0} bytes of context, {3:F1} s)";
     private const int ShortSha = 12;
+    private static readonly TimeSpan CleanupTimeout = TimeSpan.FromMinutes(2);
+    private const string KeepingFormat = "Keeping the {0} newest image(s) of {1} built by TimeOps; {2} older one(s) to remove";
+    private const string NothingToCleanFormat = "{0} image(s) of {1} built by TimeOps: nothing to remove (keeping {2})";
+    private const string RemovedFormat = "Removed {0}";
+    private const string KeptInUseFormat = "Kept {0}: {1}";
+    private const string InUseReason = "in use";
+    private const string CleanupFailedFormat = "! Cleaning up old images failed (the build itself succeeded): {0}";
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
@@ -129,7 +138,37 @@ public sealed class BuildRunExecutionService(
         var result = await builder.BuildAsync(request, line => reporter.Line(line.Text), ct);
         outcome.Result = result;
         reporter.Line(Format(BuiltFormat, reference, result.ImageId, result.ContextBytes, result.Duration.TotalSeconds));
+        await CleanUpAsync(run, builder, reference, reporter, ct);
         return (RunStatus.Succeeded, null);
+    }
+
+    /// <summary>
+    /// Removes the images of this image name TimeOps built in this workspace beyond the newest
+    /// <see cref="BuildSettings.ImagesToKeep"/> (<see cref="BuildImageRetention"/>). A failure is logged and never fails
+    /// the build: the image is built and loaded already.
+    /// </summary>
+    private async Task CleanUpAsync(BuildRun run, ImageBuilder builder, string reference, BuildRunReporter reporter, CancellationToken ct)
+    {
+        var keep = settings.GetBuilds().ImagesToKeep;
+        if (keep <= 0) return;
+        await reporter.StepAsync(BuildRunSteps.CleanUpImages, ct);
+        try
+        {
+            var images = await builder.ListImagesAsync(new ImageQuery(run.ImageName, BuildImageRetention.Filters(run.WorkspaceId)), CleanupTimeout, ct);
+            var remove = BuildImageRetention.ToRemove(images, keep, reference);
+            if (remove.Count == 0)
+            {
+                reporter.Line(Format(NothingToCleanFormat, images.Count, run.ImageName, keep));
+                return;
+            }
+            reporter.Line(Format(KeepingFormat, keep, run.ImageName, remove.Count));
+            foreach (var removal in await builder.RemoveImagesAsync(remove, CleanupTimeout, ct))
+                reporter.Line(removal.Removed ? Format(RemovedFormat, removal.Reference) : Format(KeptInUseFormat, removal.Reference, removal.Reason ?? InUseReason));
+        }
+        catch (Exception failed) when (failed is BuildException or IOException or TimeoutException)
+        {
+            reporter.Line(Format(CleanupFailedFormat, failed.Message));
+        }
     }
 
     /// <summary>The context directory with links resolved, when it exists inside the (resolved) source root; otherwise null.</summary>

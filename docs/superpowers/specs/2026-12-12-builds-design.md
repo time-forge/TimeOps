@@ -170,3 +170,21 @@ Kept to additions; each was approved before coding (AGENTS.md "Changing existing
 `AGENTS.md` (layout: `TimeOps.Builds`; dependency rule: Builds ◀── Application), `.claude/rules/builds.md` (engine +
 feature rules, the ports, cancellation contract, `\z` rule), `.claude/rules/jobs.md` (Build runs section),
 `docs/roadmap.md` (§2 items, nav "Builds" built), `docs/database.md`, `docs/api/builds.md`, `docs/user-guide/builds.md`.
+
+## Old images (added 2026-12-12)
+
+Decided with the user: keep **3** per image name per host (`Builds:ImagesToKeep`, appsettings through
+`ISettingsService.GetBuilds()`, 0 = off), cleaned **automatically** at the end of every successful build (no button).
+
+- Step **Clean up images** after Build image, on the build's own SSH session, while the build holds the host's
+  one-active-build lock.
+- Candidates: tagged images of the build's image name carrying `io.timeops.build` and
+  `io.timeops.workspace=<this workspace>` (docker's own label and reference filters). Hand-built images, another
+  workspace's and other names are never listed.
+- `BuildImageRetention.ToRemove`: the newest N by creation time stay, and the image just built always stays (a cached
+  build may keep an older creation time).
+- Removal is `docker rmi <name:tag>` without force: an image a container uses (running or stopped) is kept with
+  docker's reason in the log; removing one tag of an image with several only removes that tag.
+- A failure (list or remove) is a log line `! Cleaning up old images failed …`; the build stays succeeded.
+- Known limit: a built image is on no registry, so a Docker app pointing at a removed tag cannot pull it. "Deploy from a
+  build" will protect the images applications reference.

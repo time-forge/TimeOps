@@ -1,8 +1,9 @@
 namespace TimeOps.Application.Features.Builds;
 
 /// <summary>
-/// Host config of the Builds feature (section <c>Builds</c>; not a runtime setting: it bounds what users may read on the
-/// TimeOps machine, so only whoever runs the host sets it). Validated at startup.
+/// Section <c>Builds</c>, validated at startup. <see cref="PathRoots"/> is host config (it bounds what users may read on
+/// the TimeOps machine, so only whoever runs the host sets it); <see cref="ImagesToKeep"/> is a runtime setting, read only
+/// through <c>ISettingsService.GetBuilds()</c>.
 /// </summary>
 public sealed class BuildsOptions
 {
@@ -14,5 +15,15 @@ public sealed class BuildsOptions
     /// </summary>
     public List<string> PathRoots { get; set; } = [];
 
-    public bool IsValid() => PathRoots.All(r => !string.IsNullOrWhiteSpace(r) && Path.IsPathFullyQualified(r));
+    public const int DefaultImagesToKeep = 3;
+    public const int MaxImagesToKeep = 100;
+
+    /// <summary>
+    /// Images TimeOps built that each image name keeps on a host (the newest; the one just built always counts); older
+    /// ones are removed at the end of every successful build unless a container uses them. 0 = never remove.
+    /// </summary>
+    public int ImagesToKeep { get; set; } = DefaultImagesToKeep;
+
+    public bool IsValid() => PathRoots.All(r => !string.IsNullOrWhiteSpace(r) && Path.IsPathFullyQualified(r))
+                             && ImagesToKeep is >= 0 and <= MaxImagesToKeep;
 }

@@ -120,7 +120,7 @@ Live events reuse `RunLog`/`RunStep` (`SubscribeDocker`) plus `DockerAppRunStatu
 
 `BuildRunWorker` (Api) + `IBuildRunExecutionService` (Infra), same `LeasedRunWorker` base and options. Tables
 `build_runs` / `build_run_logs`; `BuildRunReporter` shares `RunLogChunker`. One active build per Docker host (filtered
-unique index). Steps: Fetch source → Connect → Build image; the checkout is removed when the build ends (repository
+unique index). Steps: Fetch source → Connect → Build image → Clean up images (`Builds:ImagesToKeep`); the checkout is removed when the build ends (repository
 snapshots are owned by `build-<id>`, and `SourceCacheWorker` asks `IBuildRunRepository.IsActiveAsync` for leftovers).
 Live events on `/hubs/builds` (`Subscribe`, `RunLog` / `RunStep` / `BuildStatus`). A rebuild is a new build. Spec:
 `docs/superpowers/specs/2026-12-12-builds-design.md`.

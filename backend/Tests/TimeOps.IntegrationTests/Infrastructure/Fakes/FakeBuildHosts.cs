@@ -9,7 +9,7 @@ namespace TimeOps.IntegrationTests.Infrastructure.Fakes;
 /// <see cref="IBuildHosts"/> for tests: hosts registered by id, each answering the engine's runner like a host with
 /// Docker and buildx would (check values, then a build that reads the whole context and prints an image id).
 /// </summary>
-public sealed class FakeBuildHosts : IBuildHosts
+public sealed partial class FakeBuildHosts : IBuildHosts
 {
     public const string DockerVersion = "27.5.1";
     public const string BuildxVersion = "v0.20.1";
@@ -20,6 +20,14 @@ public sealed class FakeBuildHosts : IBuildHosts
     // The engine's runner protocol (TimeOps.Builds BuildScripts, internal there): keep in step with it.
     private const string TagVariable = "TIMEOPS_BUILD_TAG";
     private const string LabelsVariable = "TIMEOPS_BUILD_LABELS_B64";
+    private const string ImageRepositoryVariable = "TIMEOPS_IMAGES_REPOSITORY";
+    private const string ImageLabelsVariable = "TIMEOPS_IMAGES_LABELS_B64";
+    private const string RemoveVariable = "TIMEOPS_IMAGES_REMOVE_B64";
+    private const string ImageKey = "timeops_image";
+    private const string RemovedKey = "timeops_removed";
+    private const string KeptKey = "timeops_kept";
+    public const string InUseReason = "Error response from daemon: conflict: unable to remove repository reference (must force) - container 0a1b is using its referenced image";
+    private static readonly DateTime FirstImageAt = new(2026, 12, 12, 0, 0, 0, DateTimeKind.Utc);
     private const string DockerVersionKey = "docker_version";
     private const string BuildxVersionKey = "buildx_version";
     private const string SudoKey = "sudo";
@@ -37,6 +45,11 @@ public sealed class FakeBuildHosts : IBuildHosts
 
     private sealed record Host(string Name, Behavior Behavior);
 
+    /// <summary>An image a successful build left on a fake host: created one second after the previous one.</summary>
+    public sealed record FakeImage(string Reference, DateTime CreatedAt, IReadOnlyDictionary<string, string> Labels);
+
+    private int _imageCount;
+
     private readonly ConcurrentDictionary<Guid, Host> _hosts = new();
 
     /// <summary>Set when a <see cref="Behavior.Hang"/> build is running.</summary>
@@ -48,6 +61,26 @@ public sealed class FakeBuildHosts : IBuildHosts
     /// <summary>The image labels of the last build, by host (decoded from the script's list).</summary>
     public ConcurrentDictionary<Guid, IReadOnlyDictionary<string, string>> Labels { get; } = new();
 
+    /// <summary>The images on each host (built ones, and any a test adds); removal takes them out.</summary>
+    public ConcurrentDictionary<Guid, List<FakeImage>> Images { get; } = new();
+
+    /// <summary>References a container uses: <c>rmi</c> refuses them.</summary>
+    public ConcurrentDictionary<string, bool> InUse { get; } = new();
+
+    public IReadOnlyList<string> ImageReferences(Guid hostId)
+    {
+        var images = Images.GetOrAdd(hostId, _ => []);
+        lock (images) return [.. images.Select(i => i.Reference)];
+    }
+
+    public void AddImage(Guid hostId, FakeImage image)
+    {
+        var images = Images.GetOrAdd(hostId, _ => []);
+        lock (images) images.Add(image);
+    }
+
+    private DateTime NextImageTime() => FirstImageAt.AddSeconds(Interlocked.Increment(ref _imageCount));
+
     public Guid Add(string name, Behavior behavior = Behavior.Succeed)
     {
         var id = Guid.NewGuid();
@@ -55,6 +88,9 @@ public sealed class FakeBuildHosts : IBuildHosts
         if (behavior == Behavior.Hang) Building = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         return id;
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex("""^([A-Z_0-9]+)=(?:'([A-Za-z0-9+/=]*)'|"\$\(printf '%s' '([A-Za-z0-9+/=]*)' \| base64 -d\)")$""")]
+    private static partial System.Text.RegularExpressions.Regex VariableLine();
 
     public Task<BuildHostInfo?> FindAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct) =>
         Task.FromResult(_hosts.TryGetValue(dockerHostId, out var host) ? new BuildHostInfo(host.Name) : null);
@@ -78,6 +114,10 @@ public sealed class FakeBuildHosts : IBuildHosts
         public async Task<int> RunAsync(string command, Stream stdin, TimeSpan timeout, Action<string, bool> onLine, CancellationToken ct)
         {
             var script = await ReadScriptAsync(stdin, ct);
+            var variables = ReadVariables(script);
+            if (variables.TryGetValue(RemoveVariable, out var remove)) return Remove(remove, onLine);
+            if (variables.TryGetValue(ImageRepositoryVariable, out var repository))
+                return List(repository, variables.GetValueOrDefault(ImageLabelsVariable) ?? string.Empty, onLine);
             if (!script.Contains(TagVariable, StringComparison.Ordinal))
             {
                 onLine($"{DockerVersionKey}{KeySeparator}{DockerVersion}", false);
@@ -103,9 +143,56 @@ public sealed class FakeBuildHosts : IBuildHosts
                     await Task.Delay(Timeout.Infinite, ct);
                     return 143;
                 default:
+                    owner.AddImage(hostId, new FakeImage(variables[TagVariable], owner.NextImageTime(), owner.Labels[hostId]));
                     onLine($"{ImageIdKey}{KeySeparator}{ImageId}", false);
                     return 0;
             }
+        }
+
+        private int List(string repository, string filters, Action<string, bool> onLine)
+        {
+            var wanted = filters.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(f => f.Split('=', 2)).ToList();
+            var images = owner.Images.GetOrAdd(hostId, _ => []);
+            List<FakeImage> matching;
+            lock (images)
+                matching = [.. images.Where(i => i.Reference[..i.Reference.LastIndexOf(':')] == repository
+                    && wanted.All(f => i.Labels.TryGetValue(f[0], out var v) && (f.Length == 1 || v == f[1])))];
+            foreach (var image in matching)
+                onLine($"{ImageKey}{KeySeparator}{image.CreatedAt:O} {image.Reference}", false);
+            return 0;
+        }
+
+        private int Remove(string references, Action<string, bool> onLine)
+        {
+            var images = owner.Images.GetOrAdd(hostId, _ => []);
+            foreach (var reference in references.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (owner.InUse.ContainsKey(reference))
+                {
+                    onLine($"{KeptKey}{KeySeparator}{reference} {InUseReason}", false);
+                    continue;
+                }
+                lock (images) images.RemoveAll(i => i.Reference == reference);
+                onLine($"{RemovedKey}{KeySeparator}{reference}", false);
+            }
+            return 0;
+        }
+
+        /// <summary>
+        /// The script's variable lines (BuildScripts.Compose): <c>NAME='base64'</c> (lists) or
+        /// <c>NAME="$(printf '%s' 'base64' | base64 -d)"</c>; both decoded once.
+        /// </summary>
+        private static Dictionary<string, string> ReadVariables(string script)
+        {
+            var variables = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var line in script.Split('\n'))
+            {
+                var match = VariableLine().Match(line);
+                if (!match.Success) continue;
+                var encoded = match.Groups[2].Success ? match.Groups[2].Value : match.Groups[3].Value;
+                variables[match.Groups[1].Value] = Encoding.UTF8.GetString(Convert.FromBase64String(encoded));
+            }
+            return variables;
         }
 
         /// <summary>The script's <c>LABELS='base64(list)'</c> line: one <c>key base64(value)</c> per line.</summary>

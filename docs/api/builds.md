@@ -28,6 +28,10 @@ Every image a build makes carries the labels `io.timeops.build` (build id), `io.
 (repository name or directory) and, for a repository, `org.opencontainers.image.revision` (the commit):
 `docker image inspect --format '{{json .Config.Labels}}' <image>`.
 
+After a successful build, step **Clean up images** removes older images of the same image name that this workspace's
+builds made on the host, keeping the newest `Builds:ImagesToKeep` (default 3; 0 = never remove) and the one just built.
+An image a container uses (running or stopped) is kept; a cleanup failure is only a log line (the build still succeeds).
+
 A failed build's `errorMessage` is the builder's own `ERROR` line when there is one (Dockerfile step, missing base
 image), else a message naming what is missing on the host (Docker, daemon access, buildx).
 

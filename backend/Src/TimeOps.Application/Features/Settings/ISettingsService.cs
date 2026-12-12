@@ -23,4 +23,7 @@ public interface ISettingsService
 
     /// <summary>The outbox worker (docs/outbox.md).</summary>
     OutboxSettings GetOutbox();
+
+    /// <summary>Builds: how many images TimeOps built each image name keeps on a host (section <c>Builds</c>).</summary>
+    Builds.BuildSettings GetBuilds();
 }

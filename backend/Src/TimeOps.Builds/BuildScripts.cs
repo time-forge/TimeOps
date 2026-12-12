@@ -151,8 +151,53 @@ internal static class BuildScripts
         fi
         """;
 
+    /// <summary>Label filters of <see cref="ListImages"/> (<c>key</c> or <c>key=value</c>), one per line.</summary>
+    public const string ImageLabelsVariable = "TIMEOPS_IMAGES_LABELS_B64";
+    public const string ImageRepositoryVariable = "TIMEOPS_IMAGES_REPOSITORY";
+
+    /// <summary>References <see cref="RemoveImages"/> removes, one per line.</summary>
+    public const string RemoveVariable = "TIMEOPS_IMAGES_REMOVE_B64";
+
+    public const string ImageKey = "timeops_image";
+    public const string RemovedKey = "timeops_removed";
+    public const string KeptKey = "timeops_kept";
+
+    /// <summary>
+    /// Tagged images of one repository carrying every label filter: one <c>timeops_image=&lt;created&gt; &lt;reference&gt;</c>
+    /// line each (<c>created</c> RFC 3339 from <c>image inspect</c>). Filters and references are validated tokens without
+    /// spaces or glob characters, so they are split by the shell as words (with globbing off).
+    /// </summary>
+    public const string ListImages = """
+        set -f
+        F=$(printf '%s' "$TIMEOPS_IMAGES_LABELS_B64" | base64 -d)
+        set --
+        for f in $F; do set -- "$@" --filter "label=$f"; done
+        L=$($D image ls "$@" --filter "reference=$TIMEOPS_IMAGES_REPOSITORY" --format '{{.Repository}}:{{.Tag}}' </dev/null) || exit 1
+        printf '%s\n' "$L" | while read -r ref; do
+          case "$ref" in ''|*:'<none>') continue ;; esac
+          c=$($D image inspect --format '{{.Created}}' "$ref" </dev/null) || continue
+          printf 'timeops_image=%s %s\n' "$c" "$ref"
+        done
+        """;
+
+    /// <summary>
+    /// <c>docker rmi</c> each reference (no <c>-f</c>: an image a container uses, running or stopped, is refused and kept).
+    /// One <c>timeops_removed=&lt;reference&gt;</c> or <c>timeops_kept=&lt;reference&gt; &lt;docker's reason&gt;</c> line each.
+    /// </summary>
+    public const string RemoveImages = """
+        set -f
+        R=$(printf '%s' "$TIMEOPS_IMAGES_REMOVE_B64" | base64 -d)
+        for r in $R; do
+          if out=$($D rmi "$r" </dev/null 2>&1); then
+            printf 'timeops_removed=%s\n' "$r"
+          else
+            printf 'timeops_kept=%s %s\n' "$r" "$(printf '%s' "$out" | tail -n 1)"
+          fi
+        done
+        """;
+
     /// <summary>Variables kept base64 in the script (decoded where used): lists and the registry config.</summary>
-    private static readonly HashSet<string> RawVariables = [ArgsVariable, SecretsVariable, LabelsVariable, AuthVariable];
+    private static readonly HashSet<string> RawVariables = [ArgsVariable, SecretsVariable, LabelsVariable, AuthVariable, ImageLabelsVariable, RemoveVariable];
 
     public static string Compose(string body, IReadOnlyDictionary<string, string> variables)
     {

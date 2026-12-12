@@ -10,8 +10,11 @@ public sealed class SettingsService(
     IOptions<HealthCheckOptions> healthCheck,
     IOptions<DockerHealthCheckOptions> dockerHealthCheck,
     IOptions<DomainsOptions> domains,
-    IOptions<OutboxOptions> outbox) : ISettingsService
+    IOptions<OutboxOptions> outbox,
+    IOptions<TimeOps.Application.Features.Builds.BuildsOptions> builds) : ISettingsService
 {
+    public TimeOps.Application.Features.Builds.BuildSettings GetBuilds() => new(builds.Value.ImagesToKeep);
+
     /// <summary>The UI polls as often as the Api samples: faster would only re-read the same numbers.</summary>
     public UiSettingsResponse GetUiSettings() => new(monitoring.Value.SampleIntervalSeconds);
 

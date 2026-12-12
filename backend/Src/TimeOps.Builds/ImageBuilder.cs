@@ -60,6 +60,80 @@ public sealed partial class ImageBuilder(IBuildShell shell)
         return new BuilderVersions(docker, buildx, values.GetValueOrDefault(BuildScripts.SudoKey) == BuildScripts.Enabled);
     }
 
+    /// <summary>Tagged images of a repository carrying every label filter, with their creation time (unordered).</summary>
+    public async Task<IReadOnlyList<HostImageRef>> ListImagesAsync(ImageQuery query, TimeSpan timeout, CancellationToken ct)
+    {
+        BuildRequestValidator.Validate(query);
+        var variables = new Dictionary<string, string> { [BuildScripts.ImageRepositoryVariable] = query.Repository };
+        if (query.LabelFilters.Count > 0) variables[BuildScripts.ImageLabelsVariable] = string.Join(BuildScripts.LineEnd, query.LabelFilters);
+        var images = new List<HostImageRef>();
+        foreach (var value in await RunForValuesAsync(BuildScripts.ListImages, variables, BuildScripts.ImageKey, timeout, ct))
+        {
+            var space = value.IndexOf(' ');
+            if (space <= 0 || CreatedAt(value[..space]) is not { } created) continue;
+            images.Add(new HostImageRef(value[(space + 1)..].Trim(), created));
+        }
+        return images;
+    }
+
+    /// <summary>
+    /// <c>docker rmi</c> each reference without force: an image a container uses (running or stopped) is kept, with docker's
+    /// reason. Removing a tag of an image with other tags only removes that tag.
+    /// </summary>
+    public async Task<IReadOnlyList<ImageRemovalResult>> RemoveImagesAsync(IReadOnlyCollection<string> references, TimeSpan timeout, CancellationToken ct)
+    {
+        BuildRequestValidator.ValidateReferences(references);
+        var variables = new Dictionary<string, string> { [BuildScripts.RemoveVariable] = string.Join(BuildScripts.LineEnd, references) };
+        var results = new List<ImageRemovalResult>();
+        var lines = await RunForLinesAsync(BuildScripts.RemoveImages, variables, timeout, ct);
+        foreach (var line in lines)
+        {
+            if (TryValue(line, BuildScripts.RemovedKey, out var removed)) results.Add(new ImageRemovalResult(removed.Trim(), true, null));
+            else if (TryValue(line, BuildScripts.KeptKey, out var kept))
+            {
+                var space = kept.IndexOf(' ');
+                results.Add(space < 0 ? new ImageRemovalResult(kept.Trim(), false, null)
+                    : new ImageRemovalResult(kept[..space], false, kept[(space + 1)..].Trim()));
+            }
+        }
+        return results;
+    }
+
+    /// <summary>Runs a short script (no context) and returns its stdout lines; a non-zero exit is a failure.</summary>
+    private async Task<IReadOnlyList<string>> RunForLinesAsync(string body, Dictionary<string, string> variables, TimeSpan timeout, CancellationToken ct)
+    {
+        var script = BuildScripts.Compose(body, variables);
+        var output = new List<string>();
+        string? lastError = null;
+        await using var stdin = new PrefixedStream(BuildScripts.Header(script), Stream.Null);
+        var exit = await RunRunnerAsync(stdin, timeout, (line, isError) =>
+        {
+            lock (output)
+            {
+                if (isError) lastError = string.IsNullOrWhiteSpace(line) ? lastError : line;
+                else output.Add(line);
+            }
+        }, ct);
+        if (exit != 0) throw Failure(exit, lastError, null);
+        lock (output) return [.. output];
+    }
+
+    private async Task<IEnumerable<string>> RunForValuesAsync(string body, Dictionary<string, string> variables, string key, TimeSpan timeout,
+        CancellationToken ct) =>
+        (await RunForLinesAsync(body, variables, timeout, ct)).Select(l => TryValue(l, key, out var v) ? v : null).OfType<string>();
+
+    /// <summary>docker's RFC 3339 time (nanoseconds cut to the 7 digits .NET reads) as UTC; null when unreadable.</summary>
+    internal static DateTime? CreatedAt(string value)
+    {
+        var trimmed = FractionTooLong().Replace(value.Trim(), m => m.Groups[1].Value);
+        return DateTimeOffset.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
+            ? parsed.UtcDateTime
+            : null;
+    }
+
+    [GeneratedRegex(@"(\.[0-9]{7})[0-9]+")]
+    private static partial Regex FractionTooLong();
+
     public async Task<BuildResult> BuildAsync(BuildRequest request, Action<BuildLogLine> onLog, CancellationToken ct)
     {
         BuildRequestValidator.Validate(request);

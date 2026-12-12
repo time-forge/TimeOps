@@ -4,7 +4,9 @@ namespace TimeOps.Builds.Tests.Support;
 /// A temp directory with a fake <c>docker</c> (and <c>sudo</c>) first on the <c>PATH</c>, for running the engine's scripts
 /// in a local <c>sh</c>. The fake records each <c>buildx build</c> argument on its own line, stores the context it reads
 /// from stdin and copies every <c>--secret src=</c> file; <c>image inspect</c> answers the built image's id and
-/// <c>push</c> copies its config dir's <c>config.json</c> and prints a digest. Through sudo it acts as root would: a
+/// <c>push</c> copies its config dir's <c>config.json</c> and prints a digest. <c>image ls</c> lists the first column of
+/// the file <c>images</c> (<c>reference created</c> per line), <c>image inspect --format {{.Created}}</c> answers its second;
+/// <c>rmi</c> refuses the references in <c>in-use</c> and appends the others to <c>removed</c>. Through sudo it acts as root would: a
 /// <c>--config</c> or <c>--iidfile</c> given to buildx leaves something the login user can neither read nor remove.
 /// </summary>
 internal sealed class FakeDockerHost : IDisposable
@@ -29,7 +31,21 @@ internal sealed class FakeDockerHost : IDisposable
           info) exit 0 ;;
           version) echo "27.5.1"; exit 0 ;;
           context) echo "${FAKE_DOCKER_HOST:-unix:///run/fake-docker.sock}"; exit 0 ;;
-          image) [ -f "$FAKE_ROOT/built" ] || exit 1; cat "$FAKE_ROOT/built"; exit 0 ;;
+          image)
+            case "$2" in
+              ls) [ -f "$FAKE_ROOT/images" ] && cut -d' ' -f1 "$FAKE_ROOT/images"; exit 0 ;;
+              inspect)
+                if [ "$4" = '{{.Created}}' ]; then
+                  line=$(grep -F "$5 " "$FAKE_ROOT/images" | head -n 1); [ -n "$line" ] || exit 1; echo "${line#* }"; exit 0
+                fi
+                [ -f "$FAKE_ROOT/built" ] || exit 1; cat "$FAKE_ROOT/built"; exit 0 ;;
+            esac
+            exit 0 ;;
+          rmi)
+            if grep -qxF "$2" "$FAKE_ROOT/in-use" 2>/dev/null; then
+              echo "Error response from daemon: conflict: unable to remove repository reference \"$2\" (must force) - container 0a1b is using its referenced image" >&2; exit 1
+            fi
+            echo "$2" >> "$FAKE_ROOT/removed"; echo "Untagged: $2"; exit 0 ;;
           push)
             [ -n "$cfg" ] && cp "$cfg/config.json" "$FAKE_ROOT/config.json"
             [ -n "$cfg" ] && [ -L "$cfg/cli-plugins" ] && echo linked > "$FAKE_ROOT/plugins"
@@ -113,6 +129,8 @@ internal sealed class FakeDockerHost : IDisposable
     public IReadOnlyList<string> Args => ReadLines("args");
 
     public IReadOnlyList<string> Calls => ReadLines("calls");
+
+    public void WriteFile(string name, string content) => File.WriteAllText(Path.Combine(_root, name), content);
 
     public string? ReadFile(string name) => File.Exists(Path.Combine(_root, name)) ? File.ReadAllText(Path.Combine(_root, name)) : null;
 

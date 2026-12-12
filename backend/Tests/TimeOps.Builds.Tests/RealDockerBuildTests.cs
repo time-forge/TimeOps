@@ -78,6 +78,13 @@ public sealed class RealDockerBuildTests : IDisposable
         Assert.Contains(_log, l => l.Text.Contains("leaked: " + SecretMask.Mask, StringComparison.Ordinal));
         Assert.DoesNotContain(_log, l => l.Text.Contains(Secret, StringComparison.Ordinal));
         Assert.DoesNotContain(Secret, await DockerAsync("history", "--no-trunc", _tag), StringComparison.Ordinal);
+
+        // Cleanup commands on the same daemon: found by its label, removed (no container uses it: `run --rm`).
+        var query = new ImageQuery(_tag[.._tag.IndexOf(':')], ["io.timeops.build=e2e-build"]);
+        var listed = Assert.Single(await Builder().ListImagesAsync(query, Timeout, Ct), i => i.Reference == _tag);
+        Assert.InRange(listed.CreatedAt, DateTime.UtcNow.AddMinutes(-10), DateTime.UtcNow.AddMinutes(1));
+        Assert.True(Assert.Single(await Builder().RemoveImagesAsync([_tag], Timeout, Ct)).Removed);
+        Assert.DoesNotContain(await Builder().ListImagesAsync(query, Timeout, Ct), i => i.Reference == _tag);
     }
 
     [Fact]

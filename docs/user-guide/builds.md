@@ -33,6 +33,20 @@ the log above it shows the step that failed.
 
 One build runs on a Docker host at a time; starting another one there says which image is being built.
 
+## Old images
+
+Every image name keeps its **3 newest** images built by TimeOps on each host; when a build succeeds, older ones are
+removed (step **Clean up images** in the log). An image a container still uses, running or stopped, is never removed,
+and images TimeOps did not build (or another workspace built) are never touched. Change the number with the host
+setting `Builds:ImagesToKeep` (`0` keeps everything):
+
+```json
+{ "Builds": { "ImagesToKeep": 5 } }
+```
+
+Built images are not on a registry: a removed tag cannot be pulled again. Keep the number high enough for the versions
+you may want to go back to.
+
 ## For administrators: building from a directory
 
 Directory builds are off until the host configuration lists the directories builds may read, for example in
