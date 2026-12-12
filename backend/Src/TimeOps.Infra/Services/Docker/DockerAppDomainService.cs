@@ -223,7 +223,7 @@ public sealed class DockerAppDomainService(
         var services = DockerDomainMappings.ComposeServices(secrets.RevealCompose(app.WorkspaceId, app.ComposeCiphertext));
         var template = app.Template is { } t ? templates.Find(t) : null;
         return new DockerDomainListResponse(domains, MainServiceFirst(services, template), proxy.ToResponse(), dockerHost?.PublicIpv4,
-            dockerHost?.PublicIpv6, DockerApp.MaxDomains);
+            dockerHost?.PublicIpv6, DockerApp.MaxDomains, services.ToDictionary(s => s, s => DefaultPortFor(app, template, s)));
     }
 
     /// <summary>

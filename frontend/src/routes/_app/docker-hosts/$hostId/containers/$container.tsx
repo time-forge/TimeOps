@@ -109,8 +109,8 @@ function DockerContainerPage() {
   const busy = actions.busy
 
   return (
-    // The Exec tab's terminal takes the rest of the window: the page is a full-height column there only.
-    <div className={cn("flex flex-col gap-6 p-6", tab === "exec" && "h-full min-h-0")}>
+    // The Logs and Exec tabs take the rest of the window: the page is a full-height column there only.
+    <div className={cn("flex flex-col gap-6 p-6", (tab === "logs" || tab === "exec") && "h-full min-h-0")}>
       <StickyTop padding="detail" className="gap-4">
         <div className="rounded-xl border bg-card p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -237,7 +237,7 @@ function DockerContainerPage() {
       {tab === "overview" && <Overview hostId={hostId} c={c} />}
 
       {tab === "logs" && (
-        <div className="flex h-[560px] flex-col overflow-hidden rounded-xl border bg-card">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
           <DockerContainerLogs dockerHostId={hostId} container={c.name} running={running} />
         </div>
       )}

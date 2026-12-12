@@ -268,6 +268,8 @@ public sealed class DockerDomainTests(DockerApiFactory api) : IClassFixture<Dock
         Assert.Equal(DomainCertStatus.NotChecked, domain.CertStatus);
         var list = await ListAsync(host.Ws, app.Id);
         Assert.Equal(["web", "worker"], list.Services);
+        // Never deployed: no container port seen, so a domain without a port targets 80, the same port saved above.
+        Assert.Equal(new Dictionary<string, int> { ["web"] = 80, ["worker"] = 80 }, list.DefaultPorts);
         Assert.Equal(DockerProxyStatus.NotInstalled, list.Proxy.Status);
     }
 

@@ -3520,6 +3520,9 @@ export interface components {
             publicIpv6: null | string;
             /** Format: int32 */
             maxDomains: number;
+            defaultPorts: {
+                [key: string]: number;
+            };
         };
         DockerDomainResponse: {
             /** Format: uuid */

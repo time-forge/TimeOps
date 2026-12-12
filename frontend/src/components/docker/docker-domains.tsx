@@ -353,6 +353,7 @@ export function DockerDomainsTab({
           domain={editing === "new" ? null : editing}
           domains={data.domains}
           services={data.services}
+          defaultPorts={data.defaultPorts}
           baseDomains={baseDomains}
           onClose={() => setEditing(null)}
         />
@@ -412,6 +413,7 @@ function DomainDialog({
   domain,
   domains,
   services,
+  defaultPorts,
   baseDomains,
   onClose,
 }: {
@@ -421,6 +423,8 @@ function DomainDialog({
   domain: DockerDomain | null
   domains: DockerDomain[]
   services: string[]
+  /** Per service, the port the Api uses when the field is empty. */
+  defaultPorts: Record<string, number>
   baseDomains: BaseDomain[]
   onClose: () => void
 }) {
@@ -452,6 +456,8 @@ function DomainDialog({
   const https = useWatch({ control: form.control, name: "https" })
   const hsts = useWatch({ control: form.control, name: "hsts" })
   const suffix = useWatch({ control: form.control, name: "suffix" })
+  const service = useWatch({ control: form.control, name: "service" })
+  const defaultPort = defaultPorts[service]
   // A redirect points to a domain that is not itself a redirect (no chains).
   const targets = domains.filter((d) => d.id !== domain?.id && !d.redirectToId)
   const redirectItems = [
@@ -584,7 +590,7 @@ function DomainDialog({
                   <Input
                     id="domain-port"
                     inputMode="numeric"
-                    placeholder="Default"
+                    placeholder={defaultPort ? `Default (${defaultPort})` : "Default"}
                     className="font-mono"
                     disabled={redirecting}
                     aria-invalid={Boolean(errors.port)}

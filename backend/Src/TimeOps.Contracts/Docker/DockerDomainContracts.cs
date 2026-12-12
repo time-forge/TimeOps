@@ -97,13 +97,15 @@ public sealed record DockerDomainResponse(
 /// <param name="Services">The compose services a domain may target.</param>
 /// <param name="Proxy">The host's proxy, from stored state.</param>
 /// <param name="PublicIpv4">The address A records must point to; null = unknown (detect it on the Docker host).</param>
+/// <param name="DefaultPorts">Per service, the container port a domain saved without one targets.</param>
 public sealed record DockerDomainListResponse(
     IReadOnlyList<DockerDomainResponse> Domains,
     IReadOnlyList<string> Services,
     DockerProxyStateResponse Proxy,
     string? PublicIpv4,
     string? PublicIpv6,
-    int MaxDomains);
+    int MaxDomains,
+    IReadOnlyDictionary<string, int> DefaultPorts);
 
 /// <param name="AppId">The proxy application (open it for logs, runs, version); null when none exists.</param>
 /// <param name="Version">The Traefik version input.</param>
