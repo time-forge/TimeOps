@@ -21,9 +21,14 @@ import { useGetSecretList } from "@/hooks/api/use-secret"
 import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { limitsForm, limitsProblems, parseLimits, type LimitsForm } from "@/lib/docker-limits"
-import { templateDefaults, templateProblems, type TemplateValues } from "@/lib/docker-template"
+import {
+  keepResolvedReferences,
+  templateDefaults,
+  templateProblems,
+  type TemplateValues,
+} from "@/lib/docker-template"
 import { getErrorCode, getErrorDetails, getErrorMessage } from "@/lib/api-response"
-import { defaultGroupId, resolvedSecrets } from "@/lib/secret-group"
+import { defaultGroupId, resolvedSecrets, dockerGroupBinding } from "@/lib/secret-group"
 
 const NAME_MAX = 63
 const DNS_LABEL = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/
@@ -207,6 +212,17 @@ export function DockerTemplateForm({
             editing={false}
             disabled={isPending}
             workspaceSecrets={resolvedSecrets(allSecrets ?? [], groupIds)}
+            secretGroups={
+              workspaceId
+                ? dockerGroupBinding(groups ?? [], workspaceId, groupIds, (ids) => {
+                    setGroupIds(ids)
+                    // A reference the new group does not resolve is dropped: empty = generated on create.
+                    setSecrets((prev) =>
+                      keepResolvedReferences(prev, resolvedSecrets(allSecrets ?? [], ids))
+                    )
+                  })
+                : undefined
+            }
           />
 
           <ResourceLimitsFields
@@ -227,8 +243,6 @@ export function DockerTemplateForm({
                   groups={groups ?? []}
                   workspaceId={workspaceId}
                   value={groupIds}
-                  onChange={setGroupIds}
-                  disabled={isPending}
                 />
               </Field>
               <DockerEnvironmentField

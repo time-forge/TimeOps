@@ -39,5 +39,25 @@ export function templateProblems(details: Record<string, string[]> | null | unde
 }
 
 /** True when a secret input's value is a `${{ secrets.NAME }}` reference (the Api's rule: the whole value, any spacing). */
-export const isSecretReference = (value: string) =>
-  /^\s*\$\{\{\s*secrets\.[A-Z][A-Z0-9_]{0,99}\s*\}\}\s*$/.test(value)
+export const isSecretReference = (value: string) => referencedSecret(value) !== null
+
+/** The secret a `${{ secrets.NAME }}` value names; null for any other value. */
+export const referencedSecret = (value: string) =>
+  /^\s*\$\{\{\s*secrets\.([A-Z][A-Z0-9_]{0,99})\s*\}\}\s*$/.exec(value)?.[1] ?? null
+
+/**
+ * The secret inputs whose reference still resolves with `available` (the secrets the new groups resolve): an input
+ * naming a secret no longer there is dropped (create: empty = generated). Values that are not references stay.
+ */
+export function keepResolvedReferences(
+  secrets: TemplateValues,
+  available: { name: string }[]
+): TemplateValues {
+  const names = new Set(available.map((s) => s.name))
+  return Object.fromEntries(
+    Object.entries(secrets).filter(([, value]) => {
+      const name = referencedSecret(value)
+      return name === null || names.has(name)
+    })
+  )
+}

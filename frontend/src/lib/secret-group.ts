@@ -1,5 +1,7 @@
 // Secret group rules, mirrored from the Api (TimeOps.Domains SecretGroup / NamespacePatterns).
 
+import type { SecretGroup } from "@/@types/models"
+
 export const SECRET_GROUP_NAME_MAX = 63
 export const SECRET_GROUP_DESCRIPTION_MAX = 500
 export const SECRET_GROUP_MAX_SCOPES = 50
@@ -34,3 +36,40 @@ export function resolvedSecrets<T extends { name: string; groupId: string }>(
 /** True when the groups fit the single picker (`[default]` or `[default, one]`); other layouts keep the ordered list. */
 export const isSimpleGroupLayout = (ids: string[], workspaceId: string) =>
   (ids.length === 1 || ids.length === 2) && ids[0] === defaultGroupId(workspaceId)
+
+/**
+ * The application's secret groups, as "Insert secret" shows and changes them: `groups` are the ones it may pick
+ * (`default` included), `value` the attached list (`[default]` or `[default, picked]`). Without `onChange` the groups
+ * are shown read-only (an application saved with another layout keeps it).
+ */
+export type SecretGroupBinding = {
+  groups: SecretGroup[]
+  workspaceId: string
+  value: string[]
+  onChange?: (ids: string[]) => void
+}
+
+/**
+ * The groups a Docker application may attach: only groups without scopes (scopes name clusters and namespaces; Docker
+ * host scopes come later): the Api refuses the others.
+ */
+export const dockerSecretGroups = (groups: SecretGroup[]) =>
+  groups.filter((g) => g.scopes.length === 0)
+
+/**
+ * The binding "Insert secret" picks the Docker application's group with: `default` plus one group. An application
+ * saved with another layout (through the Api) keeps it: the picker shows it read-only.
+ */
+export function dockerGroupBinding(
+  groups: SecretGroup[],
+  workspaceId: string,
+  value: string[],
+  onChange: (ids: string[]) => void
+): SecretGroupBinding {
+  return {
+    groups: dockerSecretGroups(groups),
+    workspaceId,
+    value,
+    onChange: isSimpleGroupLayout(value, workspaceId) ? onChange : undefined,
+  }
+}

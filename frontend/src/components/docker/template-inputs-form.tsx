@@ -2,6 +2,7 @@ import { useState } from "react"
 
 import type { DockerTemplate, WorkspaceSecret } from "@/@types/models"
 import { SecretPicker } from "@/components/apps/secret-picker"
+import type { SecretGroupBinding } from "@/lib/secret-group"
 import { IconButton } from "@/components/shared/icon-button"
 import {
   Combobox,
@@ -21,7 +22,12 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useCopy } from "@/hooks/use-copy"
-import { isSecretReference, VERSION_INPUT, type TemplateValues } from "@/lib/docker-template"
+import {
+  isSecretReference,
+  referencedSecret,
+  VERSION_INPUT,
+  type TemplateValues,
+} from "@/lib/docker-template"
 
 /**
  * The form of a Docker template, rendered from its inputs (spec 2026-12-04-docker-templates-design): text, number, select
@@ -38,6 +44,7 @@ export function TemplateInputsForm({
   editing,
   disabled,
   workspaceSecrets,
+  secretGroups,
   storedInputs,
   onReveal,
 }: {
@@ -53,6 +60,8 @@ export function TemplateInputsForm({
   disabled?: boolean
   /** Secrets the app's groups resolve, offered by "Insert secret". */
   workspaceSecrets?: WorkspaceSecret[]
+  /** The app's secret group, picked in "Insert secret". */
+  secretGroups?: SecretGroupBinding
   /** Edit: secret inputs whose value is stored on the app (they can be revealed). */
   storedInputs?: string[]
   /** Edit: the stored value of a secret input (audited by the Api). */
@@ -62,9 +71,17 @@ export function TemplateInputsForm({
     <div className="grid gap-4 sm:grid-cols-2">
       {template.inputs.map((input) => {
         const id = `template-input-${input.name}`
-        const problem = problems?.[input.name]
         const secret = input.type === "secret"
         const value = secret ? (secrets[input.name] ?? "") : (values[input.name] ?? "")
+        const referenced = secret ? referencedSecret(value) : null
+        // A reference the app's groups no longer resolve (the group changed): saving would fail.
+        const unresolved =
+          referenced !== null &&
+          workspaceSecrets !== undefined &&
+          !workspaceSecrets.some((s) => s.name === referenced)
+            ? `${referenced} is not in this application's secret group or default: insert another secret or type a value.`
+            : undefined
+        const problem = problems?.[input.name] ?? unresolved
         const set = (next: string) =>
           secret
             ? onSecretsChange({ ...secrets, [input.name]: next })
@@ -122,6 +139,7 @@ export function TemplateInputsForm({
                 invalid={Boolean(problem)}
                 disabled={disabled}
                 workspaceSecrets={workspaceSecrets}
+                secretGroups={secretGroups}
                 reveal={editing && stored && onReveal ? () => onReveal(input.name) : undefined}
               />
             ) : (
@@ -238,6 +256,7 @@ function SecretInput({
   invalid,
   disabled,
   workspaceSecrets,
+  secretGroups,
   reveal,
 }: {
   id: string
@@ -247,6 +266,7 @@ function SecretInput({
   invalid: boolean
   disabled?: boolean
   workspaceSecrets?: WorkspaceSecret[]
+  secretGroups?: SecretGroupBinding
   reveal?: () => Promise<string>
 }) {
   const [revealed, setRevealed] = useState<string | null>(null)
@@ -307,6 +327,7 @@ function SecretInput({
           secrets={workspaceSecrets}
           onInsert={onChange}
           disabled={disabled}
+          groups={secretGroups}
         />
       )}
     </div>

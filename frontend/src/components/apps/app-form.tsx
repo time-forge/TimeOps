@@ -51,7 +51,7 @@ import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { applyApiErrors } from "@/lib/form-errors"
 import { cn } from "@/lib/utils"
-import { isSimpleGroupLayout, resolvedSecrets } from "@/lib/secret-group"
+import { isSimpleGroupLayout, resolvedSecrets, type SecretGroupBinding } from "@/lib/secret-group"
 
 /**
  * Create (cluster, name, namespace editable) or edit an application. `onSave` returns the mutation promise; Api field
@@ -118,6 +118,18 @@ export function AppForm({
   const pickedGroup = (groups ?? []).find((g) => g.id === groupIds?.at(-1))
   /** What the source can reference: one secret per name, from the last attached group holding it. */
   const secrets = resolvedSecrets(allSecrets ?? [], groupIds)
+  /** The group is picked in "Insert secret"; an application with several groups keeps the ordered list below. */
+  const secretGroups: SecretGroupBinding | undefined = workspaceId
+    ? {
+        groups: groups ?? [],
+        workspaceId,
+        value: groupIds ?? [],
+        onChange: simpleGroups
+          ? (ids) =>
+              form.setValue("secretGroupIds", ids, { shouldDirty: true, shouldValidate: true })
+          : undefined,
+      }
+    : undefined
   const editor = useRef<EditorView | null>(null)
   /** Inserts at the cursor of the source editor (values or manifests), replacing a selection. */
   const insert = (text: string) => {
@@ -449,7 +461,12 @@ export function AppForm({
             <Field data-invalid={Boolean(errors.yaml)}>
               <div className="flex items-end justify-between gap-2">
                 <FieldLabel>Manifests</FieldLabel>
-                <SecretPicker secrets={secrets} onInsert={insert} disabled={isPending} />
+                <SecretPicker
+                  secrets={secrets}
+                  onInsert={insert}
+                  disabled={isPending}
+                  groups={secretGroups}
+                />
               </div>
               <div className="h-80 overflow-hidden rounded-md border">
                 <Controller
@@ -477,7 +494,12 @@ export function AppForm({
             <Field data-invalid={Boolean(errors.valuesYaml)}>
               <div className="flex items-end justify-between gap-2">
                 <FieldLabel>Values</FieldLabel>
-                <SecretPicker secrets={secrets} onInsert={insert} disabled={isPending} />
+                <SecretPicker
+                  secrets={secrets}
+                  onInsert={insert}
+                  disabled={isPending}
+                  groups={secretGroups}
+                />
               </div>
               <div className="h-64 overflow-hidden rounded-md border">
                 <Controller

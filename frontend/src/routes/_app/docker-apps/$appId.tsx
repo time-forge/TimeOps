@@ -81,7 +81,7 @@ import {
 } from "@/lib/docker-limits"
 import { templateProblems, type TemplateValues } from "@/lib/docker-template"
 import { formatAgo, formatDuration } from "@/lib/format"
-import { resolvedSecrets } from "@/lib/secret-group"
+import { resolvedSecrets, dockerGroupBinding } from "@/lib/secret-group"
 import { secretReference } from "@/lib/secret-name"
 import { cn } from "@/lib/utils"
 import { PageTabs } from "@/components/shared/page-tabs"
@@ -238,9 +238,9 @@ function DockerAppPage() {
   }
 
   return (
-    // The Exec tab's terminal takes the rest of the window: the page becomes a full-height column there only (the
+    // The Logs and Exec tabs take the rest of the window: the page becomes a full-height column there only (the
     // other tabs grow with their content and the page scrolls).
-    <div className={cn("flex flex-col gap-6 p-6", tab === "exec" && "h-full min-h-0")}>
+    <div className={cn("flex flex-col gap-6 p-6", (tab === "logs" || tab === "exec") && "h-full min-h-0")}>
       {/* The header card and the tabs stay at the top while the page scrolls: state, actions and tabs in reach. */}
       <StickyTop padding="detail" className="gap-4">
         <div className="rounded-xl border bg-card p-5">
@@ -839,6 +839,7 @@ function ConfigurationForm({
   const [saved, setSaved] = useState(false)
   const editor = useRef<EditorView | null>(null)
   const workspaceSecrets = resolvedSecrets(allSecrets ?? [], groupIds)
+  const secretGroups = dockerGroupBinding(groups ?? [], workspaceId, groupIds, setGroupIds)
   const insert = (text: string) => {
     const view = editor.current
     if (!view) return
@@ -942,7 +943,7 @@ function ConfigurationForm({
               groups={groups ?? []}
               workspaceId={workspaceId}
               value={groupIds}
-              onChange={setGroupIds}
+              onChange={template ? undefined : setGroupIds}
               disabled={update.isPending}
             />
           </Field>
@@ -986,6 +987,7 @@ function ConfigurationForm({
                 editing
                 disabled={update.isPending}
                 workspaceSecrets={workspaceSecrets}
+                secretGroups={secretGroups}
                 storedInputs={template.inputs
                   .filter((i) => i.type === "secret" && !(i.name in app.templateSecrets))
                   .map((i) => i.name)}
@@ -1029,6 +1031,7 @@ function ConfigurationForm({
                 secrets={workspaceSecrets}
                 onInsert={insert}
                 disabled={update.isPending}
+                groups={secretGroups}
               />
             </div>
             <div className="h-[28rem] overflow-hidden rounded-lg border">
@@ -1154,7 +1157,7 @@ function LogsTab({
   const active = containers.find((c) => c.name === selected) ?? containers[0]
   const items = containers.map((c) => ({ value: c.name, label: `${c.service} (${c.name})` }))
   return (
-    <div className="flex h-[560px] flex-col overflow-hidden rounded-xl border bg-card">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
       <DockerContainerLogs
         // A new viewer per container: its options and Live start fresh.
         key={active.name}

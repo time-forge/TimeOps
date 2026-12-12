@@ -32,6 +32,16 @@ import { useGetBaseDomainList } from "@/hooks/api/use-domain"
 import { getErrorCode, getErrorMessage } from "@/lib/api-response"
 
 const EMAIL_MAX = 254
+const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/
+const IPV6 = /^[0-9a-f:.]+$/i
+
+/** The server's SSH address when it is an IP literal (a hostname gives nothing): the suggested public address. */
+function serverAddresses(serverHost: string | null | undefined): { v4: string; v6: string } {
+  const text = (serverHost ?? "").trim().replace(/^\[(.*)\]$/, "$1")
+  if (IPV4.test(text)) return { v4: text, v6: "" }
+  if (text.includes(":") && IPV6.test(text)) return { v4: "", v6: text }
+  return { v4: "", v6: "" }
+}
 
 const statusTone: Record<DockerProxyStatus, Tone> = {
   not_installed: "muted",
@@ -46,22 +56,15 @@ const statusLabel: Record<DockerProxyStatus, string> = {
   unhealthy: "proxy unhealthy",
 }
 
-/** The proxy column of the Docker hosts list: state, domain count, and the button opening the proxy dialog. */
+/** The proxy column of the Docker hosts list: state and domain count (the row's menu opens the proxy dialog). */
 export function DockerProxyCell({ workspaceId, host }: { workspaceId?: string; host: DockerHost }) {
   const { data, isLoading } = useGetDockerProxy(workspaceId, host.id)
-  const [open, setOpen] = useState(false)
   if (isLoading || !data) return <Skeleton className="h-5 w-24" />
   return (
     <div className="flex items-center gap-2">
       <ToneBadge tone={statusTone[data.state.status]}>{statusLabel[data.state.status]}</ToneBadge>
       {data.domainCount > 0 && (
         <span className="text-xs text-muted-foreground">{data.domainCount} domains</span>
-      )}
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-        {data.state.status === "not_installed" ? "Install" : "Settings"}
-      </Button>
-      {open && (
-        <DockerProxyDialog workspaceId={workspaceId} host={host} onClose={() => setOpen(false)} />
       )}
     </div>
   )
@@ -78,7 +81,7 @@ const failure = (e: unknown): Failure => ({
  * addresses DNS records point to. Installing starts an apply run of the proxy app; a proxy that is installed but stopped
  * or unhealthy (e.g. its server was reinstalled) is applied again from here with an ordinary apply run.
  */
-function DockerProxyDialog({
+export function DockerProxyDialog({
   workspaceId,
   host,
   onClose,
@@ -105,8 +108,14 @@ function DockerProxyDialog({
 
   if (!data) return null
   const installed = data.state.status !== "not_installed"
-  const v4 = ipv4 ?? data.publicIpv4 ?? ""
-  const v6 = ipv6 ?? data.publicIpv6 ?? ""
+  const savedV4 = data.publicIpv4 ?? ""
+  const savedV6 = data.publicIpv6 ?? ""
+  // No saved address yet: suggest the server's address (when it is an IP), unsaved until Save addresses or Install.
+  const suggested = savedV4 || savedV6 ? { v4: "", v6: "" } : serverAddresses(host.serverHost)
+  const v4 = ipv4 ?? (savedV4 || suggested.v4)
+  const v6 = ipv6 ?? (savedV6 || suggested.v6)
+  const addressesChanged = v4.trim() !== savedV4 || v6.trim() !== savedV6
+  const fromServer = ipv4 === null && ipv6 === null && (suggested.v4 !== "" || suggested.v6 !== "")
   const busy =
     install.isPending ||
     setAddresses.isPending ||
@@ -116,14 +125,18 @@ function DockerProxyDialog({
   const canApply =
     (data.state.status === "stopped" || data.state.status === "unhealthy") && !!data.state.appId
 
-  const saveAddresses = () => {
+  const saveAddresses = (then?: () => void) => {
     setError(null)
     setAddresses.mutate(
-      { hostId: host.id, request: { publicIpv4: v4 || null, publicIpv6: v6 || null } },
+      {
+        hostId: host.id,
+        request: { publicIpv4: v4.trim() || null, publicIpv6: v6.trim() || null },
+      },
       {
         onSuccess: () => {
           setIpv4(null)
           setIpv6(null)
+          then?.()
         },
         onError: (e) => setError(failure(e)),
       }
@@ -139,7 +152,9 @@ function DockerProxyDialog({
       onError: (e) => setError(failure(e)),
     })
   }
-  const installProxy = () => {
+  // Unsaved addresses are saved first; left empty, the install detects them from the host.
+  const installProxy = () => (addressesChanged ? saveAddresses(startInstall) : startInstall())
+  const startInstall = () => {
     setError(null)
     install.mutate(
       { hostId: host.id, request: { acmeEmail: email.trim() || null, staging, version: null } },
@@ -259,6 +274,12 @@ function DockerProxyDialog({
             <FieldDescription>
               Where DNS records of the domains must point; used for the DNS check and the generated
               sslip.io domains (when the host has no default base domain).
+              {fromServer &&
+                " Filled in from the server's address: change it if DNS must point elsewhere (NAT, load balancer)."}
+              {!installed &&
+                !v4.trim() &&
+                !v6.trim() &&
+                " Left empty, they are detected from the host when the proxy is installed."}
             </FieldDescription>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={detectAddresses}>
@@ -272,8 +293,8 @@ function DockerProxyDialog({
               <Button
                 variant="outline"
                 size="sm"
-                disabled={ipv4 === null && ipv6 === null}
-                onClick={saveAddresses}
+                disabled={!addressesChanged}
+                onClick={() => saveAddresses()}
               >
                 {setAddresses.isPending && <Spinner data-icon="inline-start" />}
                 Save addresses

@@ -4,12 +4,18 @@ import { Container, Plus } from "lucide-react"
 
 import type { DockerHost } from "@/@types/models"
 import { AddDockerHostDialog } from "@/components/docker/add-docker-host-dialog"
-import { DockerProxyCell } from "@/components/docker/docker-proxy"
+import { DockerProxyCell, DockerProxyDialog } from "@/components/docker/docker-proxy"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { DataListCard, ListPage } from "@/components/shared/data-list"
-import { IconButton } from "@/components/shared/icon-button"
+import { Icon } from "@/components/shared/icons"
 import { ToneBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Table,
   TableBody,
@@ -22,6 +28,7 @@ import {
   useCheckDockerHost,
   useDeleteDockerHost,
   useGetDockerHostList,
+  useGetDockerProxy,
 } from "@/hooks/api/use-docker"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
@@ -43,6 +50,7 @@ function DockerHostsPage() {
   const remove = useDeleteDockerHost(workspaceId)
   const [adding, setAdding] = useState(false)
   const [deleting, setDeleting] = useState<DockerHost | null>(null)
+  const [proxyFor, setProxyFor] = useState<DockerHost | null>(null)
   const hosts = data ?? []
 
   return (
@@ -150,17 +158,13 @@ function DockerHostsPage() {
                     {host.applicationCount}
                   </TableCell>
                   <TableCell className="px-4 text-right">
-                    <IconButton
-                      icon="testConnection"
-                      label={`Check ${host.name}`}
-                      loading={check.isPending && check.variables === host.id}
-                      onClick={() => check.mutate(host.id)}
-                    />
-                    <IconButton
-                      icon="delete"
-                      label={`Delete ${host.name}`}
-                      tone="danger"
-                      onClick={() => setDeleting(host)}
+                    <DockerHostActions
+                      workspaceId={workspaceId}
+                      host={host}
+                      checking={check.isPending && check.variables === host.id}
+                      onProxy={() => setProxyFor(host)}
+                      onCheck={() => check.mutate(host.id)}
+                      onDelete={() => setDeleting(host)}
                     />
                   </TableCell>
                 </TableRow>
@@ -170,6 +174,13 @@ function DockerHostsPage() {
         </Table>
       </DataListCard>
 
+      {proxyFor && (
+        <DockerProxyDialog
+          workspaceId={workspaceId}
+          host={proxyFor}
+          onClose={() => setProxyFor(null)}
+        />
+      )}
       <AddDockerHostDialog open={adding} onOpenChange={setAdding} workspaceId={workspaceId} />
       <ConfirmDialog
         open={deleting !== null}
@@ -186,5 +197,47 @@ function DockerHostsPage() {
         }
       />
     </ListPage>
+  )
+}
+
+/** The row's menu: the proxy first (Install proxy, or Proxy settings once installed), then Check and Delete. */
+function DockerHostActions({
+  workspaceId,
+  host,
+  checking,
+  onProxy,
+  onCheck,
+  onDelete,
+}: {
+  workspaceId?: string
+  host: DockerHost
+  checking: boolean
+  onProxy: () => void
+  onCheck: () => void
+  onDelete: () => void
+}) {
+  const proxy = useGetDockerProxy(workspaceId, host.id).data
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${host.name}`} />}
+      >
+        <Icon name="more" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem disabled={!proxy} onClick={onProxy}>
+          <Icon name="proxy" />
+          {proxy?.state.status === "not_installed" || !proxy ? "Install proxy" : "Proxy settings"}
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={checking} onClick={onCheck}>
+          <Icon name="testConnection" />
+          Check
+        </DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onClick={onDelete}>
+          <Icon name="delete" />
+          Delete
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

@@ -299,12 +299,13 @@ Below it, the tabs:
 A Docker host serves web apps on its own domains through one **proxy** (Traefik) on ports 80 and 443. How it works
 behind the scenes: `docs/proxy.md`.
 
-1. **Install the proxy once per host**: on **Docker hosts**, press **Install** in the Proxy column. Check the public
-   IPv4 (press **Detect from the host**, or type it) and optionally an email for Let's Encrypt; tick **Staging
+1. **Install the proxy once per host**: on **Docker hosts**, open the row menu (⋯) and choose **Install proxy**. Check the public
+   IPv4: it is filled in from the server's address when that is an IP (change it when DNS must point elsewhere, e.g.
+   behind NAT), **Detect from the host** asks the server, and left empty it is detected on install. Add optionally an email for Let's Encrypt; tick **Staging
    certificates** while testing. TimeOps checks that ports 80 / 443 are free, then creates the app `timeops-proxy` and
    applies it (you land on its run). It appears in the Docker apps list; uninstall it there to stop it. When the proxy
-   shows **stopped** or **unhealthy** (its container was removed, or the server was reinstalled), **Settings** in the
-   Proxy column offers **Apply proxy**: an ordinary apply run that writes its files and starts Traefik again (domains
+   shows **stopped** or **unhealthy** (its container was removed, or the server was reinstalled), **Proxy settings** in the
+   row menu offers **Apply proxy**: an ordinary apply run that writes its files and starts Traefik again (domains
    are down while it restarts). Apply the proxy before the apps with domains.
 2. **Add a domain** in the app's **Domains** tab: the hostname (`shop.example.com`), the compose service and its
    container port (empty = the template's port or the first port seen), an optional path (`/api`, with **Strip the
@@ -442,7 +443,8 @@ services:
 - In a one-line mapping (`environment: { … }`) quote the reference: `{ DB_PASSWORD: "${{ secrets.DB_PASSWORD }}" }`.
   Unquoted, its `{` and `}` end the mapping and the file is not valid YAML.
 - **Secret group**: references resolve from `default` (shared by every application), or from a group you pick, then
-  `default`. Groups with scopes (cluster, namespace, environment) cannot be used by Docker apps yet.
+  `default`. Compose apps pick it in the Secret group field (or at the top of the **Insert
+  secret** dialog); template apps pick it in the dialog, next to the secret inputs, and the field only shows it. Groups with scopes (cluster, namespace, environment) cannot be used by Docker apps yet.
 - On every plan and apply TimeOps reads the current values. Apply writes them to
   `~/.timeops/docker/<name>/.timeops.env` on the server, in plain text that only the login user (and root) can read;
   the compose file there holds `${TIMEOPS_SECRET_DB_PASSWORD}`, never the value. Uninstall deletes that file.

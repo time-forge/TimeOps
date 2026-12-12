@@ -6,6 +6,7 @@ import {
   CircleAlert,
   CircleCheck,
   PlugZap,
+  Globe,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -105,6 +106,7 @@ export const ICONS = {
   stop: Square,
   external: ExternalLink,
   makeDefault: Star,
+  proxy: Globe,
 } satisfies Record<string, LucideIcon>
 
 export type IconName = keyof typeof ICONS

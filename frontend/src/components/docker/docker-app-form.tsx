@@ -31,7 +31,7 @@ import { useGetSecretList } from "@/hooks/api/use-secret"
 import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { applyApiErrors } from "@/lib/form-errors"
-import { defaultGroupId, resolvedSecrets } from "@/lib/secret-group"
+import { defaultGroupId, resolvedSecrets, dockerGroupBinding } from "@/lib/secret-group"
 
 const NAME_MAX = 63
 const TIMEOUT_MIN = 30
@@ -213,18 +213,17 @@ export function DockerAppForm({
             <div className="grid gap-4 sm:grid-cols-2">
               <Field data-invalid={Boolean(errors.secretGroupIds)}>
                 <FieldLabel>Secret group</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="secretGroupIds"
-                  render={({ field }) => (
-                    <DockerSecretGroupField
-                      groups={groups ?? []}
-                      workspaceId={workspaceId}
-                      value={field.value}
-                      onChange={field.onChange}
-                      disabled={isPending}
-                    />
-                  )}
+                <DockerSecretGroupField
+                  groups={groups ?? []}
+                  workspaceId={workspaceId}
+                  value={groupIds}
+                  onChange={(ids) =>
+                    form.setValue("secretGroupIds", ids, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
+                  }
+                  disabled={isPending}
                 />
                 <FieldError errors={[errors.secretGroupIds]} />
               </Field>
@@ -252,7 +251,21 @@ export function DockerAppForm({
           <Field data-invalid={Boolean(errors.compose)}>
             <div className="flex items-end justify-between gap-2">
               <FieldLabel>Compose file</FieldLabel>
-              <SecretPicker secrets={secrets} onInsert={insert} disabled={isPending} />
+              <SecretPicker
+                secrets={secrets}
+                onInsert={insert}
+                disabled={isPending}
+                groups={
+                  workspaceId
+                    ? dockerGroupBinding(groups ?? [], workspaceId, groupIds, (ids) =>
+                        form.setValue("secretGroupIds", ids, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      )
+                    : undefined
+                }
+              />
             </div>
             <div className="h-96 overflow-hidden rounded-lg border">
               <Controller
