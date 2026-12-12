@@ -4,6 +4,7 @@ export type HealthStatus = "healthy" | "warning" | "error" | "unknown"
 
 export * from "./api-token"
 export * from "./audit"
+export * from "./build"
 export * from "./chart"
 export * from "./cluster"
 export * from "./cluster-resource"

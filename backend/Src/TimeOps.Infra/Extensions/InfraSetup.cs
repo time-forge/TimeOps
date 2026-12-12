@@ -137,6 +137,10 @@ public static class InfraSetup
         services.AddSingleton<TimeOps.Application.Features.Outbox.IOutboxProcessor, TimeOps.Infra.Services.Outbox.OutboxProcessor>();
         // Container shells: Docker API over SSH (dial-stdio); replace this registration to change the transport.
         services.AddScoped<TimeOps.Application.Features.Terminal.IContainerShellOpener, TimeOps.Infra.Docker.DockerApiContainerShellOpener>();
+        // Builds (spec 2026-12-12-builds-design): the feature reaches sources and hosts only through these ports.
+        services.AddSingleton<TimeOps.Application.Features.Builds.IBuildRunQueue, TimeOps.Infra.Builds.InMemoryBuildRunQueue>();
+        services.AddScoped<TimeOps.Application.Features.Builds.IBuildSources, TimeOps.Infra.Builds.BuildSources>();
+        services.AddScoped<TimeOps.Application.Features.Builds.IBuildHosts, TimeOps.Infra.Builds.DockerBuildHosts>();
         // Source engine (SourcesOptions bound by the host): one instance for fetching and for cache cleanup.
         services.AddSingleton(sp => new TimeOps.Sources.GitSources(sp.GetRequiredService<IOptions<TimeOps.Sources.SourcesOptions>>().Value,
             sp.GetRequiredService<TimeProvider>()));

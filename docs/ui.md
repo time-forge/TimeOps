@@ -122,7 +122,7 @@ KUBERNETES         (runtime: kubernetes)   NETWORK
   Charts · Catalog (soon)                  CONFIG & STORAGE
 SOURCE & BUILD                               ConfigMaps · Secrets · PVCs
   Repositories                             TOOLS & DIAGNOSTICS
-  Builds (soon) · Registries (soon)          Port forwards
+  Builds · Registries (soon)                Port forwards
 NETWORKING                                 PROVISIONING      (clusters TimeOps created)
   Domains · Certificates (soon)              Nodes & versions · Apply
 OBSERVE

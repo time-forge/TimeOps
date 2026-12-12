@@ -144,6 +144,52 @@ public sealed class SshNetConnector : ISshConnector
             }
         }
 
+        /// <summary>
+        /// Stdin from a stream (a build context): output is read while the input is still being sent, so a long upload
+        /// cannot block on a full output window. Cancelling <paramref name="ct"/> makes <c>ExecuteAsync</c> send a signal to
+        /// the remote command. Errors map as in the string overload.
+        /// </summary>
+        public async Task<int> RunStreamingAsync(string command, Stream stdin, TimeSpan timeout, Action<string, bool> onLine, CancellationToken ct)
+        {
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(timeout);
+            try
+            {
+                using var cmd = client.CreateCommand(command);
+                cmd.CommandTimeout = timeout;
+                var execution = cmd.ExecuteAsync(deadline.Token);
+                var output = PumpAsync(cmd.OutputStream, false);
+                var errors = PumpAsync(cmd.ExtendedOutputStream, true);
+                await using (var input = cmd.CreateInputStream())
+                {
+                    await stdin.CopyToAsync(input, deadline.Token);
+                } // disposing sends end of input
+                await Task.WhenAll(output, errors);
+                await execution;
+                return cmd.ExitStatus ?? -1;
+
+                async Task PumpAsync(Stream stream, bool isError)
+                {
+                    using var reader = new StreamReader(stream);
+                    while (await reader.ReadLineAsync(deadline.Token) is { } line) onLine(line, isError);
+                }
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                throw new SshConnectException(SshFailure.Timeout, CommandTimeoutMessage, HostKey);
+            }
+            catch (Exception error) when (ct.IsCancellationRequested && error is not OperationCanceledException)
+            {
+                throw new OperationCanceledException(ct);
+            }
+            catch (Exception error) when (!ct.IsCancellationRequested && error is not SshConnectException)
+            {
+                throw error is SshOperationTimeoutException or TimeoutException or OperationCanceledException
+                    ? new SshConnectException(SshFailure.Timeout, CommandTimeoutMessage, HostKey)
+                    : new SshConnectException(SshFailure.Unreachable, ConnectionLostMessage, HostKey);
+            }
+        }
+
         public Task<ITerminalSession> OpenTerminalAsync(TerminalSize size, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();

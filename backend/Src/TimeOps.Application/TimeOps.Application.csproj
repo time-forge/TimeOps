@@ -12,6 +12,7 @@
         <ProjectReference Include="..\TimeOps.Kubernetes\TimeOps.Kubernetes.csproj" />
         <ProjectReference Include="..\TimeOps.Sources\TimeOps.Sources.csproj" />
         <ProjectReference Include="..\TimeOps.Docker\TimeOps.Docker.csproj" />
+        <ProjectReference Include="..\TimeOps.Builds\TimeOps.Builds.csproj" />
     </ItemGroup>
 
     <!-- Built-in Docker application templates (Features/Docker/Templates), parsed strictly by DockerTemplateCatalog. -->

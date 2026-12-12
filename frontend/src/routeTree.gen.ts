@@ -19,6 +19,8 @@ import { Route as AppApplicationsIndexRouteImport } from './routes/_app/applicat
 import { Route as AppApplicationsAppIdRouteImport } from './routes/_app/applications/$appId'
 import { Route as AppApplicationsNewRouteImport } from './routes/_app/applications/new'
 import { Route as AppAuditIndexRouteImport } from './routes/_app/audit/index'
+import { Route as AppBuildsIndexRouteImport } from './routes/_app/builds/index'
+import { Route as AppBuildsRunIdRouteImport } from './routes/_app/builds/$runId'
 import { Route as AppChartsIndexRouteImport } from './routes/_app/charts/index'
 import { Route as AppClustersIndexRouteImport } from './routes/_app/clusters/index'
 import { Route as AppClustersClusterIdRouteRouteImport } from './routes/_app/clusters/$clusterId/route'
@@ -110,6 +112,16 @@ const AppApplicationsNewRoute = AppApplicationsNewRouteImport.update({
 const AppAuditIndexRoute = AppAuditIndexRouteImport.update({
   id: '/audit/',
   path: '/audit/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBuildsIndexRoute = AppBuildsIndexRouteImport.update({
+  id: '/builds/',
+  path: '/builds/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBuildsRunIdRoute = AppBuildsRunIdRouteImport.update({
+  id: '/builds/$runId',
+  path: '/builds/$runId',
   getParentRoute: () => AppRoute,
 } as any)
 const AppChartsIndexRoute = AppChartsIndexRouteImport.update({
@@ -363,6 +375,7 @@ export interface FileRoutesByFullPath {
   '/application-runs/$runId': typeof AppApplicationRunsRunIdRoute
   '/applications/$appId': typeof AppApplicationsAppIdRoute
   '/applications/new': typeof AppApplicationsNewRoute
+  '/builds/$runId': typeof AppBuildsRunIdRoute
   '/docker-app-runs/$runId': typeof AppDockerAppRunsRunIdRoute
   '/docker-apps/$appId': typeof AppDockerAppsAppIdRoute
   '/docker-apps/new': typeof AppDockerAppsNewRoute
@@ -370,6 +383,7 @@ export interface FileRoutesByFullPath {
   '/servers/$serverId': typeof AppServersServerIdRoute
   '/applications/': typeof AppApplicationsIndexRoute
   '/audit/': typeof AppAuditIndexRoute
+  '/builds/': typeof AppBuildsIndexRoute
   '/charts/': typeof AppChartsIndexRoute
   '/clusters/': typeof AppClustersIndexRoute
   '/credentials/': typeof AppCredentialsIndexRoute
@@ -415,6 +429,7 @@ export interface FileRoutesByTo {
   '/application-runs/$runId': typeof AppApplicationRunsRunIdRoute
   '/applications/$appId': typeof AppApplicationsAppIdRoute
   '/applications/new': typeof AppApplicationsNewRoute
+  '/builds/$runId': typeof AppBuildsRunIdRoute
   '/docker-app-runs/$runId': typeof AppDockerAppRunsRunIdRoute
   '/docker-apps/$appId': typeof AppDockerAppsAppIdRoute
   '/docker-apps/new': typeof AppDockerAppsNewRoute
@@ -422,6 +437,7 @@ export interface FileRoutesByTo {
   '/servers/$serverId': typeof AppServersServerIdRoute
   '/applications': typeof AppApplicationsIndexRoute
   '/audit': typeof AppAuditIndexRoute
+  '/builds': typeof AppBuildsIndexRoute
   '/charts': typeof AppChartsIndexRoute
   '/clusters': typeof AppClustersIndexRoute
   '/credentials': typeof AppCredentialsIndexRoute
@@ -471,6 +487,7 @@ export interface FileRoutesById {
   '/_app/application-runs/$runId': typeof AppApplicationRunsRunIdRoute
   '/_app/applications/$appId': typeof AppApplicationsAppIdRoute
   '/_app/applications/new': typeof AppApplicationsNewRoute
+  '/_app/builds/$runId': typeof AppBuildsRunIdRoute
   '/_app/docker-app-runs/$runId': typeof AppDockerAppRunsRunIdRoute
   '/_app/docker-apps/$appId': typeof AppDockerAppsAppIdRoute
   '/_app/docker-apps/new': typeof AppDockerAppsNewRoute
@@ -478,6 +495,7 @@ export interface FileRoutesById {
   '/_app/servers/$serverId': typeof AppServersServerIdRoute
   '/_app/applications/': typeof AppApplicationsIndexRoute
   '/_app/audit/': typeof AppAuditIndexRoute
+  '/_app/builds/': typeof AppBuildsIndexRoute
   '/_app/charts/': typeof AppChartsIndexRoute
   '/_app/clusters/': typeof AppClustersIndexRoute
   '/_app/credentials/': typeof AppCredentialsIndexRoute
@@ -527,6 +545,7 @@ export interface FileRouteTypes {
     | '/application-runs/$runId'
     | '/applications/$appId'
     | '/applications/new'
+    | '/builds/$runId'
     | '/docker-app-runs/$runId'
     | '/docker-apps/$appId'
     | '/docker-apps/new'
@@ -534,6 +553,7 @@ export interface FileRouteTypes {
     | '/servers/$serverId'
     | '/applications/'
     | '/audit/'
+    | '/builds/'
     | '/charts/'
     | '/clusters/'
     | '/credentials/'
@@ -579,6 +599,7 @@ export interface FileRouteTypes {
     | '/application-runs/$runId'
     | '/applications/$appId'
     | '/applications/new'
+    | '/builds/$runId'
     | '/docker-app-runs/$runId'
     | '/docker-apps/$appId'
     | '/docker-apps/new'
@@ -586,6 +607,7 @@ export interface FileRouteTypes {
     | '/servers/$serverId'
     | '/applications'
     | '/audit'
+    | '/builds'
     | '/charts'
     | '/clusters'
     | '/credentials'
@@ -634,6 +656,7 @@ export interface FileRouteTypes {
     | '/_app/application-runs/$runId'
     | '/_app/applications/$appId'
     | '/_app/applications/new'
+    | '/_app/builds/$runId'
     | '/_app/docker-app-runs/$runId'
     | '/_app/docker-apps/$appId'
     | '/_app/docker-apps/new'
@@ -641,6 +664,7 @@ export interface FileRouteTypes {
     | '/_app/servers/$serverId'
     | '/_app/applications/'
     | '/_app/audit/'
+    | '/_app/builds/'
     | '/_app/charts/'
     | '/_app/clusters/'
     | '/_app/credentials/'
@@ -755,6 +779,20 @@ declare module '@tanstack/react-router' {
       path: '/audit'
       fullPath: '/audit/'
       preLoaderRoute: typeof AppAuditIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/builds/': {
+      id: '/_app/builds/'
+      path: '/builds'
+      fullPath: '/builds/'
+      preLoaderRoute: typeof AppBuildsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/builds/$runId': {
+      id: '/_app/builds/$runId'
+      path: '/builds/$runId'
+      fullPath: '/builds/$runId'
+      preLoaderRoute: typeof AppBuildsRunIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/charts/': {
@@ -1140,6 +1178,7 @@ interface AppRouteChildren {
   AppApplicationRunsRunIdRoute: typeof AppApplicationRunsRunIdRoute
   AppApplicationsAppIdRoute: typeof AppApplicationsAppIdRoute
   AppApplicationsNewRoute: typeof AppApplicationsNewRoute
+  AppBuildsRunIdRoute: typeof AppBuildsRunIdRoute
   AppDockerAppRunsRunIdRoute: typeof AppDockerAppRunsRunIdRoute
   AppDockerAppsAppIdRoute: typeof AppDockerAppsAppIdRoute
   AppDockerAppsNewRoute: typeof AppDockerAppsNewRoute
@@ -1147,6 +1186,7 @@ interface AppRouteChildren {
   AppServersServerIdRoute: typeof AppServersServerIdRoute
   AppApplicationsIndexRoute: typeof AppApplicationsIndexRoute
   AppAuditIndexRoute: typeof AppAuditIndexRoute
+  AppBuildsIndexRoute: typeof AppBuildsIndexRoute
   AppChartsIndexRoute: typeof AppChartsIndexRoute
   AppClustersIndexRoute: typeof AppClustersIndexRoute
   AppCredentialsIndexRoute: typeof AppCredentialsIndexRoute
@@ -1171,6 +1211,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppApplicationRunsRunIdRoute: AppApplicationRunsRunIdRoute,
   AppApplicationsAppIdRoute: AppApplicationsAppIdRoute,
   AppApplicationsNewRoute: AppApplicationsNewRoute,
+  AppBuildsRunIdRoute: AppBuildsRunIdRoute,
   AppDockerAppRunsRunIdRoute: AppDockerAppRunsRunIdRoute,
   AppDockerAppsAppIdRoute: AppDockerAppsAppIdRoute,
   AppDockerAppsNewRoute: AppDockerAppsNewRoute,
@@ -1178,6 +1219,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppServersServerIdRoute: AppServersServerIdRoute,
   AppApplicationsIndexRoute: AppApplicationsIndexRoute,
   AppAuditIndexRoute: AppAuditIndexRoute,
+  AppBuildsIndexRoute: AppBuildsIndexRoute,
   AppChartsIndexRoute: AppChartsIndexRoute,
   AppClustersIndexRoute: AppClustersIndexRoute,
   AppCredentialsIndexRoute: AppCredentialsIndexRoute,

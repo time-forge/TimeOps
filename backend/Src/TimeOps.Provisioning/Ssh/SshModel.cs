@@ -56,6 +56,14 @@ public interface IRemoteShell : IAsyncDisposable
     Task<int> RunStreamingAsync(string command, string? stdin, TimeSpan timeout, Action<string, bool> onLine, CancellationToken ct);
 
     /// <summary>
+    /// As <see cref="RunStreamingAsync(string, string?, TimeSpan, Action{string, bool}, CancellationToken)"/> with stdin copied
+    /// from a stream (large input, e.g. a build context). Cancelling <paramref name="ct"/> sends a signal to the remote
+    /// command before the channel closes. Shells that cannot do it (test doubles) keep this default.
+    /// </summary>
+    Task<int> RunStreamingAsync(string command, Stream stdin, TimeSpan timeout, Action<string, bool> onLine, CancellationToken ct) =>
+        throw new NotSupportedException("This shell does not stream stdin.");
+
+    /// <summary>
     /// Opens an interactive shell with a PTY (<see cref="TerminalSize"/>), driven by the user's keystrokes. The session
     /// takes over this connection: disposing the session closes it, and the shell must not be used or disposed after.
     /// </summary>

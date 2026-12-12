@@ -1172,6 +1172,257 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.BuildRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BuildMethod")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("build_method");
+
+                    b.Property<string>("BuiltTag")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("built_tag");
+
+                    b.Property<string>("CommitSha")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("commit_sha");
+
+                    b.Property<long?>("ContextBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("context_bytes");
+
+                    b.Property<string>("ContextPath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("context_path");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("DockerHostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("docker_host_id");
+
+                    b.Property<string>("DockerHostName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("docker_host_name");
+
+                    b.Property<string>("DockerfilePath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("dockerfile_path");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("error_message");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<string>("ImageId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("image_id");
+
+                    b.Property<string>("ImageName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("image_name");
+
+                    b.Property<string>("ImageTag")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("image_tag");
+
+                    b.Property<long>("LastSeq")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_seq");
+
+                    b.Property<DateTime?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_expires_at");
+
+                    b.Property<long>("LogBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("log_bytes");
+
+                    b.Property<bool>("LogTruncated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("log_truncated");
+
+                    b.Property<bool>("NoCache")
+                        .HasColumnType("boolean")
+                        .HasColumnName("no_cache");
+
+                    b.Property<string>("OwnerId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("owner_id");
+
+                    b.Property<DateTime>("QueuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("queued_at");
+
+                    b.Property<Guid?>("RebuildOfId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rebuild_of_id");
+
+                    b.Property<Guid?>("RepositoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("repository_id");
+
+                    b.Property<string>("RepositoryName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("repository_name");
+
+                    b.Property<string>("Revision")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("SourceKind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("source_kind");
+
+                    b.Property<string>("SourcePath")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("source_path");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StepsJson")
+                        .HasMaxLength(32000)
+                        .HasColumnType("character varying(32000)")
+                        .HasColumnName("steps_json");
+
+                    b.Property<int>("TimeoutSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("timeout_seconds");
+
+                    b.Property<string>("TriggeredBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("triggered_by");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_build_runs");
+
+                    b.HasAlternateKey("WorkspaceId", "Id")
+                        .HasName("ak_build_runs_workspace_id_id");
+
+                    b.HasIndex("DockerHostId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_build_runs_active_host")
+                        .HasFilter("status IN ('queued', 'running')");
+
+                    b.HasIndex("Status", "LeaseExpiresAt")
+                        .HasDatabaseName("ix_build_runs_status_lease_expires_at");
+
+                    b.HasIndex("WorkspaceId", "QueuedAt")
+                        .HasDatabaseName("ix_build_runs_workspace_id_queued_at");
+
+                    b.HasIndex("WorkspaceId", "DockerHostId", "QueuedAt")
+                        .HasDatabaseName("ix_build_runs_workspace_id_docker_host_id_queued_at");
+
+                    b.HasIndex("WorkspaceId", "RepositoryId", "QueuedAt")
+                        .HasDatabaseName("ix_build_runs_workspace_id_repository_id_queued_at");
+
+                    b.ToTable("build_runs", (string)null);
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.BuildRunLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(131072)
+                        .HasColumnType("character varying(131072)")
+                        .HasColumnName("content");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<long>("SeqFrom")
+                        .HasColumnType("bigint")
+                        .HasColumnName("seq_from");
+
+                    b.Property<long>("SeqTo")
+                        .HasColumnType("bigint")
+                        .HasColumnName("seq_to");
+
+                    b.Property<Guid?>("StepId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("step_id");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_build_run_logs");
+
+                    b.HasIndex("WorkspaceId", "RunId", "SeqFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ix_build_run_logs_workspace_id_run_id_seq_from");
+
+                    b.ToTable("build_run_logs", (string)null);
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.Cluster", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3608,6 +3859,27 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_base_domains_docker_host_workspace_id_docker_host_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.BuildRun", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_build_runs_workspaces_workspace_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.BuildRunLog", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.BuildRun", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "RunId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_build_run_logs_build_runs_workspace_id_run_id");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.Cluster", b =>

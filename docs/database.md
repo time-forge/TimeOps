@@ -60,6 +60,8 @@ erDiagram
     workspaces ||--o{ docker_application_runs : owns
     docker_applications |o--o{ docker_application_runs : "run history (no FK)"
     docker_application_runs ||--o{ docker_application_run_logs : "log chunks"
+    workspaces ||--o{ build_runs : owns
+    build_runs ||--o{ build_run_logs : "log chunks"
     docker_applications ||--o{ docker_app_secret_groups : "attaches, ordered"
     docker_applications ||--o{ docker_application_domains : "routes (proxy of its host)"
     secret_groups ||--o{ docker_app_secret_groups : "attached to (service refuses delete)"
@@ -394,6 +396,39 @@ erDiagram
     }
 
     docker_application_run_logs {
+        uuid id PK
+        uuid workspace_id FK
+        uuid run_id FK
+        uuid step_id "nullable; id in steps_json"
+        bigint seq_from
+        bigint seq_to
+        string content
+    }
+
+    build_runs {
+        uuid id PK
+        uuid workspace_id FK
+        string source_kind "repository | path"
+        string build_method "dockerfile"
+        uuid repository_id "nullable, no FK"
+        string repository_name "snapshot"
+        string revision "nullable"
+        string source_path "nullable"
+        uuid docker_host_id "lock scope, no FK"
+        string docker_host_name "snapshot"
+        string image_name
+        string image_tag "nullable; asked"
+        string built_tag "nullable; used"
+        string commit_sha "nullable"
+        string image_id "nullable"
+        uuid rebuild_of_id "nullable"
+        string status
+        string owner_id "nullable"
+        datetime lease_expires_at "nullable"
+        string steps_json "nullable"
+    }
+
+    build_run_logs {
         uuid id PK
         uuid workspace_id FK
         uuid run_id FK
@@ -958,6 +993,27 @@ application attaches, and to add scopes to it: only groups without scopes for no
 As `application_run_logs`: chunks of numbered lines (`seq_from`..`seq_to`) of one run, `step_id` naming the step in
 `steps_json`; composite FK `(workspace_id, run_id)` → `docker_application_runs`, cascade.
 
+### `build_runs`
+
+One image build (spec `2026-12-12-builds-design.md`). Same lease/owner/interrupted rules as `application_runs`. No FK to
+the repository or the Docker host: the Builds feature reaches them only through its ports, and history survives their
+deletion (`repository_name`, `docker_host_name` are snapshots). A rebuild is a new row with `rebuild_of_id`.
+
+Columns: `workspace_id` (FK, cascade), `source_kind` (`repository | path`), `build_method` (`dockerfile`),
+`repository_id` + `revision` (255; repository builds), `repository_name` (200), `source_path` (1000; path builds, inside
+`Builds:PathRoots`), `docker_host_id` (lock scope), `docker_host_name` (200), `dockerfile_path` (500, relative to the
+context), `context_path` (500, relative to the source; `.` = root), `image_name` (255), `image_tag` (128, nullable: the
+tag asked for), `built_tag` (128, nullable: the tag used; default the short commit SHA, or `latest` for a directory),
+`no_cache`, `timeout_seconds` (60–14400), `rebuild_of_id`, `status`, `triggered_by` (500), `owner_id` (200),
+`lease_expires_at`, `queued_at`, `started_at`, `finished_at`, `commit_sha` (64), `image_id` (100), `context_bytes`,
+`error_message` (4000), `steps_json` (32000: Fetch source, Connect, Build image), `log_bytes`, `log_truncated`,
+`last_seq`, audit columns.
+
+### `build_run_logs`
+
+As `application_run_logs`: chunks of numbered lines of one build; composite FK `(workspace_id, run_id)` → `build_runs`,
+cascade.
+
 ### `secret_groups`
 
 Named sets of workspace secrets that applications attach in order (`docs/superpowers/specs/2026-11-12-secret-groups-design.md`).
@@ -1412,6 +1468,13 @@ needed; global roles stay as they are.
 | `docker_application_runs` | `(status, lease_expires_at)` (now) | Worker: queued backlog, expired leases |
 | `docker_application_runs` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `docker_application_run_logs` |
 | `docker_application_run_logs` | unique `(workspace_id, run_id, seq_from)` (now) | Ordered replay and `afterSeq` paging; FK index |
+| `build_runs` | `(workspace_id, queued_at)` (now) | Builds list, newest first |
+| `build_runs` | `(workspace_id, repository_id, queued_at)` (now) | Builds of one repository (`?repositoryId=`) |
+| `build_runs` | `(workspace_id, docker_host_id, queued_at)` (now) | Builds of one Docker host (`?dockerHostId=`); the build keeping a host busy |
+| `build_runs` | unique `(docker_host_id)` **where** `status IN ('queued','running')` (now, `ux_build_runs_active_host`) | One active build per Docker host; `TryAddAsync` maps its violation to 409 `BUILD_HOST_BUSY` |
+| `build_runs` | `(status, lease_expires_at)` (now) | Worker: queued backlog, expired leases |
+| `build_runs` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `build_run_logs` |
+| `build_run_logs` | unique `(workspace_id, run_id, seq_from)` (now) | Ordered replay and `afterSeq` paging; FK index |
 | `docker_app_secret_groups` | unique `(workspace_id, docker_app_id, group_id)` (now) | A group once per Docker application; its links (loaded with it); FK index |
 | `docker_app_secret_groups` | `(workspace_id, group_id)` (now) | Docker applications attaching a group (group delete and scope checks); FK index |
 | `docker_applications` | (none: `secret_refs_json LIKE '%"NAME"%'`) | `ListUsingSecretAsync` (secret delete check): scans the workspace's Docker applications |

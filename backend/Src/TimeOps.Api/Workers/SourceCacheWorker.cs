@@ -1,4 +1,5 @@
 using TimeOps.Application.Features.Apps;
+using TimeOps.Application.Features.Builds;
 using TimeOps.Domains.Repositories;
 using TimeOps.Sources;
 
@@ -23,8 +24,10 @@ public sealed class SourceCacheWorker(ISourceCache cache, IServiceScopeFactory s
             {
                 await using var scope = scopes.CreateAsyncScope();
                 var apps = scope.ServiceProvider.GetRequiredService<IAppRepository>();
+                var builds = scope.ServiceProvider.GetRequiredService<IBuildRunRepository>();
                 var result = await cache.PruneAsync(
-                    (owner, ct) => owner.Kind == SourceOwners.AppRun ? apps.IsRunActiveAsync(owner.Id, ct) : Task.FromResult(false), stoppingToken);
+                    (owner, ct) => owner.Kind == SourceOwners.AppRun ? apps.IsRunActiveAsync(owner.Id, ct)
+                        : owner.Kind == BuildSourceOwners.Build ? builds.IsActiveAsync(owner.Id, ct) : Task.FromResult(false), stoppingToken);
                 if (result.WorkDirsDeleted + result.ReposEvicted > 0)
                     logger.LogInformation("Source cache: {WorkDirs} work dir(s) deleted, {Repos} repository cache(s) evicted, {Bytes} bytes freed",
                         result.WorkDirsDeleted, result.ReposEvicted, result.BytesFreed);

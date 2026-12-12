@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- Engine boundary (spec 2026-12-12-builds-engine-design): no TimeOps project, no EF Core, no ASP.NET, no database,
+         no NuGet package. The host is reached through IBuildShell; Infra will implement it over the server's SSH session. -->
+    <!-- Linux and macOS only, like the hosts it talks to (Unix file modes in the context archive). -->
+    <PropertyGroup>
+        <NoWarn>$(NoWarn);CA1416</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="TimeOps.Builds.Tests" />
+    </ItemGroup>
+
+</Project>

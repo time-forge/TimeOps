@@ -52,7 +52,7 @@ table below keeps its module groups.
 | | Docker app config files ("Files") | backlog (decided 2026-12-08: not needed yet; directories and config files work through the compose file, see the user guide "Data, directories and config files in a compose file") | Today: Compose's own `configs:` with inline `content:` (Compose 2.23+, tested 2026-12-08) puts a config file in a container from the compose file, `${...}` interpolated, so `${{ secrets.NAME }}` works inside it; a template can declare one the same way (`{{ inputs.x }}` inside the string). Limit: the compose file is at most 64,000 bytes (`DockerApp.ComposeMaxBytes`), so only small text files; large or binary files (assets, models, GeoIP data) go in a volume or a bind mount, or in the image. If needed later: a table of files per application (encrypted content, path under `~/.timeops/docker/<app>/`, mode), written with the compose file on each apply (base64 in the script, path checked to stay in the project directory, snapshot on the run), a template `files:` section, a file editor on the Configuration tab, and "load from server" to see a file changed by hand |
 | | Docker shared network | built (2026-12-08, phase 1): `timeops-network` on every Docker host (ensured by Check and every plan / apply, created by install.sh, never removed); template databases join it under the app's name; connection card "Other apps" + compose snippet | spec `2026-12-08-docker-shared-network-design.md`; phase 2: repair a lost attachment (health worker), "Isolate from other apps", the proxy on `timeops-network` |
 | Source & build | Repositories | built (Git over HTTPS, credentials) | `docs/application-delivery.md` item 5 |
-| | **Builds** (CI) | soon | §2: Dockerfile → BuildKit → image, on push (webhooks) |
+| | **Builds** (CI) | built (2026-12-12): one-off builds from a repository or an allowed directory on a Docker host, live log, cancel, rebuild | spec `2026-12-12-builds-engine-design.md`, `2026-12-12-builds-design.md`; next: push to a registry, build args / secrets in the form, on push (webhooks), Railpack, Kubernetes (`buildctl`) |
 | | **Registries** | soon | §3; a `registry` credential kind in the library |
 | Networking | Domains, Certificates | D1 done (Docker), certificate status + CA switch done (Docker, C1/C1b), D2 base domains done (Docker, 2026-12-07), instance domain done (Docker, part of D5, 2026-12-07), D3–D5 next | Docker first (Traefik per Docker host, file provider, ACME HTTP-01), clusters later: see "Domains and certificates (decided 2026-12-05)" below |
 | ~~Data protection~~ | ~~Backups, Schedules~~ | **dropped** (2026-11-15) | Not built into TimeOps: see "Backups (decided 2026-11-15)" below |
@@ -349,9 +349,9 @@ Every request to the GitHub API must include a `User-Agent` header (Octokit adds
   no shallow fetch by SHA), bare-repository cache per workspace + URL, `git archive` snapshots, prune. Shared by deploy
   (charts from Git), CI builds and profiles from Git; replaces the `IGitSourceProvider` / `Infra/Git` clone adapter idea
   (Infra keeps only provider-specific parts: GitHub App tokens, webhooks)
-- [ ] CI: a build checks out a `SourceSnapshot` and hands its directory to BuildKit as the build context
-  (`--local context=<dir>`); buildkitd never clones, so tokens never reach it. Needs `CheckoutOptions.Submodules`,
-  `Lfs`, `HistoryDepth` (reserved in the contract, `NotSupported` today)
+- [x] CI: a build checks out a `SourceSnapshot` and sends its directory to BuildKit as the build context (built
+  2026-12-12: a tar.gz on the SSH command's stdin, `docker buildx build -`); the host never clones, so tokens never
+  reach it. Still open: `CheckoutOptions.Submodules`, `Lfs`, `HistoryDepth` (reserved in the contract, `NotSupported` today)
 - [ ] Webhook signature verification
 - [x] Clean up after the build: `SourceSnapshot.DisposeAsync` + `ISourceCache.PruneAsync` (abandoned work dirs, old / oversized cache)
 
@@ -426,13 +426,18 @@ Push each log line to the UI via SignalR to watch the build in realtime.
 
 ### 2.5 Step 2 checklist
 
-- [ ] `BuildRequest` with context path, Dockerfile path, image tag, push/load, build args, cache ref
-- [ ] `DockerBuildxImageBuilder` (Docker mode)
-- [ ] `BuildKitImageBuilder` (k8s mode, `buildctl` or Job)
-- [ ] Realtime log streaming (SignalR)
-- [ ] Build timeout and cancellation (CancellationToken)
-- [ ] Tag images by **commit SHA** and/or **version** (`1.2.0`); do not use `latest` in production
-- [ ] Store build history: commit, tag, time, status, log
+Built 2026-12-12 as the engine `TimeOps.Builds` (`ImageBuilder` over `IBuildShell`, no NuGet) and the Builds feature,
+which reaches sources and hosts only through its ports (`IBuildSources`, `IBuildHosts`), not the `IImageBuilder` /
+`Platform:Mode` sketch above. Specs: `2026-12-12-builds-engine-design.md`, `2026-12-12-builds-design.md`.
+
+- [x] `BuildRequest` with context path, Dockerfile path, image tag, push/load, build args, secrets, registry login
+- [x] Docker mode: `docker buildx build` over SSH (default docker driver), context and script on stdin
+- [ ] Kubernetes mode (`buildctl` or Job)
+- [x] Realtime log streaming (SignalR `/hubs/builds`)
+- [x] Build timeout and cancellation (TERM to docker on the host)
+- [x] Tag images by **commit SHA** by default (directories: `latest`); a version tag is typed in the form
+- [x] Store build history: commit, tag, time, status, log (`build_runs`, `build_run_logs`)
+- [ ] Cache ref, build args and secrets in the form, push to a registry
 
 ---
 

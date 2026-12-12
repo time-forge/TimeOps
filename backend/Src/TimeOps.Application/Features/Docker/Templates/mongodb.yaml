@@ -16,10 +16,10 @@ spec:
     version:
       label: Version
       type: text
-      options: ["8.0", "7.0"]
+      options: ["8.0", "8.0.40", "7.0"]
       default: "8.0"
       pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
-      description: "Image tag of mongo: pick a suggestion or type any tag."
+      description: "Image tag of mongo: pick a suggestion or type any tag. MongoDB 8.0 refuses Linux kernels 6.19 to 7.0.13; on Ubuntu 26.04 8.0.40 runs only on a kernel based on 7.0.14 or later (cat /proc/version_signature), else pick 7.0."
     user:
       label: User
       type: text

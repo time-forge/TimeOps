@@ -6,6 +6,9 @@ rules live in `.claude/rules/`. The plan is in `docs/roadmap.md`.
 **Use English for all repository content** (code, comments, identifiers, docs, commit messages). Conversations
 with the user may be in any language.
 
+**Keep the impact on existing code as small as possible.** If a change touches existing code, or you are not sure
+whether it does, ask the user before going on.
+
 ## What this is
 
 TimeOps is a **self-hosted build, deploy & provisioning platform** (C# / .NET 10, React later). It ships as two
@@ -25,6 +28,7 @@ backend/                          .NET solution (TimeOps.slnx, global.json, Dire
   Src/TimeOps.Kubernetes          deploy engine (helm template, manifests, server-side apply, health, chart repositories); no DB
   Src/TimeOps.Sources             source engine (git fetch, per-tenant cache, guarded snapshots); no DB
   Src/TimeOps.Docker              Docker engine (docker compose over SSH via IDockerShell, fixed scripts); no DB
+  Src/TimeOps.Builds              build engine (BuildKit via docker buildx over IBuildShell, context on stdin); no DB
   Src/TimeOps.Domains             entities (AggregateRoot) + repository interfaces (Repositories/)
   Src/TimeOps.Contracts           request/response records + command/query messages; no dependencies
   Src/TimeOps.Application         contracts of the logic: service interfaces, validators, errors, mappings, ports
@@ -49,7 +53,7 @@ docs/                             roadmap.md, releases.md (image, tags, release 
 ## Dependency rules
 
 ```
-Provisioning, Kubernetes, Sources, Docker ◀── Application
+Provisioning, Kubernetes, Sources, Docker, Builds ◀── Application
 Core/EfCore.Extensions ◀── Domains
 Domains, Contracts ◀── Application ◀── Infra ◀── Migrations.* ◀── Cli, Api
 Contracts ◀── Cli, Api
@@ -67,8 +71,8 @@ Application, Contracts ◀── Mcp ◀── Api
   KubernetesClient, CliWrap, YamlDotNet, `Microsoft.Extensions.*.Abstractions`. See `.claude/rules/kubernetes.md`.
 - **`TimeOps.Sources` references no other TimeOps project and no EF or ASP.NET.** Allowed: CliWrap,
   `Microsoft.Extensions.*.Abstractions`. git CLI only (no LibGit2Sharp); Linux and macOS only. See `.claude/rules/sources.md`.
-- **`TimeOps.Docker` references no other TimeOps project and no NuGet package**; it reaches a host only through
-  `IDockerShell` (Infra: SSH.NET, pinned key). See `.claude/rules/docker.md`.
+- **`TimeOps.Docker` and `TimeOps.Builds` reference no other TimeOps project and no NuGet package**; they reach a host
+  only through `IDockerShell` / `IBuildShell` (Infra: SSH.NET, pinned key). See `.claude/rules/docker.md`, `builds.md`.
 - **`Application` and `Infra` must not reference ASP.NET** (`Microsoft.AspNetCore.App`), because the CLI is a host
   too. HTTP concerns (envelope, exception handler, ProblemDetails) live only in `TimeOps.Api`.
 - The CLI references `Migrations.Sqlite` only; the Api references both migration projects.

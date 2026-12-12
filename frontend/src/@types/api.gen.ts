@@ -340,6 +340,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/builds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetBuilds"];
+        put?: never;
+        post: operations["StartBuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/builds/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetBuildOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/builds/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetBuildById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/builds/{runId}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetBuildLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/builds/{runId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelBuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/builds/{runId}/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RebuildBuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/charts/repositories": {
         parameters: {
             query?: never;
@@ -2183,6 +2279,21 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["BaseDomainResponse"];
         };
+        ApiResponseOfBuildOptionsResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["BuildOptionsResponse"];
+        };
+        ApiResponseOfBuildRunDetailResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["BuildRunDetailResponse"];
+        };
+        ApiResponseOfBuildRunResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["BuildRunResponse"];
+        };
         ApiResponseOfChartDetailResponse: {
             success: boolean;
             traceId: string;
@@ -2442,6 +2553,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["PagedResponseOfAppSummaryResponse"];
+        };
+        ApiResponseOfPagedResponseOfBuildRunResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["PagedResponseOfBuildRunResponse"];
         };
         ApiResponseOfPagedResponseOfDockerAppRunResponse: {
             success: boolean;
@@ -2942,6 +3058,58 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        /** @enum {unknown} */
+        BuildMethod: "dockerfile";
+        BuildOptionsResponse: {
+            pathBuildsEnabled: boolean;
+            pathRoots: string[];
+        };
+        BuildRunDetailResponse: {
+            run: components["schemas"]["BuildRunResponse"];
+            steps: components["schemas"]["RunStepResponse"][];
+        };
+        BuildRunResponse: {
+            /** Format: uuid */
+            id: string;
+            sourceKind: components["schemas"]["BuildSourceKind"];
+            buildMethod: components["schemas"]["BuildMethod"];
+            /** Format: uuid */
+            repositoryId: null | string;
+            repositoryName: null | string;
+            revision: null | string;
+            sourcePath: null | string;
+            commitSha: null | string;
+            /** Format: uuid */
+            dockerHostId: string;
+            dockerHostName: string;
+            dockerfilePath: string;
+            contextPath: string;
+            imageName: string;
+            imageTag: null | string;
+            image: null | string;
+            imageId: null | string;
+            /** Format: int64 */
+            contextBytes: null | number;
+            noCache: boolean;
+            /** Format: int32 */
+            timeoutSeconds: number;
+            /** Format: uuid */
+            rebuildOfId: null | string;
+            status: components["schemas"]["RunStatus"];
+            triggeredBy: string;
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            errorMessage: null | string;
+            /** Format: int64 */
+            lastSeq: number;
+            logTruncated: boolean;
+        };
+        /** @enum {unknown} */
+        BuildSourceKind: "repository" | "path";
         ChartDetailResponse: {
             repoUrl: string;
             name: string;
@@ -4203,6 +4371,15 @@ export interface components {
             /** Format: int32 */
             pageSize: number;
         };
+        PagedResponseOfBuildRunResponse: {
+            items: components["schemas"]["BuildRunResponse"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
         PagedResponseOfDockerAppRunResponse: {
             items: components["schemas"]["DockerAppRunResponse"][];
             /** Format: int32 */
@@ -4801,6 +4978,23 @@ export interface components {
             /** Format: uuid */
             fromRunId?: null | string;
             confirmEnvironment?: null | string;
+        };
+        StartBuildRequest: {
+            sourceKind: components["schemas"]["BuildSourceKind"];
+            /** Format: uuid */
+            dockerHostId: string;
+            /** Format: uuid */
+            repositoryId?: null | string;
+            revision?: null | string;
+            sourcePath?: null | string;
+            buildMethod?: null | components["schemas"]["BuildMethod"];
+            dockerfilePath?: null | string;
+            contextPath?: null | string;
+            imageName?: null | string;
+            imageTag?: null | string;
+            noCache?: null | boolean;
+            /** Format: int32 */
+            timeoutSeconds?: null | number;
         };
         StartDockerAppRunRequest: {
             mode: components["schemas"]["DockerAppRunMode"];
@@ -6106,6 +6300,275 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetBuilds: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                repositoryId?: string;
+                dockerHostId?: string;
+                status?: string;
+                sortBy?: string;
+                sortDesc?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfPagedResponseOfBuildRunResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    StartBuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartBuildRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfBuildRunResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetBuildOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfBuildOptionsResponse"];
+                };
+            };
+        };
+    };
+    GetBuildById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfBuildRunDetailResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetBuildLogs: {
+        parameters: {
+            query?: {
+                afterSeq?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfRunLogLine"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CancelBuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfBuildRunResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    RebuildBuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfBuildRunResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

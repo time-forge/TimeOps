@@ -116,6 +116,15 @@ per Docker host (filtered unique index); a provisioning run on the host's server
 Live events reuse `RunLog`/`RunStep` (`SubscribeDocker`) plus `DockerAppRunStatus`. Spec:
 `docs/superpowers/specs/2026-12-04-docker-target-design.md`.
 
+## Build runs (implemented)
+
+`BuildRunWorker` (Api) + `IBuildRunExecutionService` (Infra), same `LeasedRunWorker` base and options. Tables
+`build_runs` / `build_run_logs`; `BuildRunReporter` shares `RunLogChunker`. One active build per Docker host (filtered
+unique index). Steps: Fetch source → Connect → Build image; the checkout is removed when the build ends (repository
+snapshots are owned by `build-<id>`, and `SourceCacheWorker` asks `IBuildRunRepository.IsActiveAsync` for leftovers).
+Live events on `/hubs/builds` (`Subscribe`, `RunLog` / `RunStep` / `BuildStatus`). A rebuild is a new build. Spec:
+`docs/superpowers/specs/2026-12-12-builds-design.md`.
+
 ## Application health checks (implemented)
 
 Spec: `docs/superpowers/specs/2026-12-05-app-health-monitoring-design.md`. Observation only: no lease, no run status (a

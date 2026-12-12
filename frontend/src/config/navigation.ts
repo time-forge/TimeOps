@@ -54,6 +54,7 @@ export type GlobalRoute =
   | "/audit"
   | "/monitoring"
   | "/repositories"
+  | "/builds"
   | "/charts"
   | "/runs"
   | "/settings"
@@ -114,7 +115,7 @@ export const globalNav: GlobalNavSection[] = [
     label: "Source & build",
     items: [
       { title: "Repositories", to: "/repositories", icon: GitBranch },
-      { title: "Builds", icon: Hammer, soon: "Build images from a Dockerfile (BuildKit) on push" },
+      { title: "Builds", to: "/builds", icon: Hammer },
       { title: "Registries", icon: Container, soon: "Container registries builds push to" },
     ],
   },

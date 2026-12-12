@@ -4,10 +4,12 @@ import { useQueryClient } from "@tanstack/react-query"
 
 import type { RunLogLine, RunStep } from "@/@types/models"
 import { APP_QUERY_KEYS } from "@/hooks/api/use-app"
+import { BUILD_QUERY_KEYS } from "@/hooks/api/use-build"
 import { DOCKER_QUERY_KEYS } from "@/hooks/api/use-docker"
 import { RUN_QUERY_KEYS } from "@/hooks/api/use-run"
 import { createHubConnection } from "@/lib/signalr"
 import { appRunService } from "@/services/api/app-service"
+import { buildService } from "@/services/api/build-service"
 import { dockerAppRunService } from "@/services/api/docker-service"
 import { runService } from "@/services/api/run-service"
 
@@ -15,7 +17,7 @@ const HUB = "/hubs/runs"
 const EVENTS = { log: "RunLog", step: "RunStep" } as const
 
 /** Provisioning runs and application runs share the hub, line and step events; status and REST differ. */
-export type RunKind = "provisioning" | "application" | "docker"
+export type RunKind = "provisioning" | "application" | "docker" | "build"
 
 const KINDS = {
   provisioning: {
@@ -43,6 +45,16 @@ const KINDS = {
     listKey: DOCKER_QUERY_KEYS.UseGetDockerAppRunList,
     // The application's revision and containers change when a run ends.
     alsoInvalidate: [["UseGetDockerAppById"], ["UseGetDockerAppList"]],
+  },
+  // Builds have a hub of their own (the feature may move to an application of its own); same line and step events.
+  build: {
+    hub: "/hubs/builds",
+    subscribe: "Subscribe",
+    status: "BuildStatus",
+    getLogs: buildService.getLogs,
+    detailKey: BUILD_QUERY_KEYS.UseGetBuildById,
+    listKey: BUILD_QUERY_KEYS.UseGetBuildList,
+    alsoInvalidate: [],
   },
 } as const
 
@@ -103,7 +115,7 @@ export function useRunLog(
     }
 
     const detailKey = config.detailKey(workspaceId, runId)
-    const hub = createHubConnection(HUB)
+    const hub = createHubConnection("hub" in config ? config.hub : HUB)
     hub.on(EVENTS.log, (id: string, line: RunLogLine) => id === runId && merge([line]))
     hub.on(EVENTS.step, (id: string, step: RunStep) => {
       if (id !== runId) return
