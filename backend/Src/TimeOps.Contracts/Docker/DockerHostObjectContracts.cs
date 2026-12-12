@@ -127,7 +127,9 @@ public sealed record DeleteDockerContainerRequest(string Name);
 
 /// <param name="Tags">Empty = untagged.</param>
 /// <param name="Containers">The containers (running or stopped) using it.</param>
-public sealed record DockerImageResponse(string Id, IReadOnlyList<string> Tags, long SizeBytes, DateTime? CreatedAt, IReadOnlyList<string> Containers);
+/// <param name="Labels">The image's labels (its config's, as built); an image TimeOps built has <c>io.timeops.build</c> (the build id).</param>
+public sealed record DockerImageResponse(string Id, IReadOnlyList<string> Tags, long SizeBytes, DateTime? CreatedAt, IReadOnlyList<string> Containers,
+    IReadOnlyDictionary<string, string> Labels);
 
 public sealed record DockerImageListResponse(IReadOnlyList<DockerImageResponse> Items);
 

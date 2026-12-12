@@ -458,6 +458,8 @@ public sealed class DockerHostObjectTests(DockerApiFactory api) : IClassFixture<
         Assert.Equal((FakeDockerApi.ImageId("postgres:18-alpine"), FakeDockerApi.ImageSize), (postgres.Id, postgres.SizeBytes));
         Assert.Equal([$"{app.ComposeProject}-db-1"], postgres.Containers);
         Assert.Empty(Assert.Single(images, i => i.Tags.Contains(FakeDockerApi.UnusedImage)).Containers);
+        Assert.Empty(postgres.Labels); // the daemon answers null for an image without labels
+        Assert.Equal(FakeDockerApi.UnusedImageLabels, Assert.Single(images, i => i.Tags.Contains(FakeDockerApi.UnusedImage)).Labels);
     }
 
     [Fact]

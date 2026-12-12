@@ -147,6 +147,13 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
     private List<string> HostImages(string host) =>
         [.. HostContainers(host).Select(c => c.Image).Append(UnusedImage).Distinct().Where(i => !RemovedImages.ContainsKey((host, ImageId(i))))];
 
+    /// <summary>The labels of <see cref="UnusedImage"/> (as an image TimeOps built would have); other images have none (null).</summary>
+    public static readonly IReadOnlyDictionary<string, string> UnusedImageLabels = new Dictionary<string, string>
+    {
+        ["io.timeops.build"] = "0199a000-0000-7000-8000-000000000001",
+        ["org.opencontainers.image.revision"] = "68c1b9f87c41",
+    };
+
     /// <summary>The size every fake volume reports (<c>/system/df</c>).</summary>
     public const long VolumeSize = 4096;
 
@@ -416,6 +423,7 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                     Respond(200, JsonSerializer.Serialize(_api.HostImages(_host).Select(i => new
                     {
                         Id = ImageId(i), RepoTags = new[] { i }, Size = ImageSize, Created = 1_765_000_000L,
+                        Labels = i == UnusedImage ? UnusedImageLabels : null,
                     })));
                     return;
                 case ["images", "prune"] when method == "POST":

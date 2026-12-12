@@ -64,7 +64,7 @@ Service: `IDockerImageService` (Docker API over SSH, nothing stored).
 
 | Method | Route | Body → success | Errors |
 |---|---|---|---|
-| GET | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/images` | `DockerImageListResponse { items }`: `id` (`sha256:…`), `tags` (empty = untagged), `sizeBytes`, `createdAt`, `containers` (the containers, running or stopped, made from it) | 404 `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
+| GET | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/images` | `DockerImageListResponse { items }`: `id` (`sha256:…`), `tags` (empty = untagged), `sizeBytes`, `createdAt`, `containers` (the containers, running or stopped, made from it), `labels` (the image's labels as built, `{}` when none; an image TimeOps built has `io.timeops.build` = the build id, see `docs/api/builds.md`) | 404 `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
 | DELETE | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/images/{id}` | 204. Removes the image with every tag of it when no container uses it. Audited `docker.image.delete` (target `DockerImage/<hostId>/<id>`, details: tags) | 400 `VALIDATION_FAILED` (not `sha256:` + 64 hex), 404 `DOCKER_HOST_NOT_FOUND` / `DOCKER_IMAGE_NOT_FOUND`, 409 `DOCKER_IMAGE_IN_USE` (names the containers), 502 `DOCKER_HOST_UNREACHABLE` |
 | POST | `/api/v1/workspaces/{ws}/docker-hosts/{hostId}/images/prune` | `DockerImagePruneResponse { deleted, reclaimedBytes }`: removes every image no container uses (tagged ones too). Audited `docker.image.prune` (target `DockerHost/<hostId>`, details: deleted, reclaimedBytes) | 404 `DOCKER_HOST_NOT_FOUND`, 502 `DOCKER_HOST_UNREACHABLE` |
 

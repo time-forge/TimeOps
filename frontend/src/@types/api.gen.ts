@@ -3822,6 +3822,9 @@ export interface components {
             /** Format: date-time */
             createdAt: null | string;
             containers: string[];
+            labels: {
+                [key: string]: string;
+            };
         };
         DockerLastRunResponse: {
             /** Format: uuid */

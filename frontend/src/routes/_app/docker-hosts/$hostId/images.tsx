@@ -4,6 +4,7 @@ import { Layers } from "lucide-react"
 import { toast } from "sonner"
 
 import type { DockerImage } from "@/@types/models"
+import { ImageLabels } from "@/components/docker/image-labels"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { DataListCard, ListPage, TablePagination } from "@/components/shared/data-list"
 import { Icon } from "@/components/shared/icons"
@@ -60,7 +61,13 @@ function DockerHostImagesPage() {
   const unused = all.filter((i) => i.containers.length === 0)
   const visible = useMemo(() => {
     const query = search.trim().toLowerCase()
-    return all.filter((i) => !query || `${i.tags.join(" ")} ${i.id}`.toLowerCase().includes(query))
+    return all.filter(
+      (i) =>
+        !query ||
+        `${i.tags.join(" ")} ${i.id} ${Object.entries(i.labels).flat().join(" ")}`
+          .toLowerCase()
+          .includes(query)
+    )
   }, [all, search])
   const pageCount = Math.max(1, Math.ceil(visible.length / pageSize))
   const currentPage = Math.min(page, pageCount)
@@ -108,7 +115,7 @@ function DockerHostImagesPage() {
               setSearch(e.target.value)
               setPage(1)
             }}
-            placeholder="Filter images by tag or id…"
+            placeholder="Filter images by tag, id or label…"
             className="pl-9 text-xs"
             aria-label="Filter images"
           />
@@ -147,6 +154,7 @@ function DockerHostImagesPage() {
               <TableHead className="text-right">Size</TableHead>
               <TableHead>Created</TableHead>
               <TableHead>Used by</TableHead>
+              <TableHead>Labels</TableHead>
               <TableHead className="w-12">
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -154,10 +162,10 @@ function DockerHostImagesPage() {
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <LoadingSkeleton type="table" columns={6} actions twoLineName={false} />
+              <LoadingSkeleton type="table" columns={7} actions twoLineName={false} />
             ) : rows.length === 0 ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">
                   {error ? "Images could not be read." : "No images."}
                 </TableCell>
               </TableRow>
@@ -194,6 +202,9 @@ function DockerHostImagesPage() {
                         {i.containers.join(", ")}
                       </span>
                     )}
+                  </TableCell>
+                  <TableCell className="text-xs">
+                    <ImageLabels labels={i.labels} workspaceId={workspaceId} />
                   </TableCell>
                   <TableCell className="text-right">
                     <IconButton

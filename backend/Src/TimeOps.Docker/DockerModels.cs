@@ -153,8 +153,8 @@ public sealed record HostContainer(
     string? Service,
     IReadOnlyList<PortInfo> Ports);
 
-/// <summary>An image of the host. <see cref="Tags"/> empty = untagged.</summary>
-public sealed record HostImage(string Id, IReadOnlyList<string> Tags, long SizeBytes, DateTime? CreatedAt);
+/// <summary>An image of the host. <see cref="Tags"/> empty = untagged; <see cref="Labels"/> as written at build time (empty = none).</summary>
+public sealed record HostImage(string Id, IReadOnlyList<string> Tags, long SizeBytes, DateTime? CreatedAt, IReadOnlyDictionary<string, string> Labels);
 
 public enum ContainerAction
 {

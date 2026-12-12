@@ -87,7 +87,8 @@ public sealed partial class DockerApiSession
         var body = JsonSerializer.Deserialize<List<ImageBody>>(response.Body, Json) ?? throw DockerClient.ApiUnreadable(DockerClient.Operations.ImageList);
         return [.. body.Where(i => i.Id is { Length: > 0 })
             .Select(i => new HostImage(i.Id!, [.. (i.RepoTags ?? []).Where(t => t != NoTag).Order(StringComparer.Ordinal)], i.Size ?? 0,
-                i.Created is { } created ? DateTimeOffset.FromUnixTimeSeconds(created).UtcDateTime : null))
+                i.Created is { } created ? DateTimeOffset.FromUnixTimeSeconds(created).UtcDateTime : null,
+                i.Labels ?? new Dictionary<string, string>()))
             .OrderBy(i => i.Tags.Count == 0).ThenBy(i => i.Tags.FirstOrDefault(), StringComparer.Ordinal)];
     }
 
@@ -124,7 +125,7 @@ public sealed partial class DockerApiSession
 
     private sealed record PortBody(string? IP, int? PrivatePort, int? PublicPort, string? Type);
 
-    private sealed record ImageBody(string? Id, List<string>? RepoTags, long? Size, long? Created);
+    private sealed record ImageBody(string? Id, List<string>? RepoTags, long? Size, long? Created, Dictionary<string, string>? Labels);
 
     private sealed record PruneBody(List<PruneDeleted>? ImagesDeleted, long? SpaceReclaimed);
 

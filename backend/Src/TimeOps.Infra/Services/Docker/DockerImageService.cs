@@ -28,7 +28,7 @@ public sealed class DockerImageService(
             var images = await api.ListImagesAsync(ct);
             var containers = await api.ListContainersAsync(ct);
             return new DockerImageListResponse([.. images.Select(i => new DockerImageResponse(i.Id, i.Tags, i.SizeBytes, i.CreatedAt,
-                [.. containers.Where(c => c.ImageId == i.Id).Select(c => c.Name)]))]);
+                [.. containers.Where(c => c.ImageId == i.Id).Select(c => c.Name)], i.Labels))]);
         }
         catch (Exception error) when (error is DockerHostConnectException or DockerCommandException or TimeoutException or IOException)
         {
