@@ -19,6 +19,7 @@ import type {
   DockerNetworkPrune,
   DockerHostOverview,
   DockerBuildCachePrune,
+  DockerImageDetail,
   DockerImageList,
   DockerImagePrune,
   DnsEntries,
@@ -235,8 +236,31 @@ export const dockerHostOverviewService = {
       .then((res) => unwrapApiResponse(res.data)),
 }
 
-/** Images of a Docker host: list, delete one (by id), remove the unused ones. */
+/** Images of a Docker host: list, details, add / remove a tag, delete one (by id), remove the unused ones. */
 export const dockerImageService = {
+  getById: (workspaceId: string, hostId: string, id: string) =>
+    api
+      .get<ApiResponse<DockerImageDetail>>(
+        `${hostsUrl(workspaceId)}/${hostId}/images/${encodeURIComponent(id)}`
+      )
+      .then((res) => unwrapApiResponse(res.data)),
+
+  addTag: (workspaceId: string, hostId: string, id: string, reference: string) =>
+    api
+      .post<ApiResponse<DockerImageDetail>>(
+        `${hostsUrl(workspaceId)}/${hostId}/images/${encodeURIComponent(id)}/tags`,
+        { reference }
+      )
+      .then((res) => unwrapApiResponse(res.data)),
+
+  removeTag: (workspaceId: string, hostId: string, id: string, reference: string) =>
+    api
+      .delete<ApiResponse<DockerImageDetail>>(
+        `${hostsUrl(workspaceId)}/${hostId}/images/${encodeURIComponent(id)}/tags`,
+        { params: { reference } }
+      )
+      .then((res) => unwrapApiResponse(res.data)),
+
   getList: (workspaceId: string, hostId: string) =>
     api
       .get<ApiResponse<DockerImageList>>(`${hostsUrl(workspaceId)}/${hostId}/images`)

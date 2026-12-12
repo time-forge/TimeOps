@@ -263,3 +263,22 @@ public sealed record UsageKind(int Count, int Active, long SizeBytes, long Recla
 public sealed record DiskUsage(UsageKind Images, UsageKind Containers, UsageKind? Volumes, UsageKind BuildCache);
 
 public sealed record BuildCachePrune(int Deleted, long ReclaimedBytes);
+
+/// <summary>
+/// An image's details as inspect reports them, without its environment, command or entrypoint.
+/// <see cref="ExposedPorts"/> as <c>80/tcp</c>; <see cref="Layers"/> the number of filesystem layers.
+/// </summary>
+public sealed record HostImageDetail(
+    string Id,
+    IReadOnlyList<string> Tags,
+    IReadOnlyList<string> Digests,
+    DateTime? CreatedAt,
+    string Architecture,
+    string? Variant,
+    string Os,
+    long SizeBytes,
+    int Layers,
+    IReadOnlyList<string> ExposedPorts,
+    string? User,
+    string? WorkingDirectory,
+    IReadOnlyDictionary<string, string> Labels);

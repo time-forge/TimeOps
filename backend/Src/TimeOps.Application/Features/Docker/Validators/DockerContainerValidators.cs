@@ -64,6 +64,27 @@ public sealed class DeleteDockerImageRequestValidator : AbstractValidator<Delete
     }
 }
 
+public sealed class GetDockerImageRequestValidator : AbstractValidator<GetDockerImageRequest>
+{
+    private const string ImageMessage = "Use an image id (sha256: and 64 hexadecimal digits).";
+
+    public GetDockerImageRequestValidator()
+    {
+        RuleFor(x => x.Id).NotEmpty().Must(ImageRef.IsValid).WithMessage(ImageMessage);
+    }
+}
+
+public sealed class DockerImageTagRequestValidator : AbstractValidator<DockerImageTagRequest>
+{
+    private const string ReferenceMessage =
+        "Use name:tag (lower-case name, optionally with a registry host and port; tag letters, digits, '_', '.', '-'), e.g. shop/web:prod.";
+
+    public DockerImageTagRequestValidator()
+    {
+        RuleFor(x => x.Reference).NotEmpty().MaximumLength(ImageTagRef.MaxLength).Must(ImageTagRef.IsValid).WithMessage(ReferenceMessage);
+    }
+}
+
 public sealed class DeleteDockerNetworkRequestValidator : AbstractValidator<DeleteDockerNetworkRequest>
 {
     private const string NetworkMessage = "Use a network id (12 to 64 lowercase hexadecimal digits).";

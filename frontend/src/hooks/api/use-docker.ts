@@ -77,6 +77,12 @@ export const DOCKER_QUERY_KEYS = {
     workspaceId,
     hostId,
   ],
+  UseGetDockerImage: (workspaceId?: string, hostId?: string, id?: string) => [
+    "UseGetDockerImage",
+    workspaceId,
+    hostId,
+    id,
+  ],
   UseGetDockerAppList: (workspaceId?: string, query?: DockerAppListQuery) =>
     query ? ["UseGetDockerAppList", workspaceId, query] : ["UseGetDockerAppList", workspaceId],
   UseGetDockerAppById: (workspaceId?: string, appId?: string) => [
@@ -561,6 +567,9 @@ const useInvalidateHostObjects = () => {
         queryKey: DOCKER_QUERY_KEYS.UseGetDockerImages().slice(0, 1),
       }),
       queryClient.invalidateQueries({
+        queryKey: DOCKER_QUERY_KEYS.UseGetDockerImage().slice(0, 1),
+      }),
+      queryClient.invalidateQueries({
         queryKey: DOCKER_QUERY_KEYS.UseGetDockerVolumes().slice(0, 1),
       }),
       queryClient.invalidateQueries({
@@ -616,6 +625,41 @@ export const useDeleteDockerImage = (workspaceId?: string, options?: ActionOptio
   return useMutation({
     mutationFn: ({ hostId, id }: { hostId: string; id: string }) =>
       dockerImageService.remove(workspaceId!, hostId, id),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+/** One image's details (never its environment, command or entrypoint) with the containers using it. */
+export const useGetDockerImage = (
+  workspaceId: string | undefined,
+  hostId: string | undefined,
+  id: string | undefined
+) =>
+  useQuery({
+    queryKey: DOCKER_QUERY_KEYS.UseGetDockerImage(workspaceId, hostId, id),
+    queryFn: () => dockerImageService.getById(workspaceId!, hostId!, id!),
+    enabled: Boolean(workspaceId && hostId && id),
+    retry: false,
+  })
+
+/** Adds a tag to an image (Docker moves it from another image that had it). */
+export const useAddDockerImageTag = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateHostObjects()
+  return useMutation({
+    mutationFn: ({ hostId, id, reference }: { hostId: string; id: string; reference: string }) =>
+      dockerImageService.addTag(workspaceId!, hostId, id, reference),
+    onSuccess: invalidate,
+    meta: options?.meta,
+  })
+}
+
+/** Removes one tag of an image that has others (the last tag is refused: delete the image instead). */
+export const useRemoveDockerImageTag = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidateHostObjects()
+  return useMutation({
+    mutationFn: ({ hostId, id, reference }: { hostId: string; id: string; reference: string }) =>
+      dockerImageService.removeTag(workspaceId!, hostId, id, reference),
     onSuccess: invalidate,
     meta: options?.meta,
   })

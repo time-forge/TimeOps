@@ -20,6 +20,12 @@ public interface IBuildRunRepository : IRepository<BuildRun>
     /// <summary>The queued or running build on a Docker host, if any (untracked).</summary>
     Task<BuildRun?> FindActiveOnHostAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct);
 
+    /// <summary>
+    /// The tags successful builds of <paramref name="imageName"/> gave on a Docker host (distinct): the only tags the image
+    /// cleanup may remove (a tag a person added is never one).
+    /// </summary>
+    Task<IReadOnlyList<string>> ListBuiltTagsAsync(Guid workspaceId, Guid dockerHostId, string imageName, CancellationToken ct);
+
     Task<IReadOnlyList<BuildRunLog>> ListLogsAsync(Guid workspaceId, Guid runId, long afterSeq, CancellationToken ct);
 
     ValueTask AddLogAsync(BuildRunLog chunk, CancellationToken ct);

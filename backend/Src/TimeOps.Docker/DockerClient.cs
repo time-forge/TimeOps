@@ -385,5 +385,8 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         public const string ImageList = "Docker API image list";
         public const string ImageRemove = "Docker API image remove";
         public const string ImagePrune = "Docker API image prune";
+        public const string ImageInspect = "Docker API image inspect";
+        public const string ImageTag = "Docker API image tag";
+        public const string ImageUntag = "Docker API image untag";
     }
 }

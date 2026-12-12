@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { createFileRoute } from "@tanstack/react-router"
+import { Link, createFileRoute } from "@tanstack/react-router"
 import { Layers } from "lucide-react"
 import { toast } from "sonner"
 
@@ -33,7 +33,7 @@ import { getErrorMessage } from "@/lib/api-response"
 import { DEFAULT_PAGE_SIZE, STICKY_HEADER } from "@/lib/data-list"
 import { formatAgo, formatBytes } from "@/lib/format"
 
-export const Route = createFileRoute("/_app/docker-hosts/$hostId/images")({
+export const Route = createFileRoute("/_app/docker-hosts/$hostId/images/")({
   component: DockerHostImagesPage,
 })
 
@@ -41,7 +41,7 @@ export const Route = createFileRoute("/_app/docker-hosts/$hostId/images")({
 const shortId = (id: string) => id.replace(/^sha256:/, "").slice(0, 12)
 
 /**
- * Every image of the Docker host with the containers using it. Delete one no container uses, or remove every unused
+ * Every image of the Docker host with the containers using it (an image opens its page: details and tags). Delete one no container uses, or remove every unused
  * image at once (the space they took is reported). Read on open and Refresh only: images change rarely.
  */
 function DockerHostImagesPage() {
@@ -173,17 +173,23 @@ function DockerHostImagesPage() {
               rows.map((i) => (
                 <TableRow key={i.id}>
                   <TableCell className="py-3">
-                    {i.tags.length === 0 ? (
-                      <ToneBadge tone="muted">untagged</ToneBadge>
-                    ) : (
-                      <div className="space-y-0.5">
-                        {i.tags.map((t) => (
-                          <div key={t} className="font-mono text-sm">
-                            {t}
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    <Link
+                      to="/docker-hosts/$hostId/images/$imageId"
+                      params={{ hostId, imageId: i.id }}
+                      className="hover:underline"
+                    >
+                      {i.tags.length === 0 ? (
+                        <ToneBadge tone="muted">untagged</ToneBadge>
+                      ) : (
+                        <div className="space-y-0.5">
+                          {i.tags.map((t) => (
+                            <div key={t} className="font-mono text-sm">
+                              {t}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </Link>
                   </TableCell>
                   <TableCell className="font-mono text-xs text-subtle-foreground" title={i.id}>
                     {shortId(i.id)}

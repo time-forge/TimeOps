@@ -155,7 +155,9 @@ public sealed class BuildRunExecutionService(
         try
         {
             var images = await builder.ListImagesAsync(new ImageQuery(run.ImageName, BuildImageRetention.Filters(run.WorkspaceId)), CleanupTimeout, ct);
-            var remove = BuildImageRetention.ToRemove(images, keep, reference);
+            var built = (await builds.ListBuiltTagsAsync(run.WorkspaceId, run.DockerHostId, run.ImageName, ct))
+                .Select(tag => run.ImageName + ':' + tag).ToHashSet(StringComparer.Ordinal);
+            var remove = BuildImageRetention.ToRemove(images, built, keep, reference);
             if (remove.Count == 0)
             {
                 reporter.Line(Format(NothingToCleanFormat, images.Count, run.ImageName, keep));

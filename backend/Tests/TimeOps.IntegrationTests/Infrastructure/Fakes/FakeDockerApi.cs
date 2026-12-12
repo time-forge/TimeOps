@@ -59,6 +59,19 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
     /// <summary>(host, image id) → removed through the API (delete or prune).</summary>
     public ConcurrentDictionary<(string Host, string Image), bool> RemovedImages { get; } = new();
 
+    /// <summary>(host, image id) → tags added to it (<c>POST /images/{id}/tag</c>), besides its own name.</summary>
+    public ConcurrentDictionary<(string Host, string Image), ConcurrentDictionary<string, bool>> ExtraTags { get; } = new();
+
+    /// <summary>(host, image name) → its own name was removed as a tag (the image kept its other tags).</summary>
+    public ConcurrentDictionary<(string Host, string Image), bool> UntaggedNames { get; } = new();
+
+    /// <summary>A value of the image's <c>Env</c> in inspect: the Api must never return it.</summary>
+    public const string ImageEnvSecret = "IMAGE_TOKEN=do-not-show";
+
+    private List<string> ImageTags(string host, string image) =>
+        [.. (UntaggedNames.ContainsKey((host, image)) ? [] : new[] { image })
+            .Concat(ExtraTags.TryGetValue((host, ImageId(image)), out var extra) ? extra.Keys : []).Order(StringComparer.Ordinal)];
+
     /// <summary>(host, image id) → Docker answers 409 on delete although no container is listed (a container started meanwhile).</summary>
     public ConcurrentDictionary<(string Host, string Image), bool> ConflictingImages { get; } = new();
 
@@ -422,7 +435,7 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                 case ["images", "json"]:
                     Respond(200, JsonSerializer.Serialize(_api.HostImages(_host).Select(i => new
                     {
-                        Id = ImageId(i), RepoTags = new[] { i }, Size = ImageSize, Created = 1_765_000_000L,
+                        Id = ImageId(i), RepoTags = _api.ImageTags(_host, i), Size = ImageSize, Created = 1_765_000_000L,
                         Labels = i == UnusedImage ? UnusedImageLabels : null,
                     })));
                     return;
@@ -434,6 +447,57 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                     {
                         ImagesDeleted = unused.Select(i => new { Deleted = ImageId(i) }), SpaceReclaimed = unused.Count * ImageSize,
                     }));
+                    return;
+                case ["images", var inspected, "json"] when method == "GET":
+                    var inspectedId = Uri.UnescapeDataString(inspected);
+                    var found = _api.HostImages(_host).FirstOrDefault(i => ImageId(i) == inspectedId);
+                    if (found is null)
+                    {
+                        Respond(404, """{"message":"No such image"}""");
+                        return;
+                    }
+                    Respond(200, JsonSerializer.Serialize(new
+                    {
+                        Id = inspectedId, RepoTags = _api.ImageTags(_host, found), RepoDigests = Array.Empty<string>(), Created = "2026-12-06T10:00:00.123456789Z",
+                        Architecture = "amd64", Os = "linux", Size = ImageSize,
+                        Config = new
+                        {
+                            Env = new[] { ImageEnvSecret }, Cmd = new[] { "serve", "--token", "do-not-show" },
+                            ExposedPorts = new Dictionary<string, object> { ["80/tcp"] = new { } }, WorkingDir = "/app", User = "",
+                            Labels = found == UnusedImage ? UnusedImageLabels : null,
+                        },
+                        RootFS = new { Type = "layers", Layers = new[] { "sha256:a", "sha256:b" } },
+                    }));
+                    return;
+                case ["images", var tagged, "tag"] when method == "POST":
+                    var taggedId = Uri.UnescapeDataString(tagged);
+                    if (_api.HostImages(_host).All(i => ImageId(i) != taggedId))
+                    {
+                        Respond(404, """{"message":"No such image"}""");
+                        return;
+                    }
+                    var tagQuery = System.Web.HttpUtility.ParseQueryString(path[(path.IndexOf('?') + 1)..]);
+                    var newTag = $"{tagQuery["repo"]}:{tagQuery["tag"]}";
+                    foreach (var other in _api.ExtraTags.Where(e => e.Key.Host == _host)) other.Value.TryRemove(newTag, out _); // Docker moves a tag
+                    _api.ExtraTags.GetOrAdd((_host, taggedId), _ => new ConcurrentDictionary<string, bool>())[newTag] = true;
+                    Respond(201);
+                    return;
+                case ["images", var reference] when method == "DELETE" && !Uri.UnescapeDataString(reference).StartsWith("sha256:", StringComparison.Ordinal):
+                    var untag = Uri.UnescapeDataString(reference);
+                    var tagOwner = _api.HostImages(_host).FirstOrDefault(i => _api.ImageTags(_host, i).Contains(untag));
+                    if (tagOwner is null)
+                    {
+                        Respond(404, """{"message":"No such image"}""");
+                        return;
+                    }
+                    if (_api.ImageTags(_host, tagOwner).Count == 1)
+                    {
+                        Respond(409, """{"message":"the last tag: Docker would delete the image"}""");
+                        return;
+                    }
+                    if (untag == tagOwner) _api.UntaggedNames[(_host, tagOwner)] = true;
+                    else _api.ExtraTags[(_host, ImageId(tagOwner))].TryRemove(untag, out _);
+                    Respond(200, JsonSerializer.Serialize(new[] { new { Untagged = untag } }));
                     return;
                 case ["images", var imageId] when method == "DELETE":
                     var removedImage = Uri.UnescapeDataString(imageId);

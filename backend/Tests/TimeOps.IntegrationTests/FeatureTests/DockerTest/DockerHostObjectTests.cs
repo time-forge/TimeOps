@@ -485,6 +485,63 @@ public sealed class DockerHostObjectTests(DockerApiFactory api) : IClassFixture<
     }
 
     [Fact]
+    public async Task GetImage_ShowsItsDetails_NeverItsEnvironmentOrCommand()
+    {
+        var (ws, hostId, _) = await HostAsync();
+        var app = await AppliedPostgresAsync(ws, hostId);
+        var id = FakeDockerApi.ImageId("postgres:18-alpine");
+
+        var response = await ws.Client.GetAsync($"{ImagesUrl(ws, hostId)}/{id}", Ct);
+        var raw = await response.Content.ReadAsStringAsync(Ct);
+        var image = await ApiAssert.Success<DockerImageDetailResponse>(response);
+
+        Assert.Equal((id, "amd64", "linux", 2), (image.Id, image.Architecture, image.Os, image.Layers));
+        Assert.Equal(["postgres:18-alpine"], image.Tags);
+        Assert.Equal(["80/tcp"], image.ExposedPorts);
+        Assert.Equal(("/app", (string?)null), (image.WorkingDirectory, image.User));
+        Assert.Equal([$"{app.ComposeProject}-db-1"], image.Containers);
+        Assert.Equal(new DateTime(2026, 12, 6, 10, 0, 0, DateTimeKind.Utc), image.CreatedAt?.AddTicks(-(image.CreatedAt.Value.Ticks % TimeSpan.TicksPerSecond)));
+        Assert.DoesNotContain("do-not-show", raw, StringComparison.Ordinal);
+        await ApiAssert.Error(await ws.Client.GetAsync($"{ImagesUrl(ws, hostId)}/{FakeDockerApi.ImageId("missing:1")}", Ct), HttpStatusCode.NotFound,
+            DockerImageErrors.Codes.NotFound);
+        await ApiAssert.Error(await ws.Client.GetAsync($"{ImagesUrl(ws, hostId)}/nginx", Ct), HttpStatusCode.BadRequest,
+            CommonErrors.Codes.ValidationFailed);
+    }
+
+    [Fact]
+    public async Task ImageTags_AddThenRemove_AreAudited_AndTheLastTagIsRefused()
+    {
+        var (ws, hostId, _) = await HostAsync();
+        var id = FakeDockerApi.ImageId(FakeDockerApi.UnusedImage);
+        var tagsUrl = $"{ImagesUrl(ws, hostId)}/{id}/tags";
+
+        var tagged = await ApiAssert.Success<DockerImageDetailResponse>(
+            await ws.Client.PostAsJsonAsync(tagsUrl, new DockerImageTagRequest("registry.example.com:5000/shop/web:prod"), TestJson.Options, Ct));
+        Assert.Equal([FakeDockerApi.UnusedImage, "registry.example.com:5000/shop/web:prod"], tagged.Tags);
+        var listed = (await ApiAssert.Success<DockerImageListResponse>(await ws.Client.GetAsync(ImagesUrl(ws, hostId), Ct))).Items;
+        Assert.Contains("registry.example.com:5000/shop/web:prod", Assert.Single(listed, i => i.Id == id).Tags);
+
+        // The image's own name goes; the added tag stays (and is then the last one).
+        var untagged = await ApiAssert.Success<DockerImageDetailResponse>(
+            await ws.Client.DeleteAsync($"{tagsUrl}?reference={Uri.EscapeDataString(FakeDockerApi.UnusedImage)}", Ct));
+        Assert.Equal(["registry.example.com:5000/shop/web:prod"], untagged.Tags);
+        await ApiAssert.Error(await ws.Client.DeleteAsync($"{tagsUrl}?reference={Uri.EscapeDataString("registry.example.com:5000/shop/web:prod")}", Ct),
+            HttpStatusCode.Conflict, DockerImageErrors.Codes.LastTag);
+        await ApiAssert.Error(await ws.Client.DeleteAsync($"{tagsUrl}?reference={Uri.EscapeDataString("shop/web:other")}", Ct),
+            HttpStatusCode.NotFound, DockerImageErrors.Codes.TagNotFound);
+        await ApiAssert.Error(await ws.Client.PostAsJsonAsync(tagsUrl, new DockerImageTagRequest("Shop/Web:prod"), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+        await ApiAssert.Error(await ws.Client.PostAsJsonAsync(tagsUrl, new DockerImageTagRequest("shop/web"), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+        await ApiAssert.Error(await ws.Client.PostAsJsonAsync($"{ImagesUrl(ws, hostId)}/{FakeDockerApi.ImageId("missing:1")}/tags",
+            new DockerImageTagRequest("shop/web:prod"), TestJson.Options, Ct), HttpStatusCode.NotFound, DockerImageErrors.Codes.NotFound);
+
+        var audit = await AuditAsync(ws.Id, $"{DockerAudit.ImageTargetType}/{hostId}/{id}");
+        Assert.Equal([AuditActions.DockerImageTag, AuditActions.DockerImageUntag], audit.Select(e => e.Action).Order(StringComparer.Ordinal));
+        Assert.Equal(FakeDockerApi.UnusedImage, audit.Single(e => e.Action == AuditActions.DockerImageUntag).TargetName);
+    }
+
+    [Fact]
     public async Task PruneImages_RemovesOnlyUnusedOnes_AndReportsTheSpace()
     {
         var (ws, hostId, hostName) = await HostAsync();

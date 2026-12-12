@@ -1531,10 +1531,26 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["GetDockerImage"];
         put?: never;
         post?: never;
         delete: operations["DeleteDockerImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/docker-hosts/{hostId}/images/{id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AddDockerImageTag"];
+        delete: operations["RemoveDockerImageTag"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2398,6 +2414,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["DockerHostResponse"];
+        };
+        ApiResponseOfDockerImageDetailResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["DockerImageDetailResponse"];
         };
         ApiResponseOfDockerImageListResponse: {
             success: boolean;
@@ -3805,6 +3826,27 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        DockerImageDetailResponse: {
+            id: string;
+            tags: string[];
+            digests: string[];
+            /** Format: date-time */
+            createdAt: null | string;
+            architecture: string;
+            variant: null | string;
+            os: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** Format: int32 */
+            layers: number;
+            exposedPorts: string[];
+            user: null | string;
+            workingDirectory: null | string;
+            labels: {
+                [key: string]: string;
+            };
+            containers: string[];
+        };
         DockerImageListResponse: {
             items: components["schemas"]["DockerImageResponse"][];
         };
@@ -3825,6 +3867,9 @@ export interface components {
             labels: {
                 [key: string]: string;
             };
+        };
+        DockerImageTagRequest: {
+            reference: string;
         };
         DockerLastRunResponse: {
             /** Format: uuid */
@@ -10367,6 +10412,57 @@ export interface operations {
             };
         };
     };
+    GetDockerImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                hostId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerImageDetailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     DeleteDockerImage: {
         parameters: {
             query?: never;
@@ -10386,6 +10482,123 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    AddDockerImageTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                hostId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DockerImageTagRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerImageDetailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    RemoveDockerImageTag: {
+        parameters: {
+            query: {
+                reference: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                hostId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerImageDetailResponse"];
+                };
             };
             /** @description Bad Request */
             400: {

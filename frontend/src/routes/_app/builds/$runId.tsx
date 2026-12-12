@@ -92,6 +92,20 @@ function BuildPage() {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          {run.status === "succeeded" && run.imageId && (
+            <Button
+              variant="outline"
+              render={
+                <Link
+                  to="/docker-hosts/$hostId/images/$imageId"
+                  params={{ hostId: run.dockerHostId, imageId: run.imageId }}
+                />
+              }
+            >
+              <Icon name="external" data-icon="inline-start" />
+              View image
+            </Button>
+          )}
           {!live && (
             <Button variant="outline" disabled={rebuild.isPending} onClick={startRebuild}>
               {rebuild.isPending ? (

@@ -24,7 +24,8 @@ Files listed in the context's `.dockerignore` are not sent.
 The build's page shows the steps (Fetch source, Connect, Build image) and the log as it happens. Refreshing the page
 or opening it later shows the same log: lines are stored as they arrive.
 
-When it ends, the header shows the image (`name:tag`) and its id. The image carries labels saying which build made it and from which
+When it ends, the header shows the image (`name:tag`) and its id; **View image** opens the image's page on the Docker
+host (its tags, the containers using it, its labels). The image carries labels saying which build made it and from which
 commit (`docker image inspect` on the host shows them under `io.timeops.*` and `org.opencontainers.image.revision`). A failed build shows the builder's error line on top;
 the log above it shows the step that failed.
 
@@ -37,7 +38,8 @@ One build runs on a Docker host at a time; starting another one there says which
 
 Every image name keeps its **3 newest** images built by TimeOps on each host; when a build succeeds, older ones are
 removed (step **Clean up images** in the log). An image a container still uses, running or stopped, is never removed,
-and images TimeOps did not build (or another workspace built) are never touched. Change the number with the host
+and images TimeOps did not build (or another workspace built) are never touched. Only the tags builds gave are
+counted: a tag you add yourself on **Docker host → Images → the image → Add tag** (for example `shop/web:prod`) stays. Change the number with the host
 setting `Builds:ImagesToKeep` (`0` keeps everything):
 
 ```json

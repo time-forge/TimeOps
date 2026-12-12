@@ -15,6 +15,7 @@ public static class DockerAudit
     public const string NetworkTargetType = "DockerNetwork";
     public const string NetworkIdDetail = "networkId";
     public const string TagsDetail = "tags";
+    public const string TagDetail = "tag";
     public const string DeletedDetail = "deleted";
     public const string ReclaimedBytesDetail = "reclaimedBytes";
     private const char Separator = '/';
@@ -42,6 +43,19 @@ public static class DockerAudit
         new(workspaceId, AuditCategory.Docker, AuditActions.DockerImageDelete, AuditOutcome.Succeeded, ImageTargetType,
             $"{ImageTargetType}{Separator}{dockerHostId}{Separator}{image}", tags.FirstOrDefault() ?? image,
             Details: new Dictionary<string, object?> { [TagsDetail] = tags });
+
+    /// <summary>A tag added to an image (moved from another image when it had it): target <c>DockerImage/&lt;hostId&gt;/&lt;id&gt;</c>; details: the tag.</summary>
+    public static AuditEntry ImageTag(Guid workspaceId, Guid dockerHostId, string image, string reference) => ImageTagEntry(
+        AuditActions.DockerImageTag, workspaceId, dockerHostId, image, reference);
+
+    /// <summary>A tag removed from an image (the image keeps its other tags): target and details as <see cref="ImageTag"/>.</summary>
+    public static AuditEntry ImageUntag(Guid workspaceId, Guid dockerHostId, string image, string reference) => ImageTagEntry(
+        AuditActions.DockerImageUntag, workspaceId, dockerHostId, image, reference);
+
+    private static AuditEntry ImageTagEntry(string action, Guid workspaceId, Guid dockerHostId, string image, string reference) =>
+        new(workspaceId, AuditCategory.Docker, action, AuditOutcome.Succeeded, ImageTargetType,
+            $"{ImageTargetType}{Separator}{dockerHostId}{Separator}{image}", reference,
+            Details: new Dictionary<string, object?> { [TagDetail] = reference });
 
     /// <summary>Unused images removed: target <c>DockerHost/&lt;hostId&gt;</c>; details: how many, bytes reclaimed.</summary>
     public static AuditEntry ImagePrune(Guid workspaceId, Guid dockerHostId, string hostName, int deleted, long reclaimedBytes) =>

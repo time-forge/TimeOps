@@ -136,6 +136,33 @@ public sealed record DockerImageListResponse(IReadOnlyList<DockerImageResponse> 
 /// <summary>Removes an image by id (<c>sha256:…</c>), every tag of it.</summary>
 public sealed record DeleteDockerImageRequest(string Id);
 
+/// <summary>An image by id (<c>sha256:…</c>), for reading it.</summary>
+public sealed record GetDockerImageRequest(string Id);
+
+/// <summary>A tag to add to an image, or to remove from it: <c>[registry[:port]/]name:tag</c>.</summary>
+public sealed record DockerImageTagRequest(string Reference);
+
+/// <summary>
+/// One image as inspect reports it, never its environment, command or entrypoint (a Dockerfile <c>ENV</c> may hold a
+/// value). <see cref="ExposedPorts"/> as <c>80/tcp</c>; <see cref="Layers"/> the number of filesystem layers;
+/// <see cref="Containers"/> the containers (running or stopped) made from it.
+/// </summary>
+public sealed record DockerImageDetailResponse(
+    string Id,
+    IReadOnlyList<string> Tags,
+    IReadOnlyList<string> Digests,
+    DateTime? CreatedAt,
+    string Architecture,
+    string? Variant,
+    string Os,
+    long SizeBytes,
+    int Layers,
+    IReadOnlyList<string> ExposedPorts,
+    string? User,
+    string? WorkingDirectory,
+    IReadOnlyDictionary<string, string> Labels,
+    IReadOnlyList<string> Containers);
+
 /// <summary>What "Remove unused images" removed.</summary>
 public sealed record DockerImagePruneResponse(int Deleted, long ReclaimedBytes);
 

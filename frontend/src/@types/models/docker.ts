@@ -34,6 +34,7 @@ export type DockerContainerAction = Schemas["DockerContainerAction"]
 export type DockerImage = Schemas["DockerImageResponse"]
 export type DockerImageList = Schemas["DockerImageListResponse"]
 export type DockerImagePrune = Schemas["DockerImagePruneResponse"]
+export type DockerImageDetail = Schemas["DockerImageDetailResponse"]
 export type DockerContainerLogQuery = NonNullable<
   operations["GetDockerContainerLogs"]["parameters"]["query"]
 >

@@ -262,14 +262,16 @@ public sealed class BuildTests(BuildApiFactory api) : IClassFixture<BuildApiFact
             [BuildLabels.Build] = Guid.NewGuid().ToString(), [BuildLabels.Workspace] = Guid.NewGuid().ToString(),
         }));
         await BuildToEndAsync(ws, PathBuild(hostId, dir, imageName: "shop/api") with { ImageTag = "1" });
-        var tags = new[] { "1", "2", "3", "4", "5" };
-        BuildRunDetailResponse last = null!;
-        foreach (var tag in tags)
+        var first = await BuildToEndAsync(ws, PathBuild(hostId, dir, imageName: "shop/web") with { ImageTag = "1" });
+        // A person tagged the first build ":prod" (same labels: they belong to the image): never removed.
+        api.Hosts.AddImage(hostId, new FakeBuildHosts.FakeImage("shop/web:prod", DateTime.UnixEpoch, api.Hosts.Labels[hostId]));
+        BuildRunDetailResponse last = first;
+        foreach (var tag in new[] { "2", "3", "4", "5" })
             last = await BuildToEndAsync(ws, PathBuild(hostId, dir, imageName: "shop/web") with { ImageTag = tag });
 
         Assert.Equal(RunStatus.Succeeded, last.Run.Status);
         Assert.Equal(BuildRunSteps.CleanUpImages, last.Steps[^1].Name);
-        Assert.Equal(["shop/web:by-hand", "shop/web:elsewhere", "shop/api:1", "shop/web:3", "shop/web:4", "shop/web:5"],
+        Assert.Equal(["shop/web:by-hand", "shop/web:elsewhere", "shop/api:1", "shop/web:prod", "shop/web:3", "shop/web:4", "shop/web:5"],
             api.Hosts.ImageReferences(hostId));
         var logs = await LogsAsync(ws, last.Run.Id);
         Assert.Contains(logs, l => l.Text == "Removed shop/web:2");
@@ -289,7 +291,7 @@ public sealed class BuildTests(BuildApiFactory api) : IClassFixture<BuildApiFact
 
         Assert.Equal(RunStatus.Succeeded, done.Run.Status);
         Assert.Contains("shop/used:1", api.Hosts.ImageReferences(hostId));
-        Assert.Contains(await LogsAsync(ws, done.Run.Id), l => l.Text.StartsWith("Kept shop/used:1: ", StringComparison.Ordinal));
+        Assert.Contains("\nKept shop/used:1: ", "\n" + string.Join("\n", (await LogsAsync(ws, done.Run.Id)).Select(l => l.Text)), StringComparison.Ordinal);
     }
 
     [Fact]

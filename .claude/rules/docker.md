@@ -111,7 +111,11 @@ Spec: `docs/superpowers/specs/2026-12-08-docker-host-pages-design.md`.
 - **TimeOps itself is protected** (`DockerOwnership.IsProtected`): its container is never started, stopped, restarted or
   deleted and its volumes never deleted from TimeOps. Everything else is allowed (the UI confirms, the consequence explained; delete is
   type-to-confirm); a container of an application with an active run is refused (`DOCKER_APP_RUN_ACTIVE`).
-- Every change is audited after it happened (`docker.container.*`, `docker.image.delete` / `prune`, `docker.network.delete`).
+- Every change is audited after it happened (`docker.container.*`, `docker.image.delete` / `prune` / `tag` / `untag`,
+  `docker.network.delete`).
+- **An image's environment, command and entrypoint are never read** either (`DockerClient.Images.cs`: the inspect body
+  records have no such properties). Image tags (`ImageTagRef`, the one check) go only in the escaped URL path or a query
+  value; removing an image's only tag is refused (`DOCKER_IMAGE_LAST_TAG`: that is Delete image, with its in-use check).
 - Application start / stop / restart (`IDockerAppControlService`) reuse the container actions: the app's containers in
   `ComposeOrder.StartOrder` (`depends_on`), stop reversed, restart = stop all then start all, then `RefreshAsync`. Not
   runs (no log, no host lock); system applications refused.

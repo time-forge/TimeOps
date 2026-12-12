@@ -57,7 +57,8 @@ API: `docs/api/builds.md`.
   keys, one-line values, at most 100) as `--label` arguments built from the script's base64 list.
 - **Old images** (decided 2026-12-12): at the end of every successful build, step "Clean up images" keeps the
   `Builds:ImagesToKeep` (default 3, 0 = off) newest images of the same image name that carry this workspace's build
-  labels, plus the image just built; older ones go with `docker rmi` without force, so one a container uses (running
+  labels, plus the image just built; only tags a successful build gave are candidates (`IBuildRunRepository.ListBuiltTagsAsync`:
+  a tag a person added, like `:prod`, is never removed); older ones go with `docker rmi` without force, so one a container uses (running
   or stopped) is kept. `BuildImageRetention` is the one rule; the engine only lists (`ListImagesAsync`, label and
   reference filters) and removes (`RemoveImagesAsync`). A cleanup failure is a log line, never a failed build. Images
   of another workspace, without the labels or of another name are never listed, so never removed.

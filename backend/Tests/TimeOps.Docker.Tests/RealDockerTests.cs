@@ -254,6 +254,19 @@ public sealed class RealDockerTests : IDisposable
             Assert.True(ImageRef.IsValid(image.Id));
             Assert.Equal(ImageRemoval.InUse, await api.RemoveImageAsync(image.Id, Ct)); // a running container's image
 
+            // Details and an extra tag: added, seen, removed (the image keeps nginx:alpine).
+            var extraTag = "timeops-e2e/nginx:" + Guid.NewGuid().ToString("N")[..12];
+            var detail = await api.InspectImageAsync(image.Id, Ct);
+            Assert.NotNull(detail);
+            Assert.False(string.IsNullOrEmpty(detail.Architecture));
+            Assert.True(detail.Layers > 0);
+            Assert.Contains("80/tcp", detail.ExposedPorts);
+            Assert.True(await api.TagImageAsync(image.Id, extraTag, Ct));
+            Assert.Contains(extraTag, (await api.InspectImageAsync(image.Id, Ct))!.Tags);
+            Assert.Equal(ImageRemoval.Removed, await api.UntagImageAsync(extraTag, Ct));
+            Assert.DoesNotContain(extraTag, (await api.InspectImageAsync(image.Id, Ct))!.Tags);
+            Assert.Equal(ImageRemoval.NotFound, await api.UntagImageAsync(extraTag, Ct));
+
             Assert.Equal(ContainerRemoval.Removed, await api.RemoveContainerAsync(container.Name, Ct));
             Assert.Equal(ContainerRemoval.NotFound, await api.RemoveContainerAsync(container.Name, Ct));
             Assert.Equal(ContainerActionResult.NotFound, await api.ContainerActionAsync(container.Name, ContainerAction.Start, Ct));

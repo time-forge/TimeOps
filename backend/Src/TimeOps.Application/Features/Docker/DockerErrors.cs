@@ -207,7 +207,15 @@ public static class DockerImageErrors
     {
         public const string NotFound = "DOCKER_IMAGE_NOT_FOUND";
         public const string InUse = "DOCKER_IMAGE_IN_USE";
+        public const string TagNotFound = "DOCKER_IMAGE_TAG_NOT_FOUND";
+        public const string LastTag = "DOCKER_IMAGE_LAST_TAG";
     }
+
+    public static AppError TagNotFound(string reference, string image) =>
+        AppError.NotFound(Codes.TagNotFound, $"Image '{image}' has no tag '{reference}'.");
+
+    public static AppError LastTag(string reference) =>
+        AppError.Conflict(Codes.LastTag, $"'{reference}' is the image's only tag: removing it would delete the image. Use Delete image instead.");
 
     public static AppError NotFound(string image, string host) =>
         AppError.NotFound(Codes.NotFound, $"No image '{image}' on Docker host '{host}'.");

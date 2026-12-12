@@ -46,6 +46,12 @@ public sealed class BuildRunRepository(AppDbContext db) : Repository<BuildRun>(d
         Set.AsNoTracking().FirstOrDefaultAsync(r => r.WorkspaceId == workspaceId && r.DockerHostId == dockerHostId
                                                     && (r.Status == RunStatus.Queued || r.Status == RunStatus.Running), ct);
 
+    public async Task<IReadOnlyList<string>> ListBuiltTagsAsync(Guid workspaceId, Guid dockerHostId, string imageName, CancellationToken ct) =>
+        await Set.AsNoTracking()
+            .Where(r => r.WorkspaceId == workspaceId && r.DockerHostId == dockerHostId && r.ImageName == imageName && r.Status == RunStatus.Succeeded
+                        && r.BuiltTag != null)
+            .Select(r => r.BuiltTag!).Distinct().ToListAsync(ct);
+
     public async Task<IReadOnlyList<BuildRunLog>> ListLogsAsync(Guid workspaceId, Guid runId, long afterSeq, CancellationToken ct) =>
         await Logs.AsNoTracking().Where(l => l.WorkspaceId == workspaceId && l.RunId == runId && l.SeqTo > afterSeq)
             .OrderBy(l => l.SeqFrom).ToListAsync(ct);
