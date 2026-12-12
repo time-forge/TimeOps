@@ -1,0 +1,296 @@
+# Security plan
+
+The security work of TimeOps in one list: every item has an id (`SEC-xx`), a reason, a size, what it depends on and a
+status. Work through it item by item; a spec, PR or commit names the id it implements.
+
+**Status:** `[ ]` todo · `[~]` in progress · `[x]` done (link the spec or PR) · `~~dropped~~` (with the reason and
+the date). **Size:** S small · M medium · L large.
+
+Rules for this file:
+
+- A change that works on an item updates its status here in the same change (`AGENTS.md`, "Security rules").
+- An item that turns out not to be needed is struck through with the reason, never deleted.
+- A new risk found while working gets a new id at the end of its section.
+- Reference frame: OWASP ASVS level 2 (requirements) and the OWASP Top 10 (risk classes).
+
+Why it matters: TimeOps holds SSH keys, kubeconfigs (often `cluster-admin`) and every workspace secret, and its
+terminal is a root shell on the servers it manages. When a server closes its SSH port to everyone but TimeOps, a
+TimeOps sign-in is root on that server. The security of TimeOps is the security of everything it manages.
+
+## Already in place (baseline)
+
+- Secrets: `ISecretProtector` only; Data Protection keys encrypted with the master key (AES-256-GCM); `Encryption__*`
+  removed from the environment before helm or git run.
+- SSH: host keys pinned, connection refused when a fingerprint changes; user input reaches remote commands only as
+  environment variables.
+- Git: host `GIT_*` variables cleared, allowed transports only, token as a host-scoped `http.extraHeader` in
+  `GIT_CONFIG_*` (never in arguments or URLs).
+- Kubeconfig: `exec` / `auth-provider` plugins refused. Chart repositories: link-local (cloud metadata), multicast and
+  unspecified addresses refused at connect time.
+- Browser: session cookie `HttpOnly`, `SameSite=Strict`; unsafe methods from another origin refused
+  (`SameOriginGuard`, `Sec-Fetch-Site`); CSP `script-src 'self'`, `frame-ancestors 'none'`; API responses never
+  compressed (BREACH).
+- MCP: its own authentication scheme, tokens limited to workspaces and scopes, read-only tools, failed checks limited
+  per client IP.
+- Image and Kubernetes manifest: non-root, all capabilities dropped, seccomp `RuntimeDefault`, no service account token
+  mounted, helm checked against its sha256; GitHub Actions pinned by commit SHA.
+- Desktop: no Tauri IPC for any origin; master key in the OS credential store.
+
+## Decisions taken while planning (2026-12-12)
+
+- **The hub origin check comes first** (SEC-01): small, depends on nothing, and closes the most dangerous path.
+- **`AllowedHosts` is not configured on its own.** The instance domain is created in the UI after the Api starts, and
+  the built-in host filter reads its list only at start. Host filtering becomes a `host` condition of the inbound
+  policy, built from the instance domain (SEC-41). It does not control access (a client sets any `Host` it likes); it
+  protects browsers against DNS rebinding and Host header injection.
+- **Port 8080 is never published on the Internet.** Everything comes in through the proxy (Traefik); TimeOps trusts
+  `X-Forwarded-For` only from the proxy, so it sees the real client IP. Loopback stays allowed as the recovery path
+  (SSH tunnel to `127.0.0.1:8080`).
+- **One rule engine for inbound and outbound policy** (named lists, Include / Require / Exclude), not separate
+  allowlists per feature. Inbound requests are matched on client IP and Host; outbound connections on destination
+  domain and resolved IP. A source domain is never matched (reverse DNS is chosen by the owner of the IP).
+- **Login rate limiting ships before the allowlist** and stays separate: an allowlisted IP is not exempt from rate
+  limits (a raised limit at most).
+- **Security is a UI module, stored in the `settings` table:** configuration under Settings → Security (installation;
+  a workspace can only add stricter rules), findings and posture on a Security page. The hard denylist and the recovery
+  commands live in host config, out of reach of the UI and the database.
+- **No HTML sanitizer for now:** TimeOps stores no rich HTML. Cross-site scripting is handled at output (React escapes
+  text, markdown renders no raw HTML, URLs are checked by scheme, CSP); input is validated per field type and rejected,
+  never silently cleaned.
+- **Security tests stay in `TimeOps.IntegrationTests`** (folder `FeatureTests/SecurityTest/`, trait
+  `Category=Security`); a separate test project only when browser, DAST or fuzz tests arrive (SEC-101).
+
+## Suggested order
+
+| Phase | Items | Goal |
+|---|---|---|
+| 1. Before exposing TimeOps to the Internet | SEC-01, SEC-101, SEC-10, SEC-11, SEC-02, SEC-20, SEC-21, SEC-22, SEC-23 | Close the doors |
+| 2. Sessions, process, CI | SEC-24, SEC-100, SEC-80, SEC-81, SEC-102 | Keep them closed |
+| 3. Inbound and outbound policy | SEC-40, SEC-41, SEC-42, SEC-43 | Who may come in, where TimeOps may go |
+| 4. Injection review | SEC-50 to SEC-58 | One pass per class, each with tests |
+| 5. Servers and detection | SEC-60 to SEC-63, SEC-70 to SEC-75 | Harden and watch the managed servers |
+| 6. Build, release, deploy | SEC-82 to SEC-85, SEC-90 to SEC-93 | Supply chain and runtime hardening |
+| Gate | SEC-30 | Must be done before a second user can be invited |
+| Later | SEC-31, SEC-44, SEC-64, SEC-76 | When the product needs them |
+
+## 1. Browser and request forgery
+
+- [x] **SEC-01 Origin check on `/hubs/*`** · S · depends on nothing · done 2026-12-12
+  (`Extensions/SameOriginGuard.cs`, tests `SecurityTest/RequestForgery/HubOriginTests.cs`)
+  `SameOriginGuard` checks only unsafe methods, but the WebSocket handshake (and SSE, long polling) is a `GET`.
+  `SameSite=Strict` still sends the cookie from a same-site sub-domain, so a page on an app TimeOps deployed under the
+  same registrable domain could open `/hubs/terminal` with the user's session. Check every method under `/hubs`:
+  `Sec-Fetch-Site` first (must be `same-origin`), else `Origin` against `Host`; requests with neither are not browser
+  cross-origin requests and pass (they still need the cookie). `Sec-Fetch-Site` first keeps the Vite dev proxy working
+  (`changeOrigin` rewrites `Host`, not `Origin`). Tests: foreign origin refused, same origin accepted, no header
+  accepted, cross-site `negotiate` refused, for both hubs.
+- [ ] **SEC-02 `__Host-` session cookie behind TLS** · S
+  Stops a sub-domain from setting (tossing) the session cookie. `__Host-` requires `Secure`, which the desktop app and
+  development (plain http on loopback) cannot use, so it is switched on by an option (`Auth:SecureCookie`, default
+  off; on in the Docker and Kubernetes installs behind TLS). The rename signs everyone out once: say so in the release
+  notes. Docs: run the UI on its own domain, not under the domain of deployed apps.
+
+## 2. Network edge
+
+- [ ] **SEC-10 Forwarded headers: trust the proxy only; HSTS** · S
+  `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` clears the known proxies, so anyone can set `X-Forwarded-For` and
+  `X-Forwarded-Proto`: rate limits and IP rules are bypassed, the `Secure` cookie decision can be faked. Trust only
+  the proxy's network (a fixed Docker subnet between Traefik and TimeOps), add HSTS behind TLS. The spec carries a
+  table per deployment: Docker + Traefik, a CDN or tunnel in front of Traefik (Traefik must trust it), Kubernetes
+  (`externalTrafficPolicy: Local` keeps the client IP).
+- [ ] **SEC-11 Port 8080 never public** · S
+  Docker published ports bypass ufw. `install.sh` publishes `127.0.0.1:8080:8080` (or nothing, Traefik on the shared
+  network); the Kubernetes Service stays `ClusterIP`. First access before the instance domain: SSH tunnel. Later: a
+  posture check (SEC-74) that inspects the TimeOps container's port bindings.
+- [ ] **SEC-12 Absolute URLs from the instance domain only** · S
+  Never build a link from `Request.Host` (webhooks, OAuth callbacks, mails later). Today no code does; write it down
+  as a rule in `.claude/rules/backend.md` with the first feature that needs absolute URLs.
+
+## 3. Authentication and sessions
+
+- [ ] **SEC-20 Setup token** · S
+  Until the first admin exists, whoever opens the page becomes `system admin` (an early exposure, DNS rebinding on a
+  LAN). Write a one-time token to the log and to a file under the data directory; `POST /auth/setup` requires it.
+- [ ] **SEC-21 Rate limits for sign-in and setup** · S · depends on SEC-10
+  ASP.NET rate limiter on `/auth/login` and `/auth/setup`, partitioned by client IP and by normalized email; `429` with
+  `Retry-After`. Review the account lockout (5 failures / 5 minutes) so that an attacker cannot keep the admin locked
+  out. Counters in memory are accepted (per process; the lockout itself is in the database); say so in the spec. Align
+  with the MCP `FailedAuthLimiter`.
+- [ ] **SEC-22 Multi-factor authentication** · M
+  TOTP first (Identity supports it), passkeys later; required for `system admin`, an installation setting to require it
+  for everyone. Recovery codes; `reset-password` on the host also clears MFA.
+- [ ] **SEC-23 Re-authentication for sensitive actions** · M
+  Password (or MFA) again before opening a terminal, revealing or changing a credential, creating an access token,
+  changing security rules; valid for a few minutes.
+- [ ] **SEC-24 Session hardening** · M · depends on SEC-22
+  Shorter lifetime than 14 days sliding, server-side revocation, "sign out everywhere". An open terminal session is
+  checked again while it runs (lost access or disabled user ends it), not only when the cookie expires.
+
+## 4. Authorization
+
+- [ ] **SEC-30 Workspace membership and role policies** · L · **gate: before a second user**
+  The four roles exist but only `system admin` is enforced; any signed-in user can do everything in every workspace.
+  Membership per workspace, policies per role, every service checks through `ICurrentActor`; opening a terminal is a
+  permission of its own; protected environments need a higher role. Tests for every denial.
+- [ ] **SEC-31 Access token limits** · M · later, depends on SEC-40
+  Maximum lifetime, allowed client IPs per token.
+
+## 5. Inbound and outbound policy
+
+- [ ] **SEC-40 Rule engine** · M
+  Pure code in Application, unit tests only, no UI. Conditions: `client_ip` and `host` (inbound), `domain`, `ip`,
+  `port`, `scheme` (outbound), `purpose` (`ui`, `mcp`, `api`, `git`, `chart`, `registry`, `kubernetes`, `ssh`,
+  `webhook`), workspace, environment. Named lists (Office, VPN, provider ranges). Include (any), Require (all),
+  Exclude (none). Order: hard denylist (host config) → exclusions → inclusions and requirements → default (allow all
+  while no inclusion exists). Wildcards match on a dot boundary (`*.example.com` never matches `evilexample.com`);
+  values normalized (IPv4-mapped IPv6, lower case, trailing dot, IDN to punycode). Evaluation returns the matching
+  rule, for dry runs and the "Test" button.
+- [ ] **SEC-41 Host filter from the instance domain** · M · depends on SEC-40
+  Allowed hosts = instance domain (database) + loopback + the static `AllowedHosts` of config. No instance domain yet:
+  every host is allowed. A domain change accepts the old and the new name until the new route works. `/healthz` and
+  `/readyz` are skipped (probes use the pod IP). Cached, invalidated on save, re-read after a short TTL by other
+  replicas. Update `.claude/rules/backend.md` ("`AllowedHosts` is host config") in the same change.
+- [ ] **SEC-42 Inbound IP allowlist** · L · depends on SEC-10, SEC-40, SEC-41
+  Host config first, then Settings → Security (separate scopes for UI, `/mcp`, API). Dry run (log only), a refusal to
+  save rules that would lock out the current client, loopback always allowed, a host command `reset-access-rules`,
+  audit of every denial. User guide: the install flow (8080 private, instance domain, optional allowlist, recovery).
+- [ ] **SEC-43 Outbound policy (SSRF)** · L · depends on SEC-40
+  The hard denylist (`169.254.0.0/16`, `fd00:ec2::254`, link-local, multicast, unspecified) on every outbound path,
+  not only chart repositories; allowlists per purpose. Checked at connect time on the resolved address (DNS rebinding)
+  and again on every redirect: `SocketsHttpHandler.ConnectCallback` (charts, Kubernetes client, webhooks); SSH resolves,
+  checks, then connects to the address; git resolves, checks and pins the address with `http.curloptResolve` through
+  `GIT_CONFIG_*`. Engines receive a callback, never a TimeOps reference. Generalizes the chart repository guard.
+  Kubeconfigs with `insecure-skip-tls-verify` need an explicit opt-in.
+- [ ] **SEC-44 Push IP rules to Traefik** · M · later
+  Write the inbound IP rules as a Traefik `ipAllowList` middleware on the instance route (file provider), so refused
+  clients never reach the Api. Optional second layer; the Api stays the authority.
+
+## 6. Injection and input handling
+
+One review per class: find every place, fix, add tests that send the payloads.
+
+- [ ] **SEC-50 SQL injection** · S
+  EF Core parameterizes; review every `FromSqlRaw` / `ExecuteSqlRaw` / raw command for string building; a test with
+  quotes and comment sequences in names and searches.
+- [ ] **SEC-51 Command and argument injection** · M
+  Audit Provisioning, Docker, Builds, Sources and Kubernetes against the environment-variable rule. Argument injection
+  too: values that start with `-` (`--upload-pack`, `-o`) passed to git, helm, docker or ssh; use `--` and validate
+  names. Tests with `;`, `$( )`, backticks, newlines and leading dashes.
+- [ ] **SEC-52 Template injection** · M
+  `${{ secrets.NAME }}` resolves in one pass (a secret value containing `${{ ... }}` is never expanded again);
+  template inputs (`{{ inputs.x }}`) are escaped for the YAML or compose context they land in; `helm template` of
+  untrusted charts runs without plugins or cluster lookups.
+- [ ] **SEC-53 Header, log and terminal escape injection** · S
+  CR/LF rejected in values that become headers (tokens in `http.extraHeader`); structured logging only; the terminal
+  and log viewers ignore OSC 52 (clipboard writes) and check OSC 8 links.
+- [ ] **SEC-54 Cross-site scripting** · S
+  Check that no `dangerouslySetInnerHTML` or `innerHTML` appears, markdown renders no raw HTML, every dynamic `href` is
+  checked by scheme. Validators reject control and bidirectional characters (`U+202E`) in names and descriptions.
+  `X-Content-Type-Options: nosniff` and `Cache-Control: no-store` on API responses.
+- [ ] **SEC-55 Path traversal and archive extraction** · S
+  Snapshot extraction, build contexts, any upload or file path: review the guards (`..`, absolute paths, symlinks out
+  of the root), tests with crafted archives.
+- [ ] **SEC-56 Manifest scope** · M
+  Plain YAML and charts can create cluster-scoped resources or resources in other namespaces. Decide the policy (show
+  in the plan with a warning, or restrict to the application's namespace unless allowed) and check it at plan time.
+- [ ] **SEC-57 Parsing limits** · S
+  YAML and JSON: strict parsing, no type tags, size and depth limits on every request body and stored document.
+- [ ] **SEC-58 Prompt injection through MCP** · S
+  Logs and resources returned to agents are data: keep tools read-only, mark tool output as untrusted, require a
+  confirmation step when write tools arrive.
+- ~~**NoSQL injection**~~ dropped 2026-12-12: TimeOps queries no document database (MongoDB templates are deployed
+  apps, not TimeOps storage).
+- ~~**LDAP injection**~~ dropped 2026-12-12: no LDAP. Revisit with SSO.
+- ~~**XPath / XML injection**~~ dropped 2026-12-12: TimeOps processes no XML.
+
+## 7. Servers (SSH)
+
+- [ ] **SEC-60 Profile `ssh-hardening`** · M
+  Keys only (`PasswordAuthentication no`, `KbdInteractiveAuthentication no`), `PermitRootLogin no`, `AllowUsers`,
+  modern algorithms, `MaxAuthTries`, forwarding off (on for the TimeOps user through `Match User` if the SSH tunnel is
+  reused). Never lock out: check key login first, `sshd -t` before reload, keep the session, roll back on a timer
+  unless a new connection confirms.
+- [ ] **SEC-61 Profile `ssh-access` (source allowlist)** · M · depends on SEC-40
+  ufw and `AllowUsers user@cidr` from named lists, IPv6 included, the address the server sees for TimeOps
+  (`SSH_CONNECTION`) always added, same rollback as SEC-60.
+- [ ] **SEC-62 TimeOps on its own host** · S
+  Docs (and later the profile): `sshd` listens on the Docker bridge gateway of a fixed subnet only, TimeOps connects to
+  that address, k3s API and kubelet ports never public. Signing in to TimeOps is then root on that host.
+- [ ] **SEC-63 Credential hygiene** · S
+  Key credentials preferred over passwords, key age shown, rotation flow; posture checks in SEC-74.
+- [ ] **SEC-64 SSH certificate authority** · L · later
+  TimeOps signs short-lived user certificates per run or terminal session (`source-address`, principals, no
+  forwarding); servers trust the CA through `TrustedUserCAKeys`; host certificates replace first-use host keys.
+
+## 8. Detection and audit
+
+- [ ] **SEC-70 Audit coverage** · M
+  Sign-ins (success and failure, with client IP), terminal open and close, credential reveal, token creation, security
+  rule changes, policy denials.
+- [ ] **SEC-71 Security alerts** · M · depends on notifications
+  Sign-in from a new IP or device, a new admin, a new access token.
+- [ ] **SEC-72 SSH sign-in watcher** · M
+  A leased worker reads `journalctl -u ssh` after a stored cursor on every server (agentless, pulled): sign-ins not
+  from TimeOps or an allowed list, unknown users or keys, brute force, a broken cursor (logs removed).
+- [ ] **SEC-73 File integrity** · S
+  Hashes of `authorized_keys` (every user), `/etc/passwd`, `/etc/sudoers*`, compared with the previous read.
+- [ ] **SEC-74 Security page** · L · depends on SEC-70, SEC-72
+  Posture checks with a score (TLS, MCP exposed, 8080 public, password SSH, insecure kubeconfigs, `cluster-admin`
+  kubeconfigs, master key backed up) and the findings list; warnings also on the server and cluster pages.
+- [ ] **SEC-75 Drift and unmanaged resources** · L
+  Docker hosts: containers, images, volumes owned by no TimeOps app, image digest changed, privileged containers,
+  `docker.sock` or host root mounts, `docker events` between polls. Clusters: workloads without TimeOps labels in its
+  namespaces, other field managers in `managedFields`, new `cluster-admin` bindings, privileged pods; k3s audit logging
+  enabled by the profile. Acknowledge / ignore through the rule engine.
+- [ ] **SEC-76 Runtime detection and admission templates** · M · later
+  Falco as a Docker / cluster template (alerts read from its logs, pulled), Pod Security Admission labels on namespaces
+  TimeOps creates, a Kyverno template (allowed registries, signed images, no privileged pods).
+
+## 9. Supply chain and CI
+
+- [ ] **SEC-80 Pull request workflow** · S
+  Backend tests on SQLite and Postgres, frontend lint and typecheck, `dotnet list package --vulnerable`, `pnpm audit`,
+  CodeQL, secret scanning. The release workflow is today the only one that runs tests.
+- [ ] **SEC-81 Dependency update bot** · S
+  NuGet, pnpm, GitHub Actions, Docker base images, Cargo.
+- [ ] **SEC-82 Image integrity** · M
+  Base images pinned by digest, image scan in the release, SBOM and provenance, keyless signing (cosign).
+- [ ] **SEC-83 Desktop release integrity** · M
+  Signed `SHA256SUMS` (the installer checks against a file from the same place), updater key in a protected
+  environment with approval, Developer ID signing on macOS.
+- [ ] **SEC-84 Repository protection** · S
+  Release secrets in protected GitHub environments, branch protection on `main`, signed tags.
+- [ ] **SEC-85 Known advisory: `ws` through `@microsoft/signalr`** · S
+  Used only on Node (the browser has its own WebSocket), so not reachable; override to `>=7.5.14` for a clean audit.
+
+## 10. Deployment hardening
+
+- [ ] **SEC-90 Container hardening** · S
+  Read-only root file system with an `emptyDir` / tmpfs for `/tmp`, resource limits, a fixed Docker subnet.
+- [ ] **SEC-91 Kubernetes manifest** · M
+  NetworkPolicy (ingress from the ingress controller only, egress to what TimeOps needs), the `cluster-admin` service
+  account optional and in its own file, how to narrow it to namespaces, token rotation.
+- [ ] **SEC-92 Master key operations** · M
+  A rotation procedure; docs on encrypting Kubernetes Secrets at rest or using an external store; keep the key apart
+  from backups. Limit to state plainly: the master key protects backups and a stolen database, not a host where root
+  is already lost.
+- [ ] **SEC-93 Operator hardening guide** · S
+  User guide: TLS, never expose before the first admin, 8080 private, UI on its own domain, MCP only when needed,
+  recovery paths (provider console, SSH tunnel, `reset-password`, `reset-access-rules`).
+
+## 11. Process and tests
+
+- [ ] **SEC-100 `SECURITY.md`** · S
+  Threat model: roles and what each can already do, in scope / out of scope, intended behaviour, how to report.
+- [~] **SEC-101 Security test layout** · S · with SEC-01 · started 2026-12-12: `RequestForgery/` and the trait
+  (`Infrastructure/TestTraits.cs`) exist; `MasterKeyTests` not moved or tagged yet
+  `backend/Tests/TimeOps.IntegrationTests/FeatureTests/SecurityTest/` with `Authentication/`, `RequestForgery/`,
+  `Tenancy/`, `Endpoints/`, `Secrets/`, `Network/`, `Terminal/`, `Encryption/` (the existing `MasterKeyTests`),
+  `Regressions/`. Trait `Category=Security` on every security test, engine tests included (`dotnet test --solution TimeOps.slnx --filter-trait
+  "Category=Security"`). A project of its own (`TimeOps.SecurityTests` over a shared `TimeOps.Testing`) only for browser,
+  DAST or fuzz tests.
+- [ ] **SEC-102 Scan-style tests** · M · depends on SEC-101
+  Every endpoint requires a session unless allowlisted (read from `EndpointDataSource`); every endpoint and hub refuses
+  an id of another workspace. New endpoints are covered without a new test.
+- [ ] **SEC-103 A regression test per fixed vulnerability** · ongoing
+  In `SecurityTest/Regressions/`, named after the item or advisory.
