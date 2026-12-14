@@ -19,9 +19,7 @@ export function AuthLayout({
     <div className="flex min-h-svh w-full flex-col justify-between bg-background text-foreground selection:bg-primary selection:text-primary-foreground">
       <header className="flex h-14 items-center justify-between border-b px-6">
         <div className="flex items-center gap-2.5">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-base font-bold text-primary-foreground shadow-lg shadow-primary/30">
-            T
-          </div>
+          <img src="/logo.svg" alt="" className="size-8 rounded-lg shadow-lg shadow-primary/30" />
           <span className="text-lg font-bold tracking-tight">TimeOps</span>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs text-muted-foreground">

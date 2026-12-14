@@ -19,9 +19,7 @@ export function AppHeader() {
     >
       <SidebarTrigger className="md:hidden" />
       <Link to="/" className="mr-2 flex items-center gap-2 font-semibold tracking-tight">
-        <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
-          T
-        </span>
+        <img src="/logo.svg" alt="" className="size-7" />
         <span className="hidden sm:inline">TimeOps</span>
       </Link>
 
