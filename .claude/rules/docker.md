@@ -65,6 +65,10 @@ Design: `docs/superpowers/specs/2026-12-04-docker-target-design.md`; API: `docs/
   (`pull`, `up`, `down`) run through the prelude's `timeops_run`: in the background with the script `wait`ing, so the
   TERM / INT / HUP traps pass the signal on to compose (sudo relays it). Containers already started stay. Wrap any new
   long command the same way; short reads (check, validate, dry run, ps, logs) run directly.
+- **Pull falls back to the host's image** (2026-12-14): `pull --ignore-pull-failures`, then every image of
+  `config --images` must answer `image inspect`; one with no `RepoDigests` (built or loaded on the host) gets the log
+  line "on this host only", one that is missing fails the step with its name. A registry still reached gives the
+  newest image; a registry that fails leaves the host's copy in use (compose's pull error stays in the log).
 
 ## Environments
 

@@ -220,6 +220,10 @@ after saving. PostgreSQL sets the password only when it creates the data directo
   file.
 - **Apply** shows the same changes first, then writes the file, pulls the images and starts the services (`docker compose up -d --remove-orphans
   --wait`). Services removed from the file are stopped. The run fails if a service does not start in time.
+- **An image that is only on the server** (made by a [build](builds.md) on the same Docker host, or loaded by hand) cannot
+  be pulled from a registry: the apply uses it as it is and says so in the log (`Image … is on this host only`). Use the
+  tag the build shows, e.g. `image: welcome-to-docker:68c1b9f87c41`, or a tag you add on Docker host → Images (`:prod`);
+  no `pull_policy` needed. An image that is neither on a registry nor on the server fails the apply with its name.
 - **Uninstall** runs `docker compose down`: the containers stop and are removed. **Volumes and the project directory
   are kept**; remove them on the server when you no longer need the data.
 

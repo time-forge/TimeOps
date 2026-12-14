@@ -225,8 +225,10 @@ Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`. Built in: 
 
 Steps: plan = Connect → Check Docker → Validate (`compose config`: services and images only) → Plan changes
 (`compose up --dry-run`: what an apply would create, recreate, start or remove; nothing changes on the host) → Status;
-apply = Connect → Check Docker → Validate → Plan changes → Write compose file → Pull images → Start services
-(`up -d --remove-orphans --wait`) → Status. "Apply this plan" = `{ mode: apply, fromRunId: <plan run> }`; uninstall = Connect → Check Docker → Stop services (`down --remove-orphans`, volumes kept) → Status. Validate
+apply = Connect → Check Docker → Validate → Plan changes → Write compose file → Pull images (`pull --ignore-buildable
+--ignore-pull-failures`, then every image of the file must be on the host: an image only there, built or loaded on it,
+is used with a log line `Image <name> is on this host only (not on a registry): using it.`; one neither pulled nor on
+the host fails the run with its name) → Start services (`up -d --remove-orphans --wait`) → Status. "Apply this plan" = `{ mode: apply, fromRunId: <plan run> }`; uninstall = Connect → Check Docker → Stop services (`down --remove-orphans`, volumes kept) → Status. Validate
 and uninstall refuse a project of the same name started from another file ("TimeOps does not take over projects it
 did not start").
 

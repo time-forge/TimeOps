@@ -86,6 +86,44 @@ public sealed class RealDockerTests : IDisposable
     }
 
     /// <summary>
+    /// An image built on this machine (on no registry, like a TimeOps build): Pull cannot pull it, says it is used as it
+    /// is, and Up starts it. An image that is nowhere fails Pull with its name.
+    /// </summary>
+    [Fact]
+    public async Task Pull_ImageOnlyOnTheHost_IsUsed_OnRealDocker()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable(EnableVariable) == "1", $"Set {EnableVariable}=1 to run against the local Docker.");
+        Directory.CreateDirectory(_home);
+        var image = "timeops-e2e-local:" + Guid.NewGuid().ToString("N")[..12];
+        var context = Path.Combine(_home, "context");
+        Directory.CreateDirectory(context);
+        await File.WriteAllTextAsync(Path.Combine(context, "Dockerfile"), "FROM nginx:alpine\nLABEL io.timeops.e2e=local\n", Ct);
+        Assert.Equal(0, await DockerExitAsync("build", "-q", "-t", image, context));
+        var client = new DockerClient(new LocalShell(_home), Timeout);
+        var project = new ComposeProject(ProjectName + "-local");
+        var lines = new List<string>();
+        void Log(string line, bool _) => lines.Add(line);
+        try
+        {
+            await client.WriteAsync(project, $"services:\n  web:\n    image: {image}\n", null, Ct);
+            await client.PullAsync(project, Timeout, Log, Ct);
+            Assert.Contains($"Image {image} is on this host only (not on a registry): using it.", lines);
+            await client.UpAsync(project, 60, Log, Ct);
+            Assert.Equal("running", Assert.Single(await client.PsAsync(project, Ct)).State);
+
+            await client.WriteAsync(project, "services:\n  web:\n    image: timeops-e2e-nowhere-" + Guid.NewGuid().ToString("N")[..12] + ":1\n", null, Ct);
+            var missing = await Assert.ThrowsAsync<DockerCommandException>(() => client.PullAsync(project, Timeout, Log, Ct));
+            Assert.Contains("neither pulled nor on the host: timeops-e2e-nowhere-", missing.Message);
+        }
+        finally
+        {
+            await client.WriteAsync(project, $"services:\n  web:\n    image: {image}\n", null, Ct);
+            await client.DownAsync(project, Timeout, Log, Ct);
+            await DockerExitAsync("image", "rm", "-f", image);
+        }
+    }
+
+    /// <summary>
     /// A shell in a running container through the Docker API over <c>dial-stdio</c>: TTY, size, quotes, Ctrl+C, exit code,
     /// and the cleanup of processes left when the client leaves.
     /// </summary>

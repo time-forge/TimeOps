@@ -159,6 +159,46 @@ public sealed class DockerClientTests : IDisposable
     }
 
     [Fact]
+    public async Task Pull_IgnoresPullFailures_ThenChecksEveryImageIsOnTheHost()
+    {
+        await Client.WriteAsync(_project, Compose, null, Ct);
+        var lines = new List<string>();
+
+        await Client.PullAsync(_project, Timeout, (line, _) => lines.Add(line), Ct);
+
+        Assert.Contains(_host.DockerCalls, c => c.EndsWith("pull --ignore-buildable --ignore-pull-failures", StringComparison.Ordinal));
+        Assert.Contains("image inspect --format {{len .RepoDigests}} nginx:1.27", _host.DockerCalls);
+        Assert.Contains("image inspect --format {{len .RepoDigests}} postgres:17", _host.DockerCalls);
+        Assert.DoesNotContain(lines, l => l.Contains("on this host only", StringComparison.Ordinal)); // both came from a registry
+    }
+
+    /// <summary>An image built on the host (no registry digest) cannot be pulled; the run goes on with it and says so.</summary>
+    [Fact]
+    public async Task Pull_ImageOnlyOnTheHost_IsUsed_AndLogged()
+    {
+        await Client.WriteAsync(_project, Compose, null, Ct);
+        _host.Environment["FAKE_DOCKER_LOCAL_ONLY"] = "postgres:17";
+        var lines = new List<string>();
+
+        await Client.PullAsync(_project, Timeout, (line, _) => lines.Add(line), Ct);
+
+        Assert.Contains("Image postgres:17 is on this host only (not on a registry): using it.", lines);
+    }
+
+    [Fact]
+    public async Task Pull_ImageNeitherPulledNorOnTheHost_FailsWithItsName()
+    {
+        await Client.WriteAsync(_project, Compose, null, Ct);
+        _host.Environment["FAKE_DOCKER_MISSING"] = "postgres:17";
+
+        var error = await Assert.ThrowsAsync<DockerCommandException>(() => Client.PullAsync(_project, Timeout, (_, _) => { }, Ct));
+
+        Assert.Equal(DockerFailure.CommandFailed, error.Failure);
+        Assert.Contains("Image(s) neither pulled nor on the host: postgres:17", error.Message);
+        Assert.DoesNotContain("nginx:1.27", error.Message);
+    }
+
+    [Fact]
     public async Task Pull_WhenComposeFails_ThrowsWithLastErrorLine()
     {
         await Client.WriteAsync(_project, Compose, null, Ct);

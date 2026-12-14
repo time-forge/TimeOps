@@ -178,9 +178,29 @@ internal static class DockerScripts
         exit 0
         """;
 
+    /// <summary>
+    /// Pulls every image, but a pull failure is not the end: an image only on this host (built here, or loaded) cannot be
+    /// pulled, and compose's own <c>up</c> uses it. So failures are ignored, then every image of the file must be on the
+    /// host: a missing one fails with its name (compose's pull error is in the log above). An image with no registry digest
+    /// was never pulled (built or loaded on the host): a line says it is used as it is.
+    /// </summary>
     public const string Pull = StoredEnv + """
         cd "$DIR" || exit 94
-        timeops_run $D compose "$@" -p "$P" -f compose.yaml pull --ignore-buildable
+        timeops_run $D compose "$@" -p "$P" -f compose.yaml pull --ignore-buildable --ignore-pull-failures || exit $?
+        IMAGES=$($D compose "$@" -p "$P" -f compose.yaml config --images) || exit $?
+        set -f
+        MISSING=""
+        for i in $IMAGES; do
+          if n=$($D image inspect --format '{{len .RepoDigests}}' "$i" 2>/dev/null); then
+            if [ "$n" = 0 ]; then printf 'Image %s is on this host only (not on a registry): using it.\n' "$i"; fi
+          else
+            MISSING="$MISSING $i"
+          fi
+        done
+        if [ -n "$MISSING" ]; then
+          printf 'Image(s) neither pulled nor on the host:%s (see the pull error above).\n' "$MISSING" >&2
+          exit 1
+        fi
         """;
 
     public const string Up = StoredEnv + """

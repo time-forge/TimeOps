@@ -14,6 +14,8 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
     /// (with <c>FAKE_DOCKER_FAIL_MESSAGE</c> as its error line, if set);
     /// <c>FAKE_DOCKER_PUBLISHED</c>: the port container <c>edge</c> publishes (<c>ps --filter publish=</c>);
     /// <c>FAKE_DOCKER_LOGS</c>: what <c>logs</c> prints (on stderr, like a container logging to stderr);
+    /// <c>FAKE_DOCKER_LOCAL_ONLY</c> / <c>FAKE_DOCKER_MISSING</c>: images (space-separated) that <c>image inspect</c> finds
+    /// with no registry digest / does not find; any other image has one;
     /// <c>FAKE_DOCKER_SLEEP_ON</c>: a compose subcommand (<c>up</c>) that prints <c>#sleeping</c> and runs until a signal,
     /// then writes <c>cancelled</c> to the file <c>cancelled</c>.
     /// </summary>
@@ -25,6 +27,14 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
           version) echo "27.5.1"; exit 0 ;;
           container) [ "$2" = inspect ] && [ "$5" = missing ] && exit 1; echo 0123456789ab; exit 0 ;;
           ps) [ "$3" = "publish=${FAKE_DOCKER_PUBLISHED:-none}" ] && echo edge; exit 0 ;;
+          image)
+            if [ "$2" = inspect ]; then
+              img="$5"
+              case " ${FAKE_DOCKER_MISSING:-} " in *" $img "*) exit 1 ;; esac
+              case " ${FAKE_DOCKER_LOCAL_ONLY:-} " in *" $img "*) echo 0; exit 0 ;; esac
+              echo 1; exit 0
+            fi
+            exit 0 ;;
           logs) if [ -n "${FAKE_DOCKER_LOGS:-}" ]; then printf '%s\n' "$FAKE_DOCKER_LOGS" >&2; exit 0; fi; echo "line one"; echo "line two" >&2; echo "args: $*"; exit 0 ;;
         esac
         if [ "$1" = compose ]; then
