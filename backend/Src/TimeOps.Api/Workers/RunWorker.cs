@@ -9,6 +9,7 @@ namespace TimeOps.Api.Workers;
 public sealed class RunWorker(
     IServiceScopeFactory scopes,
     IRunQueue queue,
+    IDockerAppRunQueue dockerQueue,
     IRunCancellation cancellation,
     IOptions<ProvisioningOptions> options,
     TimeProvider time,
@@ -37,4 +38,10 @@ public sealed class RunWorker(
 
     protected override Task ExecuteRunAsync(IServiceProvider services, Guid runId, CancellationToken ct) =>
         services.GetRequiredService<IRunExecutionService>().ExecuteAsync(runId, ct);
+
+    /// <summary>Docker runs queued on this server's host waited for this run: wake them (their claim decides).</summary>
+    protected override async Task AfterRunAsync(IServiceProvider services, CancellationToken ct)
+    {
+        foreach (var id in await services.GetRequiredService<IDockerAppRepository>().ListQueuedRunIdsAsync(ct)) dockerQueue.Enqueue(id);
+    }
 }

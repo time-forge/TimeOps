@@ -131,9 +131,13 @@ Spec: `docs/superpowers/specs/2026-12-08-docker-host-pages-design.md`.
 
 ## Runs
 
-- `DockerAppRunExecutionService` (Infra) runs the run's snapshot; locks: one active run per Docker host (filtered
-  unique index `ux_docker_application_runs_active_host`) plus the provisioning cross-check both ways
-  (`DOCKER_APP_SERVER_BUSY` / `RUN_DOCKER_BUSY`). Worker: `DockerAppRunWorker` (`LeasedRunWorker`).
+- `DockerAppRunExecutionService` (Infra) runs the run's snapshot. **Runs queue per Docker host** (spec
+  `2026-12-14-docker-run-queue-design.md`): starting one never answers "busy"; one running run per host (filtered unique
+  index `ux_docker_application_runs_active_host`, `status = 'running'`), started in the order queued, and none while a
+  provisioning run is queued or running on the host's server (the claim, `TryClaimRunAsync`). A provisioning run still
+  refuses to start while a Docker run is queued or running there (`RUN_DOCKER_BUSY`). Host-level changes (proxy settings,
+  build cache prune, network delete / prune) still refuse while a run is queued or running (`DOCKER_APP_HOST_BUSY`).
+  Worker: `DockerAppRunWorker` (`LeasedRunWorker`; wakes the queued runs after each run and on every sweep).
 - The compose file is `ISecretProtector` ciphertext (purpose `docker-compose`) on the application and on each run;
   decrypted in memory for the response and the script only; TimeOps never logs it. Docker's own output (run log,
   the last stderr line in a failure message) is stored as is and may quote a line of the file.

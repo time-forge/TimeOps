@@ -15,6 +15,7 @@ import { useCancelDockerAppRun, useGetDockerAppRunById } from "@/hooks/api/use-d
 import { isActive } from "@/hooks/api/use-run"
 import { useRunLog } from "@/hooks/use-run-log"
 import { formatAgo, formatDuration } from "@/lib/format"
+import { QUEUED_RUN_NOTE } from "@/lib/docker-runs"
 
 /**
  * One Docker app run inside the app page: summary, cancel, compose snapshot, steps, changes and
@@ -62,6 +63,7 @@ export function DockerRunInspector({ workspaceId, runId }: { workspaceId: string
               </>
             )}
           </div>
+          {run.status === "queued" && <p className="text-xs text-info">{QUEUED_RUN_NOTE}</p>}
         </div>
         <div className="flex items-center gap-2">
           {live && (

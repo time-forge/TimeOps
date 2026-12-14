@@ -21,7 +21,6 @@ namespace TimeOps.Infra.Services.Docker;
 public sealed class DockerAppRunService(
     IDockerAppRepository apps,
     IDockerHostRepository hosts,
-    IRunRepository provisioningRuns,
     IWorkspaceRepository workspaces,
     IDockerAppRunQueue queue,
     IRunCancellation cancellation,
@@ -71,15 +70,13 @@ public sealed class DockerAppRunService(
             configVersion = from.ConfigVersion;
         }
 
-        if (await apps.FindActiveRunOnHostAsync(workspaceId, host.Id, ct) is { } active)
-            return DockerAppErrors.HostBusy(active.AppName, ModeName(active.Mode));
-        if (await provisioningRuns.HasActiveRunOnServersAsync(workspaceId, [host.ServerId], ct)) return DockerAppErrors.ServerBusy;
-
+        // Always queued (spec 2026-12-14-docker-run-queue-design): a busy host only makes it wait. The worker's claim takes it
+        // once the host has no running run and its server no provisioning run.
         var run = new DockerAppRun(app, mode, compose, groupIds, templateValues, configVersion, triggeredBy, Now);
         if (!await apps.TryAddRunAsync(run, ct))
         {
             var winner = await apps.FindActiveRunOnHostAsync(workspaceId, host.Id, ct);
-            return DockerAppErrors.HostBusy(winner?.AppName ?? app.Name, ModeName(winner?.Mode ?? mode));
+            return DockerAppErrors.HostBusy(winner?.AppName ?? app.Name, ModeName(winner?.Mode ?? mode)); // not expected: no index holds queued runs
         }
         // TryAddRunAsync cleared the tracker only on failure: the application is still tracked here.
         app.StartedRun(run.Id);

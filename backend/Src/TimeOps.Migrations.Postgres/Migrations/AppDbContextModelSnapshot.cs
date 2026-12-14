@@ -2183,7 +2183,7 @@ namespace TimeOps.Migrations.Postgres.Migrations
                     b.HasIndex("DockerHostId")
                         .IsUnique()
                         .HasDatabaseName("ux_docker_application_runs_active_host")
-                        .HasFilter("status IN ('queued', 'running')");
+                        .HasFilter("status = 'running'");
 
                     b.HasIndex("Status", "LeaseExpiresAt")
                         .HasDatabaseName("ix_docker_application_runs_status_lease_expires_at");

@@ -227,8 +227,10 @@ after saving. PostgreSQL sets the password only when it creates the data directo
 - **Uninstall** runs `docker compose down`: the containers stop and are removed. **Volumes and the project directory
   are kept**; remove them on the server when you no longer need the data.
 
-Every run has its steps and a live log, like application runs. Only one run at a time per Docker host, and not while
-a provisioning run is working on the same server.
+Every run has its steps and a live log, like application runs. **One run at a time per Docker host:** start Plan, Apply
+or Uninstall on several apps and the ones after the first wait as **Queued**, then run one after the other in the order
+you started them. Cancelling the running one starts the next; cancelling a queued one skips it; a failed run does not
+stop the others. Runs also wait while a provisioning run works on the same server.
 
 TimeOps never takes over a compose project it did not start: if a project with the same name already runs on the
 server from another file, the run fails. Rename the app, or stop that project first.

@@ -1464,7 +1464,7 @@ needed; global roles stay as they are.
 | `outbox_messages` | `(workspace_id)` (now) | FK index (workspace delete) |
 | `docker_application_runs` | `(workspace_id, app_id, queued_at)` (now) | Run history of one application; "has an active run" (delete check) |
 | `docker_application_runs` | `(workspace_id, docker_host_id, queued_at)` (now) | Runs of one Docker host (`?dockerHostId=`: the run keeping a host busy) |
-| `docker_application_runs` | unique `(docker_host_id)` **where** `status IN ('queued','running')` (now, `ux_docker_application_runs_active_host`) | One active run per Docker host; `TryAddRunAsync` maps its violation to 409 `DOCKER_APP_HOST_BUSY`; also "active run on this server's host" (provisioning lock) |
+| `docker_application_runs` | unique `(docker_host_id)` **where** `status = 'running'` (now, `ux_docker_application_runs_active_host`; was queued or running until migration `DockerRunQueue`, 2026-12-14) | One running run per Docker host: queued runs wait for the claim (`TryClaimRunAsync`, which also refuses while an older run of the host is queued); a second concurrent claim violates it and is not claimed |
 | `docker_application_runs` | `(status, lease_expires_at)` (now) | Worker: queued backlog, expired leases |
 | `docker_application_runs` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `docker_application_run_logs` |
 | `docker_application_run_logs` | unique `(workspace_id, run_id, seq_from)` (now) | Ordered replay and `afterSeq` paging; FK index |

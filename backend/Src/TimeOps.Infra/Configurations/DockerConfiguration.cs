@@ -143,7 +143,8 @@ public sealed class DockerAppRunConfiguration : IEntityTypeConfiguration<DockerA
 {
     public const string TableName = "docker_application_runs";
     public const string ActiveHostIndex = "ux_docker_application_runs_active_host";
-    private const string ActiveFilter = "status IN ('queued', 'running')";
+    /// <summary>Running only: a busy host queues runs (spec 2026-12-14-docker-run-queue-design); the claim keeps one running.</summary>
+    private const string ActiveFilter = "status = 'running'";
 
     public void Configure(EntityTypeBuilder<DockerAppRun> builder)
     {
@@ -176,7 +177,7 @@ public sealed class DockerAppRunConfiguration : IEntityTypeConfiguration<DockerA
         builder.HasIndex(r => new { r.WorkspaceId, r.AppId, r.QueuedAt });
         // Runs of one Docker host (the run holding a busy host).
         builder.HasIndex(r => new { r.WorkspaceId, r.DockerHostId, r.QueuedAt });
-        // One active run per host (partial unique index; same SQL on SQLite and Postgres).
+        // One running run per host (partial unique index; same SQL on SQLite and Postgres); queued runs wait for the claim.
         builder.HasIndex(r => r.DockerHostId).IsUnique().HasFilter(ActiveFilter).HasDatabaseName(ActiveHostIndex);
         // Worker: expired leases, queued backlog.
         builder.HasIndex(r => new { r.Status, r.LeaseExpiresAt });

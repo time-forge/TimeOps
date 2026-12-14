@@ -61,7 +61,7 @@ public interface IDockerAppRepository : IRepository<DockerApp>
     /// <summary>Docker applications whose compose file references the secret <paramref name="name"/>; no tracking.</summary>
     Task<IReadOnlyList<DockerApp>> ListUsingSecretAsync(Guid workspaceId, string name, CancellationToken ct);
 
-    /// <summary>Adds and saves; false when another active run on the same host won the race (unique index).</summary>
+    /// <summary>Adds and saves (a run is always queued: a busy host makes it wait for the claim); false on a save conflict.</summary>
     Task<bool> TryAddRunAsync(DockerAppRun run, CancellationToken ct);
 
     /// <summary>Tracked; null when missing or in another workspace.</summary>
@@ -152,6 +152,10 @@ public interface IDockerAppRepository : IRepository<DockerApp>
     /// <summary>Running runs whose lease expired become interrupted. Returns how many.</summary>
     Task<int> InterruptExpiredRunsAsync(DateTime now, CancellationToken ct);
 
+    /// <summary>
+    /// Queued → running, only while the host has no running run nor an older queued run, and its server no queued or running
+    /// provisioning run.
+    /// </summary>
     Task<bool> TryClaimRunAsync(Guid runId, string ownerId, DateTime leaseUntil, DateTime now, CancellationToken ct);
 
     Task<bool> RenewRunLeaseAsync(Guid runId, string ownerId, DateTime leaseUntil, CancellationToken ct);

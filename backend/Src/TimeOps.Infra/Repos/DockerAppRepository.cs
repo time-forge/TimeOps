@@ -261,13 +261,33 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
                 .SetProperty(r => r.OwnerId, (string?)null)
                 .SetProperty(r => r.LeaseExpiresAt, (DateTime?)null), ct);
 
-    public async Task<bool> TryClaimRunAsync(Guid runId, string ownerId, DateTime leaseUntil, DateTime now, CancellationToken ct) =>
-        await Runs.Where(r => r.Id == runId && r.Status == RunStatus.Queued)
-            .ExecuteUpdateAsync(u => u
-                .SetProperty(r => r.Status, RunStatus.Running)
-                .SetProperty(r => r.OwnerId, ownerId)
-                .SetProperty(r => r.LeaseExpiresAt, leaseUntil)
-                .SetProperty(r => r.StartedAt, now), ct) == 1;
+    /// <summary>
+    /// Queued → running only while the host has no running run and no older queued run (runs start in the order they were
+    /// queued), and its server no queued or running provisioning run (spec 2026-12-14-docker-run-queue-design). Two claims
+    /// of one host at once: the running-run index refuses the second.
+    /// </summary>
+    public async Task<bool> TryClaimRunAsync(Guid runId, string ownerId, DateTime leaseUntil, DateTime now, CancellationToken ct)
+    {
+        try
+        {
+            return await Runs.Where(r => r.Id == runId && r.Status == RunStatus.Queued
+                                         && !Runs.Any(o => o.DockerHostId == r.DockerHostId
+                                                           && (o.Status == RunStatus.Running
+                                                               || (o.Status == RunStatus.Queued && o.QueuedAt < r.QueuedAt)))
+                                         && !DbContext.Set<ProvisionRun>().Any(p =>
+                                             (p.Status == RunStatus.Queued || p.Status == RunStatus.Running)
+                                             && DbContext.Set<DockerHost>().Any(h => h.Id == r.DockerHostId && h.ServerId == p.ServerId)))
+                .ExecuteUpdateAsync(u => u
+                    .SetProperty(r => r.Status, RunStatus.Running)
+                    .SetProperty(r => r.OwnerId, ownerId)
+                    .SetProperty(r => r.LeaseExpiresAt, leaseUntil)
+                    .SetProperty(r => r.StartedAt, now), ct) == 1;
+        }
+        catch (DbUpdateException) // ux_docker_application_runs_active_host: another run of this host was claimed meanwhile
+        {
+            return false;
+        }
+    }
 
     public async Task<bool> RenewRunLeaseAsync(Guid runId, string ownerId, DateTime leaseUntil, CancellationToken ct) =>
         await Runs.Where(r => r.Id == runId && r.OwnerId == ownerId && r.Status == RunStatus.Running)

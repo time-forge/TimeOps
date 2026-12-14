@@ -19,6 +19,7 @@ import {
 import { isActive } from "@/hooks/api/use-run"
 import { useRunLog } from "@/hooks/use-run-log"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
+import { QUEUED_RUN_NOTE } from "@/lib/docker-runs"
 import { formatAgo, formatDuration } from "@/lib/format"
 
 export const Route = createFileRoute("/_app/docker-app-runs/$runId")({
@@ -99,6 +100,7 @@ function DockerAppRunPage() {
             {run.startedAt && ` · ${formatDuration(run.startedAt, run.finishedAt)}`}
             {run.revision !== null && ` · revision ${run.revision}`}
           </p>
+          {run.status === "queued" && <p className="text-xs text-info">{QUEUED_RUN_NOTE}</p>}
           {usedSecrets.length > 0 && (
             <p className="text-xs text-muted-foreground">
               Secrets:{" "}

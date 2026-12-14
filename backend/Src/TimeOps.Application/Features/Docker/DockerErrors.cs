@@ -95,6 +95,7 @@ public static class DockerAppErrors
         AppError.Conflict(Codes.HostBusy,
             $"The Docker host already has a queued or running run ({mode} of '{app}'). Wait for it or cancel it.");
 
+    /// <summary>No longer returned since runs queue per host (spec 2026-12-14-docker-run-queue-design); the code stays reserved.</summary>
     public static AppError ServerBusy =>
         AppError.Conflict(Codes.ServerBusy, "A provisioning run is queued or running on the Docker host's server. Wait for it or cancel it.");
 

@@ -6,7 +6,11 @@ using TimeOps.Domains.Repositories;
 
 namespace TimeOps.Api.Workers;
 
-/// <summary>Executes queued Docker application runs (<see cref="LeasedRunWorker"/>; same lease and concurrency settings as provisioning).</summary>
+/// <summary>
+/// Executes queued Docker application runs (<see cref="LeasedRunWorker"/>; same lease and concurrency settings as
+/// provisioning). A run of a busy host stays queued (the claim refuses it): when a run ends, and on every sweep tick, the
+/// queued runs are enqueued again, so the next one of the host starts (spec 2026-12-14-docker-run-queue-design).
+/// </summary>
 public sealed class DockerAppRunWorker(
     IServiceScopeFactory scopes,
     IDockerAppRunQueue queue,
@@ -38,4 +42,14 @@ public sealed class DockerAppRunWorker(
 
     protected override Task ExecuteRunAsync(IServiceProvider services, Guid runId, CancellationToken ct) =>
         services.GetRequiredService<IDockerAppRunExecutionService>().ExecuteAsync(runId, ct);
+
+    protected override Task AfterRunAsync(IServiceProvider services, CancellationToken ct) => WakeQueuedAsync(services, ct);
+
+    protected override Task SweepExtraAsync(IServiceProvider services, CancellationToken ct) => WakeQueuedAsync(services, ct);
+
+    /// <summary>Only a wake-up: the claim decides which queued run may start (oldest first).</summary>
+    private async Task WakeQueuedAsync(IServiceProvider services, CancellationToken ct)
+    {
+        foreach (var id in await Apps(services).ListQueuedRunIdsAsync(ct)) queue.Enqueue(id);
+    }
 }

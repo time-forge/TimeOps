@@ -111,8 +111,12 @@ worst start twice (the same snapshot applied again).
 ## Docker application runs (implemented)
 
 `DockerAppRunWorker` (Api) + `IDockerAppRunExecutionService` (Infra), same `LeasedRunWorker` base and options. Tables
-`docker_application_runs` / `docker_application_run_logs`; `DockerAppRunReporter` shares `RunLogChunker`. One active run
-per Docker host (filtered unique index); a provisioning run on the host's server and a Docker run exclude each other.
+`docker_application_runs` / `docker_application_run_logs`; `DockerAppRunReporter` shares `RunLogChunker`. **A busy host
+queues** (spec `2026-12-14-docker-run-queue-design.md`): a run is always accepted as queued; one **running** run per Docker
+host (filtered unique index on `status = 'running'`); the claim takes a queued run only when its host has no running run
+nor an older queued one and its server no queued or running provisioning run. When a Docker or provisioning run ends, and
+on every sweep tick, the queued Docker runs are enqueued again (a wake-up; the claim decides). Starting a provisioning
+run while a Docker run is queued or running on the server's host is still refused (`RUN_DOCKER_BUSY`).
 Live events reuse `RunLog`/`RunStep` (`SubscribeDocker`) plus `DockerAppRunStatus`. Spec:
 `docs/superpowers/specs/2026-12-04-docker-target-design.md`.
 

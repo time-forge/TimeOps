@@ -341,28 +341,141 @@ public sealed class DockerTests(DockerApiFactory api) : IClassFixture<DockerApiF
         Assert.Empty(history.Items);
     }
 
+    /// <summary>Holds the next command on the host's server (the first step of the next run) until the returned source is set.</summary>
+    private async Task<(TaskCompletionSource Release, TaskCompletionSource Executing)> HoldNextRunAsync(TestWorkspace ws, DockerHostResponse host)
+    {
+        var hostName = (await ServerHostAsync(ws, host.ServerId))!;
+        var release = new TaskCompletionSource();
+        var executing = new TaskCompletionSource();
+        api.Ssh.DuringNextRun(hostName, async () =>
+        {
+            executing.TrySetResult();
+            await release.Task;
+        });
+        return (release, executing);
+    }
+
+    private static async Task<DockerAppRunDetailResponse> WaitRunAsync(TestWorkspace ws, Guid runId)
+    {
+        var deadline = DateTime.UtcNow + WaitLimit;
+        while (true)
+        {
+            var detail = await ApiAssert.Success<DockerAppRunDetailResponse>(await ws.Client.GetAsync(RunUrl(ws, runId), Ct));
+            if (detail.Run.Status is not (RunStatus.Queued or RunStatus.Running)) return detail;
+            if (DateTime.UtcNow > deadline) throw new TimeoutException($"Run {runId} still {detail.Run.Status}.");
+            await Task.Delay(50, Ct); // polling for completion, not a timing assertion
+        }
+    }
+
+    private static async Task<RunStatus> StatusAsync(TestWorkspace ws, Guid runId) =>
+        (await ApiAssert.Success<DockerAppRunDetailResponse>(await ws.Client.GetAsync(RunUrl(ws, runId), Ct))).Run.Status;
+
+    /// <summary>A busy host queues the run (spec 2026-12-14-docker-run-queue-design): it starts when the run before it ends.</summary>
     [Fact]
-    public async Task Start_WhileHostBusy_ReturnsConflict()
+    public async Task Start_WhileHostBusy_Queues_ThenRunsAfterTheRunBefore()
     {
         var (ws, host) = await HostAsync();
         var first = await AppAsync(ws, host.Id, "first");
         var second = await AppAsync(ws, host.Id, "second");
-        var hostName = (await ServerHostAsync(ws, host.ServerId))!;
-        var release = new TaskCompletionSource();
-        api.Ssh.DuringNextRun(hostName, () => release.Task);
+        var (release, executing) = await HoldNextRunAsync(ws, host);
 
         var running = await ApiAssert.Success<DockerAppRunResponse>(await StartAsync(ws, first.Id, DockerAppRunMode.Apply));
-        await ApiAssert.Error(await StartAsync(ws, second.Id, DockerAppRunMode.Plan), HttpStatusCode.Conflict, DockerAppErrors.Codes.HostBusy);
+        await executing.Task.WaitAsync(WaitLimit, Ct);
+        var queued = await ApiAssert.Success<DockerAppRunResponse>(await StartAsync(ws, second.Id, DockerAppRunMode.Plan));
+        var queuedApply = await ApiAssert.Success<DockerAppRunResponse>(await StartAsync(ws, second.Id, DockerAppRunMode.Apply));
+
+        Assert.Equal(RunStatus.Queued, queued.Status);
+        Assert.Equal(RunStatus.Running, await StatusAsync(ws, running.Id));
+        Assert.Equal(RunStatus.Queued, await StatusAsync(ws, queued.Id));
         release.SetResult();
 
-        var deadline = DateTime.UtcNow + WaitLimit;
-        while ((await ApiAssert.Success<DockerAppRunDetailResponse>(await ws.Client.GetAsync(RunUrl(ws, running.Id), Ct))).Run.Status
-               is RunStatus.Queued or RunStatus.Running)
-        {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException();
-            await Task.Delay(50, Ct); // polling for completion, not a timing assertion
-        }
+        var firstDone = await WaitRunAsync(ws, running.Id);
+        var planDone = await WaitRunAsync(ws, queued.Id);
+        var applyDone = await WaitRunAsync(ws, queuedApply.Id);
+        Assert.Equal([RunStatus.Succeeded, RunStatus.Succeeded, RunStatus.Succeeded], new[] { firstDone.Run.Status, planDone.Run.Status, applyDone.Run.Status });
+        Assert.True(planDone.Run.StartedAt >= firstDone.Run.FinishedAt);
+        Assert.True(applyDone.Run.StartedAt >= planDone.Run.FinishedAt); // oldest first, one at a time
     }
+
+    [Fact]
+    public async Task Cancel_RunningRun_StartsTheNextQueuedRun()
+    {
+        var (ws, host) = await HostAsync();
+        var first = await AppAsync(ws, host.Id, "first");
+        var second = await AppAsync(ws, host.Id, "second");
+        var (release, executing) = await HoldNextRunAsync(ws, host);
+        var running = await ApiAssert.Success<DockerAppRunResponse>(await StartAsync(ws, first.Id, DockerAppRunMode.Apply));
+        await executing.Task.WaitAsync(WaitLimit, Ct);
+        var queued = await ApiAssert.Success<DockerAppRunResponse>(await StartAsync(ws, second.Id, DockerAppRunMode.Plan));
+
+        await ApiAssert.Success<DockerAppRunResponse>(await ws.Client.PostAsync($"{RunUrl(ws, running.Id)}/cancel", null, Ct));
+        release.SetResult();
+
+        Assert.Equal(RunStatus.Cancelled, (await WaitRunAsync(ws, running.Id)).Run.Status);
+        Assert.Equal(RunStatus.Succeeded, (await WaitRunAsync(ws, queued.Id)).Run.Status);
+    }
+
+    [Fact]
+    public async Task Cancel_QueuedRun_IsSkipped_AndTheOneAfterRuns()
+    {
+        var (ws, host) = await HostAsync();
+        var first = await AppAsync(ws, host.Id, "first");
+        var second = await AppAsync(ws, host.Id, "second");
+        var (release, executing) = await HoldNextRunAsync(ws, host);
+        var running = await ApiAssert.Success<DockerAppRunResponse>(await StartAsync(ws, first.Id, DockerAppRunMode.Apply));
+        await executing.Task.WaitAsync(WaitLimit, Ct);
+        var skipped = await ApiAssert.Success<DockerAppRunResponse>(await StartAsync(ws, second.Id, DockerAppRunMode.Plan));
+        var after = await ApiAssert.Success<DockerAppRunResponse>(await StartAsync(ws, first.Id, DockerAppRunMode.Plan));
+
+        var cancelled = await ApiAssert.Success<DockerAppRunResponse>(await ws.Client.PostAsync($"{RunUrl(ws, skipped.Id)}/cancel", null, Ct));
+        Assert.Equal(RunStatus.Cancelled, cancelled.Status);
+        release.SetResult();
+
+        Assert.Equal(RunStatus.Succeeded, (await WaitRunAsync(ws, running.Id)).Run.Status);
+        Assert.Equal(RunStatus.Succeeded, (await WaitRunAsync(ws, after.Id)).Run.Status);
+        var skippedDone = await WaitRunAsync(ws, skipped.Id);
+        Assert.Equal(RunStatus.Cancelled, skippedDone.Run.Status);
+        Assert.Null(skippedDone.Run.StartedAt); // never ran
+    }
+
+    [Fact]
+    public async Task FailedRun_DoesNotStopTheQueue()
+    {
+        var (ws, host) = await HostAsync();
+        var broken = await AppAsync(ws, host.Id, "broken", ComposeWith(FakeDockerDaemon.FailUpMarker));
+        var next = await AppAsync(ws, host.Id, "next");
+        var (release, executing) = await HoldNextRunAsync(ws, host);
+        var failing = await ApiAssert.Success<DockerAppRunResponse>(await StartAsync(ws, broken.Id, DockerAppRunMode.Apply));
+        await executing.Task.WaitAsync(WaitLimit, Ct);
+        var queued = await ApiAssert.Success<DockerAppRunResponse>(await StartAsync(ws, next.Id, DockerAppRunMode.Apply));
+        release.SetResult();
+
+        Assert.Equal(RunStatus.Failed, (await WaitRunAsync(ws, failing.Id)).Run.Status);
+        Assert.Equal(RunStatus.Succeeded, (await WaitRunAsync(ws, queued.Id)).Run.Status);
+    }
+
+    /// <summary>A provisioning run on the host's server holds Docker runs in the queue; they start once it ends.</summary>
+    [Fact]
+    public async Task Start_WhileProvisioningOnTheServer_Queues_ThenRunsAfterIt()
+    {
+        var (ws, host) = await HostAsync();
+        var app = await AppAsync(ws, host.Id);
+        var (release, executing) = await HoldNextRunAsync(ws, host);
+        var provisioning = await ApiAssert.Success<RunResponse>(await ws.Client.PostAsJsonAsync(ws.Url($"/servers/{host.ServerId}/runs"),
+            new StartRunRequest(HelloProfile, null, false, null, "hello"), TestJson.Options, Ct));
+        await executing.Task.WaitAsync(WaitLimit, Ct);
+
+        var queued = await ApiAssert.Success<DockerAppRunResponse>(await StartAsync(ws, app.Id, DockerAppRunMode.Plan));
+        Assert.Equal(RunStatus.Queued, await StatusAsync(ws, queued.Id));
+        release.SetResult();
+
+        var done = await WaitRunAsync(ws, queued.Id);
+        Assert.Equal(RunStatus.Succeeded, done.Run.Status);
+        var provisioned = await ApiAssert.Success<RunDetailResponse>(await ws.Client.GetAsync(ws.Url($"/runs/{provisioning.Id}"), Ct));
+        Assert.True(done.Run.StartedAt >= provisioned.Run.FinishedAt);
+    }
+
+    private static readonly string HelloProfile = TimeOps.Provisioning.Profiles.ProfileCatalog.LoadBuiltIns().FindYaml("hello")!;
 
     [Fact]
     public async Task Delete_DeployedApp_Conflicts_UnlessForgotten_AndHostAndServerDeletesAreGuarded()
