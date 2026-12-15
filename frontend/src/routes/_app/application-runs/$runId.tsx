@@ -7,6 +7,7 @@ import { RunLog } from "@/components/runs/run-log"
 import { StepStatusIcon } from "@/components/runs/run-status"
 import { YamlEditor } from "@/components/runs/yaml-editor"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
+import { CompactPagination } from "@/components/shared/data-list"
 import { RunStatusBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
@@ -29,6 +30,9 @@ import { useRunLog } from "@/hooks/use-run-log"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { formatAgo, formatDuration } from "@/lib/format"
 
+/** Objects per page: the table has no scrollbar of its own next to the page's. */
+const OBJECT_PAGE = 10
+
 export const Route = createFileRoute("/_app/application-runs/$runId")({
   component: AppRunPage,
 })
@@ -43,6 +47,7 @@ function AppRunPage() {
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [viewSource, setViewSource] = useState(false)
   const [confirmRunAgain, setConfirmRunAgain] = useState(false)
+  const [objectPage, setObjectPage] = useState(1)
   // Its environment decides whether "Run again" (an apply) asks for the environment's name.
   const { data: app } = useGetAppById(workspaceId, data?.run.appId)
   const live = data ? isActive(data.run) : false
@@ -76,10 +81,14 @@ function AppRunPage() {
       {
         onSuccess: (next) => {
           setConfirmRunAgain(false)
+          setObjectPage(1)
           void navigate({ to: "/application-runs/$runId", params: { runId: next.id } })
         },
       }
     )
+  const objectPages = Math.max(1, Math.ceil(objects.length / OBJECT_PAGE))
+  const shownPage = Math.min(objectPage, objectPages)
+  const shownObjects = objects.slice((shownPage - 1) * OBJECT_PAGE, shownPage * OBJECT_PAGE)
   const usedSecrets = Object.entries(secretVersions)
   const plan = run.mode === "plan"
   const source = snapshot.sourceType === "yaml" ? snapshot.yaml : snapshot.valuesYaml
@@ -193,7 +202,7 @@ function AppRunPage() {
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[18rem_1fr]">
+      <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-[18rem_1fr]">
         <div className="space-y-1 rounded-xl border bg-card p-3 text-xs">
           <h3 className="px-1 pb-1 font-semibold">Steps</h3>
           {steps.map((step) => (
@@ -219,58 +228,54 @@ function AppRunPage() {
           )}
         </div>
 
-        <div className="flex min-h-0 flex-col gap-4">
-          <div className="overflow-hidden rounded-xl border bg-card">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="shrink-0 overflow-hidden rounded-xl border bg-card">
             <div className="flex h-9 items-center gap-2 border-b px-3 text-xs">
               <span className="font-semibold">Objects</span>
               <span className="font-mono text-xs text-muted-foreground">{objects.length}</span>
               {data.objectsTruncated && <span className="text-warning">truncated</span>}
             </div>
-            <div className="max-h-80 overflow-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="px-3">Action</TableHead>
-                    <TableHead className="px-3">Kind</TableHead>
-                    <TableHead className="px-3">Name</TableHead>
-                    <TableHead className="px-3">Changes</TableHead>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="px-3">Action</TableHead>
+                  <TableHead className="px-3">Kind</TableHead>
+                  <TableHead className="px-3">Name</TableHead>
+                  <TableHead className="px-3">Changes</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {objects.length === 0 && (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={4} className="px-3 py-4 text-center text-muted-foreground">
+                      {live ? "Objects appear when the plan finishes." : "No objects."}
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {objects.length === 0 && (
-                    <TableRow className="hover:bg-transparent">
-                      <TableCell
-                        colSpan={4}
-                        className="px-3 py-4 text-center text-muted-foreground"
-                      >
-                        {live ? "Objects appear when the plan finishes." : "No objects."}
-                      </TableCell>
-                    </TableRow>
-                  )}
-                  {objects.map((o) => (
-                    <TableRow key={o.key}>
-                      <TableCell className="px-3">
-                        <ObjectActionBadge action={o.action} />
-                      </TableCell>
-                      <TableCell className="px-3 font-mono">{o.kind}</TableCell>
-                      <TableCell className="px-3 font-mono">
-                        {o.namespace ? `${o.namespace}/` : ""}
-                        {o.name}
-                      </TableCell>
-                      <TableCell className="px-3 whitespace-normal text-subtle-foreground">
-                        {o.changedPaths.length > 0 && (
-                          <span className="font-mono">{o.changedPaths.join(", ")}</span>
-                        )}
-                        {o.message && <span className="block">{o.message}</span>}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                )}
+                {shownObjects.map((o) => (
+                  <TableRow key={o.key}>
+                    <TableCell className="px-3">
+                      <ObjectActionBadge action={o.action} />
+                    </TableCell>
+                    <TableCell className="px-3 font-mono">{o.kind}</TableCell>
+                    <TableCell className="px-3 font-mono">
+                      {o.namespace ? `${o.namespace}/` : ""}
+                      {o.name}
+                    </TableCell>
+                    <TableCell className="px-3 whitespace-normal text-subtle-foreground">
+                      {o.changedPaths.length > 0 && (
+                        <span className="font-mono">{o.changedPaths.join(", ")}</span>
+                      )}
+                      {o.message && <span className="block">{o.message}</span>}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <CompactPagination page={shownPage} pages={objectPages} onPageChange={setObjectPage} />
           </div>
 
-          <div className="flex min-h-80 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
+          <div className="flex min-h-96 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
             <div className="flex h-9 items-center gap-2 border-b px-3 text-xs">
               <ScrollText className="size-3.5 text-muted-foreground" />
               <span className="font-semibold">Log</span>
@@ -280,8 +285,11 @@ function AppRunPage() {
                 {lines.length} lines
               </span>
             </div>
-            <div className="min-h-0 flex-1 p-2">
-              <RunLog lines={lines} steps={steps} />
+            {/* Out of the flow: the log fills the card and never stretches the page. */}
+            <div className="relative min-h-0 flex-1">
+              <div className="absolute inset-2">
+                <RunLog lines={lines} steps={steps} />
+              </div>
             </div>
           </div>
         </div>

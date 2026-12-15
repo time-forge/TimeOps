@@ -27,6 +27,7 @@ import { YamlEditor } from "@/components/runs/yaml-editor"
 import { DockerEnvironmentField } from "@/components/docker/docker-environment-field"
 import { EnvironmentBadge } from "@/components/environments/environment-badge"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
+import { CompactPagination } from "@/components/shared/data-list"
 import { ErrorBanner } from "@/components/shared/error-banner"
 import { Icon } from "@/components/shared/icons"
 import { IconButton } from "@/components/shared/icon-button"
@@ -108,7 +109,8 @@ export const Route = createFileRoute("/_app/docker-apps/$appId")({
   component: DockerAppPage,
 })
 
-const RUN_PAGE = 20
+/** Runs per page of the history: short enough to need no scrollbar of its own next to the page's. */
+const RUN_PAGE = 10
 /** Runs read to find the one keeping a host busy (newest first; one at most is active). */
 const BUSY_LOOKUP = 5
 const CONTAINER_COLUMNS = 6
@@ -126,7 +128,20 @@ function DockerAppPage() {
   const workspaceId = useWorkspaceId()
   const navigate = useNavigate()
   const { data: app, isLoading, error, refetch } = useGetDockerAppById(workspaceId, appId)
-  const { data: runs } = useGetDockerAppRunList(workspaceId, { appId, pageSize: RUN_PAGE })
+  const { data: runs } = useGetDockerAppRunList(workspaceId, {
+    appId,
+    page: 1,
+    pageSize: RUN_PAGE,
+  })
+  const [historyPage, setHistoryPage] = useState(1)
+  const runPages = Math.max(1, Math.ceil((runs?.total ?? 0) / RUN_PAGE))
+  const runPage = Math.min(historyPage, runPages)
+  // Page 1 is the query above (same key); `runs` stays the newest runs, whatever page the history shows.
+  const { data: history } = useGetDockerAppRunList(workspaceId, {
+    appId,
+    page: runPage,
+    pageSize: RUN_PAGE,
+  })
   const { data: templates } = useGetDockerTemplateList(workspaceId, true)
   const start = useStartDockerAppRun(workspaceId, { meta: { skipErrorToast: true } })
   const refresh = useRefreshDockerApp(workspaceId, { meta: { skipErrorToast: true } })
@@ -223,6 +238,7 @@ function DockerAppPage() {
       {
         onSuccess: (started) => {
           setConfirmMode(null)
+          setHistoryPage(1)
           setSearch({ tab: "runs", run: started.id })
         },
         onError: (e) => {
@@ -652,13 +668,13 @@ function DockerAppPage() {
               <h3 className="text-xs font-semibold">Run history</h3>
               <span className="font-mono text-xs text-muted-foreground">{runs?.total ?? "…"}</span>
             </div>
-            <div className="max-h-[540px] divide-y overflow-y-auto">
-              {(runs?.items.length ?? 0) === 0 ? (
+            <div className="divide-y">
+              {(history?.items.length ?? 0) === 0 ? (
                 <p className="p-6 text-center text-xs text-muted-foreground">
                   No runs yet. Plan to check the compose file on the host.
                 </p>
               ) : (
-                runs?.items.map((r) => (
+                history?.items.map((r) => (
                   <Button
                     key={r.id}
                     type="button"
@@ -686,6 +702,13 @@ function DockerAppPage() {
                 ))
               )}
             </div>
+            <CompactPagination
+              page={runPage}
+              pages={runPages}
+              onPageChange={setHistoryPage}
+              previousLabel="Newer runs"
+              nextLabel="Older runs"
+            />
           </div>
           <div className="overflow-hidden rounded-xl border bg-card xl:col-span-8">
             {selectedRun ? (

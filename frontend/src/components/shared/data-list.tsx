@@ -151,6 +151,50 @@ export function TablePagination({
   )
 }
 
+/**
+ * Footer of a short list inside a card (page x of y, previous / next): the list is cut into pages instead of getting
+ * a scrollbar of its own inside a page that scrolls. Nothing when everything fits on one page.
+ */
+export function CompactPagination({
+  page,
+  pages,
+  onPageChange,
+  previousLabel = "Previous page",
+  nextLabel = "Next page",
+}: {
+  /** 1-based. */
+  page: number
+  pages: number
+  onPageChange: (page: number) => void
+  previousLabel?: string
+  nextLabel?: string
+}) {
+  if (pages <= 1) return null
+  return (
+    <div className="flex items-center justify-between border-t px-4 py-2 text-xs text-muted-foreground tabular-nums">
+      <span>
+        Page {page} of {pages}
+      </span>
+      <div className="flex items-center gap-1">
+        <IconButton
+          icon="previous"
+          label={previousLabel}
+          variant="outline"
+          disabled={page <= 1}
+          onClick={() => onPageChange(page - 1)}
+        />
+        <IconButton
+          icon="next"
+          label={nextLabel}
+          variant="outline"
+          disabled={page >= pages}
+          onClick={() => onPageChange(page + 1)}
+        />
+      </div>
+    </div>
+  )
+}
+
 export type SortState<F extends string> = { sortBy?: F; sortDesc?: boolean }
 
 /**
