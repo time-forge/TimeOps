@@ -13,5 +13,5 @@ public sealed record ResetPasswordRequest(string Email, string Password);
 
 public sealed record LoginRequest(string Email, string Password, bool RememberMe);
 
-/// <summary>The signed-in user. <see cref="Roles"/> are the fixed role names ("dev", "admin", "system admin", "user").</summary>
+/// <summary>The signed-in user. <see cref="Roles"/> are the fixed role names ("admin", "system admin", "user").</summary>
 public sealed record CurrentUserResponse(Guid Id, string Email, IReadOnlyList<string> Roles, DateTime CreatedAt);

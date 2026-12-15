@@ -14,7 +14,7 @@ automatically (same origin). Responses use the standard envelope (`.claude/rules
 | POST | `/api/v1/auth/logout` | anonymous | `204`, cookie removed (also when the session already expired); with a valid session, the user's open terminals are closed first (`signed_out`, `docs/api/terminal.md`) | |
 | GET | `/api/v1/auth/me` | signed in | `200 CurrentUserResponse` | 401 `UNAUTHORIZED`, 401 `AUTH_SESSION_EXPIRED` |
 
-`CurrentUserResponse`: `{ id, email, roles: string[], createdAt }`. Roles are the fixed names `dev`, `admin`,
+`CurrentUserResponse`: `{ id, email, roles: string[], createdAt }`. Roles are the fixed names `admin`,
 `system admin`, `user`.
 
 ## Password reset (host command, no endpoint)
