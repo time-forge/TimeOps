@@ -3,6 +3,12 @@
 How to use TimeOps from the web UI. These pages are for people who deploy and run things with TimeOps, not for
 developers of TimeOps (see `docs/` and `AGENTS.md` for that).
 
+## Server
+
+- [Install](server/install.md): the install script, first admin, master key, uninstall
+- [Update](server/update.md): run the script again; go back to the previous version
+- [Troubleshooting](server/troubleshooting.md): a server with only IPv6, port 8080 taken, ports 80 / 443 taken by an old proxy
+
 ## Desktop app
 
 - [Install](desktop/install.md): macOS and Linux, the install script or by hand, first start, git, when it does not start

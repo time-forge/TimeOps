@@ -5,6 +5,9 @@ Docker Hub as `ghcr.io/time-forge/timeops` for `linux/amd64` and `linux/arm64`.
 
 ## Install on a server
 
+For users: [install](user-guide/server/install.md), [update](user-guide/server/update.md),
+[troubleshooting](user-guide/server/troubleshooting.md).
+
 On a Linux server (amd64 or arm64), `deploy/docker/install.sh` does the steps of [Run the image](#run-the-image) below:
 
 ```bash
@@ -31,6 +34,9 @@ admins): pick the proxy, type the domain (its DNS record pointing to the server)
 
 The install stops before changing anything when the port is taken (by another container or a process on the
 server) and names it: run it again with `--port <free port>`.
+
+The compose network has only IPv4, so TimeOps cannot reach a server by its IPv6 address until the container joins a
+network with IPv6: [steps](user-guide/server/troubleshooting.md#network-is-unreachable-when-adding-a-server-by-ipv6).
 
 **Remove it** with `deploy/docker/uninstall.sh`. `sudo sh uninstall.sh` removes the container and keeps the volume and
 the master key (install.sh starts TimeOps again on the same data). `sudo sh uninstall.sh --purge` asks you to type
