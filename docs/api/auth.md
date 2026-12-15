@@ -13,10 +13,19 @@ automatically (same origin). Responses use the standard envelope (`.claude/rules
 | POST | `/api/v1/auth/login` | anonymous | `200 CurrentUserResponse` + cookie (persistent 14 days when `rememberMe`) | 400 `VALIDATION_FAILED`, 401 `AUTH_INVALID_CREDENTIALS`, 403 `AUTH_LOCKED_OUT` |
 | POST | `/api/v1/auth/logout` | anonymous | `204`, cookie removed (also when the session already expired); with a valid session, the user's open terminals are closed first (`signed_out`, `docs/api/terminal.md`) | |
 | GET | `/api/v1/auth/me` | signed in | `200 CurrentUserResponse` | 401 `UNAUTHORIZED`, 401 `AUTH_SESSION_EXPIRED` |
+| PUT | `/api/v1/auth/password` | signed in | `ChangePasswordRequest` → `200 CurrentUserResponse` + renewed cookie | 400 `VALIDATION_FAILED`, 400 `AUTH_WRONG_PASSWORD`, 401 `AUTH_SESSION_EXPIRED`, 403 `AUTH_LOCKED_OUT` |
 
 `CurrentUserResponse`: `{ id, email, roles: string[], createdAt }`. `roles` holds the
 installation-wide role `system admin`, or nothing. The role in a workspace (`admin`, `user` or null) is `role` of
-`WorkspaceResponse` (`GET /api/v1/workspaces`); a system admin is `admin` in every one.
+`WorkspaceResponse` (`GET /api/v1/workspaces`); a system admin is `admin` in every one. Endpoints for `system admin` only
+read the role from the database on every request, never from the cookie, so losing the role counts at once.
+
+## Change the own password
+
+`ChangePasswordRequest`: `currentPassword`, `newPassword` (Identity's rules, different from the current one; errors on
+`newPassword`). The caller's cookie is renewed and keeps "remember me"; every other session ends at its next stamp check,
+within 5 minutes, and all the user's open terminals close (`signed_out`). Access tokens stay valid: revoke them in Settings.
+A wrong current password counts towards the same lockout as sign-in. Audited as `user.password_change`.
 
 ## Password reset (host command, no endpoint)
 
@@ -64,6 +73,7 @@ At most 50 active tokens per user. `ApiTokenResponse`: `id`, `name`, `displayPre
 | `UNAUTHORIZED` | 401 | No valid session on any protected endpoint | Go to `/login?redirect=<page>` |
 | `FORBIDDEN` | 403 | Signed in, but the role is not allowed; or an unsafe request (POST/PUT/PATCH/DELETE) from another origin (`Sec-Fetch-Site` not `same-origin`); or any request to a hub (`/hubs/*`, the WebSocket handshake included) from another origin (`Sec-Fetch-Site` not `same-origin`, or without it an `Origin` whose host and port differ from `Host`) | Show "not allowed" |
 | `AUTH_INVALID_CREDENTIALS` | 401 | Unknown email or wrong password (same answer for both) | Show the message on the login form |
+| `AUTH_WRONG_PASSWORD` | 400 | `PUT /auth/password`: the current password is wrong | Show on the current password field |
 | `AUTH_LOCKED_OUT` | 403 | 5 failed attempts; locked for 5 minutes | Show the message; retry later |
 | `AUTH_SETUP_COMPLETED` | 409 | Setup was already done | Go to `/login` |
 | `AUTH_SESSION_EXPIRED` | 401 | The cookie's user no longer exists | Go to `/login` |

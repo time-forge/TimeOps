@@ -1267,7 +1267,7 @@ history outlives deleted workspaces, clusters and users. Not an aggregate root (
 | `workspace_id` | uuid | yes | Null for installation-level events (login, users) |
 | `occurred_at` | datetime | no | UTC |
 | `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` \| `source_repository` \| `credential` \| `environment` \| `docker` |
-| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `token.create`, `token.revoke`, `token.revoke_all` |
+| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `user.create`, `user.password_change`, `user.roles_update`, `token.create`, `token.revoke`, `token.revoke_all` |
 | `outcome` | string(20) | no | `succeeded` \| `failed` \| `denied` (today only `succeeded` is written; `denied` comes with permissions) |
 | `actor_user_id` | uuid | yes | Null when no user (workers) |
 | `actor_name` | string(256) | no | The user's name at that time (`System` without a user) |
@@ -1386,7 +1386,7 @@ ASP.NET Core Identity users (`User : IdentityUser<Guid>`), installation-level, a
 | `normalized_user_name`, `normalized_email` | string(256) | yes* | Upper-case lookups (case-insensitive login) |
 | `email_confirmed` | bool | no | Unused (no email flow) |
 | `password_hash` | string(512) | yes | Identity v3 hash |
-| `security_stamp` | string(64) | yes | Changes on password/role changes; cookies are revalidated against it every 5 minutes |
+| `security_stamp` | string(64) | yes | Changes when the password changes; roles are read from the database, not from the cookie; cookies are revalidated against it every 5 minutes |
 | `concurrency_stamp` | string(64) | yes | Identity's optimistic concurrency token |
 | `phone_number` | string(32) | yes | Unused |
 | `phone_number_confirmed`, `two_factor_enabled` | bool | no | Unused |

@@ -8,6 +8,9 @@ namespace TimeOps.Application.Features.Workspaces;
 /// </summary>
 public interface IWorkspaceAccessService
 {
+    /// <summary>Whether the current user is a system admin; false when nobody is signed in.</summary>
+    Task<bool> IsSystemAdminAsync(CancellationToken ct);
+
     /// <summary>One of <see cref="WorkspaceRoles"/>; null when the user has no role there, or nobody is signed in.</summary>
     Task<string?> GetRoleAsync(Guid workspaceId, CancellationToken ct);
 

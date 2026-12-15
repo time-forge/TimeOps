@@ -7,7 +7,7 @@ export const TERMINAL_REASON_TEXT: Record<TerminalCloseReason, string> = {
   closed: "Session closed.",
   disconnected: "The connection to TimeOps was interrupted.",
   idle: "Closed after a period without input.",
-  signed_out: "You signed out.",
+  signed_out: "You signed out or changed your password.",
   connection_lost: "The connection was lost.",
 }
 

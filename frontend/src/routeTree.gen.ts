@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppAccountPasswordRouteImport } from './routes/_app/account/password'
 import { Route as AppApplicationRunsRunIdRouteImport } from './routes/_app/application-runs/$runId'
 import { Route as AppApplicationsIndexRouteImport } from './routes/_app/applications/index'
 import { Route as AppApplicationsAppIdRouteImport } from './routes/_app/applications/$appId'
@@ -43,6 +44,7 @@ import { Route as AppRunsRunIdRouteImport } from './routes/_app/runs/$runId'
 import { Route as AppSecretsIndexRouteImport } from './routes/_app/secrets/index'
 import { Route as AppServersIndexRouteImport } from './routes/_app/servers/index'
 import { Route as AppServersServerIdRouteImport } from './routes/_app/servers/$serverId'
+import { Route as AppUsersIndexRouteImport } from './routes/_app/users/index'
 import { Route as AppClustersClusterIdIndexRouteImport } from './routes/_app/clusters/$clusterId/index'
 import { Route as AppClustersClusterIdResourceRouteImport } from './routes/_app/clusters/$clusterId/$resource'
 import { Route as AppClustersClusterIdConfigmapsRouteImport } from './routes/_app/clusters/$clusterId/configmaps'
@@ -90,6 +92,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccountPasswordRoute = AppAccountPasswordRouteImport.update({
+  id: '/account/password',
+  path: '/account/password',
   getParentRoute: () => AppRoute,
 } as any)
 const AppApplicationRunsRunIdRoute = AppApplicationRunsRunIdRouteImport.update({
@@ -237,6 +244,11 @@ const AppServersIndexRoute = AppServersIndexRouteImport.update({
 const AppServersServerIdRoute = AppServersServerIdRouteImport.update({
   id: '/servers/$serverId',
   path: '/servers/$serverId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUsersIndexRoute = AppUsersIndexRouteImport.update({
+  id: '/users/',
+  path: '/users/',
   getParentRoute: () => AppRoute,
 } as any)
 const AppClustersClusterIdIndexRoute =
@@ -391,6 +403,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AppSettingsRoute
   '/clusters/$clusterId': typeof AppClustersClusterIdRouteRouteWithChildren
   '/docker-hosts/$hostId': typeof AppDockerHostsHostIdRouteRouteWithChildren
+  '/account/password': typeof AppAccountPasswordRoute
   '/application-runs/$runId': typeof AppApplicationRunsRunIdRoute
   '/applications/$appId': typeof AppApplicationsAppIdRoute
   '/applications/new': typeof AppApplicationsNewRoute
@@ -418,6 +431,7 @@ export interface FileRoutesByFullPath {
   '/runs/': typeof AppRunsIndexRoute
   '/secrets/': typeof AppSecretsIndexRoute
   '/servers/': typeof AppServersIndexRoute
+  '/users/': typeof AppUsersIndexRoute
   '/clusters/$clusterId/$resource': typeof AppClustersClusterIdResourceRoute
   '/clusters/$clusterId/configmaps': typeof AppClustersClusterIdConfigmapsRoute
   '/clusters/$clusterId/daemonsets': typeof AppClustersClusterIdDaemonsetsRoute
@@ -448,6 +462,7 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
+  '/account/password': typeof AppAccountPasswordRoute
   '/application-runs/$runId': typeof AppApplicationRunsRunIdRoute
   '/applications/$appId': typeof AppApplicationsAppIdRoute
   '/applications/new': typeof AppApplicationsNewRoute
@@ -475,6 +490,7 @@ export interface FileRoutesByTo {
   '/runs': typeof AppRunsIndexRoute
   '/secrets': typeof AppSecretsIndexRoute
   '/servers': typeof AppServersIndexRoute
+  '/users': typeof AppUsersIndexRoute
   '/clusters/$clusterId/$resource': typeof AppClustersClusterIdResourceRoute
   '/clusters/$clusterId/configmaps': typeof AppClustersClusterIdConfigmapsRoute
   '/clusters/$clusterId/daemonsets': typeof AppClustersClusterIdDaemonsetsRoute
@@ -509,6 +525,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/clusters/$clusterId': typeof AppClustersClusterIdRouteRouteWithChildren
   '/_app/docker-hosts/$hostId': typeof AppDockerHostsHostIdRouteRouteWithChildren
+  '/_app/account/password': typeof AppAccountPasswordRoute
   '/_app/application-runs/$runId': typeof AppApplicationRunsRunIdRoute
   '/_app/applications/$appId': typeof AppApplicationsAppIdRoute
   '/_app/applications/new': typeof AppApplicationsNewRoute
@@ -536,6 +553,7 @@ export interface FileRoutesById {
   '/_app/runs/': typeof AppRunsIndexRoute
   '/_app/secrets/': typeof AppSecretsIndexRoute
   '/_app/servers/': typeof AppServersIndexRoute
+  '/_app/users/': typeof AppUsersIndexRoute
   '/_app/clusters/$clusterId/$resource': typeof AppClustersClusterIdResourceRoute
   '/_app/clusters/$clusterId/configmaps': typeof AppClustersClusterIdConfigmapsRoute
   '/_app/clusters/$clusterId/daemonsets': typeof AppClustersClusterIdDaemonsetsRoute
@@ -570,6 +588,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/clusters/$clusterId'
     | '/docker-hosts/$hostId'
+    | '/account/password'
     | '/application-runs/$runId'
     | '/applications/$appId'
     | '/applications/new'
@@ -597,6 +616,7 @@ export interface FileRouteTypes {
     | '/runs/'
     | '/secrets/'
     | '/servers/'
+    | '/users/'
     | '/clusters/$clusterId/$resource'
     | '/clusters/$clusterId/configmaps'
     | '/clusters/$clusterId/daemonsets'
@@ -627,6 +647,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/settings'
     | '/'
+    | '/account/password'
     | '/application-runs/$runId'
     | '/applications/$appId'
     | '/applications/new'
@@ -654,6 +675,7 @@ export interface FileRouteTypes {
     | '/runs'
     | '/secrets'
     | '/servers'
+    | '/users'
     | '/clusters/$clusterId/$resource'
     | '/clusters/$clusterId/configmaps'
     | '/clusters/$clusterId/daemonsets'
@@ -687,6 +709,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/clusters/$clusterId'
     | '/_app/docker-hosts/$hostId'
+    | '/_app/account/password'
     | '/_app/application-runs/$runId'
     | '/_app/applications/$appId'
     | '/_app/applications/new'
@@ -714,6 +737,7 @@ export interface FileRouteTypes {
     | '/_app/runs/'
     | '/_app/secrets/'
     | '/_app/servers/'
+    | '/_app/users/'
     | '/_app/clusters/$clusterId/$resource'
     | '/_app/clusters/$clusterId/configmaps'
     | '/_app/clusters/$clusterId/daemonsets'
@@ -781,6 +805,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/account/password': {
+      id: '/_app/account/password'
+      path: '/account/password'
+      fullPath: '/account/password'
+      preLoaderRoute: typeof AppAccountPasswordRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/application-runs/$runId': {
@@ -984,6 +1015,13 @@ declare module '@tanstack/react-router' {
       path: '/servers/$serverId'
       fullPath: '/servers/$serverId'
       preLoaderRoute: typeof AppServersServerIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/users/': {
+      id: '/_app/users/'
+      path: '/users'
+      fullPath: '/users/'
+      preLoaderRoute: typeof AppUsersIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/clusters/$clusterId/': {
@@ -1236,6 +1274,7 @@ interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppClustersClusterIdRouteRoute: typeof AppClustersClusterIdRouteRouteWithChildren
   AppDockerHostsHostIdRouteRoute: typeof AppDockerHostsHostIdRouteRouteWithChildren
+  AppAccountPasswordRoute: typeof AppAccountPasswordRoute
   AppApplicationRunsRunIdRoute: typeof AppApplicationRunsRunIdRoute
   AppApplicationsAppIdRoute: typeof AppApplicationsAppIdRoute
   AppApplicationsNewRoute: typeof AppApplicationsNewRoute
@@ -1263,6 +1302,7 @@ interface AppRouteChildren {
   AppRunsIndexRoute: typeof AppRunsIndexRoute
   AppSecretsIndexRoute: typeof AppSecretsIndexRoute
   AppServersIndexRoute: typeof AppServersIndexRoute
+  AppUsersIndexRoute: typeof AppUsersIndexRoute
   AppServersServerIdTerminalRoute: typeof AppServersServerIdTerminalRoute
 }
 
@@ -1271,6 +1311,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppClustersClusterIdRouteRoute: AppClustersClusterIdRouteRouteWithChildren,
   AppDockerHostsHostIdRouteRoute: AppDockerHostsHostIdRouteRouteWithChildren,
+  AppAccountPasswordRoute: AppAccountPasswordRoute,
   AppApplicationRunsRunIdRoute: AppApplicationRunsRunIdRoute,
   AppApplicationsAppIdRoute: AppApplicationsAppIdRoute,
   AppApplicationsNewRoute: AppApplicationsNewRoute,
@@ -1298,6 +1339,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppRunsIndexRoute: AppRunsIndexRoute,
   AppSecretsIndexRoute: AppSecretsIndexRoute,
   AppServersIndexRoute: AppServersIndexRoute,
+  AppUsersIndexRoute: AppUsersIndexRoute,
   AppServersServerIdTerminalRoute: AppServersServerIdTerminalRoute,
 }
 

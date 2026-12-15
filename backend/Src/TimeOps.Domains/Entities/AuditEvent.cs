@@ -80,6 +80,12 @@ public static class AuditActions
     public const string EnvironmentReorder = "environment.reorder";
     /// <summary>A user's password set from the host's command line (<c>reset-password</c>); no actor (System).</summary>
     public const string UserPasswordReset = "user.password_reset";
+    /// <summary>A user changed their own password, signed in.</summary>
+    public const string UserPasswordChange = "user.password_change";
+    /// <summary>A user created by a system admin; details name its roles.</summary>
+    public const string UserCreate = "user.create";
+    /// <summary>A user's roles replaced by a system admin; details name the new roles.</summary>
+    public const string UserRolesUpdate = "user.roles_update";
     public const string ApiTokenCreate = "token.create";
     public const string ApiTokenRevoke = "token.revoke";
     /// <summary>Every token of a user revoked at once (password reset).</summary>

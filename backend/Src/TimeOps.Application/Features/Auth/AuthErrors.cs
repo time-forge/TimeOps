@@ -9,6 +9,7 @@ public static class AuthErrors
     public static class Codes
     {
         public const string InvalidCredentials = "AUTH_INVALID_CREDENTIALS";
+        public const string WrongPassword = "AUTH_WRONG_PASSWORD";
         public const string LockedOut = "AUTH_LOCKED_OUT";
         public const string SetupCompleted = "AUTH_SETUP_COMPLETED";
         public const string SessionExpired = "AUTH_SESSION_EXPIRED";
@@ -20,6 +21,10 @@ public static class AuthErrors
     /// <summary>Same answer for an unknown email and a wrong password (no account enumeration).</summary>
     public static AppError InvalidCredentials =>
         AppError.WithStatus(Unauthorized, Codes.InvalidCredentials, "The email or password is incorrect.");
+
+    /// <summary>The current password does not match. 400, not 401: the session itself is fine.</summary>
+    public static AppError WrongPassword =>
+        AppError.BadRequest(Codes.WrongPassword, "The current password is incorrect.");
 
     public static AppError LockedOut =>
         AppError.Forbidden(Codes.LockedOut, "Too many failed sign-in attempts. Try again in a few minutes.");
@@ -45,12 +50,13 @@ public static class AuthErrors
 
     /// <summary>
     /// Identity's rejection of a new user as a validation error: user name/email problems on <c>email</c>, the password
-    /// rules (digit, upper case, symbol, ...) on <c>password</c>.
+    /// rules (digit, upper case, symbol, ...) on <paramref name="passwordField"/>.
     /// </summary>
-    public static AppError Rejected(IEnumerable<IdentityError> errors) =>
+    public static AppError Rejected(
+        IEnumerable<IdentityError> errors, string passwordField = nameof(Contracts.Auth.SetupRequest.Password)) =>
         AppError.Validation(new ValidationResult(errors.Select(e => new ValidationFailure(
             EmailErrorCodes.Contains(e.Code)
                 ? nameof(Contracts.Auth.SetupRequest.Email)
-                : nameof(Contracts.Auth.SetupRequest.Password),
+                : passwordField,
             e.Description))));
 }

@@ -30,6 +30,7 @@ import {
   Package,
   Store,
   TriangleAlert,
+  Users,
   Wrench,
   type LucideIcon,
 } from "lucide-react"
@@ -59,6 +60,7 @@ export type GlobalRoute =
   | "/builds"
   | "/charts"
   | "/runs"
+  | "/users"
   | "/settings"
 
 /** `commandTitle`: the ⌘K name when the sidebar's short one needs its section ("Apps" → "Docker apps"). */
@@ -157,12 +159,16 @@ export const globalNav: GlobalNavSection[] = [
 export const visibleGlobalNav = (mode: RuntimeMode) =>
   globalNav.filter((section) => showsRuntime(mode, section.runtime))
 
-export const globalFooterNav: GlobalNavItem[] = [
-  // Hidden until they are built (roadmap "Administration"); restore with their `Users` / `Plug` icon imports:
-  // { title: "Users & roles", icon: Users, soon: "Invite people and manage their roles" },
+const globalFooterNav: (GlobalNavItem & { systemAdminOnly?: boolean })[] = [
+  { title: "Users", to: "/users", icon: Users, systemAdminOnly: true },
+  // Hidden until it is built (roadmap "Administration"); restore with its `Plug` icon import:
   // { title: "Integrations", icon: Plug, soon: "Git providers, DNS providers, notification channels" },
   { title: "Settings", to: "/settings", icon: Settings },
 ]
+
+/** The footer entries the signed-in user may open. */
+export const visibleFooterNav = (systemAdmin: boolean) =>
+  globalFooterNav.filter((item) => systemAdmin || !item.systemAdminOnly)
 
 // Cluster level. `page` is the URL segment under /clusters/$clusterId ("" = overview). Pages without their
 // own route file render the generic placeholder route ($resource).

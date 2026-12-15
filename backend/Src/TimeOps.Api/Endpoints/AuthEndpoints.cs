@@ -16,6 +16,7 @@ public sealed class AuthEndpoints : IEndpoint
     public const string Login = "/login";
     public const string Logout = "/logout";
     public const string Me = "/me";
+    public const string Password = "/password";
 
     public static class Operations
     {
@@ -24,6 +25,7 @@ public sealed class AuthEndpoints : IEndpoint
         public const string Login = "Login";
         public const string Logout = "Logout";
         public const string GetCurrentUser = "GetCurrentUser";
+        public const string ChangePassword = "ChangePassword";
     }
 
     public void Map(RouteGroupBuilder group)
@@ -71,6 +73,23 @@ public sealed class AuthEndpoints : IEndpoint
             .WithName(Operations.GetCurrentUser)
             .Produces<ApiResponse<CurrentUserResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized);
+
+        auth.MapPut(Password, async (
+                ChangePasswordRequest request, HttpContext http, IAuthService service, ITerminalService terminals, CancellationToken ct) =>
+            {
+                // The renewed cookie keeps "remember me" as it was.
+                var session = await http.AuthenticateAsync(IdentityConstants.ApplicationScheme);
+                var userId = UserId(http.User);
+                var result = await service.ChangePasswordAsync(userId, request, session.Properties?.IsPersistent ?? false, ct);
+                // Other sessions end at their next stamp check; a shell one of them left open must not outlive that.
+                if (result.IsSuccess) await terminals.CloseAllForUserAsync(userId);
+                return await SignInAsync(http, result);
+            })
+            .WithName(Operations.ChangePassword)
+            .Produces<ApiResponse<CurrentUserResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden);
     }
 
     /// <summary>Issues the cookie for a successful grant; failures map to the error envelope.</summary>

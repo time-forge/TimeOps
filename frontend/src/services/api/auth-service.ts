@@ -6,6 +6,7 @@ import { unwrapApiResponse } from "@/lib/api-response"
 export type CurrentUser = components["schemas"]["CurrentUserResponse"]
 export type SetupStatus = components["schemas"]["SetupStatusResponse"]
 export type SetupRequest = components["schemas"]["SetupRequest"]
+export type ChangePasswordRequest = components["schemas"]["ChangePasswordRequest"]
 export type LoginRequest = components["schemas"]["LoginRequest"]
 
 /** Prefix of every auth endpoint; the global 401 handler ignores these (the pages handle their own errors). */
@@ -27,6 +28,10 @@ export const authService = {
   logout: async (): Promise<void> => {
     await api.post(`${AUTH_BASE_URL}/logout`)
   },
+  changePassword: (request: ChangePasswordRequest) =>
+    api
+      .put<ApiResponse<CurrentUser>>(`${AUTH_BASE_URL}/password`, request)
+      .then((res) => unwrapApiResponse(res.data)),
   getMe: () =>
     api
       .get<ApiResponse<CurrentUser>>(`${AUTH_BASE_URL}/me`)

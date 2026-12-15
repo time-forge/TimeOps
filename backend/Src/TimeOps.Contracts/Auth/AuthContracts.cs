@@ -11,6 +11,9 @@ public sealed record SetupRequest(string Email, string Password);
 /// </summary>
 public sealed record ResetPasswordRequest(string Email, string Password);
 
+/// <summary>The signed-in user changes their own password; the current one proves it is them.</summary>
+public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
 public sealed record LoginRequest(string Email, string Password, bool RememberMe);
 
 /// <summary>The signed-in user. <see cref="Roles"/> are installation-wide ("system admin"); roles in a workspace are on the workspace.</summary>

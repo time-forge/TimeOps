@@ -12,5 +12,12 @@ public interface IAuthService
     /// </summary>
     Task<Result<SignInGrant>> LoginAsync(LoginRequest request, CancellationToken ct);
 
+    /// <summary>
+    /// Changes the user's own password (Identity's rules) and the security stamp, so every other session ends at its next
+    /// validation; the grant renews the caller's. 400 <c>AUTH_WRONG_PASSWORD</c> for a wrong current password, which
+    /// counts towards the same lockout as sign-in (403 <c>AUTH_LOCKED_OUT</c>). Access tokens stay valid.
+    /// </summary>
+    Task<Result<SignInGrant>> ChangePasswordAsync(Guid userId, ChangePasswordRequest request, bool isPersistent, CancellationToken ct);
+
     Task<Result<CurrentUserResponse>> GetCurrentUserAsync(Guid userId, CancellationToken ct);
 }

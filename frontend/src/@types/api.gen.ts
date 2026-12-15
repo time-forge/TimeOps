@@ -292,6 +292,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ChangePassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/base-domains": {
         parameters: {
             query?: never;
@@ -2292,6 +2308,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetUsers"];
+        put?: never;
+        post: operations["CreateUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{userId}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateUserRoles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces": {
         parameters: {
             query?: never;
@@ -2631,6 +2679,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["SourceRepositoryResponse"][];
         };
+        ApiResponseOfIReadOnlyListOfUserResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["UserResponse"][];
+        };
         ApiResponseOfIReadOnlyListOfWorkspaceProfileResponse: {
             success: boolean;
             traceId: string;
@@ -2850,6 +2903,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["UploadServerFileResponse"];
+        };
+        ApiResponseOfUserResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["UserResponse"];
         };
         ApiResponseOfWorkspaceProfileDetailResponse: {
             success: boolean;
@@ -3237,6 +3295,10 @@ export interface components {
         };
         /** @enum {unknown} */
         BuildSourceKind: "repository" | "path";
+        ChangePasswordRequest: {
+            currentPassword: string;
+            newPassword: string;
+        };
         ChartDetailResponse: {
             repoUrl: string;
             name: string;
@@ -3475,6 +3537,12 @@ export interface components {
             description: null | string;
             /** Format: uuid */
             credentialId: null | string;
+        };
+        CreateUserRequest: {
+            email: string;
+            password: string;
+            isSystemAdmin: boolean;
+            workspaces: components["schemas"]["UserWorkspaceRoleRequest"][];
         };
         CreateWorkspaceRequest: {
             name: string;
@@ -5345,6 +5413,10 @@ export interface components {
             /** Format: uuid */
             credentialId: null | string;
         };
+        UpdateUserRolesRequest: {
+            isSystemAdmin: boolean;
+            workspaces: components["schemas"]["UserWorkspaceRoleRequest"][];
+        };
         UpdateWorkspaceRequest: {
             name: string;
             slug: string;
@@ -5352,6 +5424,26 @@ export interface components {
         };
         UploadServerFileResponse: {
             replaced: boolean;
+        };
+        UserResponse: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            isSystemAdmin: boolean;
+            workspaces: components["schemas"]["UserWorkspaceRoleResponse"][];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        UserWorkspaceRoleRequest: {
+            /** Format: uuid */
+            workspaceId: string;
+            role: string;
+        };
+        UserWorkspaceRoleResponse: {
+            /** Format: uuid */
+            workspaceId: string;
+            name: string;
+            role: string;
         };
         ValidateProfileRequest: {
             yaml: string;
@@ -6311,6 +6403,57 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    ChangePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfCurrentUserResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13734,6 +13877,148 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfUserResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CreateUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUserRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfUserResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateUserRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserRolesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfUserResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

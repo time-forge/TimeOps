@@ -36,7 +36,7 @@ that user (type `sudo` yourself when needed). Terminal input and output are neve
 | `TerminalClosed` | `sessionId: Guid, reason: string` | The session ended; see reasons below |
 
 Close reasons: `exited` (the shell exited, `exit`/Ctrl+D), `closed` (`Close` was called), `idle` (no input for
-`Terminal:IdleTimeoutMinutes`), `signed_out` (`POST /api/v1/auth/logout` closes all the user's sessions),
+`Terminal:IdleTimeoutMinutes`), `signed_out` (`POST /api/v1/auth/logout` and a password change close all the user's sessions),
 `connection_lost` (the SSH connection failed). `disconnected` is never sent: when the browser connection drops, its
 sessions are closed and nobody is listening.
 

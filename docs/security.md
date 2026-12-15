@@ -70,7 +70,7 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 | 4. Injection review | SEC-50 to SEC-58 | One pass per class, each with tests |
 | 5. Servers and detection | SEC-60 to SEC-63, SEC-70 to SEC-75 | Harden and watch the managed servers |
 | 6. Build, release, deploy | SEC-82 to SEC-85, SEC-90 to SEC-93 | Supply chain and runtime hardening |
-| Gate | SEC-30 | Must be done before a second user can be invited |
+| Gate | SEC-30 | Must be done before adding a user you would not give every server |
 | Later | SEC-31, SEC-44, SEC-64, SEC-76 | When the product needs them |
 
 ## 1. Browser and request forgery
@@ -128,10 +128,12 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 
 ## 4. Authorization
 
-- [ ] **SEC-30 Workspace membership and role policies** · L · **gate: before a second user**
+- [ ] **SEC-30 Workspace membership and role policies** · L · **gate: before adding a user you would not give every server**
   Done: three fixed roles and workspace members (`docs/superpowers/specs/2026-12-15-workspace-members-design.md`).
   Still open: only `system admin`, and the workspace's `admin` for the navigation setting, are enforced; any signed-in
-  user can do everything else in every workspace. No second user before that is closed.
+  user can do everything else in every workspace. System admins can already create users (Users page, decided
+  2026-12-15, `docs/api/users.md`); the dialog warns that roles do not limit access yet. Remove that warning
+  (`user-role-fields.tsx`, `docs/user-guide/users.md`, `docs/api/users.md`) when this item is done.
   Membership per workspace, policies per role, every service checks through `IWorkspaceAccessService`; opening a terminal is a
   permission of its own, and so is the Files page (SFTP: reads and writes what the SSH user can); protected environments need a higher role. Tests for every denial.
 - [ ] **SEC-31 Access token limits** · M · later, depends on SEC-40

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { authService, type CurrentUser } from "@/services/api/auth-service"
 import type { ActionOptions } from "@/lib/action"
+import { SYSTEM_ADMIN_ROLE } from "@/lib/api-token"
 
 export const AUTH_QUERY_KEYS = {
   UseGetSetupStatus: () => ["UseGetSetupStatus"],
@@ -23,6 +24,9 @@ export const meQuery = {
 } as const
 
 export const useGetMe = () => useQuery(meQuery)
+
+export const isSystemAdmin = (user: CurrentUser | undefined) =>
+  user?.roles.includes(SYSTEM_ADMIN_ROLE) ?? false
 
 /** Stores the signed-in user so the guarded layout does not refetch it. */
 function useSignedIn() {
@@ -47,6 +51,15 @@ export const useCompleteSetup = (options?: ActionOptions) => {
   const onSignedIn = useSignedIn()
   return useMutation({
     mutationFn: authService.completeSetup,
+    onSuccess: onSignedIn,
+    meta: options?.meta,
+  })
+}
+
+export const useChangePassword = (options?: ActionOptions) => {
+  const onSignedIn = useSignedIn()
+  return useMutation({
+    mutationFn: authService.changePassword,
     onSuccess: onSignedIn,
     meta: options?.meta,
   })

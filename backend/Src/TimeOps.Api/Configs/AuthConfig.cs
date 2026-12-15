@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TimeOps.Application.Abstractions;
-using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Configs;
 
@@ -52,7 +51,8 @@ public static class AuthConfig
             .SetFallbackPolicy(new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .Build())
-            .AddPolicy(Policies.SystemAdmin, policy => policy.RequireRole(Roles.SystemAdmin));
+            .AddPolicy(Policies.SystemAdmin, policy => policy.RequireAuthenticatedUser().AddRequirements(new SystemAdminRequirement()));
+        services.AddScoped<IAuthorizationHandler, SystemAdminHandler>();
 
         // Who acts (audit trail): the request's user instead of Infra's default "no actor".
         services.AddHttpContextAccessor();

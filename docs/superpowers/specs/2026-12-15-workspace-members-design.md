@@ -7,7 +7,8 @@ Status: agreed and built 2026-12-15. Part 2 of SEC-30 (`docs/security.md`).
 Store which user belongs to which workspace and with which role, and have one place that answers "what is this user
 here?". One existing check moves to it (the navigation setting), so the model is proven before every service uses it.
 
-SEC-30 is done in parts. **No second user can be created before part 4.**
+SEC-30 is done in parts. Creating users (from part 4) was moved before part 3 on 2026-12-15, with a warning in the
+dialog until part 3 is done.
 
 1. Remove the `dev` role (done).
 2. **Workspace members (this document).**

@@ -3,6 +3,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Identity;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Auth;
+using TimeOps.Application.Services;
 using TimeOps.Contracts.Auth;
 using TimeOps.Domains.Entities;
 
@@ -13,7 +14,9 @@ public sealed class AuthService(
     UserManager<User> users,
     IUserClaimsPrincipalFactory<User> principals,
     IValidator<LoginRequest> loginValidator,
-    LoginLock loginLock) : IAuthService
+    IValidator<ChangePasswordRequest> changePasswordValidator,
+    LoginLock loginLock,
+    IAuditService audit) : IAuthService
 {
     public async Task<Result<SignInGrant>> LoginAsync(LoginRequest request, CancellationToken ct)
     {
@@ -30,17 +33,50 @@ public sealed class AuthService(
 
         if (!await users.CheckPasswordAsync(user, request.Password))
         {
-            // Counts towards lockout; the next attempt (even with the right password) reports the lock.
-            var counted = await users.AccessFailedAsync(user);
-            if (!counted.Succeeded)
-                throw new InvalidOperationException(
-                    $"Recording a failed sign-in failed: {string.Join("; ", counted.Errors.Select(e => e.Code))}");
+            await CountFailureAsync(user);
             return AuthErrors.InvalidCredentials;
         }
 
         await users.ResetAccessFailedCountAsync(user);
         var roles = await users.GetRolesAsync(user);
         return new SignInGrant(await principals.CreateAsync(user), request.RememberMe, user.ToResponse(roles));
+    }
+
+    public async Task<Result<SignInGrant>> ChangePasswordAsync(
+        Guid userId, ChangePasswordRequest request, bool isPersistent, CancellationToken ct)
+    {
+        var validation = await changePasswordValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid) return AppError.Validation(validation);
+
+        // Same lock and lockout as sign-in: a stolen session must not be a way to guess the password.
+        using var _ = await loginLock.AcquireAsync(ct);
+
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null) return AuthErrors.SessionExpired;
+        if (await users.IsLockedOutAsync(user)) return AuthErrors.LockedOut;
+        if (!await users.CheckPasswordAsync(user, request.CurrentPassword))
+        {
+            await CountFailureAsync(user);
+            return AuthErrors.WrongPassword;
+        }
+
+        // Identity checks its password rules, hashes, changes the security stamp and saves.
+        var changed = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+        if (!changed.Succeeded) return AuthErrors.Rejected(changed.Errors, nameof(ChangePasswordRequest.NewPassword));
+        await users.ResetAccessFailedCountAsync(user);
+
+        await audit.RecordAsync(AuthAudit.PasswordChanged(user), ct);
+        var roles = await users.GetRolesAsync(user);
+        return new SignInGrant(await principals.CreateAsync(user), isPersistent, user.ToResponse(roles));
+    }
+
+    /// <summary>Counts towards lockout; the next attempt (even with the right password) reports the lock.</summary>
+    private async Task CountFailureAsync(User user)
+    {
+        var counted = await users.AccessFailedAsync(user);
+        if (!counted.Succeeded)
+            throw new InvalidOperationException(
+                $"Recording a wrong password failed: {string.Join("; ", counted.Errors.Select(e => e.Code))}");
     }
 
     public async Task<Result<CurrentUserResponse>> GetCurrentUserAsync(Guid userId, CancellationToken ct)

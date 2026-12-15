@@ -17,11 +17,12 @@ import { Badge } from "@/components/ui/badge"
 import {
   clusterNav,
   dockerHostNav,
-  globalFooterNav,
   isNavLink,
+  visibleFooterNav,
   visibleGlobalNav,
   type GlobalNavItem,
 } from "@/config/navigation"
+import { isSystemAdmin, useGetMe } from "@/hooks/api/use-auth"
 import { useGetClusterById } from "@/hooks/api/use-cluster"
 import { useGetDockerHostList } from "@/hooks/api/use-docker"
 import { useRuntimeMode } from "@/hooks/api/use-navigation-settings"
@@ -92,6 +93,7 @@ function DockerHostSidebarContent({ hostId }: { hostId: string }) {
 function GlobalSidebarContent() {
   const { pathname } = useLocation()
   const runtimeMode = useRuntimeMode(useWorkspaceId())
+  const systemAdmin = isSystemAdmin(useGetMe().data)
   const isActive = (to: string) => (to === "/" ? pathname === "/" : pathname.startsWith(to))
 
   const renderItem = (item: GlobalNavItem) =>
@@ -135,7 +137,7 @@ function GlobalSidebarContent() {
         ))}
       </SidebarContent>
       <SidebarFooter>
-        <SidebarMenu>{globalFooterNav.map(renderItem)}</SidebarMenu>
+        <SidebarMenu>{visibleFooterNav(systemAdmin).map(renderItem)}</SidebarMenu>
       </SidebarFooter>
     </>
   )
