@@ -130,6 +130,7 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 
 - [ ] **SEC-30 Workspace membership and role policies** · L · **gate: before adding a user you would not give every server**
   Done: three fixed roles and workspace members (`docs/superpowers/specs/2026-12-15-workspace-members-design.md`).
+  Also done: permissions per role (`Permissions`, `role_permissions`), stored and resolved but not checked yet.
   Still open: only `system admin`, and the workspace's `admin` for the navigation setting, are enforced; any signed-in
   user can do everything else in every workspace. System admins can already create users (Users page, decided
   2026-12-15, `docs/api/users.md`); the dialog warns that roles do not limit access yet. Remove that warning

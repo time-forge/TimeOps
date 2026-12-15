@@ -95,6 +95,8 @@ erDiagram
     roles ||--o{ user_roles : "granted by"
     workspaces ||--o{ workspace_members : "has (cascade)"
     users ||--o{ workspace_members : "member of (cascade)"
+    roles ||--o{ workspace_members : "role there (restrict)"
+    roles ||--o{ role_permissions : "grants (cascade)"
     users ||--o{ api_tokens : "owns (cascade)"
     api_tokens ||--o{ api_token_workspaces : "selected workspaces (empty = all)"
     workspaces ||--o{ api_token_workspaces : "selected by (cascade: link only)"
@@ -588,8 +590,13 @@ erDiagram
         uuid id PK
         uuid workspace_id FK
         uuid user_id FK
-        string role "admin | user"
+        uuid role_id FK "admin | user"
         datetime created_at
+    }
+
+    role_permissions {
+        uuid role_id PK
+        string permission PK "e.g. apps.deploy"
     }
 
     outbox_messages {
@@ -1398,7 +1405,8 @@ ASP.NET Core Identity users (`User : IdentityUser<Guid>`), installation-level, a
 ### `roles`, `user_roles`
 
 `roles` (`id`, `name` string(64), `normalized_name` string(64) unique, `concurrency_stamp` string(64)) holds the fixed
-list seeded on startup. `user_roles` (PK `(user_id, role_id)`, FKs to both, cascade delete) gives a user many roles.
+roles: `system admin`, seeded on startup and granted through `user_roles`, and `admin` / `user` (`WorkspaceRoles`), inserted
+by a migration with fixed ids and held only through `workspace_members`. `user_roles` (PK `(user_id, role_id)`, FKs to both, cascade delete) gives a user many roles.
 Identity's `user_claims`, `user_logins`, `user_tokens`, `role_claims` exist with bounded columns (256, token values
 512) but are unused.
 
@@ -1413,13 +1421,26 @@ A user's role in one workspace (`WorkspaceMember`, added 2026-12-15; design
 | `id` | uuid | no | PK, v7 |
 | `workspace_id` | uuid | no | FK → `workspaces`, cascade |
 | `user_id` | uuid | no | FK → `users` (`fk_workspace_members_users_user_id`), cascade |
-| `role` | string(20) | no | `admin` or `user` (`WorkspaceRoles`); check constraint `ck_workspace_members_role` |
+| `role_id` | uuid | no | FK → `roles` (`fk_workspace_members_roles_role_id`), restrict; `WorkspaceRoles.AdminId` or `UserId` |
 | `created_at`, `created_by`, `updated_at`, `updated_by` | | | `AuditedEntity` columns |
 
 | Index | Serves |
 |---|---|
 | `(workspace_id, user_id)` unique | One role per user and workspace; the role lookup (`ListRolesAsync`); the workspace FK |
 | `user_id` | FK; a user's workspaces |
+| `role_id` | FK |
+
+### `role_permissions`
+
+What a role may do in every workspace where someone holds it (`RolePermission`, added 2026-12-15). The permissions
+themselves are constants (`Permissions`, `feature.action`). Only `user` has rows: `admin` and `system admin` hold every
+permission in code (`IWorkspaceAccessService.ListPermissionsAsync`). The migration inserts the first grants
+(`apps.deploy`, `builds.run`) once. Nothing enforces permissions yet (SEC-30).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `role_id` | uuid | no | PK part, FK → `roles`, cascade |
+| `permission` | string(64) | no | PK part; a value the code no longer knows is ignored |
 
 ## Indexes
 
@@ -1436,6 +1457,8 @@ A user's role in one workspace (`WorkspaceMember`, added 2026-12-15; design
 | `user_roles` | `role_id` | FK index; users of a role |
 | `workspace_members` | unique `(workspace_id, user_id)` | One role per user and workspace; role lookup (`ListRolesAsync`); the workspace FK |
 | `workspace_members` | `user_id` | FK index; a user's workspaces |
+| `workspace_members` | `role_id` | FK index |
+| `role_permissions` | PK `(role_id, permission)` | A role's permissions (`IRolePermissionRepository.ListAsync`); the FK |
 | `user_claims`, `user_logins`, `user_tokens`, `role_claims` | FK indexes (Identity) | Identity internals |
 | `credentials` | unique `(workspace_id, name)` | Name uniqueness (NULL names never collide) |
 | `credentials` | unique `(workspace_id)` **where** `source = 'generated'` (`ux_credentials_workspace_key`) | One TimeOps key per workspace; its lookup |

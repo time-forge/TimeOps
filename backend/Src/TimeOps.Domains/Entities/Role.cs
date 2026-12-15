@@ -3,7 +3,8 @@ using Microsoft.AspNetCore.Identity;
 namespace TimeOps.Domains.Entities;
 
 /// <summary>
-/// A global role (installation-level). The list is fixed in <see cref="Roles"/> and seeded on startup.
+/// A role. The list is fixed: <see cref="Roles"/> (installation-wide, seeded on startup) and <see cref="WorkspaceRoles"/>
+/// (held through <see cref="WorkspaceMember"/>, inserted by a migration).
 /// Derives from Identity's <see cref="IdentityRole{TKey}"/> instead of <c>AggregateRoot</c> (single inheritance).
 /// </summary>
 public sealed class Role : IdentityRole<Guid>

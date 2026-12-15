@@ -14,6 +14,12 @@ public interface IWorkspaceAccessService
     /// <summary>One of <see cref="WorkspaceRoles"/>; null when the user has no role there, or nobody is signed in.</summary>
     Task<string?> GetRoleAsync(Guid workspaceId, CancellationToken ct);
 
-    /// <summary>The same for many workspaces; one without a role is missing.</summary>
+    /// <summary>
+    /// What the current user may do there (<see cref="Permissions"/>): everything for an admin, the role's grants for
+    /// others, empty without a role.
+    /// </summary>
+    Task<IReadOnlySet<string>> ListPermissionsAsync(Guid workspaceId, CancellationToken ct);
+
+    /// <summary><see cref="GetRoleAsync"/> for many workspaces; one without a role is missing.</summary>
     Task<IReadOnlyDictionary<Guid, string>> ListRolesAsync(IReadOnlyCollection<Guid> workspaceIds, CancellationToken ct);
 }

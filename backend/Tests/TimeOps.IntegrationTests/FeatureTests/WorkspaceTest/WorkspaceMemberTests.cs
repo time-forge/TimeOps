@@ -91,7 +91,7 @@ public sealed class WorkspaceMemberTests(TimeOpsApiFactory api) : IClassFixture<
 
         using var scope = api.Services.CreateScope();
         var members = scope.ServiceProvider.GetRequiredService<AppDbContext>().Set<WorkspaceMember>().Where(m => m.Id == member.Id);
-        await Assert.ThrowsAnyAsync<System.Data.Common.DbException>(() => members.ExecuteUpdateAsync(s => s.SetProperty(m => m.Role, "owner"), Ct));
+        await Assert.ThrowsAnyAsync<System.Data.Common.DbException>(() => members.ExecuteUpdateAsync(s => s.SetProperty(m => m.RoleId, Guid.NewGuid()), Ct));
     }
 
     [Fact]

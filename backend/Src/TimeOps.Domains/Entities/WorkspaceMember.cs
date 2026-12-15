@@ -16,7 +16,7 @@ public sealed class WorkspaceMember : AggregateRoot
 
         WorkspaceId = workspaceId;
         UserId = userId;
-        Role = ValidRole(role);
+        RoleId = WorkspaceRoles.IdOf(role);
     }
 
     private WorkspaceMember()
@@ -27,15 +27,14 @@ public sealed class WorkspaceMember : AggregateRoot
 
     public Guid UserId { get; private set; }
 
-    /// <summary>One of <see cref="WorkspaceRoles"/>.</summary>
-    public string Role { get; private set; } = null!;
+    public Guid RoleId { get; private set; }
+
+    /// <summary>One of <see cref="WorkspaceRoles"/>; from <see cref="RoleId"/>, not a column.</summary>
+    public string Role => WorkspaceRoles.NameOf(RoleId);
 
     public void ChangeRole(string role, string updatedBy, DateTime now)
     {
-        Role = ValidRole(role);
+        RoleId = WorkspaceRoles.IdOf(role);
         SetUpdatedBy(updatedBy, now);
     }
-
-    private static string ValidRole(string role) =>
-        WorkspaceRoles.All.Contains(role) ? role : throw new ArgumentException($"'{role}' is not a workspace role.", nameof(role));
 }

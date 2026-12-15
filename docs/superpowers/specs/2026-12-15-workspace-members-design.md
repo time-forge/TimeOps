@@ -17,13 +17,16 @@ dialog until part 3 is done.
 
 ## Roles
 
-Three fixed roles. Nobody adds, renames or removes one, so there is no role page and no `permissions` table.
+> **Changed 2026-12-15:** roles stay fixed, but what `user` may do is data now: `workspace_members.role_id` points at
+> `roles`, and `role_permissions` lists a role's permissions (`docs/database.md`).
+
+Three fixed roles. Nobody adds, renames or removes one, so there is no page to create roles.
 
 | Role | Where | Stored in |
 |---|---|---|
 | `system admin` | The whole installation | `roles` / `user_roles` (as today) |
-| `admin` | One workspace | `workspace_members.role` |
-| `user` | One workspace | `workspace_members.role` |
+| `admin` | One workspace | `workspace_members.role_id` → `roles` |
+| `user` | One workspace | `workspace_members.role_id` → `roles` |
 
 - A user has at most one role per workspace, and may have a different one in each.
 - A system admin is `admin` in every workspace **without a member row**: new workspaces need no extra step.
@@ -39,7 +42,7 @@ New table `workspace_members`:
 | `id` | uuid | no | PK, v7 |
 | `workspace_id` | uuid | no | FK → `workspaces`, cascade |
 | `user_id` | uuid | no | FK → `users`, cascade |
-| `role` | string(20) | no | `admin` or `user`; check constraint |
+| `role_id` | uuid | no | FK → `roles`, restrict; the row of `admin` or `user` (fixed ids) |
 | `created_at`, `created_by`, `updated_at`, `updated_by` | | | `AuditedEntity` columns |
 
 | Index | Serves |
@@ -55,7 +58,7 @@ Nothing is converted: the product has only ever created a user on the setup page
 
 ## Code
 
-- **Domain:** `WorkspaceMember` (constructor, `ChangeRole`), `WorkspaceRoles` (`Admin`, `User`, `All`),
+- **Domain:** `WorkspaceMember` (constructor, `ChangeRole`), `WorkspaceRoles` (`Admin`, `User`, `All`, their ids),
   `IWorkspaceMemberRepository`. `Roles` keeps only `SystemAdmin`.
 - **Application / Infra:** `IWorkspaceAccessService.GetRoleAsync(workspaceId)` returns the current user's role in the
   workspace, or null. It is the only place that knows the system admin rule.
@@ -76,7 +79,7 @@ Nothing is converted: the product has only ever created a user on the setup page
 
 On SQLite and Postgres:
 
-- One row per user and workspace; the check constraint refuses any other role.
+- One row per user and workspace; the foreign key refuses any other role.
 - Deleting a workspace or a user removes its members (`WorkspaceDeleteTests` is extended).
 - Role lookup: system admin without a row, `admin`, `user`, no row, a role in another workspace.
 - A changed or removed role counts on the next request of a session that is already open.

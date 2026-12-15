@@ -2905,6 +2905,39 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasDatabaseName("ix_roles_normalized_name");
 
                     b.ToTable("roles", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("019b2000-0000-7000-8000-000000000001"),
+                            ConcurrencyStamp = "019b2000-0000-7000-8000-000000000001",
+                            Name = "admin",
+                            NormalizedName = "ADMIN"
+                        },
+                        new
+                        {
+                            Id = new Guid("019b2000-0000-7000-8000-000000000002"),
+                            ConcurrencyStamp = "019b2000-0000-7000-8000-000000000002",
+                            Name = "user",
+                            NormalizedName = "USER"
+                        });
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.RolePermission", b =>
+                {
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("role_id");
+
+                    b.Property<string>("Permission")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("permission");
+
+                    b.HasKey("RoleId", "Permission")
+                        .HasName("pk_role_permissions");
+
+                    b.ToTable("role_permissions", (string)null);
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.SecretApplyItem", b =>
@@ -3604,11 +3637,9 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("created_by");
 
-                    b.Property<string>("Role")
-                        .IsRequired()
-                        .HasMaxLength(20)
+                    b.Property<Guid>("RoleId")
                         .HasColumnType("TEXT")
-                        .HasColumnName("role");
+                        .HasColumnName("role_id");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("TEXT")
@@ -3630,6 +3661,9 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                     b.HasKey("Id")
                         .HasName("pk_workspace_members");
 
+                    b.HasIndex("RoleId")
+                        .HasDatabaseName("ix_workspace_members_role_id");
+
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_workspace_members_user_id");
 
@@ -3637,10 +3671,7 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_workspace_members_workspace_id_user_id");
 
-                    b.ToTable("workspace_members", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_workspace_members_role", "role IN ('admin', 'user')");
-                        });
+                    b.ToTable("workspace_members", (string)null);
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.WorkspaceSecret", b =>
@@ -4135,6 +4166,16 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasConstraintName("fk_provision_run_steps_provision_runs_workspace_id_run_id");
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.RolePermission", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Role", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_role_permissions_roles_role_id");
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.SecretApplyItem", b =>
                 {
                     b.HasOne("TimeOps.Domains.Entities.WorkspaceSecret", null)
@@ -4238,6 +4279,13 @@ namespace TimeOps.Migrations.Sqlite.Migrations
 
             modelBuilder.Entity("TimeOps.Domains.Entities.WorkspaceMember", b =>
                 {
+                    b.HasOne("TimeOps.Domains.Entities.Role", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_workspace_members_roles_role_id");
+
                     b.HasOne("TimeOps.Domains.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")

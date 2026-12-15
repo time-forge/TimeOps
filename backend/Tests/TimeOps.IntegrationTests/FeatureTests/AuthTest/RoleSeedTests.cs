@@ -13,8 +13,9 @@ namespace TimeOps.IntegrationTests.FeatureTests.AuthTest;
 
 public sealed class RoleSeedTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiFactory>
 {
-    /// <summary>Global roles of older versions: "dev" was dropped, "admin" and "user" became workspace roles.</summary>
+    /// <summary>Global roles of older versions: "dev" was dropped, "admin" and "user" became workspace roles (new rows, no grants).</summary>
     private static readonly string[] RemovedRoles = ["dev", "admin", "user"];
+    private static readonly string[] FixedRoles = [.. Roles.All.Concat(WorkspaceRoles.All).Order()];
     private const string FirstRemovalMigration = "_RemoveDevRole";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -33,7 +34,7 @@ public sealed class RoleSeedTests(TimeOpsApiFactory api) : IClassFixture<TimeOps
 
     /// <summary>Seeding only adds roles, so a database from before the removal needs the migrations.</summary>
     [Fact]
-    public async Task Upgrade_RemovesOldRoles_KeepsSystemAdmin()
+    public async Task Upgrade_RemovesOldGrants_KeepsSystemAdmin()
     {
         await using var old = new TimeOpsApiFactory();
         await old.CreateSignedInClientAsync();
@@ -59,7 +60,7 @@ public sealed class RoleSeedTests(TimeOpsApiFactory api) : IClassFixture<TimeOps
         await using (var scope = old.Services.CreateAsyncScope())
         {
             var roles = scope.ServiceProvider.GetRequiredService<RoleManager<Role>>();
-            Assert.Equal([Roles.SystemAdmin], await roles.Roles.Select(r => r.Name).ToListAsync(Ct));
+            Assert.Equal(FixedRoles, (await roles.Roles.Select(r => r.Name!).ToListAsync(Ct)).Order());
             var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
             var admin = await users.FindByEmailAsync(TimeOpsApiFactory.AdminEmail);
             Assert.Equal([Roles.SystemAdmin], await users.GetRolesAsync(admin!));
@@ -72,8 +73,6 @@ public sealed class RoleSeedTests(TimeOpsApiFactory api) : IClassFixture<TimeOps
         await using var scope = api.Services.CreateAsyncScope();
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<Role>>();
 
-        foreach (var role in Roles.All)
-            Assert.True(await roles.RoleExistsAsync(role), $"Role '{role}' was not seeded.");
-        Assert.Equal(Roles.All.Count, await roles.Roles.CountAsync(Ct));
+        Assert.Equal(FixedRoles, (await roles.Roles.Select(r => r.Name!).ToListAsync(Ct)).Order());
     }
 }

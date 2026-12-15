@@ -79,7 +79,7 @@ Rules:
 - **Tenant scoping lives in the repository:** every method that reads workspace data takes `workspaceId` first and
   filters by it, even when looking up by id (a server of another workspace is "not found"). Services never write
   `Where(x => x.WorkspaceId == ...)`. Exceptions: `IWorkspaceRepository` (the tenant root takes its own id),
-  `IUserRepository` and `IApiTokenRepository` (installation-level: user id instead of workspace id; `FindByHashAsync`
+  `IRolePermissionRepository` (installation-level: a role id), `IUserRepository` and `IApiTokenRepository` (installation-level: user id instead of workspace id; `FindByHashAsync`
   is the access-token authentication lookup), `IWorkspaceMemberRepository.ListRolesAsync` (one user's roles in many
   workspaces), and the
   monitoring worker's `IServerRepository.ListMonitoringTargetsAsync` / `DeleteSamplesBeforeAsync` (all workspaces,
