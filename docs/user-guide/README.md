@@ -9,6 +9,10 @@ developers of TimeOps (see `docs/` and `AGENTS.md` for that).
 - [Update](server/update.md): run the script again; go back to the previous version
 - [Troubleshooting](server/troubleshooting.md): a server with only IPv6, port 8080 taken, ports 80 / 443 taken by an old proxy
 
+## Files
+
+- [Files on a server](files.md): browse, upload, download, rename, delete over SFTP; "Permission denied"
+
 ## Desktop app
 
 - [Install](desktop/install.md): macOS and Linux, the install script or by hand, first start, git, when it does not start

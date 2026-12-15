@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Cpu,
   Edit2,
+  Folder,
   Key,
   ListChecks,
   Server,
@@ -116,6 +117,13 @@ function ServerDetailPage() {
           >
             <SquareTerminal data-icon="inline-start" />
             Terminal
+          </Button>
+          <Button
+            variant="outline"
+            render={<Link to="/files/$serverId" params={{ serverId: server.id }} />}
+          >
+            <Folder data-icon="inline-start" />
+            Files
           </Button>
           <Button variant="outline" onClick={() => setIsEditOpen(true)}>
             <Edit2 data-icon="inline-start" />

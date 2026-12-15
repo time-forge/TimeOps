@@ -11,9 +11,17 @@ public sealed class SettingsService(
     IOptions<DockerHealthCheckOptions> dockerHealthCheck,
     IOptions<DomainsOptions> domains,
     IOptions<OutboxOptions> outbox,
-    IOptions<TimeOps.Application.Features.Builds.BuildsOptions> builds) : ISettingsService
+    IOptions<TimeOps.Application.Features.Builds.BuildsOptions> builds,
+    IOptions<TimeOps.Application.Features.ServerFiles.ServerFilesOptions> serverFiles) : ISettingsService
 {
     public TimeOps.Application.Features.Builds.BuildSettings GetBuilds() => new(builds.Value.ImagesToKeep);
+
+    public TimeOps.Application.Features.ServerFiles.ServerFileSettings GetServerFiles()
+    {
+        var o = serverFiles.Value;
+        return new(TimeSpan.FromSeconds(o.IdleTimeoutSeconds), TimeSpan.FromSeconds(o.IdleCheckSeconds), o.MaxSessions, o.MaxTransfers,
+            (long)o.MaxUploadMegabytes * 1024 * 1024, o.MaxEntries);
+    }
 
     /// <summary>The UI polls as often as the Api samples: faster would only re-read the same numbers.</summary>
     public UiSettingsResponse GetUiSettings() => new(monitoring.Value.SampleIntervalSeconds);

@@ -93,5 +93,7 @@ Category `server`, target = the server (id, name); details never hold a secret.
 | `server.update` | `host`, `port`, `credentialId`, `connectionChanged`, `credentialChanged`, `credentialDeleted` (its old private credential, when removed) |
 | `server.delete` | `host`, `port`, `credentialId`, `credentialDeleted` (its private credential, when no other server used it). Bulk delete: one event per server |
 
+Files of a server (`server.file.*`, `server.directory.create`): `docs/api/server-files.md`.
+
 Test connection with a saved library credential records `credential.use` (destination `host:port`) before the secret is
 sent (`docs/api/credentials.md`).

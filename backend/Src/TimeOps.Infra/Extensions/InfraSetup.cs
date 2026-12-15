@@ -19,6 +19,7 @@ using TimeOps.Infra.Contexts;
 using TimeOps.Infra.Security;
 using TimeOps.Infra.Services.Profiles;
 using TimeOps.Infra.Services.Runs;
+using TimeOps.Infra.Services.ServerFiles;
 using TimeOps.Infra.Services.Servers;
 using TimeOps.Infra.Services.Terminal;
 using TimeOps.Provisioning;
@@ -90,6 +91,9 @@ public static class InfraSetup
         services.AddScoped<IDatabaseHealth, DatabaseHealth>();
         services.AddTimeOpsProvisioning();
         services.AddScoped<ServerSsh>();
+        // Files page: SFTP sessions kept between requests (single Api instance).
+        services.AddSingleton<IServerFileSessions, InMemoryServerFileSessions>();
+        services.AddScoped<ServerSftp>();
         // Runs: in-process queue, live log buffer, cancellation registry and secret inputs (single Api instance).
         services.AddSingleton<IRunQueue, InMemoryRunQueue>();
         services.AddSingleton<IRunLogBuffer, InMemoryRunLogBuffer>();

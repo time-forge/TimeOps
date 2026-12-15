@@ -69,6 +69,11 @@ public static class AuditActions
     public const string ServerCreate = "server.create";
     public const string ServerUpdate = "server.update";
     public const string ServerDelete = "server.delete";
+    public const string ServerFileUpload = "server.file.upload";
+    public const string ServerFileDownload = "server.file.download";
+    public const string ServerFileRename = "server.file.rename";
+    public const string ServerFileDelete = "server.file.delete";
+    public const string ServerDirectoryCreate = "server.directory.create";
     public const string EnvironmentCreate = "environment.create";
     public const string EnvironmentUpdate = "environment.update";
     public const string EnvironmentDelete = "environment.delete";

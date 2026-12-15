@@ -106,7 +106,8 @@ src/
   (only visible rows stay selected); a bulk delete is `destructive` with `confirmText` = `delete N <resources>`.
   Lists are searched, filtered, sorted and paged by the Api (`PagedResponse<T>`, `?page&pageSize&search&sortBy&sortDesc`):
   the search box uses `useDebouncedSearch`, sortable columns `SortableHead`.
-  **Exception: cluster resource pages** (`/clusters/$clusterId/<kind>`). The Kubernetes API cannot search or sort, so
+  **Exceptions: the Files page** (`/files/$serverId`: a whole folder, capped, worked on in the browser; the folder stays out
+  of the URL) **and cluster resource pages** (`/clusters/$clusterId/<kind>`). The Kubernetes API cannot search or sort, so
   the Api returns the whole list (capped, `truncated`) and the page searches, sorts and pages it in the browser with
   the same components (`components/cluster-resources/`). They poll (`refetchInterval`, paused by the page's Live
   toggle) instead of using SignalR. Bulk delete there has no batch endpoint: `useDeleteResources` sends one `DELETE`

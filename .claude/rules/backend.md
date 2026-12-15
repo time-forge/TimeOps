@@ -152,7 +152,7 @@ Rules:
 - The service method calls `SaveChangesAsync` once (unit of work).
 - In-process state that outlives a scope (run log buffer, run cancellation, live terminal sessions) is a port in
   `TimeOps.Application/Abstractions/` with an `InMemory*` implementation registered by hand as a singleton in
-  `InfraSetup` (`IRunLogBuffer`, `ITerminalSessions`). Work that continues after a scoped service returns (the
+  `InfraSetup` (`IRunLogBuffer`, `ITerminalSessions`, `IServerFileSessions`). Work that continues after a scoped service returns (the
   terminal output pump) uses only singletons.
 - **Never coordinate work in memory**: no `static` field, singleton `lock`/`SemaphoreSlim`, set of "running" ids or
   flag to decide "one at a time" / "already running" / "claimed". That is a DB claim with owner + lease timestamp

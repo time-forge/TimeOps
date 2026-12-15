@@ -7,6 +7,7 @@ import {
   CalendarClock,
   Container,
   FileCode,
+  Folder,
   FolderTree,
   GitBranch,
   Globe,
@@ -42,6 +43,7 @@ import { showsRuntime, type Runtime } from "@/lib/runtime-mode"
 export type GlobalRoute =
   | "/"
   | "/servers"
+  | "/files"
   | "/clusters"
   | "/docker-hosts"
   | "/docker-apps"
@@ -85,7 +87,10 @@ export const globalNav: GlobalNavSection[] = [
   },
   {
     label: "Infrastructure",
-    items: [{ title: "Servers", to: "/servers", icon: Server }],
+    items: [
+      { title: "Servers", to: "/servers", icon: Server },
+      { title: "Files", to: "/files", icon: Folder },
+    ],
   },
   {
     label: "Docker",

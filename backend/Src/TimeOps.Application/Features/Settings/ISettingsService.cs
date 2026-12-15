@@ -26,4 +26,7 @@ public interface ISettingsService
 
     /// <summary>Builds: how many images TimeOps built each image name keeps on a host (section <c>Builds</c>).</summary>
     Builds.BuildSettings GetBuilds();
+
+    /// <summary>The Files page: sessions, transfers and their limits (section <c>ServerFiles</c>).</summary>
+    ServerFiles.ServerFileSettings GetServerFiles();
 }

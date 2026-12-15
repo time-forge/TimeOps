@@ -10,6 +10,12 @@ public sealed class ServerApiFactory : TimeOpsApiFactory
 {
     public FakeSshConnector Ssh { get; } = new();
 
-    protected override void ConfigureTestServices(IServiceCollection services) =>
+    /// <summary>The files of each host, in memory.</summary>
+    public FakeSftpConnector Sftp { get; } = new();
+
+    protected override void ConfigureTestServices(IServiceCollection services)
+    {
         services.Replace(ServiceDescriptor.Singleton<ISshConnector>(Ssh));
+        services.Replace(ServiceDescriptor.Singleton<ISftpConnector>(Sftp));
+    }
 }

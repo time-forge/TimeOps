@@ -19,4 +19,4 @@ see the card read-only.
 
 - Nothing is deleted or stopped. Hosts, clusters and applications keep running and keep their data.
 - A link to a hidden page (from Runs, Domains or a bookmark) still opens it.
-- Shared menus (Servers, Repositories, Domains, Runs, Monitoring, Secrets, Credentials) are always shown.
+- Shared menus (Servers, Files, Repositories, Domains, Runs, Monitoring, Secrets, Credentials) are always shown.

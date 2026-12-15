@@ -19,6 +19,8 @@ import {
   EyeOff,
   FileCode,
   FileText,
+  FolderPlus,
+  House,
   History,
   Info,
   KeyRound,
@@ -107,6 +109,8 @@ export const ICONS = {
   external: ExternalLink,
   makeDefault: Star,
   proxy: Globe,
+  home: House,
+  newFolder: FolderPlus,
 } satisfies Record<string, LucideIcon>
 
 export type IconName = keyof typeof ICONS
