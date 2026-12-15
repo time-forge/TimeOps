@@ -9,6 +9,9 @@ public interface IUserRepository
     /// <summary>True once any user exists (first-run setup is done).</summary>
     Task<bool> AnyAsync(CancellationToken ct);
 
+    /// <summary>True when the user has the installation-wide role (one of <c>Roles</c>).</summary>
+    Task<bool> HasRoleAsync(Guid userId, string role, CancellationToken ct);
+
     /// <summary>Email of each user id that exists (owners in the access token admin list).</summary>
     Task<IReadOnlyDictionary<Guid, string?>> ListEmailsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct);
 }

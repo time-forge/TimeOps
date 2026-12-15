@@ -129,8 +129,10 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 ## 4. Authorization
 
 - [ ] **SEC-30 Workspace membership and role policies** · L · **gate: before a second user**
-  The three roles exist but only `system admin` (and `admin` for the navigation setting) is enforced; any signed-in user can do everything in every workspace.
-  Membership per workspace, policies per role, every service checks through `ICurrentActor`; opening a terminal is a
+  Done: three fixed roles and workspace members (`docs/superpowers/specs/2026-12-15-workspace-members-design.md`).
+  Still open: only `system admin`, and the workspace's `admin` for the navigation setting, are enforced; any signed-in
+  user can do everything else in every workspace. No second user before that is closed.
+  Membership per workspace, policies per role, every service checks through `IWorkspaceAccessService`; opening a terminal is a
   permission of its own, and so is the Files page (SFTP: reads and writes what the SSH user can); protected environments need a higher role. Tests for every denial.
 - [ ] **SEC-31 Access token limits** · M · later, depends on SEC-40
   Maximum lifetime, allowed client IPs per token.

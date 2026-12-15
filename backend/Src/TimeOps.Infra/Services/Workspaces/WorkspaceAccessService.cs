@@ -1,0 +1,19 @@
+using TimeOps.Application.Abstractions;
+using TimeOps.Application.Features.Workspaces;
+using TimeOps.Domains.Entities;
+using TimeOps.Domains.Repositories;
+
+namespace TimeOps.Infra.Services.Workspaces;
+
+public sealed class WorkspaceAccessService(ICurrentActor actor, IUserRepository users, IWorkspaceMemberRepository members) : IWorkspaceAccessService
+{
+    public async Task<string?> GetRoleAsync(Guid workspaceId, CancellationToken ct) =>
+        (await ListRolesAsync([workspaceId], ct)).GetValueOrDefault(workspaceId);
+
+    public async Task<IReadOnlyDictionary<Guid, string>> ListRolesAsync(IReadOnlyCollection<Guid> workspaceIds, CancellationToken ct)
+    {
+        if (actor.UserId is not { } userId) return new Dictionary<Guid, string>();
+        if (await users.HasRoleAsync(userId, Roles.SystemAdmin, ct)) return workspaceIds.ToDictionary(id => id, _ => WorkspaceRoles.Admin);
+        return await members.ListRolesAsync(userId, workspaceIds, ct);
+    }
+}

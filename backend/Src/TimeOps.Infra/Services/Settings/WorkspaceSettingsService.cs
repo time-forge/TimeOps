@@ -4,6 +4,7 @@ using TimeOps.Application.Common;
 using TimeOps.Application.Features.Settings;
 using TimeOps.Application.Features.Workspaces;
 using TimeOps.Contracts.Settings;
+using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
 
 namespace TimeOps.Infra.Services.Settings;
@@ -12,6 +13,7 @@ namespace TimeOps.Infra.Services.Settings;
 public sealed class WorkspaceSettingsService(
     ISettingValueService values,
     IWorkspaceRepository workspaces,
+    IWorkspaceAccessService access,
     IValidator<UpdateNavigationSettingsRequest> navigationValidator) : IWorkspaceSettingsService
 {
     public async Task<Result<NavigationSettingsResponse>> GetNavigationAsync(Guid workspaceId, CancellationToken ct)
@@ -26,6 +28,7 @@ public sealed class WorkspaceSettingsService(
         var validation = await navigationValidator.ValidateAsync(request, ct);
         if (!validation.IsValid) return AppError.Validation(validation);
         if (await workspaces.FindAsync(workspaceId, ct) is null) return WorkspaceErrors.NotFound(workspaceId);
+        if (await access.GetRoleAsync(workspaceId, ct) != WorkspaceRoles.Admin) return WorkspaceErrors.AdminRequired;
         var saved = await values.SaveAsync(SettingSections.Navigation, workspaceId, new NavigationSettings(request.RuntimeMode),
             request.ChangeToken, actor, ct);
         return saved.Map(ToResponse);

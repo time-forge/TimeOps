@@ -36,10 +36,3 @@ export const claudeCodeCommand = (token: string) =>
 
 /** The Api's fixed global role that may see and revoke every user's tokens (TimeOps.Domains Roles.SystemAdmin). */
 export const SYSTEM_ADMIN_ROLE = "system admin"
-
-/** The Api's fixed global role for workspace administration (TimeOps.Domains Roles.Admin). */
-export const ADMIN_ROLE = "admin"
-
-/** Roles of the Api's `Admin` policy (workspace settings such as Settings → Navigation). */
-export const isAdminRole = (roles: readonly string[] | undefined) =>
-  roles?.some((role) => role === ADMIN_ROLE || role === SYSTEM_ADMIN_ROLE) ?? false

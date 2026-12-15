@@ -31,8 +31,8 @@ internal static class ApiTokenRequests
     public static async Task<IReadOnlyList<ApiTokenResponse>> ListMineAsync(HttpClient client) =>
         await ApiAssert.Success<IReadOnlyList<ApiTokenResponse>>(await client.GetAsync(Mine, Ct));
 
-    /// <summary>A new user with <paramref name="role"/>, signed in (cookie kept by the client). Setup must be done first.</summary>
-    public static async Task<(User User, HttpClient Client)> CreateSignedInUserAsync(TimeOpsApiFactory api, string role = Roles.User)
+    /// <summary>A new user without any role, signed in (cookie kept by the client). Setup must be done first.</summary>
+    public static async Task<(User User, HttpClient Client)> CreateSignedInUserAsync(TimeOpsApiFactory api)
     {
         await api.CreateSignedInClientAsync();
         var email = $"{Guid.NewGuid():N}@timeops.test";
@@ -42,7 +42,6 @@ internal static class ApiTokenRequests
             var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
             user = new User(email, DateTime.UtcNow);
             Assert.True((await users.CreateAsync(user, UserPassword)).Succeeded);
-            Assert.True((await users.AddToRoleAsync(user, role)).Succeeded);
         }
 
         var client = api.CreateClient();

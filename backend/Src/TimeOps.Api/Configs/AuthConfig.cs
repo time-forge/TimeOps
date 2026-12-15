@@ -8,13 +8,13 @@ using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Configs;
 
-/// <summary>Named authorization policies. Role → policy mapping lives only in <see cref="AuthConfig"/>.</summary>
+/// <summary>
+/// Named authorization policies. Role → policy mapping lives only in <see cref="AuthConfig"/>. Roles inside a workspace
+/// are not policies: services check them (<c>IWorkspaceAccessService</c>).
+/// </summary>
 public static class Policies
 {
     public const string SystemAdmin = "SystemAdmin";
-
-    /// <summary>Workspace administration: <c>admin</c> or <c>system admin</c>.</summary>
-    public const string Admin = "Admin";
 }
 
 /// <summary>
@@ -52,8 +52,7 @@ public static class AuthConfig
             .SetFallbackPolicy(new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .Build())
-            .AddPolicy(Policies.SystemAdmin, policy => policy.RequireRole(Roles.SystemAdmin))
-            .AddPolicy(Policies.Admin, policy => policy.RequireRole(Roles.Admin, Roles.SystemAdmin));
+            .AddPolicy(Policies.SystemAdmin, policy => policy.RequireRole(Roles.SystemAdmin));
 
         // Who acts (audit trail): the request's user instead of Infra's default "no actor".
         services.AddHttpContextAccessor();

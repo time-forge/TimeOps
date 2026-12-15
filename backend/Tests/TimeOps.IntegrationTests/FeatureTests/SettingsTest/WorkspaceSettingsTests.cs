@@ -118,15 +118,22 @@ public sealed class WorkspaceSettingsTests(ClusterApiFactory api) : IClassFixtur
     }
 
     [Fact]
-    public async Task User_ReadsButCannotChange_AdminCan()
+    public async Task OnlyAdminsOfTheWorkspace_CanChange_EveryoneReads()
     {
         var ws = await TestWorkspace.CreateAsync(api);
         await SaveAsync(ws, RuntimeMode.Docker);
-        var (_, user) = await ApiTokenRequests.CreateSignedInUserAsync(api);
-        var (_, admin) = await ApiTokenRequests.CreateSignedInUserAsync(api, Roles.Admin);
+        var other = await TestWorkspace.CreateAsync(api);
+        var (userAccount, user) = await ApiTokenRequests.CreateSignedInUserAsync(api);
+        await ws.AddMemberAsync(api, userAccount.Id, WorkspaceRoles.User);
+        var (adminAccount, admin) = await ApiTokenRequests.CreateSignedInUserAsync(api);
+        await ws.AddMemberAsync(api, adminAccount.Id, WorkspaceRoles.Admin);
+        var (foreignAccount, foreignAdmin) = await ApiTokenRequests.CreateSignedInUserAsync(api);
+        await other.AddMemberAsync(api, foreignAccount.Id, WorkspaceRoles.Admin);
 
         Assert.Equal(RuntimeMode.Docker, (await GetAsync(ws, user)).RuntimeMode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await PutAsync(ws, RuntimeMode.All, client: user)).StatusCode);
+        foreach (var refused in new[] { user, foreignAdmin })
+            await ApiAssert.Error(await PutAsync(ws, RuntimeMode.All, client: refused), HttpStatusCode.Forbidden, WorkspaceErrors.Codes.AdminRequired);
+        Assert.Equal(RuntimeMode.Docker, (await GetAsync(ws)).RuntimeMode);
         Assert.Equal(RuntimeMode.Kubernetes,
             (await ApiAssert.Success<NavigationSettingsResponse>(await PutAsync(ws, RuntimeMode.Kubernetes, client: admin))).RuntimeMode);
     }

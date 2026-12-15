@@ -12,7 +12,7 @@ roles** (ASP.NET Core Identity).
 |---|---|
 | Tenancy | **Workspace is the tenant and the only tenancy level** (no organization; an installation is one team). Adding organizations later would be additive (`workspaces.organization_id`) because no data row references an organization. |
 | Default workspace | Created on startup (after migrations) when the table is empty: `Default`, slug `default`. Idempotent; the unique slug protects concurrent starts. |
-| Users | **ASP.NET Core Identity** tables (`users`, `roles`, `user_roles`, plus Identity's unused `user_claims`, `user_logins`, `user_tokens`, `role_claims`). Installation-level (no `workspace_id`). Every host requires login; the first user is created on the setup page. Roles are a fixed global list (`admin`, `system admin`, `user`), seeded on startup. Per-workspace membership (`workspace_members`) is planned. |
+| Users | **ASP.NET Core Identity** tables (`users`, `roles`, `user_roles`, plus Identity's unused `user_claims`, `user_logins`, `user_tokens`, `role_claims`). Installation-level (no `workspace_id`). Every host requires login; the first user is created on the setup page. The only installation-wide role is `system admin`, seeded on startup; `admin` and `user` are roles in one workspace (`workspace_members`). |
 | Identity timestamps | `users.lockout_end` stays Identity's `DateTimeOffset?` (written as UTC, never queried or sorted): the one exception to "UTC `DateTime` everywhere". |
 | Secrets | Always through `ISecretProtector` (Encrypt/Decrypt with a scope = workspace id + purpose); today implemented with ASP.NET Data Protection. Ciphertext is versioned (`dp1:…`) so the algorithm can change without breaking stored rows. Only ciphertext is stored; secrets are never returned by the Api, except application YAML / values, which are user content shown in their editor (encrypted at rest only). Rows written before encryption (development databases only; never released) are not converted: they show as `sourceUnreadable` until pasted again. |
 | Key ring | Stored in the database (`data_protection_keys`), **each key encrypted with the master key** (`Encryption:MasterKey`, never in the database; AES-256-GCM, `Infra/Security`). A database or backup alone decrypts nothing; restoring needs the same master key. Plain keys of databases from before the master key are encrypted on the first start with one (`KeyRingProtection`); a wrong master key stops the start. Backups must include this table (`docs/user-guide/backup.md`). Spec: `docs/superpowers/specs/2026-11-23-master-key-design.md`. |
@@ -93,8 +93,8 @@ erDiagram
     provision_run_steps |o--o{ provision_run_logs : "output of"
     users ||--o{ user_roles : has
     roles ||--o{ user_roles : "granted by"
-    workspaces ||--o{ workspace_members : "has (planned)"
-    users ||--o{ workspace_members : "member of (planned)"
+    workspaces ||--o{ workspace_members : "has (cascade)"
+    users ||--o{ workspace_members : "member of (cascade)"
     users ||--o{ api_tokens : "owns (cascade)"
     api_tokens ||--o{ api_token_workspaces : "selected workspaces (empty = all)"
     workspaces ||--o{ api_token_workspaces : "selected by (cascade: link only)"
@@ -585,10 +585,11 @@ erDiagram
     }
 
     workspace_members {
-        uuid workspace_id PK
-        uuid user_id PK
-        string role "owner | admin | member"
-        datetime joined_at
+        uuid id PK
+        uuid workspace_id FK
+        uuid user_id FK
+        string role "admin | user"
+        datetime created_at
     }
 
     outbox_messages {
@@ -1401,10 +1402,24 @@ list seeded on startup. `user_roles` (PK `(user_id, role_id)`, FKs to both, casc
 Identity's `user_claims`, `user_logins`, `user_tokens`, `role_claims` exist with bounded columns (256, token values
 512) but are unused.
 
-### Planned: `workspace_members`
+### `workspace_members`
 
-PK `(workspace_id, user_id)`, `role` = `owner | admin | member`, `joined_at`. Added when per-workspace access is
-needed; global roles stay as they are.
+A user's role in one workspace (`WorkspaceMember`, added 2026-12-15; design
+`docs/superpowers/specs/2026-12-15-workspace-members-design.md`). System admins have no row: they are admins everywhere
+(`IWorkspaceAccessService`).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK, v7 |
+| `workspace_id` | uuid | no | FK → `workspaces`, cascade |
+| `user_id` | uuid | no | FK → `users` (`fk_workspace_members_users_user_id`), cascade |
+| `role` | string(20) | no | `admin` or `user` (`WorkspaceRoles`); check constraint `ck_workspace_members_role` |
+| `created_at`, `created_by`, `updated_at`, `updated_by` | | | `AuditedEntity` columns |
+
+| Index | Serves |
+|---|---|
+| `(workspace_id, user_id)` unique | One role per user and workspace; the role lookup (`ListRolesAsync`); the workspace FK |
+| `user_id` | FK; a user's workspaces |
 
 ## Indexes
 
@@ -1419,6 +1434,8 @@ needed; global roles stay as they are.
 | `users` | `normalized_email` (unique enforced by Identity `RequireUniqueEmail`) | Login by email (`FindByEmailAsync`); "any user exists" for setup |
 | `roles` | unique `normalized_name` | Role lookup; seeding |
 | `user_roles` | `role_id` | FK index; users of a role |
+| `workspace_members` | unique `(workspace_id, user_id)` | One role per user and workspace; role lookup (`ListRolesAsync`); the workspace FK |
+| `workspace_members` | `user_id` | FK index; a user's workspaces |
 | `user_claims`, `user_logins`, `user_tokens`, `role_claims` | FK indexes (Identity) | Identity internals |
 | `credentials` | unique `(workspace_id, name)` | Name uniqueness (NULL names never collide) |
 | `credentials` | unique `(workspace_id)` **where** `source = 'generated'` (`ux_credentials_workspace_key`) | One TimeOps key per workspace; its lookup |

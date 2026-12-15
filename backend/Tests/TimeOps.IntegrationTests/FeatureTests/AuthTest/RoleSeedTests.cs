@@ -13,8 +13,9 @@ namespace TimeOps.IntegrationTests.FeatureTests.AuthTest;
 
 public sealed class RoleSeedTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiFactory>
 {
-    private const string RemovedRole = "dev";
-    private const string RemovalMigration = "_RemoveDevRole";
+    /// <summary>Global roles of older versions: "dev" was dropped, "admin" and "user" became workspace roles.</summary>
+    private static readonly string[] RemovedRoles = ["dev", "admin", "user"];
+    private const string FirstRemovalMigration = "_RemoveDevRole";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -30,9 +31,9 @@ public sealed class RoleSeedTests(TimeOpsApiFactory api) : IClassFixture<TimeOps
         await AssertRolesAsync();
     }
 
-    /// <summary>Seeding only adds roles, so a database from before the removal needs the migration.</summary>
+    /// <summary>Seeding only adds roles, so a database from before the removal needs the migrations.</summary>
     [Fact]
-    public async Task Upgrade_RemovesDevRole_KeepsTheUsersOtherRoles()
+    public async Task Upgrade_RemovesOldRoles_KeepsSystemAdmin()
     {
         await using var old = new TimeOpsApiFactory();
         await old.CreateSignedInClientAsync();
@@ -40,20 +41,25 @@ public sealed class RoleSeedTests(TimeOpsApiFactory api) : IClassFixture<TimeOps
         await using (var scope = old.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var before = db.Database.GetMigrations().TakeWhile(m => !m.EndsWith(RemovalMigration, StringComparison.Ordinal)).Last();
+            var before = db.Database.GetMigrations().TakeWhile(m => !m.EndsWith(FirstRemovalMigration, StringComparison.Ordinal)).Last();
             await db.GetService<IMigrator>().MigrateAsync(before, cancellationToken: Ct);
 
-            Assert.True((await scope.ServiceProvider.GetRequiredService<RoleManager<Role>>().CreateAsync(new Role(RemovedRole))).Succeeded);
+            var roles = scope.ServiceProvider.GetRequiredService<RoleManager<Role>>();
             var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
             var admin = await users.FindByEmailAsync(TimeOpsApiFactory.AdminEmail);
-            Assert.True((await users.AddToRoleAsync(admin!, RemovedRole)).Succeeded);
+            foreach (var role in RemovedRoles)
+            {
+                if (!await roles.RoleExistsAsync(role)) Assert.True((await roles.CreateAsync(new Role(role))).Succeeded);
+                Assert.True((await users.AddToRoleAsync(admin!, role)).Succeeded);
+            }
         }
 
         await old.Services.InitializeTimeOpsDatabaseAsync(Ct);
 
         await using (var scope = old.Services.CreateAsyncScope())
         {
-            Assert.False(await scope.ServiceProvider.GetRequiredService<RoleManager<Role>>().RoleExistsAsync(RemovedRole));
+            var roles = scope.ServiceProvider.GetRequiredService<RoleManager<Role>>();
+            Assert.Equal([Roles.SystemAdmin], await roles.Roles.Select(r => r.Name).ToListAsync(Ct));
             var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
             var admin = await users.FindByEmailAsync(TimeOpsApiFactory.AdminEmail);
             Assert.Equal([Roles.SystemAdmin], await users.GetRolesAsync(admin!));

@@ -19,6 +19,7 @@ public sealed class WorkspaceService(
     IWorkspaceRepository workspaces,
     ISecretGroupRepository secretGroups,
     IWorkspaceSlugService slugs,
+    IWorkspaceAccessService access,
     ISourceCache sourceCache,
     ILogger<WorkspaceService> logger,
     IValidator<CreateWorkspaceRequest> createValidator,
@@ -27,14 +28,15 @@ public sealed class WorkspaceService(
     public async Task<Result<IReadOnlyList<WorkspaceResponse>>> ListAsync(CancellationToken ct)
     {
         var items = await workspaces.ListAsync(ct);
-        return Result.Ok<IReadOnlyList<WorkspaceResponse>>(items.Select(w => w.ToResponse()).ToList());
+        var roles = await access.ListRolesAsync(items.Select(w => w.Id).ToList(), ct);
+        return Result.Ok<IReadOnlyList<WorkspaceResponse>>(items.Select(w => w.ToResponse(roles.GetValueOrDefault(w.Id))).ToList());
     }
 
     public async Task<Result<WorkspaceResponse>> GetAsync(Guid workspaceId, CancellationToken ct)
     {
         var workspace = await workspaces.FindAsync(workspaceId, ct);
         if (workspace is null) return WorkspaceErrors.NotFound(workspaceId);
-        return workspace.ToResponse();
+        return workspace.ToResponse(await access.GetRoleAsync(workspace.Id, ct));
     }
 
     public async Task<Result<WorkspaceResponse>> CreateAsync(CreateWorkspaceRequest request, CancellationToken ct)
@@ -61,7 +63,7 @@ public sealed class WorkspaceService(
         await secretGroups.AddAsync(SecretGroup.CreateDefault(workspace.Id, workspace.CreatedBy, workspace.CreatedAt), ct);
         await workspaces.SaveChangesAsync(ct);
 
-        return workspace.ToResponse();
+        return workspace.ToResponse(await access.GetRoleAsync(workspace.Id, ct));
     }
 
     public async Task<Result<WorkspaceResponse>> UpdateAsync(Guid workspaceId, UpdateWorkspaceRequest request, CancellationToken ct)
@@ -79,7 +81,7 @@ public sealed class WorkspaceService(
         workspace.Update(request.Name, slug, request.Description);
         await workspaces.SaveChangesAsync(ct);
 
-        return workspace.ToResponse();
+        return workspace.ToResponse(await access.GetRoleAsync(workspace.Id, ct));
     }
 
     public async Task<Result> DeleteAsync(Guid workspaceId, CancellationToken ct)

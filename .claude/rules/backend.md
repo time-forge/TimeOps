@@ -80,7 +80,8 @@ Rules:
   filters by it, even when looking up by id (a server of another workspace is "not found"). Services never write
   `Where(x => x.WorkspaceId == ...)`. Exceptions: `IWorkspaceRepository` (the tenant root takes its own id),
   `IUserRepository` and `IApiTokenRepository` (installation-level: user id instead of workspace id; `FindByHashAsync`
-  is the access-token authentication lookup), and the
+  is the access-token authentication lookup), `IWorkspaceMemberRepository.ListRolesAsync` (one user's roles in many
+  workspaces), and the
   monitoring worker's `IServerRepository.ListMonitoringTargetsAsync` / `DeleteSamplesBeforeAsync` (all workspaces,
   returning only ids or deleting by age; each server is then loaded with its workspace id), and the run worker's
   `IRunRepository.ListQueuedIdsAsync` / `InterruptExpiredAsync` / `TryClaimAsync` / `RenewLeaseAsync` /

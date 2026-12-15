@@ -5388,6 +5388,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: null | string;
+            role: null | string;
         };
         WorkspaceSecretResponse: {
             /** Format: uuid */

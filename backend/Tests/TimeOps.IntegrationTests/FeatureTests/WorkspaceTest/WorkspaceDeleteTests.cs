@@ -70,6 +70,7 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         {
             var owner = new User($"{Guid.NewGuid():N}@timeops.test", now);
             Assert.True((await setup.ServiceProvider.GetRequiredService<UserManager<User>>().CreateAsync(owner)).Succeeded);
+            await ws.AddMemberAsync(api, owner.Id, WorkspaceRoles.User);
             token = new ApiToken(owner.Id, "delete test", new string('b', ApiToken.TokenHashLength - 12) + Guid.NewGuid().ToString("N")[..12],
                 "tops_AbCdEfG", [ApiTokenScopes.McpRead], false, [ws.Id, keep.Id], now.AddDays(ApiToken.DefaultExpiryDays), "tester", now);
             var tokens = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IApiTokenRepository>();
@@ -145,6 +146,7 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         Assert.False(await db.Set<BaseDomain>().AnyAsync(b => b.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<OutboxMessage>().AnyAsync(m => m.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<Setting>().AnyAsync(f => f.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<WorkspaceMember>().AnyAsync(m => m.WorkspaceId == ws.Id, Ct));
         Assert.Equal([keep.Id], (await db.Set<ApiToken>().SingleAsync(t => t.Id == token.Id, Ct)).Workspaces.Select(w => w.WorkspaceId));
     }
 }

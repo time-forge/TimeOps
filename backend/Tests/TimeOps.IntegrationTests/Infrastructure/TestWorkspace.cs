@@ -1,7 +1,10 @@
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
 using TimeOps.Api;
 using TimeOps.Api.Endpoints;
 using TimeOps.Contracts.Workspaces;
+using TimeOps.Domains.Entities;
+using TimeOps.Domains.Repositories;
 
 namespace TimeOps.IntegrationTests.Infrastructure;
 
@@ -33,6 +36,18 @@ public sealed class TestWorkspace
 
     /// <summary>A workspace-scoped route: <c>Url(ServerEndpoints.Group)</c> → <c>/api/v1/workspaces/{id}/servers</c>.</summary>
     public string Url(string relative) => $"{Self}/{relative.TrimStart('/')}";
+
+    /// <summary>Makes a user a member of this workspace (there is no endpoint for it yet).</summary>
+    public async Task<WorkspaceMember> AddMemberAsync(TimeOpsApiFactory api, Guid userId, string role)
+    {
+        var ct = Xunit.TestContext.Current.CancellationToken;
+        using var scope = api.Services.CreateScope();
+        var members = scope.ServiceProvider.GetRequiredService<IWorkspaceMemberRepository>();
+        var member = new WorkspaceMember(Id, userId, role, "tester", DateTime.UtcNow);
+        await members.AddAsync(member, ct);
+        await members.SaveChangesAsync(ct);
+        return member;
+    }
 
     public static async Task<TestWorkspace> CreateAsync(TimeOpsApiFactory api, HttpClient? client = null)
     {
