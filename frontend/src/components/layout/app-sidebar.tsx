@@ -17,8 +17,8 @@ import { Badge } from "@/components/ui/badge"
 import {
   clusterNav,
   dockerHostNav,
+  globalFooterNav,
   isNavLink,
-  visibleFooterNav,
   visibleGlobalNav,
   type GlobalNavItem,
 } from "@/config/navigation"
@@ -127,7 +127,7 @@ function GlobalSidebarContent() {
   return (
     <>
       <SidebarContent>
-        {visibleGlobalNav(runtimeMode).map((section, i) => (
+        {visibleGlobalNav(runtimeMode, systemAdmin).map((section, i) => (
           <SidebarGroup key={section.label ?? i}>
             {section.label && <SidebarGroupLabel>{section.label}</SidebarGroupLabel>}
             <SidebarGroupContent>
@@ -137,7 +137,7 @@ function GlobalSidebarContent() {
         ))}
       </SidebarContent>
       <SidebarFooter>
-        <SidebarMenu>{visibleFooterNav(systemAdmin).map(renderItem)}</SidebarMenu>
+        <SidebarMenu>{globalFooterNav.map(renderItem)}</SidebarMenu>
       </SidebarFooter>
     </>
   )

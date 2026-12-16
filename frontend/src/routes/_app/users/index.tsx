@@ -1,7 +1,6 @@
 import { useState } from "react"
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router"
 import { Plus } from "lucide-react"
-import { z } from "zod"
 
 import type { User } from "@/@types/models"
 import { ErrorBanner } from "@/components/shared/error-banner"
@@ -9,11 +8,9 @@ import { DataListCard, ListPage } from "@/components/shared/data-list"
 import { IconButton } from "@/components/shared/icon-button"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { PageCount, PageHeader } from "@/components/shared/page-header"
-import { PageTabs } from "@/components/shared/page-tabs"
 import { ToneBadge } from "@/components/shared/status"
 import { CreateUserDialog } from "@/components/users/create-user-dialog"
 import { EditUserRolesDialog } from "@/components/users/edit-user-roles-dialog"
-import { RolePermissions } from "@/components/users/role-permissions"
 import { Button } from "@/components/ui/button"
 import {
   Table,
@@ -23,36 +20,24 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { isSystemAdmin, meQuery, useGetMe } from "@/hooks/api/use-auth"
+import { useGetMe } from "@/hooks/api/use-auth"
 import { useGetUserList } from "@/hooks/api/use-user"
 import { getErrorCode, getErrorMessage } from "@/lib/api-response"
 import { STICKY_HEADER } from "@/lib/data-list"
 import { formatAgo } from "@/lib/format"
-import { WORKSPACE_ADMIN_ROLE, workspaceRoleLabel } from "@/lib/workspace-role"
-
-const TABS = ["users", "roles"] as const
-type Tab = (typeof TABS)[number]
-
-const searchSchema = z.object({
-  tab: z.enum(TABS).optional().catch(undefined),
-})
+import { requireSystemAdmin } from "@/lib/require-system-admin"
+import { WORKSPACE_ADMIN_ROLE, roleLabel } from "@/lib/workspace-role"
 
 export const Route = createFileRoute("/_app/users/")({
-  validateSearch: searchSchema,
-  // The Api refuses everyone else; this only avoids a page that could show nothing but that error.
-  beforeLoad: async ({ context: { queryClient } }) => {
-    if (!isSystemAdmin(await queryClient.ensureQueryData(meQuery))) throw redirect({ to: "/" })
-  },
+  beforeLoad: requireSystemAdmin,
   component: UsersPage,
 })
 
 const SKELETON_ROWS = 3
 const COLUMNS = 4
 
-/** Who can sign in, with which roles, and what the roles may do (docs/api/users.md). System admins only. */
+/** Who can sign in, and with which roles (docs/api/users.md). System admins only. */
 function UsersPage() {
-  const navigate = useNavigate({ from: Route.fullPath })
-  const tab: Tab = Route.useSearch().tab ?? "users"
   const { data } = useGetUserList()
   const [creating, setCreating] = useState(false)
 
@@ -61,33 +46,17 @@ function UsersPage() {
       <PageHeader
         divider={false}
         title="Users"
-        meta={tab === "users" && <PageCount>{data ? `${data.length} users` : "…"}</PageCount>}
-        description={
-          tab === "users"
-            ? "People who can sign in to this TimeOps, and their role in each workspace."
-            : "What each role may do in a workspace."
-        }
+        meta={<PageCount>{data ? `${data.length} users` : "…"}</PageCount>}
+        description="People who can sign in to this TimeOps, and their role in each workspace."
         actions={
-          tab === "users" && (
-            <Button onClick={() => setCreating(true)}>
-              <Plus data-icon="inline-start" />
-              New user
-            </Button>
-          )
+          <Button onClick={() => setCreating(true)}>
+            <Plus data-icon="inline-start" />
+            New user
+          </Button>
         }
-      />
-      <PageTabs
-        value={tab}
-        onValueChange={(next) =>
-          void navigate({ search: { tab: next === "users" ? undefined : next }, replace: true })
-        }
-        tabs={[
-          { value: "users", label: "Users" },
-          { value: "roles", label: "Roles" },
-        ]}
       />
 
-      {tab === "users" ? <UserList /> : <RolePermissions />}
+      <UserList />
       <CreateUserDialog open={creating} onOpenChange={setCreating} />
     </ListPage>
   )
@@ -169,7 +138,7 @@ function UserRoles({ user }: { user: User }) {
     <div className="flex flex-wrap gap-1">
       {user.workspaces.map((w) => (
         <ToneBadge key={w.workspaceId} tone={w.role === WORKSPACE_ADMIN_ROLE ? "info" : "muted"}>
-          {w.name}: {workspaceRoleLabel(w.role)}
+          {w.name}: {roleLabel(w.role)}
         </ToneBadge>
       ))}
     </div>

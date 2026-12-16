@@ -15,14 +15,17 @@ import {
 import { FieldGroup, FieldSet } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { UserRoleFields } from "@/components/users/user-role-fields"
+import { useGetRoleList } from "@/hooks/api/use-role"
 import { useUpdateUserRoles } from "@/hooks/api/use-user"
 import { useGetWorkspaceList } from "@/hooks/use-workspace-id"
 import { getErrorCode, getErrorMessage } from "@/lib/api-response"
 import { hasMixedRoles, roleChoiceOf, toRolesRequest } from "@/lib/user-role"
+import { roleLabel } from "@/lib/workspace-role"
 
 /** Changes a user's role. Mounted per user, so it always starts from the roles the user has. */
 export function EditUserRolesDialog({ user, onClose }: { user: User; onClose: () => void }) {
   const update = useUpdateUserRoles({ meta: { skipErrorToast: true } })
+  const roles = useGetRoleList()
   const workspaces = useGetWorkspaceList()
   const [choice, setChoice] = useState(() => roleChoiceOf(user))
   const [roleError, setRoleError] = useState<string | null>(null)
@@ -30,12 +33,12 @@ export function EditUserRolesDialog({ user, onClose }: { user: User; onClose: ()
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    const request = toRolesRequest(
+    const { request, error } = toRolesRequest(
       choice,
       (workspaces.data ?? []).map((w) => w.id)
     )
     if (!request) {
-      setRoleError("Choose at least one workspace.")
+      setRoleError(error)
       return
     }
     update.mutate(
@@ -68,8 +71,8 @@ export function EditUserRolesDialog({ user, onClose }: { user: User; onClose: ()
               {hasMixedRoles(user) && (
                 <p className="text-xs text-muted-foreground">
                   This user has different roles now:{" "}
-                  {user.workspaces.map((w) => `${w.name}: ${w.role}`).join(", ")}. Saving gives the
-                  role below in every ticked workspace.
+                  {user.workspaces.map((w) => `${w.name}: ${roleLabel(w.role)}`).join(", ")}. Saving
+                  gives the role below in every ticked workspace.
                 </p>
               )}
               <UserRoleFields
@@ -79,6 +82,7 @@ export function EditUserRolesDialog({ user, onClose }: { user: User; onClose: ()
                   setRoleError(null)
                 }}
                 error={roleError}
+                roles={roles}
                 workspaces={workspaces}
               />
             </FieldGroup>
@@ -87,7 +91,7 @@ export function EditUserRolesDialog({ user, onClose }: { user: User; onClose: ()
             <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={pending || !workspaces.data}>
+            <Button type="submit" disabled={pending || !workspaces.data || !roles.data}>
               {pending && <Spinner data-icon="inline-start" />}
               Save
             </Button>

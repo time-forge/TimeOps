@@ -39,6 +39,8 @@ import { Route as AppFilesIndexRouteImport } from './routes/_app/files/index'
 import { Route as AppFilesServerIdRouteImport } from './routes/_app/files/$serverId'
 import { Route as AppMonitoringIndexRouteImport } from './routes/_app/monitoring/index'
 import { Route as AppRepositoriesIndexRouteImport } from './routes/_app/repositories/index'
+import { Route as AppRolesIndexRouteImport } from './routes/_app/roles/index'
+import { Route as AppRolesRoleIdRouteImport } from './routes/_app/roles/$roleId'
 import { Route as AppRunsIndexRouteImport } from './routes/_app/runs/index'
 import { Route as AppRunsRunIdRouteImport } from './routes/_app/runs/$runId'
 import { Route as AppSecretsIndexRouteImport } from './routes/_app/secrets/index'
@@ -219,6 +221,16 @@ const AppMonitoringIndexRoute = AppMonitoringIndexRouteImport.update({
 const AppRepositoriesIndexRoute = AppRepositoriesIndexRouteImport.update({
   id: '/repositories/',
   path: '/repositories/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRolesIndexRoute = AppRolesIndexRouteImport.update({
+  id: '/roles/',
+  path: '/roles/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRolesRoleIdRoute = AppRolesRoleIdRouteImport.update({
+  id: '/roles/$roleId',
+  path: '/roles/$roleId',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRunsIndexRoute = AppRunsIndexRouteImport.update({
@@ -412,6 +424,7 @@ export interface FileRoutesByFullPath {
   '/docker-apps/$appId': typeof AppDockerAppsAppIdRoute
   '/docker-apps/new': typeof AppDockerAppsNewRoute
   '/files/$serverId': typeof AppFilesServerIdRoute
+  '/roles/$roleId': typeof AppRolesRoleIdRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/servers/$serverId': typeof AppServersServerIdRoute
   '/applications/': typeof AppApplicationsIndexRoute
@@ -428,6 +441,7 @@ export interface FileRoutesByFullPath {
   '/files/': typeof AppFilesIndexRoute
   '/monitoring/': typeof AppMonitoringIndexRoute
   '/repositories/': typeof AppRepositoriesIndexRoute
+  '/roles/': typeof AppRolesIndexRoute
   '/runs/': typeof AppRunsIndexRoute
   '/secrets/': typeof AppSecretsIndexRoute
   '/servers/': typeof AppServersIndexRoute
@@ -471,6 +485,7 @@ export interface FileRoutesByTo {
   '/docker-apps/$appId': typeof AppDockerAppsAppIdRoute
   '/docker-apps/new': typeof AppDockerAppsNewRoute
   '/files/$serverId': typeof AppFilesServerIdRoute
+  '/roles/$roleId': typeof AppRolesRoleIdRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/servers/$serverId': typeof AppServersServerIdRoute
   '/applications': typeof AppApplicationsIndexRoute
@@ -487,6 +502,7 @@ export interface FileRoutesByTo {
   '/files': typeof AppFilesIndexRoute
   '/monitoring': typeof AppMonitoringIndexRoute
   '/repositories': typeof AppRepositoriesIndexRoute
+  '/roles': typeof AppRolesIndexRoute
   '/runs': typeof AppRunsIndexRoute
   '/secrets': typeof AppSecretsIndexRoute
   '/servers': typeof AppServersIndexRoute
@@ -534,6 +550,7 @@ export interface FileRoutesById {
   '/_app/docker-apps/$appId': typeof AppDockerAppsAppIdRoute
   '/_app/docker-apps/new': typeof AppDockerAppsNewRoute
   '/_app/files/$serverId': typeof AppFilesServerIdRoute
+  '/_app/roles/$roleId': typeof AppRolesRoleIdRoute
   '/_app/runs/$runId': typeof AppRunsRunIdRoute
   '/_app/servers/$serverId': typeof AppServersServerIdRoute
   '/_app/applications/': typeof AppApplicationsIndexRoute
@@ -550,6 +567,7 @@ export interface FileRoutesById {
   '/_app/files/': typeof AppFilesIndexRoute
   '/_app/monitoring/': typeof AppMonitoringIndexRoute
   '/_app/repositories/': typeof AppRepositoriesIndexRoute
+  '/_app/roles/': typeof AppRolesIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
   '/_app/secrets/': typeof AppSecretsIndexRoute
   '/_app/servers/': typeof AppServersIndexRoute
@@ -597,6 +615,7 @@ export interface FileRouteTypes {
     | '/docker-apps/$appId'
     | '/docker-apps/new'
     | '/files/$serverId'
+    | '/roles/$roleId'
     | '/runs/$runId'
     | '/servers/$serverId'
     | '/applications/'
@@ -613,6 +632,7 @@ export interface FileRouteTypes {
     | '/files/'
     | '/monitoring/'
     | '/repositories/'
+    | '/roles/'
     | '/runs/'
     | '/secrets/'
     | '/servers/'
@@ -656,6 +676,7 @@ export interface FileRouteTypes {
     | '/docker-apps/$appId'
     | '/docker-apps/new'
     | '/files/$serverId'
+    | '/roles/$roleId'
     | '/runs/$runId'
     | '/servers/$serverId'
     | '/applications'
@@ -672,6 +693,7 @@ export interface FileRouteTypes {
     | '/files'
     | '/monitoring'
     | '/repositories'
+    | '/roles'
     | '/runs'
     | '/secrets'
     | '/servers'
@@ -718,6 +740,7 @@ export interface FileRouteTypes {
     | '/_app/docker-apps/$appId'
     | '/_app/docker-apps/new'
     | '/_app/files/$serverId'
+    | '/_app/roles/$roleId'
     | '/_app/runs/$runId'
     | '/_app/servers/$serverId'
     | '/_app/applications/'
@@ -734,6 +757,7 @@ export interface FileRouteTypes {
     | '/_app/files/'
     | '/_app/monitoring/'
     | '/_app/repositories/'
+    | '/_app/roles/'
     | '/_app/runs/'
     | '/_app/secrets/'
     | '/_app/servers/'
@@ -980,6 +1004,20 @@ declare module '@tanstack/react-router' {
       path: '/repositories'
       fullPath: '/repositories/'
       preLoaderRoute: typeof AppRepositoriesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/roles/': {
+      id: '/_app/roles/'
+      path: '/roles'
+      fullPath: '/roles/'
+      preLoaderRoute: typeof AppRolesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/roles/$roleId': {
+      id: '/_app/roles/$roleId'
+      path: '/roles/$roleId'
+      fullPath: '/roles/$roleId'
+      preLoaderRoute: typeof AppRolesRoleIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/runs/': {
@@ -1283,6 +1321,7 @@ interface AppRouteChildren {
   AppDockerAppsAppIdRoute: typeof AppDockerAppsAppIdRoute
   AppDockerAppsNewRoute: typeof AppDockerAppsNewRoute
   AppFilesServerIdRoute: typeof AppFilesServerIdRoute
+  AppRolesRoleIdRoute: typeof AppRolesRoleIdRoute
   AppRunsRunIdRoute: typeof AppRunsRunIdRoute
   AppServersServerIdRoute: typeof AppServersServerIdRoute
   AppApplicationsIndexRoute: typeof AppApplicationsIndexRoute
@@ -1299,6 +1338,7 @@ interface AppRouteChildren {
   AppFilesIndexRoute: typeof AppFilesIndexRoute
   AppMonitoringIndexRoute: typeof AppMonitoringIndexRoute
   AppRepositoriesIndexRoute: typeof AppRepositoriesIndexRoute
+  AppRolesIndexRoute: typeof AppRolesIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
   AppSecretsIndexRoute: typeof AppSecretsIndexRoute
   AppServersIndexRoute: typeof AppServersIndexRoute
@@ -1320,6 +1360,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppDockerAppsAppIdRoute: AppDockerAppsAppIdRoute,
   AppDockerAppsNewRoute: AppDockerAppsNewRoute,
   AppFilesServerIdRoute: AppFilesServerIdRoute,
+  AppRolesRoleIdRoute: AppRolesRoleIdRoute,
   AppRunsRunIdRoute: AppRunsRunIdRoute,
   AppServersServerIdRoute: AppServersServerIdRoute,
   AppApplicationsIndexRoute: AppApplicationsIndexRoute,
@@ -1336,6 +1377,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppFilesIndexRoute: AppFilesIndexRoute,
   AppMonitoringIndexRoute: AppMonitoringIndexRoute,
   AppRepositoriesIndexRoute: AppRepositoriesIndexRoute,
+  AppRolesIndexRoute: AppRolesIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,
   AppSecretsIndexRoute: AppSecretsIndexRoute,
   AppServersIndexRoute: AppServersIndexRoute,

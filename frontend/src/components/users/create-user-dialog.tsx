@@ -26,6 +26,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { UserRoleFields } from "@/components/users/user-role-fields"
+import { useGetRoleList } from "@/hooks/api/use-role"
 import { useCreateUser } from "@/hooks/api/use-user"
 import { useGetWorkspaceList } from "@/hooks/use-workspace-id"
 import { applyApiErrors } from "@/lib/form-errors"
@@ -48,6 +49,7 @@ export function CreateUserDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const create = useCreateUser({ meta: { skipErrorToast: true } })
+  const roles = useGetRoleList()
   const workspaces = useGetWorkspaceList()
   const [choice, setChoice] = useState(NEW_USER_ROLE)
   const [roleError, setRoleError] = useState<string | null>(null)
@@ -70,16 +72,16 @@ export function CreateUserDialog({
 
   const onSubmit = form.handleSubmit(({ email, password }) => {
     setApiError(null)
-    const roles = toRolesRequest(
+    const { request, error } = toRolesRequest(
       choice,
       (workspaces.data ?? []).map((w) => w.id)
     )
-    if (!roles) {
-      setRoleError("Choose at least one workspace.")
+    if (!request) {
+      setRoleError(error)
       return
     }
     create.mutate(
-      { email: email.trim(), password, ...roles },
+      { email: email.trim(), password, ...request },
       {
         onSuccess: (user) => {
           toast.success(`User ${user.email} created`)
@@ -135,6 +137,7 @@ export function CreateUserDialog({
                   setRoleError(null)
                 }}
                 error={roleError}
+                roles={roles}
                 workspaces={workspaces}
               />
             </FieldGroup>
@@ -143,7 +146,7 @@ export function CreateUserDialog({
             <Button type="button" variant="outline" disabled={pending} onClick={close}>
               Cancel
             </Button>
-            <Button type="submit" disabled={pending || !workspaces.data}>
+            <Button type="submit" disabled={pending || !workspaces.data || !roles.data}>
               {pending && <Spinner data-icon="inline-start" />}
               Create user
             </Button>

@@ -4,18 +4,19 @@ System admins add the people who can sign in to TimeOps.
 
 ## Add a user
 
-1. Open **Users** at the bottom of the menu. Only system admins see it.
+1. Open **User management** → **Users** in the menu. Only system admins see it.
 2. Press **New user**, type the person's email and a password: at least 8 characters with upper and lower case, a digit and
    a symbol.
 3. Choose the **Role**:
    - **User** or **Admin**: in the workspace. With several workspaces, tick the ones the role is for.
+   - A role [you added](#add-a-role): the same way.
    - **System admin**: admin in every workspace; also manages users and the installation.
 4. Press **Create user** and give the person the password yourself. TimeOps sends no email.
 
 ## What each role may do
 
 Nobody sees a workspace they have no role in. The **User** column shows what a new installation starts with; a system admin
-can [change it](#choose-what-user-may-do).
+can [change it](#choose-what-a-role-may-do). Roles you add start with reading only.
 
 | | User | Admin | System admin |
 |---|---|---|---|
@@ -25,17 +26,27 @@ can [change it](#choose-what-user-may-do).
 | Create, change, uninstall and delete applications | no | yes | yes |
 | Change servers, Docker hosts, clusters, domains, environments, repositories, credentials, secrets | no | yes | yes |
 | Open terminals, use server files, see secret values | no | yes | yes |
-| Create and delete workspaces, manage users | no | no | yes |
+| Create and delete workspaces, manage users and roles | no | no | yes |
 
 Everyone in the workspace can read application files (compose, YAML, Helm values) and logs. Keep passwords in **Secrets**,
 not in those files.
 
 Buttons show for everyone, also for people who may not use them: TimeOps then answers that the role does not allow it.
 
-## Choose what User may do
+## Add a role
 
-1. Open **Users** → **Roles**. Only system admins see it.
-2. Tick what people with the role **User** may do. An orange note says why to think twice about a permission.
+1. Open **User management** → **Roles** and press **New role**. Only system admins see it.
+2. Type a name, for example "Developer", and press **Create role**. Its page opens.
+3. Tick what it may do, see below, and press **Save**. Until then its people can only read.
+4. Give it to people under **Users**: it is in the **Role** list now.
+
+On the role's page, **Rename** keeps its people and permissions. **Delete** works only when nobody has the role: give them
+another one first. **User**, **Admin** and **System admin** cannot be renamed or deleted.
+
+## Choose what a role may do
+
+1. Open **User management** → **Roles** and press the role: **User** or one you added.
+2. Tick what people with the role may do. An orange note says why to think twice about a permission.
 3. Press **Save**.
 
 It is the same in every workspace and counts at once. Taking **Terminal** away also closes the terminals these people have

@@ -11,7 +11,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command"
-import { clusterPages, isNavLink, visibleFooterNav, visibleGlobalNav } from "@/config/navigation"
+import { clusterPages, globalFooterNav, isNavLink, visibleGlobalNav } from "@/config/navigation"
 import { isSystemAdmin, useGetMe } from "@/hooks/api/use-auth"
 import { useGetClusterById, useGetClusterList } from "@/hooks/api/use-cluster"
 import { useRuntimeMode } from "@/hooks/api/use-navigation-settings"
@@ -56,8 +56,8 @@ export function CommandMenu() {
   // Planned modules (`soon`) have no page to go to.
   // Sections of a runtime the workspace hides are left out too (Settings → Navigation).
   const globalItems = [
-    ...visibleGlobalNav(runtimeMode).flatMap((s) => s.items),
-    ...visibleFooterNav(systemAdmin),
+    ...visibleGlobalNav(runtimeMode, systemAdmin).flatMap((s) => s.items),
+    ...globalFooterNav,
   ].filter(isNavLink)
   // Provisioned-cluster pages come with cluster.yaml (roadmap 5.7).
   const pages = clusterPages.filter((p) => !p.provisionedOnly)

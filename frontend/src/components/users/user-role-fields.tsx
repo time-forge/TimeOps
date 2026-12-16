@@ -1,4 +1,4 @@
-import type { Workspace } from "@/@types/models"
+import type { Role, Workspace } from "@/@types/models"
 import { QueryState } from "@/components/shared/query-state"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -16,37 +16,45 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { SYSTEM_ADMIN_OPTION, USER_ROLE_OPTIONS, type UserRoleChoice } from "@/lib/user-role"
+import { getErrorMessage } from "@/lib/api-response"
+import { SYSTEM_ADMIN_OPTION, userRoleOptions, type UserRoleChoice } from "@/lib/user-role"
 
 /** One role select for new and existing users; workspaces to tick only when there are several. */
 export function UserRoleFields({
   value,
   onChange,
   error,
+  roles,
   workspaces,
 }: {
   value: UserRoleChoice
   onChange: (value: UserRoleChoice) => void
   error: string | null
+  roles: { data?: Role[]; error: unknown }
   workspaces: { data?: Workspace[]; isLoading: boolean; error: unknown }
 }) {
   const list = workspaces.data ?? []
+  const options = userRoleOptions(roles.data ?? [])
   const choosesWorkspaces = value.role !== SYSTEM_ADMIN_OPTION && list.length !== 1
+
+  // A missing role is said under the role, a missing workspace under the workspaces.
+  const roleError = value.role && choosesWorkspaces ? null : error
+  const workspaceError = roleError ? null : error
 
   return (
     <>
-      <Field data-invalid={Boolean(error) && !choosesWorkspaces}>
+      <Field data-invalid={Boolean(roleError)}>
         <FieldLabel>Role</FieldLabel>
         <Select
-          items={USER_ROLE_OPTIONS}
-          value={value.role}
+          items={options}
+          value={value.role || null}
           onValueChange={(role) => role && onChange({ ...value, role })}
         >
           <SelectTrigger className="w-full" aria-label="Role">
-            <SelectValue />
+            <SelectValue placeholder="Choose a role" />
           </SelectTrigger>
           <SelectContent>
-            {USER_ROLE_OPTIONS.map((option) => (
+            {options.map((option) => (
               <SelectItem key={option.value} value={option.value}>
                 {option.label}
               </SelectItem>
@@ -54,13 +62,16 @@ export function UserRoleFields({
           </SelectContent>
         </Select>
         <FieldDescription className="text-xs">
-          {USER_ROLE_OPTIONS.find((option) => option.value === value.role)?.description}
+          {options.find((option) => option.value === value.role)?.description}
         </FieldDescription>
-        {error && !choosesWorkspaces && <FieldError>{error}</FieldError>}
+        {Boolean(roles.error) && (
+          <FieldError>The roles could not be read: {getErrorMessage(roles.error)}</FieldError>
+        )}
+        {roleError && <FieldError>{roleError}</FieldError>}
       </Field>
 
       {choosesWorkspaces && (
-        <FieldSet data-invalid={Boolean(error)}>
+        <FieldSet data-invalid={Boolean(workspaceError)}>
           <FieldLegend variant="label">Workspaces</FieldLegend>
           <div className="flex max-h-40 flex-col gap-2 overflow-y-auto rounded-lg border p-3">
             <QueryState isLoading={workspaces.isLoading} error={workspaces.error} rows={1} />
@@ -80,7 +91,7 @@ export function UserRoleFields({
               </Field>
             ))}
           </div>
-          {error && <FieldError>{error}</FieldError>}
+          {workspaceError && <FieldError>{workspaceError}</FieldError>}
         </FieldSet>
       )}
     </>

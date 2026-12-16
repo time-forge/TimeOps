@@ -15,15 +15,13 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { isSystemAdmin, useGetMe, useLogout } from "@/hooks/api/use-auth"
 import { useWorkspaceRole } from "@/hooks/use-workspace-id"
-import { workspaceRoleLabel } from "@/lib/workspace-role"
+import { roleLabel } from "@/lib/workspace-role"
 
 /** Signed-in user (email, System admin or the role in the workspace), "Change password" and "Sign out". */
 export function UserMenu() {
   const { data: me } = useGetMe()
   const workspaceRole = useWorkspaceRole()
-  const role = isSystemAdmin(me)
-    ? "System admin"
-    : workspaceRole && workspaceRoleLabel(workspaceRole)
+  const role = isSystemAdmin(me) ? "System admin" : workspaceRole && roleLabel(workspaceRole)
   const logout = useLogout()
   const navigate = useNavigate()
 

@@ -30,6 +30,7 @@ import {
   Package,
   Store,
   TriangleAlert,
+  UserCog,
   Users,
   Wrench,
   type LucideIcon,
@@ -61,6 +62,7 @@ export type GlobalRoute =
   | "/charts"
   | "/runs"
   | "/users"
+  | "/roles"
   | "/settings"
 
 /** `commandTitle`: the ⌘K name when the sidebar's short one needs its section ("Apps" → "Docker apps"). */
@@ -76,8 +78,14 @@ export const isNavLink = (item: GlobalNavItem): item is GlobalNavLink => item.to
 /**
  * `runtime`: the section belongs to one runtime and is hidden when the workspace's runtime mode is the other one
  * (Settings → Navigation, `lib/runtime-mode.ts`); sections without it are shared and always shown.
+ * `systemAdminOnly`: installation-wide pages, hidden from everyone else (the Api refuses them too).
  */
-export type GlobalNavSection = { label?: string; runtime?: Runtime; items: GlobalNavItem[] }
+export type GlobalNavSection = {
+  label?: string
+  runtime?: Runtime
+  systemAdminOnly?: boolean
+  items: GlobalNavItem[]
+}
 
 export const globalNav: GlobalNavSection[] = [
   {
@@ -153,22 +161,27 @@ export const globalNav: GlobalNavSection[] = [
       { title: "Credentials", to: "/credentials", icon: LockKeyhole },
     ],
   },
+  {
+    label: "User management",
+    systemAdminOnly: true,
+    items: [
+      { title: "Users", to: "/users", icon: Users },
+      { title: "Roles", to: "/roles", icon: UserCog },
+    ],
+  },
 ]
 
-/** The global sections the runtime mode shows. */
-export const visibleGlobalNav = (mode: RuntimeMode) =>
-  globalNav.filter((section) => showsRuntime(mode, section.runtime))
+/** The global sections the runtime mode shows and the signed-in user may open. */
+export const visibleGlobalNav = (mode: RuntimeMode, systemAdmin: boolean) =>
+  globalNav.filter(
+    (section) => showsRuntime(mode, section.runtime) && (systemAdmin || !section.systemAdminOnly)
+  )
 
-const globalFooterNav: (GlobalNavItem & { systemAdminOnly?: boolean })[] = [
-  { title: "Users", to: "/users", icon: Users, systemAdminOnly: true },
+export const globalFooterNav: GlobalNavItem[] = [
   // Hidden until it is built (roadmap "Administration"); restore with its `Plug` icon import:
   // { title: "Integrations", icon: Plug, soon: "Git providers, DNS providers, notification channels" },
   { title: "Settings", to: "/settings", icon: Settings },
 ]
-
-/** The footer entries the signed-in user may open. */
-export const visibleFooterNav = (systemAdmin: boolean) =>
-  globalFooterNav.filter((item) => systemAdmin || !item.systemAdminOnly)
 
 // Cluster level. `page` is the URL segment under /clusters/$clusterId ("" = overview). Pages without their
 // own route file render the generic placeholder route ($resource).

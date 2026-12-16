@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react"
 import { toast } from "sonner"
 
-import type { RolePermissions as RolePermissionsModel } from "@/@types/models"
+import type { Role, RolePermissions as RolePermissionsModel } from "@/@types/models"
 import { Icon } from "@/components/shared/icons"
 import { QueryState } from "@/components/shared/query-state"
 import { Button } from "@/components/ui/button"
@@ -16,36 +16,37 @@ import {
   FieldSet,
 } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
-import { useGetRolePermissions, useUpdateRolePermissions } from "@/hooks/api/use-role-permission"
+import { useGetRolePermissions, useUpdateRolePermissions } from "@/hooks/api/use-role"
 import { permissionGroups, type PermissionInfo } from "@/lib/permissions"
+import { roleLabel } from "@/lib/workspace-role"
 
-/** Users → Roles: system admins tick what the role User may do (docs/api/permissions.md). */
-export function RolePermissions() {
-  const { data, isLoading, error } = useGetRolePermissions()
-
-  return (
-    <div className="-mx-6 flex flex-col gap-4 px-6 pb-6 md:min-h-0 md:flex-1 md:overflow-y-auto">
+/** What a role may do, ticked by system admins (docs/api/permissions.md); the admin roles only say that they hold all. */
+export function RolePermissions({ role }: { role: Role }) {
+  if (role.holdsEveryPermission)
+    return (
       <Card className="shrink-0">
         <CardHeader>
-          <CardTitle>Admin and System admin</CardTitle>
+          <CardTitle>Permissions</CardTitle>
           <CardDescription>
-            Hold every permission; this cannot be changed. A system admin also manages users,
-            workspaces and the installation.
+            Holds every permission; this cannot be changed.
+            {!role.isWorkspaceRole &&
+              " Also manages users, roles, workspaces and the installation."}
           </CardDescription>
         </CardHeader>
       </Card>
-      {data ? (
-        // Starts again from what is saved, also when another system admin saved meanwhile.
-        <UserRoleForm key={data.permissions.join()} saved={data} />
-      ) : (
-        <QueryState isLoading={isLoading} error={error} />
-      )}
-    </div>
-  )
+    )
+  return <EditableRolePermissions role={role} />
 }
 
-function UserRoleForm({ saved }: { saved: RolePermissionsModel }) {
-  const update = useUpdateRolePermissions()
+function EditableRolePermissions({ role }: { role: Role }) {
+  const { data, isLoading, error } = useGetRolePermissions(role.id)
+  if (!data) return <QueryState isLoading={isLoading} error={error} />
+  // Starts again from what is saved, also when another system admin saved meanwhile.
+  return <PermissionsForm key={data.permissions.join()} role={role} saved={data} />
+}
+
+function PermissionsForm({ role, saved }: { role: Role; saved: RolePermissionsModel }) {
+  const update = useUpdateRolePermissions(role.id)
   const [ticked, setTicked] = useState(saved.permissions)
   const pending = update.isPending
   const changed =
@@ -55,14 +56,14 @@ function UserRoleForm({ saved }: { saved: RolePermissionsModel }) {
     event.preventDefault()
     update.mutate(
       { permissions: ticked },
-      { onSuccess: () => toast.success("Permissions of User saved") }
+      { onSuccess: () => toast.success(`Permissions of ${roleLabel(role.name)} saved`) }
     )
   }
 
   return (
     <Card className="shrink-0 overflow-visible">
       <CardHeader>
-        <CardTitle>User</CardTitle>
+        <CardTitle>Permissions</CardTitle>
         <CardDescription>
           The same in every workspace, and counts at once. Everyone with a role in a workspace can
           see what is in it, compose files, YAML and logs included, whatever is ticked here.

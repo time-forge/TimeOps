@@ -11,21 +11,34 @@ export const USER_QUERY_KEYS = {
 export const useGetUserList = () =>
   useQuery({ queryKey: USER_QUERY_KEYS.UseGetUserList, queryFn: userService.getList })
 
-export const useCreateUser = (options?: ActionOptions) => {
+/** The Roles page counts the users of each role. */
+const useInvalidateUsers = () => {
   const queryClient = useQueryClient()
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: USER_QUERY_KEYS.UseGetUserList }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetRoleList"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetRoleById"] }),
+    ])
+}
+
+export const useCreateUser = (options?: ActionOptions) => {
+  const invalidate = useInvalidateUsers()
   return useMutation({
     mutationFn: userService.create,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: USER_QUERY_KEYS.UseGetUserList }),
+    onSuccess: invalidate,
+    onError: invalidate, // the chosen role may be gone: offer the ones there are
     meta: options?.meta,
   })
 }
 
 export const useUpdateUserRoles = (options?: ActionOptions) => {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateUsers()
   return useMutation({
     mutationFn: ({ userId, request }: { userId: string; request: UpdateUserRolesRequest }) =>
       userService.updateRoles(userId, request),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: USER_QUERY_KEYS.UseGetUserList }),
+    onSuccess: invalidate,
+    onError: invalidate, // the chosen role may be gone: offer the ones there are
     meta: options?.meta,
   })
 }
