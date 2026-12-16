@@ -32,7 +32,7 @@ export function AppHeader() {
         onClick={() => setCommandOpen(true)}
       >
         <Search />
-        <span className="flex-1 text-left">Search pages and clusters…</span>
+        <span className="flex-1 text-left">Search pages, apps and servers…</span>
         <Kbd>⌘K</Kbd>
       </Button>
 

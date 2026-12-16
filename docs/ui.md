@@ -104,7 +104,8 @@ bottom dock" below.
 - **Account** (header, right): `UserAvatar` (a disc with the first letter of the email, coloured by the user's id, so it
   never changes) with the email and role next to it from `lg` up; opens the account menu.
 - **Namespace filter**: only inside a cluster; stored in the `ns` search param so links keep it.
-- **⌘K command menu**: jump to any page, cluster or (later) resource.
+- **⌘K command menu** (also the header's search box): jump to a page, Docker host, cluster, app or server by name. Apps and
+  servers are searched by the Api once something is typed (8 per group); secrets, credentials and logs are never listed.
 - **Create ▾** depends on context: global → Server, Cluster, App; cluster → Resource from YAML.
 - **No bottom dock**: the reference's dock took space on every page and stayed empty (the run page and the server
   terminal page already show logs and shells full size). Later, if needed: a header "N running" indicator fed by a
@@ -142,7 +143,7 @@ Settings                                   (Integrations: hidden until built)
 
 - **Sections by runtime** (spec `2026-12-08-settings-table-design.md`): the Docker and Kubernetes sections carry a
   `runtime`; the workspace's **runtime mode** (Settings → Navigation: Docker (default) · Kubernetes · All, stored per workspace,
-  changed with `workspace.edit`) hides the other runtime's section in the sidebar and the ⌘K menu (the ⌘K cluster list too).
+  changed with `workspace.edit`) hides the other runtime's section in the sidebar and the ⌘K menu (its hosts, clusters and apps in ⌘K too).
   Shared sections are always shown. It never hides data: routes and links keep working. Until the mode is loaded the
   menus show the default (`docker`). Inside a section an item is just "Apps"; ⌘K names it "Docker apps" / "Kubernetes apps"
   (`commandTitle`).
