@@ -64,7 +64,7 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 
 | Phase | Items | Goal |
 |---|---|---|
-| 1. Before exposing TimeOps to the Internet | SEC-01, SEC-101, SEC-10, SEC-11, SEC-02, SEC-20, SEC-21, SEC-22, SEC-23 | Close the doors |
+| 1. Before exposing TimeOps to the Internet | SEC-01, SEC-101, SEC-10, SEC-11, SEC-02, SEC-21, SEC-22, SEC-23 | Close the doors |
 | 2. Sessions, process, CI | SEC-24, SEC-100, SEC-80, SEC-81, SEC-102 | Keep them closed |
 | 3. Inbound and outbound policy | SEC-40, SEC-41, SEC-42, SEC-43 | Who may come in, where TimeOps may go |
 | 4. Injection review | SEC-50 to SEC-58 | One pass per class, each with tests |
@@ -108,9 +108,8 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 
 ## 3. Authentication and sessions
 
-- [ ] **SEC-20 Setup token** · S
-  Until the first admin exists, whoever opens the page becomes `system admin` (an early exposure, DNS rebinding on a
-  LAN). Write a one-time token to the log and to a file under the data directory; `POST /auth/setup` requires it.
+- ~~**SEC-20 Setup token**~~ dropped 2026-12-16: whoever installs TimeOps creates the first admin right away. Risk
+  accepted: until then, the first visitor of a new install becomes `system admin`.
 - [ ] **SEC-21 Rate limits for sign-in and setup** · S · depends on SEC-10
   ASP.NET rate limiter on `/auth/login` and `/auth/setup`, partitioned by client IP and by normalized email; `429` with
   `Retry-After`. Review the account lockout (5 failures / 5 minutes) so that an attacker cannot keep the admin locked
@@ -281,7 +280,7 @@ One review per class: find every place, fix, add tests that send the payloads.
   from backups. Limit to state plainly: the master key protects backups and a stolen database, not a host where root
   is already lost.
 - [ ] **SEC-93 Operator hardening guide** · S
-  User guide: TLS, never expose before the first admin, 8080 private, UI on its own domain, MCP only when needed,
+  User guide: TLS, 8080 private, UI on its own domain, MCP only when needed,
   recovery paths (provider console, SSH tunnel, `reset-password`, `reset-access-rules`).
 
 ## 11. Process and tests

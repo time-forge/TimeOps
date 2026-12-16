@@ -25,8 +25,7 @@ container. If the volume exists but the key file does not, it stops instead of c
 database: put the saved key back first.
 
 After the install: save the key apart from the server (`sudo cat /etc/timeops/master.env`), open
-`http://<server-ip>:8080` and create the first admin right away (until one exists, the first visitor becomes the
-system admin). Docker publishes the port past `ufw`/`firewalld`; only the cloud firewall (security group) limits it.
+`http://<server-ip>:8080` and create the first admin. Docker publishes the port past `ufw`/`firewalld`; only the cloud firewall (security group) limits it.
 The page is plain HTTP: put TimeOps behind a domain with HTTPS before real use. **A domain through TimeOps' own proxy:**
 add this server (Servers), add it as a Docker host, install its proxy, then **Settings → Instance domain** (system
 admins): pick the proxy, type the domain (its DNS record pointing to the server), save. The project and service names
@@ -110,8 +109,7 @@ the same string re-create the Secret on another server ([Move to another server]
 back from the cluster when needed:
 `kubectl -n timeops get secret timeops-master-key -o jsonpath='{.data.master\.key}' | base64 -d`.
 
-1. Open `http://localhost:8080` and create the first admin **through the port forward**. Until an admin exists, anyone
-   who opens the page becomes the system admin: never expose TimeOps before this step.
+1. Open `http://localhost:8080` and create the first admin.
 2. Expose it: uncomment the Ingress, set the host, apply again. Behind Traefik and Cloudflare Tunnel no TLS section is
    needed (`ASPNETCORE_FORWARDEDHEADERS_ENABLED` is already on).
 3. Optional, to deploy into this same cluster: the file creates a ServiceAccount `timeops` bound to `cluster-admin` and

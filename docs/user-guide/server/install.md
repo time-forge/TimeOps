@@ -19,8 +19,8 @@ write it down: you give it again on every [update](update.md).
 
 ## Right after
 
-1. **Create the first admin**: open `http://203.0.113.10:8080`. Do it at once: until an admin exists, whoever opens
-   the page becomes the system admin. If the page does not open, allow the port in your provider's firewall.
+1. **Create the first admin**: open `http://203.0.113.10:8080`. If the page does not open, allow the port in your
+   provider's firewall.
 2. **Save the master key** in a password manager, apart from the server. Without it no backup can be read:
 
    ```bash

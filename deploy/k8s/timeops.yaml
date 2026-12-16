@@ -19,8 +19,7 @@
 # key (0.1.0-dev.4 or newer). Upgrading an installation from 0.1.0-dev.3 or older: docs/releases.md, "Upgrade from
 # a version without the master key" (back up first; there is no way back to the old version without that backup).
 #
-# Then expose it (the Ingress at the end of this file, commented out). Never before the first admin exists: until then
-# anyone who opens the page becomes the system admin.
+# Then expose it (the Ingress at the end of this file, commented out).
 #
 # One pod only: the database is SQLite on the volume (one writer). Upgrade = change the image tag and apply again; the
 # Deployment stops the old pod before it starts the new one (Recreate). Do not let this TimeOps deploy itself: the
@@ -185,7 +184,7 @@ spec:
       port: 8080
       targetPort: http
 # ---
-# # Apply after the first admin exists. With Cloudflare Tunnel and a wildcard hostname to Traefik
+# # With Cloudflare Tunnel and a wildcard hostname to Traefik
 # # (docs/user-guide/walkthroughs/cloudflare-tunnel.md) no TLS section is needed; otherwise add one.
 # apiVersion: networking.k8s.io/v1
 # kind: Ingress

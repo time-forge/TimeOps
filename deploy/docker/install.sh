@@ -192,7 +192,6 @@ if [ "$new_key" = true ]; then
 
   ! Save the master key now, apart from this server (password manager): cat $key_file
     Without it no backup can be read.
-  ! Create the first admin right away: until one exists, whoever opens the page becomes the system admin.
-    The page is plain HTTP; put TimeOps behind a domain with HTTPS before using it for real.
+  ! The page is plain HTTP; put TimeOps behind a domain with HTTPS before using it for real.
 EOF
 fi
