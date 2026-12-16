@@ -28,6 +28,7 @@ public sealed class AppService(
     ISecretResolutionService resolution,
     ISecretProtector secrets,
     IAppHealthService health,
+    IWorkspaceAccessService access,
     TimeProvider time,
     IValidator<CreateAppRequest> createValidator,
     IValidator<UpdateAppRequest> updateValidator,
@@ -113,6 +114,9 @@ public sealed class AppService(
         if (!validation.IsValid) return AppError.Validation(validation);
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return AppErrors.NotFound(appId);
+        // Taking it out of a protected environment would lift the protection.
+        if (app.EnvironmentId != request.EnvironmentId
+            && await access.RequireEnvironmentAsync(workspaceId, app.EnvironmentId, ct) is { IsFailed: true } denied) return denied;
 
         // Like every field of the update, the environment is replaced: null = none. Rules are checked on every save.
         var placed = await PlaceAsync(workspaceId, request.EnvironmentId, app.ClusterId, app.Namespace, ct);

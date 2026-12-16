@@ -2,9 +2,6 @@
 
 System admins add the people who can sign in to TimeOps.
 
-> **Workspace roles do not limit access yet.** For now, everyone who can sign in can use every workspace, including server
-> files and terminals. Only add people you trust with that.
-
 ## Add a user
 
 1. Open **Users** at the bottom of the menu. Only system admins see it.
@@ -15,10 +12,29 @@ System admins add the people who can sign in to TimeOps.
    - **System admin**: admin in every workspace; also manages users and the installation.
 4. Press **Create user** and give the person the password yourself. TimeOps sends no email.
 
+## What each role may do
+
+Nobody sees a workspace they have no role in.
+
+| | User | Admin | System admin |
+|---|---|---|---|
+| See everything in the workspace: servers, applications, runs, logs, secret names | yes | yes | yes |
+| Plan, apply, start, stop, restart existing applications; run builds of saved repositories | yes | yes | yes |
+| Apply, start, stop or cancel in a **protected** environment | no | yes | yes |
+| Create, change, uninstall and delete applications | no | yes | yes |
+| Change servers, Docker hosts, clusters, domains, environments, repositories, credentials, secrets | no | yes | yes |
+| Open terminals, use server files, see secret values | no | yes | yes |
+| Create and delete workspaces, manage users | no | no | yes |
+
+Everyone in the workspace can read application files (compose, YAML, Helm values) and logs. Keep passwords in **Secrets**,
+not in those files.
+
+Some buttons still show for people who may not use them: TimeOps then answers that the role does not allow it.
+
 ## Change a role
 
 Press the pencil at the end of the user's row, choose the role and press **Save**. It counts at once; the person does not
-need to sign in again. You cannot change your own role: another system admin does that.
+need to sign in again. Terminals they have open are closed. You cannot change your own role: another system admin does that.
 
 ## Not possible yet
 

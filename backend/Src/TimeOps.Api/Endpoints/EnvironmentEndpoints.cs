@@ -1,7 +1,9 @@
 using System.Security.Claims;
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Environments;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Environments;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -64,6 +66,7 @@ public sealed class EnvironmentEndpoints : IEndpoint
         environments.MapPost(Root, async (Guid workspaceId, CreateEnvironmentRequest request, HttpContext http, IEnvironmentService service,
                     ClaimsPrincipal user, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CreateAsync(workspaceId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Environments.Edit)
             .WithName(Operations.Create)
             .Produces<ApiResponse<EnvironmentResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -73,6 +76,7 @@ public sealed class EnvironmentEndpoints : IEndpoint
         environments.MapPut(Order, async (Guid workspaceId, ReorderEnvironmentsRequest request, HttpContext http, IEnvironmentService service,
                     CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.ReorderAsync(workspaceId, request, ct)))
+            .RequirePermission(Permissions.Environments.Edit)
             .WithName(Operations.Reorder)
             .Produces<ApiResponse<IReadOnlyList<EnvironmentResponse>>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -82,6 +86,7 @@ public sealed class EnvironmentEndpoints : IEndpoint
                     IEnvironmentService service, ClaimsPrincipal user, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, environmentId, request, user.Identity?.Name ?? UnknownUser,
                     ct)))
+            .RequirePermission(Permissions.Environments.Edit)
             .WithName(Operations.Update)
             .Produces<ApiResponse<EnvironmentResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -91,6 +96,7 @@ public sealed class EnvironmentEndpoints : IEndpoint
         environments.MapDelete(ById, async (Guid workspaceId, Guid environmentId, HttpContext http, IEnvironmentService service,
                     CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, environmentId, ct)))
+            .RequirePermission(Permissions.Environments.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)

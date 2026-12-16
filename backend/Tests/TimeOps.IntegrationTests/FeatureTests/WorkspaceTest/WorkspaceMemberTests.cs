@@ -1,7 +1,9 @@
+using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TimeOps.Application.Features.Workspaces;
 using TimeOps.Contracts.Workspaces;
 using TimeOps.Domains.Entities;
 using TimeOps.Infra.Contexts;
@@ -16,13 +18,18 @@ public sealed class WorkspaceMemberTests(TimeOpsApiFactory api) : IClassFixture<
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>The role the Api reports, from the workspace itself and from the list: both must agree.</summary>
+    /// <summary>The role the Api reports, from the workspace itself and from the list: both must agree. Null = not visible at all.</summary>
     private static async Task<string?> RoleAsync(TestWorkspace ws, HttpClient client)
     {
-        var single = await ApiAssert.Success<WorkspaceResponse>(await client.GetAsync(ws.Self, Ct));
-        var list = await ApiAssert.Success<List<WorkspaceResponse>>(await client.GetAsync(TestWorkspace.Route, Ct));
-        Assert.Equal(single.Role, list.Single(w => w.Id == ws.Id).Role);
-        return single.Role;
+        var listed = (await ApiAssert.Success<List<WorkspaceResponse>>(await client.GetAsync(TestWorkspace.Route, Ct))).SingleOrDefault(w => w.Id == ws.Id);
+        var response = await client.GetAsync(ws.Self, Ct);
+        if (listed is null)
+        {
+            await ApiAssert.Error(response, HttpStatusCode.NotFound, WorkspaceErrors.Codes.NotFound);
+            return null;
+        }
+        Assert.Equal(listed.Role, (await ApiAssert.Success<WorkspaceResponse>(response)).Role);
+        return listed.Role;
     }
 
     [Fact]

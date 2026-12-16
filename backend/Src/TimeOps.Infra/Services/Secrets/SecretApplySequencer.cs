@@ -28,7 +28,7 @@ public sealed class SecretApplyGate : IDisposable
 }
 
 /// <summary>
-/// Starts the next pending item of each cluster through <see cref="IAppRunService.StartAsync"/> (its locks decide whether the
+/// Starts the next pending item of each cluster through <see cref="IAppRunService.StartApprovedAsync"/> (its locks decide whether the
 /// cluster is free). The item re-runs the application's <b>current</b> last successful apply: a newer apply made since the
 /// request is not rolled back. One advance at a time per process (<see cref="SecretApplyGate"/>); an item started twice by
 /// two processes would only apply the same snapshot again.
@@ -95,7 +95,7 @@ public sealed class SecretApplySequencer(
         // The user picked this application in "save and apply" (protected ones are unchecked there by default): that choice
         // is the confirmation a protected environment asks for.
         var environment = app!.EnvironmentId is { } environmentId ? await environments.FindAsync(workspaceId, environmentId, none) : null;
-        var started = await runs.StartAsync(workspaceId, item.AppId, new StartAppRunRequest(AppRunMode.Apply, last!.Id, environment?.Name),
+        var started = await runs.StartApprovedAsync(workspaceId, item.AppId, new StartAppRunRequest(AppRunMode.Apply, last!.Id, environment?.Name),
             item.CreatedBy, none);
         // A failed start may have cleared the change tracker: work on a fresh copy of the item.
         var current = await secrets.FindApplyItemAsync(workspaceId, itemId, none);

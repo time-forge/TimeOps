@@ -88,6 +88,17 @@ public sealed class BuildTests(BuildApiFactory api) : IClassFixture<BuildApiFact
         Assert.Equal([api.PathRoot], options.PathRoots);
     }
 
+    /// <summary>The role user may build saved repositories; a directory of the TimeOps machine is a source only an editor adds.</summary>
+    [Fact]
+    public async Task Start_PathBuild_NeedsRepositoryEdit()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var user = ws.As((await TestMember.CreateAsync(api, ws, TimeOps.Domains.Entities.WorkspaceRoles.User)).Client);
+
+        await ApiAssert.Error(await PostAsync(user, PathBuild(Guid.NewGuid(), NewDirectory())), HttpStatusCode.Forbidden,
+            TimeOps.Application.Features.Workspaces.WorkspaceErrors.Codes.PermissionRequired);
+    }
+
     [Fact]
     public async Task Start_PathBuild_SucceedsWithImageStepsAndLog()
     {

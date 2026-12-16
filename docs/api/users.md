@@ -25,5 +25,4 @@ Who can sign in, and with which roles. **System admins only** (policy `SystemAdm
 Not there yet: locking and deleting users. A forgotten password is reset on the host
 (`docs/api/auth.md`).
 
-**Workspace roles are not enforced by most services yet** (`docs/security.md` SEC-30): until then every user can use every
-workspace.
+Changing roles closes the user's open terminals. What a role allows: `docs/api/permissions.md`.

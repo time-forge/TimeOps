@@ -22,9 +22,10 @@ public sealed class TerminalHubClient(HubConnection hub) : IAsyncDisposable
 
     public HubConnection Hub { get; } = hub;
 
-    public static async Task<TerminalHubClient> ConnectAsync(TimeOpsApiFactory api)
+    /// <param name="cookie">Another user's session; null = the factory's system admin.</param>
+    public static async Task<TerminalHubClient> ConnectAsync(TimeOpsApiFactory api, string? cookie = null)
     {
-        var cookie = await api.GetAuthCookieAsync();
+        cookie ??= await api.GetAuthCookieAsync();
         var connection = new HubConnectionBuilder()
             .WithUrl(new Uri(api.Server.BaseAddress, TerminalHub.Route.TrimStart('/')), options =>
             {

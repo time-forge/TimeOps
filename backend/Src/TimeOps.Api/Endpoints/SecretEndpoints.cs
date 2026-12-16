@@ -1,7 +1,9 @@
 using System.Security.Claims;
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Secrets;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Secrets;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -39,6 +41,7 @@ public sealed class SecretEndpoints : IEndpoint
         secrets.MapPost(Root, async (Guid workspaceId, CreateSecretRequest request, ClaimsPrincipal user, HttpContext http, ISecretService service,
                     CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CreateAsync(workspaceId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Secrets.Edit)
             .WithName(Operations.Create)
             .Produces<ApiResponse<WorkspaceSecretResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -48,6 +51,7 @@ public sealed class SecretEndpoints : IEndpoint
         secrets.MapPut(ById, async (Guid workspaceId, Guid secretId, UpdateSecretRequest request, ClaimsPrincipal user, HttpContext http,
                     ISecretService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, secretId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Secrets.Edit)
             .WithName(Operations.Update)
             .Produces<ApiResponse<WorkspaceSecretResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -55,6 +59,7 @@ public sealed class SecretEndpoints : IEndpoint
 
         secrets.MapDelete(ById, async (Guid workspaceId, Guid secretId, HttpContext http, ISecretService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, secretId, ct)))
+            .RequirePermission(Permissions.Secrets.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
@@ -63,6 +68,8 @@ public sealed class SecretEndpoints : IEndpoint
         secrets.MapPost(Apply, async (Guid workspaceId, Guid secretId, ApplySecretRequest request, ClaimsPrincipal user, HttpContext http,
                     ISecretService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.ApplyAsync(workspaceId, secretId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Secrets.Edit)
+            .RequirePermission(Permissions.Apps.Deploy)
             .WithName(Operations.Apply)
             .Produces<ApiResponse<IReadOnlyList<SecretApplyResultResponse>>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)

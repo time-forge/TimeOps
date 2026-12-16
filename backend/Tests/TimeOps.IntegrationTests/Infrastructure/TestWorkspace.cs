@@ -37,6 +37,9 @@ public sealed class TestWorkspace
     /// <summary>A workspace-scoped route: <c>Url(ServerEndpoints.Group)</c> → <c>/api/v1/workspaces/{id}/servers</c>.</summary>
     public string Url(string relative) => $"{Self}/{relative.TrimStart('/')}";
 
+    /// <summary>The same workspace, called by another user.</summary>
+    public TestWorkspace As(HttpClient client) => new(Workspace, client);
+
     /// <summary>Makes a user a member of this workspace (there is no endpoint for it yet).</summary>
     public async Task<WorkspaceMember> AddMemberAsync(TimeOpsApiFactory api, Guid userId, string role)
     {

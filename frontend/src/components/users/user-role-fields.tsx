@@ -83,12 +83,6 @@ export function UserRoleFields({
           {error && <FieldError>{error}</FieldError>}
         </FieldSet>
       )}
-
-      {/* TODO(SEC-30): remove once every service checks workspace roles. */}
-      <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs">
-        Workspace roles do not limit access yet: for now, everyone who can sign in can use every
-        workspace, including server files and terminals. Only add people you trust with that.
-      </p>
     </>
   )
 }

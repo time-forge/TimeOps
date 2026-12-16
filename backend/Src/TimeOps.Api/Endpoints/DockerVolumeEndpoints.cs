@@ -1,6 +1,8 @@
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Docker;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Docker;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -34,6 +36,7 @@ public sealed class DockerVolumeEndpoints : IEndpoint
         volumes.MapDelete(ByName, async (Guid workspaceId, Guid hostId, string name, HttpContext http, IDockerVolumeService service,
                     CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, hostId, new DeleteDockerVolumeRequest(name), ct)))
+            .RequirePermission(Permissions.Docker.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)

@@ -131,8 +131,8 @@ public sealed class WorkspaceSettingsTests(ClusterApiFactory api) : IClassFixtur
         await other.AddMemberAsync(api, foreignAccount.Id, WorkspaceRoles.Admin);
 
         Assert.Equal(RuntimeMode.Docker, (await GetAsync(ws, user)).RuntimeMode);
-        foreach (var refused in new[] { user, foreignAdmin })
-            await ApiAssert.Error(await PutAsync(ws, RuntimeMode.All, client: refused), HttpStatusCode.Forbidden, WorkspaceErrors.Codes.AdminRequired);
+        await ApiAssert.Error(await PutAsync(ws, RuntimeMode.All, client: user), HttpStatusCode.Forbidden, WorkspaceErrors.Codes.PermissionRequired);
+        await ApiAssert.Error(await PutAsync(ws, RuntimeMode.All, client: foreignAdmin), HttpStatusCode.NotFound, WorkspaceErrors.Codes.NotFound);
         Assert.Equal(RuntimeMode.Docker, (await GetAsync(ws)).RuntimeMode);
         Assert.Equal(RuntimeMode.Kubernetes,
             (await ApiAssert.Success<NavigationSettingsResponse>(await PutAsync(ws, RuntimeMode.Kubernetes, client: admin))).RuntimeMode);

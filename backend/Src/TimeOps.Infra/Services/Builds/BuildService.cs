@@ -34,6 +34,7 @@ public sealed class BuildService(
     IOptions<BuildsOptions> options,
     IValidator<StartBuildRequest> startValidator,
     IValidator<BuildRunListRequest> listValidator,
+    IWorkspaceAccessService access,
     TimeProvider time) : IBuildService
 {
     private const string FallbackImageName = "build";
@@ -50,6 +51,8 @@ public sealed class BuildService(
 
         var kind = request.SourceKind.ToDomain();
         if (kind == DomainKind.Path && options.Value.PathRoots.Count == 0) return BuildErrors.PathNotAllowed;
+        // A directory of the TimeOps machine is a new source, like adding a repository.
+        if (kind == DomainKind.Path && await access.RequireAsync(workspaceId, Permissions.Repositories.Edit, ct) is { IsFailed: true } denied) return denied;
         BuildSource source = kind == DomainKind.Repository
             ? new BuildSource.Repository(request.RepositoryId!.Value, string.IsNullOrEmpty(request.Revision) ? App.DefaultSourceRevision : request.Revision)
             : new BuildSource.Path(request.SourcePath!);

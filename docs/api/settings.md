@@ -6,8 +6,8 @@ section has its own typed endpoint. All routes need a session (`docs/api/auth.md
 
 | Method | Route | Who | Body → success | Errors |
 |---|---|---|---|---|
-| GET | `/api/v1/workspaces/{ws}/settings/navigation` | any signed-in user | `NavigationSettingsResponse { runtimeMode, changeToken }`; defaults and `changeToken: null` when never saved | 404 `WORKSPACE_NOT_FOUND` |
-| PUT | `/api/v1/workspaces/{ws}/settings/navigation` | `admin` of the workspace, `system admin` | `UpdateNavigationSettingsRequest { runtimeMode, changeToken? }` → `NavigationSettingsResponse` | 400 `VALIDATION_FAILED`, 403 `WORKSPACE_ADMIN_REQUIRED`, 404 `WORKSPACE_NOT_FOUND`, 409 `CONCURRENCY_CONFLICT` |
+| GET | `/api/v1/workspaces/{ws}/settings/navigation` | every member | `NavigationSettingsResponse { runtimeMode, changeToken }`; defaults and `changeToken: null` when never saved | 404 `WORKSPACE_NOT_FOUND` |
+| PUT | `/api/v1/workspaces/{ws}/settings/navigation` | `workspace.edit` | `UpdateNavigationSettingsRequest { runtimeMode, changeToken? }` → `NavigationSettingsResponse` | 400 `VALIDATION_FAILED`, 403 `WORKSPACE_PERMISSION_REQUIRED`, 404 `WORKSPACE_NOT_FOUND`, 409 `CONCURRENCY_CONFLICT` |
 
 - `runtimeMode`: `docker` (default) | `kubernetes` | `all`. `docker` hides the Kubernetes section of the menus,
   `kubernetes` the Docker section. It never hides data or refuses a call.

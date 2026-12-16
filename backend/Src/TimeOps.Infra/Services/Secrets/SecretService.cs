@@ -30,7 +30,8 @@ public sealed class SecretService(
     IValidator<CreateSecretRequest> createValidator,
     IValidator<UpdateSecretRequest> updateValidator,
     IValidator<ApplySecretRequest> applyValidator,
-    ISecretApplySequencer sequencer) : ISecretService
+    ISecretApplySequencer sequencer,
+    IWorkspaceAccessService access) : ISecretService
 {
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
@@ -141,6 +142,9 @@ public sealed class SecretService(
         if (!seen.Add(appId)) return (null, null, SecretApplyReasons.Duplicate);
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return (null, null, SecretApplyReasons.AppNotFound);
+        // Here, not when the run starts: the sequencer may start it later, for nobody in particular.
+        if ((await access.RequireEnvironmentAsync(workspaceId, app.EnvironmentId, ct)).IsFailed)
+            return (app, null, SecretApplyReasons.ProtectedEnvironment);
         // Using = it resolves this very secret (its name from this group), not merely a secret of the same name. The re-run
         // is the last successful apply's snapshot, so its groups decide (the application's current groups before any apply).
         var last = await apps.FindLastSuccessfulApplyAsync(workspaceId, appId, ct);

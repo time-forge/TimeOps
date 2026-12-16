@@ -11,7 +11,7 @@ public static class WorkspaceErrors
         public const string NotFound = "WORKSPACE_NOT_FOUND";
         public const string SlugTaken = "WORKSPACE_SLUG_TAKEN";
         public const string LastWorkspace = "WORKSPACE_LAST";
-        public const string AdminRequired = "WORKSPACE_ADMIN_REQUIRED";
+        public const string PermissionRequired = "WORKSPACE_PERMISSION_REQUIRED";
     }
 
     public static AppError NotFound(Guid workspaceId) =>
@@ -23,6 +23,7 @@ public static class WorkspaceErrors
     public static AppError LastWorkspace =>
         AppError.Conflict(Codes.LastWorkspace, "The last workspace cannot be deleted.");
 
-    public static AppError AdminRequired =>
-        AppError.Forbidden(Codes.AdminRequired, "Only an admin of this workspace can do this.");
+    /// <param name="permission">One of <see cref="TimeOps.Domains.Entities.Permissions"/>.</param>
+    public static AppError PermissionRequired(string permission) =>
+        AppError.Forbidden(Codes.PermissionRequired, $"Your role in this workspace does not allow this (missing permission: {permission}).");
 }

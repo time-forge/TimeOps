@@ -1435,7 +1435,7 @@ A user's role in one workspace (`WorkspaceMember`, added 2026-12-15; design
 What a role may do in every workspace where someone holds it (`RolePermission`, added 2026-12-15). The permissions
 themselves are constants (`Permissions`, `feature.action`). Only `user` has rows: `admin` and `system admin` hold every
 permission in code (`IWorkspaceAccessService.ListPermissionsAsync`). The migration inserts the first grants
-(`apps.deploy`, `builds.run`) once. Nothing enforces permissions yet (SEC-30).
+(`apps.deploy`, `builds.run`) once. Checked on every call: `docs/api/permissions.md`.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|

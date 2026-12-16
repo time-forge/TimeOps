@@ -129,6 +129,14 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
 
     public async ValueTask AddRunLogAsync(DockerAppRunLog chunk, CancellationToken ct) => await Logs.AddAsync(chunk, ct);
 
+    public async Task<(DockerAppRunMode Mode, Guid? EnvironmentId)?> FindRunTargetAsync(Guid workspaceId, Guid runId, CancellationToken ct)
+    {
+        var target = await Runs.AsNoTracking().Where(r => r.WorkspaceId == workspaceId && r.Id == runId)
+            .Join(Set.Where(a => a.WorkspaceId == workspaceId), r => r.AppId, a => a.Id, (r, a) => new { r.Mode, a.EnvironmentId })
+            .FirstOrDefaultAsync(ct);
+        return target is null ? null : (target.Mode, target.EnvironmentId);
+    }
+
     public async Task<bool> TryCancelQueuedRunAsync(Guid workspaceId, Guid runId, DateTime now, CancellationToken ct) =>
         await Runs.Where(r => r.WorkspaceId == workspaceId && r.Id == runId && r.Status == RunStatus.Queued)
             .ExecuteUpdateAsync(u => u

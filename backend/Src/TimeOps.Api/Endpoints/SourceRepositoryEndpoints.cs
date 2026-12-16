@@ -1,7 +1,9 @@
 using System.Security.Claims;
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.SourceRepositories;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.SourceRepositories;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -48,6 +50,7 @@ public sealed class SourceRepositoryEndpoints : IEndpoint
         repositories.MapPost(Root, async (Guid workspaceId, CreateSourceRepositoryRequest request, ClaimsPrincipal user, HttpContext http,
                     ISourceRepositoryService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CreateAsync(workspaceId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Repositories.Edit)
             .WithName(Operations.Create)
             .Produces<ApiResponse<SourceRepositoryResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -57,6 +60,7 @@ public sealed class SourceRepositoryEndpoints : IEndpoint
         repositories.MapPut(ById, async (Guid workspaceId, Guid repositoryId, UpdateSourceRepositoryRequest request, ClaimsPrincipal user,
                     HttpContext http, ISourceRepositoryService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, repositoryId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Repositories.Edit)
             .WithName(Operations.Update)
             .Produces<ApiResponse<SourceRepositoryResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -66,6 +70,7 @@ public sealed class SourceRepositoryEndpoints : IEndpoint
         repositories.MapDelete(ById, async (Guid workspaceId, Guid repositoryId, HttpContext http, ISourceRepositoryService service,
                     CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, repositoryId, ct)))
+            .RequirePermission(Permissions.Repositories.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
@@ -73,6 +78,7 @@ public sealed class SourceRepositoryEndpoints : IEndpoint
         repositories.MapPost(TestById, async (Guid workspaceId, Guid repositoryId, TestSourceRepositoryRequest request, HttpContext http,
                     ISourceRepositoryService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.TestAsync(workspaceId, repositoryId, request, ct)))
+            .RequirePermission(Permissions.Repositories.Edit)
             .WithName(Operations.TestSaved)
             .Produces<ApiResponse<SourceTestResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -81,6 +87,7 @@ public sealed class SourceRepositoryEndpoints : IEndpoint
         repositories.MapPost(Test, async (Guid workspaceId, TestSourceConnectionRequest request, HttpContext http,
                     ISourceRepositoryService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.TestConnectionAsync(workspaceId, request, ct)))
+            .RequirePermission(Permissions.Repositories.Edit)
             .WithName(Operations.TestConnection)
             .Produces<ApiResponse<SourceTestResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)

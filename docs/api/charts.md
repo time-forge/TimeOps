@@ -22,7 +22,7 @@ come later.
 - **Limits:** index ≤ 64 MiB, archive ≤ 20 MiB and ≤ 200 MiB once decompressed, 30 s per request, 5 redirects, 4 reads
   at a time (`HttpChartRepositoryReader`). Only the two files are read from the archive (the tar is streamed, other
   entries skipped).
-- **Network:** any signed-in user can make the Api fetch a URL they type, as with an application's Helm source. Every
+- **Network:** any member of a workspace can make the Api fetch a URL they type, as with an application's Helm source. Every
   connection (redirects and archive hosts included) refuses link-local addresses (cloud metadata `169.254.169.254`,
   `fe80::/10`), multicast and unspecified addresses; private networks and loopback stay reachable on purpose
   (self-hosted ChartMuseum / Harbor). Errors name the host and HTTP status at most, never response content.

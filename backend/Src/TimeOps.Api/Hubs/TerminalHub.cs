@@ -6,6 +6,8 @@ using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.Terminal;
 using TimeOps.Contracts.Terminal;
 using TimeOps.Provisioning.Ssh;
+using TimeOps.Api.Configs;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Hubs;
 
@@ -28,6 +30,7 @@ public sealed class TerminalHub(ITerminalService terminals, IDockerContainerShel
         public const string Closed = "TerminalClosed";
     }
 
+    [Permission(Permissions.Terminal.Use)]
     public async Task<TerminalOpenResponse> Open(Guid workspaceId, Guid serverId, int columns, int rows)
     {
         if (!TerminalSize.IsValid(columns, rows)) return Failed(TerminalErrors.InvalidSize);
@@ -37,6 +40,7 @@ public sealed class TerminalHub(ITerminalService terminals, IDockerContainerShel
     }
 
     /// <summary>A shell in a pod's container (exec, TTY); <paramref name="container"/> null = the pod's default container.</summary>
+    [Permission(Permissions.Terminal.Use)]
     public async Task<TerminalOpenResponse> OpenPod(Guid workspaceId, Guid clusterId, string ns, string pod, string? container,
         int columns, int rows)
     {
@@ -48,6 +52,7 @@ public sealed class TerminalHub(ITerminalService terminals, IDockerContainerShel
     }
 
     /// <summary>A shell in a running container of a Docker host (name or id), through the Docker API over SSH.</summary>
+    [Permission(Permissions.Terminal.Use)]
     public async Task<TerminalOpenResponse> OpenDockerContainer(Guid workspaceId, Guid dockerHostId, string container, int columns, int rows)
     {
         if (!TerminalSize.IsValid(columns, rows)) return Failed(TerminalErrors.InvalidSize);

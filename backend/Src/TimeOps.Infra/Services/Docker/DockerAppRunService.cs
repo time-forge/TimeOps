@@ -31,6 +31,7 @@ public sealed class DockerAppRunService(
     IEnvironmentRepository environments,
     IValidator<StartDockerAppRunRequest> startValidator,
     IValidator<DockerAppRunListRequest> listValidator,
+    IWorkspaceAccessService access,
     TimeProvider time) : IDockerAppRunService
 {
     private DateTime Now => time.GetUtcNow().UtcDateTime;
@@ -47,6 +48,7 @@ public sealed class DockerAppRunService(
         var host = await hosts.FindAsync(workspaceId, app.DockerHostId, ct);
         if (host is null) return DockerHostErrors.NotFound(app.DockerHostId);
         var mode = request.Mode.ToDomain();
+        if (await CheckAccessAsync(workspaceId, app.EnvironmentId, mode, ct) is { IsFailed: true } denied) return denied;
         // A failed first apply leaves its containers without marking the application deployed: they can be uninstalled too.
         if (mode == DomainMode.Uninstall && !app.OnHost) return DockerAppErrors.NothingToUninstall(app.Name);
         // A protected environment: apply and uninstall change the host, so the user types the environment's name.
@@ -83,6 +85,14 @@ public sealed class DockerAppRunService(
         await apps.SaveChangesAsync(ct);
         queue.Enqueue(run.Id);
         return run.ToResponse();
+    }
+
+    /// <summary>A plan changes nothing; an uninstall removes what only an editor may remove.</summary>
+    private async Task<Result> CheckAccessAsync(Guid workspaceId, Guid? environmentId, DomainMode mode, CancellationToken ct)
+    {
+        if (mode == DomainMode.Plan) return Result.Ok();
+        if (mode == DomainMode.Uninstall && await access.RequireAsync(workspaceId, Permissions.Apps.Edit, ct) is { IsFailed: true } denied) return denied;
+        return await access.RequireEnvironmentAsync(workspaceId, environmentId, ct);
     }
 
     public async Task<Result<PagedResponse<DockerAppRunResponse>>> ListAsync(Guid workspaceId, DockerAppRunListRequest request, CancellationToken ct)
@@ -139,6 +149,8 @@ public sealed class DockerAppRunService(
 
     public async Task<Result<DockerAppRunResponse>> CancelAsync(Guid workspaceId, Guid runId, CancellationToken ct)
     {
+        if (await apps.FindRunTargetAsync(workspaceId, runId, ct) is { } target
+            && await CheckAccessAsync(workspaceId, target.EnvironmentId, target.Mode, ct) is { IsFailed: true } denied) return denied;
         if (await apps.TryCancelQueuedRunAsync(workspaceId, runId, Now, ct))
         {
             var cancelled = (await apps.FindRunAsync(workspaceId, runId, ct))!.ToResponse();

@@ -8,8 +8,8 @@ using TimeOps.Application.Abstractions;
 namespace TimeOps.Api.Configs;
 
 /// <summary>
-/// Named authorization policies. Role → policy mapping lives only in <see cref="AuthConfig"/>. Roles inside a workspace
-/// are not policies: services check them (<c>IWorkspaceAccessService</c>).
+/// Named authorization policies. Role → policy mapping lives only in <see cref="AuthConfig"/>. Access inside a workspace is
+/// declared per endpoint (<see cref="WorkspaceAuthorization"/>).
 /// </summary>
 public static class Policies
 {
@@ -53,6 +53,9 @@ public static class AuthConfig
                 .Build())
             .AddPolicy(Policies.SystemAdmin, policy => policy.RequireAuthenticatedUser().AddRequirements(new SystemAdminRequirement()));
         services.AddScoped<IAuthorizationHandler, SystemAdminHandler>();
+        services.AddScoped<IAuthorizationHandler, WorkspaceAccessHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, WorkspaceAccessResultHandler>();
+        services.AddHostedService<EndpointAccessCheck>();
 
         // Who acts (audit trail): the request's user instead of Infra's default "no actor".
         services.AddHttpContextAccessor();

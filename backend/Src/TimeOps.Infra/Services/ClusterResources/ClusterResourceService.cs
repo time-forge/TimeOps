@@ -6,6 +6,7 @@ using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.ClusterResources;
+using TimeOps.Application.Features.Workspaces;
 using TimeOps.Application.Services;
 using TimeOps.Contracts.ClusterResources;
 using TimeOps.Domains.Entities;
@@ -22,6 +23,7 @@ public sealed class ClusterResourceService(
     IAppRepository apps,
     ISecretProtector secrets,
     IAuditService audit,
+    IWorkspaceAccessService access,
     IValidator<ReplaceResourceRequest> replaceValidator) : IClusterResourceService
 {
     private const string NodeNameField = "nodeName";
@@ -100,6 +102,8 @@ public sealed class ClusterResourceService(
         var target = Target(kind, ns);
         if (target.IsFailed) return target.ToResult();
         var (resource, scope) = target.Value;
+        if (resource == ResourceKinds.Secret
+            && await access.RequireAsync(workspaceId, Permissions.Secrets.Reveal, ct) is { IsFailed: true } denied) return denied;
         return await ClusterApiCalls.RunAsync<ResourceYamlResponse>(clusters, connector, workspaceId, clusterId, async (session, _) =>
         {
             var live = await session.Rest.GetAsync(ResourceKinds.ObjectPath(resource, scope, name), ct);
@@ -127,6 +131,12 @@ public sealed class ClusterResourceService(
         if (target.IsFailed) return target.ToResult();
         var (resource, scope) = target.Value;
         if (!resource.Allows(ResourceActions.Edit)) return ClusterResourceErrors.ReadOnly(resource.Kind);
+        if (resource == ResourceKinds.Secret)
+        {
+            // The answer holds the values too, like the "data" endpoint.
+            foreach (var permission in (string[])[Permissions.Secrets.Edit, Permissions.Secrets.Reveal])
+                if (await access.RequireAsync(workspaceId, permission, ct) is { IsFailed: true } denied) return denied;
+        }
 
         return await ClusterApiCalls.RunAsync<ResourceYamlResponse>(clusters, connector, workspaceId, clusterId, async (session, _) =>
         {

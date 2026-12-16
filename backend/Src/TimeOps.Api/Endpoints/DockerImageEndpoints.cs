@@ -1,6 +1,8 @@
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Docker;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Docker;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -37,6 +39,7 @@ public sealed class DockerImageEndpoints : IEndpoint
 
         images.MapPost(Prune, async (Guid workspaceId, Guid hostId, HttpContext http, IDockerImageService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.PruneAsync(workspaceId, hostId, ct)))
+            .RequirePermission(Permissions.Docker.Edit)
             .WithName(Operations.Prune)
             .Produces<ApiResponse<DockerImagePruneResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
@@ -53,6 +56,7 @@ public sealed class DockerImageEndpoints : IEndpoint
         images.MapPost(Tags, async (Guid workspaceId, Guid hostId, string id, DockerImageTagRequest request, HttpContext http,
                     IDockerImageService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.AddTagAsync(workspaceId, hostId, id, request, ct)))
+            .RequirePermission(Permissions.Docker.Edit)
             .WithName(Operations.AddTag)
             .Produces<ApiResponse<DockerImageDetailResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -62,6 +66,7 @@ public sealed class DockerImageEndpoints : IEndpoint
         images.MapDelete(Tags, async (Guid workspaceId, Guid hostId, string id, string reference, HttpContext http, IDockerImageService service,
                     CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.RemoveTagAsync(workspaceId, hostId, id, new DockerImageTagRequest(reference), ct)))
+            .RequirePermission(Permissions.Docker.Edit)
             .WithName(Operations.RemoveTag)
             .Produces<ApiResponse<DockerImageDetailResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -71,6 +76,7 @@ public sealed class DockerImageEndpoints : IEndpoint
 
         images.MapDelete(ById, async (Guid workspaceId, Guid hostId, string id, HttpContext http, IDockerImageService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, hostId, new DeleteDockerImageRequest(id), ct)))
+            .RequirePermission(Permissions.Docker.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)

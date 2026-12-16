@@ -18,6 +18,7 @@ public static class SecretApplyReasons
     public const string NotUsing = "The application does not use this secret.";
     public const string NeverApplied = "The application was never applied: there is nothing in the cluster to update. Apply it from its page.";
     public const string NotDeployed = "The application is not deployed any more (uninstalled).";
+    public const string ProtectedEnvironment = "Your role may not deploy to this protected environment.";
     public const string Duplicate = "The application is listed twice.";
 
     public static string NotStarted(string message) => $"The run could not start: {message}";

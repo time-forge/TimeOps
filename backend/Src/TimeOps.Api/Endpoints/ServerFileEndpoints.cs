@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Http.Features;
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.ServerFiles;
 using TimeOps.Application.Features.Settings;
 using TimeOps.Contracts.ServerFiles;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -34,7 +36,7 @@ public sealed class ServerFileEndpoints : IEndpoint
 
     public void Map(RouteGroupBuilder group)
     {
-        var files = group.MapGroup(ServerGroup + Group).WithTags(Tag);
+        var files = group.MapGroup(ServerGroup + Group).WithTags(Tag).RequirePermission(Permissions.Files.Use);
 
         files.MapGet(Root, async (Guid workspaceId, Guid serverId, string? path, HttpContext http, IServerFileService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.ListAsync(workspaceId, serverId, path, ct)))

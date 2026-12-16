@@ -84,6 +84,9 @@ public interface IAppRepository : IRepository<App>
 
     ValueTask AddRunLogAsync(AppRunLog chunk, CancellationToken ct);
 
+    /// <summary>What a run does and the environment its application is in now, untracked; null when missing.</summary>
+    Task<(AppRunMode Mode, Guid? EnvironmentId)?> FindRunTargetAsync(Guid workspaceId, Guid runId, CancellationToken ct);
+
     /// <summary>Compare-and-swap queued → cancelled. False when the worker already claimed it (or it ended).</summary>
     Task<bool> TryCancelQueuedRunAsync(Guid workspaceId, Guid runId, DateTime now, CancellationToken ct);
 

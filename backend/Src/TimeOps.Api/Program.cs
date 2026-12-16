@@ -70,7 +70,7 @@ if (app.Environment.IsDevelopment())
 
 // Probes (anonymous; the UI fallback skips their paths).
 app.MapTimeOpsHealth();
-app.MapEndpoints(app.MapGroup(ApiRoutes.Prefix));
+app.MapEndpoints(app.MapGroup(ApiRoutes.Prefix).RequireWorkspaceAccess());
 app.MapHub<RunsHub>(RunsHub.Route);
 app.MapHub<BuildsHub>(BuildsHub.Route);
 // A shell must not outlive the sign-in: SignalR closes the connection when the cookie it started with expires.

@@ -1,6 +1,8 @@
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Docker;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Docker;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -46,6 +48,7 @@ public sealed class DockerContainerEndpoints : IEndpoint
         containers.MapPost(Actions, async (Guid workspaceId, Guid hostId, DockerContainerActionRequest request, HttpContext http,
                     IDockerContainerService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.ActAsync(workspaceId, hostId, request, ct)))
+            .RequirePermission(Permissions.Docker.Edit)
             .WithName(Operations.Act)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -56,6 +59,7 @@ public sealed class DockerContainerEndpoints : IEndpoint
         containers.MapDelete(ByName, async (Guid workspaceId, Guid hostId, string container, HttpContext http, IDockerContainerService service,
                     CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, hostId, new DeleteDockerContainerRequest(container), ct)))
+            .RequirePermission(Permissions.Docker.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)

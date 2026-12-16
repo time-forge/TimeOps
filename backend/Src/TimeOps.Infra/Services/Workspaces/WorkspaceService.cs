@@ -29,7 +29,8 @@ public sealed class WorkspaceService(
     {
         var items = await workspaces.ListAsync(ct);
         var roles = await access.ListRolesAsync(items.Select(w => w.Id).ToList(), ct);
-        return Result.Ok<IReadOnlyList<WorkspaceResponse>>(items.Select(w => w.ToResponse(roles.GetValueOrDefault(w.Id))).ToList());
+        return Result.Ok<IReadOnlyList<WorkspaceResponse>>(
+            items.Where(w => roles.ContainsKey(w.Id)).Select(w => w.ToResponse(roles[w.Id])).ToList());
     }
 
     public async Task<Result<WorkspaceResponse>> GetAsync(Guid workspaceId, CancellationToken ct)

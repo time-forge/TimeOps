@@ -1,5 +1,7 @@
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Workspaces;
 using TimeOps.Contracts.Workspaces;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -38,6 +40,7 @@ public sealed class WorkspaceEndpoints : IEndpoint
 
         workspaces.MapPost(Root, async (CreateWorkspaceRequest request, HttpContext http, IWorkspaceService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CreateAsync(request, ct)))
+            .RequireAuthorization(Policies.SystemAdmin)
             .WithName(Operations.Create)
             .Produces<ApiResponse<WorkspaceResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -45,6 +48,7 @@ public sealed class WorkspaceEndpoints : IEndpoint
 
         workspaces.MapPut(ById, async (Guid workspaceId, UpdateWorkspaceRequest request, HttpContext http, IWorkspaceService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, request, ct)))
+            .RequirePermission(Permissions.Workspace.Edit)
             .WithName(Operations.Update)
             .Produces<ApiResponse<WorkspaceResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -53,6 +57,7 @@ public sealed class WorkspaceEndpoints : IEndpoint
 
         workspaces.MapDelete(ById, async (Guid workspaceId, HttpContext http, IWorkspaceService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, ct)))
+            .RequireAuthorization(Policies.SystemAdmin)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)

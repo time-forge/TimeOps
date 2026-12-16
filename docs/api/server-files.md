@@ -5,7 +5,7 @@ and start with `/api/v1/workspaces/{ws}/servers/{id}/files`. Design:
 `docs/superpowers/specs/2026-12-15-server-files-design.md`.
 
 TimeOps logs in with the server's stored user and credential and **requires the pinned host key**. Everything runs with
-the rights of that user: there is no sudo. Every signed-in user may use it, like the terminal (SEC-30).
+the rights of that user: there is no sudo. Every route needs the permission `files.use` (`docs/api/permissions.md`).
 
 | Method | Route | Input → success | Errors (besides the common ones) |
 |---|---|---|---|

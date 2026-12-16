@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Docker;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Docker;
 using TimeOps.Contracts.Runs;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -45,6 +47,7 @@ public sealed class DockerHostEndpoints : IEndpoint
         hosts.MapPost(Root, async (Guid workspaceId, CreateDockerHostRequest request, ClaimsPrincipal user, HttpContext http,
                     IDockerHostService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CreateAsync(workspaceId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Docker.Edit)
             .WithName(Operations.Create)
             .Produces<ApiResponse<DockerHostResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -53,12 +56,14 @@ public sealed class DockerHostEndpoints : IEndpoint
 
         hosts.MapPost(Check, async (Guid workspaceId, Guid hostId, HttpContext http, IDockerHostService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CheckAsync(workspaceId, hostId, ct)))
+            .RequirePermission(Permissions.Docker.Edit)
             .WithName(Operations.Check)
             .Produces<ApiResponse<DockerHostResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
 
         hosts.MapDelete(ById, async (Guid workspaceId, Guid hostId, HttpContext http, IDockerHostService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, hostId, ct)))
+            .RequirePermission(Permissions.Docker.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
@@ -138,6 +143,7 @@ public sealed class DockerAppEndpoints : IEndpoint
         apps.MapPost(Root, async (Guid workspaceId, CreateDockerAppRequest request, ClaimsPrincipal user, HttpContext http,
                     IDockerAppService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CreateAsync(workspaceId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Apps.Edit)
             .WithName(Operations.Create)
             .Produces<ApiResponse<DockerAppResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -147,6 +153,7 @@ public sealed class DockerAppEndpoints : IEndpoint
         apps.MapPut(ById, async (Guid workspaceId, Guid appId, UpdateDockerAppRequest request, ClaimsPrincipal user, HttpContext http,
                     IDockerAppService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, appId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Apps.Edit)
             .WithName(Operations.Update)
             .Produces<ApiResponse<DockerAppResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -155,6 +162,7 @@ public sealed class DockerAppEndpoints : IEndpoint
         // Reads the containers on the host now (SSH); never polled by a worker.
         apps.MapPost(Refresh, async (Guid workspaceId, Guid appId, HttpContext http, IDockerAppService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.RefreshAsync(workspaceId, appId, ct)))
+            .RequireMember()
             .WithName(Operations.Refresh)
             .Produces<ApiResponse<DockerAppResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
@@ -169,6 +177,7 @@ public sealed class DockerAppEndpoints : IEndpoint
                  })
             apps.MapPost(route, async (Guid workspaceId, Guid appId, HttpContext http, IDockerAppControlService service, CancellationToken ct) =>
                     ApiResults.FromResult(http, await action(service, workspaceId, appId, ct)))
+                .RequirePermission(Permissions.Apps.Deploy)
                 .WithName(name)
                 .Produces<ApiResponse<DockerAppResponse>>()
                 .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
@@ -178,6 +187,7 @@ public sealed class DockerAppEndpoints : IEndpoint
         // POST: a read that exposes a secret is an action (audited), never cached or prefetched like a GET.
         apps.MapPost(RevealTemplateValue, async (Guid workspaceId, Guid appId, string input, HttpContext http, IDockerAppService service,
                 CancellationToken ct) => ApiResults.FromResult(http, await service.RevealTemplateValueAsync(workspaceId, appId, input, ct)))
+            .RequirePermission(Permissions.Secrets.Reveal)
             .WithName(Operations.RevealTemplateValue)
             .Produces<ApiResponse<DockerTemplateValueResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
@@ -188,6 +198,7 @@ public sealed class DockerAppEndpoints : IEndpoint
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, appId,
                     new DeleteDockerAppOptions(forget ?? false, uninstall ?? false, deleteVolumes ?? false, confirmEnvironment),
                     user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Apps.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -228,6 +239,7 @@ public sealed class DockerAppRunEndpoints : IEndpoint
         workspace.MapPost(AppRunsRoute, async (Guid workspaceId, Guid appId, StartDockerAppRunRequest request, ClaimsPrincipal user, HttpContext http,
                     IDockerAppRunService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.StartAsync(workspaceId, appId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Apps.Deploy)
             .WithName(Operations.Start)
             .Produces<ApiResponse<DockerAppRunResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -257,6 +269,7 @@ public sealed class DockerAppRunEndpoints : IEndpoint
 
         runs.MapPost(Cancel, async (Guid workspaceId, Guid runId, HttpContext http, IDockerAppRunService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CancelAsync(workspaceId, runId, ct)))
+            .RequirePermission(Permissions.Apps.Deploy)
             .WithName(Operations.Cancel)
             .Produces<ApiResponse<DockerAppRunResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)

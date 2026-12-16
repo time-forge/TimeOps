@@ -92,6 +92,9 @@ public interface IDockerAppRepository : IRepository<DockerApp>
 
     ValueTask AddRunLogAsync(DockerAppRunLog chunk, CancellationToken ct);
 
+    /// <summary>What a run does and the environment its application is in now, untracked; null when missing.</summary>
+    Task<(DockerAppRunMode Mode, Guid? EnvironmentId)?> FindRunTargetAsync(Guid workspaceId, Guid runId, CancellationToken ct);
+
     /// <summary>Compare-and-swap queued → cancelled. False when the worker already claimed it (or it ended).</summary>
     Task<bool> TryCancelQueuedRunAsync(Guid workspaceId, Guid runId, DateTime now, CancellationToken ct);
 

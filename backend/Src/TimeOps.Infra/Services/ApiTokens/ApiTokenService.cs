@@ -3,6 +3,7 @@ using FluentValidation;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.ApiTokens;
+using TimeOps.Application.Features.Workspaces;
 using TimeOps.Application.Services;
 using TimeOps.Contracts.ApiTokens;
 using TimeOps.Domains.Entities;
@@ -15,6 +16,7 @@ public sealed class ApiTokenService(
     IApiTokenRepository tokens,
     IWorkspaceRepository workspaces,
     IUserRepository users,
+    IWorkspaceAccessService access,
     ICurrentActor actor,
     IAuditService audit,
     TimeProvider time,
@@ -41,8 +43,10 @@ public sealed class ApiTokenService(
         var name = request.Name.Trim();
         if (await tokens.NameExistsAsync(userId, name, now, ct)) return ApiTokenErrors.NameTaken(name);
         var names = await WorkspaceNamesAsync(ct);
+        // One the user may not use answers like one that does not exist. A role lost later counts on every call (MCP).
+        var roles = await access.ListRolesAsync(request.WorkspaceIds, ct);
         foreach (var workspaceId in request.WorkspaceIds)
-            if (!names.ContainsKey(workspaceId)) return ApiTokenErrors.WorkspaceNotFound(workspaceId);
+            if (!names.ContainsKey(workspaceId) || !roles.ContainsKey(workspaceId)) return ApiTokenErrors.WorkspaceNotFound(workspaceId);
 
         var value = ApiTokenValues.Generate();
         var token = new ApiToken(userId, name, ApiTokenValues.Hash(value), value[..ApiToken.DisplayPrefixLength], request.Scopes.Distinct().ToList(),

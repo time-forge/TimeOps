@@ -1,7 +1,9 @@
 using System.Security.Claims;
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.SecretGroups;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.SecretGroups;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -36,6 +38,7 @@ public sealed class SecretGroupEndpoints : IEndpoint
         groups.MapPost(Root, async (Guid workspaceId, CreateSecretGroupRequest request, ClaimsPrincipal user, HttpContext http,
                     ISecretGroupService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CreateAsync(workspaceId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Secrets.Edit)
             .WithName(Operations.Create)
             .Produces<ApiResponse<SecretGroupResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -45,6 +48,7 @@ public sealed class SecretGroupEndpoints : IEndpoint
         groups.MapPut(ById, async (Guid workspaceId, Guid groupId, UpdateSecretGroupRequest request, ClaimsPrincipal user, HttpContext http,
                     ISecretGroupService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, groupId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Secrets.Edit)
             .WithName(Operations.Update)
             .Produces<ApiResponse<SecretGroupResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -53,6 +57,7 @@ public sealed class SecretGroupEndpoints : IEndpoint
 
         groups.MapDelete(ById, async (Guid workspaceId, Guid groupId, HttpContext http, ISecretGroupService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, groupId, ct)))
+            .RequirePermission(Permissions.Secrets.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)

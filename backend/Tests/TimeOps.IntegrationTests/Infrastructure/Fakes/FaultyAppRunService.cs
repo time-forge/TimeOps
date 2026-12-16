@@ -16,6 +16,10 @@ public sealed class FaultyAppRunService(AppRunService inner, ConcurrentDictionar
     public Task<Result<AppRunResponse>> StartAsync(Guid workspaceId, Guid appId, StartAppRunRequest request, string triggeredBy, CancellationToken ct) =>
         throwOnStart.ContainsKey(appId) ? throw new InvalidOperationException(FaultMessage) : inner.StartAsync(workspaceId, appId, request, triggeredBy, ct);
 
+    public Task<Result<AppRunResponse>> StartApprovedAsync(Guid workspaceId, Guid appId, StartAppRunRequest request, string triggeredBy,
+        CancellationToken ct) =>
+        throwOnStart.ContainsKey(appId) ? throw new InvalidOperationException(FaultMessage) : inner.StartApprovedAsync(workspaceId, appId, request, triggeredBy, ct);
+
     public Task<Result<PagedResponse<AppRunResponse>>> ListAsync(Guid workspaceId, AppRunListRequest request, CancellationToken ct) =>
         inner.ListAsync(workspaceId, request, ct);
 

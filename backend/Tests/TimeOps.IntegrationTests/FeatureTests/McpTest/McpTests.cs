@@ -206,6 +206,30 @@ public sealed class McpTests(McpTests.McpApiFactory api) : IClassFixture<McpTest
         Assert.Equal(HttpStatusCode.OK, (await PostListToolsAsync(api.CreateClient(), $"{BearerScheme} {created.Value}")).StatusCode);
     }
 
+    /// <summary>"All workspaces" means all of the user's, as they are at the time of the call.</summary>
+    [Fact]
+    public async Task AllWorkspacesToken_SeesOnlyWorkspacesWithARole()
+    {
+        var mine = await TestWorkspace.CreateAsync(api);
+        var other = await TestWorkspace.CreateAsync(api);
+        var (user, client) = await CreateSignedInUserAsync(api);
+        var member = await mine.AddMemberAsync(api, user.Id, WorkspaceRoles.User);
+        await using var mcp = await ConnectAsync(api, (await CreateAsync(client, Request(allWorkspaces: true))).Value);
+
+        Assert.Equal([mine.Id], await ListWorkspaceIdsAsync(mcp));
+        var foreign = await mcp.CallToolAsync(ApplicationTools.ListApplicationsName,
+            new Dictionary<string, object?> { ["workspace"] = other.Workspace.Slug }, cancellationToken: Ct);
+        Assert.True(foreign.IsError);
+
+        using (var scope = api.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TimeOps.Infra.Contexts.AppDbContext>();
+            db.Remove((await db.FindAsync<WorkspaceMember>([member.Id], Ct))!);
+            await db.SaveChangesAsync(Ct);
+        }
+        Assert.Empty(await ListWorkspaceIdsAsync(mcp));
+    }
+
     [Fact]
     public async Task Post_ExpiredToken_ReturnsUnauthorized()
     {

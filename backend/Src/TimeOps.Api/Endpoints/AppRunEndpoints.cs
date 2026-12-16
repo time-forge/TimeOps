@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Apps;
 using TimeOps.Contracts.Apps;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Runs;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -38,6 +40,7 @@ public sealed class AppRunEndpoints : IEndpoint
         workspace.MapPost(AppRunsRoute, async (Guid workspaceId, Guid appId, StartAppRunRequest request, ClaimsPrincipal user, HttpContext http,
                     IAppRunService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.StartAsync(workspaceId, appId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Apps.Deploy)
             .WithName(Operations.Start)
             .Produces<ApiResponse<AppRunResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -67,6 +70,7 @@ public sealed class AppRunEndpoints : IEndpoint
 
         runs.MapPost(Cancel, async (Guid workspaceId, Guid runId, HttpContext http, IAppRunService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CancelAsync(workspaceId, runId, ct)))
+            .RequirePermission(Permissions.Apps.Deploy)
             .WithName(Operations.Cancel)
             .Produces<ApiResponse<AppRunResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)

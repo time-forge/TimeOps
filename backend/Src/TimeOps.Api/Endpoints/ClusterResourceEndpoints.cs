@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.ClusterResources;
 using TimeOps.Contracts.ClusterResources;
+using TimeOps.Domains.Entities;
 using TimeOps.Kubernetes.Resources;
 
 namespace TimeOps.Api.Endpoints;
@@ -88,6 +90,7 @@ public sealed class ClusterResourceEndpoints : IEndpoint
                     NeverCache(http);
                     return ApiResults.FromResult(http, await service.RevealAsync(workspaceId, clusterId, ns ?? string.Empty, name, ct));
                 })
+            .RequirePermission(Permissions.Secrets.Reveal)
             .WithName(Operations.RevealSecret)
             .Produces<ApiResponse<SecretDataResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -100,6 +103,8 @@ public sealed class ClusterResourceEndpoints : IEndpoint
                     NeverCache(http);
                     return ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, clusterId, ns ?? string.Empty, name, request, ct));
                 })
+            .RequirePermission(Permissions.Secrets.Reveal)
+            .RequirePermission(Permissions.Secrets.Edit)
             .WithName(Operations.UpdateSecret)
             .Produces<ApiResponse<SecretDataResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -110,6 +115,7 @@ public sealed class ClusterResourceEndpoints : IEndpoint
         resources.MapPatch(ConfigMapData, async (Guid workspaceId, Guid clusterId, string name, [FromQuery(Name = NamespaceQuery)] string? ns,
                     UpdateConfigMapDataRequest request, HttpContext http, IClusterConfigMapService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, clusterId, ns ?? string.Empty, name, request, ct)))
+            .RequirePermission(Permissions.Clusters.Edit)
             .WithName(Operations.UpdateConfigMap)
             .Produces<ApiResponse<ConfigMapDataResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -132,6 +138,7 @@ public sealed class ClusterResourceEndpoints : IEndpoint
         resources.MapPut(ByName, async (Guid workspaceId, Guid clusterId, string kind, string name, [FromQuery(Name = NamespaceQuery)] string? ns,
                     ReplaceResourceRequest request, HttpContext http, IClusterResourceService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.ReplaceAsync(workspaceId, clusterId, kind, ns, name, request, ct)))
+            .RequirePermission(Permissions.Clusters.Edit)
             .WithName(Operations.Replace)
             .Produces<ApiResponse<ResourceYamlResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -144,6 +151,7 @@ public sealed class ClusterResourceEndpoints : IEndpoint
         resources.MapDelete(ByName, async (Guid workspaceId, Guid clusterId, string kind, string name, [FromQuery(Name = NamespaceQuery)] string? ns,
                     string? uid, HttpContext http, IClusterResourceService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, clusterId, kind, ns, name, uid, ct)))
+            .RequirePermission(Permissions.Clusters.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -155,6 +163,7 @@ public sealed class ClusterResourceEndpoints : IEndpoint
         resources.MapPost(Restart, async (Guid workspaceId, Guid clusterId, string kind, string name, [FromQuery(Name = NamespaceQuery)] string? ns,
                     HttpContext http, IWorkloadService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.RestartAsync(workspaceId, clusterId, kind, ns ?? string.Empty, name, ct)))
+            .RequirePermission(Permissions.Apps.Deploy)
             .WithName(Operations.Restart)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -164,6 +173,7 @@ public sealed class ClusterResourceEndpoints : IEndpoint
         resources.MapPost(Scale, async (Guid workspaceId, Guid clusterId, string kind, string name, [FromQuery(Name = NamespaceQuery)] string? ns,
                     ScaleWorkloadRequest request, HttpContext http, IWorkloadService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.ScaleAsync(workspaceId, clusterId, kind, ns ?? string.Empty, name, request, ct)))
+            .RequirePermission(Permissions.Apps.Deploy)
             .WithName(Operations.Scale)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)

@@ -235,7 +235,8 @@ public sealed class InstanceDomainTests(DockerApiFactory api) : IClassFixture<Do
     public async Task NonAdmin_IsForbidden()
     {
         var ws = await TestWorkspace.CreateAsync(api);
-        var (_, user) = await ApiTokenRequests.CreateSignedInUserAsync(api);
+        var (account, user) = await ApiTokenRequests.CreateSignedInUserAsync(api);
+        await ws.AddMemberAsync(api, account.Id, TimeOps.Domains.Entities.WorkspaceRoles.Admin); // of the workspace, not the system
 
         Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync(InstanceUrl(ws), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await PutAsync(ws, Guid.NewGuid(), "ops.example.com", client: user)).StatusCode);

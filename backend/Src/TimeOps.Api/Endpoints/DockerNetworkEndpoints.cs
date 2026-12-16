@@ -1,6 +1,8 @@
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Docker;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Docker;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -33,6 +35,7 @@ public sealed class DockerNetworkEndpoints : IEndpoint
 
         networks.MapDelete(ById, async (Guid workspaceId, Guid hostId, string id, HttpContext http, IDockerNetworkService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, hostId, new DeleteDockerNetworkRequest(id), ct)))
+            .RequirePermission(Permissions.Docker.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -42,6 +45,7 @@ public sealed class DockerNetworkEndpoints : IEndpoint
 
         networks.MapPost(Prune, async (Guid workspaceId, Guid hostId, HttpContext http, IDockerNetworkService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.PruneAsync(workspaceId, hostId, ct)))
+            .RequirePermission(Permissions.Docker.Edit)
             .WithName(Operations.Prune)
             .Produces<ApiResponse<DockerNetworkPruneResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)

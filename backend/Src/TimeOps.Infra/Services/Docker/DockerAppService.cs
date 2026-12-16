@@ -37,6 +37,7 @@ public sealed class DockerAppService(
     IValidator<DockerAppListRequest> listValidator,
     IDockerAppRunService runs,
     IEnvironmentRepository environments,
+    IWorkspaceAccessService access,
     ILogger<DockerAppService> logger,
     TimeProvider time) : IDockerAppService
 {
@@ -126,6 +127,9 @@ public sealed class DockerAppService(
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return DockerAppErrors.NotFound(appId);
         if (app.Role == DockerAppRole.Instance) return DockerAppErrors.System(app.Name);
+        // Taking it out of a protected environment would lift the protection.
+        if (app.EnvironmentId != request.EnvironmentId
+            && await access.RequireEnvironmentAsync(workspaceId, app.EnvironmentId, ct) is { IsFailed: true } denied) return denied;
         // Form and compose file never disagree: a template application changes its inputs, a compose one its file.
         if (app.Template is not null != (request.Inputs is not null) || app.Template is not null && request.Compose is not null)
             return DockerAppErrors.TemplateMismatch(app.Template is not null);

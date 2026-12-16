@@ -1,6 +1,8 @@
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Credentials;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Credentials;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -41,6 +43,7 @@ public sealed class CredentialEndpoints : IEndpoint
         credentials.MapPost(Root, async (Guid workspaceId, CreateCredentialRequest request, HttpContext http, ICredentialService service,
                     CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CreateAsync(workspaceId, request, ct)))
+            .RequirePermission(Permissions.Credentials.Edit)
             .WithName(Operations.Create)
             .Produces<ApiResponse<CredentialResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -50,6 +53,7 @@ public sealed class CredentialEndpoints : IEndpoint
         credentials.MapPut(ById, async (Guid workspaceId, Guid credentialId, UpdateCredentialRequest request, HttpContext http,
                     ICredentialService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, credentialId, request, ct)))
+            .RequirePermission(Permissions.Credentials.Edit)
             .WithName(Operations.Update)
             .Produces<ApiResponse<CredentialResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -59,6 +63,7 @@ public sealed class CredentialEndpoints : IEndpoint
         credentials.MapDelete(ById, async (Guid workspaceId, Guid credentialId, HttpContext http, ICredentialService service,
                     CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, credentialId, ct)))
+            .RequirePermission(Permissions.Credentials.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)

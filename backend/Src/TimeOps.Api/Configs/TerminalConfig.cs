@@ -18,7 +18,11 @@ internal static class TerminalConfig
             .Validate(options => options.IsValid(), InvalidMessage)
             .ValidateOnStart();
         services.AddSingleton<ITerminalEvents, SignalRTerminalEvents>();
-        services.AddSignalR(hubs => hubs.AddFilter<HubActorFilter>()) // audit actor inside hub methods
+        services.AddSignalR(hubs =>
+            {
+                hubs.AddFilter<HubActorFilter>(); // the current user inside hub methods
+                hubs.AddFilter<HubAccessFilter>(); // then what that user may call
+            })
             .AddHubOptions<TerminalHub>(hub => hub.MaximumReceiveMessageSize = TerminalHub.MaxReceiveMessageBytes);
         return services;
     }

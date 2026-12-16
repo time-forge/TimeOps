@@ -1,5 +1,7 @@
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Profiles;
 using TimeOps.Contracts.Profiles;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -41,6 +43,7 @@ public sealed class ProfileEndpoints : IEndpoint
 
         profiles.MapPost(Root, async (Guid workspaceId, CreateProfileRequest request, HttpContext http, IProfileService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CreateAsync(workspaceId, request, ct)))
+            .RequirePermission(Permissions.Servers.Edit)
             .WithName(Operations.Create)
             .Produces<ApiResponse<WorkspaceProfileDetailResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -50,6 +53,7 @@ public sealed class ProfileEndpoints : IEndpoint
         profiles.MapPut(ById, async (Guid workspaceId, Guid profileId, UpdateProfileRequest request, HttpContext http, IProfileService service,
                 CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, profileId, request, ct)))
+            .RequirePermission(Permissions.Servers.Edit)
             .WithName(Operations.Update)
             .Produces<ApiResponse<WorkspaceProfileDetailResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -58,6 +62,7 @@ public sealed class ProfileEndpoints : IEndpoint
 
         profiles.MapDelete(ById, async (Guid workspaceId, Guid profileId, HttpContext http, IProfileService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, profileId, ct)))
+            .RequirePermission(Permissions.Servers.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
@@ -65,6 +70,7 @@ public sealed class ProfileEndpoints : IEndpoint
         // Workspace-scoped like the editor that calls it; parsing needs no workspace data.
         profiles.MapPost(Validate, (ValidateProfileRequest request, HttpContext http, IProfileService service) =>
                 ApiResults.Ok(http, service.Validate(request)))
+            .RequirePermission(Permissions.Servers.Edit)
             .WithName(Operations.ValidateYaml)
             .Produces<ApiResponse<ProfileValidationResponse>>();
     }

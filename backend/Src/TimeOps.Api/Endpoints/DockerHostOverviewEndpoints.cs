@@ -1,6 +1,8 @@
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Docker;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Docker;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -32,6 +34,7 @@ public sealed class DockerHostOverviewEndpoints : IEndpoint
 
         host.MapPost(BuildCachePrune, async (Guid workspaceId, Guid hostId, HttpContext http, IDockerHostOverviewService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.PruneBuildCacheAsync(workspaceId, hostId, ct)))
+            .RequirePermission(Permissions.Docker.Edit)
             .WithName(Operations.PruneBuildCache)
             .Produces<ApiResponse<DockerBuildCachePruneResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)

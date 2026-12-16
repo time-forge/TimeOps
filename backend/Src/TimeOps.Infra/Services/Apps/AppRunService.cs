@@ -32,12 +32,19 @@ public sealed class AppRunService(
     ISecretProtector secrets,
     IValidator<StartAppRunRequest> startValidator,
     IValidator<AppRunListRequest> listValidator,
+    IWorkspaceAccessService access,
     TimeProvider time) : IAppRunService
 {
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
-    public async Task<Result<AppRunResponse>> StartAsync(Guid workspaceId, Guid appId, StartAppRunRequest request, string triggeredBy,
-        CancellationToken ct)
+    public Task<Result<AppRunResponse>> StartAsync(Guid workspaceId, Guid appId, StartAppRunRequest request, string triggeredBy,
+        CancellationToken ct) => StartAsync(workspaceId, appId, request, triggeredBy, approved: false, ct);
+
+    public Task<Result<AppRunResponse>> StartApprovedAsync(Guid workspaceId, Guid appId, StartAppRunRequest request, string triggeredBy,
+        CancellationToken ct) => StartAsync(workspaceId, appId, request, triggeredBy, approved: true, ct);
+
+    private async Task<Result<AppRunResponse>> StartAsync(Guid workspaceId, Guid appId, StartAppRunRequest request, string triggeredBy,
+        bool approved, CancellationToken ct)
     {
         var validation = await startValidator.ValidateAsync(request, ct);
         if (!validation.IsValid) return AppError.Validation(validation);
@@ -46,6 +53,7 @@ public sealed class AppRunService(
         var cluster = await clusters.FindAsync(workspaceId, app.ClusterId, ct);
         if (cluster is null) return ClusterErrors.NotFound(app.ClusterId);
         var mode = request.Mode.ToDomain();
+        if (!approved && await CheckAccessAsync(workspaceId, app.EnvironmentId, mode, ct) is { IsFailed: true } denied) return denied;
         if (mode == AppRunMode.Uninstall && app.InventoryCount == 0) return AppErrors.NothingToUninstall(app.Name);
         // A protected environment: apply and uninstall change the cluster, so the user types the environment's name.
         if (mode is AppRunMode.Apply or AppRunMode.Uninstall && app.EnvironmentId is { } environmentId
@@ -81,6 +89,14 @@ public sealed class AppRunService(
         await apps.SaveChangesAsync(ct);
         queue.Enqueue(run.Id);
         return run.ToResponse();
+    }
+
+    /// <summary>A plan changes nothing; an uninstall removes what only an editor may remove.</summary>
+    private async Task<Result> CheckAccessAsync(Guid workspaceId, Guid? environmentId, AppRunMode mode, CancellationToken ct)
+    {
+        if (mode == AppRunMode.Plan) return Result.Ok();
+        if (mode == AppRunMode.Uninstall && await access.RequireAsync(workspaceId, Permissions.Apps.Edit, ct) is { IsFailed: true } denied) return denied;
+        return await access.RequireEnvironmentAsync(workspaceId, environmentId, ct);
     }
 
     public async Task<Result<PagedResponse<AppRunResponse>>> ListAsync(Guid workspaceId, AppRunListRequest request, CancellationToken ct)
@@ -133,6 +149,8 @@ public sealed class AppRunService(
 
     public async Task<Result<AppRunResponse>> CancelAsync(Guid workspaceId, Guid runId, CancellationToken ct)
     {
+        if (await apps.FindRunTargetAsync(workspaceId, runId, ct) is { } target
+            && await CheckAccessAsync(workspaceId, target.EnvironmentId, target.Mode, ct) is { IsFailed: true } denied) return denied;
         if (await apps.TryCancelQueuedRunAsync(workspaceId, runId, Now, ct))
         {
             var cancelled = (await apps.FindRunAsync(workspaceId, runId, ct))!.ToResponse();

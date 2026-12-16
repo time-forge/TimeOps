@@ -1,6 +1,7 @@
 using FluentResults;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Features.Docker;
+using TimeOps.Application.Features.Workspaces;
 using TimeOps.Contracts.Docker;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
@@ -16,7 +17,8 @@ public sealed class DockerAppControlService(
     IDockerAppRepository apps,
     IDockerContainerService containers,
     IDockerAppService appService,
-    ISecretProtector secrets) : IDockerAppControlService
+    ISecretProtector secrets,
+    IWorkspaceAccessService access) : IDockerAppControlService
 {
     public Task<Result<DockerAppResponse>> StartAsync(Guid workspaceId, Guid appId, CancellationToken ct) =>
         RunAsync(workspaceId, appId, [DockerContainerAction.Start], ct);
@@ -33,6 +35,7 @@ public sealed class DockerAppControlService(
         var app = await apps.FindAsync(workspaceId, appId, ct);
         if (app is null) return DockerAppErrors.NotFound(appId);
         if (app.Role != DockerAppRole.App) return DockerAppErrors.System(app.Name);
+        if (await access.RequireEnvironmentAsync(workspaceId, app.EnvironmentId, ct) is { IsFailed: true } denied) return denied;
         if (await apps.HasActiveRunAsync(workspaceId, appId, ct)) return DockerAppErrors.RunActive(app.Name);
 
         var listed = await containers.ListAsync(workspaceId, app.DockerHostId, ct);

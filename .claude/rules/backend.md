@@ -327,5 +327,12 @@ public readonly record struct SecretScope(Guid WorkspaceId, string Purpose); // 
   Every endpoint declares `.WithName(Operations.Xxx)` (OpenAPI `operationId`, used by the generated TS types: part of
   the contract) and `.Produces<ApiResponse<T>>()` for its success shape.
 - No business logic, repositories or `DbContext` in endpoints.
+- **Access** (`Configs/WorkspaceAuthorization.cs`, `docs/api/permissions.md`): every route with `{workspaceId}` gets the
+  membership check by itself (404 for an outsider). A write also declares `.RequirePermission(Permissions.X.Y)`, or
+  `.RequireMember()` when it changes nothing; a write that declares neither stops the start. A GET that returns secret
+  values declares a permission too. Hub methods name the parameter `workspaceId` and use `[Permission(...)]`.
+- What depends on the request or the data (run mode, protected environment, kind of object) is checked in the service with
+  `IWorkspaceAccessService.RequireAsync` / `RequireEnvironmentAsync`. Both fail without a user: code a worker also runs
+  needs a method of its own without the check (`IAppRunService.StartApprovedAsync`).
 - Startup work that touches external resources (migrations, seeding) runs in a hosted service
   (`Workers/DatabaseInitializer`, registered first so it runs before Data Protection reads the key ring).

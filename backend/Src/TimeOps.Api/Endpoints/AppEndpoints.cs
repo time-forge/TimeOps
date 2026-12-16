@@ -1,7 +1,9 @@
 using System.Security.Claims;
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Apps;
 using TimeOps.Contracts.Apps;
 using TimeOps.Contracts.Common;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -49,6 +51,7 @@ public sealed class AppEndpoints : IEndpoint
         apps.MapPost(Root, async (Guid workspaceId, CreateAppRequest request, ClaimsPrincipal user, HttpContext http, IAppService service,
                     CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CreateAsync(workspaceId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Apps.Edit)
             .WithName(Operations.Create)
             .Produces<ApiResponse<AppResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -58,6 +61,7 @@ public sealed class AppEndpoints : IEndpoint
         apps.MapPut(ById, async (Guid workspaceId, Guid appId, UpdateAppRequest request, ClaimsPrincipal user, HttpContext http,
                     IAppService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, appId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Apps.Edit)
             .WithName(Operations.Update)
             .Produces<ApiResponse<AppResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -65,6 +69,7 @@ public sealed class AppEndpoints : IEndpoint
 
         apps.MapDelete(ById, async (Guid workspaceId, Guid appId, bool? forget, HttpContext http, IAppService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, appId, forget ?? false, ct)))
+            .RequirePermission(Permissions.Apps.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)

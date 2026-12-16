@@ -130,13 +130,11 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 
 - [ ] **SEC-30 Workspace membership and role policies** · L · **gate: before adding a user you would not give every server**
   Done: three fixed roles and workspace members (`docs/superpowers/specs/2026-12-15-workspace-members-design.md`).
-  Also done: permissions per role (`Permissions`, `role_permissions`), stored and resolved but not checked yet.
-  Still open: only `system admin`, and the workspace's `admin` for the navigation setting, are enforced; any signed-in
-  user can do everything else in every workspace. System admins can already create users (Users page, decided
-  2026-12-15, `docs/api/users.md`); the dialog warns that roles do not limit access yet. Remove that warning
-  (`user-role-fields.tsx`, `docs/user-guide/users.md`, `docs/api/users.md`) when this item is done.
-  Membership per workspace, policies per role, every service checks through `IWorkspaceAccessService`; opening a terminal is a
-  permission of its own, and so is the Files page (SFTP: reads and writes what the SSH user can); protected environments need a higher role. Tests for every denial.
+  Also done (2026-12-16): permissions per role, enforced (`docs/api/permissions.md`). An outsider gets 404 from every workspace
+  endpoint, a member without the permission 403; a write that declares nothing stops the start. Hubs, MCP and access
+  tokens follow the same roles. Tests: `SecurityTest/WorkspaceAccess/`, over every endpoint of the route table.
+  Still open: a page where system admins choose what `user` may do, and hiding buttons a role may not use. Known limit: a
+  live log subscription survives the loss of the role until the run ends or the page closes.
 - [ ] **SEC-31 Access token limits** · M · later, depends on SEC-40
   Maximum lifetime, allowed client IPs per token.
 

@@ -1,6 +1,8 @@
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Servers;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Servers;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -56,6 +58,7 @@ public sealed class ServerEndpoints : IEndpoint
 
         servers.MapPost(TestConnection, async (Guid workspaceId, TestConnectionRequest request, HttpContext http, IServerConnectionService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.TestAsync(workspaceId, request, ct)))
+            .RequirePermission(Permissions.Servers.Edit)
             .WithName(Operations.Test)
             .Produces<ApiResponse<TestConnectionResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -63,6 +66,7 @@ public sealed class ServerEndpoints : IEndpoint
 
         servers.MapPost(Root, async (Guid workspaceId, CreateServerRequest request, HttpContext http, IServerService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CreateAsync(workspaceId, request, ct)))
+            .RequirePermission(Permissions.Servers.Edit)
             .WithName(Operations.Create)
             .Produces<ApiResponse<ServerDetailResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -72,6 +76,7 @@ public sealed class ServerEndpoints : IEndpoint
 
         servers.MapPut(ById, async (Guid workspaceId, Guid serverId, UpdateServerRequest request, HttpContext http, IServerService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, serverId, request, ct)))
+            .RequirePermission(Permissions.Servers.Edit)
             .WithName(Operations.Update)
             .Produces<ApiResponse<ServerDetailResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -81,6 +86,7 @@ public sealed class ServerEndpoints : IEndpoint
 
         servers.MapDelete(ById, async (Guid workspaceId, Guid serverId, HttpContext http, IServerService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, serverId, ct)))
+            .RequirePermission(Permissions.Servers.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
@@ -88,6 +94,7 @@ public sealed class ServerEndpoints : IEndpoint
         // POST, not DELETE with a body: some proxies and clients drop DELETE bodies.
         servers.MapPost(DeleteMany, async (Guid workspaceId, DeleteServersRequest request, HttpContext http, IServerService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteManyAsync(workspaceId, request, ct)))
+            .RequirePermission(Permissions.Servers.Edit)
             .WithName(Operations.DeleteMany)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)

@@ -1,7 +1,9 @@
 using System.Security.Claims;
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Clusters;
 using TimeOps.Contracts.Clusters;
 using TimeOps.Contracts.Common;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -52,6 +54,7 @@ public sealed class ClusterEndpoints : IEndpoint
         clusters.MapPost(FromServer, async (Guid workspaceId, CreateClusterFromServerRequest request, ClaimsPrincipal user, HttpContext http,
                     IClusterService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CreateFromServerAsync(workspaceId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Clusters.Edit)
             .WithName(Operations.CreateFromServer)
             .Produces<ApiResponse<ClusterResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -61,6 +64,7 @@ public sealed class ClusterEndpoints : IEndpoint
         clusters.MapPost(Import, async (Guid workspaceId, ImportClusterRequest request, ClaimsPrincipal user, HttpContext http,
                     IClusterService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.ImportAsync(workspaceId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Clusters.Edit)
             .WithName(Operations.Import)
             .Produces<ApiResponse<ClusterResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -70,6 +74,7 @@ public sealed class ClusterEndpoints : IEndpoint
         clusters.MapPut(Kubeconfig, async (Guid workspaceId, Guid clusterId, ReplaceKubeconfigRequest request, ClaimsPrincipal user,
                     HttpContext http, IClusterService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.ReplaceKubeconfigAsync(workspaceId, clusterId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Clusters.Edit)
             .WithName(Operations.ReplaceKubeconfig)
             .Produces<ApiResponse<ClusterResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -78,6 +83,7 @@ public sealed class ClusterEndpoints : IEndpoint
         clusters.MapPost(RefreshCredentials, async (Guid workspaceId, Guid clusterId, ClaimsPrincipal user, HttpContext http,
                     IClusterService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.RefreshCredentialsAsync(workspaceId, clusterId, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Clusters.Edit)
             .WithName(Operations.RefreshCredentials)
             .Produces<ApiResponse<ClusterResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -86,6 +92,7 @@ public sealed class ClusterEndpoints : IEndpoint
 
         clusters.MapPost(Test, async (Guid workspaceId, Guid clusterId, HttpContext http, IClusterService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.TestAsync(workspaceId, clusterId, ct)))
+            .RequirePermission(Permissions.Clusters.Edit)
             .WithName(Operations.Test)
             .Produces<ApiResponse<ClusterResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
@@ -93,6 +100,7 @@ public sealed class ClusterEndpoints : IEndpoint
 
         clusters.MapDelete(ById, async (Guid workspaceId, Guid clusterId, HttpContext http, IClusterService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, clusterId, ct)))
+            .RequirePermission(Permissions.Clusters.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)

@@ -1,0 +1,49 @@
+# Permissions
+
+Who may call what inside a workspace. The user's role in the workspace gives permissions (`Permissions`,
+`role_permissions`); both are read from the database on every call, so a change counts at once.
+
+| Check | Answer when it fails |
+|---|---|
+| The user has a role in the workspace (`system admin`: in every one) | 404 `WORKSPACE_NOT_FOUND`, the same as for a workspace that does not exist |
+| The role holds the permission of the endpoint | 403 `WORKSPACE_PERMISSION_REQUIRED`; the message names the permission |
+
+Every route under `/api/v1/workspaces/{ws}` can answer both; the other API pages do not repeat them. Reading needs only a
+role, unless the table says otherwise. `GET /api/v1/workspaces` lists only workspaces the user has a role in. Creating and
+deleting a workspace, and the instance domain, are for system admins (members get 403
+`FORBIDDEN`, outsiders 404).
+
+`admin` and `system admin` hold every permission. `user` holds the ones marked *default*.
+
+| Permission | Needed for |
+|---|---|
+| `apps.deploy` (default) | Plan, apply, cancel; start, stop, restart a Docker application; restart or scale a workload of a Kubernetes application |
+| `apps.deploy_protected` | In a protected environment, in addition: apply, uninstall, cancel (a plan needs only `apps.deploy`), start, stop, restart, scale; moving an application out of it; unprotecting or deleting the environment |
+| `apps.edit` | Create, change, delete an application; start an uninstall |
+| `builds.run` (default) | Start, cancel, repeat a build |
+| `repositories.edit` | Source repositories and their tests; a build from a directory of the TimeOps machine |
+| `servers.edit` | Servers, connection tests, provisioning profiles and runs |
+| `docker.edit` | Docker hosts, their proxy and addresses, containers, images, volumes, networks |
+| `clusters.edit` | Clusters and every object on them, an application's included (edit, delete); restart or scale a workload that is not an application's |
+| `domains.edit` | Domains of Docker applications, base domains, their checks |
+| `environments.edit` | Environments and their rules |
+| `terminal.use` | Open a shell on a server, in a pod or in a container |
+| `files.use` | Server files, reading included |
+| `secrets.reveal` | Values: a cluster Secret's data or YAML, a stored value of a Docker template |
+| `secrets.edit` | Workspace secrets and groups; a cluster Secret's values (with `secrets.reveal`, because the answer holds them; through its YAML also with `clusters.edit`) |
+| `credentials.edit` | Credentials |
+| `workspace.edit` | Name, slug and settings of the workspace |
+
+- **Save and apply** (`POST /secrets/{id}/apply`) needs `secrets.edit` and `apps.deploy`. Applications in a protected
+  environment are `skipped` with the reason when the user lacks `apps.deploy_protected`.
+- **Protected environments guard deploys made through TimeOps**, not every way to touch the workload. `clusters.edit`,
+  `docker.edit`, `domains.edit` and `terminal.use` act on the cluster or host itself and reach protected applications too:
+  give them only to people you would let deploy there.
+- **Every member reads configuration and logs**: compose files, YAML, Helm values, run and container logs. A password typed
+  into them is visible to all; put it in a workspace secret. `apps.edit` can also read a secret indirectly, by deploying
+  an application that prints it.
+- **Refreshing a Docker application** reads its containers and needs only a role.
+- **Hubs** check the same: terminals answer with the error code, live logs fail the call with `CODE: message`. A viewer
+  already subscribed to a run keeps receiving it until the run ends or the page closes, even when the role is taken away.
+- **Access tokens** never reach further than their user: a workspace the user has no role in is refused when the token is
+  created (400 `API_TOKEN_WORKSPACE_NOT_FOUND`) and invisible to every MCP tool.

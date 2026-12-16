@@ -70,8 +70,8 @@ and is **required** on object routes of namespaced kinds (ignored for `nodes`, `
 - **Secrets:** lists and details never contain values: the Api strips `data`, `stringData`, the
   `kubectl.kubernetes.io/last-applied-configuration` annotation and `managedFields` (Helm release Secrets included).
   Values come only from `GET /secrets/{name}/data` (decoded) and the Secret's YAML (`data` in base64, like kubectl);
-  both send `Cache-Control: no-store` and are audited as `secret.reveal`. Everyone signed in may read and change them
-  for now; permissions will guard these endpoints (`.RequireAuthorization(...)`) without changing the services.
+  both send `Cache-Control: no-store` and are audited as `secret.reveal`. They need `secrets.reveal`, changing them
+  also `secrets.edit` (`docs/api/permissions.md`).
 - **Secret values and deploys:** keys listed in `storeKeys` are filled from a workspace secret by a TimeOps
   application (its managed Secret, or `stringData` of a Secret in a YAML source): its next apply writes that value
   again. Other keys of an application's Secret keep the cluster's value (generated-secret preservation). Pods read a

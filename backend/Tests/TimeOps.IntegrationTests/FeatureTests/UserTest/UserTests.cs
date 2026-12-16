@@ -146,7 +146,8 @@ public sealed class UserTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiF
 
         Assert.Equal(2, updated.Workspaces.Count);
         var roles = (await ApiAssert.Success<List<WorkspaceResponse>>(await client.GetAsync(TestWorkspace.Route, Ct))).ToDictionary(w => w.Id, w => w.Role);
-        Assert.Equal((WorkspaceRoles.Admin, null, WorkspaceRoles.User), (roles[changed.Id], roles[removed.Id], roles[added.Id]));
+        Assert.Equal((WorkspaceRoles.Admin, WorkspaceRoles.User), (roles[changed.Id], roles[added.Id]));
+        Assert.DoesNotContain(removed.Id, roles.Keys);
 
         using var scope = api.Services.CreateScope();
         var entry = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Set<AuditEvent>().AsNoTracking()

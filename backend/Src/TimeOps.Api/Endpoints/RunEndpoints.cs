@@ -1,7 +1,9 @@
 using System.Security.Claims;
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Runs;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Runs;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -36,6 +38,7 @@ public sealed class RunEndpoints : IEndpoint
         workspace.MapPost(ServerRuns, async (Guid workspaceId, Guid serverId, StartRunRequest request, ClaimsPrincipal user,
                     HttpContext http, IRunService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.StartAsync(workspaceId, serverId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Servers.Edit)
             .WithName(Operations.Start)
             .Produces<ApiResponse<RunResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -68,6 +71,7 @@ public sealed class RunEndpoints : IEndpoint
 
         runs.MapPost(Cancel, async (Guid workspaceId, Guid runId, HttpContext http, IRunService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CancelAsync(workspaceId, runId, ct)))
+            .RequirePermission(Permissions.Servers.Edit)
             .WithName(Operations.CancelRun)
             .Produces<ApiResponse<RunResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
@@ -75,6 +79,7 @@ public sealed class RunEndpoints : IEndpoint
 
         runs.MapDelete(ById, async (Guid workspaceId, Guid runId, HttpContext http, IRunService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, runId, ct)))
+            .RequirePermission(Permissions.Servers.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
@@ -84,6 +89,7 @@ public sealed class RunEndpoints : IEndpoint
         runs.MapPost(DeleteMany, async (Guid workspaceId, DeleteRunsRequest request, HttpContext http, IRunService service,
                     CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteManyAsync(workspaceId, request, ct)))
+            .RequirePermission(Permissions.Servers.Edit)
             .WithName(Operations.DeleteManyRuns)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)

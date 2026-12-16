@@ -1,6 +1,8 @@
 using System.Security.Claims;
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Settings;
 using TimeOps.Contracts.Settings;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -32,6 +34,7 @@ public sealed class WorkspaceSettingsEndpoints : IEndpoint
         settings.MapPut(Navigation, async (Guid workspaceId, UpdateNavigationSettingsRequest request, ClaimsPrincipal user, HttpContext http,
                     IWorkspaceSettingsService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.UpdateNavigationAsync(workspaceId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Workspace.Edit)
             .WithName(Operations.UpdateNavigation)
             .Produces<ApiResponse<NavigationSettingsResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)

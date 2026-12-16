@@ -122,6 +122,19 @@ public sealed class ApiTokenApiTests(TimeOpsApiFactory api) : IClassFixture<Time
     }
 
     [Fact]
+    public async Task Create_ForAWorkspaceWithoutARole_AnswersLikeAnUnknownOne()
+    {
+        var mine = await TestWorkspace.CreateAsync(api);
+        var other = await TestWorkspace.CreateAsync(api);
+        var (user, client) = await CreateSignedInUserAsync(api);
+        await mine.AddMemberAsync(api, user.Id, WorkspaceRoles.User);
+
+        await ApiAssert.Error(await client.PostAsJsonAsync(Mine, Request(workspaceIds: [mine.Id, other.Id]), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, ApiTokenErrors.Codes.WorkspaceNotFound);
+        await CreateAsync(client, Request(workspaceIds: [mine.Id]));
+    }
+
+    [Fact]
     public async Task Revoke_Own_SetsRevoked_AndIsIdempotent()
     {
         var (_, client) = await CreateSignedInUserAsync(api);

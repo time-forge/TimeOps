@@ -21,6 +21,7 @@ public sealed class EnvironmentService(
     ISecretGroupRepository secretGroups,
     IWorkspaceRepository workspaces,
     IAuditService audit,
+    IWorkspaceAccessService access,
     TimeProvider time,
     IValidator<CreateEnvironmentRequest> createValidator,
     IValidator<UpdateEnvironmentRequest> updateValidator,
@@ -67,6 +68,8 @@ public sealed class EnvironmentService(
         if (!validation.IsValid) return AppError.Validation(validation);
         var environment = await environments.FindAsync(workspaceId, environmentId, ct);
         if (environment is null) return EnvironmentErrors.NotFound(environmentId);
+        // Lifting the protection opens every application in it: only for those who may deploy there anyway.
+        if (!request.Protected && await access.RequireEnvironmentAsync(workspaceId, environmentId, ct) is { IsFailed: true } denied) return denied;
         var name = request.Name.Trim();
         if (await environments.NameExistsAsync(workspaceId, AppEnvironment.Normalize(name), environmentId, ct)) return EnvironmentErrors.NameTaken(name);
         var placeCheck = await CheckPlacesAsync(workspaceId, request.Rules, ct);
@@ -99,6 +102,7 @@ public sealed class EnvironmentService(
     {
         var environment = await environments.FindAsync(workspaceId, environmentId, ct);
         if (environment is null) return EnvironmentErrors.NotFound(environmentId);
+        if (await access.RequireEnvironmentAsync(workspaceId, environmentId, ct) is { IsFailed: true } denied) return denied;
         if (await secretGroups.ListNamesScopedToEnvironmentAsync(workspaceId, environmentId, ct) is { Count: > 0 } groups)
             return EnvironmentErrors.InUse(environment.Name, groups);
         // Applications keep running, unlabelled (FK SET NULL); decided 2026-11-13.

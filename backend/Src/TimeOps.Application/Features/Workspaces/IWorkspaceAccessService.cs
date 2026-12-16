@@ -1,3 +1,4 @@
+using FluentResults;
 using TimeOps.Domains.Entities;
 
 namespace TimeOps.Application.Features.Workspaces;
@@ -19,6 +20,18 @@ public interface IWorkspaceAccessService
     /// others, empty without a role.
     /// </summary>
     Task<IReadOnlySet<string>> ListPermissionsAsync(Guid workspaceId, CancellationToken ct);
+
+    /// <summary>
+    /// For what an endpoint cannot declare because it depends on the request or the data (an uninstall, a Secret's YAML):
+    /// <c>WORKSPACE_PERMISSION_REQUIRED</c> unless the current user holds <paramref name="permission"/>. Fails without a user.
+    /// </summary>
+    Task<Result> RequireAsync(Guid workspaceId, string permission, CancellationToken ct);
+
+    /// <summary>
+    /// <see cref="RequireAsync"/> of <see cref="Permissions.Apps.DeployProtected"/> when the environment is protected; null or
+    /// unprotected always passes (the endpoint declares <see cref="Permissions.Apps.Deploy"/>).
+    /// </summary>
+    Task<Result> RequireEnvironmentAsync(Guid workspaceId, Guid? environmentId, CancellationToken ct);
 
     /// <summary><see cref="GetRoleAsync"/> for many workspaces; one without a role is missing.</summary>
     Task<IReadOnlyDictionary<Guid, string>> ListRolesAsync(IReadOnlyCollection<Guid> workspaceIds, CancellationToken ct);

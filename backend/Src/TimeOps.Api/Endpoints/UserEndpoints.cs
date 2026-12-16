@@ -1,4 +1,5 @@
 using TimeOps.Api.Configs;
+using TimeOps.Application.Features.Terminal;
 using TimeOps.Application.Features.Users;
 using TimeOps.Contracts.Users;
 
@@ -37,8 +38,14 @@ public sealed class UserEndpoints : IEndpoint
             .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
 
-        users.MapPut(RolesOf, async (Guid userId, UpdateUserRolesRequest request, HttpContext http, IUserService service, CancellationToken ct) =>
-                ApiResults.FromResult(http, await service.UpdateRolesAsync(userId, request, ct)))
+        users.MapPut(RolesOf, async (Guid userId, UpdateUserRolesRequest request, HttpContext http, IUserService service,
+                ITerminalService terminals, CancellationToken ct) =>
+            {
+                var result = await service.UpdateRolesAsync(userId, request, ct);
+                // Permissions are checked when a terminal opens: an open one must not outlive them.
+                if (result.IsSuccess) await terminals.CloseAllForUserAsync(userId);
+                return ApiResults.FromResult(http, result);
+            })
             .WithName(Operations.UpdateRoles)
             .Produces<ApiResponse<UserResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)

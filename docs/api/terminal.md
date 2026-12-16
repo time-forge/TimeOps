@@ -4,8 +4,8 @@ An interactive shell (PTY, `xterm-256color`) in the browser: SSH on a server (`O
 (`OpenPod`, see "Pod shells"), or exec in a Docker host's container (`OpenDockerContainer`, see "Docker container
 shells"). Design:
 `docs/superpowers/specs/2026-11-10-server-terminal-design.md`. There is no REST endpoint: everything goes through the
-hub, authenticated by the same session cookie as the Api. Every signed-in user may open a terminal (permissions come
-later).
+hub, authenticated by the same session cookie as the Api. Opening needs the permission
+`terminal.use` (`docs/api/permissions.md`).
 
 TimeOps logs in with the server's stored user and credential and **requires the pinned host key**; the shell runs as
 that user (type `sudo` yourself when needed). Terminal input and output are never logged or stored.

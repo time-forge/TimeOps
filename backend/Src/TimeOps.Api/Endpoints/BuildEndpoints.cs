@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Builds;
 using TimeOps.Contracts.Builds;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Runs;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -38,6 +40,7 @@ public sealed class BuildEndpoints : IEndpoint
         builds.MapPost(Root, async (Guid workspaceId, StartBuildRequest request, ClaimsPrincipal user, HttpContext http, IBuildService service,
                     CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.StartAsync(workspaceId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Builds.Run)
             .WithName(Operations.Start)
             .Produces<ApiResponse<BuildRunResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -71,6 +74,7 @@ public sealed class BuildEndpoints : IEndpoint
 
         builds.MapPost(Cancel, async (Guid workspaceId, Guid runId, HttpContext http, IBuildService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CancelAsync(workspaceId, runId, ct)))
+            .RequirePermission(Permissions.Builds.Run)
             .WithName(Operations.Cancel)
             .Produces<ApiResponse<BuildRunResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
@@ -79,6 +83,7 @@ public sealed class BuildEndpoints : IEndpoint
         builds.MapPost(Rebuild, async (Guid workspaceId, Guid runId, ClaimsPrincipal user, HttpContext http, IBuildService service,
                     CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.RebuildAsync(workspaceId, runId, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Builds.Run)
             .WithName(Operations.Rebuild)
             .Produces<ApiResponse<BuildRunResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)

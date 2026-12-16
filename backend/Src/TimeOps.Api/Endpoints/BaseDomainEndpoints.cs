@@ -1,6 +1,8 @@
 using System.Security.Claims;
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.DomainNames;
 using TimeOps.Contracts.DomainNames;
+using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
@@ -37,6 +39,7 @@ public sealed class BaseDomainEndpoints : IEndpoint
         baseDomains.MapPost(Root, async (Guid workspaceId, CreateBaseDomainRequest request, ClaimsPrincipal user, HttpContext http,
                     IBaseDomainService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CreateAsync(workspaceId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Domains.Edit)
             .WithName(Operations.Create)
             .Produces<ApiResponse<BaseDomainResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
@@ -46,6 +49,7 @@ public sealed class BaseDomainEndpoints : IEndpoint
         baseDomains.MapPut(ById, async (Guid workspaceId, Guid baseDomainId, UpdateBaseDomainRequest request, ClaimsPrincipal user,
                     HttpContext http, IBaseDomainService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.UpdateAsync(workspaceId, baseDomainId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Domains.Edit)
             .WithName(Operations.Update)
             .Produces<ApiResponse<BaseDomainResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
@@ -53,12 +57,14 @@ public sealed class BaseDomainEndpoints : IEndpoint
         baseDomains.MapDelete(ById, async (Guid workspaceId, Guid baseDomainId, ClaimsPrincipal user, HttpContext http,
                     IBaseDomainService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.DeleteAsync(workspaceId, baseDomainId, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Domains.Edit)
             .WithName(Operations.Delete)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
 
         baseDomains.MapPost(Check, async (Guid workspaceId, Guid baseDomainId, HttpContext http, IBaseDomainService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.CheckAsync(workspaceId, baseDomainId, ct)))
+            .RequirePermission(Permissions.Domains.Edit)
             .WithName(Operations.Check)
             .Produces<ApiResponse<BaseDomainResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
