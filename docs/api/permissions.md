@@ -13,7 +13,7 @@ role, unless the table says otherwise. `GET /api/v1/workspaces` lists only works
 deleting a workspace, and the instance domain, are for system admins (members get 403
 `FORBIDDEN`, outsiders 404).
 
-`admin` and `system admin` hold every permission. `user` holds the ones marked *default*.
+`admin` and `system admin` hold every permission. `user` holds the ones marked *default* until a system admin changes them.
 
 | Permission | Needed for |
 |---|---|
@@ -33,6 +33,25 @@ deleting a workspace, and the instance domain, are for system admins (members ge
 | `secrets.edit` | Workspace secrets and groups; a cluster Secret's values (with `secrets.reveal`, because the answer holds them; through its YAML also with `clusters.edit`) |
 | `credentials.edit` | Credentials |
 | `workspace.edit` | Name, slug and settings of the workspace |
+
+## Choosing what `user` may do
+
+The same in every workspace. **System admins only** (policy `SystemAdmin`); everyone else gets 403 `FORBIDDEN`.
+
+| Method | Route | Body → success | Errors |
+|---|---|---|---|
+| GET | `/api/v1/admin/roles/user/permissions` | `RolePermissionsResponse` | |
+| PUT | `/api/v1/admin/roles/user/permissions` | `UpdateRolePermissionsRequest` → `RolePermissionsResponse` | 400 `VALIDATION_FAILED`, 409 `ROLE_PERMISSIONS_CHANGED` |
+
+- `RolePermissionsResponse`: `permissions` (what `user` holds), `available` (every permission there is).
+- `UpdateRolePermissionsRequest`: `permissions`, each known and sent once. It **replaces** the whole list; an empty one
+  leaves reading only. 409 when another save changed the same permissions at the same moment; nothing is written then.
+- Audited as `role.permissions_update` (category `auth`, installation-level) with `granted` and `removed`; saving the same
+  list writes nothing.
+- Taking `terminal.use` away closes every open terminal of everyone who is `user` in some workspace, also one they opened in
+  a workspace where they are `admin`; they can open that one again.
+
+## Details
 
 - **Save and apply** (`POST /secrets/{id}/apply`) needs `secrets.edit` and `apps.deploy`. Applications in a protected
   environment are `skipped` with the reason when the user lacks `apps.deploy_protected`.

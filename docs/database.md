@@ -1274,7 +1274,7 @@ history outlives deleted workspaces, clusters and users. Not an aggregate root (
 | `workspace_id` | uuid | yes | Null for installation-level events (login, users) |
 | `occurred_at` | datetime | no | UTC |
 | `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` \| `source_repository` \| `credential` \| `environment` \| `docker` |
-| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `user.create`, `user.password_change`, `user.roles_update`, `token.create`, `token.revoke`, `token.revoke_all` |
+| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `user.create`, `user.password_change`, `user.roles_update`, `role.permissions_update`, `token.create`, `token.revoke`, `token.revoke_all` |
 | `outcome` | string(20) | no | `succeeded` \| `failed` \| `denied` (today only `succeeded` is written; `denied` comes with permissions) |
 | `actor_user_id` | uuid | yes | Null when no user (workers) |
 | `actor_name` | string(256) | no | The user's name at that time (`System` without a user) |
@@ -1435,7 +1435,7 @@ A user's role in one workspace (`WorkspaceMember`, added 2026-12-15; design
 What a role may do in every workspace where someone holds it (`RolePermission`, added 2026-12-15). The permissions
 themselves are constants (`Permissions`, `feature.action`). Only `user` has rows: `admin` and `system admin` hold every
 permission in code (`IWorkspaceAccessService.ListPermissionsAsync`). The migration inserts the first grants
-(`apps.deploy`, `builds.run`) once. Checked on every call: `docs/api/permissions.md`.
+(`apps.deploy`, `builds.run`) once; system admins change them afterwards. Checked on every call: `docs/api/permissions.md`.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
@@ -1458,7 +1458,7 @@ permission in code (`IWorkspaceAccessService.ListPermissionsAsync`). The migrati
 | `workspace_members` | unique `(workspace_id, user_id)` | One role per user and workspace; role lookup (`ListRolesAsync`); the workspace FK |
 | `workspace_members` | `user_id` | FK index; a user's workspaces |
 | `workspace_members` | `role_id` | FK index |
-| `role_permissions` | PK `(role_id, permission)` | A role's permissions (`IRolePermissionRepository.ListAsync`); the FK |
+| `role_permissions` | PK `(role_id, permission)` | A role's permissions (`IRolePermissionRepository`); the FK |
 | `user_claims`, `user_logins`, `user_tokens`, `role_claims` | FK indexes (Identity) | Identity internals |
 | `credentials` | unique `(workspace_id, name)` | Name uniqueness (NULL names never collide) |
 | `credentials` | unique `(workspace_id)` **where** `source = 'generated'` (`ux_credentials_workspace_key`) | One TimeOps key per workspace; its lookup |

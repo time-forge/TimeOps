@@ -1,6 +1,7 @@
 import { useState } from "react"
-import { createFileRoute, redirect } from "@tanstack/react-router"
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
 import { Plus } from "lucide-react"
+import { z } from "zod"
 
 import type { User } from "@/@types/models"
 import { ErrorBanner } from "@/components/shared/error-banner"
@@ -8,9 +9,11 @@ import { DataListCard, ListPage } from "@/components/shared/data-list"
 import { IconButton } from "@/components/shared/icon-button"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { PageCount, PageHeader } from "@/components/shared/page-header"
+import { PageTabs } from "@/components/shared/page-tabs"
 import { ToneBadge } from "@/components/shared/status"
 import { CreateUserDialog } from "@/components/users/create-user-dialog"
 import { EditUserRolesDialog } from "@/components/users/edit-user-roles-dialog"
+import { RolePermissions } from "@/components/users/role-permissions"
 import { Button } from "@/components/ui/button"
 import {
   Table,
@@ -27,7 +30,15 @@ import { STICKY_HEADER } from "@/lib/data-list"
 import { formatAgo } from "@/lib/format"
 import { WORKSPACE_ADMIN_ROLE, workspaceRoleLabel } from "@/lib/workspace-role"
 
+const TABS = ["users", "roles"] as const
+type Tab = (typeof TABS)[number]
+
+const searchSchema = z.object({
+  tab: z.enum(TABS).optional().catch(undefined),
+})
+
 export const Route = createFileRoute("/_app/users/")({
+  validateSearch: searchSchema,
   // The Api refuses everyone else; this only avoids a page that could show nothing but that error.
   beforeLoad: async ({ context: { queryClient } }) => {
     if (!isSystemAdmin(await queryClient.ensureQueryData(meQuery))) throw redirect({ to: "/" })
@@ -38,28 +49,58 @@ export const Route = createFileRoute("/_app/users/")({
 const SKELETON_ROWS = 3
 const COLUMNS = 4
 
-/** Who can sign in, and with which roles (docs/api/users.md). System admins only; the list is small and not paged. */
+/** Who can sign in, with which roles, and what the roles may do (docs/api/users.md). System admins only. */
 function UsersPage() {
-  const { data, isLoading, error } = useGetUserList()
-  const me = useGetMe()
+  const navigate = useNavigate({ from: Route.fullPath })
+  const tab: Tab = Route.useSearch().tab ?? "users"
+  const { data } = useGetUserList()
   const [creating, setCreating] = useState(false)
-  const [editing, setEditing] = useState<User | null>(null)
 
   return (
     <ListPage>
       <PageHeader
         divider={false}
         title="Users"
-        meta={<PageCount>{data ? `${data.length} users` : "…"}</PageCount>}
-        description="People who can sign in to this TimeOps, and their role in each workspace."
+        meta={tab === "users" && <PageCount>{data ? `${data.length} users` : "…"}</PageCount>}
+        description={
+          tab === "users"
+            ? "People who can sign in to this TimeOps, and their role in each workspace."
+            : "What each role may do in a workspace."
+        }
         actions={
-          <Button onClick={() => setCreating(true)}>
-            <Plus data-icon="inline-start" />
-            New user
-          </Button>
+          tab === "users" && (
+            <Button onClick={() => setCreating(true)}>
+              <Plus data-icon="inline-start" />
+              New user
+            </Button>
+          )
         }
       />
+      <PageTabs
+        value={tab}
+        onValueChange={(next) =>
+          void navigate({ search: { tab: next === "users" ? undefined : next }, replace: true })
+        }
+        tabs={[
+          { value: "users", label: "Users" },
+          { value: "roles", label: "Roles" },
+        ]}
+      />
 
+      {tab === "users" ? <UserList /> : <RolePermissions />}
+      <CreateUserDialog open={creating} onOpenChange={setCreating} />
+    </ListPage>
+  )
+}
+
+/** The list is small and not paged. */
+function UserList() {
+  const { data, isLoading, error } = useGetUserList()
+  const me = useGetMe()
+  const [editing, setEditing] = useState<User | null>(null)
+
+  return (
+    <>
       {error && <ErrorBanner code={getErrorCode(error) ?? null} message={getErrorMessage(error)} />}
 
       <DataListCard>
@@ -113,11 +154,10 @@ function UsersPage() {
         </Table>
       </DataListCard>
 
-      <CreateUserDialog open={creating} onOpenChange={setCreating} />
       {editing && (
         <EditUserRolesDialog key={editing.id} user={editing} onClose={() => setEditing(null)} />
       )}
-    </ListPage>
+    </>
   )
 }
 

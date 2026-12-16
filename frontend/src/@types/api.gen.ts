@@ -1876,6 +1876,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/roles/user/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRolePermissions"];
+        put: operations["UpdateRolePermissions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/servers/{serverId}/runs": {
         parameters: {
             query?: never;
@@ -2843,6 +2859,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["ResourceYamlResponse"];
+        };
+        ApiResponseOfRolePermissionsResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["RolePermissionsResponse"];
         };
         ApiResponseOfRunDetailResponse: {
             success: boolean;
@@ -4851,6 +4872,10 @@ export interface components {
             appId: null | string;
             appName: null | string;
         };
+        RolePermissionsResponse: {
+            permissions: string[];
+            available: string[];
+        };
         RunDetailResponse: {
             run: components["schemas"]["RunResponse"];
             steps: components["schemas"]["RunStepResponse"][];
@@ -5382,6 +5407,9 @@ export interface components {
         };
         UpdateProfileRequest: {
             yaml: string;
+        };
+        UpdateRolePermissionsRequest: {
+            permissions: string[];
         };
         UpdateSecretDataRequest: {
             resourceVersion: string;
@@ -12027,6 +12055,86 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetRolePermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfRolePermissionsResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateRolePermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRolePermissionsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfRolePermissionsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

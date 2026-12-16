@@ -133,7 +133,8 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   Also done (2026-12-16): permissions per role, enforced (`docs/api/permissions.md`). An outsider gets 404 from every workspace
   endpoint, a member without the permission 403; a write that declares nothing stops the start. Hubs, MCP and access
   tokens follow the same roles. Tests: `SecurityTest/WorkspaceAccess/`, over every endpoint of the route table.
-  Still open: a page where system admins choose what `user` may do, and hiding buttons a role may not use. Known limit: a
+  System admins choose what `user` may do (Users → Roles, audited).
+  Still open: hiding buttons a role may not use. Known limit: a
   live log subscription survives the loss of the role until the run ends or the page closes.
 - [ ] **SEC-31 Access token limits** · M · later, depends on SEC-40
   Maximum lifetime, allowed client IPs per token.

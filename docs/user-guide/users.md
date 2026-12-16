@@ -14,7 +14,8 @@ System admins add the people who can sign in to TimeOps.
 
 ## What each role may do
 
-Nobody sees a workspace they have no role in.
+Nobody sees a workspace they have no role in. The **User** column shows what a new installation starts with; a system admin
+can [change it](#choose-what-user-may-do).
 
 | | User | Admin | System admin |
 |---|---|---|---|
@@ -30,6 +31,15 @@ Everyone in the workspace can read application files (compose, YAML, Helm values
 not in those files.
 
 Some buttons still show for people who may not use them: TimeOps then answers that the role does not allow it.
+
+## Choose what User may do
+
+1. Open **Users** → **Roles**. Only system admins see it.
+2. Tick what people with the role **User** may do. An orange note says why to think twice about a permission.
+3. Press **Save**.
+
+It is the same in every workspace and counts at once. Taking **Terminal** away also closes the terminals these people have
+open. **Admin** and **System admin** may always do everything.
 
 ## Change a role
 

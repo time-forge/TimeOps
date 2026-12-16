@@ -25,4 +25,4 @@ Who can sign in, and with which roles. **System admins only** (policy `SystemAdm
 Not there yet: locking and deleting users. A forgotten password is reset on the host
 (`docs/api/auth.md`).
 
-Changing roles closes the user's open terminals. What a role allows: `docs/api/permissions.md`.
+Changing roles closes the user's open terminals. What a role allows, and choosing it for `user`: `docs/api/permissions.md`.
