@@ -1,4 +1,4 @@
-import type { DockerManagedBy } from "@/@types/models"
+import type { DockerHost, DockerManagedBy, HealthStatus } from "@/@types/models"
 
 /** Who owns it, in words (tables, dialogs). */
 export function managedByLabel(owner: DockerManagedBy): string {
@@ -47,3 +47,8 @@ export const containerStateTone = (state: string) =>
 
 /** The Api's answer for a container that does not exist (deleted, or recreated under another name). */
 export const CONTAINER_NOT_FOUND = "DOCKER_CONTAINER_NOT_FOUND"
+
+/** The host's last check as a status-dot health. */
+export const dockerHostHealth = (
+  host: Pick<DockerHost, "checkedAt" | "checkError">
+): HealthStatus => (host.checkError ? "error" : host.checkedAt ? "healthy" : "unknown")
