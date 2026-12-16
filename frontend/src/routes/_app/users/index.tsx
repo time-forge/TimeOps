@@ -11,6 +11,7 @@ import { PageCount, PageHeader } from "@/components/shared/page-header"
 import { ToneBadge } from "@/components/shared/status"
 import { CreateUserDialog } from "@/components/users/create-user-dialog"
 import { EditUserRolesDialog } from "@/components/users/edit-user-roles-dialog"
+import { UserActionDialog, type UserAction } from "@/components/users/user-action-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Table,
@@ -67,6 +68,7 @@ function UserList() {
   const { data, isLoading, error } = useGetUserList()
   const me = useGetMe()
   const [editing, setEditing] = useState<User | null>(null)
+  const [confirming, setConfirming] = useState<{ user: User; action: UserAction } | null>(null)
 
   return (
     <>
@@ -98,6 +100,11 @@ function UserList() {
                     <div className="flex items-center gap-1.5">
                       <span className="font-semibold">{user.email}</span>
                       {user.id === me.data?.id && <ToneBadge tone="muted">you</ToneBadge>}
+                      {user.lockedAt && (
+                        <span title={`Locked ${formatAgo(user.lockedAt)}`}>
+                          <ToneBadge tone="danger">Locked</ToneBadge>
+                        </span>
+                      )}
                     </div>
                   </TableCell>
                   <TableCell className="px-4 whitespace-normal">
@@ -107,13 +114,28 @@ function UserList() {
                     {formatAgo(user.createdAt)}
                   </TableCell>
                   <TableCell className="px-4 text-right">
-                    {/* Nobody changes their own role (the Api refuses it), so a system admin always remains. */}
+                    {/* Nobody changes, locks or deletes themselves (the Api refuses it), so a system admin remains. */}
                     {me.data && user.id !== me.data.id && (
-                      <IconButton
-                        icon="edit"
-                        label={`Change role of ${user.email}`}
-                        onClick={() => setEditing(user)}
-                      />
+                      <div className="flex justify-end gap-1">
+                        <IconButton
+                          icon="edit"
+                          label={`Change role of ${user.email}`}
+                          onClick={() => setEditing(user)}
+                        />
+                        <IconButton
+                          icon={user.lockedAt ? "unlock" : "lock"}
+                          label={`${user.lockedAt ? "Unlock" : "Lock"} ${user.email}`}
+                          onClick={() =>
+                            setConfirming({ user, action: user.lockedAt ? "unlock" : "lock" })
+                          }
+                        />
+                        <IconButton
+                          icon="delete"
+                          tone="danger"
+                          label={`Delete ${user.email}`}
+                          onClick={() => setConfirming({ user, action: "delete" })}
+                        />
+                      </div>
                     )}
                   </TableCell>
                 </TableRow>
@@ -126,6 +148,7 @@ function UserList() {
       {editing && (
         <EditUserRolesDialog key={editing.id} user={editing} onClose={() => setEditing(null)} />
       )}
+      {confirming && <UserActionDialog {...confirming} onClose={() => setConfirming(null)} />}
     </>
   )
 }

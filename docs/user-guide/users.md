@@ -57,7 +57,25 @@ open. **Admin** and **System admin** may always do everything.
 Press the pencil at the end of the user's row, choose the role and press **Save**. It counts at once; the person does not
 need to sign in again. Terminals they have open are closed. You cannot change your own role: another system admin does that.
 
-## Not possible yet
+## Lock or unlock a user
 
-Locking and deleting a user. People [change their own password](change-password.md); a forgotten one is
+Lock someone who is away, or whose account may be in the wrong hands. Press the lock at the end of their row and confirm.
+
+- They are signed out at once and cannot sign in. Their access tokens stop working and their terminals close.
+- Runs already started go on.
+- Their roles and tokens are kept. Press the open lock to unlock: they sign in again with the same password. If someone
+  else may know it, have them change it, and revoke their access tokens.
+
+## Delete a user
+
+For someone who left for good. Press the bin at the end of their row, type their email and confirm. They are signed out at
+once, and their roles and access tokens are deleted. **This cannot be undone.** The [audit log](audit-log.md) keeps their
+name.
+
+You cannot lock or delete yourself: another system admin does that. If the only system admins locked each other,
+[reset the password on the host](reset-password.md): that unlocks too.
+
+## Passwords
+
+People [change their own password](change-password.md); a forgotten one is
 [reset on the host](reset-password.md).

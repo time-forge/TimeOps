@@ -11,7 +11,7 @@ export const USER_QUERY_KEYS = {
 export const useGetUserList = () =>
   useQuery({ queryKey: USER_QUERY_KEYS.UseGetUserList, queryFn: userService.getList })
 
-/** The Roles page counts the users of each role. */
+/** The Roles page counts the users of each role; the token list loses those of a deleted user. */
 const useInvalidateUsers = () => {
   const queryClient = useQueryClient()
   return () =>
@@ -19,6 +19,7 @@ const useInvalidateUsers = () => {
       queryClient.invalidateQueries({ queryKey: USER_QUERY_KEYS.UseGetUserList }),
       queryClient.invalidateQueries({ queryKey: ["UseGetRoleList"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetRoleById"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetAllApiTokens"] }),
     ])
 }
 
@@ -39,6 +40,36 @@ export const useUpdateUserRoles = (options?: ActionOptions) => {
       userService.updateRoles(userId, request),
     onSuccess: invalidate,
     onError: invalidate, // the chosen role may be gone: offer the ones there are
+    meta: options?.meta,
+  })
+}
+
+export const useLockUser = (options?: ActionOptions) => {
+  const invalidate = useInvalidateUsers()
+  return useMutation({
+    mutationFn: userService.lock,
+    onSuccess: invalidate,
+    onError: invalidate, // another system admin may have deleted the user
+    meta: options?.meta,
+  })
+}
+
+export const useUnlockUser = (options?: ActionOptions) => {
+  const invalidate = useInvalidateUsers()
+  return useMutation({
+    mutationFn: userService.unlock,
+    onSuccess: invalidate,
+    onError: invalidate, // another system admin may have deleted the user
+    meta: options?.meta,
+  })
+}
+
+export const useDeleteUser = (options?: ActionOptions) => {
+  const invalidate = useInvalidateUsers()
+  return useMutation({
+    mutationFn: userService.remove,
+    onSuccess: invalidate,
+    onError: invalidate, // another system admin may have deleted the user
     meta: options?.meta,
   })
 }

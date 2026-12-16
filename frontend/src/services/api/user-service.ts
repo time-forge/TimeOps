@@ -14,4 +14,7 @@ export const userService = {
     api
       .put<ApiResponse<User>>(`${baseUrl}/${userId}/roles`, request)
       .then((res) => unwrapApiResponse(res.data)),
+  lock: (userId: string) => api.post<void>(`${baseUrl}/${userId}/lock`),
+  unlock: (userId: string) => api.post<void>(`${baseUrl}/${userId}/unlock`),
+  remove: (userId: string) => api.delete<void>(`${baseUrl}/${userId}`),
 }
