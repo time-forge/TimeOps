@@ -32,7 +32,7 @@ Apple Developer ID yet).
 
 ## Develop
 
-Requirements: .NET SDK 10.0.403 (`backend/global.json`), Node 22.13+ with pnpm 10, `openssl`, `helm` and `git` on the
+Requirements: .NET SDK 10.0.405 (`backend/global.json`), Node 22.13+ with pnpm 10, `openssl`, `helm` and `git` on the
 `PATH` (application renders and Git sources).
 
 ### Backend (once per machine: your settings)

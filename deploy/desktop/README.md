@@ -11,7 +11,7 @@ on a loopback port and shows it in a window. Building the desktop app never chan
 
 | | macOS (arm64 or x64) | Linux x64 |
 |---|---|---|
-| .NET SDK | 10.0.403 (`backend/global.json`); `~/.dotnet/dotnet` is used when `dotnet` is not on `PATH` | same |
+| .NET SDK | 10.0.405 (`backend/global.json`); `~/.dotnet/dotnet` is used when `dotnet` is not on `PATH` | same |
 | Node + pnpm | Node 22.13+, pnpm 10 (`corepack enable`) | same |
 | Rust | stable via [rustup](https://rustup.rs) (`rustup target add x86_64-apple-darwin` to build for Intel on Apple Silicon) | same |
 | System | Xcode Command Line Tools (`xcode-select --install`) | `sudo apt install libwebkit2gtk-4.1-dev libsecret-1-dev libayatana-appindicator3-dev librsvg2-dev patchelf` (+ `libfuse2` / `libfuse2t64` to run the AppImage) |
