@@ -10,6 +10,35 @@ public sealed class UserRepository(AppDbContext db) : IUserRepository
 {
     public Task<bool> AnyAsync(CancellationToken ct) => db.Users.AsNoTracking().AnyAsync(ct);
 
+    public Task<bool> IsActiveAsync(Guid userId, CancellationToken ct) =>
+        db.Users.AsNoTracking().AnyAsync(u => u.Id == userId && u.LockedAt == null, ct);
+
+    public async Task<bool> TryLockAsync(Guid userId, DateTime now, CancellationToken ct)
+    {
+        var securityStamp = NewStamp();
+        var concurrencyStamp = NewStamp();
+        return await db.Users.Where(u => u.Id == userId && u.LockedAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.LockedAt, now)
+                .SetProperty(u => u.SecurityStamp, securityStamp)
+                .SetProperty(u => u.ConcurrencyStamp, concurrencyStamp), ct) > 0;
+    }
+
+    public async Task<bool> TryUnlockAsync(Guid userId, CancellationToken ct)
+    {
+        var concurrencyStamp = NewStamp();
+        return await db.Users.Where(u => u.Id == userId && u.LockedAt != null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.LockedAt, (DateTime?)null)
+                .SetProperty(u => u.ConcurrencyStamp, concurrencyStamp), ct) > 0;
+    }
+
+    /// <summary>Roles and tokens go with the user: their foreign keys cascade.</summary>
+    public async Task<bool> TryDeleteAsync(Guid userId, CancellationToken ct) =>
+        await db.Users.Where(u => u.Id == userId).ExecuteDeleteAsync(ct) > 0;
+
+    private static string NewStamp() => Guid.NewGuid().ToString();
+
     public async Task<IReadOnlyList<User>> ListAsync(CancellationToken ct) =>
         await db.Users.AsNoTracking().OrderBy(u => u.NormalizedEmail).ToListAsync(ct);
 

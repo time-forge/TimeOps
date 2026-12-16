@@ -124,7 +124,9 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   changing security rules; valid for a few minutes.
 - [ ] **SEC-24 Session hardening** · M · depends on SEC-22
   Shorter lifetime than 14 days sliding, server-side revocation, "sign out everywhere". An open terminal session is
-  checked again while it runs (lost access or disabled user ends it), not only when the cookie expires.
+  checked again while it runs, not only when the cookie expires. Done 2026-12-16: locking or deleting a user ends their
+  sessions, tokens and terminals at once (`docs/api/users.md`). Open: live updates (run and build logs) a page already
+  subscribed to go on after a lock, a delete or a lost role.
 
 ## 4. Authorization
 

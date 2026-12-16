@@ -86,6 +86,11 @@ public static class AuditActions
     public const string UserCreate = "user.create";
     /// <summary>A user's roles replaced by a system admin; details name the new roles.</summary>
     public const string UserRolesUpdate = "user.roles_update";
+    /// <summary>A user locked out by a system admin, until unlocked.</summary>
+    public const string UserLock = "user.lock";
+    public const string UserUnlock = "user.unlock";
+    /// <summary>A user deleted by a system admin, with its roles and access tokens.</summary>
+    public const string UserDelete = "user.delete";
     /// <summary>What a role may do, changed by a system admin; details name the permissions granted and removed.</summary>
     public const string RolePermissionsUpdate = "role.permissions_update";
     public const string RoleCreate = "role.create";

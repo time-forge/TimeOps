@@ -11,6 +11,7 @@ public static class AuthErrors
         public const string InvalidCredentials = "AUTH_INVALID_CREDENTIALS";
         public const string WrongPassword = "AUTH_WRONG_PASSWORD";
         public const string LockedOut = "AUTH_LOCKED_OUT";
+        public const string AccountLocked = "AUTH_ACCOUNT_LOCKED";
         public const string SetupCompleted = "AUTH_SETUP_COMPLETED";
         public const string SessionExpired = "AUTH_SESSION_EXPIRED";
         public const string UserNotFound = "AUTH_USER_NOT_FOUND";
@@ -28,6 +29,10 @@ public static class AuthErrors
 
     public static AppError LockedOut =>
         AppError.Forbidden(Codes.LockedOut, "Too many failed sign-in attempts. Try again in a few minutes.");
+
+    /// <summary>Locked by a system admin. Only after the right password, so nobody can probe for locked accounts.</summary>
+    public static AppError AccountLocked =>
+        AppError.Forbidden(Codes.AccountLocked, "This account is locked. Ask a system admin to unlock it.");
 
     public static AppError SetupCompleted =>
         AppError.Conflict(Codes.SetupCompleted, "Setup is already completed. Sign in instead.");

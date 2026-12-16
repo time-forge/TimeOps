@@ -106,6 +106,34 @@ public sealed class UserService(
         return response;
     }
 
+    public async Task<Result> LockAsync(Guid userId, CancellationToken ct)
+    {
+        if (userId == actor.UserId) return UserErrors.OwnAccount;
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null) return UserErrors.NotFound(userId);
+        if (await userRepository.TryLockAsync(userId, time.GetUtcNow().UtcDateTime, ct))
+            await audit.RecordAsync(AuthAudit.UserLocked(user), CancellationToken.None);
+        return Result.Ok();
+    }
+
+    public async Task<Result> UnlockAsync(Guid userId, CancellationToken ct)
+    {
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null) return UserErrors.NotFound(userId);
+        if (await userRepository.TryUnlockAsync(userId, ct))
+            await audit.RecordAsync(AuthAudit.UserUnlocked(user), CancellationToken.None);
+        return Result.Ok();
+    }
+
+    public async Task<Result> DeleteAsync(Guid userId, CancellationToken ct)
+    {
+        if (userId == actor.UserId) return UserErrors.OwnAccount;
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null || !await userRepository.TryDeleteAsync(userId, ct)) return UserErrors.NotFound(userId);
+        await audit.RecordAsync(AuthAudit.UserDeleted(user), CancellationToken.None);
+        return Result.Ok();
+    }
+
     private string ActorName => actor.Name ?? AggregateRoot.SystemActor;
 
     private static AppError? UnknownWorkspace(IUserRolesRequest request, Dictionary<Guid, string> names) =>
@@ -131,5 +159,5 @@ public sealed class UserService(
             roles.Where(r => names.ContainsKey(r.WorkspaceId))
                 .Select(r => new UserWorkspaceRoleResponse(r.WorkspaceId, names[r.WorkspaceId], roleNames[r.RoleId]))
                 .OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList(),
-            user.CreatedAt);
+            user.CreatedAt, user.LockedAt);
 }

@@ -10,7 +10,7 @@ automatically (same origin). Responses use the standard envelope (`.claude/rules
 |---|---|---|---|---|
 | GET | `/api/v1/auth/setup` | anonymous | `200 { needsSetup }` — true while no user exists | |
 | POST | `/api/v1/auth/setup` | anonymous | `200 CurrentUserResponse` + cookie; the user gets role `system admin` | 400 `VALIDATION_FAILED`, 409 `AUTH_SETUP_COMPLETED` |
-| POST | `/api/v1/auth/login` | anonymous | `200 CurrentUserResponse` + cookie (persistent 14 days when `rememberMe`) | 400 `VALIDATION_FAILED`, 401 `AUTH_INVALID_CREDENTIALS`, 403 `AUTH_LOCKED_OUT` |
+| POST | `/api/v1/auth/login` | anonymous | `200 CurrentUserResponse` + cookie (persistent 14 days when `rememberMe`) | 400 `VALIDATION_FAILED`, 401 `AUTH_INVALID_CREDENTIALS`, 403 `AUTH_LOCKED_OUT`, 403 `AUTH_ACCOUNT_LOCKED` (right password, but locked by a system admin: `docs/api/users.md`) |
 | POST | `/api/v1/auth/logout` | anonymous | `204`, cookie removed (also when the session already expired); with a valid session, the user's open terminals are closed first (`signed_out`, `docs/api/terminal.md`) | |
 | GET | `/api/v1/auth/me` | signed in | `200 CurrentUserResponse` | 401 `UNAUTHORIZED`, 401 `AUTH_SESSION_EXPIRED` |
 | PUT | `/api/v1/auth/password` | signed in | `ChangePasswordRequest` → `200 CurrentUserResponse` + renewed cookie | 400 `VALIDATION_FAILED`, 400 `AUTH_WRONG_PASSWORD`, 401 `AUTH_SESSION_EXPIRED`, 403 `AUTH_LOCKED_OUT` |
@@ -39,7 +39,7 @@ TimeOps.Api reset-password --email <email> --password-file <path> # a mounted Ku
 dotnet run --project Src/TimeOps.Api -- reset-password --email <email>   # development
 ```
 
-It applies Identity's password rules, clears the lockout and changes the security stamp (other sessions end at the next
+It applies Identity's password rules, clears the lockout and a system admin's lock, and changes the security stamp (other sessions end at the next
 stamp check, within 5 minutes), and records `user.password_reset` in the audit log (no actor, `via: command-line`).
 Exit codes: `0` done, `1` failed (unknown email, rejected password, database not reachable or not migrated), `2` usage.
 The command never migrates: start the Api once first. Service: `IAccountRecoveryService`; error `AUTH_USER_NOT_FOUND`

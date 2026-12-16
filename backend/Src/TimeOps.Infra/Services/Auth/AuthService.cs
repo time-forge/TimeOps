@@ -6,12 +6,14 @@ using TimeOps.Application.Features.Auth;
 using TimeOps.Application.Services;
 using TimeOps.Contracts.Auth;
 using TimeOps.Domains.Entities;
+using TimeOps.Domains.Repositories;
 
 namespace TimeOps.Infra.Services.Auth;
 
 /// <summary>Sign-in use cases over <see cref="UserManager{TUser}"/>. Never logs passwords.</summary>
 public sealed class AuthService(
     UserManager<User> users,
+    IUserRepository userRepository,
     IUserClaimsPrincipalFactory<User> principals,
     IValidator<LoginRequest> loginValidator,
     IValidator<ChangePasswordRequest> changePasswordValidator,
@@ -36,6 +38,7 @@ public sealed class AuthService(
             await CountFailureAsync(user);
             return AuthErrors.InvalidCredentials;
         }
+        if (user.IsLocked) return AuthErrors.AccountLocked;
 
         await users.ResetAccessFailedCountAsync(user);
         var roles = await users.GetRolesAsync(user);
@@ -70,14 +73,19 @@ public sealed class AuthService(
         return new SignInGrant(await principals.CreateAsync(user), isPersistent, user.ToResponse(roles));
     }
 
-    /// <summary>Counts towards lockout; the next attempt (even with the right password) reports the lock.</summary>
+    /// <summary>
+    /// Counts towards lockout; the next attempt (even with the right password) reports the lock. A user locked or deleted
+    /// by a system admin since it was read needs no count.
+    /// </summary>
     private async Task CountFailureAsync(User user)
     {
         var counted = await users.AccessFailedAsync(user);
-        if (!counted.Succeeded)
+        if (!counted.Succeeded && counted.Errors.Any(e => e.Code != nameof(IdentityErrorDescriber.ConcurrencyFailure)))
             throw new InvalidOperationException(
                 $"Recording a wrong password failed: {string.Join("; ", counted.Errors.Select(e => e.Code))}");
     }
+
+    public Task<bool> IsActiveAsync(Guid userId, CancellationToken ct) => userRepository.IsActiveAsync(userId, ct);
 
     public async Task<Result<CurrentUserResponse>> GetCurrentUserAsync(Guid userId, CancellationToken ct)
     {

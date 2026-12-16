@@ -8,7 +8,8 @@ public interface IAuthService
 {
     /// <summary>
     /// 401 <c>AUTH_INVALID_CREDENTIALS</c> for an unknown email or a wrong password (same answer), 403
-    /// <c>AUTH_LOCKED_OUT</c> after 5 failures (5 minutes), even with the right password.
+    /// <c>AUTH_LOCKED_OUT</c> after 5 failures (5 minutes), even with the right password, and 403
+    /// <c>AUTH_ACCOUNT_LOCKED</c> for the right password of a user a system admin locked.
     /// </summary>
     Task<Result<SignInGrant>> LoginAsync(LoginRequest request, CancellationToken ct);
 
@@ -18,6 +19,9 @@ public interface IAuthService
     /// counts towards the same lockout as sign-in (403 <c>AUTH_LOCKED_OUT</c>). Access tokens stay valid.
     /// </summary>
     Task<Result<SignInGrant>> ChangePasswordAsync(Guid userId, ChangePasswordRequest request, bool isPersistent, CancellationToken ct);
+
+    /// <summary>The user still exists and no system admin locked it. The host asks before it accepts a session.</summary>
+    Task<bool> IsActiveAsync(Guid userId, CancellationToken ct);
 
     Task<Result<CurrentUserResponse>> GetCurrentUserAsync(Guid userId, CancellationToken ct);
 }

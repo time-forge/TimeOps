@@ -7,6 +7,7 @@ using TimeOps.Api.Commands;
 using TimeOps.Application.Features.Auth;
 using TimeOps.Contracts.Auth;
 using TimeOps.Domains.Entities;
+using TimeOps.Domains.Repositories;
 using TimeOps.Infra.Contexts;
 using TimeOps.IntegrationTests.Infrastructure;
 using Xunit;
@@ -75,6 +76,25 @@ public sealed class ResetPasswordCommandTests
         Assert.Equal((AuditCategory.Auth, AuthAudit.TargetType, TimeOpsApiFactory.AdminEmail, (Guid?)null),
             (audit.Category, audit.TargetType, audit.TargetName, audit.WorkspaceId));
         Assert.DoesNotContain(NewPassword, audit.Details ?? "", StringComparison.Ordinal);
+    }
+
+    /// <summary>The way back in when the system admins locked each other.</summary>
+    [Fact]
+    public async Task Reset_UnlocksAUserLockedByASystemAdmin()
+    {
+        await using var api = await StartAsync();
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var admin = await db.Users.AsNoTracking().SingleAsync(Ct);
+            Assert.True(await scope.ServiceProvider.GetRequiredService<IUserRepository>().TryLockAsync(admin.Id, DateTime.UtcNow, Ct));
+        }
+        await ApiAssert.Error(await LoginAsync(api, TimeOpsApiFactory.AdminPassword), HttpStatusCode.Forbidden, AuthErrors.Codes.AccountLocked);
+
+        var console = new FakeConsole(NewPassword + "\n", redirected: true);
+        Assert.Equal(ExitCodes.Ok, await RunAsync(api, console, "--email", TimeOpsApiFactory.AdminEmail, "--password-stdin"));
+
+        await ApiAssert.Success<CurrentUserResponse>(await LoginAsync(api, NewPassword));
     }
 
     [Fact]

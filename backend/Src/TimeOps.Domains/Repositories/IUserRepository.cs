@@ -3,13 +3,28 @@ using TimeOps.Domains.Entities;
 namespace TimeOps.Domains.Repositories;
 
 /// <summary>
-/// Queries on users that <c>UserManager&lt;User&gt;</c> does not offer. Writes and lookups go through UserManager;
+/// Queries on users that <c>UserManager&lt;User&gt;</c> does not offer. Other writes and lookups go through UserManager;
 /// this port only does what it cannot (installation-level: no workspace id).
 /// </summary>
 public interface IUserRepository
 {
     /// <summary>True once any user exists (first-run setup is done).</summary>
     Task<bool> AnyAsync(CancellationToken ct);
+
+    /// <summary>The user exists and is not locked. Asked on every signed-in request.</summary>
+    Task<bool> IsActiveAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>
+    /// Locks the user, saved at once; false when there is no such user or it is locked already. New security and
+    /// concurrency stamps: sessions end, and a <c>UserManager</c> save that read the user before cannot undo the lock.
+    /// </summary>
+    Task<bool> TryLockAsync(Guid userId, DateTime now, CancellationToken ct);
+
+    /// <summary>Unlocks the user, saved at once; false when there is no such user or it is not locked.</summary>
+    Task<bool> TryUnlockAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>Deletes the user with its roles and access tokens, saved at once; false when there is no such user.</summary>
+    Task<bool> TryDeleteAsync(Guid userId, CancellationToken ct);
 
     /// <summary>Every user, by email (Users page).</summary>
     Task<IReadOnlyList<User>> ListAsync(CancellationToken ct);

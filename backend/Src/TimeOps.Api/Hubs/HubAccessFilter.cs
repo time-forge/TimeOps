@@ -1,7 +1,9 @@
 using System.Reflection;
+using System.Security.Claims;
 using Microsoft.AspNetCore.SignalR;
 using TimeOps.Api.Configs;
 using TimeOps.Application.Common;
+using TimeOps.Application.Features.Auth;
 using TimeOps.Application.Features.Workspaces;
 using TimeOps.Contracts.Terminal;
 
@@ -29,6 +31,10 @@ public sealed class HubAccessFilter : IHubFilter
         var workspaceId = (Guid)invocationContext.HubMethodArguments[index]!;
         var access = invocationContext.ServiceProvider.GetRequiredService<IWorkspaceAccessService>();
         var ct = invocationContext.Context.ConnectionAborted;
+        // An open connection outlives the sign-in check: a locked user keeps the role, but may not use it.
+        var auth = invocationContext.ServiceProvider.GetRequiredService<IAuthService>();
+        if (!Guid.TryParse(invocationContext.Context.User?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) || !await auth.IsActiveAsync(userId, ct))
+            return Refuse(method, AuthErrors.SessionExpired);
         if (await access.GetRoleAsync(workspaceId, ct) is null) return Refuse(method, WorkspaceErrors.NotFound(workspaceId));
         foreach (var required in permissions)
             if (await access.RequireAsync(workspaceId, required.Permission, ct) is { IsFailed: true } missing)

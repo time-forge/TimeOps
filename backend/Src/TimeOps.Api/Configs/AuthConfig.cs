@@ -1,9 +1,11 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TimeOps.Application.Abstractions;
+using TimeOps.Application.Features.Auth;
 
 namespace TimeOps.Api.Configs;
 
@@ -42,6 +44,13 @@ public static class AuthConfig
             options.ExpireTimeSpan = PersistentCookieLifetime;
             options.SlidingExpiration = true;
             // Keep Identity's OnValidatePrincipal (security stamp); only replace the redirects.
+            // The stamp is checked every few minutes; a locked or deleted user is out at the next request.
+            var validateStamp = options.Events.OnValidatePrincipal;
+            options.Events.OnValidatePrincipal = async context =>
+            {
+                await validateStamp(context);
+                await RejectInactiveUserAsync(context);
+            };
             options.Events.OnRedirectToLogin = context => WriteStatus(context, StatusCodes.Status401Unauthorized);
             options.Events.OnRedirectToAccessDenied = context => WriteStatus(context, StatusCodes.Status403Forbidden);
         });
@@ -62,6 +71,16 @@ public static class AuthConfig
         services.Replace(ServiceDescriptor.Scoped<ICurrentActor, HttpCurrentActor>());
 
         return services;
+    }
+
+    private static async Task RejectInactiveUserAsync(CookieValidatePrincipalContext context)
+    {
+        if (context.Principal is not { } principal) return; // the stamp check already ended the session
+        var auth = context.HttpContext.RequestServices.GetRequiredService<IAuthService>();
+        if (Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
+            && await auth.IsActiveAsync(userId, context.HttpContext.RequestAborted)) return;
+        context.RejectPrincipal();
+        await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
     }
 
     /// <summary>Status only: the status-code middleware writes the error envelope.</summary>

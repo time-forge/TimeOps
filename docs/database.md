@@ -572,6 +572,7 @@ erDiagram
         string security_stamp
         int access_failed_count
         datetime lockout_end "nullable"
+        datetime locked_at "nullable"
         datetime created_at
     }
 
@@ -1274,7 +1275,7 @@ history outlives deleted workspaces, clusters and users. Not an aggregate root (
 | `workspace_id` | uuid | yes | Null for installation-level events (login, users) |
 | `occurred_at` | datetime | no | UTC |
 | `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` \| `source_repository` \| `credential` \| `environment` \| `docker` |
-| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `user.create`, `user.password_change`, `user.roles_update`, `role.permissions_update`, `role.create` / `.delete`, `token.create`, `token.revoke`, `token.revoke_all` |
+| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `user.create`, `user.password_change`, `user.roles_update`, `user.lock`, `user.unlock`, `user.delete`, `role.permissions_update`, `role.create` / `.delete`, `token.create`, `token.revoke`, `token.revoke_all` |
 | `outcome` | string(20) | no | `succeeded` \| `failed` \| `denied` (today only `succeeded` is written; `denied` comes with permissions) |
 | `actor_user_id` | uuid | yes | Null when no user (workers) |
 | `actor_name` | string(256) | no | The user's name at that time (`System` without a user) |
@@ -1384,7 +1385,8 @@ The workspaces a token selected (`ApiTokenWorkspace`, child of `api_tokens`, loa
 
 ### `users`
 
-ASP.NET Core Identity users (`User : IdentityUser<Guid>`), installation-level, accessed only through `UserManager`.
+ASP.NET Core Identity users (`User : IdentityUser<Guid>`), installation-level, accessed through `UserManager`, plus `IUserRepository`
+for what it lacks (lists, the lock, delete).
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
@@ -1400,6 +1402,7 @@ ASP.NET Core Identity users (`User : IdentityUser<Guid>`), installation-level, a
 | `lockout_end` | datetimeoffset | yes | Locked out until (5 failures → 5 minutes) |
 | `lockout_enabled` | bool | no | True for every user |
 | `access_failed_count` | int | no | Reset on successful login |
+| `locked_at` | datetime | yes | Locked by a system admin since then; null = may sign in. Read by primary key on every signed-in request; not `lockout_end` |
 | `created_at` | datetime | no | |
 
 ### `roles`, `user_roles`

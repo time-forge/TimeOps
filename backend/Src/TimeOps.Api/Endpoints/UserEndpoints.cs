@@ -11,13 +11,19 @@ public sealed class UserEndpoints : IEndpoint
     public const string Group = "/admin/users";
     public const string Tag = "Users";
     public const string Root = "";
-    public const string RolesOf = "/{userId:guid}/roles";
+    public const string ById = "/{userId:guid}";
+    public const string RolesOf = ById + "/roles";
+    public const string Lock = ById + "/lock";
+    public const string Unlock = ById + "/unlock";
 
     public static class Operations
     {
         public const string List = "GetUsers";
         public const string Create = "CreateUser";
         public const string UpdateRoles = "UpdateUserRoles";
+        public const string Lock = "LockUser";
+        public const string Unlock = "UnlockUser";
+        public const string Delete = "DeleteUser";
     }
 
     public void Map(RouteGroupBuilder group)
@@ -49,6 +55,37 @@ public sealed class UserEndpoints : IEndpoint
             .WithName(Operations.UpdateRoles)
             .Produces<ApiResponse<UserResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
+
+        users.MapPost(Lock, async (Guid userId, HttpContext http, IUserService service, ITerminalService terminals, CancellationToken ct) =>
+            {
+                var result = await service.LockAsync(userId, ct);
+                if (result.IsSuccess) await terminals.CloseAllForUserAsync(userId);
+                return ApiResults.FromResult(http, result);
+            })
+            .WithName(Operations.Lock)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
+
+        users.MapPost(Unlock, async (Guid userId, HttpContext http, IUserService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.UnlockAsync(userId, ct)))
+            .WithName(Operations.Unlock)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
+
+        users.MapDelete(ById, async (Guid userId, HttpContext http, IUserService service, ITerminalService terminals, CancellationToken ct) =>
+            {
+                var result = await service.DeleteAsync(userId, ct);
+                if (result.IsSuccess) await terminals.CloseAllForUserAsync(userId);
+                return ApiResults.FromResult(http, result);
+            })
+            .WithName(Operations.Delete)
+            .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);

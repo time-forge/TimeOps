@@ -32,8 +32,16 @@ public static class AuthAudit
                 [Details.Workspaces] = roles.Select(r => $"{r.WorkspaceId}:{r.Role}").ToList(),
             });
 
-    public static AuditEntry PasswordChanged(User user) =>
-        new(null, AuditCategory.Auth, AuditActions.UserPasswordChange, AuditOutcome.Succeeded, TargetType, user.Id.ToString(),
+    public static AuditEntry PasswordChanged(User user) => Plain(AuditActions.UserPasswordChange, user);
+
+    public static AuditEntry UserLocked(User user) => Plain(AuditActions.UserLock, user);
+
+    public static AuditEntry UserUnlocked(User user) => Plain(AuditActions.UserUnlock, user);
+
+    public static AuditEntry UserDeleted(User user) => Plain(AuditActions.UserDelete, user);
+
+    private static AuditEntry Plain(string action, User user) =>
+        new(null, AuditCategory.Auth, action, AuditOutcome.Succeeded, TargetType, user.Id.ToString(),
             user.Email ?? user.Id.ToString(), null, null);
 
     public static AuditEntry PasswordReset(User user) =>

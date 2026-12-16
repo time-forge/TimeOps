@@ -1,9 +1,15 @@
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
+using TimeOps.Api;
+using TimeOps.Api.Endpoints;
 using TimeOps.Api.Hubs;
 using TimeOps.Application.Features.Servers;
 using TimeOps.Application.Features.Terminal;
+using TimeOps.Contracts.Auth;
+using TimeOps.Domains.Entities;
+using TimeOps.IntegrationTests.FeatureTests.ApiTokenTest;
 using TimeOps.IntegrationTests.FeatureTests.AuthTest;
 using TimeOps.IntegrationTests.Infrastructure;
 using TimeOps.IntegrationTests.Infrastructure.Fakes;
@@ -184,6 +190,30 @@ public sealed class TerminalHubTests(ServerApiFactory api) : IClassFixture<Serve
         response.EnsureSuccessStatusCode();
         Assert.Equal(TerminalCloseReasons.SignedOut, await client.Closed(id).Task.WaitAsync(WaitLimit, Ct));
         Assert.True(fake.Disposed);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LockOrDeleteUser_ClosesOnlyTheirSessions(bool delete)
+    {
+        var (ws, serverId, _) = await ServerAsync();
+        var (user, http) = await ApiTokenRequests.CreateSignedInUserAsync(api);
+        await ws.AddMemberAsync(api, user.Id, WorkspaceRoles.Admin);
+        var login = await http.PostAsJsonAsync(AuthRoutes.Login, new LoginRequest(user.Email!, ApiTokenRequests.UserPassword, false), Ct);
+        var cookie = login.Headers.GetValues("Set-Cookie").Last().Split(';')[0];
+        await using var theirs = await TerminalHubClient.ConnectAsync(api, cookie);
+        Assert.NotNull((await theirs.OpenAsync(ws, serverId)).SessionId);
+        var fake = api.Ssh.Terminals.Last();
+        await using var mine = await TerminalHubClient.ConnectAsync(api);
+        Assert.NotNull((await mine.OpenAsync(ws, serverId)).SessionId);
+        var other = api.Ssh.Terminals.Last();
+
+        var route = $"{ApiRoutes.Prefix}{UserEndpoints.Group}/{user.Id}";
+        (delete ? await ws.Client.DeleteAsync(route, Ct) : await ws.Client.PostAsync($"{route}/lock", null, Ct)).EnsureSuccessStatusCode();
+
+        await fake.DisposedSignal.Task.WaitAsync(WaitLimit, Ct);
+        Assert.False(other.Disposed);
     }
 
     [Fact]

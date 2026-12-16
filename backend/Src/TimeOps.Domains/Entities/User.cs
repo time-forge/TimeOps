@@ -36,7 +36,15 @@ public sealed class User : IdentityUser<Guid>
     public DateTime CreatedAt { get; private set; }
 
     /// <summary>
-    /// Recovery: a new password hash (already validated and hashed by Identity), the lockout cleared and a new security
+    /// Locked by a system admin since then, until unlocked: no sign-in, session or access token works. Not Identity's
+    /// <c>LockoutEnd</c>, the few minutes after wrong passwords. Written by <c>IUserRepository</c>.
+    /// </summary>
+    public DateTime? LockedAt { get; private set; }
+
+    public bool IsLocked => LockedAt is not null;
+
+    /// <summary>
+    /// Recovery: a new password hash (already validated and hashed by Identity), both locks cleared and a new security
     /// stamp, so existing sessions end at their next stamp validation. Saved with one <c>UserManager.UpdateAsync</c>.
     /// </summary>
     public void ResetPassword(string passwordHash)
@@ -46,6 +54,7 @@ public sealed class User : IdentityUser<Guid>
         PasswordHash = passwordHash;
         AccessFailedCount = 0;
         LockoutEnd = null;
+        LockedAt = null;
         SecurityStamp = Guid.NewGuid().ToString();
     }
 }

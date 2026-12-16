@@ -46,13 +46,14 @@ public sealed class RoleSeedTests(TimeOpsApiFactory api) : IClassFixture<TimeOps
             await db.GetService<IMigrator>().MigrateAsync(before, cancellationToken: Ct);
 
             var roles = scope.ServiceProvider.GetRequiredService<RoleManager<Role>>();
-            var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
-            var admin = await users.FindByEmailAsync(TimeOpsApiFactory.AdminEmail);
+            // Not through UserManager: it reads and writes every column of today's users, also those added since.
+            var adminId = await db.Users.Where(u => u.Email == TimeOpsApiFactory.AdminEmail).Select(u => u.Id).SingleAsync(Ct);
             foreach (var role in RemovedRoles)
             {
                 if (!await roles.RoleExistsAsync(role)) Assert.True((await roles.CreateAsync(new Role(role))).Succeeded);
-                Assert.True((await users.AddToRoleAsync(admin!, role)).Succeeded);
+                db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = adminId, RoleId = (await roles.FindByNameAsync(role))!.Id });
             }
+            await db.SaveChangesAsync(Ct);
         }
 
         await old.Services.InitializeTimeOpsDatabaseAsync(Ct);
