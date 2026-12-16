@@ -19,14 +19,16 @@ public sealed class WorkspaceAccessService(
     public async Task<string?> GetRoleAsync(Guid workspaceId, CancellationToken ct) =>
         (await ListRolesAsync([workspaceId], ct)).GetValueOrDefault(workspaceId);
 
-    public async Task<IReadOnlySet<string>> ListPermissionsAsync(Guid workspaceId, CancellationToken ct) =>
-        await GetRoleAsync(workspaceId, ct) switch
-        {
-            null => new HashSet<string>(),
-            WorkspaceRoles.Admin => Permissions.All.ToHashSet(),
-            // A grant of a permission that no longer exists means nothing.
-            var role => (await permissions.ListAsync(WorkspaceRoles.IdOf(role), ct)).Where(Permissions.IsKnown).ToHashSet(),
-        };
+    public async Task<IReadOnlySet<string>> ListPermissionsAsync(Guid workspaceId, CancellationToken ct)
+    {
+        if (actor.UserId is not { } userId) return new HashSet<string>();
+        if (await IsSystemAdminAsync(ct)) return Permissions.All.ToHashSet();
+        var role = (await members.ListRolesAsync(userId, [workspaceId], ct)).GetValueOrDefault(workspaceId);
+        if (role is null) return new HashSet<string>();
+        if (role.HoldsEveryPermission) return Permissions.All.ToHashSet();
+        // A grant of a permission that no longer exists means nothing.
+        return (await permissions.ListAsync(role.Id, ct)).Where(Permissions.IsKnown).ToHashSet();
+    }
 
     public async Task<Result> RequireAsync(Guid workspaceId, string permission, CancellationToken ct) =>
         (await ListPermissionsAsync(workspaceId, ct)).Contains(permission) ? Result.Ok() : WorkspaceErrors.PermissionRequired(permission);
@@ -40,6 +42,6 @@ public sealed class WorkspaceAccessService(
     {
         if (actor.UserId is not { } userId) return new Dictionary<Guid, string>();
         if (await IsSystemAdminAsync(ct)) return workspaceIds.ToDictionary(id => id, _ => WorkspaceRoles.Admin);
-        return await members.ListRolesAsync(userId, workspaceIds, ct);
+        return (await members.ListRolesAsync(userId, workspaceIds, ct)).ToDictionary(r => r.Key, r => r.Value.Name!);
     }
 }

@@ -69,7 +69,7 @@ public sealed class WorkspaceMemberTests(TimeOpsApiFactory api) : IClassFixture<
         using var scope = api.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var stored = await db.Set<WorkspaceMember>().SingleAsync(m => m.Id == member.Id, Ct);
-        stored.ChangeRole(WorkspaceRoles.User, "tester", DateTime.UtcNow);
+        stored.ChangeRole(WorkspaceRoles.UserId, "tester", DateTime.UtcNow);
         await db.SaveChangesAsync(Ct);
         Assert.Equal(WorkspaceRoles.User, await RoleAsync(ws, client));
 

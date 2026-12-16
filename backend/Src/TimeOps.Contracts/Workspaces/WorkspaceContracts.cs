@@ -4,7 +4,7 @@ public record CreateWorkspaceRequest(string Name, string? Slug, string? Descript
 
 public record UpdateWorkspaceRequest(string Name, string Slug, string? Description);
 
-/// <param name="Role">The current user's role here: "admin" or "user"; null without one.</param>
+/// <param name="Role">The current user's role here, by name: "admin", "user" or one a system admin added; null without one.</param>
 public record WorkspaceResponse(
     Guid Id,
     string Name,

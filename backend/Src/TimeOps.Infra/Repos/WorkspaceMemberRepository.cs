@@ -8,9 +8,10 @@ namespace TimeOps.Infra.Repos;
 
 public sealed class WorkspaceMemberRepository(AppDbContext db) : Repository<WorkspaceMember>(db), IWorkspaceMemberRepository
 {
-    public async Task<IReadOnlyDictionary<Guid, string>> ListRolesAsync(Guid userId, IReadOnlyCollection<Guid> workspaceIds, CancellationToken ct) =>
+    public async Task<IReadOnlyDictionary<Guid, Role>> ListRolesAsync(Guid userId, IReadOnlyCollection<Guid> workspaceIds, CancellationToken ct) =>
         await Set.AsNoTracking().Where(m => m.UserId == userId && workspaceIds.Contains(m.WorkspaceId))
-            .ToDictionaryAsync(m => m.WorkspaceId, m => m.Role, ct);
+            .Join(DbContext.Set<Role>(), m => m.RoleId, r => r.Id, (m, r) => new { m.WorkspaceId, Role = r })
+            .ToDictionaryAsync(x => x.WorkspaceId, x => x.Role, ct);
 
     public async Task<IReadOnlyList<WorkspaceMember>> ListForUserAsync(Guid userId, CancellationToken ct) =>
         await Set.Where(m => m.UserId == userId).ToListAsync(ct);

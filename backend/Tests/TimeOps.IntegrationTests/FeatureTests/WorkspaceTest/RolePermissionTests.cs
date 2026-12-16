@@ -134,8 +134,8 @@ public sealed class RolePermissionTests
 
         using var after = api.Services.CreateScope();
         var rows = await after.ServiceProvider.GetRequiredService<AppDbContext>().Set<WorkspaceMember>().AsNoTracking().ToListAsync(Ct);
-        Assert.Equal(WorkspaceRoles.Admin, rows.Single(m => m.WorkspaceId == first.Id).Role);
-        Assert.Equal(WorkspaceRoles.User, rows.Single(m => m.WorkspaceId == second.Id).Role);
+        Assert.Equal(WorkspaceRoles.AdminId, rows.Single(m => m.WorkspaceId == first.Id).RoleId);
+        Assert.Equal(WorkspaceRoles.UserId, rows.Single(m => m.WorkspaceId == second.Id).RoleId);
         Assert.Equal(UserDefaults.ToHashSet(), await PermissionsOfAsync(api, user.Id, second.Id));
     }
 }

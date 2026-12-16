@@ -21,7 +21,7 @@ namespace TimeOps.IntegrationTests.FeatureTests.RolePermissionTest;
 /// <summary>System admins choose what the role <c>user</c> may do. Each test has its own factory: grants are installation-wide.</summary>
 public sealed class RolePermissionApiTests
 {
-    private const string Route = ApiRoutes.Prefix + RoleEndpoints.Group + RoleEndpoints.UserPermissions;
+    private static readonly string Route = $"{ApiRoutes.Prefix}{RoleEndpoints.Group}/{WorkspaceRoles.UserId}/permissions";
     private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(20);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

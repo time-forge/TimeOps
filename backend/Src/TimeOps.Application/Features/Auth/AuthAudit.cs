@@ -1,4 +1,5 @@
 using TimeOps.Application.Services;
+using TimeOps.Contracts.Users;
 using TimeOps.Domains.Entities;
 
 namespace TimeOps.Application.Features.Auth;
@@ -17,13 +18,13 @@ public static class AuthAudit
         public const string Workspaces = "workspaces";
     }
 
-    public static AuditEntry UserCreated(User user, bool isSystemAdmin, IEnumerable<WorkspaceMember> roles) =>
+    public static AuditEntry UserCreated(User user, bool isSystemAdmin, IReadOnlyList<UserWorkspaceRoleResponse> roles) =>
         WithRoles(AuditActions.UserCreate, user, isSystemAdmin, roles);
 
-    public static AuditEntry UserRolesUpdated(User user, bool isSystemAdmin, IEnumerable<WorkspaceMember> roles) =>
+    public static AuditEntry UserRolesUpdated(User user, bool isSystemAdmin, IReadOnlyList<UserWorkspaceRoleResponse> roles) =>
         WithRoles(AuditActions.UserRolesUpdate, user, isSystemAdmin, roles);
 
-    private static AuditEntry WithRoles(string action, User user, bool isSystemAdmin, IEnumerable<WorkspaceMember> roles) =>
+    private static AuditEntry WithRoles(string action, User user, bool isSystemAdmin, IReadOnlyList<UserWorkspaceRoleResponse> roles) =>
         new(null, AuditCategory.Auth, action, AuditOutcome.Succeeded, TargetType, user.Id.ToString(),
             user.Email ?? user.Id.ToString(), null, new Dictionary<string, object?>
             {

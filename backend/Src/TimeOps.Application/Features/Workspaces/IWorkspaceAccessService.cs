@@ -12,7 +12,7 @@ public interface IWorkspaceAccessService
     /// <summary>Whether the current user is a system admin; false when nobody is signed in.</summary>
     Task<bool> IsSystemAdminAsync(CancellationToken ct);
 
-    /// <summary>One of <see cref="WorkspaceRoles"/>; null when the user has no role there, or nobody is signed in.</summary>
+    /// <summary>The name of the role (<see cref="WorkspaceRoles.Admin"/> for a system admin); null when the user has no role there, or nobody is signed in.</summary>
     Task<string?> GetRoleAsync(Guid workspaceId, CancellationToken ct);
 
     /// <summary>

@@ -88,6 +88,10 @@ public static class AuditActions
     public const string UserRolesUpdate = "user.roles_update";
     /// <summary>What a role may do, changed by a system admin; details name the permissions granted and removed.</summary>
     public const string RolePermissionsUpdate = "role.permissions_update";
+    public const string RoleCreate = "role.create";
+    /// <summary>A role renamed; details name the old name.</summary>
+    public const string RoleUpdate = "role.update";
+    public const string RoleDelete = "role.delete";
     public const string ApiTokenCreate = "token.create";
     public const string ApiTokenRevoke = "token.revoke";
     /// <summary>Every token of a user revoked at once (password reset).</summary>

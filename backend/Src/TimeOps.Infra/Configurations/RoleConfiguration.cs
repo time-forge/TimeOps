@@ -4,7 +4,7 @@ using TimeOps.Domains.Entities;
 
 namespace TimeOps.Infra.Configurations;
 
-/// <summary>Identity roles (fixed lists in <see cref="Roles"/> and <see cref="WorkspaceRoles"/>).</summary>
+/// <summary>Identity roles: the system roles (<see cref="Roles.System"/>) and the ones system admins add.</summary>
 public sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
 {
     public void Configure(EntityTypeBuilder<Role> builder)

@@ -1,6 +1,6 @@
 namespace TimeOps.Contracts.Users;
 
-/// <summary>A user's role in one workspace: "admin" or "user".</summary>
+/// <summary>A user's role in one workspace, by name: "admin", "user" or one a system admin added.</summary>
 public sealed record UserWorkspaceRoleRequest(Guid WorkspaceId, string Role);
 
 /// <summary>

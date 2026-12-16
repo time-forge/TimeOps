@@ -18,7 +18,6 @@ public sealed class WorkspaceMemberConfiguration : IEntityTypeConfiguration<Work
         builder.ToTable(TableName);
         builder.HasKey(m => m.Id);
         builder.Property(m => m.Id).ValueGeneratedNever();
-        builder.Ignore(m => m.Role);
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(m => m.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<User>().WithMany().HasForeignKey(m => m.UserId).HasConstraintName(UserForeignKeyName)

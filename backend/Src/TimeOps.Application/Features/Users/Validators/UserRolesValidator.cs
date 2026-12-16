@@ -1,16 +1,15 @@
 using FluentValidation;
 using TimeOps.Contracts.Users;
-using TimeOps.Domains.Entities;
 
 namespace TimeOps.Application.Features.Users.Validators;
 
-/// <summary>The role rules shared by create and update.</summary>
+/// <summary>The role rules shared by create and update; whether a role exists is checked by the service.</summary>
 internal sealed class UserRolesValidator : AbstractValidator<IUserRolesRequest>
 {
     private const string RoleRequiredMessage = "Make the user a system admin, or give it a role in at least one workspace.";
     private const string SystemAdminMessage = "A system admin is an admin in every workspace: send no workspace roles.";
     private const string DuplicateMessage = "A user has one role per workspace.";
-    private static readonly string RoleMessage = $"The role must be one of: {string.Join(", ", WorkspaceRoles.All)}.";
+    private const string RoleMessage = "Choose a role for each workspace.";
 
     public UserRolesValidator()
     {
@@ -18,7 +17,7 @@ internal sealed class UserRolesValidator : AbstractValidator<IUserRolesRequest>
             .NotNull()
             .Must(w => w.Count == 0).When(x => x.IsSystemAdmin, ApplyConditionTo.CurrentValidator).WithMessage(SystemAdminMessage)
             .Must(w => w.Count > 0).When(x => !x.IsSystemAdmin, ApplyConditionTo.CurrentValidator).WithMessage(RoleRequiredMessage)
-            .Must(w => w.All(r => r is not null && WorkspaceRoles.All.Contains(r.Role))).WithMessage(RoleMessage)
+            .Must(w => w.All(r => r is not null && !string.IsNullOrWhiteSpace(r.Role))).WithMessage(RoleMessage)
             .Must(w => w.DistinctBy(r => r.WorkspaceId).Count() == w.Count).WithMessage(DuplicateMessage);
     }
 }

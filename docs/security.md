@@ -129,11 +129,11 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 ## 4. Authorization
 
 - [x] **SEC-30 Workspace membership and role policies** · L · **gate: before adding a user you would not give every server** · done 2026-12-16
-  Done: three fixed roles and workspace members (`docs/superpowers/specs/2026-12-15-workspace-members-design.md`).
+  Done: three system roles and workspace members (`docs/superpowers/specs/2026-12-15-workspace-members-design.md`).
   Also done (2026-12-16): permissions per role, enforced (`docs/api/permissions.md`). An outsider gets 404 from every workspace
   endpoint, a member without the permission 403; a write that declares nothing stops the start. Hubs, MCP and access
   tokens follow the same roles. Tests: `SecurityTest/WorkspaceAccess/`, over every endpoint of the route table.
-  System admins choose what `user` may do (Users → Roles, audited).
+  System admins choose what `user` may do (Users → Roles, audited), and add roles of their own (Api 2026-12-16; page next).
   The UI does not hide what a role may not use (decided 2026-12-16): the Api alone decides. Known limit: a
   live log subscription survives the loss of the role until the run ends or the page closes.
 - [ ] **SEC-31 Access token limits** · M · later, depends on SEC-40

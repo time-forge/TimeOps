@@ -8,15 +8,16 @@ namespace TimeOps.Domains.Entities;
 /// </summary>
 public sealed class WorkspaceMember : AggregateRoot
 {
-    public WorkspaceMember(Guid workspaceId, Guid userId, string role, string createdBy, DateTime now)
+    public WorkspaceMember(Guid workspaceId, Guid userId, Guid roleId, string createdBy, DateTime now)
         : base(createdBy, now)
     {
         if (workspaceId == Guid.Empty) throw new ArgumentException("Workspace id is required.", nameof(workspaceId));
         if (userId == Guid.Empty) throw new ArgumentException("User id is required.", nameof(userId));
+        if (roleId == Guid.Empty) throw new ArgumentException("Role id is required.", nameof(roleId));
 
         WorkspaceId = workspaceId;
         UserId = userId;
-        RoleId = WorkspaceRoles.IdOf(role);
+        RoleId = roleId;
     }
 
     private WorkspaceMember()
@@ -27,14 +28,13 @@ public sealed class WorkspaceMember : AggregateRoot
 
     public Guid UserId { get; private set; }
 
+    /// <summary>A <see cref="Role"/> with <see cref="Role.IsWorkspaceRole"/>.</summary>
     public Guid RoleId { get; private set; }
 
-    /// <summary>One of <see cref="WorkspaceRoles"/>; from <see cref="RoleId"/>, not a column.</summary>
-    public string Role => WorkspaceRoles.NameOf(RoleId);
-
-    public void ChangeRole(string role, string updatedBy, DateTime now)
+    public void ChangeRole(Guid roleId, string updatedBy, DateTime now)
     {
-        RoleId = WorkspaceRoles.IdOf(role);
+        if (roleId == Guid.Empty) throw new ArgumentException("Role id is required.", nameof(roleId));
+        RoleId = roleId;
         SetUpdatedBy(updatedBy, now);
     }
 }

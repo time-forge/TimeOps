@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Auth;
+using TimeOps.Application.Features.RolePermissions;
 using TimeOps.Application.Features.Users;
 using TimeOps.Application.Features.Workspaces;
 using TimeOps.Application.Services;
@@ -19,6 +20,7 @@ public sealed class UserService(
     IUserRepository userRepository,
     IWorkspaceRepository workspaces,
     IWorkspaceMemberRepository members,
+    IRoleRepository roleRepository,
     ICurrentActor actor,
     IAuditService audit,
     IValidator<CreateUserRequest> createValidator,
@@ -31,8 +33,9 @@ public sealed class UserService(
         var systemAdmins = await userRepository.ListIdsWithRoleAsync(Roles.SystemAdmin, ct);
         var roles = (await members.ListAllAsync(ct)).ToLookup(m => m.UserId);
         var names = await WorkspaceNamesAsync(ct);
+        var roleNames = (await roleRepository.ListAsync(ct)).ToDictionary(r => r.Id, r => r.Name!);
         return Result.Ok<IReadOnlyList<UserResponse>>(
-            all.Select(u => ToResponse(u, systemAdmins.Contains(u.Id), roles[u.Id], names)).ToList());
+            all.Select(u => ToResponse(u, systemAdmins.Contains(u.Id), roles[u.Id], names, roleNames)).ToList());
     }
 
     public async Task<Result<UserResponse>> CreateAsync(CreateUserRequest request, CancellationToken ct)
@@ -42,11 +45,13 @@ public sealed class UserService(
 
         var names = await WorkspaceNamesAsync(ct);
         if (UnknownWorkspace(request, names) is { } unknown) return unknown;
+        var roleIds = await WorkspaceRoleIdsAsync(ct);
+        if (UnknownRole(request, roleIds) is { } unknownRole) return unknownRole;
 
         var now = time.GetUtcNow().UtcDateTime;
         var user = new User(request.Email, now);
         var roles = request.Workspaces
-            .Select(w => new WorkspaceMember(w.WorkspaceId, user.Id, w.Role, ActorName, now)).ToList();
+            .Select(w => new WorkspaceMember(w.WorkspaceId, user.Id, roleIds[w.Role], ActorName, now)).ToList();
 
         // Tracked first: UserManager.CreateAsync saves once, so the user never exists without its roles.
         foreach (var role in roles) await members.AddAsync(role, ct);
@@ -54,8 +59,9 @@ public sealed class UserService(
         var created = await users.CreateAsync(user, request.Password);
         if (!created.Succeeded) return AuthErrors.Rejected(created.Errors);
 
-        await audit.RecordAsync(AuthAudit.UserCreated(user, request.IsSystemAdmin, roles), CancellationToken.None);
-        return ToResponse(user, request.IsSystemAdmin, roles, names);
+        var response = ToResponse(user, request.IsSystemAdmin, roles, names, NamesOf(roleIds));
+        await audit.RecordAsync(AuthAudit.UserCreated(user, request.IsSystemAdmin, response.Workspaces), CancellationToken.None);
+        return response;
     }
 
     public async Task<Result<UserResponse>> UpdateRolesAsync(Guid userId, UpdateUserRolesRequest request, CancellationToken ct)
@@ -68,19 +74,22 @@ public sealed class UserService(
         if (user is null) return UserErrors.NotFound(userId);
         var names = await WorkspaceNamesAsync(ct);
         if (UnknownWorkspace(request, names) is { } unknown) return unknown;
+        var roleIds = await WorkspaceRoleIdsAsync(ct);
+        if (UnknownRole(request, roleIds) is { } unknownRole) return unknownRole;
 
         var now = time.GetUtcNow().UtcDateTime;
         var current = (await members.ListForUserAsync(userId, ct)).ToDictionary(m => m.WorkspaceId);
         var roles = new List<WorkspaceMember>();
         foreach (var wanted in request.Workspaces)
         {
+            var roleId = roleIds[wanted.Role];
             if (current.Remove(wanted.WorkspaceId, out var member))
             {
-                if (member.Role != wanted.Role) member.ChangeRole(wanted.Role, ActorName, now);
+                if (member.RoleId != roleId) member.ChangeRole(roleId, ActorName, now);
             }
             else
             {
-                member = new WorkspaceMember(wanted.WorkspaceId, userId, wanted.Role, ActorName, now);
+                member = new WorkspaceMember(wanted.WorkspaceId, userId, roleId, ActorName, now);
                 await members.AddAsync(member, ct);
             }
             roles.Add(member);
@@ -92,8 +101,9 @@ public sealed class UserService(
         if (!request.IsSystemAdmin && wasSystemAdmin) await userRepository.RemoveFromRoleAsync(userId, Roles.SystemAdmin, ct);
         await members.SaveChangesAsync(ct);
 
-        await audit.RecordAsync(AuthAudit.UserRolesUpdated(user, request.IsSystemAdmin, roles), CancellationToken.None);
-        return ToResponse(user, request.IsSystemAdmin, roles, names);
+        var response = ToResponse(user, request.IsSystemAdmin, roles, names, NamesOf(roleIds));
+        await audit.RecordAsync(AuthAudit.UserRolesUpdated(user, request.IsSystemAdmin, response.Workspaces), CancellationToken.None);
+        return response;
     }
 
     private string ActorName => actor.Name ?? AggregateRoot.SystemActor;
@@ -103,13 +113,23 @@ public sealed class UserService(
             ? WorkspaceErrors.NotFound(unknown.WorkspaceId)
             : null;
 
+    private static AppError? UnknownRole(IUserRolesRequest request, Dictionary<string, Guid> roleIds) =>
+        request.Workspaces.FirstOrDefault(w => !roleIds.ContainsKey(w.Role)) is { } unknown ? RoleErrors.NotFound(unknown.Role) : null;
+
+    /// <summary>The roles a member can have, by name; never an installation-wide one.</summary>
+    private async Task<Dictionary<string, Guid>> WorkspaceRoleIdsAsync(CancellationToken ct) =>
+        (await roleRepository.ListAsync(ct)).Where(r => r.IsWorkspaceRole).ToDictionary(r => r.Name!, r => r.Id, StringComparer.Ordinal);
+
+    private static Dictionary<Guid, string> NamesOf(Dictionary<string, Guid> roleIds) => roleIds.ToDictionary(r => r.Value, r => r.Key);
+
     private async Task<Dictionary<Guid, string>> WorkspaceNamesAsync(CancellationToken ct) =>
         (await workspaces.ListAsync(ct)).ToDictionary(w => w.Id, w => w.Name);
 
-    private static UserResponse ToResponse(User user, bool isSystemAdmin, IEnumerable<WorkspaceMember> roles, Dictionary<Guid, string> names) =>
+    private static UserResponse ToResponse(User user, bool isSystemAdmin, IEnumerable<WorkspaceMember> roles, Dictionary<Guid, string> names,
+        Dictionary<Guid, string> roleNames) =>
         new(user.Id, user.Email!, isSystemAdmin,
             roles.Where(r => names.ContainsKey(r.WorkspaceId))
-                .Select(r => new UserWorkspaceRoleResponse(r.WorkspaceId, names[r.WorkspaceId], r.Role))
+                .Select(r => new UserWorkspaceRoleResponse(r.WorkspaceId, names[r.WorkspaceId], roleNames[r.RoleId]))
                 .OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList(),
             user.CreatedAt);
 }

@@ -40,13 +40,16 @@ public sealed class TestWorkspace
     /// <summary>The same workspace, called by another user.</summary>
     public TestWorkspace As(HttpClient client) => new(Workspace, client);
 
-    /// <summary>Makes a user a member of this workspace (there is no endpoint for it yet).</summary>
-    public async Task<WorkspaceMember> AddMemberAsync(TimeOpsApiFactory api, Guid userId, string role)
+    /// <summary>Makes a user a member of this workspace with a system role (<see cref="WorkspaceRoles"/>).</summary>
+    public Task<WorkspaceMember> AddMemberAsync(TimeOpsApiFactory api, Guid userId, string role) =>
+        AddMemberAsync(api, userId, WorkspaceRoles.IdOf(role));
+
+    public async Task<WorkspaceMember> AddMemberAsync(TimeOpsApiFactory api, Guid userId, Guid roleId)
     {
         var ct = Xunit.TestContext.Current.CancellationToken;
         using var scope = api.Services.CreateScope();
         var members = scope.ServiceProvider.GetRequiredService<IWorkspaceMemberRepository>();
-        var member = new WorkspaceMember(Id, userId, role, "tester", DateTime.UtcNow);
+        var member = new WorkspaceMember(Id, userId, roleId, "tester", DateTime.UtcNow);
         await members.AddAsync(member, ct);
         await members.SaveChangesAsync(ct);
         return member;

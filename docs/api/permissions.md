@@ -13,7 +13,8 @@ role, unless the table says otherwise. `GET /api/v1/workspaces` lists only works
 deleting a workspace, and the instance domain, are for system admins (members get 403
 `FORBIDDEN`, outsiders 404).
 
-`admin` and `system admin` hold every permission. `user` holds the ones marked *default* until a system admin changes them.
+`admin` and `system admin` hold every permission. `user` holds the ones marked *default* until a system admin changes them. A role a system admin
+adds starts with none.
 
 | Permission | Needed for |
 |---|---|
@@ -34,22 +35,35 @@ deleting a workspace, and the instance domain, are for system admins (members ge
 | `credentials.edit` | Credentials |
 | `workspace.edit` | Name, slug and settings of the workspace |
 
-## Choosing what `user` may do
+## Roles
 
 The same in every workspace. **System admins only** (policy `SystemAdmin`); everyone else gets 403 `FORBIDDEN`.
 
 | Method | Route | Body → success | Errors |
 |---|---|---|---|
-| GET | `/api/v1/admin/roles/user/permissions` | `RolePermissionsResponse` | |
-| PUT | `/api/v1/admin/roles/user/permissions` | `UpdateRolePermissionsRequest` → `RolePermissionsResponse` | 400 `VALIDATION_FAILED`, 409 `ROLE_PERMISSIONS_CHANGED` |
+| GET | `/api/v1/admin/roles` | `RoleResponse[]`: system roles, then the others by name | |
+| POST | `/api/v1/admin/roles` | `CreateRoleRequest` → `RoleResponse` | 400 `VALIDATION_FAILED`, 409 `ROLE_NAME_TAKEN` |
+| GET | `/api/v1/admin/roles/{roleId}` | `RoleResponse` | 404 `ROLE_NOT_FOUND` |
+| PUT | `/api/v1/admin/roles/{roleId}` | `UpdateRoleRequest` → `RoleResponse` | 400 `VALIDATION_FAILED`, 404 `ROLE_NOT_FOUND`, 409 `ROLE_NAME_TAKEN`, 409 `ROLE_IS_SYSTEM` |
+| DELETE | `/api/v1/admin/roles/{roleId}` | 204 | 404 `ROLE_NOT_FOUND`, 409 `ROLE_IN_USE`, 409 `ROLE_IS_SYSTEM` |
+| GET | `/api/v1/admin/roles/{roleId}/permissions` | `RolePermissionsResponse` | 404 `ROLE_NOT_FOUND` |
+| PUT | `/api/v1/admin/roles/{roleId}/permissions` | `UpdateRolePermissionsRequest` → `RolePermissionsResponse` | 400 `VALIDATION_FAILED`, 404 `ROLE_NOT_FOUND`, 409 `ROLE_PERMISSIONS_CHANGED`, 409 `ROLE_PERMISSIONS_FIXED` |
 
-- `RolePermissionsResponse`: `permissions` (what `user` holds), `available` (every permission there is).
+- **System roles** (`system admin`, `admin`, `user`) are never renamed or deleted. The two admin roles hold every permission
+  and cannot be changed (`ROLE_PERMISSIONS_FIXED`); the permissions of `user` can.
+- `RoleResponse`: `id`, `name`, `isSystem`, `holdsEveryPermission`, `isWorkspaceRole` (can be given in a workspace; false for
+  `system admin`), `userCount` (users holding it, each counted once).
+- `CreateRoleRequest` / `UpdateRoleRequest`: `name`, at most 64 characters, trimmed, unique ignoring case. A new role has no
+  permissions: its users may only read.
+- A role is given to a user by its name (`docs/api/users.md`). Renaming keeps its users and permissions. A role somebody holds
+  cannot be deleted: give them another one first.
+- `RolePermissionsResponse`: `permissions` (what the role holds), `available` (every permission there is).
 - `UpdateRolePermissionsRequest`: `permissions`, each known and sent once. It **replaces** the whole list; an empty one
   leaves reading only. 409 when another save changed the same permissions at the same moment; nothing is written then.
-- Audited as `role.permissions_update` (category `auth`, installation-level) with `granted` and `removed`; saving the same
-  list writes nothing.
-- Taking `terminal.use` away closes every open terminal of everyone who is `user` in some workspace, also one they opened in
-  a workspace where they are `admin`; they can open that one again.
+- Audited (category `auth`, installation-level) as `role.create`, `role.update` (with `previousName`), `role.delete` and
+  `role.permissions_update` (with `granted` and `removed`); saving without a change writes nothing.
+- Taking `terminal.use` away closes every open terminal of everyone who holds the role in some workspace, also one they
+  opened in a workspace where they have another role; they can open that one again.
 
 ## Details
 

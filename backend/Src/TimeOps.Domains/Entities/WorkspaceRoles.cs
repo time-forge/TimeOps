@@ -1,7 +1,7 @@
 namespace TimeOps.Domains.Entities;
 
 /// <summary>
-/// The fixed roles of a workspace member (the installation-wide role is <see cref="Roles.SystemAdmin"/>). Values are
+/// The system roles of a workspace member; system admins can add others (the installation-wide role is <see cref="Roles.SystemAdmin"/>). Values are
 /// stored in the database and sent to clients: never change one once released.
 /// </summary>
 public static class WorkspaceRoles
@@ -21,9 +21,4 @@ public static class WorkspaceRoles
         User => UserId,
         _ => throw new ArgumentException($"'{role}' is not a workspace role.", nameof(role)),
     };
-
-    public static string NameOf(Guid roleId) =>
-        roleId == AdminId ? Admin
-        : roleId == UserId ? User
-        : throw new ArgumentException($"'{roleId}' is not a workspace role.", nameof(roleId));
 }

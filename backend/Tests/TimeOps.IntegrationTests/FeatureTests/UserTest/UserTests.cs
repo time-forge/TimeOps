@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TimeOps.Api;
 using TimeOps.Api.Endpoints;
 using TimeOps.Application.Common;
+using TimeOps.Application.Features.RolePermissions;
 using TimeOps.Application.Features.Users;
 using TimeOps.Application.Features.Workspaces;
 using TimeOps.Contracts.Auth;
@@ -113,7 +114,7 @@ public sealed class UserTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiF
         CreateUserRequest[] invalid =
         [
             Member(), // no role at all
-            Member(role with { Role = "owner" }),
+            Member(role with { Role = " " }),
             Member(role, role with { Role = WorkspaceRoles.Admin }), // two roles in one workspace
             Member(role) with { IsSystemAdmin = true },
             Member() with { Workspaces = null! },
@@ -126,6 +127,9 @@ public sealed class UserTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiF
         }
         await ApiAssert.Error(await PostAsync(ws.Client, Member(role with { WorkspaceId = Guid.NewGuid() })), HttpStatusCode.NotFound,
             WorkspaceErrors.Codes.NotFound);
+        // Unknown, and the installation-wide role, which is a flag of the request and no workspace role.
+        foreach (var name in new[] { "owner", Roles.SystemAdmin })
+            await ApiAssert.Error(await PostAsync(ws.Client, Member(role with { Role = name })), HttpStatusCode.NotFound, RoleErrors.Codes.NotFound);
     }
 
     private static Task<HttpResponseMessage> PutRolesAsync(HttpClient client, Guid userId, UpdateUserRolesRequest request) =>
