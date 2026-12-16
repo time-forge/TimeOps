@@ -30,7 +30,7 @@ can [change it](#choose-what-user-may-do).
 Everyone in the workspace can read application files (compose, YAML, Helm values) and logs. Keep passwords in **Secrets**,
 not in those files.
 
-Some buttons still show for people who may not use them: TimeOps then answers that the role does not allow it.
+Buttons show for everyone, also for people who may not use them: TimeOps then answers that the role does not allow it.
 
 ## Choose what User may do
 

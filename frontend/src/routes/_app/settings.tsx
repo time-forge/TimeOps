@@ -6,7 +6,7 @@ import { InstanceDomainCard } from "@/components/settings/instance-domain-card"
 import { NavigationCard } from "@/components/settings/navigation-card"
 import { PageHeader } from "@/components/shared/page-header"
 import { useGetMe } from "@/hooks/api/use-auth"
-import { useIsWorkspaceAdmin, useWorkspaceId } from "@/hooks/use-workspace-id"
+import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { SYSTEM_ADMIN_ROLE } from "@/lib/api-token"
 import { PageTabs } from "@/components/shared/page-tabs"
 
@@ -33,7 +33,6 @@ function SettingsPage() {
   const workspaceId = useWorkspaceId()
   const navigate = useNavigate({ from: Route.fullPath })
   const search = Route.useSearch()
-  const isWorkspaceAdmin = useIsWorkspaceAdmin()
   const isSystemAdmin = useGetMe().data?.roles.includes(SYSTEM_ADMIN_ROLE) ?? false
   // Instance domain is for system admins only; a link to it opens General for everyone else.
   const tabs = TABS.filter((t) => t !== "instance-domain" || isSystemAdmin)
@@ -48,7 +47,7 @@ function SettingsPage() {
         tabs={tabs.map((t) => ({ value: t, label: TAB_LABELS[t] }))}
       />
 
-      {tab === "general" && <NavigationCard workspaceId={workspaceId} canEdit={isWorkspaceAdmin} />}
+      {tab === "general" && <NavigationCard workspaceId={workspaceId} />}
       {tab === "access-tokens" && <ApiTokensCard />}
       {tab === "instance-domain" && <InstanceDomainCard workspaceId={workspaceId} />}
     </div>

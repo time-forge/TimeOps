@@ -164,7 +164,9 @@ src/
 - A 401 from any non-auth request (session expired) clears the query cache and goes to `/login?redirect=...`
   (`onUnauthorizedResponse` in `src/lib/api.ts`, wired in `main.tsx`); 401s never show an error toast.
 - Auth queries (`meQuery`, `setupStatusQuery` in `hooks/api/use-auth.ts`) never retry.
-- Hiding buttons by role is cosmetic; the Api enforces access.
+- **The UI does not check workspace permissions** (decided 2026-12-16): no hiding or disabling by role, so there is no second
+  copy of the rules to drift from the Api. The Api refuses (403 `WORKSPACE_PERMISSION_REQUIRED`) and the page shows its
+  message: the global toast, or inline where `skipErrorToast` is set. Installation-wide admin pages keep `isSystemAdmin`.
 
 ## Checks
 

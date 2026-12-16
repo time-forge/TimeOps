@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
 
-import { WORKSPACE_ADMIN_ROLE } from "@/lib/workspace-role"
 import { workspaceService } from "@/services/api/workspace-service"
 
 const DEFAULT_WORKSPACE_SLUG = "default"
@@ -28,6 +27,3 @@ export const useWorkspaceId = (): string | undefined => useWorkspace()?.id
 
 /** The signed-in user's role in the workspace; null or undefined without one. */
 export const useWorkspaceRole = () => useWorkspace()?.role
-
-/** Whether the signed-in user is an admin of the workspace. Only shows or hides actions: the Api checks itself. */
-export const useIsWorkspaceAdmin = () => useWorkspaceRole() === WORKSPACE_ADMIN_ROLE

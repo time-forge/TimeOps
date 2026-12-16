@@ -14,22 +14,16 @@ import { getErrorCode, getErrorMessage } from "@/lib/api-response"
 import { RUNTIME_MODES } from "@/lib/runtime-mode"
 
 /**
- * Settings → Navigation: the workspace's runtime mode (spec 2026-12-08-settings-table-design). Admins change it
- * for the whole team; other users see it read-only. It only shows or hides menus.
+ * Settings → Navigation: the workspace's runtime mode (spec 2026-12-08-settings-table-design). It counts for
+ * the whole team; the Api refuses people without `workspace.edit`. It only shows or hides menus.
  */
-export function NavigationCard({
-  workspaceId,
-  canEdit,
-}: {
-  workspaceId?: string
-  canEdit: boolean
-}) {
+export function NavigationCard({ workspaceId }: { workspaceId?: string }) {
   const { data, isLoading, error } = useGetNavigationSettings(workspaceId)
   const update = useUpdateNavigationSettings(workspaceId)
   const current = data?.runtimeMode
 
   const choose = (mode: RuntimeMode) => {
-    if (!canEdit || mode === current || update.isPending) return
+    if (mode === current || update.isPending) return
     update.mutate(
       // The token read with the settings: a change saved meanwhile by someone else answers 409 (toast, reload).
       { runtimeMode: mode, changeToken: data?.changeToken ?? null },
@@ -49,7 +43,6 @@ export function NavigationCard({
         <CardDescription>
           Show the menus of the runtimes this workspace uses. Hidden menus keep their data, and
           links to their pages still open.
-          {!canEdit && " Only admins can change it."}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -68,7 +61,7 @@ export function NavigationCard({
                     role="radio"
                     aria-checked={selected}
                     variant={selected ? "default" : "outline"}
-                    disabled={!canEdit || update.isPending}
+                    disabled={update.isPending}
                     onClick={() => choose(mode.value)}
                   >
                     {update.isPending && update.variables?.runtimeMode === mode.value && (

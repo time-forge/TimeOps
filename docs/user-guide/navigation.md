@@ -12,8 +12,8 @@ charts). A new workspace shows the Docker menus only; an admin turns on Kubernet
    - **Kubernetes**: the Docker section is hidden.
    - **All**: Docker and Kubernetes menus.
 
-The choice is saved for the whole workspace: everyone in it sees the same menu. Only admins can change it; other users
-see the card read-only.
+The choice is saved for the whole workspace: everyone in it sees the same menu. Admins can change it,
+and users whose role allows **Workspace settings**; for others TimeOps answers that the role does not allow it.
 
 ## What it does not do
 
