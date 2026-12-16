@@ -124,7 +124,8 @@ src/
   (xterm, CodeMirror, sonner) read `useThemeStore((s) => s.theme)`. Exceptions: the interactive terminal (always
   dark, `docs/ui.md`), and colours **people pick for their own labels** (environments): `ColorPicker`
   (`components/shared/color-picker.tsx`) offers theme tones (default) or a `#rrggbb`, and a picked hex reaches the UI
-  only through `hexBadgeStyle` (`lib/color.ts`, mixed with theme tokens so it reads in both themes).
+  only through `hexBadgeStyle` (`lib/color.ts`, mixed with theme tokens so it reads in both themes). `UserAvatar` uses the same with
+  `hexOf(user.id)`: a fixed colour per user, never a random one.
 - **Text:** three colour tiers (`docs/ui.md`): `foreground` values, `subtle-foreground` secondary data, `muted-foreground`
   labels / times / hints only. Page `<h1>` uses `text-page-title`; no text below `text-xs` (12px) outside the application graph (`docs/ui.md`).
 - **Control height is `--control-height`** (`h-control`, `docs/ui.md` "Principles"): never set `h-7` / `h-8` on a Button,

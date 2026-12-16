@@ -99,6 +99,8 @@ bottom dock" below.
 ```
 
 - **Context switcher** (header): "Home" or one cluster. Choosing a cluster opens `/clusters/$clusterId`.
+- **Account** (header, right): `UserAvatar` (a disc with the first letter of the email, coloured by the user's id, so it
+  never changes) with the email and role next to it from `lg` up; opens the account menu.
 - **Namespace filter**: only inside a cluster; stored in the `ns` search param so links keep it.
 - **⌘K command menu**: jump to any page, cluster or (later) resource.
 - **Create ▾** depends on context: global → Server, Cluster, App; cluster → Resource from YAML.

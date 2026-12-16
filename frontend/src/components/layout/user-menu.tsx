@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { KeyRound, LogOut } from "lucide-react"
 
 import { Icon } from "@/components/shared/icons"
-
+import { UserAvatar } from "@/components/shared/user-avatar"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -17,7 +17,7 @@ import { isSystemAdmin, useGetMe, useLogout } from "@/hooks/api/use-auth"
 import { useWorkspaceRole } from "@/hooks/use-workspace-id"
 import { roleLabel } from "@/lib/workspace-role"
 
-/** Signed-in user (email, System admin or the role in the workspace), "Change password" and "Sign out". */
+/** Signed-in user (avatar, email, System admin or the role in the workspace), "Change password" and "Sign out". */
 export function UserMenu() {
   const { data: me } = useGetMe()
   const workspaceRole = useWorkspaceRole()
@@ -31,8 +31,20 @@ export function UserMenu() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Account" />}>
-        <Icon name="account" />
+      <DropdownMenuTrigger
+        render={
+          <Button variant="ghost" aria-label="Account" className="h-auto gap-2.5 px-1.5 py-1" />
+        }
+      >
+        {me ? <UserAvatar user={me} /> : <Icon name="account" />}
+        {me && (
+          <span className="hidden max-w-48 min-w-0 flex-col text-left leading-tight lg:flex">
+            <span className="truncate text-sm font-semibold text-foreground">{me.email}</span>
+            {role && (
+              <span className="truncate text-xs font-normal text-muted-foreground">{role}</span>
+            )}
+          </span>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuGroup>

@@ -26,6 +26,13 @@ export const PRESET_HEX = [
   "#475569",
 ]
 
+/** One of `PRESET_HEX` for an id, always the same one (FNV-1a hash): nothing to store, no random colour per render. */
+export function hexOf(id: string) {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < id.length; i++) hash = Math.imul(hash ^ id.charCodeAt(i), 0x01000193)
+  return PRESET_HEX[(hash >>> 0) % PRESET_HEX.length]
+}
+
 export const DEFAULT_COLOR: Tone = "muted"
 export const HEX = /^#[0-9a-f]{6}$/i
 
@@ -43,7 +50,7 @@ export const TONE_FILL: Record<Tone, string> = {
 }
 
 /**
- * Badge colours for a picked #rrggbb that stay readable in both themes: a light tint for the background and border,
+ * Colours of a badge or avatar for a #rrggbb (picked, or `hexOf`) that stay readable in both themes: a light tint for the background and border,
  * and the colour mixed with the theme's text colour for the label. The one place a user colour reaches the UI
  * (.claude/rules/frontend.md "Colours").
  */
