@@ -1274,7 +1274,7 @@ history outlives deleted workspaces, clusters and users. Not an aggregate root (
 | `workspace_id` | uuid | yes | Null for installation-level events (login, users) |
 | `occurred_at` | datetime | no | UTC |
 | `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` \| `source_repository` \| `credential` \| `environment` \| `docker` |
-| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `user.create`, `user.password_change`, `user.roles_update`, `role.permissions_update`, `role.create` / `.update` / `.delete`, `token.create`, `token.revoke`, `token.revoke_all` |
+| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `user.create`, `user.password_change`, `user.roles_update`, `role.permissions_update`, `role.create` / `.delete`, `token.create`, `token.revoke`, `token.revoke_all` |
 | `outcome` | string(20) | no | `succeeded` \| `failed` \| `denied` (today only `succeeded` is written; `denied` comes with permissions) |
 | `actor_user_id` | uuid | yes | Null when no user (workers) |
 | `actor_name` | string(256) | no | The user's name at that time (`System` without a user) |
@@ -1405,7 +1405,7 @@ ASP.NET Core Identity users (`User : IdentityUser<Guid>`), installation-level, a
 ### `roles`, `user_roles`
 
 `roles` (`id`, `name` string(64), `normalized_name` string(64) unique, `concurrency_stamp` string(64)) holds the
-system roles (`Roles.System`, never renamed or deleted): `system admin`, seeded on startup and granted through `user_roles`, and `admin` / `user` (`WorkspaceRoles`), inserted
+system roles (`Roles.System`, never deleted): `system admin`, seeded on startup and granted through `user_roles`, and `admin` / `user` (`WorkspaceRoles`), inserted
 by a migration with fixed ids and held only through `workspace_members`; and the roles system admins add, held the same way. `user_roles` (PK `(user_id, role_id)`, FKs to both, cascade delete) gives a user many roles.
 Identity's `user_claims`, `user_logins`, `user_tokens`, `role_claims` exist with bounded columns (256, token values
 512) but are unused.

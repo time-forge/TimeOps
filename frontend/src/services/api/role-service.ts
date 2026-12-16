@@ -4,7 +4,6 @@ import type {
   Role,
   RolePermissions,
   UpdateRolePermissionsRequest,
-  UpdateRoleRequest,
 } from "@/@types/models"
 import { api } from "@/lib/api"
 import { unwrapApiResponse } from "@/lib/api-response"
@@ -19,10 +18,6 @@ export const roleService = {
     api.get<ApiResponse<Role>>(`${rolesUrl}/${roleId}`).then((res) => unwrapApiResponse(res.data)),
   create: (request: CreateRoleRequest) =>
     api.post<ApiResponse<Role>>(rolesUrl, request).then((res) => unwrapApiResponse(res.data)),
-  update: (roleId: string, request: UpdateRoleRequest) =>
-    api
-      .put<ApiResponse<Role>>(`${rolesUrl}/${roleId}`, request)
-      .then((res) => unwrapApiResponse(res.data)),
   remove: async (roleId: string): Promise<void> => {
     await api.delete(`${rolesUrl}/${roleId}`)
   },

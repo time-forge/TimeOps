@@ -20,7 +20,7 @@ using static TimeOps.IntegrationTests.FeatureTests.ServerTest.ServerRequests;
 
 namespace TimeOps.IntegrationTests.FeatureTests.RolePermissionTest;
 
-/// <summary>System admins add, rename and delete roles. Each test has its own factory: roles are installation-wide.</summary>
+/// <summary>System admins add and delete roles. Each test has its own factory: roles are installation-wide.</summary>
 public sealed class RoleApiTests
 {
     private const string Route = ApiRoutes.Prefix + RoleEndpoints.Group;
@@ -35,9 +35,6 @@ public sealed class RoleApiTests
 
     private static async Task<RoleResponse> CreateAsync(HttpClient client, string name = Name) =>
         await ApiAssert.Success<RoleResponse>(await PostAsync(client, name));
-
-    private static Task<HttpResponseMessage> RenameAsync(HttpClient client, Guid roleId, string name) =>
-        client.PutAsJsonAsync($"{Route}/{roleId}", new UpdateRoleRequest(name), Ct);
 
     private static Task<HttpResponseMessage> GrantAsync(HttpClient client, Guid roleId, params string[] permissions) =>
         client.PutAsJsonAsync($"{Route}/{roleId}/permissions", new UpdateRolePermissionsRequest(permissions), Ct);
@@ -99,30 +96,6 @@ public sealed class RoleApiTests
     }
 
     [Fact]
-    public async Task Rename_KeepsUsersAndPermissions_AndChangesAreAudited()
-    {
-        await using var api = new TimeOpsApiFactory();
-        var ws = await TestWorkspace.CreateAsync(api);
-        var member = await TestMember.CreateAsync(api, ws, role: null);
-        var role = await CreateAsync(ws.Client);
-        await ws.AddMemberAsync(api, member.UserId, role.Id);
-        await ApiAssert.Success<RolePermissionsResponse>(await GrantAsync(ws.Client, role.Id, Permissions.Apps.Edit));
-
-        await ApiAssert.Success<RoleResponse>(await RenameAsync(ws.Client, role.Id, "DEVELOPER")); // only the case
-        var renamed = await ApiAssert.Success<RoleResponse>(await RenameAsync(ws.Client, role.Id, "Engineer"));
-        await ApiAssert.Success<RoleResponse>(await RenameAsync(ws.Client, role.Id, "Engineer")); // no change
-
-        Assert.Equal((role.Id, "Engineer", 1), (renamed.Id, renamed.Name, renamed.UserCount));
-        Assert.Equal("Engineer", (await ApiAssert.Success<WorkspaceResponse>(await member.Client.GetAsync(ws.Self, Ct))).Role);
-        Assert.Equal([Permissions.Apps.Edit],
-            (await ApiAssert.Success<RolePermissionsResponse>(await ws.Client.GetAsync($"{Route}/{role.Id}/permissions", Ct))).Permissions);
-        var audit = await AuditAsync(api);
-        Assert.Equal([AuditActions.RoleCreate, AuditActions.RolePermissionsUpdate, AuditActions.RoleUpdate, AuditActions.RoleUpdate],
-            audit.Select(e => e.Action));
-        Assert.Contains("DEVELOPER", audit[^1].Details, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task Delete_RefusedWhileUsed_ThenRemovesTheGrants()
     {
         await using var api = new TimeOpsApiFactory();
@@ -142,19 +115,18 @@ public sealed class RoleApiTests
         Assert.DoesNotContain(await ListAsync(ws.Client), r => r.Id == role.Id);
         using var scope = api.Services.CreateScope();
         Assert.Empty(await scope.ServiceProvider.GetRequiredService<IRolePermissionRepository>().ListAsync(role.Id, Ct));
-        Assert.Equal(AuditActions.RoleDelete, (await AuditAsync(api))[^1].Action);
+        Assert.Equal([AuditActions.RoleCreate, AuditActions.RolePermissionsUpdate, AuditActions.RoleDelete], (await AuditAsync(api)).Select(e => e.Action));
         await ApiAssert.Error(await AssignAsync(ws, member.UserId, Name), HttpStatusCode.NotFound, RoleErrors.Codes.NotFound);
     }
 
     [Fact]
-    public async Task SystemRoles_AreNeverRenamedOrDeleted_AndAdminsKeepEverything()
+    public async Task SystemRoles_AreNeverDeleted_AndAdminsKeepEverything()
     {
         await using var api = new TimeOpsApiFactory();
         var admin = await api.CreateSignedInClientAsync();
 
         foreach (var role in (await ListAsync(admin)).Where(r => r.IsSystem))
         {
-            await ApiAssert.Error(await RenameAsync(admin, role.Id, "Other"), HttpStatusCode.Conflict, RoleErrors.Codes.IsSystem);
             await ApiAssert.Error(await admin.DeleteAsync($"{Route}/{role.Id}", Ct), HttpStatusCode.Conflict, RoleErrors.Codes.IsSystem);
             if (!role.HoldsEveryPermission) continue;
             Assert.Equal(Permissions.All,
@@ -171,26 +143,24 @@ public sealed class RoleApiTests
     {
         await using var api = new TimeOpsApiFactory();
         var admin = await api.CreateSignedInClientAsync();
-        var role = await CreateAsync(admin);
-        var other = await CreateAsync(admin, "Viewer");
+        await CreateAsync(admin);
+        await CreateAsync(admin, "Read-only Viewer");
 
-        foreach (var name in new[] { null, "  ", "a\nb", new string('a', Role.NameMaxLength + 1) })
+        foreach (var name in new[] { null, "  ", "a\nb", "Dev_1", "Dev  Ops", "-Dev", "Dev-", "Développeur", "Dеv" /* Cyrillic е */, new string('a', Role.NameMaxLength + 1) })
             await ApiAssert.Error(await PostAsync(admin, name), HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
         foreach (var name in new[] { "developer", "ADMIN", "User", "System Admin" })
             await ApiAssert.Error(await PostAsync(admin, name), HttpStatusCode.Conflict, RoleErrors.Codes.NameTaken);
-        await ApiAssert.Error(await RenameAsync(admin, other.Id, "developer"), HttpStatusCode.Conflict, RoleErrors.Codes.NameTaken);
 
         var unknown = Guid.NewGuid();
         foreach (var response in new[]
                  {
                      await admin.GetAsync($"{Route}/{unknown}", Ct),
-                     await RenameAsync(admin, unknown, "Other"),
                      await admin.DeleteAsync($"{Route}/{unknown}", Ct),
                      await admin.GetAsync($"{Route}/{unknown}/permissions", Ct),
                      await GrantAsync(admin, unknown, Permissions.Apps.Edit),
                  })
             await ApiAssert.Error(response, HttpStatusCode.NotFound, RoleErrors.Codes.NotFound);
-        Assert.Equal([Name, "Viewer"], (await ListAsync(admin)).Where(r => !r.IsSystem).Select(r => r.Name));
+        Assert.Equal([Name, "Read-only Viewer"], (await ListAsync(admin)).Where(r => !r.IsSystem).Select(r => r.Name));
     }
 
     [Fact]
@@ -206,7 +176,6 @@ public sealed class RoleApiTests
                      await admin.Client.GetAsync(Route, Ct),
                      await admin.Client.GetAsync($"{Route}/{role.Id}", Ct),
                      await PostAsync(admin.Client, "Other"),
-                     await RenameAsync(admin.Client, role.Id, "Other"),
                      await admin.Client.DeleteAsync($"{Route}/{role.Id}", Ct),
                      await GrantAsync(admin.Client, role.Id, [.. Permissions.All]),
                  })

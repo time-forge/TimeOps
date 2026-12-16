@@ -34,22 +34,6 @@ export const useCreateRole = (options?: ActionOptions) => {
   })
 }
 
-export const useRenameRole = (roleId: string, options?: ActionOptions) => {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (name: string) => roleService.update(roleId, { name }),
-    onSuccess: (saved) => {
-      queryClient.setQueryData(ROLE_QUERY_KEYS.UseGetRoleById(roleId), saved)
-      return Promise.all([
-        queryClient.invalidateQueries({ queryKey: ROLE_QUERY_KEYS.UseGetRoleList }),
-        // Users are listed with the names of their roles.
-        queryClient.invalidateQueries({ queryKey: ["UseGetUserList"] }),
-      ])
-    },
-    meta: options?.meta,
-  })
-}
-
 export const useDeleteRole = (roleId: string, options?: ActionOptions) => {
   const queryClient = useQueryClient()
   return useMutation({

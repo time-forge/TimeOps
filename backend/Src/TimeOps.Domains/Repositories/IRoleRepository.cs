@@ -23,9 +23,6 @@ public interface IRoleRepository
     /// <summary>False when the name is taken, ignoring case.</summary>
     Task<bool> TryAddAsync(Role role, CancellationToken ct);
 
-    /// <summary>False when the name is taken, ignoring case.</summary>
-    Task<bool> TryRenameAsync(Role role, string name, CancellationToken ct);
-
     /// <summary>Deletes the role with its grants; false when a user holds it.</summary>
     Task<bool> TryDeleteAsync(Role role, CancellationToken ct);
 }

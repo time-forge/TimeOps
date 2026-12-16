@@ -11,6 +11,6 @@ public static class Roles
 
     public static IReadOnlyList<string> All { get; } = [SystemAdmin];
 
-    /// <summary>Every role that ships with TimeOps: nobody renames or deletes one.</summary>
+    /// <summary>Every role that ships with TimeOps: nobody deletes one.</summary>
     public static IReadOnlyList<string> System { get; } = [SystemAdmin, .. WorkspaceRoles.All];
 }

@@ -12,8 +12,7 @@ namespace TimeOps.Infra.Services.RolePermissions;
 public sealed class RoleService(
     IRoleRepository roles,
     IAuditService audit,
-    IValidator<CreateRoleRequest> createValidator,
-    IValidator<UpdateRoleRequest> updateValidator) : IRoleService
+    IValidator<CreateRoleRequest> validator) : IRoleService
 {
     public async Task<Result<IReadOnlyList<RoleResponse>>> ListAsync(CancellationToken ct)
     {
@@ -29,7 +28,7 @@ public sealed class RoleService(
 
     public async Task<Result<RoleResponse>> CreateAsync(CreateRoleRequest request, CancellationToken ct)
     {
-        var validation = await createValidator.ValidateAsync(request, ct);
+        var validation = await validator.ValidateAsync(request, ct);
         if (!validation.IsValid) return AppError.Validation(validation);
 
         var role = new Role(request.Name.Trim());
@@ -37,24 +36,6 @@ public sealed class RoleService(
 
         await audit.RecordAsync(RoleAudit.Created(role), CancellationToken.None);
         return ToResponse(role, new Dictionary<Guid, int>());
-    }
-
-    public async Task<Result<RoleResponse>> UpdateAsync(Guid roleId, UpdateRoleRequest request, CancellationToken ct)
-    {
-        var validation = await updateValidator.ValidateAsync(request, ct);
-        if (!validation.IsValid) return AppError.Validation(validation);
-        var role = await roles.FindAsync(roleId, ct);
-        if (role is null) return RoleErrors.NotFound(roleId);
-        if (role.IsSystem) return RoleErrors.IsSystem(role.Name!);
-
-        var previous = role.Name!;
-        var name = request.Name.Trim();
-        if (name != previous)
-        {
-            if (!await roles.TryRenameAsync(role, name, ct)) return RoleErrors.NameTaken(name);
-            await audit.RecordAsync(RoleAudit.Renamed(role, previous), CancellationToken.None);
-        }
-        return ToResponse(role, await roles.CountUsersAsync(ct));
     }
 
     public async Task<Result> DeleteAsync(Guid roleId, CancellationToken ct)

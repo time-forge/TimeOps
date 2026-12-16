@@ -3,7 +3,6 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 
 import type { Role } from "@/@types/models"
-import { RenameRoleDialog } from "@/components/roles/role-name-dialog"
 import { EveryPermissionCard, RolePermissionsCard } from "@/components/roles/role-permissions"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Icon } from "@/components/shared/icons"
@@ -28,7 +27,7 @@ export const Route = createFileRoute("/_app/roles/$roleId")({
 
 const usersLabel = (count: number) => (count === 1 ? "1 user" : `${count} users`)
 
-/** One role: its permissions, and rename and delete unless it is a system role. System admins only. */
+/** One role: its permissions, and delete unless it is a system role. System admins only. */
 function RolePage() {
   const { roleId } = Route.useParams()
   const { data: role, isLoading, error } = useGetRoleById(roleId)
@@ -50,7 +49,6 @@ function RoleDetail({ role }: { role: Role }) {
   const permissions = useGetRolePermissions(role.id)
   const update = useUpdateRolePermissions(role.id)
   const remove = useDeleteRole(role.id)
-  const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   /** Ticks not saved yet. Dropped when the saved list is no longer the one they started from (someone else saved). */
   const [draft, setDraft] = useState<{ from: string; ticked: string[] } | null>(null)
@@ -88,7 +86,7 @@ function RoleDetail({ role }: { role: Role }) {
               </div>
               <p className="pt-0.5 text-xs text-muted-foreground">
                 {usersLabel(role.userCount)} · The same in every workspace
-                {role.isSystem && " · A system role cannot be renamed or deleted"}
+                {role.isSystem && " · A system role cannot be deleted"}
               </p>
             </div>
 
@@ -110,20 +108,14 @@ function RoleDetail({ role }: { role: Role }) {
                 </Button>
               )}
               {!role.isSystem && (
-                <>
-                  <Button variant="outline" onClick={() => setRenaming(true)}>
-                    <Icon name="edit" data-icon="inline-start" />
-                    Rename
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="text-destructive hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
-                    onClick={() => setDeleting(true)}
-                  >
-                    <Icon name="delete" data-icon="inline-start" />
-                    Delete
-                  </Button>
-                </>
+                <Button
+                  variant="outline"
+                  className="text-destructive hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => setDeleting(true)}
+                >
+                  <Icon name="delete" data-icon="inline-start" />
+                  Delete
+                </Button>
               )}
             </div>
           </div>
@@ -143,7 +135,6 @@ function RoleDetail({ role }: { role: Role }) {
         <QueryState isLoading={permissions.isLoading} error={permissions.error} />
       )}
 
-      {renaming && <RenameRoleDialog role={role} onClose={() => setRenaming(false)} />}
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}

@@ -20,7 +20,7 @@ dialog until part 3 is done.
 > **Changed 2026-12-15:** roles stay fixed, but what `user` may do is data now: `workspace_members.role_id` points at
 > `roles`, and `role_permissions` lists a role's permissions (`docs/database.md`).
 >
-> **Changed 2026-12-16:** system admins can add, rename and delete roles; the three below are system roles and stay
+> **Changed 2026-12-16:** system admins can add and delete roles (never rename one); the three below are system roles and stay
 > (`docs/api/permissions.md`).
 >
 > **Part 3 built 2026-12-16:** endpoints declare their permission and services check only what depends on the request

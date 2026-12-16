@@ -22,7 +22,7 @@ public static class RoleErrors
     public static AppError NameTaken(string name) => AppError.Conflict(Codes.NameTaken, $"A role named '{name}' already exists.");
 
     public static AppError IsSystem(string name) =>
-        AppError.Conflict(Codes.IsSystem, $"'{name}' is a system role: it cannot be renamed or deleted.");
+        AppError.Conflict(Codes.IsSystem, $"'{name}' is a system role: it cannot be deleted.");
 
     public static AppError InUse(string name, int users) =>
         AppError.Conflict(Codes.InUse, $"{(users == 1 ? "1 user has" : $"{users} users have")} the role '{name}'. Give them another role first.");

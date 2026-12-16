@@ -5,6 +5,5 @@ type Schemas = components["schemas"]
 
 export type Role = Schemas["RoleResponse"]
 export type CreateRoleRequest = Schemas["CreateRoleRequest"]
-export type UpdateRoleRequest = Schemas["UpdateRoleRequest"]
 export type RolePermissions = Schemas["RolePermissionsResponse"]
 export type UpdateRolePermissionsRequest = Schemas["UpdateRolePermissionsRequest"]

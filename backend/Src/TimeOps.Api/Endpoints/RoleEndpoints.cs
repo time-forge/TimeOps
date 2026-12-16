@@ -17,7 +17,6 @@ public sealed class RoleEndpoints : IEndpoint
         public const string List = "ListRoles";
         public const string Get = "GetRole";
         public const string Create = "CreateRole";
-        public const string Update = "UpdateRole";
         public const string Delete = "DeleteRole";
         public const string GetPermissions = "GetRolePermissions";
         public const string UpdatePermissions = "UpdateRolePermissions";
@@ -46,15 +45,6 @@ public sealed class RoleEndpoints : IEndpoint
             .Produces<ApiResponse<RoleResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden)
-            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
-
-        roles.MapPut(ById, async (Guid roleId, UpdateRoleRequest request, HttpContext http, IRoleService service, CancellationToken ct) =>
-                ApiResults.FromResult(http, await service.UpdateAsync(roleId, request, ct)))
-            .WithName(Operations.Update)
-            .Produces<ApiResponse<RoleResponse>>()
-            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
-            .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden)
-            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
 
         roles.MapDelete(ById, async (Guid roleId, HttpContext http, IRoleService service, CancellationToken ct) =>

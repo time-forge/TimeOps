@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { Plus } from "lucide-react"
 
-import { CreateRoleDialog } from "@/components/roles/role-name-dialog"
+import { CreateRoleDialog } from "@/components/roles/create-role-dialog"
 import { DataListCard, ListPage } from "@/components/shared/data-list"
 import { ErrorBanner } from "@/components/shared/error-banner"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"

@@ -31,12 +31,6 @@ public sealed class RoleRepository(AppDbContext db) : IRoleRepository
         return TrySaveAsync(() => NameTakenAsync(role, ct), ct);
     }
 
-    public Task<bool> TryRenameAsync(Role role, string name, CancellationToken ct)
-    {
-        role.Rename(name);
-        return TrySaveAsync(() => NameTakenAsync(role, ct), ct);
-    }
-
     public Task<bool> TryDeleteAsync(Role role, CancellationToken ct)
     {
         db.Roles.Remove(role);

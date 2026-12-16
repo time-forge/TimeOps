@@ -13,13 +13,9 @@ public static class RoleAudit
     {
         public const string Granted = "granted";
         public const string Removed = "removed";
-        public const string PreviousName = "previousName";
     }
 
     public static AuditEntry Created(Role role) => Entry(AuditActions.RoleCreate, role, null);
-
-    public static AuditEntry Renamed(Role role, string previousName) =>
-        Entry(AuditActions.RoleUpdate, role, new Dictionary<string, object?> { [Details.PreviousName] = previousName });
 
     public static AuditEntry Deleted(Role role) => Entry(AuditActions.RoleDelete, role, null);
 
