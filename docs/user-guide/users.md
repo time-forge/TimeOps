@@ -37,7 +37,7 @@ Buttons show for everyone, also for people who may not use them: TimeOps then an
 
 1. Open **User management** → **Roles** and press **New role**. Only system admins see it.
 2. Type a name, for example "Developer", and press **Create role**. Its page opens.
-3. Tick what it may do, see below, and press **Save**. Until then its people can only read.
+3. Tick what it may do, see below, and press **Save** at the top. Until then its people can only read.
 4. Give it to people under **Users**: it is in the **Role** list now.
 
 On the role's page, **Rename** keeps its people and permissions. **Delete** works only when nobody has the role: give them
