@@ -51,8 +51,9 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   domain and resolved IP. A source domain is never matched (reverse DNS is chosen by the owner of the IP).
 - **Login rate limiting ships before the allowlist** and stays separate: an allowlisted IP is not exempt from rate
   limits (a raised limit at most).
-- **Security is a UI module, stored in the `settings` table:** configuration under Settings → Security (installation;
-  a workspace can only add stricter rules), findings and posture on a Security page. The hard denylist and the recovery
+- **Security is a UI module.** Single values are stored in the `settings` table, rules in a table of their own,
+  `security_rules` (changed 2026-12-17, `docs/superpowers/specs/2026-12-17-security-rules-design.md`): configuration
+  under Settings → Security (installation; a workspace can only add stricter rules), findings and posture on a Security page. The hard denylist and the recovery
   commands live in host config, out of reach of the UI and the database.
 - **No HTML sanitizer for now:** TimeOps stores no rich HTML. Cross-site scripting is handled at output (React escapes
   text, markdown renders no raw HTML, URLs are checked by scheme, CSP); input is validated per field type and rejected,
@@ -66,7 +67,7 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 |---|---|---|
 | 1. Before exposing TimeOps to the Internet | SEC-01, SEC-101, SEC-10, SEC-11, SEC-02, SEC-21, SEC-22, SEC-23 | Close the doors |
 | 2. Sessions, process, CI | SEC-24, SEC-100, SEC-80, SEC-81, SEC-102 | Keep them closed |
-| 3. Inbound and outbound policy | SEC-40, SEC-41, SEC-42, SEC-43 | Who may come in, where TimeOps may go |
+| 3. Inbound and outbound policy | SEC-40, SEC-45, SEC-41, SEC-42, SEC-43 | Who may come in, where TimeOps may go |
 | 4. Injection review | SEC-50 to SEC-58 | One pass per class, each with tests |
 | 5. Servers and detection | SEC-60 to SEC-63, SEC-70 to SEC-75 | Harden and watch the managed servers |
 | 6. Build, release, deploy | SEC-82 to SEC-85, SEC-90 to SEC-93 | Supply chain and runtime hardening |
@@ -119,11 +120,14 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 
 - ~~**SEC-20 Setup token**~~ dropped 2026-12-16: whoever installs TimeOps creates the first admin right away. Risk
   accepted: until then, the first visitor of a new install becomes `system admin`.
-- [ ] **SEC-21 Rate limits for sign-in and setup** · S · depends on SEC-10
-  ASP.NET rate limiter on `/auth/login` and `/auth/setup`, partitioned by client IP and by normalized email; `429` with
-  `Retry-After`. Review the account lockout (5 failures / 5 minutes) so that an attacker cannot keep the admin locked
-  out. Counters in memory are accepted (per process; the lockout itself is in the database); say so in the spec. Align
-  with the MCP `FailedAuthLimiter`.
+- [~] **SEC-21 Rate limits for sign-in and setup** · S · depends on SEC-10 · started 2026-12-17
+  Done: `/auth/login` is limited per client IP (20 per minute, IPv6 per /64, `429` with `Retry-After`), with the ASP.NET rate
+  limiter (`Configs/RateLimitConfig.cs`, tests `SecurityTest/Authentication/LoginRateLimitTests.cs`, `docs/api/auth.md`). The
+  numbers come from `ISettingsService` (appsettings, else defaults; later Settings → Security). Counters in memory are
+  accepted (per process; the lockout itself is in the database).
+  No limit per email: the lockout already counts per account, and a second one would be another way to keep someone out.
+  Open: `/auth/setup` and `PUT /auth/password`; the account lockout (5 failures / 5 minutes), which still lets anyone who
+  knows the admin's email keep the admin locked out (proposal: 10 failures).
 - [ ] **SEC-22 Multi-factor authentication** · M
   TOTP first (Identity supports it), passkeys later; required for `system admin`, an installation setting to require it
   for everyone. Recovery codes; `reset-password` on the host also clears MFA.
@@ -151,7 +155,10 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 
 ## 5. Inbound and outbound policy
 
-- [ ] **SEC-40 Rule engine** · M
+- [~] **SEC-40 Rule engine** · M · spec `docs/superpowers/specs/2026-12-17-security-rules-design.md` · started 2026-12-17
+  Done: step 1, the library `Core/TimeOps.Security` (rules, matching, validation, snapshot) with its tests;
+  step 2, `Core/TimeOps.Security.AspNetCore` (middleware, counters, refresh). TimeOps does not use them yet: step 3 does.
+  The spec is the first part (inbound, a library without a database in `Core/`); it replaces "in Application" below.
   Pure code in Application, unit tests only, no UI. Conditions: `client_ip` and `host` (inbound), `domain`, `ip`,
   `port`, `scheme` (outbound), `purpose` (`ui`, `mcp`, `api`, `git`, `chart`, `registry`, `kubernetes`, `ssh`,
   `webhook`), workspace, environment. Named lists (Office, VPN, provider ranges). Include (any), Require (all),
@@ -178,6 +185,10 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 - [ ] **SEC-44 Push IP rules to Traefik** · M · later
   Write the inbound IP rules as a Traefik `ipAllowList` middleware on the instance route (file provider), so refused
   clients never reach the Api. Optional second layer; the Api stays the authority.
+- [~] **SEC-45 Rate limit rules** · M · depends on SEC-40 · started 2026-12-17
+  Done: counting and refusing in the library (step 2 of the spec). Open: table, API, sign-in as a system rule (step 3), UI (step 4).
+  Settings → Security: system admins limit requests by path, method and client IP, without a restart; the sign-in limit
+  (SEC-21) becomes the first rule, created by TimeOps and not deletable. Same spec as SEC-40, phase A.
 
 ## 6. Injection and input handling
 

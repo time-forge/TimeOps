@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- Library boundary (.claude/rules/security.md): TimeOps.Security and ASP.NET only; no other TimeOps project, no NuGet
+         package, no database, no reflection. -->
+    <PropertyGroup>
+        <IsAotCompatible>true</IsAotCompatible>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\TimeOps.Security\TimeOps.Security.csproj" />
+    </ItemGroup>
+
+</Project>

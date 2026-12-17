@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/Core/">
     <Project Path="Core/TimeOps.EfCore.Extensions/TimeOps.EfCore.Extensions.csproj" />
+    <Project Path="Core/TimeOps.Security/TimeOps.Security.csproj" />
+    <Project Path="Core/TimeOps.Security.AspNetCore/TimeOps.Security.AspNetCore.csproj" />
   </Folder>
   <Folder Name="/Src/">
     <Project Path="Src/TimeOps.Provisioning/TimeOps.Provisioning.csproj" />
@@ -25,5 +27,6 @@
     <Project Path="Tests/TimeOps.Sources.Tests/TimeOps.Sources.Tests.csproj" />
     <Project Path="Tests/TimeOps.Docker.Tests/TimeOps.Docker.Tests.csproj" />
     <Project Path="Tests/TimeOps.Builds.Tests/TimeOps.Builds.Tests.csproj" />
+    <Project Path="Tests/TimeOps.Security.Tests/TimeOps.Security.Tests.csproj" />
   </Folder>
 </Solution>

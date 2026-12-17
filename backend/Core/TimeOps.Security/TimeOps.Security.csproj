@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- Library boundary (.claude/rules/security.md): no TimeOps project, no NuGet package, no ASP.NET, no database, no
+         reflection, so any application (Native AOT too) can use it. -->
+    <PropertyGroup>
+        <IsAotCompatible>true</IsAotCompatible>
+    </PropertyGroup>
+
+</Project>

@@ -24,6 +24,8 @@ hosts over the same backend layers:
 ```
 backend/                          .NET solution (TimeOps.slnx, global.json, Directory.*.props)
   Core/TimeOps.EfCore.Extensions  IRepository<T>/Repository<T>, Entity, AuditedEntity, EF helpers
+  Core/TimeOps.Security           security rules library (matching, validation, snapshot); no TimeOps project, no DB, no ASP.NET
+  Core/TimeOps.Security.AspNetCore  its middleware: rate limit counting, rule refresh; TimeOps.Security + ASP.NET only
   Src/TimeOps.Provisioning        configuration-management engine (YAML profiles, step engine, SSH); no DB
   Src/TimeOps.Kubernetes          deploy engine (helm template, manifests, server-side apply, health, chart repositories); no DB
   Src/TimeOps.Sources             source engine (git fetch, per-tenant cache, guarded snapshots); no DB
@@ -55,6 +57,8 @@ docs/                             roadmap.md, releases.md (image, tags, release 
 ```
 Provisioning, Kubernetes, Sources, Docker, Builds ◀── Application
 Core/EfCore.Extensions ◀── Domains
+Core/Security ◀── Core/Security.AspNetCore
+Core/Security ◀── Application, Core/Security.AspNetCore ◀── Api (both from step 3 of the security rules spec)
 Domains, Contracts ◀── Application ◀── Infra ◀── Migrations.* ◀── Cli, Api
 Contracts ◀── Cli, Api
 Application, Contracts ◀── Mcp ◀── Api
@@ -71,6 +75,8 @@ Application, Contracts ◀── Mcp ◀── Api
   KubernetesClient, CliWrap, YamlDotNet, `Microsoft.Extensions.*.Abstractions`. See `.claude/rules/kubernetes.md`.
 - **`TimeOps.Sources` references no other TimeOps project and no EF or ASP.NET.** Allowed: CliWrap,
   `Microsoft.Extensions.*.Abstractions`. git CLI only (no LibGit2Sharp); Linux and macOS only. See `.claude/rules/sources.md`.
+- **`Core/TimeOps.Security` references no other TimeOps project, no NuGet package and no ASP.NET**, and stays AOT
+  compatible: it is written to be reused by other applications. See `.claude/rules/security.md`.
 - **`TimeOps.Docker` and `TimeOps.Builds` reference no other TimeOps project and no NuGet package**; they reach a host
   only through `IDockerShell` / `IBuildShell` (Infra: SSH.NET, pinned key). See `.claude/rules/docker.md`, `builds.md`.
 - **`Application` and `Infra` must not reference ASP.NET** (`Microsoft.AspNetCore.App`), because the CLI is a host
