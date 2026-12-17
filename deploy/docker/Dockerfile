@@ -56,8 +56,8 @@ WORKDIR /app
 COPY --from=build /out/ ./
 RUN mkdir /data && chown app:app /data
 USER app
-# The base image listens on 8080 (ASPNETCORE_HTTP_PORTS). Behind a TLS proxy, set
-# ASPNETCORE_FORWARDEDHEADERS_ENABLED=true so the sign-in cookie is marked Secure.
+# The base image listens on 8080 (ASPNETCORE_HTTP_PORTS). Behind a TLS proxy, set Network__TrustedProxies to the proxy's
+# network so the sign-in cookie is marked Secure (docs/releases.md "Behind a proxy").
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ConnectionStrings__TimeOps="Data Source=/data/timeops.db;Default Timeout=30" \
     Sources__CacheDirectory=/data/sources

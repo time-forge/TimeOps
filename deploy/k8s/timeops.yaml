@@ -115,9 +115,11 @@ spec:
             - name: http
               containerPort: 8080
           env:
-            # Behind Traefik / Cloudflare (TLS ends there): trust X-Forwarded-Proto so the sign-in cookie is Secure.
-            - name: ASPNETCORE_FORWARDEDHEADERS_ENABLED
-              value: "true"
+            # Behind the ingress controller (TLS ends there or before it): X-Forwarded-For / X-Forwarded-Proto are accepted
+            # only from these networks, so the sign-in cookie is Secure and the client IP is real. 10.42.0.0/16 is the pod
+            # network of k3s; another cluster: its pod CIDR (docs/releases.md "Behind a proxy"). Empty: trust nobody.
+            - name: Network__TrustedProxies
+              value: "10.42.0.0/16"
             # Already set by the image; repeated so the volume path is visible here.
             - name: ConnectionStrings__TimeOps
               value: "Data Source=/data/timeops.db;Default Timeout=30"
@@ -134,7 +136,7 @@ spec:
             #   valueFrom: { secretKeyRef: { name: timeops-db, key: connectionString } }
             # MCP server for AI agents (docs/mcp.md), off by default. When on, /mcp answers only requests with a
             # personal access token (Settings → Access tokens, "Authorization: Bearer tops_…"). Failed token checks are
-            # limited per client IP (the forwarded IP, ASPNETCORE_FORWARDEDHEADERS_ENABLED above). Restart after changing.
+            # limited per client IP (the forwarded IP, Network__TrustedProxies above). Restart after changing.
             # - name: Mcp__Enabled
             #   value: "true"
             # - name: Mcp__FailedAuthPerMinute

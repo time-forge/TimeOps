@@ -35,6 +35,7 @@ builder.Services.AddHostedService<ServerFileIdleWorker>();
 builder.Services.AddHostedService<SourceCacheWorker>();
 builder.Services.AddTimeOpsDatabase(builder.Configuration);
 builder.Services.AddTimeOpsEncryption(builder.Configuration);
+builder.Services.AddTimeOpsForwardedHeaders(builder.Configuration);
 builder.Services.AddTimeOpsServices();
 builder.Services.AddTimeOpsAuth(builder.Services.AddTimeOpsIdentity());
 builder.Services.AddTimeOpsApplication();
@@ -58,6 +59,8 @@ var app = builder.Build();
 if (commandArgs is not null)
     return await ResetPasswordCommand.RunAsync(app.Services, commandArgs, CommandConsole.System(), CancellationToken.None);
 
+// First: everything after it sees the client's address and scheme, not the proxy's.
+app.UseForwardedHeaders();
 app.UseApiErrorHandling();
 app.UseSameOriginGuard();
 // The React UI (GET outside /api, /hubs, /openapi), before authentication: it shows the sign-in page itself.

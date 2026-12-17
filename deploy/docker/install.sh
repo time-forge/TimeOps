@@ -102,8 +102,19 @@ if ! docker pull "$image:$tag"; then
   echo "Using the copy of $image:$tag already on this server."
 fi
 
-# The compose file: every value is a checked number, a fixed name or a path of this script, never user text.
+# The proxy (Settings → Instance domain) joins TimeOps' own compose network, so that network's subnet is the only place
+# X-Forwarded-* is accepted from (docs/releases.md "Behind a proxy"). timeops-ipv6: the optional network of
+# docs/user-guide/server/troubleshooting.md. Prints the subnets separated by commas, nothing when there is none.
+proxy_networks() {
+  for network in "${name}_default" timeops-ipv6; do
+    subnets=$(docker network inspect -f '{{range .IPAM.Config}}{{println .Subnet}}{{end}}' "$network" 2>/dev/null) || continue
+    printf '%s\n' "$subnets"
+  done | grep -E '^[0-9a-fA-F.:]+/[0-9]+$' | paste -sd, -
+}
+
+# The compose file: every value is a checked number or subnet, a fixed name or a path of this script, never user text.
 write_compose() {
+  trusted_proxies=$(proxy_networks)
   mkdir -p "$app_dir"
   chmod 700 "$app_dir"
   tmp=$(mktemp "$app_dir/.compose.XXXXXX")
@@ -120,8 +131,8 @@ services:
     env_file:
       - $key_file
     environment:
-      # Behind the proxy (Settings → Instance domain) the sign-in cookie is marked Secure.
-      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      # Only the proxy on these networks may say who the client is and that the page is HTTPS (Secure cookie).
+      Network__TrustedProxies: "$trusted_proxies"
     volumes:
       - $volume:/data
     logging:
@@ -158,6 +169,11 @@ docker volume create "$volume" >/dev/null
 docker network inspect timeops-network >/dev/null 2>&1 || \
   docker network create --driver bridge --label io.timeops.owner=timeops timeops-network >/dev/null
 write_compose
+if ! docker network inspect "${name}_default" >/dev/null 2>&1; then
+  # First install: let compose create its network (nothing starts), then write the file again with the subnet it got.
+  docker compose -p "$name" -f "$compose_file" up --no-start
+  write_compose
+fi
 step "Starting TimeOps $tag on port $port"
 docker compose -p "$name" -f "$compose_file" up -d --remove-orphans
 

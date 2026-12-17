@@ -23,7 +23,7 @@ access tokens built**; read-only tools for applications and clusters (spec
   spec makes authorization optional).
 - **Failed attempts**: per client IP, at most `Mcp:FailedAuthPerMinute` failed token checks per minute, then 429 with
   `Retry-After` until the minute ends. The IP is the client's when the Api trusts the proxy's `X-Forwarded-For`
-  (`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, set in `deploy/k8s/timeops.yaml`); without it, behind a proxy every
+  (`Network:TrustedProxies`, [Behind a proxy](releases.md#behind-a-proxy)); without it, behind a proxy every
   caller shares the proxy's IP and one bad client can lock out the others.
 
 ## Configuration

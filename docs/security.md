@@ -92,12 +92,17 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 
 ## 2. Network edge
 
-- [ ] **SEC-10 Forwarded headers: trust the proxy only; HSTS** · S
-  `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` clears the known proxies, so anyone can set `X-Forwarded-For` and
-  `X-Forwarded-Proto`: rate limits and IP rules are bypassed, the `Secure` cookie decision can be faked. Trust only
-  the proxy's network (a fixed Docker subnet between Traefik and TimeOps), add HSTS behind TLS. The spec carries a
-  table per deployment: Docker + Traefik, a CDN or tunnel in front of Traefik (Traefik must trust it), Kubernetes
-  (`externalTrafficPolicy: Local` keeps the client IP).
+- [x] **SEC-10 Forwarded headers: trust the proxy only** · S · done 2026-12-16
+  (`Configs/ForwardedHeadersConfig.cs`, tests `SecurityTest/Network/ForwardedHeadersTests.cs`)
+  `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` cleared the known proxies, so anyone could set `X-Forwarded-For` and
+  `X-Forwarded-Proto`: rate limits and IP rules bypassed, the `Secure` cookie decision faked. Now they count only from
+  `Network:TrustedProxies` (host config, CIDR list, empty = nobody); the old switch alone has no effect. `install.sh` fills in
+  the subnet Docker gave `timeops_default` (the proxy joins it; a fixed subnet would break existing installs), the
+  Kubernetes manifest the k3s pod network. Table per deployment: `docs/releases.md` "Behind a proxy".
+  HSTS is not added by the Api: it is already a switch per domain, the instance domain included, applied by the proxy;
+  a second header would override a switch that is off. Known limit: the Docker network's gateway address is inside the
+  trusted subnet, so a connection that arrives through it (started on the server itself) can still set the headers; SEC-11
+  reduces who can reach the port.
 - [ ] **SEC-11 Port 8080 never public** · S
   Docker published ports bypass ufw. `install.sh` publishes `127.0.0.1:8080:8080` (or nothing, Traefik on the shared
   network); the Kubernetes Service stays `ClusterIP`. First access before the instance domain: SSH tunnel. Later: a
@@ -105,6 +110,10 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 - [ ] **SEC-12 Absolute URLs from the instance domain only** · S
   Never build a link from `Request.Host` (webhooks, OAuth callbacks, mails later). Today no code does; write it down
   as a rule in `.claude/rules/backend.md` with the first feature that needs absolute URLs.
+- [ ] **SEC-13 Managed proxy behind a CDN** · S · before SEC-42 is used behind a CDN
+  The Traefik that TimeOps installs trusts no forwarded header (`timeops-proxy.yaml`), which is the safe default, but
+  behind a CDN every client then shows the CDN's address: limits per IP are shared and an IP allowlist cannot work. A
+  proxy setting for the CDN's ranges (`forwardedHeaders.trustedIPs`), and the same ranges in `Network:TrustedProxies`.
 
 ## 3. Authentication and sessions
 

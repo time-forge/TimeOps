@@ -18,7 +18,7 @@ sudo sh install.sh --version v0.1.0-dev.13      # without --version: the newest 
 It installs Docker when missing (`get.docker.com`), creates the master key once in `/etc/timeops/master.env` (mode
 0600, never printed, never replaced), pulls the image, writes `/opt/timeops/compose.yaml` and runs it as the compose project
 `timeops` (container `timeops` on `0.0.0.0:8080`, `--port` to change; volume `timeops-data`;
-`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` for the proxy), then waits for `/readyz`. An older install (a plain
+`Network__TrustedProxies` = the subnet of its network, for the proxy), then waits for `/readyz`. An older install (a plain
 `docker run` container) is replaced on the next run; data and key stay. **Run it again to upgrade** (`--version` the new
 release): it first backs up the database into the volume (`/data/backups/timeops-<time>.db`), then replaces the
 container. If the volume exists but the key file does not, it stops instead of creating a key that cannot read the
@@ -77,10 +77,36 @@ starts (helm, git) never see it. On a server, pass it from a file only root can 
 | User | `app` (uid 1654), not root |
 | Tools in the image | `helm` (pinned, checksum checked), `git`, `sqlite3` (online backups: `docker exec timeops sqlite3 /data/timeops.db "VACUUM INTO '/data/backup.db'"`) |
 | PostgreSQL | `-e Database__Provider=postgres -e ConnectionStrings__TimeOps="Host=…;Database=timeops;Username=…;Password=…"` |
-| Behind a TLS proxy | `-e ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, so the sign-in cookie is marked `Secure` |
+| Behind a TLS proxy | `-e Network__TrustedProxies=<the proxy's network>`, so the sign-in cookie is marked `Secure` and the client IP is real: [Behind a proxy](#behind-a-proxy) |
 
 With SQLite, run **one** container per database (a Kubernetes Deployment with `strategy: Recreate`); more replicas need
 PostgreSQL.
+
+## Behind a proxy
+
+A proxy tells TimeOps who the client is (`X-Forwarded-For`) and that the page is HTTPS (`X-Forwarded-Proto`). Anyone can
+write these headers, so TimeOps reads them only from connections that come from `Network:TrustedProxies`: networks in
+CIDR notation separated by commas (`172.20.0.0/16,198.51.100.0/24`; one address is `/32`). **Empty (the default): the
+headers are ignored**, which is right when TimeOps is opened on its port. An invalid value, or `/0`, stops the start.
+Restart after changing it.
+
+| Deployment | `Network__TrustedProxies` | Also needed for the real client IP |
+|---|---|---|
+| Port only (`http://<server-ip>:8080`), desktop app, development | empty | nothing: the client connects directly |
+| `install.sh` + Settings → Instance domain | filled in by `install.sh`: the subnet of `timeops_default`, where the proxy joins TimeOps | nothing |
+| Your own proxy on Docker | the subnet of the network it shares with TimeOps: `docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}' <network>` | nothing |
+| A CDN or tunnel in front of the proxy | the proxy's network **and** the CDN's published ranges (a tunnel: its container's network) | Your own proxy must trust the CDN too (Traefik: `entryPoints.<name>.forwardedHeaders.trustedIPs`). The proxy TimeOps installs has no such setting yet (SEC-13 in `docs/security.md`): behind a CDN, TimeOps sees the CDN's address |
+| Kubernetes | the pod network (k3s: `10.42.0.0/16`, set in `timeops.yaml`); an ingress controller on the host network: the node addresses | `externalTrafficPolicy: Local` on the ingress controller's Service, or it sees a node's address |
+
+- **Every machine in a trusted network is trusted.** On Docker that includes the network's gateway address, which
+  connections started on the server itself (an SSH tunnel to the published port) can show. Connect only the proxy to
+  TimeOps' network. On Kubernetes it is every pod: limit who reaches the TimeOps pod with a NetworkPolicy.
+- **The network was recreated** (`docker compose down`, then up) and got another subnet? Run `install.sh` again. Until
+  then the headers are ignored: TimeOps works, but sees the proxy as the client and the cookie is not marked `Secure`.
+- **Upgrading from a version that used `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`:** on its own it no longer has an effect (a
+  warning in the log says so). `install.sh` from the new release replaces it. With `docker run` or Kubernetes, set
+  `Network__TrustedProxies` yourself: changing only the image tag is not enough.
+- **HSTS** is the proxy's job: the HSTS switch of the domain (Settings → Instance domain).
 
 ## Run on Kubernetes
 
@@ -111,7 +137,7 @@ back from the cluster when needed:
 
 1. Open `http://localhost:8080` and create the first admin.
 2. Expose it: uncomment the Ingress, set the host, apply again. Behind Traefik and Cloudflare Tunnel no TLS section is
-   needed (`ASPNETCORE_FORWARDEDHEADERS_ENABLED` is already on).
+   needed. `Network__TrustedProxies` must be the cluster's pod network (already set for k3s): [Behind a proxy](#behind-a-proxy).
 3. Optional, to deploy into this same cluster: the file creates a ServiceAccount `timeops` bound to `cluster-admin` and
    a long-lived token for it. Build a kubeconfig from the token and import it (**Clusters → Import kubeconfig**):
 

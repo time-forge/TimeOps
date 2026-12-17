@@ -24,6 +24,9 @@ or newer):
    sudo docker run --rm --network timeops-ipv6 alpine nc -zv -w 5 2001:db8::10 22
    ```
 
+   **TimeOps has its own domain** (Settings → Instance domain)? Run `install.sh` again now, with your `--version` and
+   `--port`, so TimeOps also accepts its proxy on the new network.
+
 3. Connect TimeOps. It keeps running:
 
    ```bash
