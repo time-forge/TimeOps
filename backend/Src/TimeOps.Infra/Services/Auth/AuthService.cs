@@ -17,6 +17,7 @@ public sealed class AuthService(
     IUserClaimsPrincipalFactory<User> principals,
     IValidator<LoginRequest> loginValidator,
     IValidator<ChangePasswordRequest> changePasswordValidator,
+    ITwoFactorService twoFactor,
     LoginLock loginLock,
     IAuditService audit) : IAuthService
 {
@@ -35,10 +36,22 @@ public sealed class AuthService(
 
         if (!await users.CheckPasswordAsync(user, request.Password))
         {
-            await CountFailureAsync(user);
+            await users.CountFailureAsync(user);
             return AuthErrors.InvalidCredentials;
         }
         if (user.IsLocked) return AuthErrors.AccountLocked;
+
+        if (user.TwoFactorEnabled)
+        {
+            // The right password alone never clears the failures below: whoever has it could guess codes without end.
+            var second = await twoFactor.CheckAsync(user, request.Code, request.RecoveryCode, ct);
+            if (second == SecondFactorResult.Missing) return AuthErrors.TwoFactorRequired;
+            if (second == SecondFactorResult.Wrong)
+            {
+                await users.CountFailureAsync(user);
+                return AuthErrors.TwoFactorInvalid;
+            }
+        }
 
         await users.ResetAccessFailedCountAsync(user);
         var roles = await users.GetRolesAsync(user);
@@ -59,30 +72,19 @@ public sealed class AuthService(
         if (await users.IsLockedOutAsync(user)) return AuthErrors.LockedOut;
         if (!await users.CheckPasswordAsync(user, request.CurrentPassword))
         {
-            await CountFailureAsync(user);
+            await users.CountFailureAsync(user);
             return AuthErrors.WrongPassword;
         }
 
         // Identity checks its password rules, hashes, changes the security stamp and saves.
         var changed = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
         if (!changed.Succeeded) return AuthErrors.Rejected(changed.Errors, nameof(ChangePasswordRequest.NewPassword));
-        await users.ResetAccessFailedCountAsync(user);
+        // No code was asked for, so the failures of a user with two-factor stay (see LoginAsync).
+        if (!user.TwoFactorEnabled) await users.ResetAccessFailedCountAsync(user);
 
         await audit.RecordAsync(AuthAudit.PasswordChanged(user), ct);
         var roles = await users.GetRolesAsync(user);
         return new SignInGrant(await principals.CreateAsync(user), isPersistent, user.ToResponse(roles));
-    }
-
-    /// <summary>
-    /// Counts towards lockout; the next attempt (even with the right password) reports the lock. A user locked or deleted
-    /// by a system admin since it was read needs no count.
-    /// </summary>
-    private async Task CountFailureAsync(User user)
-    {
-        var counted = await users.AccessFailedAsync(user);
-        if (!counted.Succeeded && counted.Errors.Any(e => e.Code != nameof(IdentityErrorDescriber.ConcurrencyFailure)))
-            throw new InvalidOperationException(
-                $"Recording a wrong password failed: {string.Join("; ", counted.Errors.Select(e => e.Code))}");
     }
 
     public Task<bool> IsActiveAsync(Guid userId, CancellationToken ct) => userRepository.IsActiveAsync(userId, ct);

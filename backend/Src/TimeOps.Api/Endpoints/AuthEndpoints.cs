@@ -17,6 +17,11 @@ public sealed class AuthEndpoints : IEndpoint
     public const string Logout = "/logout";
     public const string Me = "/me";
     public const string Password = "/password";
+    public const string TwoFactor = "/two-factor";
+    public const string TwoFactorSetup = TwoFactor + "/setup";
+    public const string TwoFactorEnable = TwoFactor + "/enable";
+    public const string TwoFactorRecoveryCodes = TwoFactor + "/recovery-codes";
+    public const string TwoFactorDisable = TwoFactor + "/disable";
 
     public static class Operations
     {
@@ -26,6 +31,11 @@ public sealed class AuthEndpoints : IEndpoint
         public const string Logout = "Logout";
         public const string GetCurrentUser = "GetCurrentUser";
         public const string ChangePassword = "ChangePassword";
+        public const string GetTwoFactor = "GetTwoFactor";
+        public const string BeginTwoFactorSetup = "BeginTwoFactorSetup";
+        public const string EnableTwoFactor = "EnableTwoFactor";
+        public const string ReplaceRecoveryCodes = "ReplaceRecoveryCodes";
+        public const string DisableTwoFactor = "DisableTwoFactor";
     }
 
     public void Map(RouteGroupBuilder group)
@@ -78,10 +88,8 @@ public sealed class AuthEndpoints : IEndpoint
         auth.MapPut(Password, async (
                 ChangePasswordRequest request, HttpContext http, IAuthService service, ITerminalService terminals, CancellationToken ct) =>
             {
-                // The renewed cookie keeps "remember me" as it was.
-                var session = await http.AuthenticateAsync(IdentityConstants.ApplicationScheme);
                 var userId = UserId(http.User);
-                var result = await service.ChangePasswordAsync(userId, request, session.Properties?.IsPersistent ?? false, ct);
+                var result = await service.ChangePasswordAsync(userId, request, await IsPersistentAsync(http), ct);
                 // Other sessions end at their next stamp check; a shell one of them left open must not outlive that.
                 if (result.IsSuccess) await terminals.CloseAllForUserAsync(userId);
                 return await SignInAsync(http, result);
@@ -91,6 +99,71 @@ public sealed class AuthEndpoints : IEndpoint
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized)
             .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden);
+
+        MapTwoFactor(auth);
+    }
+
+    /// <summary>The signed-in user's two-factor authentication (docs/api/auth.md "Two-factor authentication").</summary>
+    private static void MapTwoFactor(RouteGroupBuilder auth)
+    {
+        auth.MapGet(TwoFactor, async (HttpContext http, ITwoFactorService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.GetStatusAsync(UserId(http.User), ct)))
+            .WithName(Operations.GetTwoFactor)
+            .Produces<ApiResponse<TwoFactorStatusResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized);
+
+        auth.MapPost(TwoFactorSetup, async (ConfirmTwoFactorRequest request, HttpContext http, ITwoFactorService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.BeginSetupAsync(UserId(http.User), request, ct)))
+            .WithName(Operations.BeginTwoFactorSetup)
+            .Produces<ApiResponse<TwoFactorSetupResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden);
+
+        auth.MapPost(TwoFactorEnable, async (
+                EnableTwoFactorRequest request, HttpContext http, ITwoFactorService service, ITerminalService terminals, CancellationToken ct) =>
+            {
+                var userId = UserId(http.User);
+                var result = await service.EnableAsync(userId, request, await IsPersistentAsync(http), ct);
+                if (result.IsFailed) return ApiResults.FromResult(http, result);
+                // Like a password change: the other sessions end, and so do the shells they left open.
+                await terminals.CloseAllForUserAsync(userId);
+                await IssueCookieAsync(http, result.Value.Grant);
+                return ApiResults.Ok(http, result.Value.Codes);
+            })
+            .WithName(Operations.EnableTwoFactor)
+            .Produces<ApiResponse<RecoveryCodesResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
+
+        auth.MapPost(TwoFactorRecoveryCodes, async (
+                ConfirmTwoFactorRequest request, HttpContext http, ITwoFactorService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.ReplaceRecoveryCodesAsync(UserId(http.User), request, ct)))
+            .WithName(Operations.ReplaceRecoveryCodes)
+            .Produces<ApiResponse<RecoveryCodesResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
+
+        auth.MapPost(TwoFactorDisable, async (
+                ConfirmTwoFactorRequest request, HttpContext http, ITwoFactorService service, ITerminalService terminals, CancellationToken ct) =>
+            {
+                var userId = UserId(http.User);
+                var result = await service.DisableAsync(userId, request, await IsPersistentAsync(http), ct);
+                if (result.IsFailed) return ApiResults.FromResult(http, result);
+                await terminals.CloseAllForUserAsync(userId);
+                await IssueCookieAsync(http, result.Value);
+                return Results.NoContent();
+            })
+            .WithName(Operations.DisableTwoFactor)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
     }
 
     /// <summary>Issues the cookie for a successful grant; failures map to the error envelope.</summary>
@@ -98,13 +171,19 @@ public sealed class AuthEndpoints : IEndpoint
     {
         if (result.IsFailed) return ApiResults.FromResult(http, result);
 
-        var grant = result.Value;
-        await http.SignInAsync(
+        await IssueCookieAsync(http, result.Value);
+        return ApiResults.Ok(http, result.Value.User);
+    }
+
+    private static Task IssueCookieAsync(HttpContext http, SignInGrant grant) =>
+        http.SignInAsync(
             IdentityConstants.ApplicationScheme,
             grant.Principal,
             new AuthenticationProperties { IsPersistent = grant.IsPersistent });
-        return ApiResults.Ok(http, grant.User);
-    }
+
+    /// <summary>A renewed cookie keeps "remember me" as it was.</summary>
+    private static async Task<bool> IsPersistentAsync(HttpContext http) =>
+        (await http.AuthenticateAsync(IdentityConstants.ApplicationScheme)).Properties?.IsPersistent ?? false;
 
     /// <summary>Identity puts the user id in <see cref="ClaimTypes.NameIdentifier"/> (authenticated callers only).</summary>
     private static Guid UserId(ClaimsPrincipal user) =>

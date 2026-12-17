@@ -3668,6 +3668,61 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.UserRecoveryCode", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("CodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("UserId", "CodeHash")
+                        .HasName("pk_user_recovery_codes");
+
+                    b.ToTable("user_recovery_codes", (string)null);
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.UserTwoFactor", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTime?>("EnabledAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("enabled_at");
+
+                    b.Property<string>("KeyCiphertext")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("key_ciphertext");
+
+                    b.Property<long?>("LastUsedStep")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("last_used_step");
+
+                    b.Property<DateTime?>("PendingExpiresAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("pending_expires_at");
+
+                    b.Property<string>("PendingKeyCiphertext")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("pending_key_ciphertext");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_user_two_factor");
+
+                    b.ToTable("user_two_factor", (string)null);
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.Workspace", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4374,6 +4429,26 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_source_repositories_credentials_workspace_id_credential_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.UserRecoveryCode", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_recovery_codes_users_user_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.UserTwoFactor", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.User", null)
+                        .WithOne()
+                        .HasForeignKey("TimeOps.Domains.Entities.UserTwoFactor", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_two_factor_users_user_id");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.WorkspaceMember", b =>

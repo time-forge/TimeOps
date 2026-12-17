@@ -103,7 +103,7 @@ Application, Contracts ◀── Mcp ◀── Api
   service and map results with `ApiResults.FromResult(...)`. Never touch `DbContext` or repositories from an endpoint.
 - **CLI** (later): resolves the same services from DI.
 - **Repositories**: one per aggregate root (`IServerRepository : IRepository<Server>`), interface in
-  `TimeOps.Domains/Repositories/`, implementation in `TimeOps.Infra/Repos/`; every method takes `workspaceId` (installation-level ones, `IUserRepository` / `IApiTokenRepository`, a user id, `IRoleRepository` a role id, `ISecurityRuleRepository` a rule id; `IWorkspaceMemberRepository` a user id and workspace ids);
+  `TimeOps.Domains/Repositories/`, implementation in `TimeOps.Infra/Repos/`; every method takes `workspaceId` (installation-level ones, `IUserRepository` / `IApiTokenRepository` / `ITwoFactorRepository`, a user id, `IRoleRepository` a role id, `ISecurityRuleRepository` a rule id; `IWorkspaceMemberRepository` a user id and workspace ids);
   returns entities or primitives, never Contracts DTOs (the Domain does not reference Contracts).
 - **Secrets**: always through `ISecretProtector` (Encrypt/Decrypt, versioned ciphertext); nothing else touches
   Data Protection.

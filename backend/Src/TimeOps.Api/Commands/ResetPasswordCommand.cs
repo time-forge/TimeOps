@@ -52,8 +52,8 @@ public static class ResetPasswordCommand
     private const string Usage = """
         Usage: TimeOps.Api reset-password --email <email> [--password-stdin | --password-file <path>]
 
-        Sets a new password for an existing user, unlocks the account and ends the user's other sessions
-        (within 5 minutes). Uses the same configuration and database as the Api.
+        Sets a new password for an existing user, unlocks the account, turns two-factor authentication off and ends
+        the user's other sessions (within 5 minutes). Uses the same configuration and database as the Api.
 
           --email <email>          the user's email
           --password-stdin         read the new password from standard input (scripts, docker exec without -t)
@@ -65,7 +65,7 @@ public static class ResetPasswordCommand
     private const string Mismatch = "The passwords do not match.";
     private const string NoTerminal = "No terminal to ask for the password: use --password-stdin or --password-file.";
     private const string BothSources = "Use either --password-stdin or --password-file, not both.";
-    private const string Done = "Password reset for {0}. The account is unlocked; its other sessions end within 5 minutes.";
+    private const string Done = "Password reset for {0}. The account is unlocked and two-factor authentication is off; its other sessions end within 5 minutes.";
     private const string FailedPrefix = "reset-password failed: ";
     private const string FieldLine = "  {0}: {1}";
     private const string DatabaseHint = "Check the database settings, and start the Api once so it creates or migrates the database.";

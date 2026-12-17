@@ -134,9 +134,11 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   that, one request is enough to take it) and `PUT /auth/password` (needs a session, and a wrong password counts towards
   the same lockout as sign-in). Risk accepted: anyone who knows an account's email can keep it locked (5 failures / 5
   minutes); a threshold of 10 would not stop that, since one client may try 20 times a minute.
-- [ ] **SEC-22 Multi-factor authentication** · M
-  TOTP first (Identity supports it), passkeys later; required for `system admin`, an installation setting to require it
-  for everyone. Recovery codes; `reset-password` on the host also clears MFA.
+- [~] **SEC-22 Multi-factor authentication** · M · spec `docs/superpowers/specs/2026-12-17-two-factor-design.md` · started 2026-12-17
+  Done: step 1, the backend (tests `SecurityTest/Authentication/TwoFactorTests.cs`). Open: the UI, the reset by a system
+  admin, the requirement.
+  TOTP first, passkeys later; optional, with an installation setting to require it for system admins or everyone.
+  Recovery codes; `reset-password` on the host also turns it off.
 - [ ] **SEC-23 Re-authentication for sensitive actions** · M
   Password (or MFA) again before opening a terminal, revealing or changing a credential, creating an access token,
   changing security rules; valid for a few minutes.

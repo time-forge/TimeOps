@@ -2,7 +2,10 @@ using System.Text.Json;
 
 namespace TimeOps.Application.Abstractions;
 
-/// <summary>Binds ciphertext to its workspace and purpose: copied elsewhere, it does not decrypt.</summary>
+/// <summary>
+/// Binds ciphertext to its workspace and purpose: copied elsewhere, it does not decrypt. What belongs to a user instead of
+/// a workspace passes the user's id (<see cref="SecretPurposes.TwoFactorKey"/>).
+/// </summary>
 public readonly record struct SecretScope(Guid WorkspaceId, string Purpose);
 
 public static class SecretPurposes
@@ -30,6 +33,9 @@ public static class SecretPurposes
 
     /// <summary>Secret input values of a Docker template application and of its runs (typed or generated, no workspace secret).</summary>
     public const string DockerTemplateValues = "docker-template-values";
+
+    /// <summary>Key of a user's authenticator app (<c>user_two_factor</c>); the scope holds the user id.</summary>
+    public const string TwoFactorKey = "two-factor-key";
 }
 
 /// <summary>

@@ -12,7 +12,7 @@ is HTTPS is known only from a trusted proxy ([Behind a proxy](../releases.md#beh
 |---|---|---|---|---|
 | GET | `/api/v1/auth/setup` | anonymous | `200 { needsSetup }` — true while no user exists | |
 | POST | `/api/v1/auth/setup` | anonymous | `200 CurrentUserResponse` + cookie; the user gets role `system admin` | 400 `VALIDATION_FAILED`, 409 `AUTH_SETUP_COMPLETED` |
-| POST | `/api/v1/auth/login` | anonymous | `200 CurrentUserResponse` + cookie (persistent 14 days when `rememberMe`) | 400 `VALIDATION_FAILED`, 401 `AUTH_INVALID_CREDENTIALS`, 403 `AUTH_LOCKED_OUT`, 403 `AUTH_ACCOUNT_LOCKED` (right password, but locked by a system admin: `docs/api/users.md`), 429 `SECURITY_RULE_RATE_LIMITED` |
+| POST | `/api/v1/auth/login` | anonymous | `200 CurrentUserResponse` + cookie (persistent 14 days when `rememberMe`) | 400 `VALIDATION_FAILED`, 401 `AUTH_INVALID_CREDENTIALS`, 401 `AUTH_TWO_FACTOR_REQUIRED`, 401 `AUTH_TWO_FACTOR_INVALID`, 403 `AUTH_LOCKED_OUT`, 403 `AUTH_ACCOUNT_LOCKED` (right password, but locked by a system admin: `docs/api/users.md`), 429 `SECURITY_RULE_RATE_LIMITED` |
 | POST | `/api/v1/auth/logout` | anonymous | `204`, cookie removed (also when the session already expired); with a valid session, the user's open terminals are closed first (`signed_out`, `docs/api/terminal.md`) | |
 | GET | `/api/v1/auth/me` | signed in | `200 CurrentUserResponse` | 401 `UNAUTHORIZED`, 401 `AUTH_SESSION_EXPIRED` |
 | PUT | `/api/v1/auth/password` | signed in | `ChangePasswordRequest` → `200 CurrentUserResponse` + renewed cookie | 400 `VALIDATION_FAILED`, 400 `AUTH_WRONG_PASSWORD`, 401 `AUTH_SESSION_EXPIRED`, 403 `AUTH_LOCKED_OUT` |
@@ -38,6 +38,32 @@ restart, and nobody can delete it ([security-rules.md](security-rules.md)).
 within 5 minutes, and all the user's open terminals close (`signed_out`). Access tokens stay valid: revoke them in Settings.
 A wrong current password counts towards the same lockout as sign-in. Audited as `user.password_change`.
 
+## Two-factor authentication
+
+Design: `docs/superpowers/specs/2026-12-17-two-factor-design.md`. Optional per user; codes of any TOTP app (RFC 6238).
+
+| Method | Route (signed in) | Body → success | Errors besides 400 `VALIDATION_FAILED` and 401 |
+|---|---|---|---|
+| GET | `/api/v1/auth/two-factor` | → `{ enabled, enabledAt, recoveryCodesLeft }` | |
+| POST | `/api/v1/auth/two-factor/setup` | `ConfirmTwoFactorRequest` → `{ key, uri }`; `uri` is the content of the QR code | 400 `AUTH_WRONG_PASSWORD`, 400 `AUTH_WRONG_CODE`, 403 `AUTH_LOCKED_OUT` |
+| POST | `/api/v1/auth/two-factor/enable` | `{ code }` → `{ recoveryCodes }` + renewed cookie | 400 `AUTH_WRONG_CODE`, 403 `AUTH_LOCKED_OUT`, 409 `AUTH_TWO_FACTOR_SETUP_EXPIRED` |
+| POST | `/api/v1/auth/two-factor/recovery-codes` | `ConfirmTwoFactorRequest` → `{ recoveryCodes }` | as setup, 409 `AUTH_TWO_FACTOR_OFF` |
+| POST | `/api/v1/auth/two-factor/disable` | `ConfirmTwoFactorRequest` → 204 + renewed cookie | as setup, 409 `AUTH_TWO_FACTOR_OFF` |
+
+- `ConfirmTwoFactorRequest`: `currentPassword` and, while two-factor is on, `code` (the app's) or `recoveryCode`, not both.
+- **Sign-in:** the right password of a user with two-factor on answers 401 `AUTH_TWO_FACTOR_REQUIRED`. Send the same request
+  again with `code` or `recoveryCode`; a wrong or used one answers 401 `AUTH_TWO_FACTOR_INVALID`.
+- **Setup** lasts 10 minutes and changes nothing until `enable` gets the first right code. Setting up again keeps the old key
+  working until then. `enable` returns 10 recovery codes, shown only then; they replace all earlier ones.
+- A code counts for its 30 seconds and one step before and after, and only once: it and every earlier code
+  stop working, so after a code of a phone whose clock is fast, the next one works. A recovery code works once.
+- Wrong codes count towards the same lockout as wrong passwords. With two-factor on, only a password **with** a code clears
+  the count: neither the password alone nor a password change does.
+- `enable` and `disable` end the user's other sessions (within 5 minutes) and open terminals. Access tokens are not affected
+  and need no code.
+- The key is stored encrypted, recovery codes as SHA-256. Audited as `user.two_factor_enable`, `user.two_factor_disable`,
+  `user.recovery_codes_create`, `user.recovery_code_use`, never with a key or code.
+
 ## Password reset (host command, no endpoint)
 
 A user who cannot sign in (forgotten password, the only admin locked out) is reset on the machine or container that runs
@@ -50,7 +76,7 @@ TimeOps.Api reset-password --email <email> --password-file <path> # a mounted Ku
 dotnet run --project Src/TimeOps.Api -- reset-password --email <email>   # development
 ```
 
-It applies Identity's password rules, clears the lockout and a system admin's lock, and changes the security stamp (other sessions end at the next
+It applies Identity's password rules, clears the lockout and a system admin's lock, turns two-factor authentication off, and changes the security stamp (other sessions end at the next
 stamp check, within 5 minutes), and records `user.password_reset` in the audit log (no actor, `via: command-line`).
 Exit codes: `0` done, `1` failed (unknown email, rejected password, database not reachable or not migrated), `2` usage.
 The command never migrates: start the Api once first. Service: `IAccountRecoveryService`; error `AUTH_USER_NOT_FOUND`

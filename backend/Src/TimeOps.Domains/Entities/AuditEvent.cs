@@ -82,6 +82,11 @@ public static class AuditActions
     public const string UserPasswordReset = "user.password_reset";
     /// <summary>A user changed their own password, signed in.</summary>
     public const string UserPasswordChange = "user.password_change";
+    public const string UserTwoFactorEnable = "user.two_factor_enable";
+    public const string UserTwoFactorDisable = "user.two_factor_disable";
+    public const string UserRecoveryCodesCreate = "user.recovery_codes_create";
+    /// <summary>Someone signed in, or changed two-factor, with a recovery code instead of the app.</summary>
+    public const string UserRecoveryCodeUse = "user.recovery_code_use";
     /// <summary>A user created by a system admin; details name its roles.</summary>
     public const string UserCreate = "user.create";
     /// <summary>A user's roles replaced by a system admin; details name the new roles.</summary>

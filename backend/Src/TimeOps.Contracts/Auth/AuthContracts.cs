@@ -14,7 +14,11 @@ public sealed record ResetPasswordRequest(string Email, string Password);
 /// <summary>The signed-in user changes their own password; the current one proves it is them.</summary>
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 
-public sealed record LoginRequest(string Email, string Password, bool RememberMe);
+/// <summary>
+/// <see cref="Code"/> (authenticator app) or <see cref="RecoveryCode"/> only for a user with two-factor on, after
+/// <c>AUTH_TWO_FACTOR_REQUIRED</c>.
+/// </summary>
+public sealed record LoginRequest(string Email, string Password, bool RememberMe, string? Code = null, string? RecoveryCode = null);
 
 /// <summary>The signed-in user. <see cref="Roles"/> are installation-wide ("system admin"); roles in a workspace are on the workspace.</summary>
 public sealed record CurrentUserResponse(Guid Id, string Email, IReadOnlyList<string> Roles, DateTime CreatedAt);

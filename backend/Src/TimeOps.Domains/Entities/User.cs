@@ -44,8 +44,8 @@ public sealed class User : IdentityUser<Guid>
     public bool IsLocked => LockedAt is not null;
 
     /// <summary>
-    /// Recovery: a new password hash (already validated and hashed by Identity), both locks cleared and a new security
-    /// stamp, so existing sessions end at their next stamp validation. Saved with one <c>UserManager.UpdateAsync</c>.
+    /// Recovery: a new password hash (already validated and hashed by Identity), both locks cleared, two-factor off and a new
+    /// security stamp, so existing sessions end at their next stamp validation. Saved with one <c>UserManager.UpdateAsync</c>.
     /// </summary>
     public void ResetPassword(string passwordHash)
     {
@@ -55,6 +55,16 @@ public sealed class User : IdentityUser<Guid>
         AccessFailedCount = 0;
         LockoutEnd = null;
         LockedAt = null;
+        SetTwoFactor(false);
+    }
+
+    /// <summary>
+    /// Whether sign-in asks for a code (the key is in <see cref="UserTwoFactor"/>), with a new security stamp: existing
+    /// sessions end. Saved with one <c>UserManager.UpdateAsync</c>.
+    /// </summary>
+    public void SetTwoFactor(bool enabled)
+    {
+        TwoFactorEnabled = enabled;
         SecurityStamp = Guid.NewGuid().ToString();
     }
 }

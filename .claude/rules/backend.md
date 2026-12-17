@@ -73,14 +73,16 @@ Identity entities (`User`, `Role`) are read and written through `UserManager<Use
 (Identity's store abstraction, not ASP.NET). A query those managers lack (e.g. "does any user exist") becomes a named
 method on `IUserRepository` (Domains/Repositories, no `IRepository<T>` base, no workspace id); services never query
 `UserManager.Users` with EF. Exception: the roles system admins manage go through `IRoleRepository`, whose `Try...` writes
-turn a taken name or a role in use into a result.
+turn a taken name or a role in use into a result;
+and a user's authenticator key and recovery codes (`UserTwoFactor`, `UserRecoveryCode`): plain classes keyed by the user's id,
+not aggregate roots, through `ITwoFactorRepository` (no `IRepository<T>` base).
 
 Rules:
 
 - **Tenant scoping lives in the repository:** every method that reads workspace data takes `workspaceId` first and
   filters by it, even when looking up by id (a server of another workspace is "not found"). Services never write
   `Where(x => x.WorkspaceId == ...)`. Exceptions: `IWorkspaceRepository` (the tenant root takes its own id),
-  `IRoleRepository` and `IRolePermissionRepository` (installation-level: a role id), `ISecurityRuleRepository` (installation-level: a rule id), `IUserRepository` and `IApiTokenRepository` (installation-level: user id instead of workspace id; `FindByHashAsync`
+  `IRoleRepository` and `IRolePermissionRepository` (installation-level: a role id), `ISecurityRuleRepository` (installation-level: a rule id), `IUserRepository`, `ITwoFactorRepository` and `IApiTokenRepository` (installation-level: user id instead of workspace id; `FindByHashAsync`
   is the access-token authentication lookup), `IWorkspaceMemberRepository.ListRolesAsync` (one user's roles in many
   workspaces), and the
   monitoring worker's `IServerRepository.ListMonitoringTargetsAsync` / `DeleteSamplesBeforeAsync` (all workspaces,

@@ -14,6 +14,11 @@ public static class AuthErrors
         public const string AccountLocked = "AUTH_ACCOUNT_LOCKED";
         public const string SetupCompleted = "AUTH_SETUP_COMPLETED";
         public const string SessionExpired = "AUTH_SESSION_EXPIRED";
+        public const string TwoFactorRequired = "AUTH_TWO_FACTOR_REQUIRED";
+        public const string TwoFactorInvalid = "AUTH_TWO_FACTOR_INVALID";
+        public const string WrongCode = "AUTH_WRONG_CODE";
+        public const string TwoFactorSetupExpired = "AUTH_TWO_FACTOR_SETUP_EXPIRED";
+        public const string TwoFactorOff = "AUTH_TWO_FACTOR_OFF";
         public const string UserNotFound = "AUTH_USER_NOT_FOUND";
     }
 
@@ -36,6 +41,23 @@ public static class AuthErrors
 
     public static AppError SetupCompleted =>
         AppError.Conflict(Codes.SetupCompleted, "Setup is already completed. Sign in instead.");
+
+    /// <summary>Sign-in: the password is right, a code is needed. Only after the right password.</summary>
+    public static AppError TwoFactorRequired =>
+        AppError.WithStatus(Unauthorized, Codes.TwoFactorRequired, "Enter the code of your authenticator app.");
+
+    public static AppError TwoFactorInvalid =>
+        AppError.WithStatus(Unauthorized, Codes.TwoFactorInvalid, "The code is wrong or was already used.");
+
+    /// <summary>A missing or wrong code of a signed-in user. 400 like <see cref="WrongPassword"/>: the session is fine.</summary>
+    public static AppError WrongCode =>
+        AppError.BadRequest(Codes.WrongCode, "The code is wrong or was already used. Wait for the next code of your app.");
+
+    public static AppError TwoFactorSetupExpired =>
+        AppError.Conflict(Codes.TwoFactorSetupExpired, "This setup has expired. Start again with a new QR code.");
+
+    public static AppError TwoFactorOff =>
+        AppError.Conflict(Codes.TwoFactorOff, "Two-factor authentication is off.");
 
     /// <summary>The cookie is valid but its user no longer exists.</summary>
     public static AppError SessionExpired =>

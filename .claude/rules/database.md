@@ -18,7 +18,7 @@ Every model and query must work on **both** providers: the CLI runs SQLite, the 
   new table, column or index.
 - The workspace is the tenant: every business table has `workspace_id`, every query filters by it, every Api route
   is scoped by `{workspaceId}`. Installation-level tables have none: Identity's `users`/`roles`/`user_roles`/...
-  (global users and roles), `data_protection_keys`, `security_rules`, and `api_tokens` / `api_token_workspaces` (owned by a user).
+  (global users and roles), `user_two_factor` / `user_recovery_codes` (owned by a user), `data_protection_keys`, `security_rules`, and `api_tokens` / `api_token_workspaces` (owned by a user).
 - Identity tables are renamed (`users`, not `asp_net_users`) and their keys/indexes named by
   `IdentityTables.ApplyNaming`; `users.lockout_end` stays Identity's `DateTimeOffset?` (the one exception to the UTC
   `DateTime` rule; never queried or sorted).

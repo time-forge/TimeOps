@@ -92,6 +92,8 @@ erDiagram
     provision_runs ||--o{ provision_run_logs : "log chunks"
     provision_run_steps |o--o{ provision_run_logs : "output of"
     users ||--o{ user_roles : has
+    users ||--o| user_two_factor : "authenticator app (cascade)"
+    users ||--o{ user_recovery_codes : "has (cascade)"
     roles ||--o{ user_roles : "granted by"
     workspaces ||--o{ workspace_members : "has (cascade)"
     users ||--o{ workspace_members : "member of (cascade)"
@@ -588,7 +590,23 @@ erDiagram
         int access_failed_count
         datetime lockout_end "nullable"
         datetime locked_at "nullable"
+        bool two_factor_enabled
         datetime created_at
+    }
+
+    user_two_factor {
+        uuid user_id PK
+        string key_ciphertext "nullable"
+        bigint last_used_step "nullable"
+        datetime enabled_at "nullable"
+        string pending_key_ciphertext "nullable"
+        datetime pending_expires_at "nullable"
+    }
+
+    user_recovery_codes {
+        uuid user_id PK
+        string code_hash PK
+        datetime used_at "nullable"
     }
 
     roles {
@@ -1313,7 +1331,7 @@ history outlives deleted workspaces, clusters and users. Not an aggregate root (
 | `workspace_id` | uuid | yes | Null for installation-level events (login, users) |
 | `occurred_at` | datetime | no | UTC |
 | `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` \| `source_repository` \| `credential` \| `environment` \| `docker` |
-| `action` | string(100) | no | `AuditActions` constants: `security_rule.create` / `.update` / `.delete`, `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `user.create`, `user.password_change`, `user.roles_update`, `user.lock`, `user.unlock`, `user.delete`, `role.permissions_update`, `role.create` / `.delete`, `token.create`, `token.revoke`, `token.revoke_all` |
+| `action` | string(100) | no | `AuditActions` constants: `security_rule.create` / `.update` / `.delete`, `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `user.create`, `user.password_change`, `user.two_factor_enable` / `.two_factor_disable`, `user.recovery_codes_create`, `user.recovery_code_use`, `user.roles_update`, `user.lock`, `user.unlock`, `user.delete`, `role.permissions_update`, `role.create` / `.delete`, `token.create`, `token.revoke`, `token.revoke_all` |
 | `outcome` | string(20) | no | `succeeded` \| `failed` \| `denied` (today only `succeeded` is written; `denied` comes with permissions) |
 | `actor_user_id` | uuid | yes | Null when no user (workers) |
 | `actor_name` | string(256) | no | The user's name at that time (`System` without a user) |
@@ -1436,12 +1454,34 @@ for what it lacks (lists, the lock, delete).
 | `security_stamp` | string(64) | yes | Changes when the password changes; roles are read from the database, not from the cookie; cookies are revalidated against it every 5 minutes |
 | `concurrency_stamp` | string(64) | yes | Identity's optimistic concurrency token |
 | `phone_number` | string(32) | yes | Unused |
-| `phone_number_confirmed`, `two_factor_enabled` | bool | no | Unused |
+| `phone_number_confirmed` | bool | no | Unused |
+| `two_factor_enabled` | bool | no | Sign-in asks for a code; the key is in `user_two_factor` |
 | `lockout_end` | datetimeoffset | yes | Locked out until (5 failures → 5 minutes) |
 | `lockout_enabled` | bool | no | True for every user |
 | `access_failed_count` | int | no | Reset on successful login |
 | `locked_at` | datetime | yes | Locked by a system admin since then; null = may sign in. Read by primary key on every signed-in request; not `lockout_end` |
 | `created_at` | datetime | no | |
+
+### `user_two_factor`, `user_recovery_codes`
+
+Two-factor authentication of a user (added 2026-12-17; design `docs/superpowers/specs/2026-12-17-two-factor-design.md`),
+accessed through `ITwoFactorRepository`. Installation-level; both go with the user (cascade) and are removed when two-factor is turned off.
+
+| Column of `user_two_factor` | Type | Null | Notes |
+|---|---|---|---|
+| `user_id` | uuid | no | PK, FK → `users` (`fk_user_two_factor_users_user_id`), cascade |
+| `key_ciphertext` | string(512) | yes | Confirmed key of the authenticator app (`ISecretProtector`, purpose `two-factor-key`, scope = the user id) |
+| `last_used_step` | bigint | yes | 30-second step of the last accepted code; moved forward by one conditional `UPDATE`, so a code works once |
+| `enabled_at` | datetime | yes | |
+| `pending_key_ciphertext`, `pending_expires_at` | string(512), datetime | yes | A setup waiting for its first code (10 minutes) |
+
+| Column of `user_recovery_codes` | Type | Null | Notes |
+|---|---|---|---|
+| `user_id` | uuid | no | PK with `code_hash`, FK → `users` (`fk_user_recovery_codes_users_user_id`), cascade |
+| `code_hash` | string(64) | no | SHA-256 of the code, lowercase hex |
+| `used_at` | datetime | yes | Null = unused; set by one conditional `UPDATE` |
+
+Every query uses the primary keys; no other index.
 
 ### `roles`, `user_roles`
 

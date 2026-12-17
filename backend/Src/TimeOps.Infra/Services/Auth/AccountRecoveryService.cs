@@ -13,13 +13,14 @@ namespace TimeOps.Infra.Services.Auth;
 
 /// <summary>
 /// Password reset from the host's command line. The password goes through Identity's validators and hasher; the entity
-/// sets it with the lockout cleared and a new security stamp, saved in one update together with the revocation of every
-/// access token of the user (a reset means the account may be compromised). The password is never logged.
+/// sets it with the lockout cleared, two-factor off and a new security stamp, saved in one update together with the removal of
+/// the authenticator key and the revocation of every access token of the user (a reset means the account may be compromised). The password is never logged.
 /// </summary>
 public sealed class AccountRecoveryService(
     UserManager<User> users,
     IValidator<ResetPasswordRequest> validator,
     IApiTokenRepository tokens,
+    ITwoFactorRepository twoFactors,
     TimeProvider time,
     IAuditService audit) : IAccountRecoveryService
 {
@@ -40,8 +41,10 @@ public sealed class AccountRecoveryService(
         }
         if (rejections.Count > 0) return AuthErrors.Rejected(rejections);
 
+        var hadTwoFactor = user.TwoFactorEnabled;
         user.ResetPassword(users.PasswordHasher.HashPassword(user, request.Password));
-        // Revoked on the same DbContext before Identity saves the user: one SaveChanges persists both.
+        // Changed on the same DbContext before Identity saves the user: one SaveChanges persists everything.
+        await twoFactors.RemoveAsync(user.Id, ct);
         var revoked = await tokens.ListUnrevokedForUserAsync(user.Id, ct);
         var now = time.GetUtcNow().UtcDateTime;
         foreach (var token in revoked) token.Revoke(now);
@@ -50,6 +53,7 @@ public sealed class AccountRecoveryService(
             throw new InvalidOperationException($"Saving the reset password failed: {string.Join("; ", saved.Errors.Select(e => e.Code))}");
 
         await audit.RecordAsync(AuthAudit.PasswordReset(user), ct);
+        if (hadTwoFactor) await audit.RecordAsync(AuthAudit.TwoFactorDisabled(user), ct);
         if (revoked.Count > 0) await audit.RecordAsync(ApiTokenAudit.RevokedAll(user, revoked.Count), ct);
         return Result.Ok();
     }

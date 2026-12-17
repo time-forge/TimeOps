@@ -12,7 +12,9 @@ paths:
 Design: `docs/superpowers/specs/2026-12-17-security-rules-design.md`; plan: `docs/security.md` (SEC-40, SEC-45, SEC-42).
 
 - **What belongs here:** what protects incoming requests and outgoing connections, knows no database and nothing of
-  TimeOps. **What does not:** secrets and the master key, sign-in, roles and permissions, SSH, anything stored.
+  TimeOps; and the pure part of two-factor codes (`TwoFactor/`: computing and checking, spec
+  `2026-12-17-two-factor-design.md`). **What does not:** secrets and the master key, the sign-in flow, roles and permissions,
+  SSH, anything stored.
 - `TimeOps.Security`: no TimeOps project, no NuGet package, no ASP.NET. `TimeOps.Security.AspNetCore`: only `TimeOps.Security` and
   the ASP.NET framework. Neither uses reflection (`IsAotCompatible`). What Application or Infra needs goes in the first one.
 - The application brings the rules through `IRuleSource`; the library never knows where they are stored.

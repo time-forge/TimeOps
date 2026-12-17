@@ -9,7 +9,9 @@ public interface IAuthService
     /// <summary>
     /// 401 <c>AUTH_INVALID_CREDENTIALS</c> for an unknown email or a wrong password (same answer), 403
     /// <c>AUTH_LOCKED_OUT</c> after 5 failures (5 minutes), even with the right password, and 403
-    /// <c>AUTH_ACCOUNT_LOCKED</c> for the right password of a user a system admin locked.
+    /// <c>AUTH_ACCOUNT_LOCKED</c> for the right password of a user a system admin locked. With two-factor on, the right
+    /// password without a code answers 401 <c>AUTH_TWO_FACTOR_REQUIRED</c> (the caller sends the request again with one), a
+    /// wrong code 401 <c>AUTH_TWO_FACTOR_INVALID</c>, which counts as a failure.
     /// </summary>
     Task<Result<SignInGrant>> LoginAsync(LoginRequest request, CancellationToken ct);
 
