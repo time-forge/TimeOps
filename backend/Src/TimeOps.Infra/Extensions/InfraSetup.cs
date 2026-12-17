@@ -89,6 +89,8 @@ public static class InfraSetup
         // Not a *Service (convention registration): the MCP host authenticates access tokens through it.
         services.AddScoped<IApiTokenAuthenticator, ApiTokenAuthenticator>();
         services.AddScoped<IDatabaseHealth, DatabaseHealth>();
+        // Not a *Service: the security rules library reads the rules through it (spec 2026-12-17-security-rules-design).
+        services.AddScoped<TimeOps.Security.Rules.IRuleSource, TimeOps.Infra.Services.SecurityRules.SecurityRuleSource>();
         services.AddTimeOpsProvisioning();
         services.AddScoped<ServerSsh>();
         // Files page: SFTP sessions kept between requests (single Api instance).
@@ -163,7 +165,7 @@ public static class InfraSetup
         return services;
     }
 
-    /// <summary>Startup: apply migrations, tune SQLite, create the default workspace and the fixed roles, move legacy Git tokens.</summary>
+    /// <summary>Startup: apply migrations, tune SQLite, create the default workspace, the fixed roles and the system security rules, move legacy Git tokens.</summary>
     public static async Task InitializeTimeOpsDatabaseAsync(this IServiceProvider services, CancellationToken ct = default)
     {
         await using var scope = services.CreateAsyncScope();
@@ -182,6 +184,7 @@ public static class InfraSetup
 
         await scope.ServiceProvider.GetRequiredService<IWorkspaceBootstrapService>().EnsureDefaultWorkspaceAsync(ct);
         await scope.ServiceProvider.GetRequiredService<IRoleBootstrapService>().EnsureRolesAsync(ct);
+        await scope.ServiceProvider.GetRequiredService<ISecurityRuleBootstrapService>().EnsureSystemRulesAsync(ct);
         await scope.ServiceProvider.GetRequiredService<ICredentialMoveService>().MoveLegacyTokensAsync(ct);
     }
 }

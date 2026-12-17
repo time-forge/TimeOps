@@ -12,8 +12,7 @@ public sealed class SettingsService(
     IOptions<DomainsOptions> domains,
     IOptions<OutboxOptions> outbox,
     IOptions<TimeOps.Application.Features.Builds.BuildsOptions> builds,
-    IOptions<TimeOps.Application.Features.ServerFiles.ServerFilesOptions> serverFiles,
-    IOptions<LoginRateLimitOptions> loginRateLimit) : ISettingsService
+    IOptions<TimeOps.Application.Features.ServerFiles.ServerFilesOptions> serverFiles) : ISettingsService
 {
     public TimeOps.Application.Features.Builds.BuildSettings GetBuilds() => new(builds.Value.ImagesToKeep);
 
@@ -54,10 +53,6 @@ public sealed class SettingsService(
         return new(TimeSpan.FromSeconds(o.PollIntervalSeconds), TimeSpan.FromSeconds(o.LeaseSeconds), TimeSpan.FromSeconds(o.RetryBaseSeconds),
             TimeSpan.FromSeconds(o.RetryMaxSeconds), TimeSpan.FromHours(o.RetentionHours), o.BatchSize);
     }
-
-    // TODO: same as GetHealthCheck (Settings → Security, docs/security.md).
-    public LoginRateLimitSettings GetLoginRateLimit() =>
-        new(loginRateLimit.Value.PermitLimit, TimeSpan.FromSeconds(loginRateLimit.Value.WindowSeconds));
 
     private static HealthCheckSettings ToSettings(HealthCheckOptionsBase o) =>
         new(o.Enabled, TimeSpan.FromSeconds(o.IntervalSeconds), o.MaxParallelism, TimeSpan.FromSeconds(o.AppTimeoutSeconds));

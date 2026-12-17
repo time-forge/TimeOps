@@ -6,6 +6,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\Core\TimeOps.Security\TimeOps.Security.csproj" />
         <ProjectReference Include="..\TimeOps.Domains\TimeOps.Domains.csproj" />
         <ProjectReference Include="..\TimeOps.Contracts\TimeOps.Contracts.csproj" />
         <ProjectReference Include="..\TimeOps.Provisioning\TimeOps.Provisioning.csproj" />

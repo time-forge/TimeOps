@@ -1,7 +1,7 @@
 # Security rules: rules a system admin edits, on a reusable library (design, 2026-12-17)
 
 Plan items: SEC-40 (rule engine), SEC-45 (rate limit rules), then SEC-42 (allow / block rules) of `docs/security.md`.
-Status: agreed 2026-12-17; steps 1 and 2 built (`Core/TimeOps.Security`, `Core/TimeOps.Security.AspNetCore`); TimeOps does not use them yet (step 3).
+Status: agreed 2026-12-17; steps 1 to 3 built; open: the UI (step 4).
 
 ## Problem
 
@@ -97,9 +97,9 @@ sign-in path, 20 requests per 60 seconds, `block`. The start adds the missing on
   only the lockout per account then protects the sign-in.
 - Rules people create have none of these limits: created, changed and deleted freely.
 - `system_key` is set only by TimeOps, never from a request; the entity refuses the delete, not only the UI.
-- **Not deletable, conditions read-only.** The conditions come from the catalog, which uses the endpoint's route constants,
-  not from the row: a typing mistake or a renamed route cannot leave the sign-in without a limit.
-- Not loaded yet, or the first load failed: the catalog's values apply.
+- **Not deletable, conditions read-only.** The conditions come from the catalog, not from the row (a test compares its path with
+  the endpoint's route): a typing mistake or a renamed route cannot leave the sign-in without a limit.
+- Not loaded yet, the first load failed, or the row is missing or damaged: the catalog's values apply.
 
 ### Snapshot
 
@@ -144,7 +144,7 @@ forwarded headers (SEC-10) → error envelope → access rules (B) → origin ch
 | `action` | string 20 | `block`, `log`; `allow` in phase B |
 | `position` | int | order in the list; decides the result for access rules only |
 | `enabled` | bool | |
-| `conditions` | string 8000 | JSON, always read whole, never queried by field |
+| `conditions` | string 8000, null | JSON, always read whole, never queried by field; null exactly for a system rule (the catalog has them) |
 | `permit_limit`, `window_seconds` | int, null | set exactly when `kind` is `rate_limit` |
 | `change_token` | uuid | concurrency token: an edit based on an older read gets 409 |
 | audit columns | | created / updated at and by |
@@ -173,7 +173,7 @@ and the 16,000 characters of a value would limit the list.
 
 | Method | Route | |
 |---|---|---|
-| GET | `/api/v1/security-rules` | all rules, in order |
+| GET | `/api/v1/security-rules` | all rules, in order, and `rulesEnabled` (`Security:RulesEnabled`) |
 | POST | `/api/v1/security-rules` | create, at the end |
 | PUT | `/api/v1/security-rules/{id}` | change, switch on or off |
 | DELETE | `/api/v1/security-rules/{id}` | a system rule: 409 |
@@ -181,7 +181,7 @@ and the 16,000 characters of a value would limit the list.
 Errors: 400 `VALIDATION_FAILED`, 404 `SECURITY_RULE_NOT_FOUND`, 409 `SECURITY_RULE_NAME_TAKEN`, 409 `SECURITY_RULE_LIMIT_REACHED`,
 409 `SECURITY_RULE_IS_SYSTEM` (delete, or changed conditions), 409 `CONCURRENCY_CONFLICT`. A refused request: 429 `SECURITY_RULE_RATE_LIMITED` (the rule's name is logged, never returned).
 
-Limits: 50 rules; 1–5 groups with 1–5 conditions; 1–50 values per condition; 5–10,000 requests per 10–3600 seconds. A rule
+Limits: 50 rules (system rules not counted); 1–5 groups with 1–5 conditions; 1–50 values per condition; 5–10,000 requests per 10–3600 seconds. A rule
 needs at least one condition; "everything" is written on purpose as path `starts_with` `/`.
 
 Audit: `security_rule.create`, `.update`, `.delete` with the rule's name and the changed fields.

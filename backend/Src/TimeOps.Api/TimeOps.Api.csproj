@@ -18,6 +18,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\Core\TimeOps.Security.AspNetCore\TimeOps.Security.AspNetCore.csproj" />
         <ProjectReference Include="..\TimeOps.Infra\TimeOps.Infra.csproj" />
         <ProjectReference Include="..\TimeOps.Migrations.Sqlite\TimeOps.Migrations.Sqlite.csproj" />
         <ProjectReference Include="..\TimeOps.Migrations.Postgres\TimeOps.Migrations.Postgres.csproj" />

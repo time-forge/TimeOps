@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
-using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Auth;
 using TimeOps.Application.Features.Terminal;
 using TimeOps.Contracts.Auth;
@@ -50,7 +49,6 @@ public sealed class AuthEndpoints : IEndpoint
         auth.MapPost(Login, async (LoginRequest request, HttpContext http, IAuthService service, CancellationToken ct) =>
                 await SignInAsync(http, await service.LoginAsync(request, ct)))
             .AllowAnonymous()
-            .RequireRateLimiting(LoginRateLimitPolicy.Name)
             .WithName(Operations.Login)
             .Produces<ApiResponse<CurrentUserResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)

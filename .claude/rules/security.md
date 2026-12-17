@@ -3,6 +3,8 @@ paths:
   - "backend/Core/TimeOps.Security/**"
   - "backend/Core/TimeOps.Security.AspNetCore/**"
   - "backend/Tests/TimeOps.Security.Tests/**"
+  - "backend/Src/**/SecurityRules/**"
+  - "backend/Tests/TimeOps.IntegrationTests/FeatureTests/SecurityTest/Rules/**"
 ---
 
 # Security library rules
@@ -25,4 +27,8 @@ Design: `docs/superpowers/specs/2026-12-17-security-rules-design.md`; plan: `doc
 - Logs name the rule and the client, never the path (the client's text), at most one line per rule, client and window.
 - No regular expressions over request data.
 - A new field: the enum value, its check in `RuleValidator`, its comparison in `RuleMatcher`, tests for both.
+- **In TimeOps:** rules live in `security_rules`, read by `SecurityRuleSource`; a service that saves a rule reloads
+  `Snapshot<RuleSet>`. A new protection of TimeOps itself is a **system rule** in `SystemSecurityRules` (the start adds its row),
+  not an endpoint policy; its conditions stay in code, and a missing or damaged row falls back to the catalog.
+- A test factory counts nothing (`UnlimitedRuleCounter`): tests about limits use `SecurityRuleFactory`.
 - Tests carry `[Trait(TestTraits.Category, TestTraits.Security)]`.

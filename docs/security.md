@@ -121,10 +121,9 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 - ~~**SEC-20 Setup token**~~ dropped 2026-12-16: whoever installs TimeOps creates the first admin right away. Risk
   accepted: until then, the first visitor of a new install becomes `system admin`.
 - [~] **SEC-21 Rate limits for sign-in and setup** · S · depends on SEC-10 · started 2026-12-17
-  Done: `/auth/login` is limited per client IP (20 per minute, IPv6 per /64, `429` with `Retry-After`), with the ASP.NET rate
-  limiter (`Configs/RateLimitConfig.cs`, tests `SecurityTest/Authentication/LoginRateLimitTests.cs`, `docs/api/auth.md`). The
-  numbers come from `ISettingsService` (appsettings, else defaults; later Settings → Security). Counters in memory are
-  accepted (per process; the lockout itself is in the database).
+  Done: `/auth/login` is limited per client IP (20 per minute, IPv6 per /64, `429` with `Retry-After`) by the system rule
+  `sign_in` of SEC-45 (tests `SecurityTest/Authentication/SignInLimitTests.cs`, `docs/api/auth.md`); system admins change its
+  numbers without a restart. Counters in memory are accepted (per process; the lockout itself is in the database).
   No limit per email: the lockout already counts per account, and a second one would be another way to keep someone out.
   Open: `/auth/setup` and `PUT /auth/password`; the account lockout (5 failures / 5 minutes), which still lets anyone who
   knows the admin's email keep the admin locked out (proposal: 10 failures).
@@ -157,7 +156,8 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 
 - [~] **SEC-40 Rule engine** · M · spec `docs/superpowers/specs/2026-12-17-security-rules-design.md` · started 2026-12-17
   Done: step 1, the library `Core/TimeOps.Security` (rules, matching, validation, snapshot) with its tests;
-  step 2, `Core/TimeOps.Security.AspNetCore` (middleware, counters, refresh). TimeOps does not use them yet: step 3 does.
+  step 2, `Core/TimeOps.Security.AspNetCore` (middleware, counters, refresh);
+  step 3, TimeOps uses them (SEC-45).
   The spec is the first part (inbound, a library without a database in `Core/`); it replaces "in Application" below.
   Pure code in Application, unit tests only, no UI. Conditions: `client_ip` and `host` (inbound), `domain`, `ip`,
   `port`, `scheme` (outbound), `purpose` (`ui`, `mcp`, `api`, `git`, `chart`, `registry`, `kubernetes`, `ssh`,
@@ -186,7 +186,8 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   Write the inbound IP rules as a Traefik `ipAllowList` middleware on the instance route (file provider), so refused
   clients never reach the Api. Optional second layer; the Api stays the authority.
 - [~] **SEC-45 Rate limit rules** · M · depends on SEC-40 · started 2026-12-17
-  Done: counting and refusing in the library (step 2 of the spec). Open: table, API, sign-in as a system rule (step 3), UI (step 4).
+  Done: table `security_rules`, API (`docs/api/security-rules.md`), sign-in as a system rule, the ways back in
+  (`disable-security-rules`, `Security:RulesEnabled=false`); tests `SecurityTest/Rules/`. Open: the UI (step 4).
   Settings → Security: system admins limit requests by path, method and client IP, without a restart; the sign-in limit
   (SEC-21) becomes the first rule, created by TimeOps and not deletable. Same spec as SEC-40, phase A.
 

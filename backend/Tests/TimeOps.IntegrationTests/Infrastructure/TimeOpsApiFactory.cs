@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -7,14 +6,16 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using TimeOps.Api;
 using TimeOps.Api.Configs;
 using TimeOps.Api.Endpoints;
-using TimeOps.Application.Features.Settings;
 using TimeOps.Contracts.Auth;
 using TimeOps.Infra.Contexts;
 using TimeOps.Infra.Security;
+using TimeOps.IntegrationTests.Infrastructure.Fakes;
+using TimeOps.Security.AspNetCore.Rules;
 
 namespace TimeOps.IntegrationTests.Infrastructure;
 
@@ -132,6 +133,9 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
         return setCookie.Split(';')[0]; // "name=value" without attributes
     }
 
+    /// <summary>Every test client has the same (empty) address: the sign-in limit would stop tests that sign in often.</summary>
+    protected virtual bool AppliesRateLimits => false;
+
     /// <summary>Override in a feature factory to swap external ports for fakes (e.g. IRemoteShell). Runs after the
     /// Api's own registrations, so <c>services.Replace(...)</c> wins.</summary>
     protected virtual void ConfigureTestServices(IServiceCollection services)
@@ -154,15 +158,13 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Provisioning:LeaseSeconds", "15");
         builder.UseSetting($"ConnectionStrings:{DatabaseConfig.ConnectionStringName}", ConnectionString());
         builder.UseSetting(MasterKeySetting, TestMasterKey);
-        // Every test client has the same (empty) address: the sign-in limit would stop tests that sign in often.
-        builder.UseSetting($"{LoginRateLimitOptions.SectionName}:{nameof(LoginRateLimitOptions.PermitLimit)}",
-            LoginRateLimitOptions.MaxPermitLimit.ToString(CultureInfo.InvariantCulture));
         // Source engine: a cache of this factory's own, and file:// so tests use local fixture repositories.
         builder.UseSetting("Sources:CacheDirectory", SourcesCacheDirectory);
         builder.UseSetting("Sources:AllowedSchemes:0", "https");
         builder.UseSetting("Sources:AllowedSchemes:1", "file");
         builder.ConfigureTestServices(services =>
         {
+            if (!AppliesRateLimits) services.Replace(ServiceDescriptor.Singleton<IRuleCounter, UnlimitedRuleCounter>());
             ConfigureTestServices(services);
             _replaceServices?.Invoke(services);
         });

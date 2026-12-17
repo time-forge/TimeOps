@@ -80,7 +80,7 @@ Rules:
 - **Tenant scoping lives in the repository:** every method that reads workspace data takes `workspaceId` first and
   filters by it, even when looking up by id (a server of another workspace is "not found"). Services never write
   `Where(x => x.WorkspaceId == ...)`. Exceptions: `IWorkspaceRepository` (the tenant root takes its own id),
-  `IRoleRepository` and `IRolePermissionRepository` (installation-level: a role id), `IUserRepository` and `IApiTokenRepository` (installation-level: user id instead of workspace id; `FindByHashAsync`
+  `IRoleRepository` and `IRolePermissionRepository` (installation-level: a role id), `ISecurityRuleRepository` (installation-level: a rule id), `IUserRepository` and `IApiTokenRepository` (installation-level: user id instead of workspace id; `FindByHashAsync`
   is the access-token authentication lookup), `IWorkspaceMemberRepository.ListRolesAsync` (one user's roles in many
   workspaces), and the
   monitoring worker's `IServerRepository.ListMonitoringTargetsAsync` / `DeleteSamplesBeforeAsync` (all workspaces,
@@ -303,7 +303,7 @@ public readonly record struct SecretScope(Guid WorkspaceId, string Purpose); // 
   else the defaults declared next to the record. Read it when needed (per call, per worker round), never copy a value
   into a constructor field.
 - **Settings stored in the database live in the one `settings` table** (spec `2026-12-08-settings-table-design.md`),
-  never in a table or entity per feature: one row per section and scope (`workspace_id` null = installation-wide),
+  never in a table or entity per feature (exception: `security_rules`, many ordered rows with a switch and an audit trail each): one row per section and scope (`workspace_id` null = installation-wide),
   `value` = the JSON of the section's record. A section is declared once in `SettingSections`
   (`SettingSection<T>(Key, Scope, Defaults, IsValid)`; keys are stored, never renamed) and read / saved only through
   `ISettingValueService` (merge over the defaults field by field, invalid value → defaults, `change_token` check →

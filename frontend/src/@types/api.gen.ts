@@ -2100,6 +2100,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/security-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListSecurityRules"];
+        put?: never;
+        post: operations["CreateSecurityRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security-rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateSecurityRule"];
+        post?: never;
+        delete: operations["DeleteSecurityRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/servers": {
         parameters: {
             query?: never;
@@ -2975,6 +3007,16 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["SecretGroupResponse"];
         };
+        ApiResponseOfSecurityRuleListResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["SecurityRuleListResponse"];
+        };
+        ApiResponseOfSecurityRuleResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["SecurityRuleResponse"];
+        };
         ApiResponseOfServerDetailResponse: {
             success: boolean;
             traceId: string;
@@ -3631,6 +3673,14 @@ export interface components {
             description: null | string;
             /** Format: uuid */
             groupId?: null | string;
+        };
+        CreateSecurityRuleRequest: {
+            name: string;
+            kind: components["schemas"]["SecurityRuleKind"];
+            action: components["schemas"]["SecurityRuleAction"];
+            enabled: boolean;
+            conditions: components["schemas"]["SecurityRuleCondition"][][];
+            rateLimit: null | components["schemas"]["SecurityRuleRateLimit"];
         };
         CreateServerDirectoryRequest: {
             path: string;
@@ -5155,6 +5205,48 @@ export interface components {
             bytes: number;
             binary: boolean;
         };
+        /** @enum {unknown} */
+        SecurityRuleAction: "block" | "log";
+        SecurityRuleCondition: {
+            field: components["schemas"]["SecurityRuleField"];
+            operator: components["schemas"]["SecurityRuleOperator"];
+            values: string[];
+        };
+        /** @enum {unknown} */
+        SecurityRuleField: "path" | "method" | "client_ip";
+        /** @enum {unknown} */
+        SecurityRuleKind: "rate_limit";
+        SecurityRuleListResponse: {
+            rulesEnabled: boolean;
+            items: components["schemas"]["SecurityRuleResponse"][];
+        };
+        /** @enum {unknown} */
+        SecurityRuleOperator: "in" | "not_in" | "starts_with";
+        SecurityRuleRateLimit: {
+            /** Format: int32 */
+            permitLimit: number;
+            /** Format: int32 */
+            windowSeconds: number;
+        };
+        SecurityRuleResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            isSystem: boolean;
+            kind: components["schemas"]["SecurityRuleKind"];
+            action: components["schemas"]["SecurityRuleAction"];
+            enabled: boolean;
+            conditions: components["schemas"]["SecurityRuleCondition"][][];
+            rateLimit: null | components["schemas"]["SecurityRuleRateLimit"];
+            /** Format: uuid */
+            changeToken: string;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            updatedBy: null | string;
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
         ServerAuth: components["schemas"]["ServerAuthPasswordServerAuth"] | components["schemas"]["ServerAuthSshKeyServerAuth"] | components["schemas"]["ServerAuthWorkspaceKeyServerAuth"] | components["schemas"]["ServerAuthSavedCredentialServerAuth"];
         ServerAuthPasswordServerAuth: {
             /** @enum {string} */
@@ -5528,6 +5620,15 @@ export interface components {
         UpdateSecretRequest: {
             value: null | string;
             description: null | string;
+        };
+        UpdateSecurityRuleRequest: {
+            name: string;
+            action: components["schemas"]["SecurityRuleAction"];
+            enabled: boolean;
+            conditions: components["schemas"]["SecurityRuleCondition"][][];
+            rateLimit: null | components["schemas"]["SecurityRuleRateLimit"];
+            /** Format: uuid */
+            changeToken?: null | string;
         };
         UpdateServerRequest: {
             name: string;
@@ -13115,6 +13216,195 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    ListSecurityRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSecurityRuleListResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CreateSecurityRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSecurityRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSecurityRuleResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateSecurityRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSecurityRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSecurityRuleResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteSecurityRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
             };
             /** @description Not Found */
             404: {

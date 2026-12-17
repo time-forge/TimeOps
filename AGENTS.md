@@ -58,7 +58,7 @@ docs/                             roadmap.md, releases.md (image, tags, release 
 Provisioning, Kubernetes, Sources, Docker, Builds ◀── Application
 Core/EfCore.Extensions ◀── Domains
 Core/Security ◀── Core/Security.AspNetCore
-Core/Security ◀── Application, Core/Security.AspNetCore ◀── Api (both from step 3 of the security rules spec)
+Core/Security ◀── Application, Core/Security.AspNetCore ◀── Api
 Domains, Contracts ◀── Application ◀── Infra ◀── Migrations.* ◀── Cli, Api
 Contracts ◀── Cli, Api
 Application, Contracts ◀── Mcp ◀── Api
@@ -103,7 +103,7 @@ Application, Contracts ◀── Mcp ◀── Api
   service and map results with `ApiResults.FromResult(...)`. Never touch `DbContext` or repositories from an endpoint.
 - **CLI** (later): resolves the same services from DI.
 - **Repositories**: one per aggregate root (`IServerRepository : IRepository<Server>`), interface in
-  `TimeOps.Domains/Repositories/`, implementation in `TimeOps.Infra/Repos/`; every method takes `workspaceId` (installation-level ones, `IUserRepository` / `IApiTokenRepository`, a user id, `IRoleRepository` a role id; `IWorkspaceMemberRepository` a user id and workspace ids);
+  `TimeOps.Domains/Repositories/`, implementation in `TimeOps.Infra/Repos/`; every method takes `workspaceId` (installation-level ones, `IUserRepository` / `IApiTokenRepository`, a user id, `IRoleRepository` a role id, `ISecurityRuleRepository` a rule id; `IWorkspaceMemberRepository` a user id and workspace ids);
   returns entities or primitives, never Contracts DTOs (the Domain does not reference Contracts).
 - **Secrets**: always through `ISecretProtector` (Encrypt/Decrypt, versioned ciphertext); nothing else touches
   Data Protection.
@@ -114,7 +114,8 @@ Application, Contracts ◀── Mcp ◀── Api
 - **Options**: `AddOptions<T>().Bind(...).Validate(...).ValidateOnStart()`. Bad config must fail at startup.
 - **Runtime settings only through `ISettingsService`** (2026-12-05; appsettings / defaults now, database later; host
   config excluded). Settings stored in the database go in the **one `settings` table** (2026-12-08: a JSON section per
-  row, installation-wide or per workspace), never a table per feature: `.claude/rules/backend.md` "Settings".
+  row, installation-wide or per workspace), never a table per feature: `.claude/rules/backend.md` "Settings". Exception:
+  `security_rules` (many ordered rows, each with a switch and an audit trail).
 
 ## Domain conventions
 

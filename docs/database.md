@@ -300,6 +300,21 @@ erDiagram
         uuid change_token "concurrency token"
     }
 
+    security_rules {
+        uuid id PK
+        string name "<= 100"
+        string normalized_name UK "<= 100"
+        string system_key UK "nullable; set = brought by TimeOps"
+        string kind "rate_limit"
+        string action "block | log"
+        int position
+        bool enabled
+        string conditions "nullable; <= 8000; JSON"
+        int permit_limit "nullable"
+        int window_seconds "nullable"
+        uuid change_token "concurrency token"
+    }
+
     base_domains {
         uuid id PK
         uuid workspace_id "part of the target FKs"
@@ -953,6 +968,29 @@ section stores a `credential_id`).
 | `change_token` | uuid | no | Concurrency token, new on every save; a save sending an older token gets 409 `CONCURRENCY_CONFLICT` |
 | audit columns | | | |
 
+### `security_rules`
+
+Rules for the requests to TimeOps itself, installation-wide (C# `SecurityRule`; spec
+`docs/superpowers/specs/2026-12-17-security-rules-design.md`, added 2026-12-17). A table of its own, not a `settings` section:
+many rows, each with an order, a switch and its own history. Read into memory at start, after a save and every 30 seconds;
+never during a request. A row with `system_key` is a rule TimeOps brings (`SystemSecurityRules`), added by the start.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `name` | string(100) | no | Shown in the list and written to the log |
+| `normalized_name` | string(100) | no | Upper case; unique |
+| `system_key` | string(50) | yes | `sign_in`; null = a rule someone created. Set: never deleted (service and repository refuse) |
+| `kind` | string(20) | no | `rate_limit` |
+| `action` | string(20) | no | `block`, `log` |
+| `position` | int | no | Order in the list; 0 = system rules |
+| `enabled` | bool | no | |
+| `conditions` | string(8000) | yes | JSON: groups ("or") of conditions ("and"), never queried by field. Null exactly for a system rule: its conditions are in the code |
+| `permit_limit` | int | yes | Set, like `window_seconds`, exactly for `rate_limit`: 5–10,000 |
+| `window_seconds` | int | yes | 10–3600 |
+| `change_token` | uuid | no | Concurrency token, new on every save; an older token gets 409 `CONCURRENCY_CONFLICT` |
+| audit columns | | | |
+
 ### `base_domains`
 
 A domain whose wildcard DNS record (`*.apps.example.com`) the user created once, pointing at a proxy, so applications
@@ -1275,7 +1313,7 @@ history outlives deleted workspaces, clusters and users. Not an aggregate root (
 | `workspace_id` | uuid | yes | Null for installation-level events (login, users) |
 | `occurred_at` | datetime | no | UTC |
 | `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` \| `source_repository` \| `credential` \| `environment` \| `docker` |
-| `action` | string(100) | no | `AuditActions` constants: `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `user.create`, `user.password_change`, `user.roles_update`, `user.lock`, `user.unlock`, `user.delete`, `role.permissions_update`, `role.create` / `.delete`, `token.create`, `token.revoke`, `token.revoke_all` |
+| `action` | string(100) | no | `AuditActions` constants: `security_rule.create` / `.update` / `.delete`, `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `user.create`, `user.password_change`, `user.roles_update`, `user.lock`, `user.unlock`, `user.delete`, `role.permissions_update`, `role.create` / `.delete`, `token.create`, `token.revoke`, `token.revoke_all` |
 | `outcome` | string(20) | no | `succeeded` \| `failed` \| `denied` (today only `succeeded` is written; `denied` comes with permissions) |
 | `actor_user_id` | uuid | yes | Null when no user (workers) |
 | `actor_name` | string(256) | no | The user's name at that time (`System` without a user) |
@@ -1501,6 +1539,8 @@ permission in code (`IWorkspaceAccessService.ListPermissionsAsync`). The migrati
 | `base_domains` | unique `(workspace_id, cluster_id, name)` (now) | The same per cluster (later); FK index |
 | `settings` | unique `(key)` where `workspace_id IS NULL` (`ux_settings_installation_key`, now) | One installation row per section (NULLs never collide in a plain unique index); `FindAsync(null, key)` |
 | `settings` | unique `(workspace_id, key)` where `workspace_id IS NOT NULL` (`ux_settings_workspace_key`, now) | One row per workspace and section (the first-save race); `FindAsync(workspaceId, key)`; FK index |
+| `security_rules` | unique `(normalized_name)` | "Name taken" (the save decides). Lists read the whole table (at most 50 rules and the system rules): no other index |
+| `security_rules` | unique `(system_key)` where `system_key IS NOT NULL` | One row per system rule (two replicas starting at once); `SystemKeyExistsAsync` |
 | `outbox_messages` | `(status, next_attempt_at)` (now) | Outbox worker: due pending groups, expired leases, processed cleanup (all workspaces) |
 | `outbox_messages` | `(type, aggregate_id, status)` (now) | Claim of one group, its live-claim check, "already open" check of the route sync sweep |
 | `outbox_messages` | `(locked_by)` (now) | Renew, complete, release by claim token |

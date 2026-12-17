@@ -101,6 +101,10 @@ public static class AuditActions
     public const string ApiTokenRevokeAll = "token.revoke_all";
     /// <summary>A settings section saved (installation or workspace); details name the section and the changed fields.</summary>
     public const string SettingsUpdate = "settings.update";
+    /// <summary>A rule for requests to TimeOps; details name the changed fields, never their values.</summary>
+    public const string SecurityRuleCreate = "security_rule.create";
+    public const string SecurityRuleUpdate = "security_rule.update";
+    public const string SecurityRuleDelete = "security_rule.delete";
 }
 
 /// <summary>

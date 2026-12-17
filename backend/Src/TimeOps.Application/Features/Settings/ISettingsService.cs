@@ -29,7 +29,4 @@ public interface ISettingsService
 
     /// <summary>The Files page: sessions, transfers and their limits (section <c>ServerFiles</c>).</summary>
     ServerFiles.ServerFileSettings GetServerFiles();
-
-    /// <summary>Sign-in attempts per client address (section <c>Auth:LoginRateLimit</c>).</summary>
-    LoginRateLimitSettings GetLoginRateLimit();
 }

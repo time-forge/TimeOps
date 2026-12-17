@@ -7,15 +7,16 @@ using TimeOps.Api.Workers;
 using TimeOps.Application;
 using TimeOps.Infra.Extensions;
 using TimeOps.Mcp;
+using TimeOps.Security.AspNetCore.Rules;
 
-// `TimeOps.Api reset-password ...` runs a host command against the Api's configuration and database, then exits: no
-// web server, no hosted services. Its arguments are not configuration, so the builder does not see them.
-var commandArgs = args.Length > 0 && args[0] == ResetPasswordCommand.Name ? args[1..] : null;
-var builder = WebApplication.CreateBuilder(commandArgs is null ? args : []);
+// `TimeOps.Api reset-password ...` / `disable-security-rules` run a host command against the Api's configuration and
+// database, then exit: no web server, no hosted services. Their arguments are not configuration, so the builder does not see them.
+var command = args.Length > 0 ? HostCommands.Find(args[0]) : null;
+var builder = WebApplication.CreateBuilder(command is null ? args : []);
 // The configuration holds the master key now: child processes (helm, git) must not inherit it from the environment.
 EncryptionConfig.ScrubProcessEnvironment();
 // Commands print their own short errors; framework logs (EF stack traces) would only bury them.
-if (commandArgs is not null) builder.Logging.ClearProviders();
+if (command is not null) builder.Logging.ClearProviders();
 
 // Hosted services start in registration order: migrations must run before Data Protection's hosted service
 // reads the key ring from the database, so this stays the first registration.
@@ -36,7 +37,7 @@ builder.Services.AddHostedService<SourceCacheWorker>();
 builder.Services.AddTimeOpsDatabase(builder.Configuration);
 builder.Services.AddTimeOpsEncryption(builder.Configuration);
 builder.Services.AddTimeOpsForwardedHeaders(builder.Configuration);
-builder.Services.AddTimeOpsRateLimits(builder.Configuration);
+builder.Services.AddTimeOpsSecurityRules(builder.Configuration);
 builder.Services.AddTimeOpsServices();
 builder.Services.AddTimeOpsAuth(builder.Services.AddTimeOpsIdentity());
 builder.Services.AddTimeOpsApplication();
@@ -57,14 +58,15 @@ builder.Services.AddTimeOpsHealth();
 
 var app = builder.Build();
 
-if (commandArgs is not null)
-    return await ResetPasswordCommand.RunAsync(app.Services, commandArgs, CommandConsole.System(), CancellationToken.None);
+if (command is not null)
+    return await command(app.Services, args[1..], CommandConsole.System(), CancellationToken.None);
 
 // First: everything after it sees the client's address and scheme, not the proxy's.
 app.UseForwardedHeaders();
 app.UseApiErrorHandling();
 app.UseSameOriginGuard();
-app.UseRateLimiter();
+// Before anything that costs work: the rate limit rules of the installation, the sign-in limit among them.
+app.UseSecurityRules();
 // The React UI (GET outside /api, /hubs, /openapi), before authentication: it shows the sign-in page itself.
 app.UseWebUi();
 app.UseAuthentication();

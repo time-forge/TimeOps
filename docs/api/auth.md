@@ -10,7 +10,7 @@ automatically (same origin). Responses use the standard envelope (`.claude/rules
 |---|---|---|---|---|
 | GET | `/api/v1/auth/setup` | anonymous | `200 { needsSetup }` — true while no user exists | |
 | POST | `/api/v1/auth/setup` | anonymous | `200 CurrentUserResponse` + cookie; the user gets role `system admin` | 400 `VALIDATION_FAILED`, 409 `AUTH_SETUP_COMPLETED` |
-| POST | `/api/v1/auth/login` | anonymous | `200 CurrentUserResponse` + cookie (persistent 14 days when `rememberMe`) | 400 `VALIDATION_FAILED`, 401 `AUTH_INVALID_CREDENTIALS`, 403 `AUTH_LOCKED_OUT`, 403 `AUTH_ACCOUNT_LOCKED` (right password, but locked by a system admin: `docs/api/users.md`), 429 `AUTH_RATE_LIMITED` |
+| POST | `/api/v1/auth/login` | anonymous | `200 CurrentUserResponse` + cookie (persistent 14 days when `rememberMe`) | 400 `VALIDATION_FAILED`, 401 `AUTH_INVALID_CREDENTIALS`, 403 `AUTH_LOCKED_OUT`, 403 `AUTH_ACCOUNT_LOCKED` (right password, but locked by a system admin: `docs/api/users.md`), 429 `SECURITY_RULE_RATE_LIMITED` |
 | POST | `/api/v1/auth/logout` | anonymous | `204`, cookie removed (also when the session already expired); with a valid session, the user's open terminals are closed first (`signed_out`, `docs/api/terminal.md`) | |
 | GET | `/api/v1/auth/me` | signed in | `200 CurrentUserResponse` | 401 `UNAUTHORIZED`, 401 `AUTH_SESSION_EXPIRED` |
 | PUT | `/api/v1/auth/password` | signed in | `ChangePasswordRequest` → `200 CurrentUserResponse` + renewed cookie | 400 `VALIDATION_FAILED`, 400 `AUTH_WRONG_PASSWORD`, 401 `AUTH_SESSION_EXPIRED`, 403 `AUTH_LOCKED_OUT` |
@@ -23,16 +23,11 @@ read the role from the database on every request, never from the cookie, so losi
 ## Sign-in rate limit
 
 `POST /auth/login` accepts 20 attempts per minute and client address, right or wrong, whatever the account; then 429
-`AUTH_RATE_LIMITED` with `Retry-After`. An IPv6 client counts as its /64 network. The address is the real client's only when
+`SECURITY_RULE_RATE_LIMITED` with `Retry-After`. An IPv6 client counts as its /64 network. The address is the real client's only when
 the proxy is trusted: [Behind a proxy](../releases.md#behind-a-proxy). It adds to the lockout per account (5 wrong passwords, 5 minutes).
 
-| Setting | Default | Allowed |
-|---|---|---|
-| `Auth:LoginRateLimit:PermitLimit` | `20` | 5–1000 |
-| `Auth:LoginRateLimit:WindowSeconds` | `60` | 10–3600 |
-
-Environment variables: `Auth__LoginRateLimit__PermitLimit`, … Restart after a change; an invalid value stops the start.
-Counters are in memory, per process: a restart clears them, and several replicas count separately.
+It is the system rule "Sign-in attempts" of the security rules: system admins change its numbers or switch it off without a
+restart, and nobody can delete it ([security-rules.md](security-rules.md)).
 
 ## Change the own password
 
@@ -88,7 +83,7 @@ At most 50 active tokens per user. `ApiTokenResponse`: `id`, `name`, `displayPre
 | `FORBIDDEN` | 403 | Signed in, but the role is not allowed; or an unsafe request (POST/PUT/PATCH/DELETE) from another origin (`Sec-Fetch-Site` not `same-origin`); or any request to a hub (`/hubs/*`, the WebSocket handshake included) from another origin (`Sec-Fetch-Site` not `same-origin`, or without it an `Origin` whose host and port differ from `Host`) | Show "not allowed" |
 | `AUTH_INVALID_CREDENTIALS` | 401 | Unknown email or wrong password (same answer for both) | Show the message on the login form |
 | `AUTH_WRONG_PASSWORD` | 400 | `PUT /auth/password`: the current password is wrong | Show on the current password field |
-| `AUTH_RATE_LIMITED` | 429 | Too many sign-in attempts from this client address; `Retry-After` = seconds to wait | Show the message; retry later |
+| `SECURITY_RULE_RATE_LIMITED` | 429 | Too many requests from this client address ([security-rules.md](security-rules.md)); `Retry-After` = seconds to wait | Show the message; retry later |
 | `AUTH_LOCKED_OUT` | 403 | 5 failed attempts; locked for 5 minutes | Show the message; retry later |
 | `AUTH_SETUP_COMPLETED` | 409 | Setup was already done | Go to `/login` |
 | `AUTH_SESSION_EXPIRED` | 401 | The cookie's user no longer exists | Go to `/login` |
