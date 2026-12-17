@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router"
-import { KeyRound, LogOut } from "lucide-react"
+import { KeyRound, LogOut, ShieldCheck } from "lucide-react"
 
 import { Icon } from "@/components/shared/icons"
 import { UserAvatar } from "@/components/shared/user-avatar"
@@ -17,7 +17,7 @@ import { isSystemAdmin, useGetMe, useLogout } from "@/hooks/api/use-auth"
 import { useWorkspaceRole } from "@/hooks/use-workspace-id"
 import { roleLabel } from "@/lib/workspace-role"
 
-/** Signed-in user (avatar, email, System admin or the role in the workspace), "Change password" and "Sign out". */
+/** Signed-in user (avatar, email, System admin or the role in the workspace), "Change password", "Two-factor authentication" and "Sign out". */
 export function UserMenu() {
   const { data: me } = useGetMe()
   const workspaceRole = useWorkspaceRole()
@@ -57,6 +57,10 @@ export function UserMenu() {
         <DropdownMenuItem onClick={() => void navigate({ to: "/account/password" })}>
           <KeyRound />
           Change password
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void navigate({ to: "/account/two-factor" })}>
+          <ShieldCheck />
+          Two-factor authentication
         </DropdownMenuItem>
         <DropdownMenuItem onClick={signOut} disabled={logout.isPending}>
           <LogOut />

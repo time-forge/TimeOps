@@ -67,7 +67,7 @@ cd frontend
 pnpm install && pnpm dev       # Vite proxies /api and /hubs to the Api above
 ```
 
-Sign in through the UI (the first visit creates the first admin). Lint and types: `pnpm lint && pnpm typecheck`.
+Sign in through the UI (the first visit creates the first admin). Checks: `pnpm lint && pnpm typecheck && pnpm test`.
 
 ### Tests
 

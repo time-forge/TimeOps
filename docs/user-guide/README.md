@@ -48,6 +48,7 @@ YAML, with your values.
 - [Users](users.md): add people, with a password and a role; add roles and choose what they may do
 - [Access tokens](access-tokens.md): connect Claude Code, claude.ai connectors and other AI agents (MCP) as you, per workspace and scope
 - [Change your password](change-password.md): while signed in, from the account menu
+- [Two-factor authentication](two-factor.md): a code from your phone at sign-in; new or lost phone
 - [Reset a password](reset-password.md): a forgotten password or a locked-out admin, on the machine, Docker or Kubernetes
 - [Locked out by a security rule](security-rules-lockout.md): TimeOps answers "Too many requests" to everyone
 

@@ -43,6 +43,8 @@ export const useLogin = (options?: ActionOptions) => {
   return useMutation({
     mutationFn: authService.login,
     onSuccess: onSignedIn,
+    // Passwords must not stay in the mutation cache after the page is left (also in the two hooks below).
+    gcTime: 0,
     meta: options?.meta,
   })
 }
@@ -52,6 +54,7 @@ export const useCompleteSetup = (options?: ActionOptions) => {
   return useMutation({
     mutationFn: authService.completeSetup,
     onSuccess: onSignedIn,
+    gcTime: 0,
     meta: options?.meta,
   })
 }
@@ -61,6 +64,7 @@ export const useChangePassword = (options?: ActionOptions) => {
   return useMutation({
     mutationFn: authService.changePassword,
     onSuccess: onSignedIn,
+    gcTime: 0,
     meta: options?.meta,
   })
 }

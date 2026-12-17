@@ -8,7 +8,7 @@ The command:
 
 - sets the new password (at least 8 characters, with a digit, an upper-case letter, a lower-case letter and a symbol);
 - unlocks the account, also when a system admin locked it;
-- turns two-factor authentication off, so a lost phone does not keep you out: set it up again afterwards;
+- turns [two-factor authentication](two-factor.md) off, so a lost phone does not keep you out: set it up again afterwards;
 - signs the user out everywhere else within 5 minutes;
 - records `user.password_reset` in the [audit log](audit-log.md), with **System** as the actor.
 

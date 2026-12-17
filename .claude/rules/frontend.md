@@ -48,6 +48,7 @@ src/
   @types/              `api.gen.ts` (generated), `common.ts` (envelope), `models/` (temporary hand-written models)
   lib/                 api.ts, api-response.ts, signalr.ts, format.ts, utils.ts
   store/               zustand stores (ui)
+  test/                shared by the tests: setup.ts, render.tsx (see "Tests")
 ```
 
 ## Data: always the real Api
@@ -169,13 +170,28 @@ src/
   copy of the rules to drift from the Api. The Api refuses (403 `WORKSPACE_PERMISSION_REQUIRED`) and the page shows its
   message: the global toast, or inline where `skipErrorToast` is set. Installation-wide admin pages keep `isSystemAdmin`.
 
+## Tests
+
+Vitest + jsdom + Testing Library (`pnpm test`, config in `vitest.config.ts`).
+
+- **A test sits next to the file it tests** (`two-factor.ts` → `two-factor.test.ts`). In `src/routes/` its name starts with
+  `-` (`-login.test.tsx`), otherwise the router makes a page of it.
+- `src/test/` holds only what tests share. `render.tsx`: `renderWithQuery`, `renderHookWithQuery`, `renderRoute` (one page
+  alone, a new `QueryClient` per test) and `apiError(status, code)`.
+- Fake the service method (`vi.spyOn(authService, "login")`), never the hook or the component under test. A call nobody faked
+  fails instead of reaching the network. This is for tests only: no mocks or fake data elsewhere in `src/`.
+- Find elements as a user does (label, role, text), not by class or test id.
+- **A mutation that sends a password, key or code has `gcTime: 0`** and a test that the mutation cache is empty after the
+  page is left (`use-auth.test.tsx`).
+- jsdom stays on 29.x: later versions need a newer Node than `engines` in `package.json`.
+
 ## Checks
 
 ```bash
 cd frontend
 pnpm install
 pnpm dev          # Vite on :5173, proxies /api and /hubs to VITE_API_PROXY_TARGET (default http://localhost:5000)
-pnpm lint && pnpm typecheck && pnpm build
+pnpm lint && pnpm typecheck && pnpm test && pnpm build
 pnpm exec prettier --check "src/**/*.{ts,tsx,css}"
 ```
 

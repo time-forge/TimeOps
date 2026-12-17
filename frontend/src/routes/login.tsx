@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
-import { KeyRound, Mail } from "lucide-react"
+import { KeyRound, Mail, ShieldCheck } from "lucide-react"
 import { useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
@@ -9,6 +9,7 @@ import { AuthError, AuthLayout } from "@/components/auth/auth-layout"
 import { applyApiErrors } from "@/lib/form-errors"
 import { PasswordInput } from "@/components/auth/password-input"
 import { SubmitButton } from "@/components/auth/submit-button"
+import { TwoFactorStep } from "@/components/auth/two-factor-step"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Field,
@@ -20,7 +21,9 @@ import {
 } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { meQuery, setupStatusQuery, useLogin } from "@/hooks/api/use-auth"
+import { getErrorCode } from "@/lib/api-response"
 import { safeRedirect } from "@/lib/redirect"
+import { TWO_FACTOR_REQUIRED } from "@/lib/two-factor"
 
 export const Route = createFileRoute("/login")({
   validateSearch: z.object({ redirect: z.string().optional() }),
@@ -49,19 +52,44 @@ function LoginPage() {
   const navigate = useNavigate()
   const login = useLogin({ meta: { skipErrorToast: true } })
   const [apiError, setApiError] = useState<string | null>(null)
+  // Set once the password was right and a code is needed; kept in memory only.
+  const [credentials, setCredentials] = useState<LoginForm | null>(null)
   const form = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "", rememberMe: true },
   })
   const { errors } = form.formState
 
+  const onSignedIn = () => void navigate({ href: safeRedirect(redirectTo), replace: true })
+
   const onSubmit = form.handleSubmit((values) => {
     setApiError(null)
     login.mutate(values, {
-      onSuccess: () => void navigate({ href: safeRedirect(redirectTo), replace: true }),
-      onError: (error) => setApiError(applyApiErrors(error, FIELDS, form.setError)),
+      onSuccess: onSignedIn,
+      onError: (error) => {
+        if (getErrorCode(error) === TWO_FACTOR_REQUIRED) setCredentials(values)
+        else setApiError(applyApiErrors(error, FIELDS, form.setError))
+      },
     })
   })
+
+  if (credentials)
+    return (
+      <AuthLayout
+        icon={ShieldCheck}
+        title="Two-factor authentication"
+        description={`One more step to sign in as ${credentials.email}.`}
+      >
+        <TwoFactorStep
+          credentials={credentials}
+          onSignedIn={onSignedIn}
+          onBack={() => {
+            setCredentials(null)
+            form.resetField("password")
+          }}
+        />
+      </AuthLayout>
+    )
 
   return (
     <AuthLayout

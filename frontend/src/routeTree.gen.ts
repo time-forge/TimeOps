@@ -15,6 +15,7 @@ import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppAccountPasswordRouteImport } from './routes/_app/account/password'
+import { Route as AppAccountTwoFactorRouteImport } from './routes/_app/account/two-factor'
 import { Route as AppApplicationRunsRunIdRouteImport } from './routes/_app/application-runs/$runId'
 import { Route as AppApplicationsIndexRouteImport } from './routes/_app/applications/index'
 import { Route as AppApplicationsAppIdRouteImport } from './routes/_app/applications/$appId'
@@ -101,6 +102,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
 const AppAccountPasswordRoute = AppAccountPasswordRouteImport.update({
   id: '/account/password',
   path: '/account/password',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccountTwoFactorRoute = AppAccountTwoFactorRouteImport.update({
+  id: '/account/two-factor',
+  path: '/account/two-factor',
   getParentRoute: () => AppRoute,
 } as any)
 const AppApplicationRunsRunIdRoute = AppApplicationRunsRunIdRouteImport.update({
@@ -430,6 +436,7 @@ export interface FileRoutesByFullPath {
   '/clusters/$clusterId': typeof AppClustersClusterIdRouteRouteWithChildren
   '/docker-hosts/$hostId': typeof AppDockerHostsHostIdRouteRouteWithChildren
   '/account/password': typeof AppAccountPasswordRoute
+  '/account/two-factor': typeof AppAccountTwoFactorRoute
   '/application-runs/$runId': typeof AppApplicationRunsRunIdRoute
   '/applications/$appId': typeof AppApplicationsAppIdRoute
   '/applications/new': typeof AppApplicationsNewRoute
@@ -493,6 +500,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
   '/account/password': typeof AppAccountPasswordRoute
+  '/account/two-factor': typeof AppAccountTwoFactorRoute
   '/application-runs/$runId': typeof AppApplicationRunsRunIdRoute
   '/applications/$appId': typeof AppApplicationsAppIdRoute
   '/applications/new': typeof AppApplicationsNewRoute
@@ -560,6 +568,7 @@ export interface FileRoutesById {
   '/_app/clusters/$clusterId': typeof AppClustersClusterIdRouteRouteWithChildren
   '/_app/docker-hosts/$hostId': typeof AppDockerHostsHostIdRouteRouteWithChildren
   '/_app/account/password': typeof AppAccountPasswordRoute
+  '/_app/account/two-factor': typeof AppAccountTwoFactorRoute
   '/_app/application-runs/$runId': typeof AppApplicationRunsRunIdRoute
   '/_app/applications/$appId': typeof AppApplicationsAppIdRoute
   '/_app/applications/new': typeof AppApplicationsNewRoute
@@ -627,6 +636,7 @@ export interface FileRouteTypes {
     | '/clusters/$clusterId'
     | '/docker-hosts/$hostId'
     | '/account/password'
+    | '/account/two-factor'
     | '/application-runs/$runId'
     | '/applications/$appId'
     | '/applications/new'
@@ -690,6 +700,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/'
     | '/account/password'
+    | '/account/two-factor'
     | '/application-runs/$runId'
     | '/applications/$appId'
     | '/applications/new'
@@ -756,6 +767,7 @@ export interface FileRouteTypes {
     | '/_app/clusters/$clusterId'
     | '/_app/docker-hosts/$hostId'
     | '/_app/account/password'
+    | '/_app/account/two-factor'
     | '/_app/application-runs/$runId'
     | '/_app/applications/$appId'
     | '/_app/applications/new'
@@ -862,6 +874,13 @@ declare module '@tanstack/react-router' {
       path: '/account/password'
       fullPath: '/account/password'
       preLoaderRoute: typeof AppAccountPasswordRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/account/two-factor': {
+      id: '/_app/account/two-factor'
+      path: '/account/two-factor'
+      fullPath: '/account/two-factor'
+      preLoaderRoute: typeof AppAccountTwoFactorRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/application-runs/$runId': {
@@ -1353,6 +1372,7 @@ interface AppRouteChildren {
   AppClustersClusterIdRouteRoute: typeof AppClustersClusterIdRouteRouteWithChildren
   AppDockerHostsHostIdRouteRoute: typeof AppDockerHostsHostIdRouteRouteWithChildren
   AppAccountPasswordRoute: typeof AppAccountPasswordRoute
+  AppAccountTwoFactorRoute: typeof AppAccountTwoFactorRoute
   AppApplicationRunsRunIdRoute: typeof AppApplicationRunsRunIdRoute
   AppApplicationsAppIdRoute: typeof AppApplicationsAppIdRoute
   AppApplicationsNewRoute: typeof AppApplicationsNewRoute
@@ -1394,6 +1414,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppClustersClusterIdRouteRoute: AppClustersClusterIdRouteRouteWithChildren,
   AppDockerHostsHostIdRouteRoute: AppDockerHostsHostIdRouteRouteWithChildren,
   AppAccountPasswordRoute: AppAccountPasswordRoute,
+  AppAccountTwoFactorRoute: AppAccountTwoFactorRoute,
   AppApplicationRunsRunIdRoute: AppApplicationRunsRunIdRoute,
   AppApplicationsAppIdRoute: AppApplicationsAppIdRoute,
   AppApplicationsNewRoute: AppApplicationsNewRoute,

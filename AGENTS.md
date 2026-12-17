@@ -175,7 +175,7 @@ TIMEOPS_TEST_DB_PROVIDER=postgres dotnet test --solution TimeOps.slnx   # same t
 ```bash
 cd frontend
 pnpm install && pnpm dev                      # pnpm 10.34.9 (packageManager); Vite proxies /api and /hubs
-pnpm lint && pnpm typecheck && pnpm build
+pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
 ```bash
