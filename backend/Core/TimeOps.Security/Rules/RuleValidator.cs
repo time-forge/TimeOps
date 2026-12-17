@@ -7,7 +7,7 @@ namespace TimeOps.Security.Rules;
 public sealed record RuleProblem(string Field, string Message);
 
 /// <summary>
-/// Checks a rule before it is saved. A value that could never match (a path without <c>/</c>, a wildcard) is a problem too:
+/// Checks a rule before it is saved. A value that could never match (a path without <c>/</c>, a <c>*</c> outside the wildcard operator) is a problem too:
 /// the rule would look active and protect nothing. Rules may come from JSON, so nulls are problems as well, never a crash.
 /// </summary>
 public static class RuleValidator
@@ -23,8 +23,8 @@ public static class RuleValidator
     private static readonly HashSet<string> Methods = new(StringComparer.OrdinalIgnoreCase)
         { "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE" };
 
-    /// <summary>Query, fragment, escapes (paths are compared decoded), wildcards.</summary>
-    private static readonly char[] NotInPaths = ['?', '#', '%', '*', '\\'];
+    /// <summary>Query, fragment, escapes (paths are compared decoded).</summary>
+    private static readonly char[] NotInPaths = ['?', '#', '%', '\\'];
 
     public static IReadOnlyList<RuleProblem> Validate(RuleDefinition rule)
     {
@@ -75,7 +75,7 @@ public static class RuleValidator
             problems.Add(new($"{field}.field", "Unknown field."));
             return;
         }
-        if (!Enum.IsDefined(condition.Operator) || (condition.Operator == RuleOperator.StartsWith && condition.Field != RuleField.Path))
+        if (!Enum.IsDefined(condition.Operator) || (IsForPathsOnly(condition.Operator) && condition.Field != RuleField.Path))
         {
             problems.Add(new($"{field}.operator", "This field does not have this operator."));
             return;
@@ -87,22 +87,36 @@ public static class RuleValidator
         }
 
         for (var v = 0; v < condition.Values.Count; v++)
-            if (ValueProblem(condition.Field, condition.Values[v]) is { } message)
+            if (ValueProblem(condition, condition.Values[v]) is { } message)
                 problems.Add(new($"{field}.values[{v}]", message));
     }
 
-    private static string? ValueProblem(RuleField field, string? value)
+    private static bool IsForPathsOnly(RuleOperator op) =>
+        op is RuleOperator.StartsWith or RuleOperator.NotStartsWith or RuleOperator.Wildcard;
+
+    private static string? ValueProblem(RuleCondition condition, string? value)
     {
         if (value is null) return "Enter a value.";
         if (value.Length > RuleLimits.ValueMaxLength) return $"At most {RuleLimits.ValueMaxLength} characters.";
-        return field switch
+        return condition.Field switch
         {
-            RuleField.Path => IsPath(value) ? null : "A path such as /api/v1/builds, without a query, escapes or wildcards.",
+            RuleField.Path => PathProblem(value, condition.Operator),
             RuleField.Method => Methods.Contains(value) ? null : "An HTTP method such as POST.",
             RuleField.ClientIp => ClientAddress.TryParseNetwork(value, out _) ? null
                 : "An address such as 203.0.113.7 or a network such as 10.0.0.0/8.",
-            _ => throw new InvalidOperationException($"No value check for field {field}."),
+            _ => throw new InvalidOperationException($"No value check for field {condition.Field}."),
         };
+    }
+
+    private static string? PathProblem(string value, RuleOperator op)
+    {
+        if (!IsPath(value)) return "A path such as /api/v1/auth/tokens, without a query or escapes.";
+        if (op == RuleOperator.NotStartsWith && value.Length == 1) return "Every path starts with /, so nothing would match.";
+        if (!value.Contains(RuleMatcher.AnySegment)) return null;
+        if (op != RuleOperator.Wildcard) return $"Only the wildcard operator reads {RuleMatcher.AnySegment}.";
+        return value.Split('/').All(segment => segment == RuleMatcher.AnySegment || !segment.Contains(RuleMatcher.AnySegment))
+            ? null
+            : $"{RuleMatcher.AnySegment} stands for a whole segment, such as /api/v1/workspaces/*/builds or /api/*.";
     }
 
     /// <summary>Servers remove <c>.</c> and <c>..</c> before the rules see a path, and no route has an empty segment.</summary>

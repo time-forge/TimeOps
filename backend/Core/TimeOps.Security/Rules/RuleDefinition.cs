@@ -32,6 +32,15 @@ public enum RuleOperator
 
     /// <summary>Paths only: the value itself or anything below it, on a segment boundary.</summary>
     StartsWith,
+
+    /// <summary>Paths only: the opposite of <see cref="StartsWith"/>.</summary>
+    NotStartsWith,
+
+    /// <summary>
+    /// Paths only: <c>*</c> stands for one whole segment (<c>/workspaces/*/builds</c>); at the end for the path before it and
+    /// anything below (<c>/api/*</c> is <see cref="StartsWith"/> <c>/api</c>).
+    /// </summary>
+    Wildcard,
 }
 
 public sealed record RuleCondition(RuleField Field, RuleOperator Operator, IReadOnlyList<string> Values);

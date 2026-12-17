@@ -53,6 +53,8 @@ public sealed class RuleValidatorTests
         AssertProblem(Rule([Condition(RuleField.Path, (RuleOperator)99, "/x")]), "conditions[0][0].operator");
         AssertProblem(Rule([Condition(RuleField.Method, RuleOperator.StartsWith, "GET")]), "conditions[0][0].operator");
         AssertProblem(Rule([Condition(RuleField.ClientIp, RuleOperator.StartsWith, "10.0.0.1")]), "conditions[0][0].operator");
+        AssertProblem(Rule([Condition(RuleField.Method, RuleOperator.Wildcard, "*")]), "conditions[0][0].operator");
+        AssertProblem(Rule([Condition(RuleField.ClientIp, RuleOperator.NotStartsWith, "10.0.0.1")]), "conditions[0][0].operator");
     }
 
     [Theory]
@@ -60,7 +62,7 @@ public sealed class RuleValidatorTests
     [InlineData("")]
     [InlineData("/api?x=1")] // the query is not part of the path
     [InlineData("/api#x")]
-    [InlineData("/api/*")] // no wildcards: it would only match a literal star
+    [InlineData("/api/*")] // only the wildcard operator reads it: here it would match a literal star
     [InlineData("/a%20b")] // compared decoded
     [InlineData("/api//v1")]
     [InlineData("//")]
@@ -70,6 +72,35 @@ public sealed class RuleValidatorTests
     [InlineData("/api /x\n")]
     public void Validate_PathThatNeverMatches_IsRefused(string path) =>
         AssertProblem(Rule([Condition(RuleField.Path, RuleOperator.In, "/ok", path)]), "conditions[0][0].values[1]");
+
+    [Theory]
+    [InlineData("/*")]
+    [InlineData("/api/*")]
+    [InlineData("/api/v1/workspaces/*/builds")]
+    [InlineData("/api/v1/workspaces/*/builds/*")]
+    [InlineData("/api")]
+    public void Validate_Wildcard_AcceptsWholeSegments(string path) =>
+        Assert.Empty(RuleValidator.Validate(Rule([Condition(RuleField.Path, RuleOperator.Wildcard, path)])));
+
+    [Theory]
+    [InlineData("*")]
+    [InlineData("api/*")]
+    [InlineData("/api/v1/bui*")] // part of a segment
+    [InlineData("/api/**")]
+    [InlineData("/api/*?x=1")]
+    [InlineData("/api//*")]
+    [InlineData("/api/../*")]
+    public void Validate_WildcardOtherwise_IsRefused(string path) =>
+        AssertProblem(Rule([Condition(RuleField.Path, RuleOperator.Wildcard, path)]), "conditions[0][0].values[0]");
+
+    [Fact]
+    public void Validate_NotStartsWithRoot_IsRefused() => // every path starts with it: the rule would protect nothing
+        AssertProblem(Rule([Condition(RuleField.Path, RuleOperator.NotStartsWith, "/")]), "conditions[0][0].values[0]");
+
+    [Fact]
+    public void Validate_StarWithAnotherOperator_NamesTheWildcardOperator() =>
+        Assert.Contains("wildcard", Assert.Single(RuleValidator.Validate(
+            Rule([Condition(RuleField.Path, RuleOperator.StartsWith, "/api/*")]))).Message);
 
     [Fact]
     public void Validate_LongValue_IsRefused() =>

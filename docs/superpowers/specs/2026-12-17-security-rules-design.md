@@ -1,7 +1,7 @@
 # Security rules: rules a system admin edits, on a reusable library (design, 2026-12-17)
 
 Plan items: SEC-40 (rule engine), SEC-45 (rate limit rules), then SEC-42 (allow / block rules) of `docs/security.md`.
-Status: agreed 2026-12-17; steps 1 to 3 built; open: the UI (step 4).
+Status: agreed 2026-12-17; phase A built (steps 1 to 4); open: phase B (SEC-42).
 
 ## Problem
 
@@ -66,13 +66,16 @@ public interface IRuleSource { Task<IReadOnlyList<RuleDefinition>> LoadAsync(Can
 
 | Field | Operators | Values |
 |---|---|---|
-| `path` | `in`, `not_in`, `starts_with` | absolute paths |
+| `path` | `in`, `not_in`, `starts_with`, `not_starts_with`, `wildcard` | absolute paths |
 | `method` | `in`, `not_in` | HTTP methods |
 | `client_ip` | `in`, `not_in` | addresses and CIDR networks, IPv4 and IPv6 |
 | `host` (phase B) | `in`, `not_in` | host names; `*.example.com` matches on a dot boundary |
 
 A condition that can be got around is worse than none, so the matcher compares like routing does:
 
+- `wildcard` (added 2026-12-17: workspace ids sit in the middle of most paths): `*` is one whole segment; at the end the path
+  before it and everything below, so `/api/*` is `starts_with` `/api`. Part of a segment, `**` and a `*` in another operator are
+  refused. No `contains` / `ends with`: they match more than meant.
 - Paths ignore case and a trailing slash (`/API/v1/Auth/Login/` is `/api/v1/auth/login`); `starts_with` ends on a segment
   boundary (`/api/v1/builds` does not match `/api/v1/builds-old`).
 - IPv4-mapped IPv6 addresses are compared as IPv4. The address is the real client's (SEC-10).

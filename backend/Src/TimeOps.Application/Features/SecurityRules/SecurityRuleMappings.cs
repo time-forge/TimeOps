@@ -115,6 +115,8 @@ public static class SecurityRuleMappings
         SecurityRuleOperator.In => RuleOperator.In,
         SecurityRuleOperator.NotIn => RuleOperator.NotIn,
         SecurityRuleOperator.StartsWith => RuleOperator.StartsWith,
+        SecurityRuleOperator.NotStartsWith => RuleOperator.NotStartsWith,
+        SecurityRuleOperator.Wildcard => RuleOperator.Wildcard,
         _ => (RuleOperator)Undefined,
     };
 
@@ -144,6 +146,8 @@ public static class SecurityRuleMappings
             RuleOperator.In => SecurityRuleOperator.In,
             RuleOperator.NotIn => SecurityRuleOperator.NotIn,
             RuleOperator.StartsWith => SecurityRuleOperator.StartsWith,
+            RuleOperator.NotStartsWith => SecurityRuleOperator.NotStartsWith,
+            RuleOperator.Wildcard => SecurityRuleOperator.Wildcard,
             _ => throw new InvalidOperationException($"No response operator for {condition.Operator}."),
         },
         condition.Values);

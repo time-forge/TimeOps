@@ -19,12 +19,17 @@ public enum SecurityRuleField
     ClientIp,
 }
 
-/// <summary><c>starts_with</c> is for paths only.</summary>
+/// <summary>
+/// <c>starts_with</c>, <c>not_starts_with</c> and <c>wildcard</c> are for paths only. In a wildcard <c>*</c> is one whole segment, at
+/// the end everything below.
+/// </summary>
 public enum SecurityRuleOperator
 {
     In,
     NotIn,
     StartsWith,
+    NotStartsWith,
+    Wildcard,
 }
 
 public sealed record SecurityRuleCondition(SecurityRuleField Field, SecurityRuleOperator Operator, IReadOnlyList<string> Values);

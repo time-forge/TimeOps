@@ -12,9 +12,9 @@ Requests to deployed applications never pass through them. **System admins only*
 
 ```json
 {
-  "name": "Builds", "kind": "rate_limit", "action": "log", "enabled": true,
+  "name": "Access tokens", "kind": "rate_limit", "action": "log", "enabled": true,
   "conditions": [[
-    { "field": "path", "operator": "starts_with", "values": ["/api/v1/builds"] },
+    { "field": "path", "operator": "starts_with", "values": ["/api/v1/auth/tokens"] },
     { "field": "method", "operator": "in", "values": ["POST"] }
   ]],
   "rateLimit": { "permitLimit": 60, "windowSeconds": 60 }
@@ -25,9 +25,11 @@ Requests to deployed applications never pass through them. **System admins only*
 
   | `field` | `operator` | Values |
   |---|---|---|
-  | `path` | `in`, `not_in`, `starts_with` | Paths. Upper and lower case and a trailing slash do not matter; `starts_with` ends on a segment |
+  | `path` | `in`, `not_in`, `starts_with`, `not_starts_with`, `wildcard` | Paths. Upper and lower case and a trailing slash do not matter; `starts_with` ends on a segment. Only `wildcard` reads `*`: one whole segment (`/api/v1/workspaces/*/builds`), at the end the path before it and everything below (`/api/*`) |
   | `method` | `in`, `not_in` | HTTP methods |
   | `client_ip` | `in`, `not_in` | Addresses and CIDR networks, IPv4 and IPv6 |
+
+  The UI shows `in` / `not_in` with one value as "equals" / "does not equal", otherwise as "is in" / "is not in".
 
 - **`rateLimit`**: requests per client (an IPv6 client is its /64 network) in each fixed window. Every matching rule counts the
   request; it is refused when one of them is used up.

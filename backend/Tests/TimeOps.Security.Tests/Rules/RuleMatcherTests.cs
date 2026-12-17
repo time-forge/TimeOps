@@ -53,6 +53,65 @@ public sealed class RuleMatcherTests
     }
 
     [Theory]
+    [InlineData("/api/v1/auth", false)]
+    [InlineData("/API/v1/Auth/login/", false)]
+    [InlineData("/api/v1/authors", true)]
+    [InlineData("/api/v1", true)]
+    public void Path_NotStartsWith_IsTheOpposite(string path, bool expected) =>
+        Assert.Equal(expected, Matches(Request(path), [Condition(RuleField.Path, RuleOperator.NotStartsWith, "/api/v1/auth")]));
+
+    [Theory]
+    [InlineData("/api/v1/workspaces/1/builds", true)]
+    [InlineData("/API/v1/Workspaces/1/BUILDS/", true)]
+    [InlineData("/api/v1/workspaces/*/builds", true)]
+    [InlineData("/api/v1/workspaces/1/builds/42", false)]
+    [InlineData("/api/v1/workspaces/1/builds-old", false)]
+    [InlineData("/api/v1/workspaces/1/2/builds", false)] // one segment, not several
+    [InlineData("/api/v1/workspaces//builds", false)]
+    [InlineData("/api/v1/workspaces/builds", false)]
+    [InlineData("/api/v1/workspaces/1", false)]
+    [InlineData("", false)]
+    public void Path_Wildcard_StandsForOneSegment(string path, bool expected) =>
+        Assert.Equal(expected, Matches(Request(path),
+            [Condition(RuleField.Path, RuleOperator.Wildcard, "/api/v1/workspaces/*/builds")]));
+
+    [Theory]
+    [InlineData("/workspaces/1/builds/42/logs", true)]
+    [InlineData("/workspaces/1/builds/42", true)]
+    [InlineData("/workspaces/1/builds/", true)]
+    [InlineData("/workspaces/1/builds", true)] // the same request as with the slash, so no way around the rule
+    [InlineData("/workspaces/1/builds-old/42", false)]
+    [InlineData("/workspaces/1", false)]
+    public void Path_WildcardAtTheEnd_HoldsEverythingBelow(string path, bool expected) =>
+        Assert.Equal(expected, Matches(Request(path), [Condition(RuleField.Path, RuleOperator.Wildcard, "/workspaces/*/builds/*")]));
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("")]
+    [InlineData("/api/v1/builds")]
+    public void Path_WildcardAtTheRoot_MatchesEverything(string path) =>
+        Assert.True(Matches(Request(path), [Condition(RuleField.Path, RuleOperator.Wildcard, "/*")]));
+
+    [Theory]
+    [InlineData("/a/*/*", "/a/1", true)]
+    [InlineData("/a/*/*", "/a/1/2/3", true)]
+    [InlineData("/a/*/*", "/a", false)]
+    [InlineData("/a/*/b/", "/a/1/b", true)] // a trailing slash in the value does not matter
+    [InlineData("/a/*/", "/a/1", true)]
+    public void Path_Wildcard_SeveralStarsAndTrailingSlash(string value, string path, bool expected) =>
+        Assert.Equal(expected, Matches(Request(path), [Condition(RuleField.Path, RuleOperator.Wildcard, value)]));
+
+    [Fact]
+    public void Path_Wildcard_WithSeveralValues_NeedsOne()
+    {
+        RuleCondition[] condition = [Condition(RuleField.Path, RuleOperator.Wildcard, "/a/*/b", "/plain")];
+
+        Assert.True(Matches(Request("/plain"), condition));
+        Assert.True(Matches(Request("/a/1/b"), condition));
+        Assert.False(Matches(Request("/plain/1"), condition));
+    }
+
+    [Theory]
     [InlineData("POST", true)]
     [InlineData("post", true)]
     [InlineData("PUT", true)]

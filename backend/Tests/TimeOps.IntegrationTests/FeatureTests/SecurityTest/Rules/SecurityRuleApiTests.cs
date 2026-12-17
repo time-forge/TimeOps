@@ -79,6 +79,26 @@ public sealed class SecurityRuleApiTests
     }
 
     [Fact]
+    public async Task Create_WithEveryPathOperator_ReturnsItAsSent()
+    {
+        await using var api = new TimeOpsApiFactory();
+        var admin = await api.CreateSignedInClientAsync();
+
+        foreach (var op in Enum.GetValues<SecurityRuleOperator>())
+        {
+            var path = op == SecurityRuleOperator.Wildcard ? "/api/v1/workspaces/*/builds" : Path;
+            var created = await CreateAsync(admin, Limit(Path, $"Rule {op}") with
+            {
+                Conditions = [[new SecurityRuleCondition(SecurityRuleField.Path, op, [path])]],
+            });
+
+            var stored = (await ListAsync(admin)).Items.Single(r => r.Id == created.Id);
+            var condition = Assert.Single(Assert.Single(stored.Conditions));
+            Assert.Equal((op, path), (condition.Operator, Assert.Single(condition.Values)));
+        }
+    }
+
+    [Fact]
     public async Task Create_WithTakenNameInAnyCase_IsRefused()
     {
         await using var api = new TimeOpsApiFactory();
