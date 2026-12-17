@@ -85,11 +85,13 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   cross-origin requests and pass (they still need the cookie). `Sec-Fetch-Site` first keeps the Vite dev proxy working
   (`changeOrigin` rewrites `Host`, not `Origin`). Tests: foreign origin refused, same origin accepted, no header
   accepted, cross-site `negotiate` refused, for both hubs.
-- [ ] **SEC-02 `__Host-` session cookie behind TLS** · S
-  Stops a sub-domain from setting (tossing) the session cookie. `__Host-` requires `Secure`, which the desktop app and
-  development (plain http on loopback) cannot use, so it is switched on by an option (`Auth:SecureCookie`, default
-  off; on in the Docker and Kubernetes installs behind TLS). The rename signs everyone out once: say so in the release
-  notes. Docs: run the UI on its own domain, not under the domain of deployed apps.
+- [x] **SEC-02 `__Host-` session cookie behind TLS** · S · done 2026-12-17 (`Configs/SessionCookieManager.cs`, tests
+  `SecurityTest/Authentication/SessionCookieTests.cs`)
+  Stops an app on a sibling domain from setting (tossing) the session cookie; a TimeOps on a base domain of its host has
+  such siblings. The name follows the request instead of an option: `__Host-timeops.auth` over HTTPS, where the plain
+  name is no longer read, and `timeops.auth` over plain http (first access by IP address, desktop, development), where
+  browsers refuse the prefix. Needs the proxy in `Network:TrustedProxies` (SEC-10); without it TimeOps sees http and
+  keeps the plain name. The rename signs everyone on HTTPS out once: say so in the release notes.
 
 ## 2. Network edge
 

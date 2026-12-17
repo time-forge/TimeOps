@@ -24,6 +24,7 @@ public static class Policies
 /// </summary>
 public static class AuthConfig
 {
+    /// <summary>Over HTTPS the browser sees it with <see cref="SessionCookieManager.HostPrefix"/>.</summary>
     public const string CookieName = "timeops.auth";
     public static readonly TimeSpan PersistentCookieLifetime = TimeSpan.FromDays(14);
     public static readonly TimeSpan SecurityStampInterval = TimeSpan.FromMinutes(5);
@@ -36,6 +37,8 @@ public static class AuthConfig
         services.ConfigureApplicationCookie(options =>
         {
             options.Cookie.Name = CookieName;
+            options.Cookie.Path = "/"; // the __Host- prefix requires it
+            options.CookieManager = new SessionCookieManager();
             options.Cookie.HttpOnly = true;
             // Same-origin SPA: Strict blocks cross-site requests from carrying the cookie (CSRF protection).
             options.Cookie.SameSite = SameSiteMode.Strict;

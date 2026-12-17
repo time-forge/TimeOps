@@ -104,8 +104,9 @@ public sealed class ForwardedHeadersTests(ForwardedHeadersTests.BehindProxyFacto
             new LoginRequest(TimeOpsApiFactory.AdminEmail, TimeOpsApiFactory.AdminPassword, RememberMe: false), Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var name = secure ? SessionCookieManager.HostPrefix + AuthConfig.CookieName : AuthConfig.CookieName;
         var cookie = Assert.Single(response.Headers.GetValues(HeaderNames.SetCookie),
-            c => c.StartsWith(AuthConfig.CookieName + "=", StringComparison.Ordinal));
+            c => c.StartsWith(name + "=", StringComparison.Ordinal));
         Assert.Equal(secure, cookie.Contains(SecureAttribute, StringComparison.OrdinalIgnoreCase));
     }
 

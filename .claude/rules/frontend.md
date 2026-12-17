@@ -156,7 +156,7 @@ src/
 
 ## Auth
 
-- Every host (web, desktop) uses the same-origin session cookie (`timeops.auth`, HttpOnly, SameSite=Strict) set by
+- Every host (web, desktop) uses the same-origin session cookie (`timeops.auth`, over HTTPS `__Host-timeops.auth`; HttpOnly, SameSite=Strict) set by
   `/api/v1/auth/login` or `/setup`. axios and SignalR send it automatically; there is no bearer token. API:
   `docs/api/auth.md`.
 - App pages live under the pathless layout `routes/_app.tsx`; its `beforeLoad` sends the user to `/setup` while no

@@ -2,7 +2,9 @@
 
 Cookie authentication (ASP.NET Core Identity). Every `/api/v1` endpoint requires a signed-in user unless marked
 **anonymous** below. The session cookie `timeops.auth` is `HttpOnly` and `SameSite=Strict`; the frontend sends it
-automatically (same origin). Responses use the standard envelope (`.claude/rules/backend.md` "Errors").
+automatically (same origin). Over HTTPS its name is `__Host-timeops.auth` and it is `Secure`: browsers then accept it from
+TimeOps' own host only, so an app on a sibling domain cannot set it, and the plain name is not read. Whether a request
+is HTTPS is known only from a trusted proxy ([Behind a proxy](../releases.md#behind-a-proxy)). Responses use the standard envelope (`.claude/rules/backend.md` "Errors").
 
 ## Endpoints
 
