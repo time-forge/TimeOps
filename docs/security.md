@@ -168,7 +168,8 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 - [~] **SEC-40 Rule engine** · M · spec `docs/superpowers/specs/2026-12-17-security-rules-design.md` · started 2026-12-17
   Done: step 1, the library `Core/TimeOps.Security` (rules, matching, validation, snapshot) with its tests;
   step 2, `Core/TimeOps.Security.AspNetCore` (middleware, counters, refresh);
-  steps 3 and 4, TimeOps uses them: table, API and UI (SEC-45). Open: the fields and lists of SEC-41 to SEC-43.
+  steps 3 and 4, TimeOps uses them: table, API and UI (SEC-45); custom rules by client IP (SEC-42).
+  Open: the fields and lists of SEC-41 and SEC-43.
   The spec is the first part (inbound, a library without a database in `Core/`); it replaces "in Application" below.
   Pure code in Application, unit tests only, no UI. Conditions: `client_ip` and `host` (inbound), `domain`, `ip`,
   `port`, `scheme` (outbound), `purpose` (`ui`, `mcp`, `api`, `git`, `chart`, `registry`, `kubernetes`, `ssh`,
@@ -182,9 +183,9 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   every host is allowed. A domain change accepts the old and the new name until the new route works. `/healthz` and
   `/readyz` are skipped (probes use the pod IP). Cached, invalidated on save, re-read after a short TTL by other
   replicas. Update `.claude/rules/backend.md` ("`AllowedHosts` is host config") in the same change.
-- [~] **SEC-42 Inbound IP allowlist** · M · depends on SEC-10, SEC-40 · spec `docs/superpowers/specs/2026-12-17-custom-rules-design.md` · started 2026-12-17
-  Done: step 1, custom rules in the library and the Api (`docs/api/security-rules.md`, tests `SecurityTest/Rules/CustomRuleTests.cs`).
-  Open: the UI and the user guide.
+- [x] **SEC-42 Inbound IP allowlist** · M · depends on SEC-10, SEC-40 · spec `docs/superpowers/specs/2026-12-17-custom-rules-design.md` · done 2026-12-17
+  Done: custom rules in the library and the Api (`docs/api/security-rules.md`, tests `SecurityTest/Rules/CustomRuleTests.cs`),
+  the UI, Settings → Security → Custom rules (`docs/user-guide/security-rules.md`). Behind a CDN: SEC-13.
   Allow- and blocklists as rules of Settings → Security, for everything or by path (`/mcp`). Log only to try one, a refusal
   to save a rule that would lock out its author, the host command `disable-security-rules`. No exception for loopback: behind
   an untrusted proxy on the same host everyone would have it. User guide: the install flow (8080 private, instance domain,
@@ -203,7 +204,7 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   Done: table `security_rules`, API (`docs/api/security-rules.md`), sign-in as a system rule, the ways back in
   (`disable-security-rules`, `Security:RulesEnabled=false`); tests `SecurityTest/Rules/`;
   the UI, Settings → Security (`docs/user-guide/security-rules.md`).
-  Settings → Security: system admins limit requests by path, method and client IP, without a restart; the sign-in limit
+  Settings → Security: system admins limit requests by path and method (client IP moved to custom rules, SEC-42), without a restart; the sign-in limit
   (SEC-21) becomes the first rule, created by TimeOps and not deletable. Same spec as SEC-40, phase A.
 
 ## 6. Injection and input handling

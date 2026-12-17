@@ -5,6 +5,7 @@ type Schemas = components["schemas"]
 
 export type SecurityRule = Schemas["SecurityRuleResponse"]
 export type SecurityRuleList = Schemas["SecurityRuleListResponse"]
+export type SecurityRuleKind = Schemas["SecurityRuleKind"]
 export type SecurityRuleAction = Schemas["SecurityRuleAction"]
 export type SecurityRuleField = Schemas["SecurityRuleField"]
 export type SecurityRuleOperator = Schemas["SecurityRuleOperator"]

@@ -1,7 +1,7 @@
 # Custom rules: block or allow clients by address (design, 2026-12-17)
 
 Plan item: SEC-42 of `docs/security.md`. Phase B of `2026-12-17-security-rules-design.md`; what is not said here works as there.
-Status: agreed 2026-12-17.
+Status: agreed and built 2026-12-17 (both steps).
 
 ## Goal
 

@@ -1,6 +1,6 @@
 import { Fragment } from "react"
 
-import type { SecurityRuleField } from "@/@types/models"
+import type { SecurityRuleField, SecurityRuleKind } from "@/@types/models"
 import { IconButton } from "@/components/shared/icon-button"
 import { Button } from "@/components/ui/button"
 import { FieldError } from "@/components/ui/field"
@@ -16,7 +16,7 @@ import { newCondition, type ConditionDraft } from "@/lib/security-rule-draft"
 import {
   HTTP_METHODS,
   OPERATOR_LABELS,
-  RULE_FIELDS,
+  RULE_KINDS,
   RULE_LIMITS,
   joinValues,
   ruleField,
@@ -26,15 +26,19 @@ import {
 } from "@/lib/security-rule"
 import { cn } from "@/lib/utils"
 
-const FIELD_ITEMS = RULE_FIELDS.map(({ value, label }) => ({ value, label }))
 const METHOD_ITEMS = HTTP_METHODS.map((method) => ({ value: method, label: method }))
 
 /** Groups of conditions: "and" inside a group, "or" between groups. */
 export function ConditionsEditor({
+  kind,
+  clientIp,
   groups,
   onChange,
   errorOf,
 }: {
+  kind: SecurityRuleKind
+  /** The user's own address as TimeOps sees it, to compare with what they type. */
+  clientIp?: string | null
   groups: ConditionDraft[][]
   onChange: (groups: ConditionDraft[][]) => void
   errorOf: (group: number, condition: number) => string | undefined
@@ -53,7 +57,7 @@ export function ConditionsEditor({
         .filter((group) => group.length > 0)
     )
   const and = (g: number) =>
-    onChange(groups.map((group, i) => (i === g ? [...group, newCondition()] : group)))
+    onChange(groups.map((group, i) => (i === g ? [...group, newCondition(kind)] : group)))
 
   return (
     <div className="space-y-3">
@@ -64,6 +68,8 @@ export function ConditionsEditor({
             {group.map((condition, c) => (
               <ConditionRow
                 key={condition.key}
+                kind={kind}
+                clientIp={clientIp}
                 condition={condition}
                 withLabels={c === 0}
                 error={errorOf(g, c)}
@@ -88,7 +94,7 @@ export function ConditionsEditor({
         variant="outline"
         size="sm"
         disabled={groups.length >= RULE_LIMITS.groups}
-        onClick={() => onChange([...groups, [newCondition()]])}
+        onClick={() => onChange([...groups, [newCondition(kind)]])}
       >
         Or
       </Button>
@@ -119,12 +125,16 @@ function Cell({
 }
 
 function ConditionRow({
+  kind,
+  clientIp,
   condition,
   withLabels,
   error,
   onChange,
   onRemove,
 }: {
+  kind: SecurityRuleKind
+  clientIp?: string | null
   condition: ConditionDraft
   withLabels: boolean
   error?: string
@@ -132,13 +142,18 @@ function ConditionRow({
   onRemove?: () => void
 }) {
   const field = ruleField(condition.field)
+  // A rate limit saved before may still have a Client IP: shown by its name, until another field is picked.
+  const fields = [...new Set([...RULE_KINDS[kind].fields, condition.field])].map((value) => ({
+    value,
+    label: ruleField(value).label,
+  }))
   const operators = field.operators.map((value) => ({ value, label: OPERATOR_LABELS[value] }))
   const hint = valueHint(condition.field, condition.operator)
   return (
     <div className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
       <Cell label={withLabels && "Field"}>
         <Select
-          items={FIELD_ITEMS}
+          items={fields}
           value={condition.field}
           onValueChange={(value: SecurityRuleField | null) =>
             value &&
@@ -151,7 +166,7 @@ function ConditionRow({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {FIELD_ITEMS.map((item) => (
+            {fields.map((item) => (
               <SelectItem key={item.value} value={item.value}>
                 {item.label}
               </SelectItem>
@@ -225,6 +240,11 @@ function ConditionRow({
           <FieldError>{error}</FieldError>
         ) : (
           hint && <p className="text-xs text-muted-foreground">{hint}</p>
+        )}
+        {condition.field === "client_ip" && clientIp && (
+          <p className="text-xs text-muted-foreground">
+            Your address now: <span className="font-mono text-foreground">{clientIp}</span>
+          </p>
         )}
       </Cell>
       {onRemove && (

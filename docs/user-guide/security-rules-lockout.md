@@ -1,8 +1,12 @@
 # Locked out by a security rule
 
-A [security rule](security-rules.md) that is too strict (for example 5 requests per hour on `/`) makes TimeOps answer **"Too many requests from your
-network"** to everyone, the page where you would change the rule included. Switch the rules off on the machine that runs
-TimeOps.
+A [security rule](security-rules.md) can also close the page where you would change it:
+
+- **"TimeOps does not accept this request from your network"**: a custom rule blocks your address, often because your address
+  changed since the rule was saved. Try the VPN or the office first: from an allowed address everything works as before.
+- **"Too many requests from your network"**: a rate limit is too strict, for example 5 requests per hour on `/`.
+
+Switch the rules off on the machine that runs TimeOps.
 
 | Where TimeOps runs | Command |
 |---|---|
@@ -19,4 +23,4 @@ Start TimeOps with the setting `Security__RulesEnabled=false`. It then ignores e
 with its default numbers, also when you had changed it to something too strict. Remove the setting and restart once the
 rules are right.
 
-Waiting also works: a client may continue after the rule's period, at most one hour.
+For a rate limit, waiting also works: a client may continue after the rule's period, at most one hour.

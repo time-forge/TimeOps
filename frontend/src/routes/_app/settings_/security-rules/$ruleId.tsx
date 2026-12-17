@@ -18,9 +18,9 @@ function EditSecurityRulePage() {
   const loaded = isFetchedAfterMount && data
   const rule = loaded ? data.items.find((item) => item.id === ruleId) : undefined
 
-  if (rule) return <SecurityRuleForm key={rule.id} rule={rule} />
+  if (rule) return <SecurityRuleForm key={rule.id} kind={rule.kind} rule={rule} />
   return (
-    <SecurityRulePage title="Rate limit rule" description="A saved change applies at once.">
+    <SecurityRulePage title="Security rule" description="A saved change applies at once.">
       {loaded ? (
         <EmptyState title="Rule not found" description="Someone may have deleted it." />
       ) : (

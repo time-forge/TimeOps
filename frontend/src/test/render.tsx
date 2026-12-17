@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
   createMemoryHistory,
+  createRootRoute,
   createRootRouteWithContext,
   createRouter,
   type AnyRoute,
@@ -33,8 +34,9 @@ export function renderHookWithQuery<T>(hook: () => T) {
 }
 
 /**
- * One file route alone at `path`, without the layouts around it and their guards. `cached` fills the query cache first:
- * query objects (`setupStatusQuery`) keep their own reference to the service method, so a spy does not reach them.
+ * One file route alone at `path` (it may have a query string), without the layouts around it and their guards. `cached`
+ * fills the query cache first: query objects (`setupStatusQuery`) keep their own reference to the service method, so a spy
+ * does not reach them.
  */
 export function renderRoute(
   route: AnyRoute,
@@ -44,7 +46,8 @@ export function renderRoute(
   const { queryClient, wrapper } = withQueryClient()
   for (const [queryKey, data] of cached) queryClient.setQueryData(queryKey, data)
   const root = createRootRouteWithContext<{ queryClient: QueryClient }>()()
-  const page = route.update({ id: path, path, getParentRoute: () => root } as never)
+  const pathname = path.split("?")[0]
+  const page = route.update({ id: pathname, path: pathname, getParentRoute: () => root } as never)
   const router = createRouter({
     routeTree: root.addChildren([page]),
     history: createMemoryHistory({ initialEntries: [path] }),
@@ -55,6 +58,16 @@ export function renderRoute(
     router,
     ...render(<RouterProvider router={router as never} />, { wrapper }),
   }
+}
+
+/** A component with links in it. */
+export function renderWithRouter(ui: React.ReactNode) {
+  const { queryClient, wrapper } = withQueryClient()
+  const router = createRouter({
+    routeTree: createRootRoute({ component: () => ui }),
+    history: createMemoryHistory(),
+  })
+  return { queryClient, ...render(<RouterProvider router={router as never} />, { wrapper }) }
 }
 
 /** The error a service rejects with when the Api answers `code`. */

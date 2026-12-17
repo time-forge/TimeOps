@@ -41,7 +41,7 @@ YAML, with your values.
 ## Settings
 
 - [Navigation](navigation.md): show Docker menus, Kubernetes menus or both, for the whole workspace
-- [Security rules](security-rules.md): limit how many requests one client may send to TimeOps; try a rule with Log only first
+- [Security rules](security-rules.md): let in only your office and VPN, block an address, limit how many requests one client may send; try a rule with Log only first
 
 ## Sign-in
 
@@ -50,7 +50,7 @@ YAML, with your values.
 - [Change your password](change-password.md): while signed in, from the account menu
 - [Two-factor authentication](two-factor.md): a code from your phone at sign-in; new or lost phone; require it
 - [Reset a password](reset-password.md): a forgotten password or a locked-out admin, on the machine, Docker or Kubernetes
-- [Locked out by a security rule](security-rules-lockout.md): TimeOps answers "Too many requests" to everyone
+- [Locked out by a security rule](security-rules-lockout.md): TimeOps answers "does not accept this request from your network" or "Too many requests"
 
 ## Back up
 

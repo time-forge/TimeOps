@@ -7,7 +7,7 @@ import { toast } from "sonner"
 import { z } from "zod"
 
 import type { ApiErrorResponse } from "@/@types/common"
-import type { SecurityRule } from "@/@types/models"
+import type { SecurityRule, SecurityRuleKind } from "@/@types/models"
 import { ConditionsEditor } from "@/components/security-rules/conditions-editor"
 import { SecurityRulePage } from "@/components/security-rules/security-rule-page"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
@@ -34,16 +34,21 @@ import {
 } from "@/components/ui/select"
 import { ToneBadge } from "@/components/shared/status"
 import { Spinner } from "@/components/ui/spinner"
-import { useCreateSecurityRule, useUpdateSecurityRule } from "@/hooks/api/use-security-rule"
+import {
+  useCreateSecurityRule,
+  useGetSecurityRuleList,
+  useUpdateSecurityRule,
+} from "@/hooks/api/use-security-rule"
 import { applyApiErrors } from "@/lib/form-errors"
 import { fromDrafts, toDrafts, type ConditionDraft } from "@/lib/security-rule-draft"
 import {
   PERIOD_UNITS,
-  RULE_ACTIONS,
+  RULE_KINDS,
   RULE_LIMITS,
   SYSTEM_RULE_OFF_WARNING,
   countsUiRequests,
   describeGroups,
+  namesWhoMayComeIn,
   splitPeriod,
   splitValues,
   takesOneValue,
@@ -126,11 +131,20 @@ const showFirstError = () =>
     document.querySelector(`#${FORM_ID} [aria-invalid="true"]`)?.scrollIntoView({ block: "center" })
   )
 
-/** The page to create a rule, or change one (`rule`). A system rule keeps its conditions. Saving applies it at once. */
-export function SecurityRuleForm({ rule: current }: { rule?: SecurityRule }) {
+/** The page to create a rule of a kind, or change one (`rule`). A system rule keeps its conditions. Saving applies it at once. */
+export function SecurityRuleForm({
+  kind,
+  rule: current,
+}: {
+  kind: SecurityRuleKind
+  rule?: SecurityRule
+}) {
   // The rule as the form shows it: a later refetch must not bring a newer change token, or Save would
   // overwrite someone else's change without a conflict.
   const [rule] = useState(current)
+  const texts = RULE_KINDS[kind]
+  const isRateLimit = kind === "rate_limit"
+  const clientIp = useGetSecurityRuleList().data?.clientIp
   const navigate = useNavigate()
   const create = useCreateSecurityRule({ meta: { skipErrorToast: true } })
   const update = useUpdateSecurityRule({ meta: { skipErrorToast: true } })
@@ -141,7 +155,7 @@ export function SecurityRuleForm({ rule: current }: { rule?: SecurityRule }) {
     resolver: zodResolver(schema),
     defaultValues: {
       name: rule?.name ?? "",
-      groups: toDrafts(rule?.conditions ?? []),
+      groups: toDrafts(kind, rule?.conditions ?? []),
       permitLimit: rule?.rateLimit?.permitLimit ?? DEFAULT_REQUESTS,
       periodCount: period.count,
       periodUnit: period.unit.seconds,
@@ -165,10 +179,12 @@ export function SecurityRuleForm({ rule: current }: { rule?: SecurityRule }) {
       action: values.action,
       enabled: values.enabled,
       conditions: rule?.isSystem ? rule.conditions : fromDrafts(values.groups),
-      rateLimit: {
-        permitLimit: values.permitLimit,
-        windowSeconds: values.periodCount * values.periodUnit,
-      },
+      rateLimit: isRateLimit
+        ? {
+            permitLimit: values.permitLimit,
+            windowSeconds: values.periodCount * values.periodUnit,
+          }
+        : null,
     }
     const callbacks = {
       onSuccess: (saved: SecurityRule) => {
@@ -191,7 +207,7 @@ export function SecurityRuleForm({ rule: current }: { rule?: SecurityRule }) {
         { ruleId: rule.id, request: { ...request, changeToken: rule.changeToken } },
         callbacks
       )
-    else create.mutate({ ...request, kind: "rate_limit" }, callbacks)
+    else create.mutate({ ...request, kind }, callbacks)
   }
 
   const onSubmit = form.handleSubmit((values) => {
@@ -202,14 +218,14 @@ export function SecurityRuleForm({ rule: current }: { rule?: SecurityRule }) {
 
   return (
     <SecurityRulePage
-      title={rule?.name ?? "New rate limit rule"}
+      title={rule?.name ?? texts.newTitle}
       meta={rule?.isSystem && <ToneBadge tone="muted">System</ToneBadge>}
       description={
         rule?.isSystem
           ? "Brought by TimeOps: it can change or be switched off, but not deleted. A saved change applies at once."
           : rule
             ? "A saved change applies at once."
-            : "Protect TimeOps from clients that send too many requests. A saved rule applies at once."
+            : texts.formDescription
       }
       error={apiError}
       actions={
@@ -261,6 +277,8 @@ export function SecurityRuleForm({ rule: current }: { rule?: SecurityRule }) {
                   name="groups"
                   render={({ field }) => (
                     <ConditionsEditor
+                      kind={kind}
+                      clientIp={clientIp}
                       groups={field.value}
                       onChange={field.onChange}
                       errorOf={(g, c) => errors.groups?.[g]?.[c]?.text?.message}
@@ -279,7 +297,13 @@ export function SecurityRuleForm({ rule: current }: { rule?: SecurityRule }) {
                   ))}
                 </div>
               </div>
-              {!rule?.isSystem && countsUiRequests(conditions) && (
+              {!isRateLimit && namesWhoMayComeIn(conditions) && (
+                <p className="text-xs text-subtle-foreground">
+                  Everyone whose address you do not name is meant. Put all addresses that may come
+                  in into this one rule: two such rules block each other&apos;s addresses.
+                </p>
+              )}
+              {isRateLimit && !rule?.isSystem && countsUiRequests(conditions) && (
                 <ErrorBanner
                   tone="warning"
                   title="This rule also counts the pages of TimeOps"
@@ -289,72 +313,74 @@ export function SecurityRuleForm({ rule: current }: { rule?: SecurityRule }) {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>When the rate exceeds…</CardTitle>
-              <CardDescription>
-                Counted per client IP address. An IPv6 client counts as its /64 network.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap items-start gap-3">
-                <Field className="w-40" data-invalid={Boolean(errors.permitLimit)}>
-                  <FieldLabel htmlFor="rule-requests">Requests</FieldLabel>
-                  <Input
-                    id="rule-requests"
-                    type="number"
-                    min={RULE_LIMITS.minRequests}
-                    max={RULE_LIMITS.maxRequests}
-                    aria-invalid={Boolean(errors.permitLimit)}
-                    {...form.register("permitLimit", { valueAsNumber: true })}
-                  />
-                  <FieldError errors={[errors.permitLimit]} />
-                </Field>
-                <Field className="w-64" data-invalid={Boolean(errors.periodCount)}>
-                  <FieldLabel htmlFor="rule-period">Period</FieldLabel>
-                  <div className="flex gap-2">
+          {isRateLimit && (
+            <Card>
+              <CardHeader>
+                <CardTitle>When the rate exceeds…</CardTitle>
+                <CardDescription>
+                  Counted per client IP address. An IPv6 client counts as its /64 network.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-wrap items-start gap-3">
+                  <Field className="w-40" data-invalid={Boolean(errors.permitLimit)}>
+                    <FieldLabel htmlFor="rule-requests">Requests</FieldLabel>
                     <Input
-                      id="rule-period"
+                      id="rule-requests"
                       type="number"
-                      min={1}
-                      className="flex-1"
-                      aria-invalid={Boolean(errors.periodCount)}
-                      {...form.register("periodCount", { valueAsNumber: true })}
+                      min={RULE_LIMITS.minRequests}
+                      max={RULE_LIMITS.maxRequests}
+                      aria-invalid={Boolean(errors.permitLimit)}
+                      {...form.register("permitLimit", { valueAsNumber: true })}
                     />
-                    <Controller
-                      control={form.control}
-                      name="periodUnit"
-                      render={({ field }) => (
-                        <Select
-                          items={UNIT_ITEMS}
-                          value={String(field.value)}
-                          onValueChange={(value) => {
-                            if (!value) return
-                            field.onChange(Number(value))
-                            // The error is about number and unit together, but sits on the number.
-                            if (form.formState.isSubmitted) void form.trigger("periodCount")
-                          }}
-                        >
-                          <SelectTrigger className="w-32" aria-label="Period unit">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {UNIT_ITEMS.map((unit) => (
-                              <SelectItem key={unit.value} value={unit.value}>
-                                {unit.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                  </div>
-                  <FieldError errors={[errors.periodCount]} />
-                  <FieldDescription className="text-xs">10 seconds to 1 hour.</FieldDescription>
-                </Field>
-              </div>
-            </CardContent>
-          </Card>
+                    <FieldError errors={[errors.permitLimit]} />
+                  </Field>
+                  <Field className="w-64" data-invalid={Boolean(errors.periodCount)}>
+                    <FieldLabel htmlFor="rule-period">Period</FieldLabel>
+                    <div className="flex gap-2">
+                      <Input
+                        id="rule-period"
+                        type="number"
+                        min={1}
+                        className="flex-1"
+                        aria-invalid={Boolean(errors.periodCount)}
+                        {...form.register("periodCount", { valueAsNumber: true })}
+                      />
+                      <Controller
+                        control={form.control}
+                        name="periodUnit"
+                        render={({ field }) => (
+                          <Select
+                            items={UNIT_ITEMS}
+                            value={String(field.value)}
+                            onValueChange={(value) => {
+                              if (!value) return
+                              field.onChange(Number(value))
+                              // The error is about number and unit together, but sits on the number.
+                              if (form.formState.isSubmitted) void form.trigger("periodCount")
+                            }}
+                          >
+                            <SelectTrigger className="w-32" aria-label="Period unit">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {UNIT_ITEMS.map((unit) => (
+                                <SelectItem key={unit.value} value={unit.value}>
+                                  {unit.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      />
+                    </div>
+                    <FieldError errors={[errors.periodCount]} />
+                    <FieldDescription className="text-xs">10 seconds to 1 hour.</FieldDescription>
+                  </Field>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>
@@ -367,7 +393,7 @@ export function SecurityRuleForm({ rule: current }: { rule?: SecurityRule }) {
                 value={action}
                 onValueChange={(value) => form.setValue("action", value as RuleForm["action"])}
               >
-                {RULE_ACTIONS.map((item) => (
+                {texts.actions.map((item) => (
                   <FieldLabel key={item.value} htmlFor={`rule-action-${item.value}`}>
                     <Field orientation="horizontal">
                       <FieldContent>
@@ -385,7 +411,7 @@ export function SecurityRuleForm({ rule: current }: { rule?: SecurityRule }) {
           <Card>
             <CardHeader>
               <CardTitle>Status</CardTitle>
-              <CardDescription>Whether the rule counts requests.</CardDescription>
+              <CardDescription>Whether the rule applies.</CardDescription>
             </CardHeader>
             <CardContent>
               <RadioGroup

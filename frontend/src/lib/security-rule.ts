@@ -4,10 +4,11 @@ import type {
   SecurityRuleAction,
   SecurityRuleCondition,
   SecurityRuleField,
+  SecurityRuleKind,
   SecurityRuleOperator,
 } from "@/@types/models"
 
-/** The Api's limits (TimeOps.Security RuleLimits); the Api checks them again. */
+/** The Api's limits (TimeOps.Security RuleLimits); the Api checks them again. `rules`: of each kind. */
 export const RULE_LIMITS = {
   rules: 50,
   name: 100,
@@ -41,7 +42,7 @@ export const RULE_FIELDS: {
     ],
   },
   { value: "method", label: "Method", operators: ["equals", "not_equals", "in", "not_in"] },
-  { value: "client_ip", label: "Client IP", operators: ["equals", "not_equals", "in", "not_in"] },
+  { value: "client_ip", label: "Client IP", operators: ["in", "not_in", "equals", "not_equals"] },
 ]
 
 export const ruleField = (field: SecurityRuleField) =>
@@ -100,18 +101,58 @@ export const HTTP_METHODS = [
   "TRACE",
 ]
 
-export const RULE_ACTIONS: { value: SecurityRuleAction; label: string; description: string }[] = [
+type RuleActionChoice = { value: SecurityRuleAction; label: string; description: string }
+const ruleActions = (block: string): RuleActionChoice[] => [
   {
     value: "log",
     label: "Log only",
     description: "Nobody is refused. Check the log, then switch to Block.",
   },
-  {
-    value: "block",
-    label: "Block now",
-    description: "Requests over the limit get 429 as soon as you save.",
-  },
+  { value: "block", label: "Block now", description: block },
 ]
+
+/** What differs between the kinds. The first field is the one a new condition starts with. */
+export const RULE_KINDS: Record<
+  SecurityRuleKind,
+  {
+    title: string
+    newTitle: string
+    description: string
+    formDescription: string
+    fields: SecurityRuleField[]
+    actions: RuleActionChoice[]
+    deleteDescription: string
+  }
+> = {
+  custom: {
+    title: "Custom rules",
+    newTitle: "New custom rule",
+    description:
+      "Decide who may reach TimeOps, for example only your office and VPN. Applications you deploy are not affected.",
+    formDescription:
+      "Block requests by address, path or method. A saved rule applies at once, to everyone.",
+    fields: ["client_ip", "path", "method"],
+    actions: ruleActions("Matching requests get 403 as soon as you save."),
+    deleteDescription:
+      "The requests it blocked pass again at once. To stop it for a while, switch it off instead.",
+  },
+  rate_limit: {
+    title: "Rate limit rules",
+    newTitle: "New rate limit rule",
+    description:
+      "Limit how many requests one client may send to TimeOps. Applications you deploy are not affected.",
+    formDescription:
+      "Protect TimeOps from clients that send too many requests. A saved rule applies at once.",
+    fields: ["path", "method"],
+    actions: ruleActions("Requests over the limit get 429 as soon as you save."),
+    deleteDescription:
+      "The requests it limited pass again at once. To stop it for a while, switch it off instead.",
+  },
+}
+
+/** An allowlist: whoever is not named is meant. */
+export const namesWhoMayComeIn = (groups: readonly SecurityRuleCondition[][]) =>
+  groups.some((group) => group.some((c) => c.field === "client_ip" && c.operator === "not_in"))
 
 export const PERIOD_UNITS = [
   { seconds: 1, label: "second" },

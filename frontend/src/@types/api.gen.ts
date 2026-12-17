@@ -5361,9 +5361,10 @@ export interface components {
         /** @enum {unknown} */
         SecurityRuleField: "path" | "method" | "client_ip";
         /** @enum {unknown} */
-        SecurityRuleKind: "rate_limit";
+        SecurityRuleKind: "rate_limit" | "custom";
         SecurityRuleListResponse: {
             rulesEnabled: boolean;
+            clientIp: null | string;
             items: components["schemas"]["SecurityRuleResponse"][];
         };
         /** @enum {unknown} */

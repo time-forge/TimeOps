@@ -2,7 +2,10 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { z } from "zod"
 
 import { ApiTokensCard } from "@/components/api-tokens/api-tokens-card"
-import { SecurityRulesCard } from "@/components/security-rules/security-rules-card"
+import {
+  SecurityRulesCard,
+  SecurityRulesIgnoredBanner,
+} from "@/components/security-rules/security-rules-card"
 import { InstanceDomainCard } from "@/components/settings/instance-domain-card"
 import { NavigationCard } from "@/components/settings/navigation-card"
 import { TwoFactorRequirementCard } from "@/components/settings/two-factor-requirement-card"
@@ -57,7 +60,9 @@ function SettingsPage() {
       {tab === "security" && (
         <>
           <TwoFactorRequirementCard />
-          <SecurityRulesCard />
+          <SecurityRulesIgnoredBanner />
+          <SecurityRulesCard kind="custom" />
+          <SecurityRulesCard kind="rate_limit" />
         </>
       )}
     </div>

@@ -1,7 +1,9 @@
 // The conditions of a security rule while the form edits them.
-import type { SecurityRuleCondition } from "@/@types/models"
+import type { SecurityRuleCondition, SecurityRuleKind } from "@/@types/models"
 import {
+  RULE_KINDS,
   joinValues,
+  ruleField,
   splitValues,
   toApiOperator,
   toFormOperator,
@@ -17,17 +19,18 @@ export type ConditionDraft = {
 }
 
 let nextKey = 0
-export const newCondition = (): ConditionDraft => ({
-  key: nextKey++,
-  field: "path",
-  operator: "wildcard",
-  text: "",
-})
+export const newCondition = (kind: SecurityRuleKind): ConditionDraft => {
+  const field = RULE_KINDS[kind].fields[0]
+  return { key: nextKey++, field, operator: ruleField(field).operators[0], text: "" }
+}
 
 /** At least one row, also for a rule whose stored conditions cannot be read. */
-export const toDrafts = (groups: readonly SecurityRuleCondition[][]): ConditionDraft[][] =>
+export const toDrafts = (
+  kind: SecurityRuleKind,
+  groups: readonly SecurityRuleCondition[][]
+): ConditionDraft[][] =>
   groups.length === 0
-    ? [[newCondition()]]
+    ? [[newCondition(kind)]]
     : groups.map((group) =>
         group.map((condition) => ({
           key: nextKey++,

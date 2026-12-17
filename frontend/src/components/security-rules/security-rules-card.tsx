@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { toast } from "sonner"
 
-import type { SecurityRule } from "@/@types/models"
+import type { SecurityRule, SecurityRuleKind } from "@/@types/models"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { ErrorBanner } from "@/components/shared/error-banner"
 import { Icon } from "@/components/shared/icons"
@@ -31,6 +31,7 @@ import {
   useUpdateSecurityRule,
 } from "@/hooks/api/use-security-rule"
 import {
+  RULE_KINDS,
   RULE_LIMITS,
   SYSTEM_RULE_OFF_WARNING,
   describeGroups,
@@ -38,8 +39,22 @@ import {
   toUpdateRequest,
 } from "@/lib/security-rule"
 
-/** Settings → Security: the rate limit rules of the installation, system rules first. System admins only. */
-export function SecurityRulesCard() {
+/** Settings → Security, above the cards: nothing in them applies. */
+export function SecurityRulesIgnoredBanner() {
+  const { data } = useGetSecurityRuleList()
+  if (!data || data.rulesEnabled) return null
+  return (
+    <ErrorBanner
+      tone="warning"
+      title="Security rules are ignored"
+      message="TimeOps was started with Security:RulesEnabled=false. Only the system rules apply, with their default numbers. Remove the setting and restart to use the rules below."
+    />
+  )
+}
+
+/** Settings → Security: the rules of one kind, system rules first. System admins only. */
+export function SecurityRulesCard({ kind }: { kind: SecurityRuleKind }) {
+  const texts = RULE_KINDS[kind]
   const { data, isLoading, error } = useGetSecurityRuleList()
   const update = useUpdateSecurityRule()
   const remove = useDeleteSecurityRule()
@@ -47,7 +62,7 @@ export function SecurityRulesCard() {
   const [switchingOff, setSwitchingOff] = useState<SecurityRule | null>(null)
   const [deleting, setDeleting] = useState<SecurityRule | null>(null)
 
-  const rules = data?.items ?? []
+  const rules = data?.items.filter((rule) => rule.kind === kind) ?? []
   const created = rules.filter((rule) => !rule.isSystem).length
   const term = search.trim().toLowerCase()
   const visible = rules.filter((rule) => rule.name.toLowerCase().includes(term))
@@ -62,32 +77,22 @@ export function SecurityRulesCard() {
     )
 
   return (
-    <div className="flex flex-col gap-4">
-      {data && !data.rulesEnabled && (
-        <ErrorBanner
-          tone="warning"
-          title="Security rules are ignored"
-          message="TimeOps was started with Security:RulesEnabled=false. Only the system rules apply, with their default numbers. Remove the setting and restart to use the rules below."
-        />
-      )}
+    <>
       <Card>
         <CardHeader className="border-b">
           <CardTitle className="flex items-center gap-2">
-            Rate limit rules
+            {texts.title}
             {data && (
               <span className="text-xs font-normal text-muted-foreground">
                 {created}/{RULE_LIMITS.rules} rules
               </span>
             )}
           </CardTitle>
-          <CardDescription>
-            Limit how many requests one client may send to TimeOps. Applications you deploy are not
-            affected.
-          </CardDescription>
+          <CardDescription>{texts.description}</CardDescription>
           <CardAction>
             <Button
               disabled={created >= RULE_LIMITS.rules}
-              render={<Link to="/settings/security-rules/new" />}
+              render={<Link to="/settings/security-rules/new" search={{ kind }} />}
             >
               <Icon name="add" data-icon="inline-start" />
               Create rule
@@ -97,17 +102,19 @@ export function SecurityRulesCard() {
         <CardContent className="flex flex-col gap-2">
           {data ? (
             <>
-              <InputGroup className="max-w-sm">
-                <InputGroupAddon>
-                  <Icon name="search" />
-                </InputGroupAddon>
-                <InputGroupInput
-                  aria-label="Search rules"
-                  placeholder="Search by rule name"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              </InputGroup>
+              {rules.length > 0 && (
+                <InputGroup className="max-w-sm">
+                  <InputGroupAddon>
+                    <Icon name="search" />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    aria-label={`Search ${texts.title.toLowerCase()}`}
+                    placeholder="Search by rule name"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
+                </InputGroup>
+              )}
               {visible.length > 0 ? (
                 <ul className="divide-y">
                   {visible.map((rule) => (
@@ -125,7 +132,9 @@ export function SecurityRulesCard() {
                   ))}
                 </ul>
               ) : (
-                <p className="py-4 text-sm text-muted-foreground">No rule has this name.</p>
+                rules.length > 0 && (
+                  <p className="py-4 text-sm text-muted-foreground">No rule has this name.</p>
+                )
               )}
               {created === 0 && !term && (
                 <p className="text-xs text-muted-foreground">
@@ -157,7 +166,7 @@ export function SecurityRulesCard() {
           onOpenChange={(open) => !open && setDeleting(null)}
           destructive
           title={`Delete ${deleting.name}`}
-          description="The requests it limited pass again at once. To stop it for a while, switch it off instead."
+          description={texts.deleteDescription}
           confirmLabel="Delete rule"
           confirmText={deleting.name}
           isPending={remove.isPending}
@@ -169,7 +178,7 @@ export function SecurityRulesCard() {
           }
         />
       )}
-    </div>
+    </>
   )
 }
 
@@ -206,7 +215,7 @@ function RuleRow({
           )}
         </div>
         <p className="truncate text-xs text-subtle-foreground" title={conditions}>
-          {describeLimit(rule.rateLimit)} ·{" "}
+          {rule.rateLimit && `${describeLimit(rule.rateLimit)} · `}
           {conditions || "Its conditions cannot be read: edit the rule"}
         </p>
       </div>

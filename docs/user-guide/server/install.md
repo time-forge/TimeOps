@@ -30,6 +30,8 @@ write it down: you give it again on every [update](update.md).
 3. **Use a domain with HTTPS** before you store real credentials; the page is plain HTTP until then:
    [TimeOps on a domain](../docker-apps.md#timeops-on-a-domain).
 4. **Close port 8080** once the domain works: [Close the port](#close-the-port).
+5. **Let in only your office or VPN** (optional): [a custom rule](../security-rules.md#let-in-only-your-addresses) refuses everyone
+   else. If it ever locks you out: [Locked out by a security rule](../security-rules-lockout.md).
 
 ## Close the port
 
