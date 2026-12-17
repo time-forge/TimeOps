@@ -52,10 +52,10 @@ public sealed partial class HelmRepositoryModule : IModule
 
     public sealed record Args(string Name, string? Url, bool Present, bool ForceUpdate, string BinaryPath);
 
-    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")]
+    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]{0,62}\\z")]
     private static partial Regex RepoNameRegex();
 
-    [GeneratedRegex("^(https?|oci)://[^\\s]+$")]
+    [GeneratedRegex("^(https?|oci)://[^\\s]+\\z")]
     private static partial Regex UrlRegex();
 
     public string Name => ModuleName;

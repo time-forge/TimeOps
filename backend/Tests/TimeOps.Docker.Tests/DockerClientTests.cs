@@ -336,7 +336,11 @@ public sealed class DockerClientTests : IDisposable
     [InlineData("x;rm", false)]
     [InlineData("x y", false)]
     [InlineData("a\n", false)]
+    [InlineData("--privileged", false)]
+    [InlineData("$(id)", false)]
+    [InlineData("`id`", false)]
     [InlineData("", false)]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void ContainerRef_IsADockerName(string reference, bool valid) => Assert.Equal(valid, ContainerRef.IsValid(reference));
 
     [Fact]
@@ -358,7 +362,12 @@ public sealed class DockerClientTests : IDisposable
     [InlineData("Shop", false)]
     [InlineData("shop_1", false)]
     [InlineData("shop;rm", false)]
+    [InlineData("shop\n", false)]
+    [InlineData("--privileged", false)]
+    [InlineData("$(id)", false)]
+    [InlineData("`id`", false)]
     [InlineData("", false)]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void ProjectName_IsADnsLabel(string name, bool valid) => Assert.Equal(valid, ComposeProject.IsValidName(name));
 
     public void Dispose() => _host.Dispose();

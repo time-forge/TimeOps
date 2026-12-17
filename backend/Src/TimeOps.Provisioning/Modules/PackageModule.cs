@@ -44,7 +44,7 @@ public sealed partial class PackageModule : IModule
 
     public sealed record Args(IReadOnlyList<string> Names, bool Present, bool UpdateCache);
 
-    [GeneratedRegex("^[a-z0-9][a-z0-9+.-]*$")]
+    [GeneratedRegex("^[a-z0-9][a-z0-9+.-]*\\z")]
     private static partial Regex NameRegex();
 
     public string Name => ModuleName;

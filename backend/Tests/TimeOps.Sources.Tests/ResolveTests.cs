@@ -1,3 +1,4 @@
+using TimeOps.Security.Tests;
 using TimeOps.Sources.Tests.Support;
 using Xunit;
 
@@ -90,6 +91,20 @@ public sealed class ResolveTests : IDisposable
 
     [Fact]
     public async Task Resolve_Missing_ThrowsRevisionNotFound() => Assert.Equal(SourceErrorKind.RevisionNotFound, await Fails("nope"));
+
+    /// <summary>Legal characters of a branch name, so only looked up: no shell ever sees them.</summary>
+    [Theory]
+    [InlineData(";touch${IFS}MARK")]
+    [InlineData("$(touch${IFS}MARK)")]
+    [InlineData("`touch${IFS}MARK`")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task Resolve_ShellSyntax_IsOnlyAName(string revision)
+    {
+        var marker = Path.Combine(_dir, "marker");
+
+        Assert.Equal(SourceErrorKind.RevisionNotFound, await Fails(revision.Replace("MARK", marker, StringComparison.Ordinal)));
+        Assert.False(File.Exists(marker));
+    }
 
     [Fact]
     public async Task Resolve_InvalidRevision_ThrowsInvalidInput() => Assert.Equal(SourceErrorKind.InvalidInput, await Fails("-x"));

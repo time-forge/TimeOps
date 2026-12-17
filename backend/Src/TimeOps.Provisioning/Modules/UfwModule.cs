@@ -59,7 +59,7 @@ public sealed partial class UfwModule : IModule
 
     public sealed record Args(string? Rule, string? Port, string Proto, bool? Enabled, bool Delete = false);
 
-    [GeneratedRegex(@"^(\d{1,5})(?::(\d{1,5}))?$")]
+    [GeneratedRegex(@"^(\d{1,5})(?::(\d{1,5}))?\z")]
     private static partial Regex PortRegex();
 
     public string Name => ModuleName;

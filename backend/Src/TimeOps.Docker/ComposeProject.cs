@@ -24,6 +24,6 @@ public sealed partial record ComposeProject
     /// <summary>Lowercase letters, digits and '-', starts and ends with a letter or digit, at most <see cref="NameMaxLength"/>.</summary>
     public static bool IsValidName(string? name) => name is { Length: > 0 and <= NameMaxLength } && NameRegex().IsMatch(name);
 
-    [GeneratedRegex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?$")]
+    [GeneratedRegex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?\\z")]
     private static partial Regex NameRegex();
 }

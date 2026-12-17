@@ -20,6 +20,7 @@ internal static partial class AppValidation
     private const string DnsLabelMessage = "Use lowercase letters, digits and '-', starting and ending with a letter or digit.";
     private const string RepoUrlMessage = "Use an https:// (or http://) Helm repository URL.";
     private const string OciUrlMessage = "Use an oci:// chart reference.";
+    private const string ChartMessage = "Use the chart's name in the repository (e.g. redis): letters, digits, '.', '_' and '-'.";
     private const string VersionMessage = "Pin a chart version (\"latest\" is not allowed).";
     private const string NoManifestsMessage = "The YAML holds no Kubernetes objects.";
 
@@ -28,10 +29,10 @@ internal static partial class AppValidation
     private static readonly string TooManyNamesMessage =
         $"Too many secret references: at most {App.MaxSecretNames} names and {App.SecretNamesJsonMaxLength} characters of names in all.";
 
-    [GeneratedRegex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")]
+    [GeneratedRegex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?\\z")]
     private static partial Regex DnsLabel();
 
-    [GeneratedRegex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$")]
+    [GeneratedRegex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*\\z")]
     private static partial Regex DnsSubdomain();
 
     /// <summary>"auth.password: '${{ DB }}' is not a secret reference…" (path, then why).</summary>
@@ -131,7 +132,9 @@ internal static partial class AppValidation
             v.RuleFor(x => repoUrl(x)).NotEmpty().MaximumLength(App.RepoUrlMaxLength)
                 .Must(u => u is null || u.StartsWith(HttpsScheme, StringComparison.Ordinal) || u.StartsWith(HttpScheme, StringComparison.Ordinal))
                 .WithMessage(RepoUrlMessage).OverridePropertyName("RepoUrl");
-            v.RuleFor(x => chart(x)).NotEmpty().MaximumLength(App.ChartMaxLength).OverridePropertyName("Chart");
+            v.RuleFor(x => chart(x)).NotEmpty().MaximumLength(App.ChartMaxLength)
+                .Must(c => string.IsNullOrWhiteSpace(c) || ChartRules.IsValidName(c.Trim())).WithMessage(ChartMessage)
+                .OverridePropertyName("Chart");
         });
         v.When(x => type(x) == AppSourceType.Oci, () =>
         {

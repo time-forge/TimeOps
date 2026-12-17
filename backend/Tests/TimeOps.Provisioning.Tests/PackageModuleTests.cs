@@ -83,14 +83,19 @@ public sealed class PackageModuleTests
         Assert.Equal([PackageModule.Phases.Read, PackageModule.Phases.Update, PackageModule.Phases.Apply, PackageModule.Phases.Read], shell.Phases);
     }
 
-    [Fact]
+    [Theory]
+    [InlineData("curl; rm -rf /")]
+    [InlineData("--allow-unauthenticated")]
+    [InlineData("$(id)")]
+    [InlineData("`id`")]
+    [InlineData("curl\nwget")]
     [Trait(TestTraits.Category, TestTraits.Security)]
-    public async Task HostileNameFromInput_FailsBeforeAnyCommand()
+    public async Task HostileNameFromInput_FailsBeforeAnyCommand(string name)
     {
         var shell = new FakeModuleShell();
 
         await Assert.ThrowsAsync<ModuleFailedException>(() => Module.ExecuteAsync(Args(("name", "$TIMEOPS_INPUT_P")),
-            ModuleTestArgs.Expand(("TIMEOPS_INPUT_P", "curl; rm -rf /")), shell, false, Ct));
+            ModuleTestArgs.Expand(("TIMEOPS_INPUT_P", name)), shell, false, Ct));
 
         Assert.Empty(shell.Calls);
     }

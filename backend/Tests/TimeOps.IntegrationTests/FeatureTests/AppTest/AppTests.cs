@@ -74,6 +74,9 @@ public sealed class AppTests(ClusterApiFactory api) : IClassFixture<ClusterApiFa
     [Theory]
     [InlineData("Web", "apps", "name")]
     [InlineData("web_app", "apps", "name")]
+    [InlineData("web\n", "apps", "name")]
+    [InlineData("--debug", "apps", "name")]
+    [InlineData("web", "apps\n", "namespace")]
     [InlineData("web", "Apps", "namespace")]
     [InlineData("web", "", "namespace")]
     public async Task Create_BadNameOrNamespace_IsValidationError(string name, string ns, string field)
@@ -96,6 +99,31 @@ public sealed class AppTests(ClusterApiFactory api) : IClassFixture<ClusterApiFa
             CommonErrors.Codes.ValidationFailed);
 
         Assert.Contains(field, error.Details!.Keys);
+    }
+
+    [Theory]
+    [InlineData("--set-file=leak=/etc/passwd")]
+    [InlineData("nginx; id")]
+    [InlineData("$(id)")]
+    [InlineData("`id`")]
+    [InlineData("nginx\n--debug")]
+    [InlineData("../chart")]
+    [InlineData("https://evil.example/chart.tgz")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task CreateOrUpdate_HostileChartName_IsValidationErrorAtTheChart(string chart)
+    {
+        var (ws, clusterId) = await SeedAsync();
+        var valid = Chart(clusterId);
+        var app = await CreateAsync(ws, valid);
+
+        var created = await ApiAssert.Error(await PostAsync(ws, valid with { Name = "other", Chart = chart }), HttpStatusCode.BadRequest,
+            CommonErrors.Codes.ValidationFailed);
+        var updated = await ApiAssert.Error(await ws.Client.PutAsJsonAsync(ws.Url($"{AppEndpoints.Group}/{app.Id}"),
+                new UpdateAppRequest(AppSourceType.HelmRepo, valid.RepoUrl, chart, valid.Version, null, null, false, false, null), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+
+        Assert.Contains("chart", created.Details!.Keys);
+        Assert.Contains("chart", updated.Details!.Keys);
     }
 
     [Theory]

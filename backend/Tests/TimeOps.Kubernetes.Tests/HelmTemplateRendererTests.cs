@@ -114,6 +114,67 @@ public sealed class HelmTemplateRendererTests : IDisposable
         Assert.DoesNotContain("hunte", error.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>helm would read these as options (<c>--set-file</c> prints a file of this host) or as a place outside the repository.</summary>
+    [Theory]
+    [InlineData("--set-file=leak=/etc/passwd")]
+    [InlineData("--post-renderer=/tmp/x")]
+    [InlineData("-f")]
+    [InlineData("nginx; id")]
+    [InlineData("$(id)")]
+    [InlineData("`id`")]
+    [InlineData("nginx\n")]
+    [InlineData("nginx\n--debug")]
+    [InlineData("/etc")]
+    [InlineData("../chart")]
+    [InlineData("a/../../chart")]
+    [InlineData("https://evil.example/chart.tgz")]
+    [InlineData("")]
+    [InlineData(null)]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task Render_HostileChartOfAHelmRepository_ThrowsBeforeHelmRuns(string? chart)
+    {
+        await Assert.ThrowsAsync<RenderException>(() => Renderer().RenderAsync(Repo() with { Chart = chart }, Ct));
+
+        Assert.False(File.Exists(LogPath));
+    }
+
+    [Theory]
+    [InlineData(ChartSourceType.Oci, "web", "--set-file=leak=/etc/passwd")]
+    [InlineData(ChartSourceType.LocalChart, "web", "--set-file=leak=/etc/passwd")]
+    [InlineData(ChartSourceType.HelmRepo, "--debug", "nginx")]
+    [InlineData(ChartSourceType.Oci, "--debug", "oci://reg.example/charts/nginx")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task Render_OptionAsChartOrReleaseName_ThrowsBeforeHelmRuns(ChartSourceType source, string releaseName, string chart)
+    {
+        await Assert.ThrowsAsync<RenderException>(() =>
+            Renderer().RenderAsync(Repo() with { Source = source, ReleaseName = releaseName, Chart = chart }, Ct));
+
+        Assert.False(File.Exists(LogPath));
+    }
+
+    [Theory]
+    [InlineData(ChartSourceType.Oci, null, "/etc/charts/nginx")]
+    [InlineData(ChartSourceType.Oci, null, "https://evil.example/chart.tgz")]
+    [InlineData(ChartSourceType.Oci, null, null)]
+    [InlineData(ChartSourceType.HelmRepo, "file:///etc", "nginx")]
+    [InlineData(ChartSourceType.HelmRepo, "/etc/charts", "nginx")]
+    [InlineData(ChartSourceType.HelmRepo, null, "nginx")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task Render_SourceWithAnotherScheme_ThrowsBeforeHelmRuns(ChartSourceType source, string? repoUrl, string? chart)
+    {
+        await Assert.ThrowsAsync<RenderException>(() =>
+            Renderer().RenderAsync(Repo() with { Source = source, RepoUrl = repoUrl, Chart = chart }, Ct));
+
+        Assert.False(File.Exists(LogPath));
+    }
+
+    [Theory]
+    [InlineData("nginx")]
+    [InlineData("kube-prometheus-stack")]
+    [InlineData("My_chart.v2")]
+    [InlineData("team/web")]
+    public void ChartName_OfARepository_IsValid(string chart) => Assert.True(ChartRules.IsValidName(chart));
+
     [Fact]
     public async Task Render_HelmMissing_ThrowsClearMessage()
     {

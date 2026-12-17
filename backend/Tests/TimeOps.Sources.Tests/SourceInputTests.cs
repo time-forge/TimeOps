@@ -35,6 +35,8 @@ public sealed class SourceInputTests
     [InlineData("https://h/r?x=1")]
     [InlineData("https://h/r#f")]
     [InlineData("-https://h")]
+    [InlineData("--upload-pack=/tmp/x")]
+    [InlineData("ext::sh -c id")]
     [InlineData("not a url")]
     [InlineData("")]
     [Trait(TestTraits.Category, TestTraits.Security)]
@@ -65,6 +67,10 @@ public sealed class SourceInputTests
     [InlineData("a:b")]
     [InlineData("a\\b")]
     [InlineData("a\tb")]
+    [InlineData("--upload-pack=/tmp/x")]
+    [InlineData("main\n")]
+    [InlineData("main\n--output=x")]
+    [InlineData("main; id")]
     [Trait(TestTraits.Category, TestTraits.Security)]
     public void ValidateRevision_Rejects(string revision) =>
         Assert.Equal(SourceErrorKind.InvalidInput, Throws(() => SourceInput.ValidateRevision(revision)).Kind);
@@ -87,6 +93,8 @@ public sealed class SourceInputTests
     [InlineData("a//b")]
     [InlineData("a\\b")]
     [InlineData("-a")]
+    [InlineData("--output=/tmp/x")]
+    [InlineData("charts\n")]
     [Trait(TestTraits.Category, TestTraits.Security)]
     public void NormalizeSubPath_Rejects(string path) =>
         Assert.Equal(SourceErrorKind.InvalidInput, Throws(() => SourceInput.NormalizeSubPath(path)).Kind);

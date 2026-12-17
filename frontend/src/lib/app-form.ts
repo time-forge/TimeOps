@@ -34,6 +34,10 @@ const GIT_PATH_MESSAGE = "A relative path in the repository (e.g. apps/n8n), wit
 /** Branch, tag, refs/… or full SHA: no leading '-', whitespace, '..' or ~ ^ : \ ? * [. */
 const GIT_REVISION = /^(?!-)(?!.*\.\.)[^\s~^:\\?*[]+$/
 const GIT_REVISION_MESSAGE = "A branch, a tag, refs/… or a full commit SHA."
+/** A chart's name in a Helm repository (the Api's ChartRules.IsValidName): never an option, a path outside or a URL. */
+const CHART_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)*$/
+const CHART_NAME_MESSAGE =
+  "The chart's name in the repository (e.g. redis): letters, digits, '.', '_' and '-'."
 /** The value files typed one per line. */
 export const valueFileList = (text: string) =>
   text
@@ -114,6 +118,8 @@ export const appSchema = z
       ctx.addIssue({ code: "custom", path: ["repoUrl"], message: "Enter the repository URL." })
     if (v.sourceType === "helm_repo" && !v.chart)
       ctx.addIssue({ code: "custom", path: ["chart"], message: "Enter the chart name." })
+    if (v.sourceType === "helm_repo" && v.chart && !CHART_NAME.test(v.chart))
+      ctx.addIssue({ code: "custom", path: ["chart"], message: CHART_NAME_MESSAGE })
     if (!v.version || v.version.toLowerCase() === "latest")
       ctx.addIssue({ code: "custom", path: ["version"], message: "Pin a chart version." })
   })

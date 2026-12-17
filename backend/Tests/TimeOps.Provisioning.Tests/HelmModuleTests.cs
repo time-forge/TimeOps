@@ -237,4 +237,39 @@ public sealed class HelmModuleTests
             ModuleTestArgs.Expand(("TIMEOPS_INPUT_NAME", "Web_App")), shell, false, Ct));
         Assert.Empty(shell.Calls);
     }
+
+    [Theory]
+    [InlineData("--set-file=leak=/etc/passwd")]
+    [InlineData("-f")]
+    [InlineData("nginx; id")]
+    [InlineData("$(id)")]
+    [InlineData("`id`")]
+    [InlineData("nginx\n--debug")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task HostileChartRefFromInput_FailsBeforeAnyCommand(string chart)
+    {
+        var shell = new FakeModuleShell();
+
+        await Assert.ThrowsAsync<ModuleFailedException>(() => Module.ExecuteAsync(
+            Args(("name", "web"), ("namespace", "apps"), ("chart_ref", "$TIMEOPS_INPUT_CHART")),
+            ModuleTestArgs.Expand(("TIMEOPS_INPUT_CHART", chart)), shell, false, Ct));
+
+        Assert.Empty(shell.Calls);
+    }
+
+    [Theory]
+    [InlineData("bitnami/nginx")]
+    [InlineData("oci://reg.example/charts/nginx")]
+    [InlineData("https://example.com/nginx-1.0.0.tgz")]
+    [InlineData("/opt/charts/nginx")]
+    [InlineData("./charts/nginx")]
+    public async Task ChartRef_OfEachKind_IsAccepted(string chart)
+    {
+        var shell = new FakeModuleShell().On(HelmModule.Phases.Read, 0, "absent\n");
+
+        var result = await Module.ExecuteAsync(Args(("name", "web"), ("namespace", "apps"), ("chart_ref", chart)), ModuleTestArgs.Expand(),
+            shell, checkMode: true, Ct);
+
+        Assert.True(result.Changed);
+    }
 }

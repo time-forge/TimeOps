@@ -213,10 +213,16 @@ One review per class: find every place, fix, add tests that send the payloads.
 - [ ] **SEC-50 SQL injection** · S
   EF Core parameterizes; review every `FromSqlRaw` / `ExecuteSqlRaw` / raw command for string building; a test with
   quotes and comment sequences in names and searches.
-- [ ] **SEC-51 Command and argument injection** · M
+- [x] **SEC-51 Command and argument injection** · M · done 2026-12-17
   Audit Provisioning, Docker, Builds, Sources and Kubernetes against the environment-variable rule. Argument injection
   too: values that start with `-` (`--upload-pack`, `-o`) passed to git, helm, docker or ssh; use `--` and validate
   names. Tests with `;`, `$( )`, backticks, newlines and leading dashes.
+  Found and fixed: the chart name of a Helm repository application reached `helm template` unchecked, so `--set-file=x=<path>`
+  put a file of the TimeOps host into the rendered manifests. `ChartRules` now checks it in the renderer (applications
+  already stored included), the Api validator and the form. The `helm` provisioning module refuses a `chart_ref` starting with
+  `-`. No other hole found in the five engines. The patterns behind command values end with `\z`; some others (host names,
+  secret names, template ids, colours) still end with `$`, which accepts one trailing newline: no way into a command found.
+  Rules for new code: `.claude/rules/secure-coding.md`.
 - [ ] **SEC-52 Template injection** · M
   `${{ secrets.NAME }}` resolves in one pass (a secret value containing `${{ ... }}` is never expanded again);
   template inputs (`{{ inputs.x }}`) are escaped for the YAML or compose context they land in; `helm template` of

@@ -29,7 +29,7 @@ public sealed partial class DockerClient
     public const string ProxyFileDirectory = "dynamic";
     private const string ContainerPrefix = "container ";
 
-    [GeneratedRegex("^[a-z0-9][a-z0-9._-]{0,99}\\.yaml$")]
+    [GeneratedRegex("^[a-z0-9][a-z0-9._-]{0,99}\\.yaml\\z")]
     private static partial Regex ProxyFileName();
 
     public static bool IsValidProxyFile(string? name) => name is not null && ProxyFileName().IsMatch(name) && !name.Contains("..", StringComparison.Ordinal);

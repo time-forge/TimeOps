@@ -47,7 +47,7 @@ public sealed partial class CopyModule : IModule
 
     public sealed record Args(string Content, string Dest, string? Mode);
 
-    [GeneratedRegex("^0?([0-7]{3})$")]
+    [GeneratedRegex("^0?([0-7]{3})\\z")]
     private static partial Regex ModeRegex();
 
     public string Name => ModuleName;

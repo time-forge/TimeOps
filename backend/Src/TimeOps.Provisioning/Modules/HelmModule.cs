@@ -132,25 +132,25 @@ public sealed partial class HelmModule : IModule
     private sealed record Release(string Chart, string Version, string Status, JsonNode Values);
 
     /// <summary>Release names: DNS-1123 subdomain, at most 53 characters (helm's limit).</summary>
-    [GeneratedRegex("^[a-z0-9]([-a-z0-9]{0,51}[a-z0-9])?$")]
+    [GeneratedRegex("^[a-z0-9]([-a-z0-9]{0,51}[a-z0-9])?\\z")]
     private static partial Regex ReleaseNameRegex();
 
-    [GeneratedRegex("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$")]
+    [GeneratedRegex("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\z")]
     private static partial Regex NamespaceRegex();
 
-    /// <summary>repo/chart, an OCI or HTTPS reference, or an absolute path on the machine.</summary>
-    [GeneratedRegex("^(oci://|https?://|/)?[A-Za-z0-9._~@:/+-]+$")]
+    /// <summary>repo/chart, an OCI or HTTPS reference, or a path on the machine; never a leading '-' (an option).</summary>
+    [GeneratedRegex("^(oci://|https?://|/)?[A-Za-z0-9._~@:/+][A-Za-z0-9._~@:/+-]*\\z")]
     private static partial Regex ChartRefRegex();
 
     /// <summary>A version or a constraint (<c>15.0.0</c>, <c>~1.2</c>, <c>&gt;=1.0 &lt;2.0</c>).</summary>
-    [GeneratedRegex("^[A-Za-z0-9.+_~^<>=*|, -]+$")]
+    [GeneratedRegex("^[A-Za-z0-9.+_~^<>=*|, -]+\\z")]
     private static partial Regex VersionRegex();
 
     /// <summary>A Go duration (<c>5m0s</c>, <c>90s</c>, <c>1h30m</c>).</summary>
-    [GeneratedRegex("^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$")]
+    [GeneratedRegex("^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+\\z")]
     private static partial Regex DurationRegex();
 
-    [GeneratedRegex("^https?://[^\\s]+$")]
+    [GeneratedRegex("^https?://[^\\s]+\\z")]
     private static partial Regex UrlRegex();
 
     public string Name => ModuleName;

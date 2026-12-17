@@ -29,6 +29,8 @@ public sealed class BuildRequestValidatorTests : IDisposable
     [InlineData("web:$(id)")]
     [InlineData("--push")]
     [InlineData("web\n")]
+    [InlineData("`id`")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Validate_WithInvalidTag_ThrowsInvalidRequest(string tag) => AssertInvalid(Valid(tag));
 
     [Fact]
@@ -54,6 +56,12 @@ public sealed class BuildRequestValidatorTests : IDisposable
     [Theory]
     [InlineData("-x")]
     [InlineData("build stage")]
+    [InlineData("--output=type=local")]
+    [InlineData("x;id")]
+    [InlineData("$(id)")]
+    [InlineData("`id`")]
+    [InlineData("x\n")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Validate_WithInvalidTarget_ThrowsInvalidRequest(string target) => AssertInvalid(Valid() with { Target = target });
 
     [Fact]
