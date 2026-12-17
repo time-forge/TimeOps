@@ -170,6 +170,11 @@ src/
   copy of the rules to drift from the Api. The Api refuses (403 `WORKSPACE_PERMISSION_REQUIRED`) and the page shows its
   message: the global toast, or inline where `skipErrorToast` is set. Installation-wide admin pages keep `isSystemAdmin`.
 
+## Security
+
+`secure-coding.md` applies: the form checks for a quick message at the field, the Api checks again. A rule mirrored from the Api
+lives in `src/lib/`, names the Api rule in a comment and is tested with the same hostile values (`app-form.test.ts`).
+
 ## Tests
 
 Vitest + jsdom + Testing Library (`pnpm test`, config in `vitest.config.ts`).

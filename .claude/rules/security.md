@@ -9,6 +9,8 @@ paths:
 
 # Security library rules
 
+Rules for all code (injection, XSS, SSRF, …): `secure-coding.md`. This file is only about the protection library.
+
 Design: `docs/superpowers/specs/2026-12-17-security-rules-design.md`; plan: `docs/security.md` (SEC-40, SEC-45, SEC-42).
 
 - **What belongs here:** what protects incoming requests and outgoing connections, knows no database and nothing of

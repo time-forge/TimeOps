@@ -47,7 +47,7 @@ paths:
   with `dotnet test --solution TimeOps.slnx --filter-trait "Category=Security"`.
 - **Where they go:** what protects the whole installation (security rules, two-factor, origin check, workspace access, master
   key) in `FeatureTests/SecurityTest/{Area}/`; the security of one feature next to that feature's other tests. An engine test
-  project links `TimeOps.Security.Tests/TestTraits.cs`.
+  project links `TimeOps.Security.Tests/TestTraits.cs`. **What to try:** `secure-coding.md` "Tests: think like the attacker".
 - Test names: `Action_Condition_ExpectedResult` (e.g. `Create_WithTakenSlug_ReturnsConflict`).
 - Cover the success path and every error result a service or endpoint can return.
 - External systems are faked behind their ports (`IRemoteShell`, `IImageBuilder`, `IGitSourceProvider`, ...) or a

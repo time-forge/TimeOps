@@ -197,6 +197,9 @@ Migrations must be added for **both** providers (see `.claude/rules/database.md`
 
 ## Security rules
 
+- **Read `.claude/rules/secure-coding.md` before writing code that takes a value from outside**: injection (SQL, commands, arguments,
+  templates, headers, prompts), XSS, CSRF, SSRF, paths and archives, limits, access, and how to test them like an attacker.
+  Check in the form (message only), in the Api validator and in the engine that uses the value (the real barrier).
 - Never log secrets: SSH keys, sudo passwords, step outputs marked `sensitive`, GitHub keys/tokens, registry passwords.
 - Pin SSH host keys; refuse to connect when a fingerprint changes.
 - User input reaches remote commands only as environment variables, never by string concatenation. Exception: the

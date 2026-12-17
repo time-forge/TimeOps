@@ -45,7 +45,11 @@ tells you which files or change to review; if not, review the most recently chan
    lease timestamp: flag any **new** `static` mutable field, singleton `lock`/`SemaphoreSlim`/`Monitor`, or in-memory
    set/flag used to decide who runs what (grep `lock (`, `SemaphoreSlim`, `static readonly .*Dictionary|HashSet`).
    Allowed: locks around an object's own private buffer, wake-up signals (`Channel`, `*Signal`).
-7. **Security**: no secret in logs, command lines or build args; the CLI never stores key material.
+7. **Security** (`.claude/rules/secure-coding.md`, every section): follow each value from outside to where it is used and name
+   what a hostile one does there: SQL, command, **argument starting with `-`**, template, header, page, path, archive, URL (SSRF),
+   parser limit, id of another workspace, missing permission. Check that the engine refuses it, not only the form or the validator;
+   validation regexes end with `\z`; hostile values have tests with the Security trait. No secret in logs, command lines or
+   build args; the CLI never stores key material.
 8. **Docs**: `AGENTS.md`, rules or `docs/roadmap.md` updated when a convention changed.
 
 ## Report
