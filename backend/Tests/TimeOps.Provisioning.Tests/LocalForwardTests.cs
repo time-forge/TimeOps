@@ -1,4 +1,5 @@
 using TimeOps.Provisioning.Ssh;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Provisioning.Tests;
@@ -18,6 +19,7 @@ public sealed class LocalForwardTests
     [InlineData("", 6443)]
     [InlineData("127.0.0.1", 0)]
     [InlineData("127.0.0.1", 65536)]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Validate_NonLoopbackOrBadPort_Throws(string host, int port) =>
         Assert.ThrowsAny<ArgumentException>(() => LocalForward.Validate(host, port));
 }

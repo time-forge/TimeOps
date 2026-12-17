@@ -121,6 +121,7 @@ public sealed class ProfileTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsA
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task OtherWorkspace_CannotSeeOrChange()
     {
         var owner = await TestWorkspace.CreateAsync(api);
@@ -164,6 +165,7 @@ public sealed class ProfileTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsA
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Validate_SensitiveDefault_IsInvalid()
     {
         var ws = await TestWorkspace.CreateAsync(api);

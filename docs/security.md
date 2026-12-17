@@ -58,8 +58,7 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 - **No HTML sanitizer for now:** TimeOps stores no rich HTML. Cross-site scripting is handled at output (React escapes
   text, markdown renders no raw HTML, URLs are checked by scheme, CSP); input is validated per field type and rejected,
   never silently cleaned.
-- **Security tests stay in `TimeOps.IntegrationTests`** (folder `FeatureTests/SecurityTest/`, trait
-  `Category=Security`); a separate test project only when browser, DAST or fuzz tests arrive (SEC-101).
+- **Security tests stay in the existing test projects** (trait `Category=Security`); a separate test project only when browser, DAST or fuzz tests arrive (SEC-101).
 
 ## Suggested order
 
@@ -324,13 +323,12 @@ One review per class: find every place, fix, add tests that send the payloads.
 
 - [ ] **SEC-100 `SECURITY.md`** · S
   Threat model: roles and what each can already do, in scope / out of scope, intended behaviour, how to report.
-- [~] **SEC-101 Security test layout** · S · with SEC-01 · started 2026-12-12: `RequestForgery/` and the trait
-  (`Infrastructure/TestTraits.cs`) exist; `MasterKeyTests` not moved or tagged yet
-  `backend/Tests/TimeOps.IntegrationTests/FeatureTests/SecurityTest/` with `Authentication/`, `RequestForgery/`,
-  `Tenancy/`, `Endpoints/`, `Secrets/`, `Network/`, `Terminal/`, `Encryption/` (the existing `MasterKeyTests`),
-  `Regressions/`. Trait `Category=Security` on every security test, engine tests included (`dotnet test --solution TimeOps.slnx --filter-trait
-  "Category=Security"`). A project of its own (`TimeOps.SecurityTests` over a shared `TimeOps.Testing`) only for browser,
-  DAST or fuzz tests.
+- [x] **SEC-101 Security test layout** · S · with SEC-01 · done 2026-12-17
+  Trait `Category=Security` (`TestTraits.cs`) on every security test, engine tests included (`dotnet test --solution TimeOps.slnx
+  --filter-trait "Category=Security"`). What protects the whole installation is in
+  `backend/Tests/TimeOps.IntegrationTests/FeatureTests/SecurityTest/{Area}/`; the security of one feature stays next to its
+  other tests. The rule: `.claude/rules/testing.md`. A folder for a new area comes with its first test. A project of its own
+  (`TimeOps.SecurityTests` over a shared `TimeOps.Testing`) only for browser, DAST or fuzz tests.
 - [ ] **SEC-102 Scan-style tests** · M · depends on SEC-101
   Every endpoint requires a session unless allowlisted (read from `EndpointDataSource`); every endpoint and hub refuses
   an id of another workspace. New endpoints are covered without a new test.

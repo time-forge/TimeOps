@@ -1,5 +1,6 @@
 using TimeOps.Kubernetes.Manifests;
 using TimeOps.Kubernetes.Secrets;
+using TimeOps.Security.Tests;
 using YamlDotNet.RepresentationModel;
 using Xunit;
 
@@ -128,6 +129,7 @@ public sealed class SecretPlaceholdersTests
         metadata: { name: db }
         data: { p: "${{ secrets.DB_PASSWORD }}" }
         """, "Secret/db")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void ScanManifests_OutsideSecretStringData_IsIssue(string yaml, string objectName)
     {
         var issue = Assert.Single(SecretPlaceholders.ScanManifests(Parse(yaml)).Issues);
@@ -137,6 +139,7 @@ public sealed class SecretPlaceholdersTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Substitute_ValueWithYamlMetacharacters_StaysOneString()
     {
         const string values = "auth:\n  password: ${{ secrets.TRICKY }}\n  other: ${{ secrets.LEADING }}\nreplicas: 2\n";
@@ -269,6 +272,7 @@ public sealed class SecretPlaceholdersTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void ScanRendered_ReferenceOutsideSecret_IsMisplaced()
     {
         var (_, misplaced) = SecretPlaceholders.ScanRendered(Rendered("${{ secrets.LEADING }}"));

@@ -143,6 +143,7 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Scope_DeniesOtherTargets_OnSave_AndNarrowingThatStrandsAnApp_IsRefused()
     {
         var (ws, clusterId) = await SeedAsync();
@@ -167,6 +168,7 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Run_ScopeChangedAfterSave_FailsBeforeConnecting()
     {
         var (ws, clusterId) = await SeedAsync();

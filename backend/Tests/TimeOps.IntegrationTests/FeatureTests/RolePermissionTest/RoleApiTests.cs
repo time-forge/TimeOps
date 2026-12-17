@@ -21,6 +21,7 @@ using static TimeOps.IntegrationTests.FeatureTests.ServerTest.ServerRequests;
 namespace TimeOps.IntegrationTests.FeatureTests.RolePermissionTest;
 
 /// <summary>System admins add and delete roles. Each test has its own factory: roles are installation-wide.</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class RoleApiTests
 {
     private const string Route = ApiRoutes.Prefix + RoleEndpoints.Group;

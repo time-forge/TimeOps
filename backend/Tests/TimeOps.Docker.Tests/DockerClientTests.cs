@@ -1,4 +1,5 @@
 using System.Text;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Docker.Tests;
@@ -69,6 +70,7 @@ public sealed class DockerClientTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Write_StoresExactBytes_Mode600_AndNoValueOnTheCommandLine()
     {
         await Client.WriteAsync(_project, Compose, null, Ct);
@@ -83,6 +85,7 @@ public sealed class DockerClientTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Write_WithEnvFile_StoresItPrivate_AndWithoutRemovesIt()
     {
         const string env = "TIMEOPS_SECRET_DB=\"p$$ss\"\n";

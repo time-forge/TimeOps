@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using TimeOps.Provisioning.Modules;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Provisioning.Tests;
@@ -88,6 +89,7 @@ public sealed class CopyModuleTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Plan_Missing_WouldCreate_NoApply_DiffWithoutContent()
     {
         var shell = new FakeModuleShell().On(CopyModule.Phases.Read, 0, "missing\n");
@@ -121,6 +123,7 @@ public sealed class CopyModuleTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task NewFileWithoutMode_IsPrivate600()
     {
         var shell = new FakeModuleShell().On(CopyModule.Phases.Read, 0, "missing\n")

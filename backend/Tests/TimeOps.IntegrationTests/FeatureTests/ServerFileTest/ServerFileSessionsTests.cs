@@ -2,6 +2,7 @@ using TimeOps.Application.Abstractions;
 using TimeOps.Application.Features.ServerFiles;
 using TimeOps.Infra.Services.ServerFiles;
 using TimeOps.IntegrationTests.Infrastructure.Fakes;
+using TimeOps.IntegrationTests.Infrastructure;
 using Xunit;
 
 namespace TimeOps.IntegrationTests.FeatureTests.ServerFileTest;
@@ -17,6 +18,7 @@ public sealed class ServerFileSessionsTests
     private static FakeSftpSession Session() => new("host", new());
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task AnotherUserOrConnection_NeverGetsTheSession()
     {
         var key = Key();

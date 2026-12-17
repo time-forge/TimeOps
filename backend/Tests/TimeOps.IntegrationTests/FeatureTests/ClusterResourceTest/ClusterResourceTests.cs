@@ -155,6 +155,7 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task ListSecrets_ReturnsKeyNamesAndSizes_NeverValues()
     {
         var (ws, clusterId) = await ClusterAsync();
@@ -180,6 +181,7 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task ListSecrets_ItemsWithoutKind_LikeARealList_StillHideValues()
     {
         var (ws, clusterId) = await ClusterAsync();
@@ -223,6 +225,7 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task GetYaml_Secret_ReturnsBase64Data_IsAudited_AndEditable()
     {
         var (ws, clusterId) = await ClusterAsync();
@@ -249,6 +252,7 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task SecretDetail_KeysEventsAndStoreKeys_NoValues()
     {
         var (ws, clusterId) = await ClusterAsync();
@@ -285,6 +289,7 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task SecretData_Reveal_ThenUpdate_AuditsKeyNamesOnly()
     {
         var (ws, clusterId) = await ClusterAsync();
@@ -564,6 +569,7 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Logs_ReturnsTail_NeverLogged()
     {
         var (ws, clusterId) = await ClusterAsync();

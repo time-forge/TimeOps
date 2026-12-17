@@ -94,6 +94,7 @@ public sealed class SecretTests(ClusterApiFactory api) : IClassFixture<ClusterAp
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Create_StoresOnlyCiphertext_ValueNeverReturned()
     {
         var ws = await TestWorkspace.CreateAsync(api);

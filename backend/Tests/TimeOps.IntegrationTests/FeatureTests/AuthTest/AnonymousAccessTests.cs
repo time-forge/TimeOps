@@ -5,6 +5,7 @@ using Xunit;
 
 namespace TimeOps.IntegrationTests.FeatureTests.AuthTest;
 
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class AnonymousAccessTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiFactory>
 {
     private const string OpenApiDocument = "/openapi/v1.json";

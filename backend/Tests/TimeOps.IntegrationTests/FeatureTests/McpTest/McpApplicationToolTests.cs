@@ -139,6 +139,7 @@ public sealed class McpApplicationToolTests(McpApplicationToolTests.McpClusterAp
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task ListApplications_WorkspaceNotInToken_IsToolError()
     {
         var applied = await AppliedAsync();
@@ -263,6 +264,7 @@ public sealed class McpApplicationToolTests(McpApplicationToolTests.McpClusterAp
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task PodLogs_PodNotInApplication_IsToolError_ListingPods()
     {
         var applied = await AppliedAsync();
@@ -275,6 +277,7 @@ public sealed class McpApplicationToolTests(McpApplicationToolTests.McpClusterAp
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task PodLogs_WithoutLogsScope_IsToolError_ReadToolsStillWork()
     {
         var applied = await AppliedAsync();

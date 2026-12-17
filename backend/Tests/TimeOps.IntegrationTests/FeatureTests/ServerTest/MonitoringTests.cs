@@ -46,6 +46,7 @@ public sealed class MonitoringTests(ServerApiFactory api) : IClassFixture<Server
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Sample_HostKeyChanged_WarnsAndRecordsNothing()
     {
         var ws = await TestWorkspace.CreateAsync(api);

@@ -19,6 +19,7 @@ using static TimeOps.IntegrationTests.FeatureTests.ServerTest.ServerRequests;
 namespace TimeOps.IntegrationTests.FeatureTests.RolePermissionTest;
 
 /// <summary>System admins choose what the role <c>user</c> may do. Each test has its own factory: grants are installation-wide.</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class RolePermissionApiTests
 {
     private static readonly string Route = $"{ApiRoutes.Prefix}{RoleEndpoints.Group}/{WorkspaceRoles.UserId}/permissions";

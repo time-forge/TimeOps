@@ -118,6 +118,7 @@ public sealed class PodShellHubTests(ClusterApiFactory api) : IClassFixture<Clus
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task OtherConnection_CannotUsePodSession()
     {
         var (ws, clusterId, ns) = await ClusterAsync();
@@ -194,6 +195,7 @@ public sealed class PodShellHubTests(ClusterApiFactory api) : IClassFixture<Clus
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task OpenPod_ClusterOfAnotherWorkspace_ReturnsNotFound()
     {
         var (_, clusterId, ns) = await ClusterAsync();

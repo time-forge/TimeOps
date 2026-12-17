@@ -1,4 +1,5 @@
 using TimeOps.Provisioning.Modules;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Provisioning.Tests;
@@ -83,6 +84,7 @@ public sealed class PackageModuleTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task HostileNameFromInput_FailsBeforeAnyCommand()
     {
         var shell = new FakeModuleShell();

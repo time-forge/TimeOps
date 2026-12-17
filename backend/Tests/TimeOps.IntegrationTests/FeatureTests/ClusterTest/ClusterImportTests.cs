@@ -48,6 +48,7 @@ public sealed class ClusterImportTests(ClusterApiFactory api) : IClassFixture<Cl
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Import_LoopbackWithPassword_ErrorDoesNotQuoteIt()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -96,6 +97,7 @@ public sealed class ClusterImportTests(ClusterApiFactory api) : IClassFixture<Cl
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Import_ExecAuth_IsBadRequest()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -107,6 +109,7 @@ public sealed class ClusterImportTests(ClusterApiFactory api) : IClassFixture<Cl
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Import_Invalid_ErrorHasNoKubeconfigContent()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -138,6 +141,7 @@ public sealed class ClusterImportTests(ClusterApiFactory api) : IClassFixture<Cl
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Get_NeverReturnsKubeconfig()
     {
         var ws = await TestWorkspace.CreateAsync(api);

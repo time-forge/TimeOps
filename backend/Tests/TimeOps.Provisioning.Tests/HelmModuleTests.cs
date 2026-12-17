@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using TimeOps.Provisioning.Modules;
 using TimeOps.Provisioning.Profiles;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Provisioning.Tests;
@@ -122,6 +123,7 @@ public sealed class HelmModuleTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task OtherVersionValuesAndStatus_AreAllInTheDiff_WithoutValueContents()
     {
         var failed = Deployed.Replace("deployed", "failed", StringComparison.Ordinal);

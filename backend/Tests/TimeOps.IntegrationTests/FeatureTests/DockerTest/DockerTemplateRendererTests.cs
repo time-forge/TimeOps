@@ -1,6 +1,7 @@
 using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.Docker.Templates;
 using TimeOps.Contracts.Docker;
+using TimeOps.IntegrationTests.Infrastructure;
 using Xunit;
 
 namespace TimeOps.IntegrationTests.FeatureTests.DockerTest;
@@ -204,6 +205,7 @@ public sealed class DockerTemplateRendererTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Render_DollarInATextValue_IsEscaped_SoComposeKeepsItLiteral()
     {
         var compose = DockerTemplateRenderer.Render(Postgres, new Dictionary<string, string>(Values) { ["database"] = "a${HOME}b" },

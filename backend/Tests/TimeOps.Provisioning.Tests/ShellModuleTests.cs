@@ -1,4 +1,5 @@
 using TimeOps.Provisioning.Modules;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Provisioning.Tests;
@@ -80,6 +81,7 @@ public sealed class ShellModuleTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Cmd_IsNeverExpanded_ButPathsAre()
     {
         var shell = new FakeModuleShell().On(ShellModule.Phases.Test, 1).On(ShellModule.Phases.Run, 0);

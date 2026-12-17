@@ -1,4 +1,5 @@
 using TimeOps.Provisioning.Profiles;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Provisioning.Tests;
@@ -117,6 +118,7 @@ public sealed class ProfileParserTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void SensitiveInputWithDefault_IsRejected()
     {
         const string yaml = "apiVersion: timeops/v1\nkind: Profile\nmetadata: { name: t }\nspec:\n  inputs:\n    token: { sensitive: true, default: abc }\n  steps:\n    - { name: a, run: x }\n";

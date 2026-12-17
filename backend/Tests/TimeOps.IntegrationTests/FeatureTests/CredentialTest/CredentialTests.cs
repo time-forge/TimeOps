@@ -43,6 +43,7 @@ public sealed class CredentialTests(ServerApiFactory api) : IClassFixture<Server
             new CreateSourceRepositoryRequest(name, $"https://github.com/org/{name}", null, credentialId), TestJson.Options, Ct));
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Create_Token_NeverReturnsOrStoresThePlaintext()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -58,6 +59,7 @@ public sealed class CredentialTests(ServerApiFactory api) : IClassFixture<Server
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Create_SshKey_ReturnsFingerprint_NeverThePrivateKey()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -95,6 +97,7 @@ public sealed class CredentialTests(ServerApiFactory api) : IClassFixture<Server
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task List_HidesPrivateServerCredentials()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -111,6 +114,7 @@ public sealed class CredentialTests(ServerApiFactory api) : IClassFixture<Server
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Get_OtherWorkspace_ReturnsNotFound()
     {
         var owner = await TestWorkspace.CreateAsync(api);
@@ -222,6 +226,7 @@ public sealed class CredentialTests(ServerApiFactory api) : IClassFixture<Server
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Server_PrivateCredentialOfAnotherServer_ReturnsNotFound()
     {
         var ws = await TestWorkspace.CreateAsync(api);

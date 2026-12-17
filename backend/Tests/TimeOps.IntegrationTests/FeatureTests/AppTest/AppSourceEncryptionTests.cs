@@ -17,6 +17,7 @@ using Xunit;
 namespace TimeOps.IntegrationTests.FeatureTests.AppTest;
 
 /// <summary>Application YAML / values are stored only as ciphertext and come back byte for byte.</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class AppSourceEncryptionTests(ClusterApiFactory api) : IClassFixture<ClusterApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

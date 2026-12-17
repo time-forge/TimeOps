@@ -158,6 +158,7 @@ public sealed class McpClusterToolTests(McpApplicationToolTests.McpClusterApiFac
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task GetResource_Secret_KeysOnly_NoValuesNoLastApplied()
     {
         var (ws, cluster, client) = await SetupAsync();
@@ -328,6 +329,7 @@ public sealed class McpClusterToolTests(McpApplicationToolTests.McpClusterApiFac
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task ClusterPodLogs_WithoutLogsScope_IsToolError()
     {
         var (ws, cluster, client) = await SetupAsync([ApiTokenScopes.McpRead]);
@@ -357,6 +359,7 @@ public sealed class McpClusterToolTests(McpApplicationToolTests.McpClusterApiFac
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task ClusterOfAnotherWorkspace_IsNotFound()
     {
         var (ws, _, client) = await SetupAsync();

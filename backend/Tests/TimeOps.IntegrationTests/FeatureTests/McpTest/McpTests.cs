@@ -108,6 +108,7 @@ public sealed class McpTests(McpTests.McpApiFactory api) : IClassFixture<McpTest
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task ListWorkspaces_SelectedToken_ReturnsOnlySelected()
     {
         var selected = await TestWorkspace.CreateAsync(api);
@@ -131,6 +132,7 @@ public sealed class McpTests(McpTests.McpApiFactory api) : IClassFixture<McpTest
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task ListWorkspaces_WithoutReadScope_ReturnsToolError()
     {
         await using var client = await ConnectAsync(api, await TokenAsync(api, Request(allWorkspaces: true, scopes: [ApiTokenScopes.McpLogs])));
@@ -165,6 +167,7 @@ public sealed class McpTests(McpTests.McpApiFactory api) : IClassFixture<McpTest
 
     [Theory]
     [MemberData(nameof(RefusedCases))]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Post_WithoutValidToken_ReturnsUnauthorized(string refused)
     {
         var admin = await api.CreateSignedInClientAsync();
@@ -208,6 +211,7 @@ public sealed class McpTests(McpTests.McpApiFactory api) : IClassFixture<McpTest
 
     /// <summary>"All workspaces" means all of the user's, as they are at the time of the call.</summary>
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task AllWorkspacesToken_SeesOnlyWorkspacesWithARole()
     {
         var mine = await TestWorkspace.CreateAsync(api);
@@ -231,6 +235,7 @@ public sealed class McpTests(McpTests.McpApiFactory api) : IClassFixture<McpTest
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Post_ExpiredToken_ReturnsUnauthorized()
     {
         var time = new FakeTime(DateTime.UtcNow);
@@ -244,6 +249,7 @@ public sealed class McpTests(McpTests.McpApiFactory api) : IClassFixture<McpTest
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task FailedAttempts_OverLimit_Return429_UntilTheWindowEnds()
     {
         var time = new FakeTime(DateTime.UtcNow);

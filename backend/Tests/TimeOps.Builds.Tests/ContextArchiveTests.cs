@@ -1,5 +1,6 @@
 using System.Formats.Tar;
 using TimeOps.Builds.Tests.Support;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Builds.Tests;
@@ -52,6 +53,7 @@ public sealed class ContextArchiveTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Create_WithSymlink_StoresTheLinkNotItsTarget()
     {
         _context.Write("Dockerfile", TempContext.SimpleDockerfile);

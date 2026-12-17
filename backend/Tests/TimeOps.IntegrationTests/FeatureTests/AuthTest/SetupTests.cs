@@ -11,6 +11,7 @@ using Xunit;
 namespace TimeOps.IntegrationTests.FeatureTests.AuthTest;
 
 /// <summary>"No user exists yet" is global state: every test starts its own factory (own database).</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class SetupTests
 {
     private const string Email = "owner@timeops.test";

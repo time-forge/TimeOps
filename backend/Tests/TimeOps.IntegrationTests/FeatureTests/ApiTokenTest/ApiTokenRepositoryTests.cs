@@ -11,6 +11,7 @@ using Xunit;
 namespace TimeOps.IntegrationTests.FeatureTests.ApiTokenTest;
 
 /// <summary><see cref="IApiTokenRepository"/> on the real database (both providers).</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class ApiTokenRepositoryTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiFactory>
 {
     private static readonly DateTime Now = new(2026, 11, 26, 8, 0, 0, DateTimeKind.Utc);

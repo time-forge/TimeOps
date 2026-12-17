@@ -39,6 +39,7 @@ public sealed class CredentialAuditTests(ServerApiFactory api) : IClassFixture<S
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task CreateUpdateDelete_AreAudited_WithChangedFields_NoSecret()
     {
         var ws = await TestWorkspace.CreateAsync(api);

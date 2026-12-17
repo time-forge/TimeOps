@@ -12,6 +12,7 @@ using static TimeOps.IntegrationTests.FeatureTests.ApiTokenTest.ApiTokenRequests
 namespace TimeOps.IntegrationTests.FeatureTests.ApiTokenTest;
 
 /// <summary>A password reset means "the account may be compromised": every token of that user is revoked.</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class ApiTokenResetTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiFactory>
 {
     private const string NewPassword = "N3w-Passw0rd!";

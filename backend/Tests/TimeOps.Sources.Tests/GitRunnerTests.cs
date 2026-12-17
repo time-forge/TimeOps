@@ -1,4 +1,5 @@
 using System.Text;
+using TimeOps.Security.Tests;
 using TimeOps.Sources.Git;
 using TimeOps.Sources.Tests.Support;
 using Xunit;
@@ -25,6 +26,7 @@ public sealed class GitRunnerTests : IDisposable
         new(null, SourceLocation.Parse("https://example.com/org/repo.git", "ws", options), new SourceCredentials.HttpsToken("me", Token));
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Build_WithToken_HeaderOnlyInEnvironment_ScopedToHost()
     {
         var options = Options();
@@ -37,6 +39,7 @@ public sealed class GitRunnerTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Build_WithoutToken_DisablesHelperAndPrompts()
     {
         var options = Options();
@@ -63,6 +66,7 @@ public sealed class GitRunnerTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Build_InheritedGitVariables_Cleared()
     {
         var options = Options();
@@ -80,6 +84,7 @@ public sealed class GitRunnerTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Mask_ReplacesTokenUserTokenAndBase64()
     {
         var mask = new SecretMask(new SourceCredentials.HttpsToken("me", Token));
@@ -115,6 +120,7 @@ public sealed class GitRunnerTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Run_FailingGit_MessageMaskedAndShortened()
     {
         var fake = new FakeGit(_dir) { FailWhen = "ls-remote", FailStderr = $"fatal: token {Token} " + new string('x', 3000) };
@@ -129,6 +135,7 @@ public sealed class GitRunnerTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Run_TokenCall_NoTokenInArguments()
     {
         var fake = new FakeGit(_dir) { LogEnvironment = true };
@@ -141,6 +148,7 @@ public sealed class GitRunnerTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Run_MachineConfig_Ignored()
     {
         // A HOME whose .gitconfig would rewrite the URL and store credentials: the isolated environment ignores it.

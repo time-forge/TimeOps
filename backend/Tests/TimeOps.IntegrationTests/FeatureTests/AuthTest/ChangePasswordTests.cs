@@ -17,6 +17,7 @@ using Xunit;
 namespace TimeOps.IntegrationTests.FeatureTests.AuthTest;
 
 /// <summary>The signed-in user changes their own password. Each test has its own factory: the admin's password changes.</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class ChangePasswordTests
 {
     private const string NewPassword = "N3w-Passw0rd!";

@@ -1,8 +1,10 @@
 using TimeOps.Kubernetes.Connection;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Kubernetes.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class KubeconfigInspectorTests
 {
     private const string Secretish = "c2VjcmV0LWNlcnQtZGF0YQ==";

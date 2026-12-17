@@ -18,6 +18,7 @@ namespace TimeOps.IntegrationTests.FeatureTests.AuthTest;
 /// <c>TimeOps.Api reset-password</c> run against a hosted Api's services (same configuration and database). Each test
 /// has its own factory: the admin's password changes.
 /// </summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class ResetPasswordCommandTests
 {
     private const string NewPassword = "N3w-Passw0rd!";

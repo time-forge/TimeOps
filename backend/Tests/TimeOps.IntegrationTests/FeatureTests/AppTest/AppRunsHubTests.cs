@@ -79,6 +79,7 @@ public sealed class AppRunsHubTests(ClusterApiFactory api) : IClassFixture<Clust
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task SubscribeApp_RunOfAnotherWorkspace_IsRefused()
     {
         var ws = await TestWorkspace.CreateAsync(api);

@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using TimeOps.Kubernetes.Exec;
 using TimeOps.Kubernetes.Manifests;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Kubernetes.Tests;
@@ -54,6 +55,7 @@ public sealed class PodShellTests
             "sidecar"));
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Command_IsFixed_BashThenSh()
     {
         Assert.Equal(["/bin/sh", "-c"], PodShell.Command.Take(2));

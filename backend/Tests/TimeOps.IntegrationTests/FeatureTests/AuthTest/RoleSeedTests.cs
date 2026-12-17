@@ -11,6 +11,7 @@ using Xunit;
 
 namespace TimeOps.IntegrationTests.FeatureTests.AuthTest;
 
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class RoleSeedTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiFactory>
 {
     /// <summary>Global roles of older versions: "dev" was dropped, "admin" and "user" became workspace roles (new rows, no grants).</summary>

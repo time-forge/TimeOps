@@ -5,6 +5,7 @@ using Xunit;
 
 namespace TimeOps.IntegrationTests.FeatureTests.SecretTest;
 
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class SecretProtectorTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiFactory>
 {
     private const string Plaintext = "-----BEGIN OPENSSH PRIVATE KEY----- super secret";

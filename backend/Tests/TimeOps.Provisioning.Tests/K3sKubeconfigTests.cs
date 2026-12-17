@@ -1,5 +1,6 @@
 using System.Text;
 using TimeOps.Provisioning.Ssh;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Provisioning.Tests;
@@ -43,6 +44,7 @@ public sealed class K3sKubeconfigTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Read_SudoFails_ThrowsWithoutOutput()
     {
         var shell = new OneCommandShell(1, "secret-ish", "sudo: a password is required");

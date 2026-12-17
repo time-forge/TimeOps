@@ -85,6 +85,7 @@ public sealed class SourceRepositoryTests(TimeOpsApiFactory api) : IClassFixture
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Create_WithTokenCredential_ReturnsCredentialName_NeverTheToken()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -127,6 +128,7 @@ public sealed class SourceRepositoryTests(TimeOpsApiFactory api) : IClassFixture
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Create_CredentialOfOtherWorkspace_ReturnsCredentialNotFound()
     {
         var owner = await TestWorkspace.CreateAsync(api);
@@ -145,6 +147,7 @@ public sealed class SourceRepositoryTests(TimeOpsApiFactory api) : IClassFixture
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Create_WithCredential_AuditHasNoToken()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -256,6 +259,7 @@ public sealed class SourceRepositoryTests(TimeOpsApiFactory api) : IClassFixture
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Get_OtherWorkspace_ReturnsNotFound()
     {
         var owner = await TestWorkspace.CreateAsync(api);

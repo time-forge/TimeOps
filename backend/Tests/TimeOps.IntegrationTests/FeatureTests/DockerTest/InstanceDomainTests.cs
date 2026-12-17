@@ -232,6 +232,7 @@ public sealed class InstanceDomainTests(DockerApiFactory api) : IClassFixture<Do
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task NonAdmin_IsForbidden()
     {
         var ws = await TestWorkspace.CreateAsync(api);

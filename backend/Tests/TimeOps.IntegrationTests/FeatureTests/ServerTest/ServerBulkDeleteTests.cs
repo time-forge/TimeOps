@@ -68,6 +68,7 @@ public sealed class ServerBulkDeleteTests(ServerApiFactory api) : IClassFixture<
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task DeleteMany_ServerOfAnotherWorkspace_IsNotFound()
     {
         var ws = await TestWorkspace.CreateAsync(api);

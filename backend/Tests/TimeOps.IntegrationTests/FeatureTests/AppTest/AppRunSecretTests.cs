@@ -62,6 +62,7 @@ public sealed class AppRunSecretTests(ClusterApiFactory api) : IClassFixture<Clu
     private static Task<HttpResponseMessage> SetValueAsync(Seeded s, string value) => SecretRequests.PutAsync(s.Ws, s.SecretId, value);
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Run_HelmValues_RendererGetsValue_RunStoresNone()
     {
         var s = await SeedAsync();
@@ -149,6 +150,7 @@ public sealed class AppRunSecretTests(ClusterApiFactory api) : IClassFixture<Clu
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Run_LeakOutsideSecret_IsWarningNotFailure()
     {
         var s = await SeedAsync();
@@ -164,6 +166,7 @@ public sealed class AppRunSecretTests(ClusterApiFactory api) : IClassFixture<Clu
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Run_RenderErrorEchoingValue_IsMasked()
     {
         var s = await SeedAsync();
@@ -179,6 +182,7 @@ public sealed class AppRunSecretTests(ClusterApiFactory api) : IClassFixture<Clu
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Run_ApiErrorEchoingValue_NeverStored()
     {
         var s = await SeedAsync();

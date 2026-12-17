@@ -1,4 +1,5 @@
 using System.Text;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Docker.Tests;
@@ -52,6 +53,7 @@ public sealed class DockerApiConnectionTests
     [InlineData("SSH-2.0-not-http\r\n\r\n")]
     [InlineData("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nshort")]
     [InlineData("")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Send_BrokenOrHostileAnswers_AreRefused(string answer)
     {
         var connection = new DockerApiConnection(new ScriptedStream(answer));
@@ -60,6 +62,7 @@ public sealed class DockerApiConnectionTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Send_ALineLongerThanTheLimit_IsRefused()
     {
         var connection = new DockerApiConnection(new ScriptedStream("HTTP/1.1 200 OK\r\nX: " + new string('a', 20_000) + "\r\n\r\n"));

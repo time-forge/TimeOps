@@ -77,6 +77,7 @@ public sealed class RunsHubTests(ServerApiFactory api) : IClassFixture<ServerApi
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Subscribe_RunOfAnotherWorkspace_IsRefused()
     {
         var owner = await TestWorkspace.CreateAsync(api);
@@ -90,6 +91,7 @@ public sealed class RunsHubTests(ServerApiFactory api) : IClassFixture<ServerApi
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Hub_WithoutSession_IsRejected()
     {
         var connection = new HubConnectionBuilder()

@@ -21,6 +21,7 @@ using Xunit;
 namespace TimeOps.IntegrationTests.FeatureTests.UserTest;
 
 /// <summary>System admins list and create users with their roles (docs/api/users.md).</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class UserTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiFactory>
 {
     private const string Route = ApiRoutes.Prefix + UserEndpoints.Group;

@@ -90,6 +90,7 @@ public sealed class ServerFileTests(ServerApiFactory api) : IClassFixture<Server
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task ServerOfAnotherWorkspace_IsNotFound_OnEveryRoute()
     {
         var site = await SiteAsync();
@@ -112,6 +113,7 @@ public sealed class ServerFileTests(ServerApiFactory api) : IClassFixture<Server
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task WithoutSignIn_IsUnauthorized()
     {
         var site = await SiteAsync();
@@ -159,6 +161,7 @@ public sealed class ServerFileTests(ServerApiFactory api) : IClassFixture<Server
     [InlineData("/")]
     [InlineData("/home/..")]
     [InlineData(Home)]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Delete_RootOrHome_IsRefused(string path)
     {
         var site = await SiteAsync();

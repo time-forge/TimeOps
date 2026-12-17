@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Text;
 using TimeOps.Kubernetes.Charts;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Kubernetes.Tests;
@@ -102,6 +103,7 @@ public sealed class ChartRepositoryTests
     [InlineData("charts.example.com", false)]
     [InlineData("https://charts.example.com/?token=x", false)]
     [InlineData("", false)]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Urls_OnlyHttpWithoutUserInfo(string url, bool valid) => Assert.Equal(valid, ChartRepositoryUrls.TryParse(url, out _));
 
     [Fact]
@@ -191,10 +193,12 @@ public sealed class ChartRepositoryTests
     [InlineData("10.0.0.5", false)]
     [InlineData("127.0.0.1", false)]
     [InlineData("140.82.112.3", false)]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Reader_BlocksLinkLocalMulticastAndUnspecified_AllowsPrivate(string address, bool blocked) =>
         Assert.Equal(blocked, HttpChartRepositoryReader.IsBlocked(System.Net.IPAddress.Parse(address)));
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Package_ManyDecompressedBytes_Throws()
     {
         // A small archive whose content inflates past the cap (zeros compress ~1000:1); no README or values in it.
@@ -212,6 +216,7 @@ public sealed class ChartRepositoryTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Reader_BodyWithoutLength_StopsAtTheCap()
     {
         var reader = new HttpChartRepositoryReader(new HttpClient(new StubHandler(_ =>

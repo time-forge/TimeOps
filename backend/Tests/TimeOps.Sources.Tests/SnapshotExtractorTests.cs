@@ -1,10 +1,12 @@
 using System.Formats.Tar;
+using TimeOps.Security.Tests;
 using TimeOps.Sources.Snapshots;
 using Xunit;
 
 namespace TimeOps.Sources.Tests;
 
 /// <summary>The extractor on hand-built tars: what git archive would never produce must still be refused.</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class SnapshotExtractorTests : IDisposable
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using TimeOps.Kubernetes.Connection;
 using TimeOps.Kubernetes.Manifests;
 using TimeOps.Kubernetes.Resources;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Kubernetes.Tests;
@@ -46,6 +47,7 @@ public sealed class ResourceTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Sanitize_Secret_KeepsKeyNamesAndSizes_NeverValues()
     {
         var result = ResourceSanitizer.Sanitize(ResourceKinds.Secret, Obj(SecretYaml));
@@ -61,6 +63,7 @@ public sealed class ResourceTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Sanitize_HelmReleaseSecret_HidesTheRelease()
     {
         var release = Obj("""
@@ -77,6 +80,7 @@ public sealed class ResourceTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Sanitize_ListItemWithoutKind_IsStillASecret()
     {
         // Items of a LIST response carry no kind / apiVersion.

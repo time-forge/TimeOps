@@ -58,6 +58,7 @@ public sealed class DockerSecretTests(DockerApiFactory api) : IClassFixture<Dock
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Apply_ResolvesSecretIntoTheEnvFile_NeverIntoScriptsOrLogs()
     {
         var (ws, host, hostName) = await HostAsync();
@@ -137,6 +138,7 @@ public sealed class DockerSecretTests(DockerApiFactory api) : IClassFixture<Dock
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Apply_WithCarriageReturnInAValue_FailsBeforeTouchingTheHost()
     {
         var (ws, host, hostName) = await HostAsync();

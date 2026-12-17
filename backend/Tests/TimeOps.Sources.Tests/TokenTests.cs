@@ -1,10 +1,12 @@
 using System.Text;
+using TimeOps.Security.Tests;
 using TimeOps.Sources.Tests.Support;
 using Xunit;
 
 namespace TimeOps.Sources.Tests;
 
 /// <summary>End to end over smart HTTP with a server that requires a token.</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class TokenTests : IAsyncLifetime
 {
     private const string Token = "glpat-s3cr3tT0kenValue42";

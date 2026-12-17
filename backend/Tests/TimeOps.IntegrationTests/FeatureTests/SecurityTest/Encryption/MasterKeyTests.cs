@@ -18,9 +18,10 @@ using TimeOps.Infra.Security;
 using TimeOps.IntegrationTests.Infrastructure;
 using Xunit;
 
-namespace TimeOps.IntegrationTests.FeatureTests.SecurityTest;
+namespace TimeOps.IntegrationTests.FeatureTests.SecurityTest.Encryption;
 
 /// <summary>The master key that encrypts the key ring (docs/superpowers/specs/2026-11-23-master-key-design.md).</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class MasterKeyTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiFactory>
 {
     private static readonly byte[] AssociatedData = Encoding.UTF8.GetBytes("test");

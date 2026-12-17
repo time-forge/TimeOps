@@ -2,6 +2,7 @@ using System.Text;
 using TimeOps.Provisioning.Engine;
 using TimeOps.Provisioning.Profiles;
 using TimeOps.Provisioning.Ssh;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Provisioning.Tests;
@@ -208,6 +209,7 @@ public sealed class ProvisionEngineTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Outputs_FlowToLaterSteps_AndSensitiveOnesAreMasked()
     {
         var shell = new ScriptedShell().On("cat /token", 0, "s3cret-token").On("use-it", 0, "got s3cret-token");
@@ -226,6 +228,7 @@ public sealed class ProvisionEngineTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Inputs_TravelBase64Encoded_SoHostileValuesAreNeverParsed()
     {
         const string hostile = "'; rm -rf / # $(reboot) `id`";
@@ -242,6 +245,7 @@ public sealed class ProvisionEngineTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task SensitiveInputs_AreMaskedInLogs()
     {
         var shell = new ScriptedShell().On("login", 0, "using pw hunter2!");
@@ -306,6 +310,7 @@ public sealed class ProvisionEngineTests
         Assert.DoesNotContain(shell.Decoded, s => s.Contains("second", StringComparison.Ordinal));
     }
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Secrets_NeverAppearOnTheRemoteCommandLine()
     {
         var shell = new ScriptedShell().On("login", 0);
@@ -320,6 +325,7 @@ public sealed class ProvisionEngineTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task MultiLineSecrets_AreMaskedLineByLine()
     {
         var shell = new ScriptedShell().On("show", 0, "-----BEGIN KEY-----");

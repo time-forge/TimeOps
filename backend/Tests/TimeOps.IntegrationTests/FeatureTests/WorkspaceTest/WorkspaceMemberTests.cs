@@ -14,6 +14,7 @@ using Xunit;
 namespace TimeOps.IntegrationTests.FeatureTests.WorkspaceTest;
 
 /// <summary>Roles in a workspace (spec 2026-12-15-workspace-members-design).</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class WorkspaceMemberTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

@@ -16,6 +16,7 @@ using Xunit;
 namespace TimeOps.IntegrationTests.FeatureTests.WorkspaceTest;
 
 /// <summary>User → role in the workspace → permissions. Each test has its own factory: grants are installation-wide.</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class RolePermissionTests
 {
     private const string Migration = "_AddRolePermissions";

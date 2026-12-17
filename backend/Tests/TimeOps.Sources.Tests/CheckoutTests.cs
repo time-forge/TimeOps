@@ -1,3 +1,4 @@
+using TimeOps.Security.Tests;
 using TimeOps.Sources.Cache;
 using TimeOps.Sources.Tests.Support;
 using Xunit;
@@ -102,6 +103,7 @@ public sealed class CheckoutTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Checkout_SymlinkToSibling_ThrowsUnsafeContent()
     {
         _repo.Symlink("charts/app/common", "../common");
@@ -115,6 +117,7 @@ public sealed class CheckoutTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Checkout_SymlinkAbsolute_ThrowsUnsafeContent()
     {
         _repo.Symlink("passwd", "/etc/passwd");

@@ -27,6 +27,7 @@ using Xunit;
 namespace TimeOps.IntegrationTests.FeatureTests.UserTest;
 
 /// <summary>System admins lock, unlock and delete users; it counts from the user's next request (docs/api/users.md).</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class UserLockDeleteTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiFactory>
 {
     private const string Route = ApiRoutes.Prefix + UserEndpoints.Group;

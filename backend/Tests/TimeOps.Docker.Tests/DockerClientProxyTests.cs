@@ -1,3 +1,4 @@
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Docker.Tests;
@@ -17,6 +18,7 @@ public sealed class DockerClientProxyTests : IDisposable
     private string Dynamic => Path.Combine(_host.ProjectDirectory("timeops-proxy"), DockerClient.ProxyFileDirectory);
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task ProxyFiles_WriteListRemove_ExactBytesPrivate()
     {
         await Client.WriteProxyFileAsync(_proxy, "app-shop.yaml", Route, Ct);
@@ -80,6 +82,7 @@ public sealed class DockerClientProxyTests : IDisposable
     [InlineData("a/b.yaml")]
     [InlineData("app-shop.yml")]
     [InlineData("App-Shop.yaml")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task ProxyFiles_BadName_IsRefusedBeforeTheHost(string name)
     {
         await Assert.ThrowsAsync<ArgumentException>(() => Client.WriteProxyFileAsync(_proxy, name, Route, Ct));
@@ -130,6 +133,7 @@ public sealed class DockerClientProxyTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task ProxyAcmeError_HostnameWithPatternCharacters_IsAFixedString()
     {
         _host.Environment["FAKE_DOCKER_LOGS"] = "level=error msg=\"Unable to obtain ACME certificate for domains [shopXexample.com]\"";

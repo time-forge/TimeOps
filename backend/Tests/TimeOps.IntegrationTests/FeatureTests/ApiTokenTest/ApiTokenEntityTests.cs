@@ -1,9 +1,11 @@
 using TimeOps.Domains.Entities;
+using TimeOps.IntegrationTests.Infrastructure;
 using Xunit;
 
 namespace TimeOps.IntegrationTests.FeatureTests.ApiTokenTest;
 
 /// <summary>Rules of the <see cref="ApiToken"/> aggregate (no database).</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class ApiTokenEntityTests
 {
     private static readonly DateTime Now = new(2026, 11, 26, 8, 0, 0, DateTimeKind.Utc);

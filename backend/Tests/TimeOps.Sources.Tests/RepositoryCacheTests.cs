@@ -1,4 +1,5 @@
 using System.Text.Json;
+using TimeOps.Security.Tests;
 using TimeOps.Sources.Cache;
 using TimeOps.Sources.Git;
 using TimeOps.Sources.Tests.Support;
@@ -212,6 +213,7 @@ public sealed class RepositoryCacheTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void CacheRoot_CreatedWithMode0700()
     {
         var options = Options();

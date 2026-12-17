@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using TimeOps.Builds.Tests.Support;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Builds.Tests;
@@ -81,6 +82,7 @@ public sealed class ImageBuilderTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Build_WithSecrets_PassesThemAsFilesOnly()
     {
         var builder = Builder(out _);
@@ -208,6 +210,7 @@ public sealed class ImageBuilderTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Build_StepFails_ReportsBuildxErrorLineMasked()
     {
         _host.Environment["FAKE_BUILD_FAIL"] = "1";

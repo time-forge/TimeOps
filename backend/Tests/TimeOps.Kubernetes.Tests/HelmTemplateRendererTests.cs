@@ -1,4 +1,5 @@
 using TimeOps.Kubernetes.Rendering;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Kubernetes.Tests;
@@ -77,6 +78,7 @@ public sealed class HelmTemplateRendererTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Render_ValuesFile_IsPrivateAndDeleted()
     {
         await Renderer().RenderAsync(Repo(), Ct);
@@ -89,6 +91,7 @@ public sealed class HelmTemplateRendererTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Render_HelmFails_ThrowsWithStderr_WithoutValues()
     {
         var error = await Assert.ThrowsAsync<RenderException>(() => Renderer(exit: 1).RenderAsync(Repo("password: s3cr3t"), Ct));
@@ -98,6 +101,7 @@ public sealed class HelmTemplateRendererTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Render_HelmFails_ValueAtTheCut_MaskedBeforeTruncation()
     {
         const string value = "hunter2-very-secret";

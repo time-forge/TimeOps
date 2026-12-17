@@ -1,3 +1,4 @@
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Sources.Tests;
@@ -36,6 +37,7 @@ public sealed class SourceInputTests
     [InlineData("-https://h")]
     [InlineData("not a url")]
     [InlineData("")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Parse_Rejects(string url) =>
         Assert.Equal(SourceErrorKind.InvalidInput, Throws(() => SourceLocation.Parse(url, "ws", Options)).Kind);
 
@@ -63,6 +65,7 @@ public sealed class SourceInputTests
     [InlineData("a:b")]
     [InlineData("a\\b")]
     [InlineData("a\tb")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void ValidateRevision_Rejects(string revision) =>
         Assert.Equal(SourceErrorKind.InvalidInput, Throws(() => SourceInput.ValidateRevision(revision)).Kind);
 
@@ -84,6 +87,7 @@ public sealed class SourceInputTests
     [InlineData("a//b")]
     [InlineData("a\\b")]
     [InlineData("-a")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void NormalizeSubPath_Rejects(string path) =>
         Assert.Equal(SourceErrorKind.InvalidInput, Throws(() => SourceInput.NormalizeSubPath(path)).Kind);
 
@@ -98,6 +102,7 @@ public sealed class SourceInputTests
     public void NormalizeSubPath_Normalizes(string? input, string? expected) => Assert.Equal(expected, SourceInput.NormalizeSubPath(input));
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void HttpsToken_ToString_DoesNotContainToken()
     {
         SourceCredentials credentials = new SourceCredentials.HttpsToken("me", "s3cr3t-token");

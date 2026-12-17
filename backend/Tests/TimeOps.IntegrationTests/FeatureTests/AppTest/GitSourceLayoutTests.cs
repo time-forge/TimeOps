@@ -1,4 +1,5 @@
 using TimeOps.Infra.Services.Apps;
+using TimeOps.IntegrationTests.Infrastructure;
 using Xunit;
 
 namespace TimeOps.IntegrationTests.FeatureTests.AppTest;
@@ -38,6 +39,7 @@ public sealed class GitSourceLayoutTests : IDisposable
     [InlineData("../outside.yaml")]
     [InlineData("/etc/passwd")]
     [InlineData("env/../../x.yaml")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Read_ValueFileOutsideTheChart_Refused(string file)
     {
         Write("Chart.yaml", "apiVersion: v2\nname: app\nversion: 0.1.0");
@@ -110,6 +112,7 @@ public sealed class GitSourceLayoutTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Read_YamlNameIsADirectoryLink_Skipped()
     {
         // A *.yaml name that links to a directory is not a manifest file: it is not read (and never throws an IO error).

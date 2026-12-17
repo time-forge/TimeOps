@@ -208,6 +208,7 @@ public sealed class AppTests(ClusterApiFactory api) : IClassFixture<ClusterApiFa
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task OtherWorkspace_IsNotFound()
     {
         var (ws, clusterId) = await SeedAsync();

@@ -19,4 +19,9 @@
         <ProjectReference Include="..\..\Src\TimeOps.Docker\TimeOps.Docker.csproj" />
     </ItemGroup>
 
+    <!-- The security trait, one source for the test projects (docs/security.md SEC-101). -->
+    <ItemGroup>
+        <Compile Include="..\TimeOps.Security.Tests\TestTraits.cs" Link="TestTraits.cs" />
+    </ItemGroup>
+
 </Project>

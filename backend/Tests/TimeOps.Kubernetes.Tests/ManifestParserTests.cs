@@ -1,4 +1,5 @@
 using TimeOps.Kubernetes.Manifests;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Kubernetes.Tests;
@@ -105,6 +106,7 @@ public sealed class HelmValuesTests
     [InlineData("just text")]
     [InlineData("a: 1\n---\nb: 2")]
     [InlineData("password: [unclosed")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Validate_NotOneMapping_IsInvalid_WithoutContent(string yaml)
     {
         var error = TimeOps.Kubernetes.Rendering.HelmValues.Validate(yaml);

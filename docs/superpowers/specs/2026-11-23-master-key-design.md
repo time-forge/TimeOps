@@ -2,7 +2,7 @@
 
 **Status:** phase 1 built (2026-11-23): `Infra/Security` (`EncryptionOptions`, `MasterKey`, `IMasterKeySource`,
 `MasterKeyCipher`, `MasterKeyXmlEncryptor` / `Decryptor`, `KeyRingProtection`), `Api/Configs/EncryptionConfig`
-(validation on start, `appsettings.{Environment}.local.json`), tests `FeatureTests/SecurityTest/MasterKeyTests` on
+(validation on start, `appsettings.{Environment}.local.json`), tests `FeatureTests/SecurityTest/Encryption/MasterKeyTests` on
 SQLite and Postgres. Phase 2 (rotation) not started: backlog in `docs/roadmap.md` §9.1.
 
 TimeOps encrypts every stored secret (credentials, kubeconfigs, workspace secrets, application YAML / values) through

@@ -118,6 +118,7 @@ public sealed class WorkspaceSettingsTests(ClusterApiFactory api) : IClassFixtur
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task OnlyAdminsOfTheWorkspace_CanChange_EveryoneReads()
     {
         var ws = await TestWorkspace.CreateAsync(api);

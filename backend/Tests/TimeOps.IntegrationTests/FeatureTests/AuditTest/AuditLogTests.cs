@@ -64,6 +64,7 @@ public sealed class AuditLogTests(ServerApiFactory api) : IClassFixture<ServerAp
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task List_OtherWorkspace_SeesNothingOfIt()
     {
         var owner = await TestWorkspace.CreateAsync(api);

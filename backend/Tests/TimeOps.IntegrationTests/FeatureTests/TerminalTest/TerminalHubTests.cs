@@ -113,6 +113,7 @@ public sealed class TerminalHubTests(ServerApiFactory api) : IClassFixture<Serve
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task OtherConnection_CannotUseSession()
     {
         var (client, id, fake) = await OpenSessionAsync();
@@ -128,6 +129,7 @@ public sealed class TerminalHubTests(ServerApiFactory api) : IClassFixture<Serve
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Open_HostKeyChanged_ReturnsMismatch()
     {
         var (ws, serverId, host) = await ServerAsync();
@@ -141,6 +143,7 @@ public sealed class TerminalHubTests(ServerApiFactory api) : IClassFixture<Serve
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Open_ServerOfAnotherWorkspace_ReturnsNotFound()
     {
         var (_, serverId, _) = await ServerAsync();
@@ -179,6 +182,7 @@ public sealed class TerminalHubTests(ServerApiFactory api) : IClassFixture<Serve
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Logout_ClosesUsersSessions()
     {
         var (client, id, fake) = await OpenSessionAsync();
@@ -195,6 +199,7 @@ public sealed class TerminalHubTests(ServerApiFactory api) : IClassFixture<Serve
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task LockOrDeleteUser_ClosesOnlyTheirSessions(bool delete)
     {
         var (ws, serverId, _) = await ServerAsync();

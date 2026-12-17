@@ -38,6 +38,7 @@ public sealed class ServerTests(ServerApiFactory api) : IClassFixture<ServerApiF
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Create_WithPassword_SavesFactsMetricsAndPinsHostKey()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -75,6 +76,7 @@ public sealed class ServerTests(ServerApiFactory api) : IClassFixture<ServerApiF
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Create_WithSshKey_StoresKeyFingerprintNeverTheSecret()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -122,6 +124,7 @@ public sealed class ServerTests(ServerApiFactory api) : IClassFixture<ServerApiF
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Create_WithOtherFingerprintThanPresented_ReturnsConflictAndSavesNothing()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -179,6 +182,7 @@ public sealed class ServerTests(ServerApiFactory api) : IClassFixture<ServerApiF
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Get_FromAnotherWorkspace_ReturnsNotFound()
     {
         var owner = await TestWorkspace.CreateAsync(api);
@@ -204,6 +208,7 @@ public sealed class ServerTests(ServerApiFactory api) : IClassFixture<ServerApiF
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Update_TrustNewHostKey_RepinsAndKeepsCredential()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -234,6 +239,7 @@ public sealed class ServerTests(ServerApiFactory api) : IClassFixture<ServerApiF
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Update_KeptCredentialOnAnotherHost_IsRefused()
     {
         var ws = await TestWorkspace.CreateAsync(api);

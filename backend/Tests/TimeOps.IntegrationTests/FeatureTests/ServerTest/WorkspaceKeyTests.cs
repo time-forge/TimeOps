@@ -37,6 +37,7 @@ public sealed class WorkspaceKeyTests(ServerApiFactory api) : IClassFixture<Serv
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Get_EachWorkspaceHasItsOwnKey()
     {
         var a = await GetKeyAsync(await TestWorkspace.CreateAsync(api));
@@ -46,6 +47,7 @@ public sealed class WorkspaceKeyTests(ServerApiFactory api) : IClassFixture<Serv
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Get_NeverReturnsThePrivateKey()
     {
         var ws = await TestWorkspace.CreateAsync(api);

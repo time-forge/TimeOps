@@ -1,5 +1,6 @@
 using TimeOps.Kubernetes.Manifests;
 using TimeOps.Kubernetes.Secrets;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Kubernetes.Tests;
@@ -106,6 +107,7 @@ public sealed class SecretDeliveryTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Leak_EnvValue_And_ConfigMap_Reported_SecretDataNot()
     {
         var leaks = LeakScanner.Find(Render(Secret("newpass"), """
@@ -124,11 +126,13 @@ public sealed class SecretDeliveryTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Leak_ShortValue_Ignored() =>
         Assert.Empty(LeakScanner.Find(Render("apiVersion: v1\nkind: ConfigMap\nmetadata: { name: c }\ndata: { a: \"123\" }"),
             new Dictionary<string, string> { ["PIN"] = "123" }));
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Mask_LongestFirst_ShortIgnored()
     {
         var mask = new ValueMask(["pass", "password-long", "ab"]);
@@ -142,6 +146,7 @@ public sealed class SecretDeliveryTests
     [InlineData("line-one\nline-two", "got \"line-one\\nline-two\"")]                // escaped newline
     [InlineData("tab\there-pass", "got \"tab\\there-pass\"")]                        // escaped tab
     [InlineData("<a&b>pass", "got \"\\u003ca\\u0026b\\u003epass\"")]              // Go encoding/json HTML escapes
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Mask_EscapedForms_AreMasked(string value, string text)
     {
         var masked = new ValueMask([value]).Mask(text);
@@ -153,6 +158,7 @@ public sealed class SecretDeliveryTests
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Mask_MultiLineValue_EachLineMasked_ShortLinesIgnored()
     {
         var mask = new ValueMask(["-----BEGIN KEY-----\nMIIEsecretline\nab\n-----END KEY-----\n"]);

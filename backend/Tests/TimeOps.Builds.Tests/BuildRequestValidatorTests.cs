@@ -1,4 +1,5 @@
 using TimeOps.Builds.Tests.Support;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Builds.Tests;
@@ -41,6 +42,7 @@ public sealed class BuildRequestValidatorTests : IDisposable
     [InlineData("./Dockerfile")]
     [InlineData("docker\\api.Dockerfile")]
     [InlineData("")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Validate_WithDockerfileOutsideContext_ThrowsInvalidRequest(string path) => AssertInvalid(Valid() with { DockerfilePath = path });
 
     [Fact]
@@ -116,6 +118,7 @@ public sealed class BuildRequestValidatorTests : IDisposable
 
     [Theory]
     [InlineData("runtime\n")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void Validate_WithTrailingLineBreakInTarget_ThrowsInvalidRequest(string target) => AssertInvalid(Valid() with { Target = target });
 
     [Fact]
@@ -134,6 +137,7 @@ public sealed class BuildRequestValidatorTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public void ToString_OfRegistryLogin_DoesNotShowPassword() =>
         Assert.DoesNotContain("s3cret", new RegistryLogin("ghcr.io", "u", "s3cret").ToString(), StringComparison.Ordinal);
 

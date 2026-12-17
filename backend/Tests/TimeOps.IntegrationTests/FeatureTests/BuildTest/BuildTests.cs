@@ -177,6 +177,7 @@ public sealed class BuildTests(BuildApiFactory api) : IClassFixture<BuildApiFact
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Start_PathOutsideRoots_OrLinkedOut_ReturnsPathNotAllowed()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -192,6 +193,7 @@ public sealed class BuildTests(BuildApiFactory api) : IClassFixture<BuildApiFact
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Build_ContextLinkedOutOfSource_Fails()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -306,6 +308,7 @@ public sealed class BuildTests(BuildApiFactory api) : IClassFixture<BuildApiFact
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task OtherWorkspace_CannotReadCancelOrRebuildABuild()
     {
         var ws = await TestWorkspace.CreateAsync(api);

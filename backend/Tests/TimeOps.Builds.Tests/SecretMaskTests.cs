@@ -1,7 +1,9 @@
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Builds.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class SecretMaskTests
 {
     [Fact]

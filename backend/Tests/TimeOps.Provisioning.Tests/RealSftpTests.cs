@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using TimeOps.Provisioning.Ssh;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Provisioning.Tests;
@@ -65,6 +66,7 @@ public sealed class RealSftpTests : IAsyncLifetime
     private static async Task<SftpFailure> FailureAsync(Func<Task> action) => (await Assert.ThrowsAsync<SftpOperationException>(action)).Failure;
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Connect_AnotherHostKey_IsRefused()
     {
         var error = await Assert.ThrowsAsync<SshConnectException>(() =>
@@ -121,6 +123,7 @@ public sealed class RealSftpTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task RenameAndDelete_ActOnTheLink_NeverOnItsTarget()
     {
         await UserAsync("mkdir -p keep; echo x > keep/a; ln -s keep link; mkdir tree; ln -s ../keep tree/inner; echo y > tree/b");

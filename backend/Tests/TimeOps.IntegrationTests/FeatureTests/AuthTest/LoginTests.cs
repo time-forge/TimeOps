@@ -10,6 +10,7 @@ using Xunit;
 
 namespace TimeOps.IntegrationTests.FeatureTests.AuthTest;
 
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class LoginTests
 {
     private const string WrongPassword = "Wrong-Passw0rd!";

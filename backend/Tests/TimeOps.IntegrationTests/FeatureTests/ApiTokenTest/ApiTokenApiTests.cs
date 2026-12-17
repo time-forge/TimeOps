@@ -14,6 +14,7 @@ using static TimeOps.IntegrationTests.FeatureTests.ApiTokenTest.ApiTokenRequests
 namespace TimeOps.IntegrationTests.FeatureTests.ApiTokenTest;
 
 /// <summary>Personal access tokens through <c>/api/v1/auth/tokens</c> and <c>/api/v1/admin/tokens</c>.</summary>
+[Trait(TestTraits.Category, TestTraits.Security)]
 public sealed class ApiTokenApiTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

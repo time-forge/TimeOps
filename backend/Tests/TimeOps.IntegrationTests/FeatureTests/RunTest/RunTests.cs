@@ -78,6 +78,7 @@ public sealed class RunTests(ServerApiFactory api) : IClassFixture<ServerApiFact
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Run_SensitiveOutput_NeverStored()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -229,6 +230,7 @@ public sealed class RunTests(ServerApiFactory api) : IClassFixture<ServerApiFact
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Run_OfAnotherWorkspace_IsNotFound()
     {
         var owner = await TestWorkspace.CreateAsync(api);
@@ -333,6 +335,7 @@ public sealed class RunTests(ServerApiFactory api) : IClassFixture<ServerApiFact
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Start_ProfileIdOfAnotherWorkspace_IsNotFound()
     {
         var owner = await TestWorkspace.CreateAsync(api);

@@ -78,6 +78,7 @@ public sealed class TestConnectionTests(ServerApiFactory api) : IClassFixture<Se
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Test_StoredCredentialWhenKeyChanged_RequiresPinnedKeyBeforeAuthenticating()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -95,6 +96,7 @@ public sealed class TestConnectionTests(ServerApiFactory api) : IClassFixture<Se
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Test_StoredCredentialOnAnotherHost_IsRefused()
     {
         var ws = await TestWorkspace.CreateAsync(api);
@@ -109,6 +111,7 @@ public sealed class TestConnectionTests(ServerApiFactory api) : IClassFixture<Se
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task Test_NewCredentialWhenKeyChanged_IsOkAndFlagsTheChange()
     {
         var ws = await TestWorkspace.CreateAsync(api);
