@@ -36,6 +36,25 @@ agents.
 Create a custom rule with **Client IP**, **is in** and the address or network, then **Block now**. With **And** and a **Path** it
 blocks them there only.
 
+## Limit how often a client may call
+
+Example: each client may send 60 requests per minute to the address AI agents use, `/mcp`.
+
+1. Under **Rate limit rules**, press **Create rule** and enter a name, such as `AI agents`.
+2. Pick **Path**, **starts with**, and enter `/mcp`.
+3. Under **When the rate exceeds…**, enter `60` requests and a period of `1` minute.
+4. Leave **Log only** and press **Create rule**. Nobody is limited yet.
+5. Work for a day, then read the log of TimeOps (`docker logs timeops`): it names the rule and the address of each client that
+   went over the limit. If clients you know are there, raise the number.
+6. Click the rule, choose **Block now** and press **Save**. It applies at once.
+
+A client over the limit now gets "Too many requests" (429) until the period ends. Other clients go on as before.
+
+- **The number is per address, not per person.** An office or VPN often shares one address, and so can agents that run in
+  the cloud: 10 people who need 20 requests each need a limit of at least 200.
+- **Keep the path narrow.** `/` or `/api` also counts the pages of TimeOps, and opening one page sends many requests.
+- **The sign-in has its limit already**: [the sign-in rule](#the-sign-in-rule).
+
 ## What TimeOps sees as the client's address
 
 Check **Your address now** in the form of a custom rule before you block anyone.
