@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { z } from "zod"
 
 import { ApiTokensCard } from "@/components/api-tokens/api-tokens-card"
+import { SecurityRulesCard } from "@/components/security-rules/security-rules-card"
 import { InstanceDomainCard } from "@/components/settings/instance-domain-card"
 import { NavigationCard } from "@/components/settings/navigation-card"
 import { PageHeader } from "@/components/shared/page-header"
@@ -10,13 +11,16 @@ import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { SYSTEM_ADMIN_ROLE } from "@/lib/api-token"
 import { PageTabs } from "@/components/shared/page-tabs"
 
-const TABS = ["general", "access-tokens", "instance-domain"] as const
+const TABS = ["general", "access-tokens", "instance-domain", "security"] as const
 type Tab = (typeof TABS)[number]
+/** Installation-wide: a link to one opens General for everyone but system admins. */
+const SYSTEM_ADMIN_TABS: readonly Tab[] = ["instance-domain", "security"]
 
 const TAB_LABELS: Record<Tab, string> = {
   general: "General",
   "access-tokens": "Access tokens",
   "instance-domain": "Instance domain",
+  security: "Security",
 }
 
 const searchSchema = z.object({
@@ -34,8 +38,7 @@ function SettingsPage() {
   const navigate = useNavigate({ from: Route.fullPath })
   const search = Route.useSearch()
   const isSystemAdmin = useGetMe().data?.roles.includes(SYSTEM_ADMIN_ROLE) ?? false
-  // Instance domain is for system admins only; a link to it opens General for everyone else.
-  const tabs = TABS.filter((t) => t !== "instance-domain" || isSystemAdmin)
+  const tabs = TABS.filter((t) => isSystemAdmin || !SYSTEM_ADMIN_TABS.includes(t))
   const tab: Tab = search.tab && tabs.includes(search.tab) ? search.tab : "general"
 
   return (
@@ -50,6 +53,7 @@ function SettingsPage() {
       {tab === "general" && <NavigationCard workspaceId={workspaceId} />}
       {tab === "access-tokens" && <ApiTokensCard />}
       {tab === "instance-domain" && <InstanceDomainCard workspaceId={workspaceId} />}
+      {tab === "security" && <SecurityRulesCard />}
     </div>
   )
 }

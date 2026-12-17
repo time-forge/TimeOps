@@ -1,6 +1,6 @@
 # Locked out by a security rule
 
-A security rule that is too strict (for example 5 requests per hour on `/`) makes TimeOps answer **"Too many requests from your
+A [security rule](security-rules.md) that is too strict (for example 5 requests per hour on `/`) makes TimeOps answer **"Too many requests from your
 network"** to everyone, the page where you would change the rule included. Switch the rules off on the machine that runs
 TimeOps.
 

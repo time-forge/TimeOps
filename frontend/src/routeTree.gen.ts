@@ -67,6 +67,8 @@ import { Route as AppDockerHostsHostIdNetworksRouteImport } from './routes/_app/
 import { Route as AppDockerHostsHostIdOverviewRouteImport } from './routes/_app/docker-hosts/$hostId/overview'
 import { Route as AppDockerHostsHostIdVolumesRouteImport } from './routes/_app/docker-hosts/$hostId/volumes'
 import { Route as AppServersServerIdTerminalRouteImport } from './routes/_app/servers/$serverId_.terminal'
+import { Route as AppSettingsSecurityRulesRuleIdRouteImport } from './routes/_app/settings_/security-rules/$ruleId'
+import { Route as AppSettingsSecurityRulesNewRouteImport } from './routes/_app/settings_/security-rules/new'
 import { Route as AppDockerHostsHostIdContainersIndexRouteImport } from './routes/_app/docker-hosts/$hostId/containers/index'
 import { Route as AppDockerHostsHostIdContainersContainerRouteImport } from './routes/_app/docker-hosts/$hostId/containers/$container'
 import { Route as AppDockerHostsHostIdImagesIndexRouteImport } from './routes/_app/docker-hosts/$hostId/images/index'
@@ -383,6 +385,18 @@ const AppServersServerIdTerminalRoute =
     path: '/servers/$serverId/terminal',
     getParentRoute: () => AppRoute,
   } as any)
+const AppSettingsSecurityRulesRuleIdRoute =
+  AppSettingsSecurityRulesRuleIdRouteImport.update({
+    id: '/settings_/security-rules/$ruleId',
+    path: '/settings/security-rules/$ruleId',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppSettingsSecurityRulesNewRoute =
+  AppSettingsSecurityRulesNewRouteImport.update({
+    id: '/settings_/security-rules/new',
+    path: '/settings/security-rules/new',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppDockerHostsHostIdContainersIndexRoute =
   AppDockerHostsHostIdContainersIndexRouteImport.update({
     id: '/containers/',
@@ -464,6 +478,8 @@ export interface FileRoutesByFullPath {
   '/docker-hosts/$hostId/overview': typeof AppDockerHostsHostIdOverviewRoute
   '/docker-hosts/$hostId/volumes': typeof AppDockerHostsHostIdVolumesRoute
   '/servers/$serverId/terminal': typeof AppServersServerIdTerminalRoute
+  '/settings/security-rules/$ruleId': typeof AppSettingsSecurityRulesRuleIdRoute
+  '/settings/security-rules/new': typeof AppSettingsSecurityRulesNewRoute
   '/clusters/$clusterId/': typeof AppClustersClusterIdIndexRoute
   '/docker-hosts/$hostId/': typeof AppDockerHostsHostIdIndexRoute
   '/docker-hosts/$hostId/containers/$container': typeof AppDockerHostsHostIdContainersContainerRoute
@@ -525,6 +541,8 @@ export interface FileRoutesByTo {
   '/docker-hosts/$hostId/overview': typeof AppDockerHostsHostIdOverviewRoute
   '/docker-hosts/$hostId/volumes': typeof AppDockerHostsHostIdVolumesRoute
   '/servers/$serverId/terminal': typeof AppServersServerIdTerminalRoute
+  '/settings/security-rules/$ruleId': typeof AppSettingsSecurityRulesRuleIdRoute
+  '/settings/security-rules/new': typeof AppSettingsSecurityRulesNewRoute
   '/clusters/$clusterId': typeof AppClustersClusterIdIndexRoute
   '/docker-hosts/$hostId': typeof AppDockerHostsHostIdIndexRoute
   '/docker-hosts/$hostId/containers/$container': typeof AppDockerHostsHostIdContainersContainerRoute
@@ -590,6 +608,8 @@ export interface FileRoutesById {
   '/_app/docker-hosts/$hostId/overview': typeof AppDockerHostsHostIdOverviewRoute
   '/_app/docker-hosts/$hostId/volumes': typeof AppDockerHostsHostIdVolumesRoute
   '/_app/servers/$serverId_/terminal': typeof AppServersServerIdTerminalRoute
+  '/_app/settings_/security-rules/$ruleId': typeof AppSettingsSecurityRulesRuleIdRoute
+  '/_app/settings_/security-rules/new': typeof AppSettingsSecurityRulesNewRoute
   '/_app/clusters/$clusterId/': typeof AppClustersClusterIdIndexRoute
   '/_app/docker-hosts/$hostId/': typeof AppDockerHostsHostIdIndexRoute
   '/_app/docker-hosts/$hostId/containers/$container': typeof AppDockerHostsHostIdContainersContainerRoute
@@ -655,6 +675,8 @@ export interface FileRouteTypes {
     | '/docker-hosts/$hostId/overview'
     | '/docker-hosts/$hostId/volumes'
     | '/servers/$serverId/terminal'
+    | '/settings/security-rules/$ruleId'
+    | '/settings/security-rules/new'
     | '/clusters/$clusterId/'
     | '/docker-hosts/$hostId/'
     | '/docker-hosts/$hostId/containers/$container'
@@ -716,6 +738,8 @@ export interface FileRouteTypes {
     | '/docker-hosts/$hostId/overview'
     | '/docker-hosts/$hostId/volumes'
     | '/servers/$serverId/terminal'
+    | '/settings/security-rules/$ruleId'
+    | '/settings/security-rules/new'
     | '/clusters/$clusterId'
     | '/docker-hosts/$hostId'
     | '/docker-hosts/$hostId/containers/$container'
@@ -780,6 +804,8 @@ export interface FileRouteTypes {
     | '/_app/docker-hosts/$hostId/overview'
     | '/_app/docker-hosts/$hostId/volumes'
     | '/_app/servers/$serverId_/terminal'
+    | '/_app/settings_/security-rules/$ruleId'
+    | '/_app/settings_/security-rules/new'
     | '/_app/clusters/$clusterId/'
     | '/_app/docker-hosts/$hostId/'
     | '/_app/docker-hosts/$hostId/containers/$container'
@@ -1202,6 +1228,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppServersServerIdTerminalRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings_/security-rules/$ruleId': {
+      id: '/_app/settings_/security-rules/$ruleId'
+      path: '/settings/security-rules/$ruleId'
+      fullPath: '/settings/security-rules/$ruleId'
+      preLoaderRoute: typeof AppSettingsSecurityRulesRuleIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings_/security-rules/new': {
+      id: '/_app/settings_/security-rules/new'
+      path: '/settings/security-rules/new'
+      fullPath: '/settings/security-rules/new'
+      preLoaderRoute: typeof AppSettingsSecurityRulesNewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/docker-hosts/$hostId/containers/': {
       id: '/_app/docker-hosts/$hostId/containers/'
       path: '/containers'
@@ -1344,6 +1384,8 @@ interface AppRouteChildren {
   AppServersIndexRoute: typeof AppServersIndexRoute
   AppUsersIndexRoute: typeof AppUsersIndexRoute
   AppServersServerIdTerminalRoute: typeof AppServersServerIdTerminalRoute
+  AppSettingsSecurityRulesRuleIdRoute: typeof AppSettingsSecurityRulesRuleIdRoute
+  AppSettingsSecurityRulesNewRoute: typeof AppSettingsSecurityRulesNewRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1383,6 +1425,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppServersIndexRoute: AppServersIndexRoute,
   AppUsersIndexRoute: AppUsersIndexRoute,
   AppServersServerIdTerminalRoute: AppServersServerIdTerminalRoute,
+  AppSettingsSecurityRulesRuleIdRoute: AppSettingsSecurityRulesRuleIdRoute,
+  AppSettingsSecurityRulesNewRoute: AppSettingsSecurityRulesNewRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

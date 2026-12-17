@@ -41,6 +41,7 @@ YAML, with your values.
 ## Settings
 
 - [Navigation](navigation.md): show Docker menus, Kubernetes menus or both, for the whole workspace
+- [Security rules](security-rules.md): limit how many requests one client may send to TimeOps; try a rule with Log only first
 
 ## Sign-in
 

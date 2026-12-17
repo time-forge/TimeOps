@@ -5221,7 +5221,7 @@ export interface components {
             items: components["schemas"]["SecurityRuleResponse"][];
         };
         /** @enum {unknown} */
-        SecurityRuleOperator: "in" | "not_in" | "starts_with";
+        SecurityRuleOperator: "in" | "not_in" | "starts_with" | "not_starts_with" | "wildcard";
         SecurityRuleRateLimit: {
             /** Format: int32 */
             permitLimit: number;

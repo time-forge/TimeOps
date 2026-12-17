@@ -157,7 +157,7 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 - [~] **SEC-40 Rule engine** · M · spec `docs/superpowers/specs/2026-12-17-security-rules-design.md` · started 2026-12-17
   Done: step 1, the library `Core/TimeOps.Security` (rules, matching, validation, snapshot) with its tests;
   step 2, `Core/TimeOps.Security.AspNetCore` (middleware, counters, refresh);
-  step 3, TimeOps uses them (SEC-45).
+  steps 3 and 4, TimeOps uses them: table, API and UI (SEC-45). Open: the fields and lists of SEC-41 to SEC-43.
   The spec is the first part (inbound, a library without a database in `Core/`); it replaces "in Application" below.
   Pure code in Application, unit tests only, no UI. Conditions: `client_ip` and `host` (inbound), `domain`, `ip`,
   `port`, `scheme` (outbound), `purpose` (`ui`, `mcp`, `api`, `git`, `chart`, `registry`, `kubernetes`, `ssh`,
@@ -185,9 +185,10 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 - [ ] **SEC-44 Push IP rules to Traefik** · M · later
   Write the inbound IP rules as a Traefik `ipAllowList` middleware on the instance route (file provider), so refused
   clients never reach the Api. Optional second layer; the Api stays the authority.
-- [~] **SEC-45 Rate limit rules** · M · depends on SEC-40 · started 2026-12-17
+- [x] **SEC-45 Rate limit rules** · M · depends on SEC-40 · done 2026-12-17
   Done: table `security_rules`, API (`docs/api/security-rules.md`), sign-in as a system rule, the ways back in
-  (`disable-security-rules`, `Security:RulesEnabled=false`); tests `SecurityTest/Rules/`. Open: the UI (step 4).
+  (`disable-security-rules`, `Security:RulesEnabled=false`); tests `SecurityTest/Rules/`;
+  the UI, Settings → Security (`docs/user-guide/security-rules.md`).
   Settings → Security: system admins limit requests by path, method and client IP, without a restart; the sign-in limit
   (SEC-21) becomes the first rule, created by TimeOps and not deletable. Same spec as SEC-40, phase A.
 
