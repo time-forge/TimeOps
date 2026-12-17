@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Net.Http.Headers;
 using TimeOps.Api;
 using TimeOps.Api.Configs;
 using TimeOps.Api.Endpoints;
@@ -31,6 +32,14 @@ public class SecurityRuleFactory : TimeOpsApiFactory
     public HttpClient ClientFrom(string peer) =>
         new(Server.CreateHandler(context => context.Connection.RemoteIpAddress = IPAddress.Parse(peer))) { BaseAddress = Server.BaseAddress };
 
+    /// <summary>The system admin at <paramref name="peer"/>.</summary>
+    public async Task<HttpClient> AdminFromAsync(string peer)
+    {
+        var client = ClientFrom(peer);
+        client.DefaultRequestHeaders.Add(HeaderNames.Cookie, await GetAuthCookieAsync());
+        return client;
+    }
+
     public async Task<HttpResponseMessage> GetAsync(string path, string peer)
     {
         using var http = ClientFrom(peer);
@@ -58,6 +67,11 @@ internal static class SecurityRuleRequests
         new(name, SecurityRuleKind.RateLimit, action, enabled,
             [[new SecurityRuleCondition(SecurityRuleField.Path, SecurityRuleOperator.StartsWith, [path])]],
             new SecurityRuleRateLimit(MinLimit, 60));
+
+    /// <summary>A custom rule on the client's address.</summary>
+    public static CreateSecurityRuleRequest Address(SecurityRuleOperator op, params string[] addresses) =>
+        new("Test addresses", SecurityRuleKind.Custom, SecurityRuleAction.Block, true,
+            [[new SecurityRuleCondition(SecurityRuleField.ClientIp, op, addresses)]], null);
 
     /// <summary>The same rule, sent back.</summary>
     public static UpdateSecurityRuleRequest Edit(this SecurityRuleResponse rule) =>

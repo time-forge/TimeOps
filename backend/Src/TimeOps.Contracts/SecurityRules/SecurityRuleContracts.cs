@@ -1,17 +1,20 @@
 namespace TimeOps.Contracts.SecurityRules;
 
+/// <summary><c>rate_limit</c> counts matching requests per client; <c>custom</c> decides at once, without a number.</summary>
 public enum SecurityRuleKind
 {
     RateLimit,
+    Custom,
 }
 
-/// <summary><c>block</c> refuses with 429; <c>log</c> refuses nobody and only logs.</summary>
+/// <summary><c>block</c> refuses with 429 (a custom rule with 403); <c>log</c> refuses nobody and only logs.</summary>
 public enum SecurityRuleAction
 {
     Block,
     Log,
 }
 
+/// <summary><c>client_ip</c> is for custom rules only: a rate limit counts every client on its own.</summary>
 public enum SecurityRuleField
 {
     Path,
@@ -47,7 +50,7 @@ public interface ISecurityRuleRequest
 }
 
 /// <param name="Conditions">Groups: the rule matches when all conditions of any group match.</param>
-/// <param name="RateLimit">Required for kind <c>rate_limit</c>.</param>
+/// <param name="RateLimit">Required for kind <c>rate_limit</c>, null for <c>custom</c>.</param>
 public sealed record CreateSecurityRuleRequest(
     string Name,
     SecurityRuleKind Kind,
@@ -83,5 +86,6 @@ public sealed record SecurityRuleResponse(
     DateTime? UpdatedAt);
 
 /// <param name="RulesEnabled">False when the host's configuration ignores every rule but the system rules.</param>
+/// <param name="ClientIp">The caller's address as the rules see it; null when unknown.</param>
 /// <param name="Items">In order, system rules first.</param>
-public sealed record SecurityRuleListResponse(bool RulesEnabled, IReadOnlyList<SecurityRuleResponse> Items);
+public sealed record SecurityRuleListResponse(bool RulesEnabled, string? ClientIp, IReadOnlyList<SecurityRuleResponse> Items);

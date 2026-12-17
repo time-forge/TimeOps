@@ -137,6 +137,13 @@ public sealed class RuleValidatorTests
         AssertProblem(Rule([Valid]) with { RateLimit = new RateLimit(permits, TimeSpan.FromSeconds(seconds)) }, field);
 
     [Fact]
+    public void Validate_CustomRule_HasNoNumbers()
+    {
+        Assert.Empty(RuleValidator.Validate(Custom([Valid])));
+        AssertProblem(Custom([Valid]) with { RateLimit = new RateLimit(20, TimeSpan.FromMinutes(1)) }, "rateLimit");
+    }
+
+    [Fact]
     public void Validate_RateLimitRuleWithoutNumbers_IsRefused() => AssertProblem(Rule([Valid]) with { RateLimit = null }, "rateLimit");
 
     [Fact]

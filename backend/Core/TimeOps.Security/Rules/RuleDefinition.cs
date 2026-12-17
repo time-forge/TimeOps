@@ -4,6 +4,9 @@ public enum RuleKind
 {
     /// <summary>Counts matching requests per client (<see cref="RuleDefinition.RateLimit"/>).</summary>
     RateLimit,
+
+    /// <summary>Decides at once, without counting: a matching request is refused (or only logged).</summary>
+    Custom,
 }
 
 public enum RuleAction

@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace TimeOps.Application.Abstractions;
 
 /// <summary>
@@ -13,6 +15,9 @@ public interface ICurrentActor
 
     /// <summary>W3C trace id of the current request, when there is one.</summary>
     string? TraceId { get; }
+
+    /// <summary>The address the current request came from (the real client's, not a trusted proxy's); null without one.</summary>
+    IPAddress? ClientIp => null;
 }
 
 /// <summary>No user (workers, CLI, tests without a request).</summary>

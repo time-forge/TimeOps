@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.SignalR;
 using TimeOps.Application.Abstractions;
@@ -20,6 +21,8 @@ public sealed class HttpCurrentActor(IHttpContextAccessor accessor) : ICurrentAc
     public string? Name => User?.Identity?.Name;
 
     public string? TraceId => accessor.HttpContext is { } http ? ApiResults.TraceId(http) : Activity.Current?.TraceId.ToString();
+
+    public IPAddress? ClientIp => accessor.HttpContext?.Connection.RemoteIpAddress;
 
     /// <summary>Called by <see cref="HubActorFilter"/> for the invocation's scope.</summary>
     internal void UseHubUser(ClaimsPrincipal? user) => _hubUser = user;

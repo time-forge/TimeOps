@@ -999,7 +999,7 @@ never during a request. A row with `system_key` is a rule TimeOps brings (`Syste
 | `name` | string(100) | no | Shown in the list and written to the log |
 | `normalized_name` | string(100) | no | Upper case; unique |
 | `system_key` | string(50) | yes | `sign_in`; null = a rule someone created. Set: never deleted (service and repository refuse) |
-| `kind` | string(20) | no | `rate_limit` |
+| `kind` | string(20) | no | `rate_limit`, or `custom` (allow- and blocklists, SEC-42); never changes |
 | `action` | string(20) | no | `block`, `log` |
 | `position` | int | no | Order in the list; 0 = system rules |
 | `enabled` | bool | no | |
@@ -1579,7 +1579,7 @@ permission in code (`IWorkspaceAccessService.ListPermissionsAsync`). The migrati
 | `base_domains` | unique `(workspace_id, cluster_id, name)` (now) | The same per cluster (later); FK index |
 | `settings` | unique `(key)` where `workspace_id IS NULL` (`ux_settings_installation_key`, now) | One installation row per section (NULLs never collide in a plain unique index); `FindAsync(null, key)` |
 | `settings` | unique `(workspace_id, key)` where `workspace_id IS NOT NULL` (`ux_settings_workspace_key`, now) | One row per workspace and section (the first-save race); `FindAsync(workspaceId, key)`; FK index |
-| `security_rules` | unique `(normalized_name)` | "Name taken" (the save decides). Lists read the whole table (at most 50 rules and the system rules): no other index |
+| `security_rules` | unique `(normalized_name)` | "Name taken" (the save decides). Lists read the whole table (at most 50 rules of each kind and the system rules): no other index |
 | `security_rules` | unique `(system_key)` where `system_key IS NOT NULL` | One row per system rule (two replicas starting at once); `SystemKeyExistsAsync` |
 | `outbox_messages` | `(status, next_attempt_at)` (now) | Outbox worker: due pending groups, expired leases, processed cleanup (all workspaces) |
 | `outbox_messages` | `(type, aggregate_id, status)` (now) | Claim of one group, its live-claim check, "already open" check of the route sync sweep |

@@ -182,10 +182,13 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   every host is allowed. A domain change accepts the old and the new name until the new route works. `/healthz` and
   `/readyz` are skipped (probes use the pod IP). Cached, invalidated on save, re-read after a short TTL by other
   replicas. Update `.claude/rules/backend.md` ("`AllowedHosts` is host config") in the same change.
-- [ ] **SEC-42 Inbound IP allowlist** · L · depends on SEC-10, SEC-40, SEC-41
-  Host config first, then Settings → Security (separate scopes for UI, `/mcp`, API). Dry run (log only), a refusal to
-  save rules that would lock out the current client, loopback always allowed, a host command `reset-access-rules`,
-  audit of every denial. User guide: the install flow (8080 private, instance domain, optional allowlist, recovery).
+- [~] **SEC-42 Inbound IP allowlist** · M · depends on SEC-10, SEC-40 · spec `docs/superpowers/specs/2026-12-17-custom-rules-design.md` · started 2026-12-17
+  Done: step 1, custom rules in the library and the Api (`docs/api/security-rules.md`, tests `SecurityTest/Rules/CustomRuleTests.cs`).
+  Open: the UI and the user guide.
+  Allow- and blocklists as rules of Settings → Security, for everything or by path (`/mcp`). Log only to try one, a refusal
+  to save a rule that would lock out its author, the host command `disable-security-rules`. No exception for loopback: behind
+  an untrusted proxy on the same host everyone would have it. User guide: the install flow (8080 private, instance domain,
+  optional allowlist, recovery).
 - [ ] **SEC-43 Outbound policy (SSRF)** · L · depends on SEC-40
   The hard denylist (`169.254.0.0/16`, `fd00:ec2::254`, link-local, multicast, unspecified) on every outbound path,
   not only chart repositories; allowlists per purpose. Checked at connect time on the resolved address (DNS rebinding)

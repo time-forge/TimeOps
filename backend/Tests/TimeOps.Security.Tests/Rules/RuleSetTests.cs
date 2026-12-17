@@ -21,6 +21,17 @@ public sealed class RuleSetTests
     }
 
     [Fact]
+    public void Create_SeparatesTheKinds()
+    {
+        var limit = Rule([Everything]);
+        var custom = Custom([Everything]);
+
+        var set = RuleSet.Create([limit, custom], (_, _) => Assert.Fail("Both rules are valid."));
+
+        Assert.Equal((limit, custom), (Assert.Single(set.RateLimits).Rule, Assert.Single(set.Custom).Rule));
+    }
+
+    [Fact]
     public void Create_WithAnInvalidRule_ReportsItAndKeepsTheOthers()
     {
         // One bad row must not switch every other rule off.

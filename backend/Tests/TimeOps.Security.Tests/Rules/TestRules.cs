@@ -13,6 +13,10 @@ internal static class TestRules
     public static RuleDefinition Rule(params RuleCondition[][] groups) =>
         new(Guid.NewGuid(), "Test rule", RuleKind.RateLimit, RuleAction.Block, groups, new RateLimit(20, TimeSpan.FromMinutes(1)));
 
+    /// <summary>A valid custom rule.</summary>
+    public static RuleDefinition Custom(params RuleCondition[][] groups) =>
+        Rule(groups) with { Name = "Custom rule", Kind = RuleKind.Custom, RateLimit = null };
+
     public static RuleRequest Request(string path = "/", string method = "GET", string? ip = AnyAddress) =>
         new(path, method, ip is null ? null : IPAddress.Parse(ip));
 }

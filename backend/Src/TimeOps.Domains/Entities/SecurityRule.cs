@@ -7,6 +7,9 @@ public enum SecurityRuleKind
 {
     /// <summary>Limits them per client.</summary>
     RateLimit,
+
+    /// <summary>Refuses them at once: allow- and blocklists.</summary>
+    Custom,
 }
 
 public enum SecurityRuleAction
@@ -28,7 +31,7 @@ public sealed class SecurityRule : AggregateRoot
     public const int SystemKeyMaxLength = 50;
     public const int ConditionsMaxLength = 8000;
 
-    /// <summary>Every request is checked against all of them. System rules do not count.</summary>
+    /// <summary>Of each kind: every request is checked against all of them. System rules do not count.</summary>
     public const int MaxUserRules = 50;
 
     /// <summary>System rules come first in the list; user rules start after it.</summary>

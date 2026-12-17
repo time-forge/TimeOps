@@ -28,6 +28,10 @@ public static class SecurityRuleMappings
         new(Guid.Empty, request.Name?.Trim()!, kind, ToRule(request.Action), ToRule(request.Conditions),
             request.RateLimit is { } limit ? new RateLimit(limit.PermitLimit, TimeSpan.FromSeconds(limit.WindowSeconds)) : null);
 
+    /// <summary>An update does not name the kind: only a rate limit has a number of requests.</summary>
+    public static RuleKind UpdatedKind(this UpdateSecurityRuleRequest request) =>
+        request.RateLimit is null ? RuleKind.Custom : RuleKind.RateLimit;
+
     /// <summary>The rule to apply. Conditions that cannot be read become none, which makes the rule invalid, never wider.</summary>
     public static RuleDefinition ToDefinition(this SecurityRule rule) =>
         new(rule.Id, rule.Name, rule.Kind.ToRule(), ToRule(rule.Action), rule.ReadConditions(),
@@ -44,18 +48,21 @@ public static class SecurityRuleMappings
     public static RuleKind ToRule(this KindContract kind) => kind switch
     {
         KindContract.RateLimit => RuleKind.RateLimit,
+        KindContract.Custom => RuleKind.Custom,
         _ => (RuleKind)Undefined,
     };
 
     public static RuleKind ToRule(this KindEntity kind) => kind switch
     {
         KindEntity.RateLimit => RuleKind.RateLimit,
+        KindEntity.Custom => RuleKind.Custom,
         _ => throw new InvalidOperationException($"No rule kind for {kind}."),
     };
 
     public static KindEntity ToEntity(this RuleKind kind) => kind switch
     {
         RuleKind.RateLimit => KindEntity.RateLimit,
+        RuleKind.Custom => KindEntity.Custom,
         _ => throw new InvalidOperationException($"No stored kind for {kind}."),
     };
 
@@ -123,6 +130,7 @@ public static class SecurityRuleMappings
     private static KindContract ToContract(KindEntity kind) => kind switch
     {
         KindEntity.RateLimit => KindContract.RateLimit,
+        KindEntity.Custom => KindContract.Custom,
         _ => throw new InvalidOperationException($"No response kind for {kind}."),
     };
 

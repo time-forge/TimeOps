@@ -10,6 +10,7 @@ using TimeOps.Contracts.SecurityRules;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
 using TimeOps.Security;
+using TimeOps.Security.Network;
 using TimeOps.Security.Rules;
 
 namespace TimeOps.Infra.Services.SecurityRules;
@@ -35,10 +36,12 @@ public sealed class SecurityRuleService(
         public const string RateLimit = "rateLimit";
     }
 
+    private string? OwnAddress => actor.ClientIp is { } ip ? ClientAddress.Normalize(ip).ToString() : null;
+
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
     public async Task<Result<SecurityRuleListResponse>> ListAsync(CancellationToken ct) =>
-        new SecurityRuleListResponse(options.Value.RulesEnabled, [.. (await rules.ListAsync(ct)).Select(rule => rule.ToResponse())]);
+        new SecurityRuleListResponse(options.Value.RulesEnabled, OwnAddress, [.. (await rules.ListAsync(ct)).Select(rule => rule.ToResponse())]);
 
     public async Task<Result<SecurityRuleResponse>> CreateAsync(CreateSecurityRuleRequest request, CancellationToken ct)
     {
@@ -46,11 +49,13 @@ public sealed class SecurityRuleService(
         if (!validation.IsValid) return AppError.Validation(validation);
 
         var all = await rules.ListAsync(ct);
-        if (all.Count(r => !r.IsSystem) >= SecurityRule.MaxUserRules) return SecurityRuleErrors.LimitReached;
-
         var definition = request.ToDefinition(request.Kind.ToRule());
+        var kind = definition.Kind.ToEntity();
+        if (all.Count(r => !r.IsSystem && r.Kind == kind) >= SecurityRule.MaxUserRules) return SecurityRuleErrors.LimitReached;
+        if (request.Enabled && OwnAccess.IsBlockedBy(definition, actor.ClientIp, Guid.Empty)) return SecurityRuleErrors.BlocksYou(OwnAddress);
+
         var last = all.Select(r => r.Position).DefaultIfEmpty(SecurityRule.SystemPosition).Max();
-        var rule = new SecurityRule(definition.Name, definition.Kind.ToEntity(), definition.Action.ToEntity(), request.Enabled, last + 1,
+        var rule = new SecurityRule(definition.Name, kind, definition.Action.ToEntity(), request.Enabled, last + 1,
             SecurityRuleMappings.Serialize(definition.Conditions), request.RateLimit?.PermitLimit, request.RateLimit?.WindowSeconds,
             actor.Name, Now);
         await rules.AddAsync(rule, ct);
@@ -71,6 +76,7 @@ public sealed class SecurityRuleService(
         if (request.ChangeToken is { } token && token != rule.ChangeToken) return CommonErrors.ConcurrencyConflict;
 
         var before = rule.ToDefinition();
+        if (request.UpdatedKind() != before.Kind) return SecurityRuleErrors.KindFixed;
         var after = request.ToDefinition(before.Kind);
         var conditions = SecurityRuleMappings.Serialize(after.Conditions);
         var newConditions = conditions != SecurityRuleMappings.Serialize(before.Conditions);
@@ -83,6 +89,7 @@ public sealed class SecurityRuleService(
         if (newConditions) changed.Add(Fields.Conditions);
         if (after.RateLimit != before.RateLimit) changed.Add(Fields.RateLimit);
         if (changed.Count == 0) return rule.ToResponse();
+        if (request.Enabled && OwnAccess.IsBlockedBy(after, actor.ClientIp, ruleId)) return SecurityRuleErrors.BlocksYou(OwnAddress);
 
         rule.Update(after.Name, after.Action.ToEntity(), request.Enabled, newConditions ? conditions : null,
             request.RateLimit?.PermitLimit, request.RateLimit?.WindowSeconds, actor.Name, Now);

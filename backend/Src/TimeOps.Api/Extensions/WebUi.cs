@@ -114,7 +114,7 @@ internal static class WebUi
         }
     }
 
-    private static bool IsUiRequest(HttpContext context)
+    internal static bool IsUiRequest(HttpContext context)
     {
         var request = context.Request;
         if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method))

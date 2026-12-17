@@ -109,6 +109,64 @@ public sealed class SecurityRulesTests
         Assert.DoesNotContain("forged", line, StringComparison.Ordinal);
     }
 
+    private static RuleDefinition Addresses(RuleOperator op, RuleAction action, params string[] values) =>
+        Custom([Condition(RuleField.ClientIp, op, values)]) with { Action = action };
+
+    [Fact]
+    public async Task Allowlist_RefusesEveryoneElse_FromTheFirstRequest()
+    {
+        await using var app = await TestApp.StartAsync([Addresses(RuleOperator.NotIn, RuleAction.Block, "203.0.113.7", "2001:db8:1::/48")]);
+
+        foreach (var allowed in new[] { "203.0.113.7", "::ffff:203.0.113.7", "2001:db8:1:2::9" })
+            Assert.Equal(StatusCodes.Status200OK, (await app.SendAsync(Builds, allowed)).Response.StatusCode);
+        foreach (var refused in new[] { Client, "::ffff:203.0.113.1", "2001:db8:2::9", "127.0.0.1" })
+            Assert.Equal(StatusCodes.Status403Forbidden, (await app.SendAsync(Builds, refused)).Response.StatusCode);
+
+        Assert.Equal((3, 4, 0), (app.Reached, app.Blocked, app.Refused));
+        Assert.Equal(StatusCodes.Status200OK, (await app.SendAsync(Health)).Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Blocklist_RefusesOnlyItsAddresses()
+    {
+        await using var app = await TestApp.StartAsync([Addresses(RuleOperator.In, RuleAction.Block, "203.0.113.0/24")]);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, (await app.SendAsync(Builds)).Response.StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await app.SendAsync(Builds, "198.51.100.1")).Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CustomLogRule_RefusesNobody_AndLogsOncePerClient()
+    {
+        await using var app = await TestApp.StartAsync([Addresses(RuleOperator.NotIn, RuleAction.Log, "10.0.0.0/8")]);
+
+        var last = await app.SendAsync("/api/secret", times: 10);
+
+        Assert.Equal(StatusCodes.Status200OK, last.Response.StatusCode);
+        var line = Assert.Single(app.Logs, l => l.Contains("Custom rule", StringComparison.Ordinal));
+        Assert.Contains(Client, line, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", line, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CustomRules_OrderDoesNotMatter_AndBlockedRequestsAreNotCounted(bool reversed)
+    {
+        var log = Addresses(RuleOperator.In, RuleAction.Log, Client) with { Name = "Watched" };
+        var block = Addresses(RuleOperator.In, RuleAction.Block, Client) with { Name = "Blocked" };
+        var limited = Limited(Builds);
+        RuleDefinition[] rules = reversed ? [limited, log, block] : [block, log, limited];
+        await using var app = await TestApp.StartAsync(rules);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, (await app.SendAsync(Builds, times: Limit + 1)).Response.StatusCode);
+        Assert.Contains(app.Logs, l => l.Contains("Watched", StringComparison.Ordinal));
+
+        app.Source.Rules = [limited];
+        await app.Snapshot.ReloadAsync(Ct);
+        Assert.Equal(StatusCodes.Status200OK, (await app.SendAsync(Builds, times: Limit)).Response.StatusCode);
+    }
+
     [Fact]
     public async Task ExemptPath_IsNeverLimited()
     {
@@ -209,6 +267,7 @@ public sealed class SecurityRulesTests
         private readonly ListLogger _logger;
         private int _reached;
         private int _refused;
+        private int _blocked;
 
         private TestApp(ServiceProvider services, FakeSource source, ListLogger logger, Func<TestApp, RequestDelegate> pipeline)
         {
@@ -222,6 +281,7 @@ public sealed class SecurityRulesTests
         public Snapshot<RuleSet> Snapshot => _services.GetRequiredService<Snapshot<RuleSet>>();
         public int Reached => _reached;
         public int Refused => _refused;
+        public int Blocked => _blocked;
         public IReadOnlyList<string> Logs => _logger.Lines;
 
         public static async Task<TestApp> StartAsync(IReadOnlyList<RuleDefinition> rules, TimeSpan? refresh = null,
@@ -238,6 +298,11 @@ public sealed class SecurityRulesTests
                     options.InitialRules = initial ?? [];
                     options.RefreshInterval = refresh ?? TimeSpan.FromHours(1);
                     options.ExemptPaths.Add(Health);
+                    options.OnBlocked = _ =>
+                    {
+                        Interlocked.Increment(ref app!._blocked);
+                        return Task.CompletedTask;
+                    };
                     options.OnRefused = _ =>
                     {
                         Interlocked.Increment(ref app!._refused);

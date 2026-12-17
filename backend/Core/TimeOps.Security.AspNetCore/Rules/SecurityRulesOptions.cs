@@ -16,6 +16,9 @@ public sealed class SecurityRulesOptions
     /// </summary>
     public ISet<string> ExemptPaths { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Writes the body of a refused request. Status 429 and <c>Retry-After</c> are already set.</summary>
+    /// <summary>Writes the body of a request a custom rule refused. Status 403 is already set.</summary>
+    public Func<HttpContext, Task> OnBlocked { get; set; } = _ => Task.CompletedTask;
+
+    /// <summary>Writes the body of a request over a rate limit. Status 429 and <c>Retry-After</c> are already set.</summary>
     public Func<HttpContext, Task> OnRefused { get; set; } = _ => Task.CompletedTask;
 }

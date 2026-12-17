@@ -11,6 +11,7 @@ public interface ISecurityRuleService
 {
     Task<Result<SecurityRuleListResponse>> ListAsync(CancellationToken ct);
 
+    /// <summary>409 <c>SECURITY_RULE_BLOCKS_YOU</c> for a switched-on rule that would lock the caller out; the same on update.</summary>
     Task<Result<SecurityRuleResponse>> CreateAsync(CreateSecurityRuleRequest request, CancellationToken ct);
 
     /// <summary>409 <c>CONCURRENCY_CONFLICT</c> when the rule changed since it was read; 409 <c>SECURITY_RULE_IS_SYSTEM</c> for

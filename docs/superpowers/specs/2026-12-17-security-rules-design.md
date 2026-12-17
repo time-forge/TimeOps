@@ -1,7 +1,8 @@
 # Security rules: rules a system admin edits, on a reusable library (design, 2026-12-17)
 
 Plan items: SEC-40 (rule engine), SEC-45 (rate limit rules), then SEC-42 (allow / block rules) of `docs/security.md`.
-Status: agreed 2026-12-17; phase A built (steps 1 to 4); open: phase B (SEC-42).
+Status: agreed 2026-12-17; phase A built (steps 1 to 4); open: phase B (SEC-42),
+designed in `2026-12-17-custom-rules-design.md`, which replaces what is said about phase B here.
 
 ## Problem
 

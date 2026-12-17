@@ -6,7 +6,7 @@ namespace TimeOps.Infra.Configurations;
 
 /// <summary>
 /// <c>security_rules</c> (spec 2026-12-17-security-rules-design), installation-wide. No index for reads: all rules (at most
-/// 50 and the system rules) are always read together.
+/// 50 of each kind and the system rules) are always read together.
 /// </summary>
 public sealed class SecurityRuleConfiguration : IEntityTypeConfiguration<SecurityRule>
 {

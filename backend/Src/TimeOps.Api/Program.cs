@@ -65,7 +65,7 @@ if (command is not null)
 app.UseForwardedHeaders();
 app.UseApiErrorHandling();
 app.UseSameOriginGuard();
-// Before anything that costs work: the rate limit rules of the installation, the sign-in limit among them.
+// Before anything that costs work: the rules of the installation (who may come in, how often), the sign-in limit among them.
 app.UseSecurityRules();
 // The React UI (GET outside /api, /hubs, /openapi), before authentication: it shows the sign-in page itself.
 app.UseWebUi();

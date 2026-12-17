@@ -40,6 +40,7 @@ public static class RuleValidator
 
         ValidateGroups(rule.Conditions, problems);
         if (rule.Kind == RuleKind.RateLimit) ValidateRateLimit(rule.RateLimit, problems);
+        else if (rule.RateLimit is not null) problems.Add(new(RateLimitField, "Only a rate limit rule has a number of requests."));
         return problems;
     }
 
