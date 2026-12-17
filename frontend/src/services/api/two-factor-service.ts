@@ -8,9 +8,14 @@ export type TwoFactorStatus = components["schemas"]["TwoFactorStatusResponse"]
 export type TwoFactorSetup = components["schemas"]["TwoFactorSetupResponse"]
 export type ConfirmTwoFactorRequest = components["schemas"]["ConfirmTwoFactorRequest"]
 export type EnableTwoFactorRequest = components["schemas"]["EnableTwoFactorRequest"]
+export type TwoFactorRequirement = components["schemas"]["TwoFactorRequirement"]
+export type TwoFactorRequirementSetting = components["schemas"]["TwoFactorRequirementResponse"]
+export type UpdateTwoFactorRequirementRequest =
+  components["schemas"]["UpdateTwoFactorRequirementRequest"]
 export type RecoveryCodes = components["schemas"]["RecoveryCodesResponse"]
 
 const BASE_URL = `${AUTH_BASE_URL}/two-factor`
+const REQUIREMENT_URL = "/v1/admin/settings/two-factor"
 
 /** Two-factor authentication of the signed-in user (docs/api/auth.md). */
 export const twoFactorService = {
@@ -31,4 +36,13 @@ export const twoFactorService = {
   disable: async (request: ConfirmTwoFactorRequest): Promise<void> => {
     await api.post(`${BASE_URL}/disable`, request)
   },
+  /** Who must use it: the whole installation, system admins only. */
+  getRequirement: () =>
+    api
+      .get<ApiResponse<TwoFactorRequirementSetting>>(REQUIREMENT_URL)
+      .then((res) => unwrapApiResponse(res.data)),
+  updateRequirement: (request: UpdateTwoFactorRequirementRequest) =>
+    api
+      .put<ApiResponse<TwoFactorRequirementSetting>>(REQUIREMENT_URL, request)
+      .then((res) => unwrapApiResponse(res.data)),
 }

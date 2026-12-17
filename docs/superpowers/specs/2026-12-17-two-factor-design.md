@@ -61,7 +61,7 @@ with SEC-23.
   password does not either while two-factor is on.
 - That a code is needed is said only after the right password.
 - "Required" is enforced by the Api on every request and hub of a cookie session, not by the UI. An unreadable setting
-  is an error, never "Nobody".
+  means "Everyone", never "Nobody". (Changed in step 4: an error would refuse every request, also the one that repairs it.)
 
 ## Api
 
@@ -83,7 +83,9 @@ Under `/api/v1/auth`, signed in, except login:
   sessions and terminals. The admin does not learn or change the password.
 - `UserResponse.twoFactorEnabled`.
 - `GET` / `PUT /api/v1/admin/settings/two-factor`: the requirement, with a change token.
-- 403 `AUTH_TWO_FACTOR_SETUP_REQUIRED` on everything but `/auth/*` while a required setup is missing.
+- 403 `AUTH_TWO_FACTOR_SETUP_REQUIRED` while a required setup is missing, on everything but the endpoints of sign-in, the
+  own password and two-factor. They are marked one by one (changed in step 4 from "all of `/auth/*`"): `/auth/tokens` lies
+  below it, and an access token needs no code.
 
 ## Data
 
@@ -127,7 +129,7 @@ Each one is reviewed and committed on its own, and leaves TimeOps usable:
 - Wrong codes lock the account; the right password in between does not reset the count.
 - The key in the database is not readable; another user's code is refused.
 - `reset-password` and the admin's reset turn it off; other sessions end.
-- Required: every endpoint and hub refused until the setup is done, `/auth/*` open.
+- Required: every endpoint and hub refused until the setup is done, the marked endpoints open, `/auth/tokens` not.
 - SQLite and Postgres; browser check with codes computed from the key.
 
 ## Known limits

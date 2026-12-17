@@ -13,6 +13,9 @@ public sealed class UserRepository(AppDbContext db) : IUserRepository
     public Task<bool> IsActiveAsync(Guid userId, CancellationToken ct) =>
         db.Users.AsNoTracking().AnyAsync(u => u.Id == userId && u.LockedAt == null, ct);
 
+    public Task<bool> HasTwoFactorAsync(Guid userId, CancellationToken ct) =>
+        db.Users.AsNoTracking().AnyAsync(u => u.Id == userId && u.TwoFactorEnabled, ct);
+
     public async Task<bool> TryLockAsync(Guid userId, DateTime now, CancellationToken ct)
     {
         var securityStamp = NewStamp();

@@ -972,8 +972,8 @@ sync worker writes the proxy's files. Clusters will get their own table (`applic
 ### `settings`
 
 Settings sections saved in the database (C# `Setting`; spec `docs/superpowers/specs/2026-12-08-settings-table-design.md`).
-One row per section and scope: `workspace_id` null = installation-wide (health checks, monitoring… later), set = a
-workspace's (`navigation`). `value` is the JSON of the section's record; fields it lacks take the section's defaults, so
+One row per section and scope: `workspace_id` null = installation-wide (`two_factor`: who must use two-factor authentication;
+health checks, monitoring… later), set = a workspace's (`navigation`). `value` is the JSON of the section's record; fields it lacks take the section's defaults, so
 a new field needs no migration. A section without a row uses appsettings, else its defaults. Never holds a secret (a
 section stores a `credential_id`).
 
@@ -981,7 +981,7 @@ section stores a `credential_id`).
 |---|---|---|---|
 | `id` | uuid | no | PK |
 | `workspace_id` | uuid | yes | FK → `workspaces`, cascade; null = installation-wide |
-| `key` | string(100) | no | The section (`SettingSections` catalog: `navigation`); stored, never renamed |
+| `key` | string(100) | no | The section (`SettingSections` catalog: `navigation`, `two_factor`); stored, never renamed |
 | `value` | string(16000) | no | JSON (camelCase fields, enums as snake-case strings) |
 | `change_token` | uuid | no | Concurrency token, new on every save; a save sending an older token gets 409 `CONCURRENCY_CONFLICT` |
 | audit columns | | | |

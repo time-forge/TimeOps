@@ -70,6 +70,7 @@ app.UseSecurityRules();
 // The React UI (GET outside /api, /hubs, /openapi), before authentication: it shows the sign-in page itself.
 app.UseWebUi();
 app.UseAuthentication();
+app.UseTwoFactorRequirement();
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())

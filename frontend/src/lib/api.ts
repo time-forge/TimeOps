@@ -1,5 +1,8 @@
 import axios, { isAxiosError } from "axios"
 
+import { getErrorCode } from "@/lib/api-response"
+import { TWO_FACTOR_SETUP_REQUIRED } from "@/lib/two-factor"
+
 // Relative base URL only: the same build runs behind the Vite proxy, the Api, and the desktop shell.
 // Auth is the same-origin session cookie (HttpOnly, SameSite=Strict): nothing to attach here.
 export const api = axios.create({
@@ -23,6 +26,14 @@ export function onUnauthorizedResponse(ignorePrefix: string, onUnauthorized: () 
     ) {
       onUnauthorized()
     }
+    return Promise.reject(error)
+  })
+}
+
+/** Calls `onRequired` when the Api refuses a request because the user must set up two-factor authentication first. */
+export function onTwoFactorSetupRequired(onRequired: () => void) {
+  api.interceptors.response.use(undefined, (error: unknown) => {
+    if (getErrorCode(error) === TWO_FACTOR_SETUP_REQUIRED) onRequired()
     return Promise.reject(error)
   })
 }

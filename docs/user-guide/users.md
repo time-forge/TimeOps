@@ -77,8 +77,8 @@ For someone who lost their phone and their recovery codes. A green **2FA** badge
    wait up to 5 minutes first.
 
 They are signed out everywhere within 5 minutes and their terminals close. Their password and access tokens stay as they
-are. The reset is in the [audit log](audit-log.md) as `user.two_factor_reset`. You cannot reset your own here: turn it off
-on your account page, or ask another system admin.
+are. The reset is in the [audit log](audit-log.md) as `user.two_factor_reset`. You cannot reset your own here: set it up
+again on your account page, or ask another system admin.
 
 ## Delete a user
 

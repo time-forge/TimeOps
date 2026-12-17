@@ -31,3 +31,17 @@ it("asks for the password again when the QR code has expired", async () => {
   expect(password.value).toBe("")
   expect(screen.queryByText("ABCD EFGH")).toBeNull()
 })
+
+it("offers no way to turn it off while it is required", async () => {
+  vi.spyOn(twoFactorService, "getStatus").mockResolvedValue({
+    enabled: true,
+    enabledAt: null,
+    recoveryCodesLeft: 10,
+    required: true,
+  })
+  renderRoute(Route, "/account/two-factor")
+
+  expect(await screen.findByText(/is required for your account/)).toBeTruthy()
+  expect(screen.queryByRole("button", { name: "Turn off" })).toBeNull()
+  expect(screen.getByRole("button", { name: "Set up again" })).toBeTruthy()
+})

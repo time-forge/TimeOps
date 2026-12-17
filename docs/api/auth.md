@@ -17,7 +17,8 @@ is HTTPS is known only from a trusted proxy ([Behind a proxy](../releases.md#beh
 | GET | `/api/v1/auth/me` | signed in | `200 CurrentUserResponse` | 401 `UNAUTHORIZED`, 401 `AUTH_SESSION_EXPIRED` |
 | PUT | `/api/v1/auth/password` | signed in | `ChangePasswordRequest` → `200 CurrentUserResponse` + renewed cookie | 400 `VALIDATION_FAILED`, 400 `AUTH_WRONG_PASSWORD`, 401 `AUTH_SESSION_EXPIRED`, 403 `AUTH_LOCKED_OUT` |
 
-`CurrentUserResponse`: `{ id, email, roles: string[], createdAt }`. `roles` holds the
+`CurrentUserResponse`: `{ id, email, roles: string[], createdAt, twoFactorSetupRequired }` (the last one:
+[Required two-factor](#required-two-factor)). `roles` holds the
 installation-wide role `system admin`, or nothing. The role in a workspace (`admin`, `user` or null) is `role` of
 `WorkspaceResponse` (`GET /api/v1/workspaces`); a system admin is `admin` in every one. Endpoints for `system admin` only
 read the role from the database on every request, never from the cookie, so losing the role counts at once.
@@ -40,15 +41,16 @@ A wrong current password counts towards the same lockout as sign-in. Audited as 
 
 ## Two-factor authentication
 
-Design: `docs/superpowers/specs/2026-12-17-two-factor-design.md`. Optional per user; codes of any TOTP app (RFC 6238).
+Design: `docs/superpowers/specs/2026-12-17-two-factor-design.md`. Each user decides, unless it is
+[required](#required-two-factor); codes of any TOTP app (RFC 6238).
 
 | Method | Route (signed in) | Body → success | Errors besides 400 `VALIDATION_FAILED` and 401 |
 |---|---|---|---|
-| GET | `/api/v1/auth/two-factor` | → `{ enabled, enabledAt, recoveryCodesLeft }` | |
+| GET | `/api/v1/auth/two-factor` | → `{ enabled, enabledAt, recoveryCodesLeft, required }` | |
 | POST | `/api/v1/auth/two-factor/setup` | `ConfirmTwoFactorRequest` → `{ key, uri }`; `uri` is the content of the QR code | 400 `AUTH_WRONG_PASSWORD`, 400 `AUTH_WRONG_CODE`, 403 `AUTH_LOCKED_OUT` |
 | POST | `/api/v1/auth/two-factor/enable` | `{ code }` → `{ recoveryCodes }` + renewed cookie | 400 `AUTH_WRONG_CODE`, 403 `AUTH_LOCKED_OUT`, 409 `AUTH_TWO_FACTOR_SETUP_EXPIRED` |
 | POST | `/api/v1/auth/two-factor/recovery-codes` | `ConfirmTwoFactorRequest` → `{ recoveryCodes }` | as setup, 409 `AUTH_TWO_FACTOR_OFF` |
-| POST | `/api/v1/auth/two-factor/disable` | `ConfirmTwoFactorRequest` → 204 + renewed cookie | as setup, 409 `AUTH_TWO_FACTOR_OFF` |
+| POST | `/api/v1/auth/two-factor/disable` | `ConfirmTwoFactorRequest` → 204 + renewed cookie | as setup, 409 `AUTH_TWO_FACTOR_OFF`, 409 `AUTH_TWO_FACTOR_MANDATORY` (required for this user; the code is not used up) |
 
 - `ConfirmTwoFactorRequest`: `currentPassword` and, while two-factor is on, `code` (the app's) or `recoveryCode`, not both.
 - **Sign-in:** the right password of a user with two-factor on answers 401 `AUTH_TWO_FACTOR_REQUIRED`. Send the same request
@@ -64,6 +66,26 @@ Design: `docs/superpowers/specs/2026-12-17-two-factor-design.md`. Optional per u
 - A system admin resets it for a user who lost phone and recovery codes (`docs/api/users.md`).
 - The key is stored encrypted, recovery codes as SHA-256. Audited as `user.two_factor_enable`, `user.two_factor_disable`,
   `user.recovery_codes_create`, `user.recovery_code_use`, never with a key or code.
+
+### Required two-factor
+
+System admins choose who must use it. The Api enforces it; the UI only leads to the setup page.
+
+| Method | Route (system admins) | Body → success | Errors |
+|---|---|---|---|
+| GET | `/api/v1/admin/settings/two-factor` | → `{ requiredFor, changeToken }` | 403 `FORBIDDEN` |
+| PUT | `/api/v1/admin/settings/two-factor` | `{ requiredFor, changeToken? }` → the same | 400 `VALIDATION_FAILED`, 403 `FORBIDDEN`, 409 `AUTH_TWO_FACTOR_OWN_FIRST`, 409 `CONCURRENCY_CONFLICT` |
+
+- `requiredFor`: `nobody` (default) | `system_admins` | `everyone`. The last two need two-factor on for the caller's own
+  account. `changeToken` and audit (`settings.update`, key `two_factor`): `docs/api/settings.md`.
+- A user it is required for and who has not set it up can sign in (`twoFactorSetupRequired: true`). Every other endpoint and
+  hub answers 403 `AUTH_TWO_FACTOR_SETUP_REQUIRED`, except the anonymous ones and those marked `AllowWithoutTwoFactor`: the
+  routes of this page. `/auth/tokens` is not one of them: an access token needs no code.
+- It counts from the next request, also for sessions that are open. Saving closes the terminals of those who have to set it
+  up first. A live run or build log they are already subscribed to goes on until the connection ends; a new one is refused.
+- Access tokens are not affected.
+- A stored value that cannot be read counts as `everyone`: a damaged row must not switch the protection off, and a system
+  admin can still save the setting again after setting up two-factor.
 
 ## Password reset (host command, no endpoint)
 

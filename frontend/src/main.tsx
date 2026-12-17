@@ -7,7 +7,7 @@ import { toast } from "sonner"
 import { ThemedToaster } from "@/components/layout/themed-toaster"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
-import { isUnauthorized, onUnauthorizedResponse } from "@/lib/api"
+import { isUnauthorized, onTwoFactorSetupRequired, onUnauthorizedResponse } from "@/lib/api"
 import { actionErrorToast } from "@/lib/action"
 import { watchSystemTheme } from "@/lib/theme"
 import { createAppRouter } from "@/router"
@@ -42,6 +42,14 @@ onUnauthorizedResponse(AUTH_BASE_URL, () => {
   if (pathname === "/login" || pathname === "/setup") return
   queryClient.clear()
   void router.navigate({ to: "/login", search: { redirect: href } })
+})
+
+// Two-factor became required while a page was open: set it up, then come back here.
+onTwoFactorSetupRequired(() => {
+  const { pathname, href } = router.state.location
+  if (pathname === "/two-factor-setup") return
+  queryClient.clear()
+  void router.navigate({ to: "/two-factor-setup", search: { redirect: href } })
 })
 
 createRoot(document.getElementById("root")!).render(

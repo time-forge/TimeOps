@@ -1,7 +1,8 @@
 namespace TimeOps.Contracts.Auth;
 
 /// <summary>The signed-in user's two-factor authentication.</summary>
-public sealed record TwoFactorStatusResponse(bool Enabled, DateTime? EnabledAt, int RecoveryCodesLeft);
+/// <param name="Required">Required for this user: they cannot turn it off.</param>
+public sealed record TwoFactorStatusResponse(bool Enabled, DateTime? EnabledAt, int RecoveryCodesLeft, bool Required);
 
 /// <summary>
 /// Proves it is the user before two-factor changes: the password and, when two-factor is on, a code of the app or one

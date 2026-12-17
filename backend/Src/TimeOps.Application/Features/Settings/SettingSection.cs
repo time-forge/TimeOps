@@ -1,3 +1,4 @@
+using TimeOps.Contracts.Auth;
 using TimeOps.Contracts.Settings;
 
 namespace TimeOps.Application.Features.Settings;
@@ -14,7 +15,9 @@ public enum SettingScope
 /// defaults. Fields missing from a saved row take the default's value, so a new field needs no migration.
 /// </summary>
 /// <param name="IsValid">A stored value failing it is ignored (defaults apply); null = any value.</param>
-public sealed record SettingSection<T>(string Key, SettingScope Scope, T Defaults, Func<T, bool>? IsValid = null)
+/// <param name="Unreadable">Instead of the defaults for a stored value that does not parse or is not valid: a protection whose
+/// default is "off" must not be switched off by a damaged row.</param>
+public sealed record SettingSection<T>(string Key, SettingScope Scope, T Defaults, Func<T, bool>? IsValid = null, T? Unreadable = null)
     where T : class;
 
 /// <summary>The catalog of database-backed sections. Keys are stored: never change one once released.</summary>
@@ -22,6 +25,10 @@ public static class SettingSections
 {
     public static readonly SettingSection<NavigationSettings> Navigation = new("navigation", SettingScope.Workspace,
         new NavigationSettings(RuntimeMode.Docker), s => Enum.IsDefined(s.RuntimeMode));
+
+    public static readonly SettingSection<TwoFactorSettings> TwoFactor = new("two_factor", SettingScope.Installation,
+        new TwoFactorSettings(TwoFactorRequirement.Nobody), s => Enum.IsDefined(s.RequiredFor),
+        Unreadable: new TwoFactorSettings(TwoFactorRequirement.Everyone));
 }
 
 /// <summary>A section's value with the token of the row it came from (null when never saved: defaults).</summary>

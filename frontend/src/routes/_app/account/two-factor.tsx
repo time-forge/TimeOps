@@ -177,15 +177,21 @@ function StatusCard({
               </Button>
             }
           />
-          <ActionRow
-            title="Turn off"
-            text="Sign in with your password alone."
-            button={
-              <Button variant="destructive" onClick={() => onAction("disable")}>
-                Turn off
-              </Button>
-            }
-          />
+          {status.required ? (
+            <p className="border-t pt-4 text-xs text-muted-foreground">
+              Two-factor authentication is required for your account, so you cannot turn it off.
+            </p>
+          ) : (
+            <ActionRow
+              title="Turn off"
+              text="Sign in with your password alone."
+              button={
+                <Button variant="destructive" onClick={() => onAction("disable")}>
+                  Turn off
+                </Button>
+              }
+            />
+          )}
         </CardContent>
       </Card>
     </>

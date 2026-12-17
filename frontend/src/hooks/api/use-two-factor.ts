@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import type { ActionOptions } from "@/lib/action"
+import { AUTH_QUERY_KEYS } from "@/hooks/api/use-auth"
+import type { CurrentUser } from "@/services/api/auth-service"
 import { twoFactorService } from "@/services/api/two-factor-service"
 
 export const TWO_FACTOR_QUERY_KEYS = {
@@ -28,13 +30,23 @@ export const useBeginTwoFactorSetup = (options?: ActionOptions) =>
     meta: options?.meta,
   })
 
-export const useEnableTwoFactor = (options?: ActionOptions) =>
-  useMutation({
+export const useEnableTwoFactor = (options?: ActionOptions) => {
+  const queryClient = useQueryClient()
+  const refreshStatus = useRefreshStatus()
+  return useMutation({
     mutationFn: twoFactorService.enable,
-    onSuccess: useRefreshStatus(),
+    onSuccess: () => {
+      // The app's guard reads it from the cache: a required setup is done now.
+      queryClient.setQueryData<CurrentUser>(
+        AUTH_QUERY_KEYS.UseGetMe(),
+        (me) => me && { ...me, twoFactorSetupRequired: false }
+      )
+      return refreshStatus()
+    },
     gcTime: 0,
     meta: options?.meta,
   })
+}
 
 export const useReplaceRecoveryCodes = (options?: ActionOptions) =>
   useMutation({

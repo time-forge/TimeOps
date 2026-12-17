@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
+using TimeOps.Api.Configs;
 using TimeOps.Application.Features.Auth;
 using TimeOps.Application.Features.Terminal;
 using TimeOps.Contracts.Auth;
@@ -40,7 +41,8 @@ public sealed class AuthEndpoints : IEndpoint
 
     public void Map(RouteGroupBuilder group)
     {
-        var auth = group.MapGroup(Group).WithTags(Tag);
+        // Who must set up two-factor first still reaches these (the token endpoints below /auth are not among them).
+        var auth = group.MapGroup(Group).WithTags(Tag).AllowWithoutTwoFactor();
 
         auth.MapGet(Setup, async (HttpContext http, ISetupService service, CancellationToken ct) =>
                 ApiResults.Ok(http, await service.GetStatusAsync(ct)))

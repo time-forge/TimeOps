@@ -37,7 +37,10 @@ public interface ITwoFactorService
     /// <summary>409 <c>AUTH_TWO_FACTOR_OFF</c> while two-factor is off.</summary>
     Task<Result<RecoveryCodesResponse>> ReplaceRecoveryCodesAsync(Guid userId, ConfirmTwoFactorRequest request, CancellationToken ct);
 
-    /// <summary>Turns two-factor off, removes the key and the codes and ends the other sessions.</summary>
+    /// <summary>
+    /// Turns two-factor off, removes the key and the codes and ends the other sessions. 409 <c>AUTH_TWO_FACTOR_MANDATORY</c>
+    /// while it is required for the user.
+    /// </summary>
     Task<Result<SignInGrant>> DisableAsync(Guid userId, ConfirmTwoFactorRequest request, bool isPersistent, CancellationToken ct);
 
     /// <summary>

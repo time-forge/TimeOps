@@ -5,6 +5,7 @@ import { ApiTokensCard } from "@/components/api-tokens/api-tokens-card"
 import { SecurityRulesCard } from "@/components/security-rules/security-rules-card"
 import { InstanceDomainCard } from "@/components/settings/instance-domain-card"
 import { NavigationCard } from "@/components/settings/navigation-card"
+import { TwoFactorRequirementCard } from "@/components/settings/two-factor-requirement-card"
 import { PageHeader } from "@/components/shared/page-header"
 import { useGetMe } from "@/hooks/api/use-auth"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
@@ -53,7 +54,12 @@ function SettingsPage() {
       {tab === "general" && <NavigationCard workspaceId={workspaceId} />}
       {tab === "access-tokens" && <ApiTokensCard />}
       {tab === "instance-domain" && <InstanceDomainCard workspaceId={workspaceId} />}
-      {tab === "security" && <SecurityRulesCard />}
+      {tab === "security" && (
+        <>
+          <TwoFactorRequirementCard />
+          <SecurityRulesCard />
+        </>
+      )}
     </div>
   )
 }

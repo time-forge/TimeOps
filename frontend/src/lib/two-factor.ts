@@ -6,6 +6,9 @@ export type SecondFactorMode = "app" | "recovery"
 /** Sign-in answers it for the right password of a user with two-factor on. */
 export const TWO_FACTOR_REQUIRED = "AUTH_TWO_FACTOR_REQUIRED"
 
+/** Every request but those of the account answers it (403) while a required two-factor setup is missing. */
+export const TWO_FACTOR_SETUP_REQUIRED = "AUTH_TWO_FACTOR_SETUP_REQUIRED"
+
 /** Below this the page asks for new recovery codes. */
 export const FEW_RECOVERY_CODES = 3
 

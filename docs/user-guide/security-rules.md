@@ -3,7 +3,8 @@
 A **rate limit rule** limits how many requests one client may send to TimeOps in a period. Rules protect TimeOps itself;
 requests to the applications you deploy do not pass through TimeOps and are not limited.
 
-Open **Settings → Security**. Only system admins see this tab, and the rules apply to the whole installation.
+Open **Settings → Security**. Only system admins see this tab, and the rules apply to the whole installation. The card above the
+rules is about signing in: [require two-factor authentication](two-factor.md#require-it).
 
 ## The sign-in rule
 

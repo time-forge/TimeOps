@@ -35,6 +35,8 @@ public sealed class HubAccessFilter : IHubFilter
         var auth = invocationContext.ServiceProvider.GetRequiredService<IAuthService>();
         if (!Guid.TryParse(invocationContext.Context.User?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) || !await auth.IsActiveAsync(userId, ct))
             return Refuse(method, AuthErrors.SessionExpired);
+        if (await invocationContext.ServiceProvider.GetRequiredService<ITwoFactorRequirementService>().IsSetupMissingAsync(userId, ct))
+            return Refuse(method, AuthErrors.TwoFactorSetupRequired);
         if (await access.GetRoleAsync(workspaceId, ct) is null) return Refuse(method, WorkspaceErrors.NotFound(workspaceId));
         foreach (var required in permissions)
             if (await access.RequireAsync(workspaceId, required.Permission, ct) is { IsFailed: true } missing)

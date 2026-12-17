@@ -18,6 +18,7 @@ public sealed class AuthService(
     IValidator<LoginRequest> loginValidator,
     IValidator<ChangePasswordRequest> changePasswordValidator,
     ITwoFactorService twoFactor,
+    ITwoFactorRequirementService requirement,
     LoginLock loginLock,
     IAuditService audit) : IAuthService
 {
@@ -55,7 +56,8 @@ public sealed class AuthService(
 
         await users.ResetAccessFailedCountAsync(user);
         var roles = await users.GetRolesAsync(user);
-        return new SignInGrant(await principals.CreateAsync(user), request.RememberMe, user.ToResponse(roles));
+        return new SignInGrant(await principals.CreateAsync(user), request.RememberMe,
+            user.ToResponse(roles, await requirement.IsSetupMissingAsync(user.Id, ct)));
     }
 
     public async Task<Result<SignInGrant>> ChangePasswordAsync(
@@ -84,7 +86,8 @@ public sealed class AuthService(
 
         await audit.RecordAsync(AuthAudit.PasswordChanged(user), ct);
         var roles = await users.GetRolesAsync(user);
-        return new SignInGrant(await principals.CreateAsync(user), isPersistent, user.ToResponse(roles));
+        return new SignInGrant(await principals.CreateAsync(user), isPersistent,
+            user.ToResponse(roles, await requirement.IsSetupMissingAsync(user.Id, ct)));
     }
 
     public Task<bool> IsActiveAsync(Guid userId, CancellationToken ct) => userRepository.IsActiveAsync(userId, ct);
@@ -93,6 +96,6 @@ public sealed class AuthService(
     {
         var user = await users.FindByIdAsync(userId.ToString());
         if (user is null) return AuthErrors.SessionExpired;
-        return user.ToResponse(await users.GetRolesAsync(user));
+        return user.ToResponse(await users.GetRolesAsync(user), await requirement.IsSetupMissingAsync(userId, ct));
     }
 }

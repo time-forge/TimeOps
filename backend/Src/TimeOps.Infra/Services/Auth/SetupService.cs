@@ -37,6 +37,7 @@ public sealed class SetupService(
         if (!granted.Succeeded)
             throw new InvalidOperationException($"Granting '{Roles.SystemAdmin}' failed: {string.Join("; ", granted.Errors.Select(e => e.Code))}");
 
-        return new SignInGrant(await principals.CreateAsync(user), IsPersistent: false, user.ToResponse([Roles.SystemAdmin]));
+        return new SignInGrant(await principals.CreateAsync(user), IsPersistent: false,
+            user.ToResponse([Roles.SystemAdmin], twoFactorSetupRequired: false));
     }
 }

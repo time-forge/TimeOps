@@ -17,6 +17,7 @@ namespace TimeOps.Infra.Services.Auth;
 public sealed class TwoFactorService(
     UserManager<User> users,
     ITwoFactorRepository twoFactors,
+    ITwoFactorRequirementService requirement,
     IUserClaimsPrincipalFactory<User> principals,
     ISecretProtector secrets,
     IValidator<ConfirmTwoFactorRequest> confirmValidator,
@@ -35,10 +36,12 @@ public sealed class TwoFactorService(
     {
         var user = await users.FindByIdAsync(userId.ToString());
         if (user is null) return AuthErrors.SessionExpired;
-        if (!user.TwoFactorEnabled) return new TwoFactorStatusResponse(false, null, 0);
+        var required = await requirement.IsRequiredAsync(userId, ct);
+        if (!user.TwoFactorEnabled) return new TwoFactorStatusResponse(false, null, 0, required);
 
         var twoFactor = await twoFactors.FindAsync(userId, ct);
-        return new TwoFactorStatusResponse(true, twoFactor?.EnabledAt, await twoFactors.CountUnusedRecoveryCodesAsync(userId, ct));
+        return new TwoFactorStatusResponse(
+            true, twoFactor?.EnabledAt, await twoFactors.CountUnusedRecoveryCodesAsync(userId, ct), required);
     }
 
     public async Task<Result<TwoFactorSetupResponse>> BeginSetupAsync(Guid userId, ConfirmTwoFactorRequest request, CancellationToken ct)
@@ -117,6 +120,8 @@ public sealed class TwoFactorService(
     {
         var validation = await confirmValidator.ValidateAsync(request, ct);
         if (!validation.IsValid) return AppError.Validation(validation);
+        // Before the code is checked: a refusal must not use it up.
+        if (await requirement.IsRequiredAsync(userId, ct)) return AuthErrors.TwoFactorMandatory;
 
         using var _ = await loginLock.AcquireAsync(ct);
         var confirmed = await ConfirmAsync(userId, request, ct);
@@ -194,8 +199,10 @@ public sealed class TwoFactorService(
             throw new InvalidOperationException($"Saving two-factor failed: {string.Join("; ", saved.Errors.Select(e => e.Code))}");
     }
 
+    /// <summary>Two-factor was just turned on, or off because it is not required: no setup is missing.</summary>
     private async Task<SignInGrant> GrantAsync(User user, bool isPersistent) =>
-        new(await principals.CreateAsync(user), isPersistent, user.ToResponse(await users.GetRolesAsync(user)));
+        new(await principals.CreateAsync(user), isPersistent,
+            user.ToResponse(await users.GetRolesAsync(user), twoFactorSetupRequired: false));
 
     private static List<string> HashAll(IEnumerable<string> codes) => codes.Select(RecoveryCodes.Hash).ToList();
 

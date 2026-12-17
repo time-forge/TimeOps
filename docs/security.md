@@ -134,11 +134,13 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   that, one request is enough to take it) and `PUT /auth/password` (needs a session, and a wrong password counts towards
   the same lockout as sign-in). Risk accepted: anyone who knows an account's email can keep it locked (5 failures / 5
   minutes); a threshold of 10 would not stop that, since one client may try 20 times a minute.
-- [~] **SEC-22 Multi-factor authentication** · M · spec `docs/superpowers/specs/2026-12-17-two-factor-design.md` · started 2026-12-17
-  Done: steps 1 to 3, the backend, the UI (`docs/user-guide/two-factor.md`) and the reset by a system admin (tests
-  `SecurityTest/Authentication/TwoFactorTests.cs`, `TwoFactorResetTests.cs`). Open: the requirement.
-  TOTP first, passkeys later; optional, with an installation setting to require it for system admins or everyone.
-  Recovery codes; `reset-password` on the host also turns it off.
+- [x] **SEC-22 Multi-factor authentication** · M · spec `docs/superpowers/specs/2026-12-17-two-factor-design.md` · done 2026-12-17
+  TOTP, with recovery codes (`docs/user-guide/two-factor.md`); a system admin can reset it. Optional, or required for system
+  admins or everyone (Settings → Security), enforced on every request of a session and every hub call
+  that opens or subscribes to something; a live log that is open already goes on until it is closed (tests
+  `SecurityTest/Authentication/TwoFactorTests.cs`, `TwoFactorResetTests.cs`, `TwoFactorRequirementTests.cs`).
+  Not part of it: passkeys (the only protection against a fake sign-in page), and access tokens, which need no code (SEC-23).
+  `reset-password` on the host also turns it off.
 - [ ] **SEC-23 Re-authentication for sensitive actions** · M
   Password (or MFA) again before opening a terminal, revealing or changing a credential, creating an access token,
   changing security rules; valid for a few minutes.

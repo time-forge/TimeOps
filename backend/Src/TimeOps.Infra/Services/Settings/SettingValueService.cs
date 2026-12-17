@@ -61,26 +61,27 @@ public sealed class SettingValueService(
         return new StoredSetting<T>(value, row.ChangeToken);
     }
 
-    /// <summary>The saved fields over the defaults; the defaults when the row does not parse or fails the section's check.</summary>
+    /// <summary>The saved fields over the defaults; the section's <c>Unreadable</c> (else the defaults) when the row does not parse or fails its check.</summary>
     private T Read<T>(SettingSection<T> section, Setting row) where T : class
     {
+        var unreadable = section.Unreadable ?? section.Defaults;
         try
         {
             var merged = JsonSerializer.SerializeToNode(section.Defaults, Json)!.AsObject();
-            if (JsonNode.Parse(row.Value) is JsonObject saved)
-                foreach (var (name, node) in saved)
-                    merged[name] = node?.DeepClone();
+            if (JsonNode.Parse(row.Value) is not JsonObject saved) throw new JsonException("Not a JSON object.");
+            foreach (var (name, node) in saved)
+                merged[name] = node?.DeepClone();
             var value = merged.Deserialize<T>(Json);
             if (value is not null && (section.IsValid?.Invoke(value) ?? true)) return value;
         }
         catch (Exception error) when (error is JsonException or NotSupportedException or InvalidOperationException)
         {
-            logger.LogWarning(error, "Settings section {Key} does not parse; defaults apply", row.Key);
-            return section.Defaults;
+            logger.LogWarning(error, "Settings section {Key} does not parse; {Value} applies", row.Key, unreadable);
+            return unreadable;
         }
 
-        logger.LogWarning("Settings section {Key} is not valid; defaults apply", row.Key);
-        return section.Defaults;
+        logger.LogWarning("Settings section {Key} is not valid; {Value} applies", row.Key, unreadable);
+        return unreadable;
     }
 
     private static List<string> ChangedFields<T>(T previous, T next)

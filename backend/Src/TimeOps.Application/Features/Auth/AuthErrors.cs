@@ -19,6 +19,9 @@ public static class AuthErrors
         public const string WrongCode = "AUTH_WRONG_CODE";
         public const string TwoFactorSetupExpired = "AUTH_TWO_FACTOR_SETUP_EXPIRED";
         public const string TwoFactorOff = "AUTH_TWO_FACTOR_OFF";
+        public const string TwoFactorMandatory = "AUTH_TWO_FACTOR_MANDATORY";
+        public const string TwoFactorSetupRequired = "AUTH_TWO_FACTOR_SETUP_REQUIRED";
+        public const string TwoFactorOwnFirst = "AUTH_TWO_FACTOR_OWN_FIRST";
         public const string UserNotFound = "AUTH_USER_NOT_FOUND";
     }
 
@@ -58,6 +61,18 @@ public static class AuthErrors
 
     public static AppError TwoFactorOff =>
         AppError.Conflict(Codes.TwoFactorOff, "Two-factor authentication is off.");
+
+    /// <summary>Turning it off while it is required for the user.</summary>
+    public static AppError TwoFactorMandatory =>
+        AppError.Conflict(Codes.TwoFactorMandatory, "Two-factor authentication is required for your account, so you cannot turn it off.");
+
+    /// <summary>It is required for the signed-in user and not on: nothing else is open to them.</summary>
+    public static AppError TwoFactorSetupRequired =>
+        AppError.Forbidden(Codes.TwoFactorSetupRequired, "Two-factor authentication is required for your account. Set it up first.");
+
+    /// <summary>Whoever requires it of others has it on, so they know that it works here.</summary>
+    public static AppError TwoFactorOwnFirst =>
+        AppError.Conflict(Codes.TwoFactorOwnFirst, "Turn on two-factor authentication for your own account first.");
 
     /// <summary>The cookie is valid but its user no longer exists.</summary>
     public static AppError SessionExpired =>

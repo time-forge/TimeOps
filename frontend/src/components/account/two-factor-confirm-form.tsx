@@ -18,12 +18,14 @@ import type { ConfirmTwoFactorRequest } from "@/services/api/two-factor-service"
 export function TwoFactorConfirmForm({
   needsCode,
   submitLabel,
+  cancelLabel = "Cancel",
   destructive = false,
   onConfirm,
   onCancel,
 }: {
   needsCode: boolean
   submitLabel: string
+  cancelLabel?: string
   destructive?: boolean
   onConfirm: (request: ConfirmTwoFactorRequest) => Promise<unknown>
   onCancel: () => void
@@ -84,7 +86,7 @@ export function TwoFactorConfirmForm({
           )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onCancel}>
-              Cancel
+              {cancelLabel}
             </Button>
             <Button type="submit" variant={destructive ? "destructive" : "default"}>
               {isSubmitting && <Spinner data-icon="inline-start" />}

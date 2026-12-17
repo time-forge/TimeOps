@@ -10,13 +10,13 @@ export const Route = createFileRoute("/_app")({
     const setup = await queryClient.ensureQueryData(setupStatusQuery)
     if (setup.needsSetup) throw redirect({ to: "/setup" })
 
-    try {
-      await queryClient.ensureQueryData(meQuery)
-    } catch (error) {
+    const me = await queryClient.ensureQueryData(meQuery).catch((error: unknown) => {
       if (isUnauthorized(error))
         throw redirect({ to: "/login", search: { redirect: location.href } })
       throw error
-    }
+    })
+    if (me.twoFactorSetupRequired)
+      throw redirect({ to: "/two-factor-setup", search: { redirect: location.href } })
   },
   component: AppLayout,
 })

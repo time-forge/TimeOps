@@ -1,7 +1,7 @@
 # Two-factor authentication
 
 After your password, TimeOps asks for a 6-digit code from an app on your phone. Someone who finds out your password still
-cannot sign in. It is optional, and everyone turns it on for their own account.
+cannot sign in. Everyone turns it on for their own account; a system admin can [require it](#require-it).
 
 Any authenticator app works (Google Authenticator, Microsoft Authenticator, 1Password, Bitwarden, the Passwords app of an
 iPhone, ...). The app needs no Internet and no account with TimeOps.
@@ -38,7 +38,24 @@ After 5 wrong passwords or codes, your account is locked for 5 minutes.
 | The same, and you are the only system admin | [Reset the password](reset-password.md) on the machine that runs TimeOps: it also turns two-factor off |
 | Few recovery codes left | **New codes**: the new ones replace all the old ones |
 
-**Turn off** asks for your password and a code, and deletes the recovery codes.
+**Turn off** asks for your password and a code, and deletes the recovery codes. It is not there while two-factor is required
+for you.
+
+## Require it
+
+For system admins: **Settings → Security → Require two-factor authentication**.
+
+| Choice | Who must use it |
+|---|---|
+| Nobody | Everyone decides for themselves (default) |
+| System admins | System admins |
+| Everyone | Every user |
+
+Turn it on for your own account first. The choice counts at once: whoever has not set it up yet sees only the setup page
+until it is done, also where they are already signed in, and their open terminals close. Tell them before, so that they have
+an app ready.
+
+[Access tokens](access-tokens.md) keep working without a code.
 
 ## A code is refused
 

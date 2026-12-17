@@ -14,6 +14,9 @@ public interface IUserRepository
     /// <summary>The user exists and is not locked. Asked on every signed-in request.</summary>
     Task<bool> IsActiveAsync(Guid userId, CancellationToken ct);
 
+    /// <summary>Sign-in asks this user for a code; false also when there is no such user.</summary>
+    Task<bool> HasTwoFactorAsync(Guid userId, CancellationToken ct);
+
     /// <summary>
     /// Locks the user, saved at once; false when there is no such user or it is locked already. New security and
     /// concurrency stamps: sessions end, and a <c>UserManager</c> save that read the user before cannot undo the lock.

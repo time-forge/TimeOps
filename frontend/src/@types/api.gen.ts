@@ -2468,6 +2468,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/settings/two-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetTwoFactorRequirement"];
+        put: operations["UpdateTwoFactorRequirement"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -3147,6 +3163,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["TestConnectionResponse"];
+        };
+        ApiResponseOfTwoFactorRequirementResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["TwoFactorRequirementResponse"];
         };
         ApiResponseOfTwoFactorSetupResponse: {
             success: boolean;
@@ -3873,6 +3894,7 @@ export interface components {
             roles: string[];
             /** Format: date-time */
             createdAt: string;
+            twoFactorSetupRequired: boolean;
         };
         DaemonSetSummary: {
             meta: components["schemas"]["ResourceMeta"];
@@ -5657,6 +5679,13 @@ export interface components {
             /** Format: date-time */
             trustedAt: string;
         };
+        /** @enum {unknown} */
+        TwoFactorRequirement: "nobody" | "system_admins" | "everyone";
+        TwoFactorRequirementResponse: {
+            requiredFor: components["schemas"]["TwoFactorRequirement"];
+            /** Format: uuid */
+            changeToken: null | string;
+        };
         TwoFactorSetupResponse: {
             key: string;
             uri: string;
@@ -5667,6 +5696,7 @@ export interface components {
             enabledAt: null | string;
             /** Format: int32 */
             recoveryCodesLeft: number;
+            required: boolean;
         };
         UiSettingsResponse: {
             /** Format: int32 */
@@ -5779,6 +5809,11 @@ export interface components {
             description: null | string;
             /** Format: uuid */
             credentialId: null | string;
+        };
+        UpdateTwoFactorRequirementRequest: {
+            requiredFor: components["schemas"]["TwoFactorRequirement"];
+            /** Format: uuid */
+            changeToken?: null | string;
         };
         UpdateUserRolesRequest: {
             isSystemAdmin: boolean;
@@ -14972,6 +15007,86 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetTwoFactorRequirement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfTwoFactorRequirementResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateTwoFactorRequirement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTwoFactorRequirementRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfTwoFactorRequirementResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

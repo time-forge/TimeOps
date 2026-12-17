@@ -308,7 +308,8 @@ public readonly record struct SecretScope(Guid WorkspaceId, string Purpose); // 
   never in a table or entity per feature (exception: `security_rules`, many ordered rows with a switch and an audit trail each): one row per section and scope (`workspace_id` null = installation-wide),
   `value` = the JSON of the section's record. A section is declared once in `SettingSections`
   (`SettingSection<T>(Key, Scope, Defaults, IsValid)`; keys are stored, never renamed) and read / saved only through
-  `ISettingValueService` (merge over the defaults field by field, invalid value → defaults, `change_token` check →
+  `ISettingValueService` (merge over the defaults field by field, invalid value → defaults, or the section's `Unreadable` where the default
+  would switch a protection off, `change_token` check →
   409 `CONCURRENCY_CONFLICT`, audit `settings.update` with the changed field names). A new field is a record property,
   not a migration. Secrets never go in `value`: store a `credential_id`.
 - Typed per-section methods for the UI sit in an area service (`IWorkspaceSettingsService.GetNavigationAsync` /
@@ -334,6 +335,9 @@ public readonly record struct SecretScope(Guid WorkspaceId, string Purpose); // 
   membership check by itself (404 for an outsider). A write also declares `.RequirePermission(Permissions.X.Y)`, or
   `.RequireMember()` when it changes nothing; a write that declares neither stops the start. A GET that returns secret
   values declares a permission too. Hub methods name the parameter `workspaceId` and use `[Permission(...)]`.
+- **Required two-factor** (`Configs/TwoFactorRequirementConfig.cs`, `docs/api/auth.md`): a user who still has to set it up gets
+  403 on every endpoint. Only what they need for the setup is marked `.AllowWithoutTwoFactor()`; never mark anything that
+  gives access without a code, like creating an access token.
 - What depends on the request or the data (run mode, protected environment, kind of object) is checked in the service with
   `IWorkspaceAccessService.RequireAsync` / `RequireEnvironmentAsync`. Both fail without a user: code a worker also runs
   needs a method of its own without the check (`IAppRunService.StartApprovedAsync`).
