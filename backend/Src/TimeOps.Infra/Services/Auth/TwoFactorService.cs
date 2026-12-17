@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Auth;
+using TimeOps.Application.Features.Users;
 using TimeOps.Application.Services;
 using TimeOps.Contracts.Auth;
 using TimeOps.Domains.Entities;
@@ -22,6 +23,7 @@ public sealed class TwoFactorService(
     IValidator<EnableTwoFactorRequest> enableValidator,
     LoginLock loginLock,
     TimeProvider time,
+    ICurrentActor actor,
     IAuditService audit) : ITwoFactorService
 {
     /// <summary>The name authenticator apps show.</summary>
@@ -127,6 +129,22 @@ public sealed class TwoFactorService(
         await SaveAsync(user);
         await audit.RecordAsync(AuthAudit.TwoFactorDisabled(user), ct);
         return await GrantAsync(user, isPersistent);
+    }
+
+    public async Task<Result> ResetAsync(Guid userId, CancellationToken ct)
+    {
+        if (userId == actor.UserId) return UserErrors.OwnTwoFactor;
+
+        using var _ = await loginLock.AcquireAsync(ct);
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null) return UserErrors.NotFound(userId);
+        if (!user.TwoFactorEnabled) return Result.Ok();
+
+        await twoFactors.RemoveAsync(userId, ct);
+        user.SetTwoFactor(false);
+        await SaveAsync(user);
+        await audit.RecordAsync(AuthAudit.TwoFactorReset(user), CancellationToken.None);
+        return Result.Ok();
     }
 
     public async Task<SecondFactorResult> CheckAsync(User user, string? code, string? recoveryCode, CancellationToken ct)

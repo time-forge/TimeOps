@@ -2,9 +2,14 @@ import { toast } from "sonner"
 
 import type { User } from "@/@types/models"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
-import { useDeleteUser, useLockUser, useUnlockUser } from "@/hooks/api/use-user"
+import {
+  useDeleteUser,
+  useLockUser,
+  useResetUserTwoFactor,
+  useUnlockUser,
+} from "@/hooks/api/use-user"
 
-export type UserAction = "lock" | "unlock" | "delete"
+export type UserAction = "lock" | "unlock" | "resetTwoFactor" | "delete"
 
 const TEXTS = {
   lock: {
@@ -21,6 +26,13 @@ const TEXTS = {
     confirmLabel: "Unlock user",
     done: "unlocked",
   },
+  resetTwoFactor: {
+    title: "Reset two-factor authentication",
+    description:
+      "For someone who lost their phone and recovery codes. Make sure it is really them who asks: from now on their password alone signs them in, until they set it up again. They are signed out within 5 minutes and their terminals close. Their password does not change.",
+    confirmLabel: "Reset two-factor",
+    done: "can sign in without a code",
+  },
   delete: {
     title: "Delete user",
     description:
@@ -30,7 +42,7 @@ const TEXTS = {
   },
 } as const
 
-/** Confirms locking, unlocking or deleting a user. */
+/** Confirms locking, unlocking, resetting two-factor of or deleting a user. */
 export function UserActionDialog({
   user,
   action,
@@ -42,8 +54,9 @@ export function UserActionDialog({
 }) {
   const lock = useLockUser()
   const unlock = useUnlockUser()
+  const resetTwoFactor = useResetUserTwoFactor()
   const remove = useDeleteUser()
-  const mutation = { lock, unlock, delete: remove }[action]
+  const mutation = { lock, unlock, resetTwoFactor, delete: remove }[action]
   const text = TEXTS[action]
 
   return (

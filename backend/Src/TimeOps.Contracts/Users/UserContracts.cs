@@ -24,10 +24,12 @@ public sealed record UpdateUserRolesRequest(bool IsSystemAdmin, IReadOnlyList<Us
 public sealed record UserWorkspaceRoleResponse(Guid WorkspaceId, string Name, string Role);
 
 /// <param name="LockedAt">Locked by a system admin since then; null when the user may sign in.</param>
+/// <param name="TwoFactorEnabled">Sign-in asks for a code of an authenticator app.</param>
 public sealed record UserResponse(
     Guid Id,
     string Email,
     bool IsSystemAdmin,
     IReadOnlyList<UserWorkspaceRoleResponse> Workspaces,
     DateTime CreatedAt,
-    DateTime? LockedAt);
+    DateTime? LockedAt,
+    bool TwoFactorEnabled);

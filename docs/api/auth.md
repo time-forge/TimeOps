@@ -61,6 +61,7 @@ Design: `docs/superpowers/specs/2026-12-17-two-factor-design.md`. Optional per u
   the count: neither the password alone nor a password change does.
 - `enable` and `disable` end the user's other sessions (within 5 minutes) and open terminals. Access tokens are not affected
   and need no code.
+- A system admin resets it for a user who lost phone and recovery codes (`docs/api/users.md`).
 - The key is stored encrypted, recovery codes as SHA-256. Audited as `user.two_factor_enable`, `user.two_factor_disable`,
   `user.recovery_codes_create`, `user.recovery_code_use`, never with a key or code.
 

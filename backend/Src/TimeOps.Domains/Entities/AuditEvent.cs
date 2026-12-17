@@ -84,6 +84,8 @@ public static class AuditActions
     public const string UserPasswordChange = "user.password_change";
     public const string UserTwoFactorEnable = "user.two_factor_enable";
     public const string UserTwoFactorDisable = "user.two_factor_disable";
+    /// <summary>Two-factor of a user turned off by a system admin (phone and recovery codes lost).</summary>
+    public const string UserTwoFactorReset = "user.two_factor_reset";
     public const string UserRecoveryCodesCreate = "user.recovery_codes_create";
     /// <summary>Someone signed in, or changed two-factor, with a recovery code instead of the app.</summary>
     public const string UserRecoveryCodeUse = "user.recovery_code_use";

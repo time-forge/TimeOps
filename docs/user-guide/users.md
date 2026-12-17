@@ -66,6 +66,20 @@ Lock someone who is away, or whose account may be in the wrong hands. Press the 
 - Their roles and tokens are kept. Press the open lock to unlock: they sign in again with the same password. If someone
   else may know it, have them change it, and revoke their access tokens.
 
+## Reset two-factor authentication
+
+For someone who lost their phone and their recovery codes. A green **2FA** badge shows who uses
+[two-factor authentication](two-factor.md).
+
+1. **Make sure it is really them who asks**, for example with a call. Someone who stole the password would ask the same.
+2. Press the crossed-out shield at the end of their row and confirm.
+3. They sign in with their password alone. Have them set up two-factor again right away. After 5 wrong codes they have to
+   wait up to 5 minutes first.
+
+They are signed out everywhere within 5 minutes and their terminals close. Their password and access tokens stay as they
+are. The reset is in the [audit log](audit-log.md) as `user.two_factor_reset`. You cannot reset your own here: turn it off
+on your account page, or ask another system admin.
+
 ## Delete a user
 
 For someone who left for good. Press the bin at the end of their row, type their email and confirm. They are signed out at

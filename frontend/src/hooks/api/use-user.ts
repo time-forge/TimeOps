@@ -64,6 +64,16 @@ export const useUnlockUser = (options?: ActionOptions) => {
   })
 }
 
+export const useResetUserTwoFactor = (options?: ActionOptions) => {
+  const invalidate = useInvalidateUsers()
+  return useMutation({
+    mutationFn: userService.resetTwoFactor,
+    onSuccess: invalidate,
+    onError: invalidate, // another system admin may have deleted the user
+    meta: options?.meta,
+  })
+}
+
 export const useDeleteUser = (options?: ActionOptions) => {
   const invalidate = useInvalidateUsers()
   return useMutation({

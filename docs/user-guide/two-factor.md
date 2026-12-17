@@ -34,7 +34,8 @@ After 5 wrong passwords or codes, your account is locked for 5 minutes.
 |---|---|
 | New phone, the old one still works | **Two-factor authentication → Set up again**, confirm with a code of the old phone, scan with the new one |
 | Phone lost | Sign in with a recovery code, then **Set up again** and confirm with another recovery code |
-| Phone and recovery codes lost | [Reset the password](reset-password.md) on the machine that runs TimeOps: it also turns two-factor off |
+| Phone and recovery codes lost | Ask a system admin to [reset it](users.md#reset-two-factor-authentication). You then sign in with your password alone: set it up again |
+| The same, and you are the only system admin | [Reset the password](reset-password.md) on the machine that runs TimeOps: it also turns two-factor off |
 | Few recovery codes left | **New codes**: the new ones replace all the old ones |
 
 **Turn off** asks for your password and a code, and deletes the recovery codes.

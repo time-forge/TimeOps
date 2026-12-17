@@ -1,4 +1,5 @@
 using TimeOps.Api.Configs;
+using TimeOps.Application.Features.Auth;
 using TimeOps.Application.Features.Terminal;
 using TimeOps.Application.Features.Users;
 using TimeOps.Contracts.Users;
@@ -15,6 +16,7 @@ public sealed class UserEndpoints : IEndpoint
     public const string RolesOf = ById + "/roles";
     public const string Lock = ById + "/lock";
     public const string Unlock = ById + "/unlock";
+    public const string TwoFactor = ById + "/two-factor";
 
     public static class Operations
     {
@@ -23,6 +25,7 @@ public sealed class UserEndpoints : IEndpoint
         public const string UpdateRoles = "UpdateUserRoles";
         public const string Lock = "LockUser";
         public const string Unlock = "UnlockUser";
+        public const string ResetTwoFactor = "ResetUserTwoFactor";
         public const string Delete = "DeleteUser";
     }
 
@@ -77,6 +80,19 @@ public sealed class UserEndpoints : IEndpoint
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
+
+        users.MapDelete(TwoFactor, async (Guid userId, HttpContext http, ITwoFactorService service, ITerminalService terminals,
+                CancellationToken ct) =>
+            {
+                var result = await service.ResetAsync(userId, ct);
+                if (result.IsSuccess) await terminals.CloseAllForUserAsync(userId);
+                return ApiResults.FromResult(http, result);
+            })
+            .WithName(Operations.ResetTwoFactor)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden)
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
 
         users.MapDelete(ById, async (Guid userId, HttpContext http, IUserService service, ITerminalService terminals, CancellationToken ct) =>
             {

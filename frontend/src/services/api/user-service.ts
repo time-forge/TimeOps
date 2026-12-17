@@ -16,5 +16,6 @@ export const userService = {
       .then((res) => unwrapApiResponse(res.data)),
   lock: (userId: string) => api.post<void>(`${baseUrl}/${userId}/lock`),
   unlock: (userId: string) => api.post<void>(`${baseUrl}/${userId}/unlock`),
+  resetTwoFactor: (userId: string) => api.delete<void>(`${baseUrl}/${userId}/two-factor`),
   remove: (userId: string) => api.delete<void>(`${baseUrl}/${userId}`),
 }

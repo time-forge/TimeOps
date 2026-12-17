@@ -100,6 +100,11 @@ function UserList() {
                     <div className="flex items-center gap-1.5">
                       <span className="font-semibold">{user.email}</span>
                       {user.id === me.data?.id && <ToneBadge tone="muted">you</ToneBadge>}
+                      {user.twoFactorEnabled && (
+                        <span title="Two-factor authentication is on">
+                          <ToneBadge tone="success">2FA</ToneBadge>
+                        </span>
+                      )}
                       {user.lockedAt && (
                         <span title={`Locked ${formatAgo(user.lockedAt)}`}>
                           <ToneBadge tone="danger">Locked</ToneBadge>
@@ -129,6 +134,13 @@ function UserList() {
                             setConfirming({ user, action: user.lockedAt ? "unlock" : "lock" })
                           }
                         />
+                        {user.twoFactorEnabled && (
+                          <IconButton
+                            icon="resetTwoFactor"
+                            label={`Reset two-factor of ${user.email}`}
+                            onClick={() => setConfirming({ user, action: "resetTwoFactor" })}
+                          />
+                        )}
                         <IconButton
                           icon="delete"
                           tone="danger"

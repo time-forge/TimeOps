@@ -38,6 +38,8 @@ public static class AuthAudit
 
     public static AuditEntry TwoFactorDisabled(User user) => Plain(AuditActions.UserTwoFactorDisable, user);
 
+    public static AuditEntry TwoFactorReset(User user) => Plain(AuditActions.UserTwoFactorReset, user);
+
     public static AuditEntry RecoveryCodesCreated(User user) => Plain(AuditActions.UserRecoveryCodesCreate, user);
 
     public static AuditEntry RecoveryCodeUsed(User user) => Plain(AuditActions.UserRecoveryCodeUse, user);

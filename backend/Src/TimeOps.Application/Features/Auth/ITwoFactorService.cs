@@ -41,6 +41,13 @@ public interface ITwoFactorService
     Task<Result<SignInGrant>> DisableAsync(Guid userId, ConfirmTwoFactorRequest request, bool isPersistent, CancellationToken ct);
 
     /// <summary>
+    /// For a user who lost phone and recovery codes; the host lets only system admins call it. Removes the key and the codes
+    /// and ends the user's sessions; the password stays. Nothing happens while two-factor is off. 409
+    /// <c>USER_OWN_TWO_FACTOR</c> for the caller, 404 <c>USER_NOT_FOUND</c>. Audited.
+    /// </summary>
+    Task<Result> ResetAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>
     /// Checks and uses up a code of a user whose two-factor is on. The caller holds the sign-in lock, has checked the
     /// password, and counts <see cref="SecondFactorResult.Wrong"/> as a failure.
     /// </summary>

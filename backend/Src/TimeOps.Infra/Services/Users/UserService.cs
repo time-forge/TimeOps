@@ -159,5 +159,5 @@ public sealed class UserService(
             roles.Where(r => names.ContainsKey(r.WorkspaceId))
                 .Select(r => new UserWorkspaceRoleResponse(r.WorkspaceId, names[r.WorkspaceId], roleNames[r.RoleId]))
                 .OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList(),
-            user.CreatedAt, user.LockedAt);
+            user.CreatedAt, user.LockedAt, user.TwoFactorEnabled);
 }
