@@ -29,6 +29,25 @@ write it down: you give it again on every [update](update.md).
 
 3. **Use a domain with HTTPS** before you store real credentials; the page is plain HTTP until then:
    [TimeOps on a domain](../docker-apps.md#timeops-on-a-domain).
+4. **Close port 8080** once the domain works: [Close the port](#close-the-port).
+
+## Close the port
+
+Until you close it, anyone who knows the server's address can still open TimeOps on `http://203.0.113.10:8080`, without
+HTTPS and past the proxy.
+
+1. Sign in on the domain (`https://…`) first, so you know it works.
+2. In your **provider's firewall** (security group), remove the rule that allows port 8080 (or the port you chose). Keep
+   80 and 443 open. `ufw` and `firewalld` on the server do not help: Docker publishes the port past them.
+3. From your own computer, check that `http://203.0.113.10:8080` no longer opens and the domain still does.
+4. [Change the admin's password](../change-password.md): the first one was sent without HTTPS.
+
+The domain does not need the port: the proxy reaches TimeOps inside Docker. If the domain ever stops working, reach
+TimeOps through SSH, then open `http://localhost:8080`:
+
+```bash
+ssh -L 8080:127.0.0.1:8080 root@203.0.113.10
+```
 
 ## What is where
 

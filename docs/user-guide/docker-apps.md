@@ -374,6 +374,9 @@ for any domain. TimeOps does not appear in the Docker apps list (it is a system 
 you cannot use for your own apps), but its domain shows under Networking → Domains. **Remove** in the same card stops
 routing the domain; TimeOps keeps running and stays reachable on its port.
 
+Once you can sign in on the domain, [close port 8080](server/install.md#close-the-port). Open it again before you remove
+the domain.
+
 ## Docker host pages
 
 Click a host's name on **Docker hosts** to open its own menu, for people who know Docker:

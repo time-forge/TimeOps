@@ -104,10 +104,13 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   a second header would override a switch that is off. Known limit: the Docker network's gateway address is inside the
   trusted subnet, so a connection that arrives through it (started on the server itself) can still set the headers; SEC-11
   reduces who can reach the port.
-- [ ] **SEC-11 Port 8080 never public** · S
-  Docker published ports bypass ufw. `install.sh` publishes `127.0.0.1:8080:8080` (or nothing, Traefik on the shared
-  network); the Kubernetes Service stays `ClusterIP`. First access before the instance domain: SSH tunnel. Later: a
-  posture check (SEC-74) that inspects the TimeOps container's port bindings.
+- [x] **SEC-11 Port 8080 closed once the domain works** · S · done 2026-12-17 (docs: `docs/user-guide/server/install.md`
+  "Close the port")
+  Docker published ports bypass ufw. Decided: `install.sh` keeps publishing on `0.0.0.0`, because the first access is by
+  IP address, before a domain exists; the user then closes the port in the cloud firewall. The proxy reaches TimeOps on
+  the Docker network and does not need it. The Kubernetes Service stays `ClusterIP`. Risk accepted: the first password
+  goes over plain HTTP (the guide says to change it), and TimeOps does not notice a port left open. Later: a posture
+  check (SEC-74) that inspects the TimeOps container's port bindings.
 - [ ] **SEC-12 Absolute URLs from the instance domain only** · S
   Never build a link from `Request.Host` (webhooks, OAuth callbacks, mails later). Today no code does; write it down
   as a rule in `.claude/rules/backend.md` with the first feature that needs absolute URLs.
@@ -120,13 +123,15 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 
 - ~~**SEC-20 Setup token**~~ dropped 2026-12-16: whoever installs TimeOps creates the first admin right away. Risk
   accepted: until then, the first visitor of a new install becomes `system admin`.
-- [~] **SEC-21 Rate limits for sign-in and setup** · S · depends on SEC-10 · started 2026-12-17
-  Done: `/auth/login` is limited per client IP (20 per minute, IPv6 per /64, `429` with `Retry-After`) by the system rule
+- [x] **SEC-21 Rate limit for sign-in** · S · depends on SEC-10 · done 2026-12-17
+  `/auth/login` is limited per client IP (20 per minute, IPv6 per /64, `429` with `Retry-After`) by the system rule
   `sign_in` of SEC-45 (tests `SecurityTest/Authentication/SignInLimitTests.cs`, `docs/api/auth.md`); system admins change its
   numbers without a restart. Counters in memory are accepted (per process; the lockout itself is in the database).
   No limit per email: the lockout already counts per account, and a second one would be another way to keep someone out.
-  Open: `/auth/setup` and `PUT /auth/password`; the account lockout (5 failures / 5 minutes), which still lets anyone who
-  knows the admin's email keep the admin locked out (proposal: 10 failures).
+  Not limited, because it would protect nothing: `/auth/setup` (refused before any hashing once a user exists; before
+  that, one request is enough to take it) and `PUT /auth/password` (needs a session, and a wrong password counts towards
+  the same lockout as sign-in). Risk accepted: anyone who knows an account's email can keep it locked (5 failures / 5
+  minutes); a threshold of 10 would not stop that, since one client may try 20 times a minute.
 - [ ] **SEC-22 Multi-factor authentication** · M
   TOTP first (Identity supports it), passkeys later; required for `system admin`, an installation setting to require it
   for everyone. Recovery codes; `reset-password` on the host also clears MFA.

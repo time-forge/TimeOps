@@ -34,6 +34,9 @@ admins): pick the proxy, type the domain (its DNS record pointing to the server)
 The install stops before changing anything when the port is taken (by another container or a process on the
 server) and names it: run it again with `--port <free port>`.
 
+Once the domain works, close the port in the cloud firewall:
+[steps](user-guide/server/install.md#close-the-port). The proxy does not use it.
+
 The compose network has only IPv4, so TimeOps cannot reach a server by its IPv6 address until the container joins a
 network with IPv6: [steps](user-guide/server/troubleshooting.md#network-is-unreachable-when-adding-a-server-by-ipv6).
 
