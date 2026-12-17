@@ -36,6 +36,7 @@ builder.Services.AddHostedService<SourceCacheWorker>();
 builder.Services.AddTimeOpsDatabase(builder.Configuration);
 builder.Services.AddTimeOpsEncryption(builder.Configuration);
 builder.Services.AddTimeOpsForwardedHeaders(builder.Configuration);
+builder.Services.AddTimeOpsRateLimits(builder.Configuration);
 builder.Services.AddTimeOpsServices();
 builder.Services.AddTimeOpsAuth(builder.Services.AddTimeOpsIdentity());
 builder.Services.AddTimeOpsApplication();
@@ -63,6 +64,7 @@ if (commandArgs is not null)
 app.UseForwardedHeaders();
 app.UseApiErrorHandling();
 app.UseSameOriginGuard();
+app.UseRateLimiter();
 // The React UI (GET outside /api, /hubs, /openapi), before authentication: it shows the sign-in page itself.
 app.UseWebUi();
 app.UseAuthentication();

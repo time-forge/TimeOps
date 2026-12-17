@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -10,6 +11,7 @@ using Npgsql;
 using TimeOps.Api;
 using TimeOps.Api.Configs;
 using TimeOps.Api.Endpoints;
+using TimeOps.Application.Features.Settings;
 using TimeOps.Contracts.Auth;
 using TimeOps.Infra.Contexts;
 using TimeOps.Infra.Security;
@@ -152,6 +154,9 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Provisioning:LeaseSeconds", "15");
         builder.UseSetting($"ConnectionStrings:{DatabaseConfig.ConnectionStringName}", ConnectionString());
         builder.UseSetting(MasterKeySetting, TestMasterKey);
+        // Every test client has the same (empty) address: the sign-in limit would stop tests that sign in often.
+        builder.UseSetting($"{LoginRateLimitOptions.SectionName}:{nameof(LoginRateLimitOptions.PermitLimit)}",
+            LoginRateLimitOptions.MaxPermitLimit.ToString(CultureInfo.InvariantCulture));
         // Source engine: a cache of this factory's own, and file:// so tests use local fixture repositories.
         builder.UseSetting("Sources:CacheDirectory", SourcesCacheDirectory);
         builder.UseSetting("Sources:AllowedSchemes:0", "https");

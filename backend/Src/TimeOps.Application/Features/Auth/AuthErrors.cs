@@ -11,6 +11,7 @@ public static class AuthErrors
         public const string InvalidCredentials = "AUTH_INVALID_CREDENTIALS";
         public const string WrongPassword = "AUTH_WRONG_PASSWORD";
         public const string LockedOut = "AUTH_LOCKED_OUT";
+        public const string RateLimited = "AUTH_RATE_LIMITED";
         public const string AccountLocked = "AUTH_ACCOUNT_LOCKED";
         public const string SetupCompleted = "AUTH_SETUP_COMPLETED";
         public const string SessionExpired = "AUTH_SESSION_EXPIRED";
@@ -18,6 +19,7 @@ public static class AuthErrors
     }
 
     private const int Unauthorized = 401;
+    private const int TooManyRequests = 429;
 
     /// <summary>Same answer for an unknown email and a wrong password (no account enumeration).</summary>
     public static AppError InvalidCredentials =>
@@ -29,6 +31,10 @@ public static class AuthErrors
 
     public static AppError LockedOut =>
         AppError.Forbidden(Codes.LockedOut, "Too many failed sign-in attempts. Try again in a few minutes.");
+
+    /// <summary>Too many sign-in attempts from one client address, whatever the accounts (<c>Retry-After</c> says how long).</summary>
+    public static AppError RateLimited =>
+        AppError.WithStatus(TooManyRequests, Codes.RateLimited, "Too many sign-in attempts from your network. Try again in a moment.");
 
     /// <summary>Locked by a system admin. Only after the right password, so nobody can probe for locked accounts.</summary>
     public static AppError AccountLocked =>
