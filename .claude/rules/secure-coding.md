@@ -49,8 +49,8 @@ open reviews are in `docs/security.md`; the protection library has its own rules
 
 - **XSS:** React escapes text, keep it so: no `dangerouslySetInnerHTML`, `innerHTML`, `eval` or `new Function`. Markdown only through
   `components/shared/markdown.tsx` (no raw HTML).
-- **Names, descriptions and emails people type** go through `DisplayText` (`.SafeName()` / `.SafeDescription()` in the validator;
-  the rule itself is `DisplayTextRule` in `Core/TimeOps.Security`, by Unicode category): no control, format (bidirectional
+- **Names, descriptions and emails people type** go through `DisplayTextValidationExtensions` (`.SafeName()` / `.SafeDescription()` in the validator;
+  the rule itself is `DisplayTextValidator` in `Core/TimeOps.Security`, by Unicode category): no control, format (bidirectional
   overrides, isolates and marks, zero-width characters, tags), unassigned or private-use character, only the emoji joiner
   `U+200D` (`U+202E` makes a name read differently from what it is). Text from YAML or another parser is checked the same way
   (`ProfileYaml`). A field with a strict pattern of its own already refuses them. Never write such characters raw in source:

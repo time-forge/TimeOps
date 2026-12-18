@@ -41,8 +41,8 @@ Holes:
 
 ### 1. One display-text rule (Core library, by code point)
 
-`Core/TimeOps.Security/Text/DisplayTextRule.cs` holds the rule, so the protection library's own rule names follow it too;
-`TimeOps.Application/Common/DisplayText.cs` gives it to the validators. It walks the text **by code point** (`Rune`) and
+`Core/TimeOps.Security/Input/DisplayTextValidator.cs` holds the rule, so the protection library's own rule names follow it too;
+`TimeOps.Application/Common/DisplayTextValidationExtensions.cs` gives it to the validators. It walks the text **by code point** (`Rune`) and
 says what is allowed rather than listing what is forbidden:
 
 - Refused: every character of the Unicode categories control (`Cc`: C0 including tab and newline, DEL, C1), format

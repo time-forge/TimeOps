@@ -250,11 +250,11 @@ One review per class: find every place, fix, add tests that send the payloads.
   provisioning profile name, description and step names). They took `U+202E` and the other bidirectional controls,
   zero-width and tag characters and C0/C1 controls: a credential named `invoice\u202Efdp.exe` reads as another name in
   lists, pickers and the audit, ESC sequences reach logs, a NUL answered 500 on Postgres. **Hole** in API responses: no
-  `nosniff` and no `no-store` on `/api`, `/hubs`, `/openapi` and `/mcp`. Fixed in `DisplayTextRule` (Core, by Unicode
+  `nosniff` and no `no-store` on `/api`, `/hubs`, `/openapi` and `/mcp`. Fixed in `DisplayTextValidator` (Core, by Unicode
   category: no `Cc`, `Cf`, `Zl`, `Zp`, `Cn`, `Co` or lone surrogate; only the emoji joiner `U+200D`; line breaks and tabs
-  in descriptions), used by the validators (`DisplayText` `.SafeName()` / `.SafeDescription()`), `RuleValidator` and
-  `ProfileYaml`; and in `ApiResponseHeaders`. Tests in `SecurityTest/Injection/XssTests.cs`, `DisplayTextTests.cs`,
-  `TimeOps.Security.Tests/Text/DisplayTextRuleTests.cs`, `RuleValidatorTests` (`Validate_NameWithBidiOrInvisibleCharacter_IsRefused`),
+  in descriptions), used by the validators (`DisplayTextValidationExtensions` `.SafeName()` / `.SafeDescription()`), `RuleValidator` and
+  `ProfileYaml`; and in `ApiResponseHeaders`. Tests in `SecurityTest/Injection/XssTests.cs`, `DisplayTextValidationTests.cs`,
+  `TimeOps.Security.Tests/Input/DisplayTextValidatorTests.cs`, `RuleValidatorTests` (`Validate_NameWithBidiOrInvisibleCharacter_IsRefused`),
   `UserTests` / `SetupTests` (`*EmailWith*`), `frontend/src/components/shared/markdown.test.tsx`, `frontend/src/lib/chart.test.ts`;
   with each check switched off on purpose its tests turn red, and React still escapes markup in names (the rule guards
   how a name reads, not script). Checked and safe: no raw HTML sink in the UI, markdown without raw HTML (links

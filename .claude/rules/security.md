@@ -15,7 +15,7 @@ Design: `docs/superpowers/specs/2026-12-17-security-rules-design.md`; plan: `doc
 
 - **What belongs here:** what protects incoming requests and outgoing connections, knows no database and nothing of
   TimeOps; and the pure part of two-factor codes (`TwoFactor/`: computing and checking, spec
-  `2026-12-17-two-factor-design.md`); and the display-text rule (`Text/DisplayTextRule`: which characters a name people
+  `2026-12-17-two-factor-design.md`); and the display-text rule (`Input/DisplayTextValidator`: which characters a name people
   read may hold, SEC-54), so the library's own rule names and the Application's validators share it. **What does not:**
   secrets and the master key, the sign-in flow, roles and permissions, SSH, anything stored.
 - `TimeOps.Security`: no TimeOps project, no NuGet package, no ASP.NET. `TimeOps.Security.AspNetCore`: only `TimeOps.Security` and

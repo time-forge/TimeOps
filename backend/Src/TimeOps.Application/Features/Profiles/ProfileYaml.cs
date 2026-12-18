@@ -47,10 +47,10 @@ public static class ProfileYaml
     /// </summary>
     private static string? DisplayProblem(Profile profile)
     {
-        if (!DisplayText.IsSafeName(profile.Name)) return $"metadata.name: {DisplayText.NameMessage}";
-        if (!DisplayText.IsSafeDescription(profile.Description)) return $"metadata.description: {DisplayText.DescriptionMessage}";
-        return profile.Steps.FirstOrDefault(s => !DisplayText.IsSafeName(s.Name)) is { } step
-            ? $"Step '{step.Key}': {DisplayText.NameMessage}"
+        if (!DisplayTextValidationExtensions.IsSafeName(profile.Name)) return $"metadata.name: {DisplayTextValidationExtensions.NameMessage}";
+        if (!DisplayTextValidationExtensions.IsSafeDescription(profile.Description)) return $"metadata.description: {DisplayTextValidationExtensions.DescriptionMessage}";
+        return profile.Steps.FirstOrDefault(s => !DisplayTextValidationExtensions.IsSafeName(s.Name)) is { } step
+            ? $"Step '{step.Key}': {DisplayTextValidationExtensions.NameMessage}"
             : null;
     }
 }

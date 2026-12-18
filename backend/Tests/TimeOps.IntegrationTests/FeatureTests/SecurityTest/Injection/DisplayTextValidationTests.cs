@@ -4,9 +4,9 @@ using Xunit;
 
 namespace TimeOps.IntegrationTests.FeatureTests.SecurityTest.Injection;
 
-/// <summary>docs/security.md SEC-54: the one rule for names and descriptions people type (<see cref="DisplayText"/>).</summary>
+/// <summary>docs/security.md SEC-54: the one rule for names and descriptions people type (<see cref="DisplayTextValidationExtensions"/>).</summary>
 [Trait(TestTraits.Category, TestTraits.Security)]
-public sealed class DisplayTextTests
+public sealed class DisplayTextValidationTests
 {
     [Theory]
     [InlineData("\u202A")] [InlineData("\u202B")] [InlineData("\u202C")] [InlineData("\u202D")] [InlineData("\u202E")] // embeddings, overrides
@@ -19,8 +19,8 @@ public sealed class DisplayTextTests
     [InlineData("\uE000")] [InlineData("\U000F0000")]                                                                 // private use
     public void Name_AndDescription_RefuseControlAndBidiCharacters(string character)
     {
-        Assert.False(DisplayText.IsSafeName($"a{character}b"));
-        Assert.False(DisplayText.IsSafeDescription($"a{character}b"));
+        Assert.False(DisplayTextValidationExtensions.IsSafeName($"a{character}b"));
+        Assert.False(DisplayTextValidationExtensions.IsSafeDescription($"a{character}b"));
     }
 
     [Theory]
@@ -29,8 +29,8 @@ public sealed class DisplayTextTests
     [InlineData("\t")]
     public void LineBreakOrTab_IsRefusedInAName_KeptInADescription(string character)
     {
-        Assert.False(DisplayText.IsSafeName($"a{character}b"));
-        Assert.True(DisplayText.IsSafeDescription($"first{character}second"));
+        Assert.False(DisplayTextValidationExtensions.IsSafeName($"a{character}b"));
+        Assert.True(DisplayTextValidationExtensions.IsSafeDescription($"first{character}second"));
     }
 
     [Theory]
@@ -44,8 +44,8 @@ public sealed class DisplayTextTests
     [InlineData("<img src=x onerror=alert(1)>")] // markup is text: React escapes it
     public void HonestText_IsKept(string text)
     {
-        Assert.True(DisplayText.IsSafeName(text));
-        Assert.True(DisplayText.IsSafeDescription(text));
+        Assert.True(DisplayTextValidationExtensions.IsSafeName(text));
+        Assert.True(DisplayTextValidationExtensions.IsSafeDescription(text));
     }
 
     /// <summary>Built at run time: an attribute stores strings as UTF-8, which turns a lone surrogate into U+FFFD.</summary>
@@ -57,11 +57,11 @@ public sealed class DisplayTextTests
     {
         var text = "a" + (char)unit + "b";
 
-        Assert.False(DisplayText.IsSafeName(text));
-        Assert.False(DisplayText.IsSafeDescription(text));
+        Assert.False(DisplayTextValidationExtensions.IsSafeName(text));
+        Assert.False(DisplayTextValidationExtensions.IsSafeDescription(text));
     }
 
     [Fact]
     public void Null_IsLeftToTheRequiredRule() =>
-        Assert.True(DisplayText.IsSafeName(null) && DisplayText.IsSafeDescription(null));
+        Assert.True(DisplayTextValidationExtensions.IsSafeName(null) && DisplayTextValidationExtensions.IsSafeDescription(null));
 }

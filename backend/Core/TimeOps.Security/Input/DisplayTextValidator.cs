@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 
-namespace TimeOps.Security.Text;
+namespace TimeOps.Security.Input;
 
 /// <summary>
 /// Text people type that others read later (names, descriptions): it must show what it is. Read by code point, so characters
@@ -12,7 +12,7 @@ namespace TimeOps.Security.Text;
 /// line and paragraph separators, unassigned, private use, and lone surrogates. Kept: every letter, mark, digit, symbol and
 /// space of every script, and the zero-width joiner that builds emoji. A description may also hold line breaks and tabs.
 /// </summary>
-public static class DisplayTextRule
+public static class DisplayTextValidator
 {
     private const int ZeroWidthJoiner = 0x200D;
     private const int LineFeed = '\n';
