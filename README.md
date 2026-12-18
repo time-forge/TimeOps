@@ -90,6 +90,17 @@ pnpm -C desktop install && pnpm -C desktop tauri build --bundles app
 
 Requirements per OS, running it, starting from scratch and the shell's tests: [deploy/desktop/README.md](deploy/desktop/README.md).
 
+### Claude Code (optional)
+
+The repository's `.claude/` holds rules, skills and settings for Claude Code; `.claude/settings.json` turns on the
+`superpowers` plugin, which still has to be installed once per clone:
+
+```bash
+claude plugin install superpowers@claude-plugins-official --scope project
+```
+
+Without it Claude Code still works, following `AGENTS.md` and `.claude/` alone.
+
 ## Documentation
 
 - [docs/user-guide/](docs/user-guide/README.md): how to use TimeOps, with walkthroughs (PostgreSQL, MongoDB,

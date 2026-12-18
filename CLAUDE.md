@@ -12,5 +12,6 @@
   item of `docs/security.md`. Skills hold steps and their order; commands and rules stay in `AGENTS.md` /
   `.claude/rules/` and skills point to them, never copy them.
 - `.claude/settings.json` (committed) denies `git commit`, `push`, `merge`, `tag` and `rebase`, so the "Git" rule of
-  `AGENTS.md` is enforced, not only written; a personal override belongs in the git-ignored `settings.local.json`.
+  `AGENTS.md` is enforced, not only written (a deny in any settings file wins; no local file can allow it again).
+  It also turns on the `superpowers` plugin, installed once per clone (`README.md` "Claude Code").
 - The .NET SDK is installed at `~/.dotnet` and may not be on `PATH`; use `~/.dotnet/dotnet` if `dotnet` is missing.
