@@ -14,6 +14,9 @@ paths:
      { "Provider": "postgres" } } }`. Delete it to go back to the committed defaults.
   3. Environment variables `TIMEOPS_TEST_DB_PROVIDER` / `TIMEOPS_TEST_POSTGRES` (CI matrix).
   SQLite: a temp file per factory. Postgres: a unique `timeops_test_<guid>` database per factory, dropped on dispose.
+- The test Api reads **no** `appsettings*.json` of the Api (a developer's git-ignored `appsettings.json` would make a test
+  pass only on that machine): every setting a test needs is set by the factory (`UseSetting`) or by the test's own factory
+  (MCP: `McpTests.ConfiguredMcpApiFactory`). Guarded by `Conventions/TestSettingsTests`.
 - Run: `cd backend && dotnet test --solution TimeOps.slnx` (xunit v3 on Microsoft.Testing.Platform, enabled in
   `global.json`). Postgres: prefix with `TIMEOPS_TEST_DB_PROVIDER=postgres`.
 - Assert responses with `ApiAssert.Success<T>` / `ApiAssert.Error(response, status, XxxErrors.Codes.Y)`: they also

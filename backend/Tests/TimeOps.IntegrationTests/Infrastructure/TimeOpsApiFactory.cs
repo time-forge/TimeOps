@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
@@ -145,6 +146,12 @@ public class TimeOpsApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(TestEnvironment);
+        // Only appsettings.test.json and the settings below: never the developer's own appsettings*.json next to the Api
+        // (git-ignored), or a test would pass on one machine and fail on CI.
+        builder.ConfigureAppConfiguration((_, configuration) =>
+        {
+            foreach (var file in configuration.Sources.OfType<JsonConfigurationSource>().ToList()) configuration.Sources.Remove(file);
+        });
         builder.UseSetting(DatabaseConfig.ProviderKey, _provider);
         // Tests drive monitoring explicitly (IServerMonitoringService); the background worker stays off.
         builder.UseSetting(MonitoringEnabledKey, bool.FalseString);
