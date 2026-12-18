@@ -4,6 +4,7 @@ using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Docker;
 using TimeOps.Contracts.Runs;
 using TimeOps.Domains.Entities;
+using TimeOps.Kubernetes.Manifests;
 using TimeOps.Kubernetes.Secrets;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
@@ -107,8 +108,7 @@ internal static class DockerValidation
     {
         try
         {
-            var stream = new YamlStream();
-            stream.Load(new StringReader(text));
+            var stream = YamlLimits.Load(text);
             if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not YamlMappingNode root) return NoServicesMessage;
             return root.Children.TryGetValue(new YamlScalarNode(ServicesKey), out var services) && services is YamlMappingNode { Children.Count: > 0 }
                 ? null

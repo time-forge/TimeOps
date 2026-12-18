@@ -1,3 +1,4 @@
+using TimeOps.Kubernetes.Manifests;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -12,8 +13,7 @@ public static class HelmValues
         if (string.IsNullOrWhiteSpace(yaml)) return null;
         try
         {
-            var stream = new YamlStream();
-            stream.Load(new StringReader(yaml));
+            var stream = YamlLimits.Load(yaml);
             if (stream.Documents.Count > 1) return "Values must be a single YAML document.";
             return stream.Documents.Count == 0 || stream.Documents[0].RootNode is YamlMappingNode
                 ? null

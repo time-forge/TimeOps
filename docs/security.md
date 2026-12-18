@@ -70,7 +70,7 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 | 1. Before exposing TimeOps to the Internet | SEC-01, SEC-101, SEC-10, SEC-11, SEC-02, SEC-21, SEC-22, SEC-23 | Close the doors |
 | 2. Sessions, process, CI | SEC-24, SEC-100, SEC-80, SEC-81, SEC-102 | Keep them closed |
 | 3. Inbound and outbound policy | SEC-40, SEC-45, SEC-41, SEC-42, SEC-43 | Who may come in, where TimeOps may go |
-| 4. Injection review | SEC-50 to SEC-58 | One pass per class, each with tests |
+| 4. Injection review | SEC-50 to SEC-58, SEC-104 | One pass per class, each with tests |
 | 5. Servers and detection | SEC-60 to SEC-63, SEC-70 to SEC-75 | Harden and watch the managed servers |
 | 6. Build, release, deploy | SEC-82 to SEC-85, SEC-90 to SEC-93 | Supply chain and runtime hardening |
 | Gate | SEC-30 | Must be done before adding a user you would not give every server |
@@ -314,11 +314,38 @@ One review per class: find every place, fix, add tests that send the payloads.
 - [ ] **SEC-56 Manifest scope** · M
   Plain YAML and charts can create cluster-scoped resources or resources in other namespaces. Decide the policy (show
   in the plan with a warning, or restrict to the application's namespace unless allowed) and check it at plan time.
-- [ ] **SEC-57 Parsing limits** · S
+- [x] **SEC-57 Parsing limits** · S · spec `docs/superpowers/specs/2026-12-18-parsing-limits-design.md` · done 2026-12-18
   YAML and JSON: strict parsing, no type tags, size and depth limits on every request body and stored document.
+  Audit 2026-12-18: **holes** in every YAML reader. `YamlStream` builds its tree recursively: 6 000 nested `[` (12 KB)
+  in application YAML, Helm values, a compose file, a resource edit or a kubeconfig, or 3 000 in a profile's module
+  arguments, overflowed the stack and **killed the Api** (.NET cannot catch it), from a validator on save or from a chart
+  through `helm template` in the run worker; an alias bomb of 493 bytes took 16 s and 8 GB in `ManifestParser`, and every
+  walk of a shared node (`SecretPlaceholders`) repeated it; `helm template`'s output was read whole (out of memory).
+  Fixed in `YamlLimits.Load` (`TimeOps.Kubernetes/Manifests`), the one way to build a YAML tree (`new YamlStream()` /
+  `new Parser(` anywhere else fails `Conventions/YamlLoadingTests`): an `IParser` wrapper counts on each event, before the
+  tree goes deeper, depth (100), nodes of the stream (1 000 000) and nodes aliases add (100 000, the whole stream), and
+  refuses an alias whose anchor is not complete before it (forward, into its own open node, or another document's:
+  `YamlStream` resolves those into an uncounted bomb or a cycle); a refusal is a `YamlException`, answered like invalid
+  YAML. `KubeconfigInspector` checks the text through it before typed reading. `ProfileParser`: `WithMaximumRecursion`
+  (100, kept equal by a test) and a walk of each module's values refusing a cycle and more than 100 000 values once
+  expanded. `HelmCli` reads stdout up to `Kubernetes:MaxOutputBytes` (64 MiB; more stops helm) and stderr up to the error
+  length. Kestrel's body limit is 1 MiB (`RequestLimitsConfig`; the file upload raises its own). Tests in
+  `Kubernetes.Tests/YamlLimitsTests`, `ParsingLimitsTests`, `HelmTemplateRendererTests`, `Provisioning.Tests/ProfileParserTests`,
+  `SecurityTest/Injection/ParsingLimitsTests`, `DockerTest/DockerComposeParsingLimitsTests`, `GitSourceLayoutTests`,
+  `Conventions/YamlLoadingTests`; with each check switched off on purpose its tests fail (depth and kubeconfig: the test
+  host dies of the stack overflow). Checked and safe: JSON bodies (System.Text.Json depth 64 → 400), type tags (typed
+  deserializers refuse unresolved tags), `ChartIndex` (typed, no `object` value, skips unknown nodes without recursion),
+  the event parser itself (no recursion, linear time), cluster API answers (depth 64, caught). Manifests 65–100 levels
+  deep pass `YamlLimits` but would make `JsonSerializer.Serialize(Body)` throw: no code does that today.
 - [ ] **SEC-58 Prompt injection through MCP** · S
   Logs and resources returned to agents are data: keep tools read-only, mark tool output as untrusted, require a
   confirmation step when write tools arrive.
+- [ ] **SEC-104 Malformed YAML answers 500** · S
+  Found with SEC-57 (2026-12-18), no crash: a complex or alias key (`? [a] : b`) throws `InvalidCastException` in
+  `ManifestParser.ToJson`, a non-text `metadata.name` or `apiVersion` throws `InvalidOperationException` in `ToManifest`,
+  and an unclosed flow sequence (`a: [1, 2` then a new key) makes YamlDotNet's scanner throw `InvalidOperationException`
+  instead of a `YamlException`. Validators and `ResourceEdit` catch only `ManifestFormatException` / `YamlException`: a
+  save answers 500 and a run fails with an internal error. Refuse them as invalid YAML (400) in the parsers.
 - ~~**NoSQL injection**~~ dropped 2026-12-12: TimeOps queries no document database (MongoDB templates are deployed
   apps, not TimeOps storage).
 - ~~**LDAP injection**~~ dropped 2026-12-12: no LDAP. Revisit with SSO.

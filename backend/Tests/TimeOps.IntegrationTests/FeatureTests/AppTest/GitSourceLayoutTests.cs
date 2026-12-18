@@ -47,6 +47,16 @@ public sealed class GitSourceLayoutTests : IDisposable
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public void Read_ChartYamlNestedTooDeep_Refused()
+    {
+        // SEC-57: Chart.yaml comes from the repository; deep nesting would overflow the stack while it is read.
+        const int depth = Kubernetes.Manifests.YamlLimits.MaxDepth + 50;
+        Write("Chart.yaml", "apiVersion: v2\nname: app\nversion: 0.1.0\nextra: " + new string('[', depth) + new string(']', depth));
+        Fails();
+    }
+
+    [Fact]
     public void Read_MissingValueFile_Refused()
     {
         Write("Chart.yaml", "apiVersion: v2\nname: app\nversion: 0.1.0");

@@ -1,6 +1,7 @@
 using System.Net;
 using k8s;
 using k8s.KubeConfigModels;
+using TimeOps.Kubernetes.Manifests;
 
 namespace TimeOps.Kubernetes.Connection;
 
@@ -42,7 +43,13 @@ public static class KubeconfigInspector
         K8SConfiguration? config;
         try
         {
-            config = string.IsNullOrWhiteSpace(yaml) ? null : KubernetesYaml.Deserialize<K8SConfiguration>(yaml);
+            if (string.IsNullOrWhiteSpace(yaml)) config = null;
+            else
+            {
+                // Typed reading recurses too: the limits first (SEC-57), a refusal is not a kubeconfig.
+                YamlLimits.Load(yaml);
+                config = KubernetesYaml.Deserialize<K8SConfiguration>(yaml);
+            }
         }
         catch (Exception)
         {

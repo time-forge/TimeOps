@@ -52,6 +52,7 @@ builder.Services.AddTimeOpsSources(builder.Configuration);
 builder.Services.AddTimeOpsBuilds(builder.Configuration);
 builder.Services.AddTimeOpsMcp(builder.Configuration);
 builder.Services.AddTimeOpsJson();
+builder.Services.AddTimeOpsRequestLimits();
 builder.Services.AddEndpoints();
 builder.Services.AddOpenApi();
 builder.Services.AddApiErrorHandling();

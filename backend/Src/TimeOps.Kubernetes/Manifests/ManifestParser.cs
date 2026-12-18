@@ -28,11 +28,11 @@ public static partial class ManifestParser
 
     public static IReadOnlyList<Manifest> Parse(string yaml)
     {
-        var stream = new YamlStream();
+        YamlStream stream;
         try
         {
             // A byte order mark (files saved by some editors) is not content: YamlDotNet would make it part of the first key.
-            stream.Load(new StringReader(yaml.StartsWith(ByteOrderMark) ? yaml[1..] : yaml));
+            stream = YamlLimits.Load(yaml.StartsWith(ByteOrderMark) ? yaml[1..] : yaml);
         }
         catch (YamlException error)
         {

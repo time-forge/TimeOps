@@ -3,6 +3,7 @@ using TimeOps.Application.Features.DomainNames;
 using TimeOps.Contracts.Docker;
 using TimeOps.Contracts.DomainNames;
 using TimeOps.Domains.Entities;
+using TimeOps.Kubernetes.Manifests;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 using ContractCert = TimeOps.Contracts.Docker.DomainCertStatus;
@@ -56,8 +57,7 @@ public static class DockerDomainMappings
         if (string.IsNullOrWhiteSpace(compose)) return [];
         try
         {
-            var stream = new YamlStream();
-            stream.Load(new StringReader(compose));
+            var stream = YamlLimits.Load(compose);
             if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not YamlMappingNode root) return [];
             return root.Children.TryGetValue(new YamlScalarNode(ServicesKey), out var services) && services is YamlMappingNode map
                 ? map.Children.Keys.OfType<YamlScalarNode>().Select(k => k.Value ?? "").Where(k => k.Length > 0).ToList()

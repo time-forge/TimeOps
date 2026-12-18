@@ -1,3 +1,4 @@
+using TimeOps.Kubernetes.Manifests;
 using YamlDotNet.RepresentationModel;
 
 namespace TimeOps.Infra.Services.Apps;
@@ -87,10 +88,10 @@ public static class GitSourceLayout
     /// <summary><c>helm dependency build</c> would need <c>helm repo add</c> (the host's helm config): dependencies must be vendored.</summary>
     private static void CheckDependencies(string root)
     {
-        var yaml = new YamlStream();
+        YamlStream yaml;
         try
         {
-            yaml.Load(new StringReader(File.ReadAllText(Path.Combine(root, ChartFile))));
+            yaml = YamlLimits.Load(File.ReadAllText(Path.Combine(root, ChartFile)));
         }
         catch (YamlDotNet.Core.YamlException)
         {

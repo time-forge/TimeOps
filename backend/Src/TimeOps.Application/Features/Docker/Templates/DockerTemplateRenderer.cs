@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using TimeOps.Contracts.Docker;
 using TimeOps.Docker;
+using TimeOps.Kubernetes.Manifests;
 using TimeOps.Kubernetes.Secrets;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
@@ -291,12 +292,7 @@ public static partial class DockerTemplateRenderer
 
     private static YamlScalarNode Quoted(string value) => new(value) { Style = ScalarStyle.DoubleQuoted };
 
-    private static YamlStream Load(string yaml)
-    {
-        var stream = new YamlStream();
-        stream.Load(new StringReader(yaml));
-        return stream;
-    }
+    private static YamlStream Load(string yaml) => YamlLimits.Load(yaml);
 
     private static string Format(string format, object value) => string.Format(CultureInfo.InvariantCulture, format, value);
 }

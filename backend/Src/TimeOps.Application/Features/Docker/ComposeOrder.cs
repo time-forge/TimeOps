@@ -1,3 +1,4 @@
+using TimeOps.Kubernetes.Manifests;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -34,10 +35,10 @@ public static class ComposeOrder
     {
         var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         if (string.IsNullOrWhiteSpace(compose)) return result;
-        var stream = new YamlStream();
+        YamlStream stream;
         try
         {
-            stream.Load(new StringReader(compose));
+            stream = YamlLimits.Load(compose);
         }
         catch (YamlException)
         {

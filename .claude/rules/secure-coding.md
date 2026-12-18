@@ -82,6 +82,12 @@ open reviews are in `docs/security.md`; the protection library has its own rules
 
 - Everything from outside has a limit: body, text, list length, nesting, page size, time. YAML and JSON parse into known types,
   never into a type the document names.
+- A YAML tree is built only by `YamlLimits.Load` (`TimeOps.Kubernetes/Manifests`: depth 100, 1 000 000 nodes, aliases add
+  at most 100 000 nodes and name only an anchor complete before them; a refusal is a `YamlException`), never
+  `new YamlStream()` (`Conventions/YamlLoadingTests`): deep nesting or an alias cycle overflows the stack and kills the
+  process, which .NET cannot catch. Typed reading of text from outside goes through it first (`KubeconfigInspector`). A
+  `Deserializer` reading `object` values sets `WithMaximumRecursion` and walks them once for cycles and expansion
+  (`ProfileParser`). Output of a tool a document drives (`helm template`) is read with a size limit.
 - No regular expression with nested quantifiers on text from outside (ReDoS): prefer a plain comparison, else set a timeout.
 
 ## Access and secrets

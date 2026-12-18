@@ -136,4 +136,56 @@ public sealed class ProfileParserTests
         Assert.Contains("kind: Profile", catalog.FindYaml("hello"), StringComparison.Ordinal);
         Assert.Null(catalog.FindYaml("nope"));
     }
+
+    [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public void Parse_ModuleArgumentsNestedTooDeep_IsAYamlErrorWithItsLine()
+    {
+        // SEC-57: object values are read recursively; deep nesting would overflow the stack and stop the process.
+        var deep = new string('[', ProfileParser.MaxDepth + 50) + new string(']', ProfileParser.MaxDepth + 50);
+        var yaml = $"apiVersion: timeops/v1\nkind: Profile\nmetadata: {{ name: t }}\nspec:\n  steps:\n    - name: a\n      module:\n        file:\n          path: {deep}\n";
+
+        var error = Assert.Throws<ProfileFormatException>(() => ProfileParser.Parse(yaml, Source));
+
+        Assert.Equal(9, error.Line);
+    }
+
+    [Fact]
+    public void Parse_ModuleArgumentsNestedWithinTheLimit_ReachTheModule()
+    {
+        var nested = new string('[', 20) + new string(']', 20);
+        var yaml = $"apiVersion: timeops/v1\nkind: Profile\nmetadata: {{ name: t }}\nspec:\n  steps:\n    - name: a\n      module:\n        file:\n          path: {nested}\n";
+
+        var error = Assert.Throws<ProfileFormatException>(() => ProfileParser.Parse(yaml, Source));
+
+        Assert.Null(error.Line); // the module refuses the value, not the YAML reader
+    }
+
+    [Theory]
+    [InlineData("values: &a { x: *a }")]
+    [InlineData("values: &a [ x, *a ]")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public void Parse_ModuleArgumentsWithACycle_IsRefused(string args)
+    {
+        // SEC-57: an alias inside its own anchor makes a cycle; a module walking its values would overflow the stack.
+        var error = Assert.Throws<ProfileFormatException>(() => ProfileParser.Parse(Module("        " + args + "\n"), Source));
+
+        Assert.Contains("alias", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public void Parse_ModuleArgumentsAliasBomb_IsRefused()
+    {
+        // Aliases share one object: a module walking its values expands each one again.
+        var args = new System.Text.StringBuilder("        l0: &l0 [a,a,a,a,a,a,a,a,a,a]\n");
+        for (var i = 1; i <= 7; i++) args.Append($"        l{i}: &l{i} [{string.Join(",", Enumerable.Repeat($"*l{i - 1}", 10))}]\n");
+
+        var error = Assert.Throws<ProfileFormatException>(() => ProfileParser.Parse(Module(args.ToString()), Source));
+
+        Assert.Contains("alias", error.Message, StringComparison.Ordinal);
+    }
+
+    private static string Module(string args) =>
+        "apiVersion: timeops/v1\nkind: Profile\nmetadata: { name: t }\nspec:\n  steps:\n    - name: a\n      module:\n        helm:\n" + args.Replace("        ", "          ", StringComparison.Ordinal);
 }

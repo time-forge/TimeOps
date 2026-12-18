@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -18,6 +19,15 @@ public static partial class ProfileParser
     /// <summary>Same limits as the stored columns (workspace profiles, runs): a longer name is a profile error, not a crash.</summary>
     public const int MaxNameLength = 100;
     public const int MaxDescriptionLength = 500;
+    /// <summary>
+    /// Nesting YamlDotNet may follow while reading a profile (SEC-57): deeper would overflow the stack and stop the process.
+    /// The same value as the Kubernetes engine's <c>YamlLimits.MaxDepth</c> (this engine cannot reference it; a test keeps them equal).
+    /// </summary>
+    public const int MaxDepth = 100;
+    /// <summary>Values of one module call, aliases expanded: aliases share one object, a module walking it expands each again.</summary>
+    public const int MaxModuleValues = 100_000;
+    private const string AliasCycleMessage = "uses an alias inside its own anchor";
+    private const string TooManyValuesFormat = "has more than {0} values once its aliases are expanded";
 
     [GeneratedRegex("^[a-z][a-z0-9_]*$")]
     private static partial Regex IdentifierRegex();
@@ -28,6 +38,7 @@ public static partial class ProfileParser
     private static readonly IDeserializer Deserializer = new DeserializerBuilder()
         .WithNamingConvention(CamelCaseNamingConvention.Instance)
         .WithDuplicateKeyChecking()
+        .WithMaximumRecursion(MaxDepth)
         .WithNodeDeserializer(new ModuleScalarNodeDeserializer(), w => w.OnTop())
         .Build();
 
@@ -105,7 +116,40 @@ public static partial class ProfileParser
         if (doc.Count != 1) throw Error(source, path, "must name exactly one module");
         var (name, args) = doc.Single();
         var module = ModuleCatalog.Find(name) ?? throw Error(source, path, $"'{name}' is not a module");
+        CheckValues(args, source, $"{path}.{name}");
         return new ModuleCall(module, module.ParseArgs(new ModuleArgs(args ?? [], source, $"{path}.{name}")));
+    }
+
+    /// <summary>
+    /// SEC-57: YamlDotNet links an alias inside its own anchor back to the open object (a cycle) and gives every alias
+    /// the same object, so the values are walked once here, with the cycle refused and the expanded count limited.
+    /// </summary>
+    private static void CheckValues(object? values, string source, string path)
+    {
+        var count = 0;
+        var open = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        Visit(values);
+
+        void Visit(object? node)
+        {
+            if (++count > MaxModuleValues)
+                throw Error(source, path, string.Format(CultureInfo.InvariantCulture, TooManyValuesFormat, MaxModuleValues));
+            if (node is string or not IEnumerable) return;
+            if (!open.Add(node)) throw Error(source, path, AliasCycleMessage);
+            if (node is IDictionary map)
+            {
+                foreach (DictionaryEntry entry in map)
+                {
+                    Visit(entry.Key);
+                    Visit(entry.Value);
+                }
+            }
+            else
+            {
+                foreach (var item in (IEnumerable)node) Visit(item);
+            }
+            open.Remove(node);
+        }
     }
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

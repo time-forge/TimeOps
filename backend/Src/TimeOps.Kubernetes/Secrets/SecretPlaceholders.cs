@@ -58,7 +58,7 @@ public static class SecretPlaceholders
         YamlStream stream;
         try
         {
-            stream = Load(valuesYaml);
+            stream = YamlLimits.Load(valuesYaml);
         }
         catch (YamlException)
         {
@@ -106,7 +106,7 @@ public static class SecretPlaceholders
     public static string SubstituteValues(string valuesYaml, IReadOnlyDictionary<string, string> values, bool keepEscaped = false)
     {
         if (!valuesYaml.Contains(Open, StringComparison.Ordinal)) return valuesYaml;
-        var stream = Load(valuesYaml);
+        var stream = YamlLimits.Load(valuesYaml);
         foreach (var document in stream.Documents)
             Walk(document.RootNode, "", null, null, values, keepEscaped);
         using var writer = new StringWriter();
@@ -133,13 +133,6 @@ public static class SecretPlaceholders
         IsCoreSecret(manifest) || manifest.Body.ToJsonString().Contains(Open, StringComparison.Ordinal);
 
     private static bool IsCoreSecret(Manifest manifest) => manifest.Kind == SecretKind && manifest.Group.Length == 0;
-
-    private static YamlStream Load(string yaml)
-    {
-        var stream = new YamlStream();
-        stream.Load(new StringReader(yaml));
-        return stream;
-    }
 
     /// <summary>Scans (names/issues set) or rewrites (values set) a YAML node tree.</summary>
     private static void Walk(YamlNode node, string path, ISet<string>? names, List<PlaceholderIssue>? issues,

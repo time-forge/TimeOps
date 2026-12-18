@@ -244,7 +244,8 @@ the Docker proxy: plan in `docs/proxy.md` "Kubernetes clusters (later)".
 ## Requirements and limits
 
 - The Api host needs the **helm CLI** (`Kubernetes:HelmPath`, default `helm` on PATH; `Kubernetes:TimeoutSeconds`,
-  default 120, 5–900). Missing helm → the render step fails with a clear message; TimeOps never downloads it. Plain
+  default 120, 5–900; `Kubernetes:MaxOutputBytes`, default 64 MiB, 1 MiB–1 GiB: a larger render stops helm and fails
+  the step). Missing helm → the render step fails with a clear message; TimeOps never downloads it. Plain
   YAML applications need no helm. Git sources also need the **git CLI** (`Sources:GitPath`, `.claude/rules/sources.md`). The
   container image ships both: helm pinned and checksum-checked at build time (`HELM_VERSION` in
   `deploy/docker/Dockerfile`, `docs/releases.md`), git from the base image's packages.

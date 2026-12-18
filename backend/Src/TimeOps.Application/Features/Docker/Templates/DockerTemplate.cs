@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using TimeOps.Kubernetes.Manifests;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -152,8 +153,7 @@ public static partial class DockerTemplateParser
         YamlMappingNode root;
         try
         {
-            var stream = new YamlStream();
-            stream.Load(new StringReader(yaml));
+            var stream = YamlLimits.Load(yaml);
             root = stream.Documents.Count == 1 && stream.Documents[0].RootNode is YamlMappingNode mapping
                 ? mapping
                 : throw Error(file, "", "must be one YAML mapping");
@@ -307,8 +307,7 @@ public static partial class DockerTemplateParser
     /// <summary>The services of a template's compose YAML that declare <c>deploy.resources</c> (already checked to be YAML).</summary>
     private static IEnumerable<string> ServicesDeclaringResources(string compose)
     {
-        var stream = new YamlStream();
-        stream.Load(new StringReader(compose));
+        var stream = YamlLimits.Load(compose);
         if (stream.Documents.FirstOrDefault()?.RootNode is not YamlMappingNode root
             || !root.Children.TryGetValue(new YamlScalarNode(ServicesKey), out var services) || services is not YamlMappingNode map)
             return [];
@@ -324,8 +323,7 @@ public static partial class DockerTemplateParser
     /// <summary>The service names of a template's compose YAML (already checked to be YAML).</summary>
     private static HashSet<string> ComposeServices(string compose)
     {
-        var stream = new YamlStream();
-        stream.Load(new StringReader(compose));
+        var stream = YamlLimits.Load(compose);
         return stream.Documents.FirstOrDefault()?.RootNode is YamlMappingNode root
                && root.Children.TryGetValue(new YamlScalarNode(ServicesKey), out var services) && services is YamlMappingNode map
             ? map.Children.Keys.OfType<YamlScalarNode>().Select(k => k.Value ?? "").ToHashSet(StringComparer.Ordinal)

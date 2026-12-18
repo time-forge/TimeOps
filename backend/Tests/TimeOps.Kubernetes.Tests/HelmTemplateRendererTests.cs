@@ -13,16 +13,17 @@ public sealed class HelmTemplateRendererTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
-    private HelmTemplateRenderer Renderer(int exit = 0, int sleepSeconds = 0, int timeoutSeconds = 30, string? stderr = null)
+    private HelmTemplateRenderer Renderer(int exit = 0, int sleepSeconds = 0, int timeoutSeconds = 30, string? stderr = null,
+        long maxOutputBytes = HelmOptions.DefaultMaxOutputBytes, bool flood = false)
     {
         var stderrFile = Path.Combine(_dir, "stderr.txt");
         if (stderr is not null) File.WriteAllText(stderrFile, stderr);
         var fake = Path.Combine(AppContext.BaseDirectory, "Fixtures", "fake-helm.sh");
         var wrapper = Path.Combine(_dir, "helm");
         File.WriteAllText(wrapper,
-            $"#!/bin/sh\nFAKE_HELM_LOG='{LogPath}' FAKE_HELM_EXIT={exit} FAKE_HELM_SLEEP={(sleepSeconds > 0 ? sleepSeconds : "")} FAKE_HELM_STDERR_FILE='{(stderr is null ? "" : stderrFile)}' exec sh '{fake}' \"$@\"\n");
+            $"#!/bin/sh\nFAKE_HELM_LOG='{LogPath}' FAKE_HELM_EXIT={exit} FAKE_HELM_SLEEP={(sleepSeconds > 0 ? sleepSeconds : "")} FAKE_HELM_STDERR_FILE='{(stderr is null ? "" : stderrFile)}' FAKE_HELM_FLOOD={(flood ? "1" : "")} exec sh '{fake}' \"$@\"\n");
         File.SetUnixFileMode(wrapper, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        return new HelmTemplateRenderer(new HelmOptions { HelmPath = wrapper, TimeoutSeconds = timeoutSeconds });
+        return new HelmTemplateRenderer(new HelmOptions { HelmPath = wrapper, TimeoutSeconds = timeoutSeconds, MaxOutputBytes = maxOutputBytes });
     }
 
     private static RenderRequest Repo(string? values = "replicaCount: 2") =>
@@ -211,5 +212,28 @@ public sealed class HelmTemplateRendererTests : IDisposable
         var request = new RenderRequest(ChartSourceType.Yaml, "web", "apps", null, null, null, null, "kind: [", null);
 
         await Assert.ThrowsAsync<RenderException>(() => new HelmTemplateRenderer(new HelmOptions()).RenderAsync(request, Ct));
+    }
+
+    [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task Render_OutputOverTheLimit_FailsWithoutKeepingIt()
+    {
+        // SEC-57: a chart decides how much helm prints; the render must not hold it all in memory.
+        var error = await Assert.ThrowsAsync<RenderException>(() => Renderer(maxOutputBytes: 100).RenderAsync(Repo(), Ct));
+
+        Assert.Equal("the chart rendered more than 100 bytes", error.Message);
+    }
+
+    [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task Render_OutputWithoutEnd_StopsHelmAtTheLimit()
+    {
+        var started = DateTime.UtcNow;
+
+        var error = await Assert.ThrowsAsync<RenderException>(() =>
+            Renderer(timeoutSeconds: 20, maxOutputBytes: 1_000_000, flood: true).RenderAsync(Repo(), Ct));
+
+        Assert.Equal("the chart rendered more than 1000000 bytes", error.Message);
+        Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(15), "helm was not stopped at the limit");
     }
 }

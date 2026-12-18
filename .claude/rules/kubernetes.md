@@ -28,7 +28,9 @@ Design: `docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`; referen
 ## Rendering
 
 - Charts render with the helm **CLI** (`helm template`) through CliWrap: timeout + cancellation, no shell. Values go
-  to a private temp file (0600), deleted afterwards; never on the command line, never logged.
+  to a private temp file (0600), deleted afterwards; never on the command line, never logged. Its output is read up to
+  `HelmOptions.MaxOutputBytes` (more stops helm and fails the render; stderr is kept to the error length), then parsed
+  through `YamlLimits` like every YAML tree (SEC-57).
 - Chart sources need a pinned version (no "latest").
 
 ## Apply
