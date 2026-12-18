@@ -9,7 +9,8 @@
 - Use the `convention-reviewer` subagent (`.claude/agents/`) to check a change against these conventions
   before calling it done.
 - Project skills in `.claude/skills/`: `verify-change` before reporting a change done, `security-item` for a `SEC-xx`
-  item of `docs/security.md`.
+  item of `docs/security.md`. Skills hold steps and their order; commands and rules stay in `AGENTS.md` /
+  `.claude/rules/` and skills point to them, never copy them.
 - `.claude/settings.json` (committed) denies `git commit`, `push`, `merge`, `tag` and `rebase`, so the "Git" rule of
   `AGENTS.md` is enforced, not only written; a personal override belongs in the git-ignored `settings.local.json`.
 - The .NET SDK is installed at `~/.dotnet` and may not be on `PATH`; use `~/.dotnet/dotnet` if `dotnet` is missing.
