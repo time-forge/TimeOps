@@ -188,6 +188,14 @@ cd desktop/src-tauri && cargo test -- --include-ignored     # shell tests (+ the
 
 Migrations must be added for **both** providers (see `.claude/rules/database.md`).
 
+## Tests first
+
+- A bug fix or a new behaviour (backend, frontend, desktop) starts with a failing test that shows the bug or the missing
+  behaviour; then write the code that makes it pass, then run the whole suite of that part.
+- A test that passes at once proves nothing yet: break the code on purpose, watch the test fail, put the code back.
+- Not needed for docs, configuration, or visual-only changes (colours, spacing, layout).
+- Security tests go further: `.claude/rules/secure-coding.md` "Tests: think like the attacker".
+
 ## Git
 
 - **Agents never commit, amend, merge or push.** Leave every change uncommitted in the working tree; the user
