@@ -234,9 +234,17 @@ One review per class: find every place, fix, add tests that send the payloads.
   Check that no `dangerouslySetInnerHTML` or `innerHTML` appears, markdown renders no raw HTML, every dynamic `href` is
   checked by scheme. Validators reject control and bidirectional characters (`U+202E`) in names and descriptions.
   `X-Content-Type-Options: nosniff` and `Cache-Control: no-store` on API responses.
-- [ ] **SEC-55 Path traversal and archive extraction** · S
+- [x] **SEC-55 Path traversal and archive extraction** · S · spec `docs/superpowers/specs/2026-12-18-path-traversal-design.md` · done 2026-12-18
   Snapshot extraction, build contexts, any upload or file path: review the guards (`..`, absolute paths, symlinks out
   of the root), tests with crafted archives.
+  Audit 2026-12-18: **hole** in Git snapshots. Each symlink's target was checked as text, but the system follows links
+  on the way, so two links that are each "inside" can lead out together (`up -> ../..`, `leak -> up/../../../etc/hosts`):
+  a repository could make helm or the YAML source read any file of the TimeOps host (database, other workspaces'
+  snapshots). Fixed in `SnapshotExtractor`: `..` only at the start of a link's target, and every link resolved on disk
+  after extraction (loops and chains over 40 links refused). Tests in `TimeOps.Sources.Tests/CheckoutTests.cs`
+  (`Checkout_Symlink*`); with either check switched off on purpose, the chain tests still fail to get through. Checked and safe: build contexts (links packed, never followed; context resolved with links), chart
+  archives (only two files read, size caps, nothing written), compose and proxy file names (fixed patterns). Server
+  files: by design the user reaches the whole server with the login user's rights; names without `/` or `..`.
 - [ ] **SEC-56 Manifest scope** · M
   Plain YAML and charts can create cluster-scoped resources or resources in other namespaces. Decide the policy (show
   in the plan with a warning, or restrict to the application's namespace unless allowed) and check it at plan time.

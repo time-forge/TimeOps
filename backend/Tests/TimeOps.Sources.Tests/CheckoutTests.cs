@@ -126,6 +126,92 @@ public sealed class CheckoutTests : IDisposable
         Assert.Equal(SourceErrorKind.UnsafeContent, await Fails(() => Checkout()));
     }
 
+    /// <summary>
+    /// Each link stays inside when read as text, but the second one walks back up through the first, which points up:
+    /// the system follows "up" first, so "up/.." is the parent of the source root, not "a/…/j".
+    /// </summary>
+    [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task Checkout_SymlinkChainLeavingTheRoot_ThrowsUnsafeContent()
+    {
+        const string deep = "charts/app/a/b/c/d/e/f/g/h/i/j";
+        var levels = string.Join('/', Enumerable.Repeat("..", 10));
+        _repo.Symlink($"{deep}/up", levels);
+        _repo.Symlink($"{deep}/leak.yaml", $"up/../{levels}/etc/hosts");
+        _sha = _repo.Commit(new Dictionary<string, string>(), "link chain");
+
+        Assert.Equal(SourceErrorKind.UnsafeContent, await Fails(() => Checkout("charts/app")));
+        Assert.Empty(WorkDirs());
+    }
+
+    /// <summary>The same chain, with the link that points up first in the archive (it exists on disk when the other is checked).</summary>
+    [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task Checkout_SymlinkChainUpLinkFirst_ThrowsUnsafeContent()
+    {
+        const string deep = "charts/app/a/b/c/d/e/f/g/h/i/j";
+        var levels = string.Join('/', Enumerable.Repeat("..", 10));
+        _repo.Symlink($"{deep}/0-up", levels);
+        _repo.Symlink($"{deep}/leak.yaml", $"0-up/../{levels}/etc/hosts");
+        _sha = _repo.Commit(new Dictionary<string, string>(), "link chain");
+
+        Assert.Equal(SourceErrorKind.UnsafeContent, await Fails(() => Checkout("charts/app")));
+        Assert.Empty(WorkDirs());
+    }
+
+    [Theory]
+    [InlineData("templates/../Chart.yaml")]
+    [InlineData("x/./../Chart.yaml")]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task Checkout_SymlinkDotDotAfterAName_ThrowsUnsafeContent(string target)
+    {
+        _repo.Symlink("charts/app/link.yaml", target);
+        _sha = _repo.Commit(new Dictionary<string, string>(), "dot dot after a name");
+
+        var error = await Assert.ThrowsAsync<SourceException>(() => Checkout("charts/app"));
+
+        Assert.Equal(SourceErrorKind.UnsafeContent, error.Kind);
+        Assert.Contains("link.yaml", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task Checkout_SymlinkLoop_ThrowsUnsafeContent()
+    {
+        _repo.Symlink("charts/app/a", "b");
+        _repo.Symlink("charts/app/b", "a");
+        _sha = _repo.Commit(new Dictionary<string, string>(), "loop");
+
+        Assert.Equal(SourceErrorKind.UnsafeContent, await Fails(() => Checkout("charts/app")));
+        Assert.Empty(WorkDirs());
+    }
+
+    [Fact]
+    public async Task Checkout_SymlinkUpThenDown_Kept()
+    {
+        _repo.Symlink("charts/app/templates/deep/values.yaml", "../../values prod.yaml");
+        _repo.Symlink("charts/app/current", "templates/deep");
+        _sha = _repo.Commit(new Dictionary<string, string>(), "up then down");
+
+        await using var snapshot = await Checkout("charts/app");
+
+        Assert.Equal("a: 1", File.ReadAllText(Path.Combine(snapshot.RootPath, "current", "values.yaml")));
+    }
+
+    /// <summary>A link to a link, and a dangling one through a file (ENOTDIR on disk): both inside, both kept.</summary>
+    [Fact]
+    public async Task Checkout_SymlinkToALinkAndThroughAFile_Kept()
+    {
+        _repo.Symlink("charts/app/first.yaml", "./Chart.yaml");
+        _repo.Symlink("charts/app/second.yaml", "first.yaml");
+        _repo.Symlink("charts/app/broken", "Chart.yaml/x");
+        _sha = _repo.Commit(new Dictionary<string, string>(), "links to links");
+
+        await using var snapshot = await Checkout("charts/app");
+
+        Assert.Equal("name: app", File.ReadAllText(Path.Combine(snapshot.RootPath, "second.yaml")));
+    }
+
     [Fact]
     public async Task Checkout_LimitExceeded_DeletesWorkDir()
     {

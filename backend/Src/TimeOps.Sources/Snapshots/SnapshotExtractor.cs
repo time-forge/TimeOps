@@ -7,6 +7,11 @@ namespace TimeOps.Sources.Snapshots;
 /// Writes a <c>git archive</c> tar under <c>src/</c>, entry by entry, refusing anything that could escape it: paths
 /// outside, symlinks whose target leaves the snapshot root, hard links and special files. Limits are checked before
 /// each entry is written.
+/// <para>
+/// A link's target is text, but the system follows every link on the way: <c>up/..</c> is the parent of where <c>up</c>
+/// leads, not the folder holding <c>up</c>. So <c>..</c> is allowed only at the start of a target, and once every entry
+/// is written each link is resolved on disk, whatever order the archive chose (SEC-55).
+/// </para>
 /// </summary>
 internal sealed class SnapshotExtractor(SourcesOptions options)
 {
@@ -20,6 +25,13 @@ internal sealed class SnapshotExtractor(SourcesOptions options)
     private const string FileTooLargeFormat = "'{0}' is larger than {1} bytes.";
     private const string TooLargeFormat = "The source is larger than {0} bytes.";
     private const string ThroughLinkFormat = "'{0}' goes through a symlink.";
+    private const string DotDotAfterNameFormat = "Symlink '{0}' must not use '..' after a name.";
+    private const string LinkLoopFormat = "Symlink '{0}' is part of a loop or a chain of more than {1} links.";
+    /// <summary>The usual limit of the system (Linux <c>MAXSYMLINKS</c>).</summary>
+    private const int MaxLinksFollowed = 40;
+    private const char LinkSeparator = '/';
+    private const string CurrentSegment = ".";
+    private const string ParentSegment = "..";
     private const string DuplicateFormat = "'{0}' appears twice (or differs only in case or Unicode form).";
 
     /// <param name="srcRoot">The directory entries are written under (<c>work/…/src</c>).</param>
@@ -30,6 +42,7 @@ internal sealed class SnapshotExtractor(SourcesOptions options)
         var root = Path.GetFullPath(rootPath);
         var files = 0;
         long bytes = 0;
+        var links = new List<(string Path, string Name)>();
         await using var reader = new TarReader(tar, leaveOpen: true);
         while (await reader.GetNextEntryAsync(copyData: false, ct) is { } entry)
         {
@@ -63,18 +76,81 @@ internal sealed class SnapshotExtractor(SourcesOptions options)
                 case TarEntryType.SymbolicLink:
                     if (++files > options.MaxFiles) throw Limit(TooManyFilesFormat, options.MaxFiles);
                     var link = entry.LinkName;
+                    if (HasParentAfterName(link))
+                        throw new SourceException(SourceErrorKind.UnsafeContent, string.Format(CultureInfo.InvariantCulture, DotDotAfterNameFormat, entry.Name));
                     var resolved = Path.IsPathRooted(link) ? null : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(target)!, link));
                     if (resolved is null || !IsWithin(root, resolved))
                         throw new SourceException(SourceErrorKind.UnsafeContent, string.Format(CultureInfo.InvariantCulture, LinkOutsideFormat, entry.Name));
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     File.CreateSymbolicLink(target, link);
+                    links.Add((target, entry.Name));
                     break;
                 default:
                     throw new SourceException(SourceErrorKind.UnsafeContent,
                         string.Format(CultureInfo.InvariantCulture, UnsupportedEntryFormat, entry.Name, entry.EntryType));
             }
         }
+        EnsureLinksStayInside(links, root);
         return (files, bytes);
+    }
+
+    /// <summary><c>a/../b</c>, <c>x/./../y</c>: a <c>..</c> after a name climbs from wherever that name leads.</summary>
+    private static bool HasParentAfterName(string target)
+    {
+        var named = false;
+        foreach (var segment in target.Split(LinkSeparator))
+        {
+            if (segment.Length == 0 || segment == CurrentSegment) continue;
+            if (segment != ParentSegment) named = true;
+            else if (named) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Every link resolved on disk, link by link, must end inside the root (the root itself resolved too).</summary>
+    private static void EnsureLinksStayInside(List<(string Path, string Name)> links, string root)
+    {
+        if (links.Count == 0) return;
+        var budget = MaxLinksFollowed;
+        var realRoot = RealPath(root, ref budget) ?? root;
+        foreach (var (path, name) in links)
+        {
+            budget = MaxLinksFollowed;
+            var real = RealPath(path, ref budget);
+            if (real is null)
+                throw new SourceException(SourceErrorKind.UnsafeContent,
+                    string.Format(CultureInfo.InvariantCulture, LinkLoopFormat, name, MaxLinksFollowed));
+            if (!IsWithin(realRoot, real))
+                throw new SourceException(SourceErrorKind.UnsafeContent, string.Format(CultureInfo.InvariantCulture, LinkOutsideFormat, name));
+        }
+    }
+
+    /// <summary>
+    /// Like <c>realpath</c>: components from the top, each link replaced by its own resolution, <c>..</c> applied to the
+    /// resolved folder (never as text). Missing components are kept as written. Null past <paramref name="budget"/> links.
+    /// </summary>
+    private static string? RealPath(string path, ref int budget)
+    {
+        var current = Path.GetPathRoot(path)!;
+        foreach (var segment in path[current.Length..].Split(Path.DirectorySeparatorChar))
+        {
+            if (segment.Length == 0 || segment == CurrentSegment) continue;
+            if (segment == ParentSegment)
+            {
+                current = Path.GetDirectoryName(current) ?? current;
+                continue;
+            }
+            var next = Path.Combine(current, segment);
+            if (new FileInfo(next).LinkTarget is { } target)
+            {
+                if (--budget < 0) return null;
+                var resolved = RealPath(Path.IsPathRooted(target) ? target : Path.Combine(current, target), ref budget);
+                if (resolved is null) return null;
+                next = resolved;
+            }
+            current = next;
+        }
+        return current;
     }
 
     private static string Inside(string src, string name)

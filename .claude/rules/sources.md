@@ -40,7 +40,9 @@ logs or exception messages. stderr is masked (`SecretMask`) before classificatio
 - Snapshot: `git archive` streamed into `TarReader` under `work/<kind>-<id>/src/`; no `.git`. Refused
   (`UnsafeContent`): paths outside, symlinks leaving `RootPath` (also siblings of `SubPath`), hard links, special
   files, writing **through** a symlink already on disk (`a -> .`, `a/b -> ..`), and an entry that already exists
-  (duplicates, case / Unicode collisions). Limits checked before each entry (`LimitExceeded`). Any failure or cancellation deletes the work directory.
+  (duplicates, case / Unicode collisions), a link target with `..` after a name (`a/../b`: the system climbs from where
+  `a` leads), and, once all is written, any link that resolves on disk (like `realpath`) outside `RootPath` or through
+  more than 40 links (SEC-55: links chained so that each looks inside as text). Limits checked before each entry (`LimitExceeded`). Any failure or cancellation deletes the work directory.
 - Cleanup: `SourceSnapshot.DisposeAsync` per use; `ISourceCache.PruneAsync` for abandoned work dirs (owner inactive,
   older than `MaxWorkAgeHours`, no `.owner`), entries unused for `CacheMaxAgeDays`, LRU over `CacheMaxBytes`, daily
   `git gc`; locked entries are skipped. `RemoveAsync` / `RemoveScopeAsync` when a repository / workspace is deleted.
