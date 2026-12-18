@@ -38,6 +38,27 @@ public sealed class GitRunnerTests : IDisposable
         Assert.Equal(expected, value);
     }
 
+    /// <summary>
+    /// docs/security.md SEC-53: the token and the user name become an <c>Authorization</c> header. A line break in either
+    /// must not start a header of its own: both travel inside the Base64 of the Basic value.
+    /// </summary>
+    [Theory]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    [InlineData("me", "tok\r\nX-Injected: 1")]
+    [InlineData("me\r\nX-Injected: 1", "tok")]
+    [InlineData("me", "tok\nHost: evil.example")]
+    [InlineData("me", "tok\0")]
+    public void Build_TokenOrUserWithLineBreak_StaysOneHeaderLine(string user, string token)
+    {
+        var options = Options();
+        var call = new GitCall(null, SourceLocation.Parse("https://example.com/org/repo.git", "ws", options), new SourceCredentials.HttpsToken(user, token));
+
+        var header = Configs(GitEnvironment.Build(options, call, "/x/empty"))["http.https://example.com/.extraHeader"]!;
+
+        Assert.DoesNotContain(header, c => char.IsControl(c));
+        Assert.StartsWith("Authorization: Basic ", header, StringComparison.Ordinal);
+    }
+
     [Fact]
     [Trait(TestTraits.Category, TestTraits.Security)]
     public void Build_WithoutToken_DisablesHelperAndPrompts()

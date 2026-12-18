@@ -4,6 +4,7 @@ import { Terminal, type ITheme } from "@xterm/xterm"
 import "@xterm/xterm/css/xterm.css"
 
 import type { RunLogLine, RunStep } from "@/@types/models"
+import { logLineForDisplay } from "@/lib/terminal-output"
 import type { Theme } from "@/lib/theme"
 import { useThemeStore } from "@/store/theme"
 
@@ -64,17 +65,6 @@ const LOG_THEMES: Record<Theme, ITheme> = {
   },
 }
 
-/**
- * Remote output may contain terminal control sequences. Colours (SGR, `ESC[…m`) are kept; every other escape
- * (cursor moves, clear screen, OSC title/hyperlinks, …) and stray control characters are removed so a server cannot
- * rewrite or fake earlier lines.
- */
-/* eslint-disable no-control-regex -- matching control characters is the point */
-const UNSAFE =
-  /\x1b\[[0-9;?]*[A-Za-ln-z]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[^[\]]|[\x00-\x08\x0b-\x1a\x1c-\x1f\x7f]/g
-/* eslint-enable no-control-regex */
-const sanitize = (text: string) => text.replace(UNSAFE, "")
-
 /** Read-only terminal following a run's log; a header line marks each step. Rewrites itself if a line arrives late. */
 export function RunLog({ lines, steps }: { lines: RunLogLine[]; steps: RunStep[] }) {
   const host = useRef<HTMLDivElement>(null)
@@ -116,7 +106,9 @@ export function RunLog({ lines, steps }: { lines: RunLogLine[]; steps: RunStep[]
   }, [theme])
 
   useEffect(() => {
-    for (const step of steps) stepNames.current.set(step.id, `${step.sequence}. ${step.name}`)
+    // A name stored before profiles checked their step names may hold escapes too (SEC-53).
+    for (const step of steps)
+      stepNames.current.set(step.id, logLineForDisplay(`${step.sequence}. ${step.name}`))
   }, [steps])
 
   useEffect(() => {
@@ -135,8 +127,9 @@ export function RunLog({ lines, steps }: { lines: RunLogLine[]; steps: RunStep[]
         const name = line.stepId ? stepNames.current.get(line.stepId) : undefined
         if (name) term.writeln(`${CYAN}▶ ${name}${RESET}`)
       }
-      const text = sanitize(line.text)
-      term.writeln(text.startsWith(MASKED) ? `${DIM}${text}${RESET}` : text)
+      const text = logLineForDisplay(line.text) // colours only: a server cannot rewrite or hide lines (SEC-53)
+      // Every line ends with a reset: a colour or hidden text (`ESC[8m`) never reaches the next line.
+      term.writeln(text.startsWith(MASKED) ? `${DIM}${text}${RESET}` : `${text}${RESET}`)
       written.current.push(line.seq)
     }
   }, [lines])

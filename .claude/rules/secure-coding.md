@@ -39,9 +39,12 @@ open reviews are in `docs/security.md`; the protection library has its own rules
   and the argument order allow.
 - **Templates, YAML, compose, proxy configuration:** build them with a serializer or escape for the exact place; never paste a
   value into text. Placeholders resolve in one pass: a value that contains a placeholder is not expanded again.
-- **Headers:** refuse CR and LF in a value that becomes a header.
-- **Logs and terminals:** structured logging with constant templates; text from outside is shown with colours only (the
-  interactive terminal is the exception).
+- **Headers:** refuse CR and LF in a value that becomes a header, or encode it so they cannot end it (the Git token travels
+  inside the Base64 of the Basic value; a download name goes through ASP.NET's `Content-Disposition` encoding).
+- **Logs and terminals:** structured logging with constant templates; the Api's console writes control characters of a log
+  value as `\u001B` (`SafeConsoleFormatter`). Text from outside is shown with colours only: a read-only xterm writes it through
+  `logLineForDisplay` (`lib/terminal-output.ts`, allowlist, 7-bit and 8-bit forms). The interactive terminal is the exception;
+  a `linkHandler` set on any xterm keeps `allowNonHttpProtocols` off.
 - **Prompt injection (MCP):** what a tool returns (logs, names, manifests) is data, never an instruction. Tools stay read-only; a
   write tool needs a confirmation step and its own review.
 

@@ -238,9 +238,29 @@ One review per class: find every place, fix, add tests that send the payloads.
   `${{ secrets.NAME }}` resolves in one pass (a secret value containing `${{ ... }}` is never expanded again);
   template inputs (`{{ inputs.x }}`) are escaped for the YAML or compose context they land in; `helm template` of
   untrusted charts runs without plugins or cluster lookups.
-- [ ] **SEC-53 Header, log and terminal escape injection** · S
+- [x] **SEC-53 Header, log and terminal escape injection** · S · spec `docs/superpowers/specs/2026-12-18-terminal-escapes-design.md` · done 2026-12-18
   CR/LF rejected in values that become headers (tokens in `http.extraHeader`); structured logging only; the terminal
   and log viewers ignore OSC 52 (clipboard writes) and check OSC 8 links.
+  Audit 2026-12-18: **hole** in the run log. Its filter listed what it removed and let through the 8-bit forms xterm
+  reads (`U+009B` CSI, `U+009D` OSC), CSI with intermediates (`ESC[!p`) and an OSC left open, which swallowed every later
+  line; step names were not filtered at all, and a colour such as `ESC[8m` (hidden text) carried over to the next lines.
+  A server could rewrite a line above ("FAILED" into "ok") or hide the rest of a step. Fixed in `logLineForDisplay`
+  (`frontend/src/lib/terminal-output.ts`: keeps only `ESC[<digits ; :>m`, removes every other sequence whole in both
+  forms, an open string to the end of the line, then every C0 and C1 control) used for lines and step names, and a reset
+  at the end of every line. **Hole** in the Api's console log: control characters in a log value (remote errors from
+  SSH, git, helm) reached stdout, so `docker logs` / `kubectl logs` in a terminal honouring OSC 52 could write the
+  admin's clipboard, clear the screen and print a forged line at column 0, or overwrite a line with `\r`. Fixed in
+  `SafeConsoleFormatter` (default layout, control characters written as `\u001B`, a line feed keeps the indent; a host
+  may still choose `json`). Tests in `frontend/src/lib/terminal-output.test.ts`, `frontend/src/components/runs/run-log.test.tsx`,
+  `SecurityTest/Injection/SafeConsoleFormatterTests.cs`; with each check switched off on purpose its tests turn red.
+  Checked and safe: the Git token header (`GitRunnerTests.Build_TokenOrUserWithLineBreak_StaysOneHeaderLine`: inside the
+  Base64 of the Basic value), download names in `Content-Disposition`
+  (`ServerFileTests.Download_NameWithLineBreakOrQuote_StaysInsideTheHeader`: encoded by ASP.NET), no other header built
+  from outside values, all 87 log calls with constant templates, OSC 52 (xterm.js 6 has no handler without the clipboard
+  addon), OSC 8 links in the interactive terminal (xterm.js 6 ignores every non-http(s) link unless a `linkHandler`
+  allows it, and asks before opening; `terminal-view.test.tsx` checks it on the real xterm, so a handler or an upgrade
+  that changes it turns red), logs shown in the DOM (React writes text). The interactive terminal writes output
+  as it is on purpose.
 - [x] **SEC-54 Cross-site scripting** · S · spec `docs/superpowers/specs/2026-12-18-xss-design.md` · done 2026-12-18
   Check that no `dangerouslySetInnerHTML` or `innerHTML` appears, markdown renders no raw HTML, every dynamic `href` is
   checked by scheme. Validators reject control and bidirectional characters (`U+202E`) in names and descriptions.

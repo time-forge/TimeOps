@@ -170,6 +170,28 @@ public sealed class ServerFileTests(ServerApiFactory api) : IClassFixture<Server
         Assert.Contains(Home, api.Sftp.Files(site.Host).Keys);
     }
 
+    /// <summary>
+    /// docs/security.md SEC-53: a file on the server may be named with a line break; its name goes into
+    /// <c>Content-Disposition</c>. It must stay inside that header (encoded), never start a header of its own.
+    /// </summary>
+    [Theory]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    [InlineData("a\r\nSet-Cookie: x=1")]
+    [InlineData("a\nX-Injected: 1")]
+    [InlineData("a\"; filename=evil.html")]
+    public async Task Download_NameWithLineBreakOrQuote_StaysInsideTheHeader(string name)
+    {
+        var site = await SiteAsync();
+        await site.ListAsync();
+        api.Sftp.Files(site.Host)[$"{Home}/{name}"] = Encoding.UTF8.GetBytes("x");
+
+        using var download = await site.DownloadAsync($"{Home}/{name}");
+
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.False(download.Headers.Contains("Set-Cookie") || download.Headers.Contains("X-Injected"));
+        Assert.Equal(name, download.Content.Headers.ContentDisposition!.FileNameStar);
+    }
+
     [Fact]
     public async Task UploadThenDownload_RoundTrips_OnConnectionsOfTheirOwn()
     {

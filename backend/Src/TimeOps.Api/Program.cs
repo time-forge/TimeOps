@@ -17,6 +17,8 @@ var builder = WebApplication.CreateBuilder(command is null ? args : []);
 EncryptionConfig.ScrubProcessEnvironment();
 // Commands print their own short errors; framework logs (EF stack traces) would only bury them.
 if (command is not null) builder.Logging.ClearProviders();
+// Remote text in a log value is shown, never run by the terminal reading the log (SEC-53).
+else builder.Logging.AddSafeConsoleFormatter();
 
 // Hosted services start in registration order: migrations must run before Data Protection's hosted service
 // reads the key ring from the database, so this stays the first registration.
