@@ -1,6 +1,6 @@
 ---
 name: verify-change
-description: Checks a TimeOps change before it is reported as done - builds, runs the test suites of every part the change touches (backend on SQLite and Postgres, frontend, desktop), then checks the docs. Use before saying a change is finished, fixed or passing.
+description: Checks a TimeOps change before it is reported as done - builds, runs the test suites of every part the change touches (backend on SQLite, Postgres too when the schema or queries change; frontend; desktop), then checks the docs. Use before saying a change is finished, fixed or passing.
 ---
 
 # Verify a change
@@ -23,7 +23,12 @@ A part not touched is not run.
 
 ## 2. Run the checks of each part touched
 
-- Build and test with the commands of the files above. Backend: on **both** database providers.
+- Build and test with the commands of the files above: the whole suite of each part touched, once, at the end (while
+  working, run only the tests of what you change: `--filter-class`, `--project`).
+- Backend runs on SQLite. Add Postgres when the change touches the schema or how data is queried: entities, EF
+  configurations, migrations, repositories (`Infra/Repos/`), raw SQL. CI (`ci.yml`) runs both on every push to `main`
+  and every pull request; say in the report what you left to it.
+- Plain `dotnet test`: code coverage only when the user asks for it (`AGENTS.md` "Commands").
 - Read the totals of every run (total, failed, skipped). Skipped tests that need Docker or SSH are expected; anything
   else is not.
 - Every failure is reported by name, also when the change did not cause it. Never call a run green from its last lines.
@@ -39,5 +44,6 @@ A part not touched is not run.
 
 ## 4. Report
 
-Per part: the commands run and their result (totals, or failures by name). Then what was not run and why. The change
+Per part: the commands run and their result (totals, or failures by name). Then what was not run and why (for
+example "Postgres: left to CI, no schema or query change"). The change
 is done only when every part touched is green; otherwise say what is red. Never commit (`AGENTS.md` "Git").

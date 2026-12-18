@@ -18,7 +18,8 @@ paths:
   pass only on that machine): every setting a test needs is set by the factory (`UseSetting`) or by the test's own factory
   (MCP: `McpTests.ConfiguredMcpApiFactory`). Guarded by `Conventions/TestSettingsTests`.
 - Run: `cd backend && dotnet test --solution TimeOps.slnx` (xunit v3 on Microsoft.Testing.Platform, enabled in
-  `global.json`). Postgres: prefix with `TIMEOPS_TEST_DB_PROVIDER=postgres`.
+  `global.json`). Postgres: prefix with `TIMEOPS_TEST_DB_PROVIDER=postgres`. Before a change is done: SQLite, and
+  Postgres too when the schema or queries change (`verify-change`); CI runs both on every push and pull request.
 - Code coverage: Microsoft.Testing.Extensions.CodeCoverage in every test project, settings in
   `backend/coverage.settings.xml`; commands in `AGENTS.md` "Commands".
 - Assert responses with `ApiAssert.Success<T>` / `ApiAssert.Error(response, status, XxxErrors.Codes.Y)`: they also

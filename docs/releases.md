@@ -287,7 +287,8 @@ workflow**). It publishes nothing:
   `badges`, which the README shows. A failed run publishes no badge: the last one stays. Only this job may write to the repository; never merge
   `badges`. The README badges are visible to whoever can read the repository.
 
-A new push to a pull request cancels its older run; runs on `main` always finish. A release runs the same checks again
+A commit or pull request that only changes Markdown, `docs/` or `.claude/` runs nothing (`paths-ignore`). A new push to
+a pull request cancels its older run; runs on `main` always finish. A release runs the same checks again
 on the tagged commit (`release.yml`).
 
 ## Make a release

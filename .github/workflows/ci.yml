@@ -1,4 +1,5 @@
-# Runs on every push to main and every pull request (docs/releases.md "Continuous integration"):
+# Runs on every push to main and every pull request that changes more than docs (docs/releases.md "Continuous
+# integration"):
 #   backend-tests     backend tests on SQLite and Postgres; the SQLite run also measures code coverage and shows one
 #                     table per assembly on the run's summary page (report only, never fails the run)
 #   frontend-checks   lint, typecheck, unit tests and the production build
@@ -8,9 +9,12 @@
 name: CI
 
 on:
+  # A commit that only changes docs or Claude Code files runs nothing; the badges keep the last run with code.
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**", ".claude/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**", ".claude/**"]
   workflow_dispatch:
 
 permissions:
