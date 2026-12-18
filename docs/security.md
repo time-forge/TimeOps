@@ -210,9 +210,20 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 
 One review per class: find every place, fix, add tests that send the payloads.
 
-- [ ] **SEC-50 SQL injection** · S
+- [x] **SEC-50 SQL injection** · S · done 2026-12-18
   EF Core parameterizes; review every `FromSqlRaw` / `ExecuteSqlRaw` / raw command for string building; a test with
   quotes and comment sequences in names and searches.
+  Audit 2026-12-18: no hole. Checked and safe: the one raw statement outside migrations (`InfraSetup`, a constant
+  `PRAGMA`); migrations (constant SQL only); no ADO.NET or Dapper; names and searches go through LINQ, so values are
+  parameters, and `Contains` is translated without LIKE (`instr` / `strpos`), so `%`, `_` and `\` match only themselves;
+  `ListUsingSecretAsync` (UPPER_SNAKE_CASE name, same `Contains`). The `sortBy` of the 8 paged lists cannot be a parameter:
+  `OrderByProperty` passes it to `EF.Property`, which looks the name up in the model and quotes the column itself, so a
+  name that is not a property fails before any SQL is built. Such a name answers 500 instead of 400 (no data reached, a
+  usability bug, not a security one), and any scalar column of the entity can be sorted, hidden ones included: filtered by
+  workspace first, secrets encrypted with a random nonce, so the order reveals nothing a member cannot read. Tests in
+  `FeatureTests/SecurityTest/Injection/SqlInjectionTests.cs` (`Create_NameWithSqlSyntax_IsStoredAndReadBackAsText`,
+  `List_SearchWithSqlSyntaxOrWildcards_MatchesOnlyTheLiteralText`, `AuditList_SearchWithWildcardsOrQuotes_MatchesOnlyTheLiteralText`,
+  `List_SqlInSortField_RunsNoSql`), green on SQLite and Postgres.
 - [x] **SEC-51 Command and argument injection** · M · done 2026-12-17
   Audit Provisioning, Docker, Builds, Sources and Kubernetes against the environment-variable rule. Argument injection
   too: values that start with `-` (`--upload-pack`, `-o`) passed to git, helm, docker or ssh; use `--` and validate

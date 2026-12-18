@@ -30,7 +30,8 @@ open reviews are in `docs/security.md`; the protection library has its own rules
 ## Injection
 
 - **SQL:** EF Core LINQ, or `FromSql` / `ExecuteSql` with an interpolated string (parameters). Never `FromSqlRaw` / `ExecuteSqlRaw`
-  with a built string. A sort column comes from a fixed list, never from the request.
+  with a built string. A sort field from a request goes only through `OrderByProperty` (`EF.Property`, which takes the column
+  from the model), never into SQL text. Searches use `Contains`, not `EF.Functions.Like` with the value in the pattern.
 - **Commands:** no shell; arguments as a list (CliWrap). On a remote host: a constant script, values base64-encoded in environment
   variables and quoted (`"$VALUE"`), no `eval`.
 - **Arguments:** a value that stands alone on a command line must not start with `-` (`--set-file`, `--upload-pack`, `-o`): the
