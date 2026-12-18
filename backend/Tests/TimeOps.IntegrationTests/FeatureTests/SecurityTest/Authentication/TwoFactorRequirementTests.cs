@@ -24,6 +24,7 @@ using TimeOps.Domains.Entities;
 using TimeOps.Infra.Contexts;
 using TimeOps.IntegrationTests.FeatureTests.ApiTokenTest;
 using TimeOps.IntegrationTests.FeatureTests.AuthTest;
+using TimeOps.IntegrationTests.FeatureTests.McpTest;
 using TimeOps.IntegrationTests.Infrastructure;
 using TimeOps.Mcp;
 using TimeOps.Mcp.Tools;
@@ -224,7 +225,8 @@ public sealed class TwoFactorRequirementTests
     [Fact]
     public async Task AccessTokens_AreNotAffected()
     {
-        await using var api = new TimeOpsApiFactory();
+        // MCP is off by default (Mcp:Enabled); it must not depend on a developer's own appsettings.json.
+        await using var api = new McpTests.ConfiguredMcpApiFactory();
         var (admin, _) = await AdminAsync(api);
         var (_, client) = await ApiTokenRequests.CreateSignedInUserAsync(api);
         var token = (await ApiTokenRequests.CreateAsync(client, ApiTokenRequests.Request(allWorkspaces: true))).Value;
