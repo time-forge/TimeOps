@@ -1,5 +1,9 @@
 # TimeOps
 
+[![CI](https://github.com/time-forge/TimeOps/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/time-forge/TimeOps/actions/workflows/ci.yml)
+![Line coverage](https://github.com/time-forge/TimeOps/raw/badges/badge_linecoverage.svg)
+![Branch coverage](https://github.com/time-forge/TimeOps/raw/badges/badge_branchcoverage.svg)
+
 A self-hosted build, deploy and provisioning platform: provision servers over SSH (k3s, firewall, SSH hardening),
 manage clusters and deploy applications (Helm charts, OCI charts, plain YAML, Git) with plan / apply, workspace
 secrets and environments. ASP.NET Core (.NET 10) API with a React UI, shipped as one container image and as a desktop

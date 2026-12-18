@@ -269,6 +269,27 @@ The Dockerfile builds the UI (`pnpm build`), embeds `frontend/dist` into `TimeOp
 `Extensions/WebUi.cs`) and cross-publishes the Api for the target architecture. Outside Docker, `dotnet build` embeds
 `frontend/dist` too when it exists; without it the Api serves the API only (development uses the Vite dev server).
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main`, every pull request and by hand (**Actions → CI → Run
+workflow**). It publishes nothing:
+
+- backend tests on SQLite and PostgreSQL (both run to the end, so one failing database does not hide the other);
+- frontend lint, typecheck, unit tests (`pnpm test`) and the production build;
+- **code coverage** on the SQLite run only (both databases run the same code through EF Core, so their reports are the
+  same): a table of line and branch coverage per assembly on the run's summary page, and the HTML report as the
+  artifact `coverage-report` (kept 14 days). It is a report: low coverage never fails the run. The numbers merge the
+  seven test projects (a line counts as covered when any of them runs it); EF migrations, test projects and generated
+  code are left out (`backend/coverage.settings.xml`). Locally: `AGENTS.md` "Commands".
+- **badges** (pushes to `main` only, after both test runs passed): the job `coverage-badges` force-pushes the line and
+  branch coverage badges (`badge_linecoverage.svg`, `badge_branchcoverage.svg`, drawn by
+  `.github/scripts/coverage-badge.sh`: whole percents rounded half up, 95.5 → 96) as the one commit of the branch
+  `badges`, which the README shows. A failed run publishes no badge: the last one stays. Only this job may write to the repository; never merge
+  `badges`. The README badges are visible to whoever can read the repository.
+
+A new push to a pull request cancels its older run; runs on `main` always finish. A release runs the same checks again
+on the tagged commit (`release.yml`).
+
 ## Make a release
 
 A **git tag is the only source of the version**: nothing in the repository is edited to change it. Local builds report
@@ -283,12 +304,14 @@ suffix: `v0.1.0`, `v0.1.1`, `v0.2.0-rc.1`. `0.1.0`, `v0.1` or `release-1` are re
 3. Publishing starts `.github/workflows/release.yml` (`on: release: published`). It never creates a release, it fills
    the one you published:
    - checks the tag format and that the commit is on `main`;
-   - runs the backend tests on SQLite and PostgreSQL, and the frontend lint and typecheck;
+   - runs the backend tests on SQLite and PostgreSQL, and the frontend lint, typecheck, unit tests and build (the same
+     checks as [CI](#continuous-integration)); the SQLite run measures code coverage;
    - builds the image for amd64 and arm64 on native runners, smoke-tests each one (UI, setup endpoint, tools) and pushes
      it by digest;
    - once everything passed, tags the multi-arch image `X.Y.Z`, `X.Y` and `latest` (a pre-release gets `X.Y.Z` only);
    - updates the release: your title and notes stay (generated notes when empty), the `docker pull` section is added
-     once, and **the tag** decides pre-release / latest (`-rc.1`, `-dev.2` → pre-release, whatever was ticked).
+     once, **the tag** decides pre-release / latest (`-rc.1`, `-dev.2` → pre-release, whatever was ticked), and the
+     coverage summary is attached as `coverage-X.Y.Z.txt`.
 
 Pushing a tag with git publishes nothing; only a published release does. Saving a draft does not start the workflow.
 

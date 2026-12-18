@@ -1,0 +1,146 @@
+# Runs on every push to main and every pull request (docs/releases.md "Continuous integration"):
+#   backend-tests     backend tests on SQLite and Postgres; the SQLite run also measures code coverage and shows one
+#                     table per assembly on the run's summary page (report only, never fails the run)
+#   frontend-checks   lint, typecheck, unit tests and the production build
+#   coverage-badges   on main only: the README's line and branch coverage badges, force-pushed as the single
+#                     commit of the branch `badges` (the only job that may write to the repository)
+# The same checks gate a release (release.yml); apart from the badges this workflow publishes nothing.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A new push to a pull request replaces its older run; runs on main always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  backend-tests:
+    name: Backend tests (${{ matrix.provider }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Coverage once: both databases run the same code through EF Core, so their reports are the same.
+          - provider: sqlite
+            coverage: true
+          - provider: postgres
+            coverage: false
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TIMEOPS_TEST_DB_PROVIDER: ${{ matrix.provider }}
+      TIMEOPS_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=postgres;SSL Mode=Disable
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: backend/global.json
+      - name: Test
+        env:
+          COVERAGE: ${{ matrix.coverage }}
+        run: |
+          if [[ "$COVERAGE" == "true" ]]; then
+            # One Cobertura file per test project in TestResults/ (AGENTS.md "Commands").
+            dotnet test --solution TimeOps.slnx -- --coverage --coverage-output-format cobertura \
+              --coverage-settings "$PWD/coverage.settings.xml"
+          else
+            dotnet test --solution TimeOps.slnx
+          fi
+      - name: Coverage summary
+        if: matrix.coverage
+        run: |
+          dotnet tool restore
+          dotnet reportgenerator -reports:"TestResults/*.cobertura.xml" -targetdir:coverage-report \
+            -reporttypes:"Html;MarkdownAssembliesSummary;TextSummary;JsonSummary"
+          cat coverage-report/Summary.md >> "$GITHUB_STEP_SUMMARY"
+          # Whole percents rounded half up (95.5 -> 96), for the README badges (job coverage-badges).
+          ../.github/scripts/coverage-badge.sh coverage-report/Summary.json line coverage-report/badge_linecoverage.svg
+          ../.github/scripts/coverage-badge.sh coverage-report/Summary.json branch coverage-report/badge_branchcoverage.svg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.coverage
+        with:
+          name: coverage-report
+          path: backend/coverage-report
+          retention-days: 14
+          if-no-files-found: error
+
+  frontend-checks:
+    name: Frontend checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  coverage-badges:
+    name: Coverage badges
+    needs: backend-tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: coverage-badges
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-report
+          path: ${{ runner.temp }}/coverage
+      - name: Push the badges
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # One commit, replaced each time: the branch never grows and is never merged anywhere.
+          mkdir "$RUNNER_TEMP/badges" && cd "$RUNNER_TEMP/badges"
+          cp "$RUNNER_TEMP/coverage/badge_linecoverage.svg" "$RUNNER_TEMP/coverage/badge_branchcoverage.svg" .
+          git init -q -b badges
+          git add badge_linecoverage.svg badge_branchcoverage.svg
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Coverage badges for $GITHUB_SHA"
+          # The token goes in a header, as actions/checkout does, never in the URL.
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth" \
+            push --force -q "https://github.com/$GITHUB_REPOSITORY.git" badges
