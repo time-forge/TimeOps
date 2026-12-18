@@ -1,6 +1,6 @@
 ---
 name: verify-change
-description: Checks a TimeOps change before it is reported as done - builds, runs the test suites of every part the change touches (backend on SQLite and Postgres, frontend, desktop), then the convention review. Use before saying a change is finished, fixed or passing.
+description: Checks a TimeOps change before it is reported as done - builds, runs the test suites of every part the change touches (backend on SQLite and Postgres, frontend, desktop), then checks the docs. Use before saying a change is finished, fixed or passing.
 ---
 
 # Verify a change
@@ -32,7 +32,8 @@ A part not touched is not run.
 
 ## 3. Conventions and docs
 
-- Run the `convention-reviewer` subagent on the change; handle what it finds, or say why a point does not apply.
+- Read your own diff against `AGENTS.md` and the rules it touches. Run the `convention-reviewer` subagent only when the
+  user asks for a review (`CLAUDE.md`); then handle what it finds, or say why a point does not apply.
 - Check the docs the change makes wrong are updated in the same change (`CLAUDE.md` "Claude Code", and `AGENTS.md`
   for `docs/user-guide/` and `docs/security.md`).
 

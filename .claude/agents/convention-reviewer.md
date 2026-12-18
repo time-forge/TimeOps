@@ -1,6 +1,6 @@
 ---
 name: convention-reviewer
-description: Reviews changed TimeOps code against the repository conventions (dependency rules, application services, provisioning engine boundary, SQLite/Postgres portability, UTC DateTime, run leases, secret handling). Use proactively after implementing a feature and before reporting it done.
+description: Reviews changed TimeOps code against the repository conventions (dependency rules, application services, provisioning engine boundary, SQLite/Postgres portability, UTC DateTime, run leases, secret handling). Use only when the user asks for a review (CLAUDE.md), never on your own.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---

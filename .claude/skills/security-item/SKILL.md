@@ -46,8 +46,9 @@ with each layer off. Then run the `verify-change` skill.
 
 ## 5. Review
 
-Run the `convention-reviewer` subagent, and give a fresh reviewer the spec, the diff and the question "find another way
-past this fix". For each finding that holds: a test, the fix, step 4 again.
+Give a fresh reviewer the spec, the diff and the question "find another way past this fix". Run the
+`convention-reviewer` subagent only when the user asks for a review (`CLAUDE.md`). For each finding that holds: a
+test, the fix, step 4 again.
 
 ## 6. Record the result
 

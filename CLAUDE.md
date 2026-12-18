@@ -6,8 +6,8 @@
   `AGENTS.md`; if two instructions conflict, fix the files rather than picking one.
 - When a decision in a conversation changes a convention, update `AGENTS.md` or the matching rule file in the
   same change, and update `docs/roadmap.md` if it contradicts the new decision.
-- Use the `convention-reviewer` subagent (`.claude/agents/`) to check a change against these conventions
-  before calling it done.
+- Use the `convention-reviewer` subagent (`.claude/agents/`) to check a change against these conventions **only when
+  the user asks for a review** (it costs a fresh context each time); otherwise read your own diff against the rules.
 - Project skills in `.claude/skills/`: `verify-change` before reporting a change done, `security-item` for a `SEC-xx`
   item of `docs/security.md`. Skills hold steps and their order; commands and rules stay in `AGENTS.md` /
   `.claude/rules/` and skills point to them, never copy them.
