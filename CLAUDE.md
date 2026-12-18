@@ -8,4 +8,6 @@
   same change, and update `docs/roadmap.md` if it contradicts the new decision.
 - Use the `convention-reviewer` subagent (`.claude/agents/`) to check a change against these conventions
   before calling it done.
+- `.claude/settings.json` (committed) denies `git commit`, `push`, `merge`, `tag` and `rebase`, so the "Git" rule of
+  `AGENTS.md` is enforced, not only written; a personal override belongs in the git-ignored `settings.local.json`.
 - The .NET SDK is installed at `~/.dotnet` and may not be on `PATH`; use `~/.dotnet/dotnet` if `dotnet` is missing.
