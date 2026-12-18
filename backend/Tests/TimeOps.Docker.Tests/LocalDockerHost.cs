@@ -41,9 +41,11 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
           if [ -n "${FAKE_DOCKER_SLEEP_ON:-}" ]; then
             for a in "$@"; do
               if [ "$a" = "$FAKE_DOCKER_SLEEP_ON" ]; then
-                echo "#sleeping" >&2
+                # The trap before #sleeping: the test cancels on that line, so a signal must never find no trap.
+                s=
+                trap '[ -n "$s" ] && kill "$s" 2>/dev/null; echo cancelled > "$FAKE_DOCKER_CANCELLED"; exit 1' INT TERM HUP
                 sleep 60 & s=$!
-                trap 'kill "$s" 2>/dev/null; echo cancelled > "$FAKE_DOCKER_CANCELLED"; exit 1' INT TERM HUP
+                echo "#sleeping" >&2
                 wait "$s"
                 exit 0
               fi
