@@ -346,8 +346,10 @@ public sealed class DockerDomainTests(DockerApiFactory api) : IClassFixture<Dock
         var host = await HostAsync();
         var app = await AppAsync(host);
         await RunAsync(host.Ws, app.Id, DockerAppRunMode.Apply);
-        api.Dns.Answers["shop.example.com"] = new DnsAnswer([FakeDockerDaemon.PublicIpv4], [], true);
-        await DomainAsync(host.Ws, app.Id, "shop.example.com");
+        // A hostname of its own: the class shares one fake DNS, and an answer for "shop.example.com" would leak into the
+        // tests that expect it to have no record (their order is not fixed).
+        api.Dns.Answers["routed.example.com"] = new DnsAnswer([FakeDockerDaemon.PublicIpv4], [], true);
+        await DomainAsync(host.Ws, app.Id, "routed.example.com");
 
         var waiting = await SettledAsync(host.Ws, app.Id);
         Assert.Equal(DomainRouteStatus.WaitingProxy, Assert.Single(waiting.Domains).RouteStatus);
@@ -361,7 +363,7 @@ public sealed class DockerDomainTests(DockerApiFactory api) : IClassFixture<Dock
         Assert.Equal(DockerProxyStatus.Running, routed.Proxy.Status);
         var file = ProxyFile(host, "app-shop.yaml");
         Assert.NotNull(file);
-        Assert.Contains("Host(`shop.example.com`)", file);
+        Assert.Contains("Host(`routed.example.com`)", file);
         Assert.Contains($"http://{app.ComposeProject}-web-1:80", file);
         Assert.Contains("certResolver: letsencrypt", file);
         Assert.Contains(DockerProxy.HttpsRedirectMiddleware, ProxyFile(host, DockerProxy.SharedFile));
