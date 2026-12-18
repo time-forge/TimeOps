@@ -6,67 +6,63 @@ argument-hint: SEC-xx
 
 # Work through a security item
 
-One item at a time. Read `.claude/rules/secure-coding.md` first: its layers, its injection rules and its table of
-what to try are the checklist of this procedure. Never commit (`AGENTS.md`, "Git").
+This skill holds the steps and their order. The rules live elsewhere; read them before step 1:
 
-## 1. Audit before anything else
+- `.claude/rules/secure-coding.md`: the three layers, how to fix, how to test, and the table of what to try.
+- `.claude/rules/testing.md`: the security trait and where security tests go.
+- `docs/security.md`: the item, the status marks and the rules of that file.
+- The rule file of the area the item touches (`.claude/rules/`).
 
-1. Read the item in `docs/security.md` and set it to `[~]`.
-2. Find every place the item covers: where a value from outside enters, every layer it passes (form, Api validator,
-   engine), and where it ends up (command, path, URL, SQL, template, page).
-3. For each place, list how a hostile value could be used there (the table "Value reaches → Try" of
-   `secure-coding.md`). Cover different ways in, not spellings of the same one.
-4. Write those as tests and run them. A **failing** test is a hole found; a passing one is a way that is closed today.
-   Engine tests assert that nothing ran (no command, file or connection); Api tests expect 400 at the field. All carry
-   `[Trait(TestTraits.Category, TestTraits.Security)]`.
-5. Report to the user: holes found (with the test that proves each), places checked and safe, and why. Stop here when
-   the user only asked for an audit.
+One item at a time. Never commit (`AGENTS.md` "Git").
 
-## 2. Spec and plan
+## 1. Audit
 
-When there is something to fix, write before any code:
+1. Set the item to in progress in `docs/security.md`.
+2. Find every place the item covers: where the value enters, each layer it passes, where it ends up.
+3. For each place, write the attack tests `secure-coding.md` "Tests: think like the attacker" asks for, and run them.
+   A failing test is a hole found.
+4. Report to the user: holes found (with the test that proves each), places checked and safe, and why. Stop here when
+   the user asked only for an audit.
+
+## 2. Spec and plan, then wait
+
+When there is something to fix, before any code:
 
 - **Spec** `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`: the hole, how an attacker uses it, what the fix
   does, **which mechanism stops which attack**, what is out of scope and why.
-- **Plan** `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`: tasks with the failing tests first, files, rule names.
+- **Plan** `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`: tasks with the failing tests first.
 
-Ask the user to approve both. No fix before the approval. A change to existing behaviour or wide impact is said
-plainly (`AGENTS.md`: keep the impact small, ask when unsure).
+Ask the user to approve both. No fix before the approval; say plainly what existing behaviour changes.
 
 ## 3. Fix
 
-- Fix in the engine first (the real barrier, checked on every use, so stored values are covered), then the Api
-  validator, then the form; Api and engine share one rule owned by the engine (`SourceRules`, `ChartRules`).
-- Say what is allowed; refuse, never repair a hostile value.
-- Keep valid values close to the limit passing (a test for each), so honest users are not refused.
+Fix as `secure-coding.md` "Where to check" says, until the attack tests pass and the honest values close to the limit
+still do.
 
 ## 4. Prove the tests catch it
 
-For each check added, switch it off on purpose, run the tests, see them fail, put it back. With several layers, switch
-off one at a time and say which tests still hold. Then run the `verify-change` skill.
+Switch off each check added, one at a time, run the tests, see them fail, put it back. Note which tests still hold
+with each layer off. Then run the `verify-change` skill.
 
 ## 5. Review
 
 Run the `convention-reviewer` subagent, and give a fresh reviewer the spec, the diff and the question "find another way
-past this fix". Fix what holds up, add its test, repeat step 4 for it.
+past this fix". For each finding that holds: a test, the fix, step 4 again.
 
 ## 6. Record the result
 
-Update the item in `docs/security.md` in the same change:
+Update the item in `docs/security.md` in the same change, in this form:
 
 ```markdown
 - [x] **SEC-xx Title** · S · spec `docs/superpowers/specs/<file>` · done YYYY-MM-DD
   <original description>
-  Audit YYYY-MM-DD: **hole** in <place>. <How it was used, one or two sentences.> Fixed in `<Type>`: <what the check
-  does>. Tests in `<file>` (`<names>`); with each check switched off on purpose, <what still holds>. Checked and safe:
-  <places and why>.
+  Audit YYYY-MM-DD: **hole** in <place>. <How it was used.> Fixed in `<Type>`: <what the check does>. Tests in
+  `<file>` (`<names>`); with each check switched off on purpose, <what still holds>. Checked and safe: <places, why>.
 ```
 
-No hole found: `Audit YYYY-MM-DD: no hole.` with the places checked. A hole found but not fixed: a new `SEC-xx` at the
-end of its section, and the user is told. Also update the rule file of the area (`.claude/rules/`) when the fix adds
-a rule others must follow.
+No hole: `Audit YYYY-MM-DD: no hole.` with the places checked. A hole found but not fixed: a new id as
+`docs/security.md` says, and the user is told. A fix that adds a rule others must follow goes into the area's rule file.
 
 ## 7. Hand over
 
-Tell the user: holes found and fixed, tests added, results of the suites, what remains, and the files changed, ready to
-commit.
+Tell the user: holes found and fixed, tests added, suite results, what remains, and the files changed.

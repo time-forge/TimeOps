@@ -5,67 +5,38 @@ description: Checks a TimeOps change before it is reported as done - builds, run
 
 # Verify a change
 
-Run the checks of every part the change touches, read their output, and report what ran and what it showed. A part
-not touched is not run; say which parts were skipped and why. Never commit (`AGENTS.md`, "Git").
+This skill holds the order of the checks and how to report them. The commands and rules live in the files it names:
+read them when you get to that step (a path-scoped rule may not be loaded yet), never from memory.
 
 ## 1. Find the parts touched
 
-```bash
-git status --short
-```
+Run `git status --short` and sort the paths:
 
-| Path | Part |
-|---|---|
-| `backend/**` | backend |
-| `frontend/**` | frontend |
-| `desktop/**`, `deploy/desktop/**` | desktop |
-| docs, `.claude/**`, `*.md` only | nothing to run; check links and names by reading |
+| Path | Part | Read |
+|---|---|---|
+| `backend/**` | backend | `AGENTS.md` "Commands", `.claude/rules/testing.md`, `.claude/rules/database.md` |
+| `frontend/**` | frontend | `AGENTS.md` "Commands", `.claude/rules/frontend.md` (its check commands) |
+| `desktop/**`, `deploy/desktop/**` | desktop | `AGENTS.md` "Commands", `.claude/rules/desktop.md` |
+| docs, `.claude/**`, `*.md` only | nothing to run | read the change: links, names, files it mentions exist |
 
-## 2. Backend
+A part not touched is not run.
 
-The SDK may not be on `PATH`: use `~/.dotnet/dotnet`.
+## 2. Run the checks of each part touched
 
-```bash
-cd backend
-~/.dotnet/dotnet build TimeOps.slnx
-~/.dotnet/dotnet test --solution TimeOps.slnx
-TIMEOPS_TEST_DB_PROVIDER=postgres ~/.dotnet/dotnet test --solution TimeOps.slnx
-```
+- Build and test with the commands of the files above. Backend: on **both** database providers.
+- Read the totals of every run (total, failed, skipped). Skipped tests that need Docker or SSH are expected; anything
+  else is not.
+- Every failure is reported by name, also when the change did not cause it. Never call a run green from its last lines.
+- Schema changed: check what `database.md` asks of a migration. Security change: the trait and the security filter of
+  `testing.md`. Api contract changed: the generated frontend types of `frontend.md`.
 
-- Both providers, always when the change touches entities, configurations, migrations, repositories or queries; for
-  other backend changes too unless the user says otherwise. Postgres needs a local server (`appsettings.test.json`).
-- Read the totals (total, failed, skipped) of each run. Skipped tests need Docker or SSH on purpose; anything failed is
-  reported by name, also when the change did not cause it.
-- Migrations: one per provider, both added in the same change (`.claude/rules/database.md`), and `docs/database.md`
-  updated with the schema.
-- A security change: also run `--filter-trait "Category=Security"` and check the new tests carry the trait.
+## 3. Conventions and docs
 
-## 3. Frontend
+- Run the `convention-reviewer` subagent on the change; handle what it finds, or say why a point does not apply.
+- Check the docs the change makes wrong are updated in the same change (`CLAUDE.md` "Claude Code", and `AGENTS.md`
+  for `docs/user-guide/` and `docs/security.md`).
 
-```bash
-cd frontend
-pnpm lint && pnpm typecheck && pnpm test && pnpm build
-pnpm exec prettier --check "src/**/*.{ts,tsx,css}"
-```
+## 4. Report
 
-When an Api contract changed, the generated types (`src/@types/api.gen.ts`) must match it (`pnpm gen:api` against a
-running Api).
-
-## 4. Desktop
-
-```bash
-cd desktop/src-tauri && cargo test
-```
-
-`-- --include-ignored` also runs the tests with the real Api; it needs the sidecar built (`AGENTS.md`, "Commands").
-
-## 5. Conventions and docs
-
-- Run the `convention-reviewer` subagent on the change and handle what it finds, or say why a point does not apply.
-- Docs updated in the same change where the change makes them wrong: `AGENTS.md` / `.claude/rules/`, `docs/roadmap.md`,
-  `docs/user-guide/` (a user-facing flow), `docs/security.md` (a `SEC-xx` item).
-
-## 6. Report
-
-Per part: the commands run and their result (totals, or the failures by name). Then what was not run and why. Only
-call the change done when every part touched is green; otherwise say what is red.
+Per part: the commands run and their result (totals, or failures by name). Then what was not run and why. The change
+is done only when every part touched is green; otherwise say what is red. Never commit (`AGENTS.md` "Git").
