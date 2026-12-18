@@ -34,3 +34,6 @@ Audit: `source_repository.create` / `.update` / `.delete` (category `source_repo
 `credentialId`).
 
 `SOURCE_REPOSITORY_TOKEN_REQUIRED` is no longer returned (kept in the catalog: codes never change once released).
+
+**Text fields** (SEC-54): `description` (create, update) hold no control, invisible or text-direction character (`U+202E`, zero-width,
+NUL; line breaks and tabs only in descriptions); else 400 `VALIDATION_FAILED` with the field.

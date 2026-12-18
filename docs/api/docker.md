@@ -335,3 +335,6 @@ delete and runs of it answer 409 `DOCKER_APP_SYSTEM`, and so do its Domains rout
 route other than service `timeops`, port 8080, path `/` (hostname, HTTPS and HSTS may change); refresh works. A refused
 move (e.g. `DOMAIN_INVALID`) keeps the current domain: the old application is removed only after the new one is saved. Creating a user application named `timeops` answers
 400 `DOCKER_APP_NAME_RESERVED`.
+
+**Text fields** (SEC-54): a Docker host's `name` (create) hold no control, invisible or text-direction character (`U+202E`, zero-width,
+NUL; line breaks and tabs only in descriptions); else 400 `VALIDATION_FAILED` with the field.

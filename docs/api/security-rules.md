@@ -43,7 +43,7 @@ Requests to deployed applications never pass through them. **System admins only*
   on a request needed to change it back (the pages, sign-in, the rules; `OwnAccess`). When the address changes later:
   `disable-security-rules` on the host.
 - **Limits:** 50 rules of each kind (system rules not counted), 1–5 groups of 1–5 conditions, 1–50 values each, 8000 characters of
-  conditions in total, 5–10,000 requests, 10–3600 seconds.
+  conditions in total, 5–10,000 requests, 10–3600 seconds. The name has no control, invisible or text-direction characters.
 - **`isSystem`**: brought by TimeOps ("Sign-in attempts"). Name, action, numbers and `enabled` can change; the conditions cannot
   (send them back unchanged) and it cannot be deleted.
 - **`changeToken`** on update: the token read with the rule. Someone saved since → 409 `CONCURRENCY_CONFLICT`. Null skips the check.

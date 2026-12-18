@@ -63,6 +63,8 @@ if (command is not null)
 
 // First: everything after it sees the client's address and scheme, not the proxy's.
 app.UseForwardedHeaders();
+// Before the error handling: every API response, an error envelope too, is never sniffed nor cached (SEC-54).
+app.UseApiResponseHeaders();
 app.UseApiErrorHandling();
 app.UseSameOriginGuard();
 // Before anything that costs work: the rules of the installation (who may come in, how often), the sign-in limit among them.

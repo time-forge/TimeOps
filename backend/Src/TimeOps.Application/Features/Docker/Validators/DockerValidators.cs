@@ -128,7 +128,7 @@ public sealed class CreateDockerHostRequestValidator : AbstractValidator<CreateD
     public CreateDockerHostRequestValidator()
     {
         RuleFor(x => x.ServerId).NotEmpty();
-        RuleFor(x => x.Name).MaximumLength(DockerHost.NameMaxLength);
+        RuleFor(x => x.Name).MaximumLength(DockerHost.NameMaxLength).SafeName();
     }
 }
 

@@ -97,3 +97,6 @@ Files of a server (`server.file.*`, `server.directory.create`): `docs/api/server
 
 Test connection with a saved library credential records `credential.use` (destination `host:port`) before the secret is
 sent (`docs/api/credentials.md`).
+
+**Text fields** (SEC-54): `name` and `credentialName` (create, update) hold no control, invisible or text-direction character (`U+202E`, zero-width,
+NUL; line breaks and tabs only in descriptions); else 400 `VALIDATION_FAILED` with the field.

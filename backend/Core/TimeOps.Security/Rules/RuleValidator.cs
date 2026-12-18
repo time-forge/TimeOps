@@ -1,4 +1,5 @@
 using TimeOps.Security.Network;
+using TimeOps.Security.Text;
 
 namespace TimeOps.Security.Rules;
 
@@ -33,8 +34,9 @@ public static class RuleValidator
         if (string.IsNullOrWhiteSpace(rule.Name)) problems.Add(new(NameField, "Enter a name."));
         else if (rule.Name.Length > RuleLimits.NameMaxLength)
             problems.Add(new(NameField, $"At most {RuleLimits.NameMaxLength} characters."));
-        else if (rule.Name.Any(char.IsControl)) // the name is logged: a line break would forge a line
-            problems.Add(new(NameField, "No line breaks or control characters."));
+        // The name is logged (a line break would forge a line) and shown in the rules list and the audit (it must read as what it is).
+        else if (!DisplayTextRule.IsSafeName(rule.Name))
+            problems.Add(new(NameField, "No line breaks, control, invisible or text-direction characters."));
         if (!Enum.IsDefined(rule.Kind)) problems.Add(new(KindField, "Unknown kind of rule."));
         if (!Enum.IsDefined(rule.Action)) problems.Add(new(ActionField, "Unknown action."));
 

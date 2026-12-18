@@ -1,3 +1,4 @@
+using TimeOps.Application.Common;
 using FluentValidation;
 using TimeOps.Contracts.Workspaces;
 using TimeOps.Domains.Entities;
@@ -8,12 +9,12 @@ public sealed class CreateWorkspaceValidator : AbstractValidator<CreateWorkspace
 {
     public CreateWorkspaceValidator()
     {
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(Workspace.NameMaxLength);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(Workspace.NameMaxLength).SafeName();
         RuleFor(x => x.Slug!)
             .Must(slug => Workspace.IsValidSlug(slug.Trim().ToLowerInvariant()))
             .WithMessage(WorkspaceValidation.SlugMessage)
             .When(x => !string.IsNullOrWhiteSpace(x.Slug));
-        RuleFor(x => x.Description).MaximumLength(Workspace.DescriptionMaxLength);
+        RuleFor(x => x.Description).MaximumLength(Workspace.DescriptionMaxLength).SafeDescription();
     }
 }
 

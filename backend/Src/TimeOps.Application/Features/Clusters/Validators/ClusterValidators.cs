@@ -10,7 +10,7 @@ public sealed class CreateClusterFromServerRequestValidator : AbstractValidator<
     public CreateClusterFromServerRequestValidator()
     {
         RuleFor(x => x.ServerId).NotEmpty();
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(Cluster.NameMaxLength);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(Cluster.NameMaxLength).SafeName();
     }
 }
 
@@ -34,7 +34,7 @@ public sealed class ImportClusterRequestValidator : AbstractValidator<ImportClus
 {
     public ImportClusterRequestValidator()
     {
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(Cluster.NameMaxLength);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(Cluster.NameMaxLength).SafeName();
         KubeconfigValidation.Rules(this, x => x.Kubeconfig, x => x.Context, x => x.ApiServer);
     }
 }

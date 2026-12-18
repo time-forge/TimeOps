@@ -119,7 +119,8 @@ These endpoints take the **session cookie only**; a token never manages tokens.
 | `GET` | `/api/v1/admin/tokens` | `system admin` | `ApiTokenResponse[]` of every user, with `ownerEmail` |
 | `DELETE` | `/api/v1/admin/tokens/{tokenId}` | `system admin` | 204; idempotent |
 
-`CreateApiTokenRequest`: `name` (1–100, trimmed; unique among the user's active tokens), `scopes` (`mcp:read`,
+`CreateApiTokenRequest`: `name` (1–100, trimmed; unique among the user's active tokens; no control, invisible or
+text-direction characters), `scopes` (`mcp:read`,
 `mcp:logs`), `allWorkspaces` **or** `workspaceIds` (at least one), `expiresInDays` (7, 30, 90, 180 or 365).
 At most 50 active tokens per user. `ApiTokenResponse`: `id`, `name`, `displayPrefix` (first 12 characters),
 `scopes`, `allWorkspaces`, `workspaces` (`id`, `name`), `status` (`active` | `expired` | `revoked`), `createdAt`,

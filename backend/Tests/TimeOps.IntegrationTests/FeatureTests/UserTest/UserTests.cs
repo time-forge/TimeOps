@@ -89,6 +89,25 @@ public sealed class UserTests(TimeOpsApiFactory api) : IClassFixture<TimeOpsApiF
         Assert.Equal(HttpStatusCode.Unauthorized, (await api.CreateClient().GetAsync(Route, Ct)).StatusCode);
     }
 
+    /// <summary>
+    /// The email is shown in the users list, the members of a workspace and the audit: a format check accepts
+    /// <c>\u202E</c> or <c>\0</c> around the <c>@</c>, so it also follows the display-text rule (SEC-54).
+    /// </summary>
+    [Theory]
+    [InlineData("admin\u202Emoc.evil@timeops.test")]
+    [InlineData("a\u2067b\u2069@timeops.test")]
+    [InlineData("admin\u200B@timeops.test")]
+    [InlineData("admin@timeops.test\0")]
+    public async Task Create_EmailWithControlOrInvisibleCharacter_IsRefused(string email)
+    {
+        var admin = await api.CreateSignedInClientAsync();
+
+        var error = await ApiAssert.Error(
+            await PostAsync(admin, new CreateUserRequest(email, Password, true, [])), HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+
+        Assert.Equal(["email"], error.Details!.Keys);
+    }
+
     [Fact]
     public async Task Create_RefusedPasswordOrEmail_NamesTheField_AndSavesNothing()
     {

@@ -1,3 +1,4 @@
+using TimeOps.Application.Common;
 using FluentValidation;
 using TimeOps.Contracts.Environments;
 using TimeOps.Domains.Entities;
@@ -20,7 +21,8 @@ internal static class EnvironmentValidation
     {
         v.RuleFor(x => name(x)).Must(n => !string.IsNullOrWhiteSpace(n) && n.Trim().Length <= AppEnvironment.NameMaxLength)
             .WithMessage(NameMessage).OverridePropertyName(nameof(CreateEnvironmentRequest.Name));
-        v.RuleFor(x => description(x)).MaximumLength(AppEnvironment.DescriptionMaxLength)
+        v.RuleFor(x => name(x)).SafeName().OverridePropertyName(nameof(CreateEnvironmentRequest.Name));
+        v.RuleFor(x => description(x)).MaximumLength(AppEnvironment.DescriptionMaxLength).SafeDescription()
             .OverridePropertyName(nameof(CreateEnvironmentRequest.Description));
         v.RuleFor(x => color(x)).Must(c => c is null || EnvironmentColors.IsValid(EnvironmentColors.Normalize(c)))
             .WithMessage(ColorMessage).OverridePropertyName(nameof(CreateEnvironmentRequest.Color));

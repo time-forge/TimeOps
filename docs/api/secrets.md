@@ -56,3 +56,6 @@ attached group holding it.
 - `SecretGroupResponse { id, name, description, provider, isDefault, scopes: [{ clusterId, clusterName, namespacePattern, environmentId, environmentName }], secretCount, usedBy: [{ appId, appName, namespace, clusterName }], createdAt, createdBy, updatedAt, updatedBy }`.
   `provider`: `timeops` (values stored in TimeOps); external stores (Azure Key Vault…) later.
 - Create, update and delete are audited (`secret_group.create` / `update` / `delete`; scopes and names only).
+
+**Text fields** (SEC-54): a secret's and a secret group's `description` (create, update) hold no control, invisible or text-direction character (`U+202E`, zero-width,
+NUL; line breaks and tabs only in descriptions); else 400 `VALIDATION_FAILED` with the field.

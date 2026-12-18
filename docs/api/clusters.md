@@ -44,3 +44,6 @@ The k3s certificate does not list the node's public address, but the kubeconfig 
 without `--tls-san`. The k3s profile opens 6443 in ufw; TimeOps must be able to reach it. When it cannot (or k3s was
 reinstalled), the check fails with a hint naming port 6443 and Refresh credentials. The SSH tunnel used before is kept
 in the code (`SshTunnelClusterConnector.OpenAsync`) for later reuse, not called.
+
+**Text fields** (SEC-54): `name` (create from a server, import) hold no control, invisible or text-direction character (`U+202E`, zero-width,
+NUL; line breaks and tabs only in descriptions); else 400 `VALIDATION_FAILED` with the field.

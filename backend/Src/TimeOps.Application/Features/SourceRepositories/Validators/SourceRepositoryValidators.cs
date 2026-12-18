@@ -1,3 +1,4 @@
+using TimeOps.Application.Common;
 using FluentValidation;
 using TimeOps.Contracts.SourceRepositories;
 using TimeOps.Domains.Entities;
@@ -27,7 +28,7 @@ public sealed class CreateSourceRepositoryRequestValidator : AbstractValidator<C
     public CreateSourceRepositoryRequestValidator()
     {
         RuleFor(x => x.Name).Must(SourceRepository.IsValidName).WithMessage(SourceRepositoryValidation.NameMessage);
-        RuleFor(x => x.Description).MaximumLength(SourceRepository.DescriptionMaxLength);
+        RuleFor(x => x.Description).MaximumLength(SourceRepository.DescriptionMaxLength).SafeDescription();
         SourceRepositoryValidation.Connection(this, x => x.Url, x => x.CredentialId);
     }
 }
@@ -36,7 +37,7 @@ public sealed class UpdateSourceRepositoryRequestValidator : AbstractValidator<U
 {
     public UpdateSourceRepositoryRequestValidator()
     {
-        RuleFor(x => x.Description).MaximumLength(SourceRepository.DescriptionMaxLength);
+        RuleFor(x => x.Description).MaximumLength(SourceRepository.DescriptionMaxLength).SafeDescription();
         SourceRepositoryValidation.Connection(this, x => x.Url, x => x.CredentialId);
     }
 }

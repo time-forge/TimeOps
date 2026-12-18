@@ -72,3 +72,6 @@ Before the library, a Git repository stored its token itself. On startup (after 
 token into a named `token` credential `<repository>-token` (`-2`, `-3`, … when the name is taken), re-encrypted for
 purpose `credential`, and points the repository at it. Idempotent; logs counts only. A token that no longer decrypts
 (key ring changed) is left in place with a warning: pick or create a credential for that repository.
+
+**Text fields** (SEC-54): `name` and `description` (create, update) hold no control, invisible or text-direction character (`U+202E`, zero-width,
+NUL; line breaks and tabs only in descriptions); else 400 `VALIDATION_FAILED` with the field.

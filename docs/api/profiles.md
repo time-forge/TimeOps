@@ -19,7 +19,8 @@ The built-in profiles today; a cloud catalog later (same API).
 
 A workspace's own copies (usually **Add**ed from a template). They never follow later template changes. The name is
 the YAML's `metadata.name`, unique per workspace. Limits: name ≤ 100 and description ≤ 500 characters (else
-`PROFILE_INVALID`), YAML ≤ 64000 characters. A stored profile that a newer TimeOps no longer accepts is still listed
+`PROFILE_INVALID`); name, description and step names without control, invisible or text-direction characters (else
+`PROFILE_INVALID`, also from `validate` and when a run starts), YAML ≤ 64000 characters. A stored profile that a newer TimeOps no longer accepts is still listed
 and opened, with `parseError` set, so it can be fixed in the editor.
 
 | Method | Route | Body → success | Errors |

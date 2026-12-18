@@ -61,6 +61,18 @@ public sealed class SetupTests
         await ApiAssert.Error(second, HttpStatusCode.Conflict, AuthErrors.Codes.SetupCompleted);
     }
 
+    /// <summary>The first email follows the display-text rule too (SEC-54).</summary>
+    [Fact]
+    public async Task Complete_EmailWithTextDirectionCharacter_ReturnsValidation()
+    {
+        await using var api = new TimeOpsApiFactory();
+
+        var response = await api.CreateClient().PostAsJsonAsync(AuthRoutes.Setup, new SetupRequest("owner\u202Emoc@timeops.test", Password), Ct);
+
+        var error = await ApiAssert.Error(response, HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
+        Assert.Equal(["email"], error.Details!.Keys);
+    }
+
     [Fact]
     public async Task Complete_ShortPassword_ReturnsValidation()
     {

@@ -1,3 +1,4 @@
+using TimeOps.Application.Common;
 using FluentValidation;
 using TimeOps.Contracts.Credentials;
 using TimeOps.Domains.Entities;
@@ -11,7 +12,7 @@ internal static class CredentialValidation
     public static void Fields<T>(AbstractValidator<T> v, Func<T, string?> description, Func<T, string?> username, Func<T, string?> password,
         Func<T, string?> token, Func<T, string?> privateKey, Func<T, string?> passphrase)
     {
-        v.RuleFor(x => description(x)).MaximumLength(Credential.DescriptionMaxLength).OverridePropertyName(nameof(CreateCredentialRequest.Description));
+        v.RuleFor(x => description(x)).MaximumLength(Credential.DescriptionMaxLength).SafeDescription().OverridePropertyName(nameof(CreateCredentialRequest.Description));
         v.RuleFor(x => username(x)).MaximumLength(Credential.UsernameMaxLength).OverridePropertyName(nameof(CreateCredentialRequest.Username));
         v.RuleFor(x => password(x)).MaximumLength(Credential.PasswordMaxLength).OverridePropertyName(nameof(CreateCredentialRequest.Password));
         v.RuleFor(x => token(x)).MaximumLength(Credential.TokenMaxLength).Must(t => t is null || !t.Any(char.IsWhiteSpace))
@@ -25,7 +26,7 @@ public sealed class CreateCredentialRequestValidator : AbstractValidator<CreateC
 {
     public CreateCredentialRequestValidator()
     {
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(Credential.NameMaxLength);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(Credential.NameMaxLength).SafeName();
         RuleFor(x => x.Kind).IsInEnum();
         CredentialValidation.Fields(this, x => x.Description, x => x.Username, x => x.Password, x => x.Token, x => x.PrivateKey, x => x.Passphrase);
         RuleFor(x => x.Username).NotEmpty().When(x => x.Kind == CredentialKind.UsernamePassword);

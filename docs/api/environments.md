@@ -60,3 +60,6 @@ All routes need a session (`docs/api/auth.md`).
 
 Category `environment`, target = the environment (reorder: the workspace). `environment.create` / `.update` (details
 `protected`, `rules` count), `environment.delete`, `environment.reorder` (details `order`: ids).
+
+**Text fields** (SEC-54): `name` and `description` (create, update) hold no control, invisible or text-direction character (`U+202E`, zero-width,
+NUL; line breaks and tabs only in descriptions); else 400 `VALIDATION_FAILED` with the field.

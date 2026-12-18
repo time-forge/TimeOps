@@ -1,3 +1,4 @@
+using TimeOps.Application.Common;
 using FluentValidation;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Servers;
@@ -34,7 +35,7 @@ public sealed class CreateServerRequestValidator : AbstractValidator<CreateServe
 {
     public CreateServerRequestValidator()
     {
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(Server.NameMaxLength);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(Server.NameMaxLength).SafeName();
         ServerValidation.Connection(this, x => x.Host, x => x.Port, x => x.Username);
         RuleFor(x => x.Auth).NotNull();
         RuleFor(x => x.Auth).SetInheritanceValidator(v =>
@@ -42,7 +43,7 @@ public sealed class CreateServerRequestValidator : AbstractValidator<CreateServe
             v.Add(new PasswordAuthValidator());
             v.Add(new SshKeyAuthValidator());
         });
-        RuleFor(x => x.CredentialName).MaximumLength(Credential.NameMaxLength);
+        RuleFor(x => x.CredentialName).MaximumLength(Credential.NameMaxLength).SafeName();
         RuleFor(x => x.TrustedHostKeyFingerprint).NotEmpty().MaximumLength(Server.HostKeyFingerprintMaxLength);
     }
 }
@@ -51,7 +52,7 @@ public sealed class UpdateServerRequestValidator : AbstractValidator<UpdateServe
 {
     public UpdateServerRequestValidator()
     {
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(Server.NameMaxLength);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(Server.NameMaxLength).SafeName();
         ServerValidation.Connection(this, x => x.Host, x => x.Port, x => x.Username);
         RuleFor(x => x.Auth).SetInheritanceValidator(v =>
         {

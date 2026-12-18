@@ -1,3 +1,4 @@
+using TimeOps.Application.Common;
 using FluentValidation;
 using TimeOps.Contracts.SecretGroups;
 using TimeOps.Domains.Entities;
@@ -32,7 +33,7 @@ public sealed class CreateSecretGroupRequestValidator : AbstractValidator<Create
     public CreateSecretGroupRequestValidator()
     {
         RuleFor(x => x.Name).GroupName();
-        RuleFor(x => x.Description).MaximumLength(SecretGroup.DescriptionMaxLength);
+        RuleFor(x => x.Description).MaximumLength(SecretGroup.DescriptionMaxLength).SafeDescription();
         SecretGroupValidation.Scopes(this, x => x.Scopes);
     }
 }
@@ -41,7 +42,7 @@ public sealed class UpdateSecretGroupRequestValidator : AbstractValidator<Update
 {
     public UpdateSecretGroupRequestValidator()
     {
-        RuleFor(x => x.Description).MaximumLength(SecretGroup.DescriptionMaxLength);
+        RuleFor(x => x.Description).MaximumLength(SecretGroup.DescriptionMaxLength).SafeDescription();
         SecretGroupValidation.Scopes(this, x => x.Scopes);
     }
 }

@@ -13,7 +13,7 @@ Who can sign in, and with which roles. **System admins only** (policy `SystemAdm
 | DELETE | `/api/v1/admin/users/{userId}/two-factor` | → 204 | 404 `USER_NOT_FOUND`, 409 `USER_OWN_TWO_FACTOR` |
 | DELETE | `/api/v1/admin/users/{userId}` | → 204 | 404 `USER_NOT_FOUND`, 409 `USER_OWN_ACCOUNT` |
 
-- `CreateUserRequest`: `email` (unique, ignoring case), `password` (at least 8 characters with upper and lower case, a
+- `CreateUserRequest`: `email` (unique, ignoring case; no control, invisible or text-direction characters, as in first-run setup), `password` (at least 8 characters with upper and lower case, a
   digit and a symbol), `isSystemAdmin`, `workspaces` (`[{ workspaceId, role }]`, `role` by its exact name: `admin`, `user` or an added role). Either
   `isSystemAdmin` with no workspaces, or at least one workspace with one role each.
 - `UpdateUserRolesRequest`: `isSystemAdmin`, `workspaces`, same rules. It **replaces** every role the user has, in one

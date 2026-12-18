@@ -1,3 +1,4 @@
+using TimeOps.Application.Common;
 using FluentValidation;
 using TimeOps.Contracts.ApiTokens;
 using TimeOps.Domains.Entities;
@@ -15,7 +16,8 @@ public sealed class CreateApiTokenRequestValidator : AbstractValidator<CreateApi
     {
         RuleFor(x => x.Name).Must(n => !string.IsNullOrWhiteSpace(n)).WithMessage("Name is required.")
             .Must(n => n is null || n.Trim().Length <= ApiToken.NameMaxLength)
-            .WithMessage($"Name must be at most {ApiToken.NameMaxLength} characters.");
+            .WithMessage($"Name must be at most {ApiToken.NameMaxLength} characters.")
+            .SafeName();
         RuleFor(x => x.Scopes).NotEmpty().WithMessage(ScopeMessage)
             .Must(s => s is null || s.All(ApiTokenScopes.IsOffered)).WithMessage(ScopeMessage);
         RuleFor(x => x.ExpiresInDays).Must(d => ApiToken.ExpiryDayChoices.Contains(d)).WithMessage(ExpiryMessage);

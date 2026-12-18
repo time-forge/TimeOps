@@ -25,7 +25,7 @@ public sealed class CreateSecretRequestValidator : AbstractValidator<CreateSecre
     {
         RuleFor(x => (string?)x.Name).SecretName().OverridePropertyName(nameof(CreateSecretRequest.Name));
         RuleFor(x => (string?)x.Value).SecretValue().OverridePropertyName(nameof(CreateSecretRequest.Value));
-        RuleFor(x => x.Description).MaximumLength(WorkspaceSecret.DescriptionMaxLength);
+        RuleFor(x => x.Description).MaximumLength(WorkspaceSecret.DescriptionMaxLength).SafeDescription();
     }
 }
 
@@ -34,7 +34,7 @@ public sealed class UpdateSecretRequestValidator : AbstractValidator<UpdateSecre
     public UpdateSecretRequestValidator()
     {
         When(x => x.Value is not null, () => RuleFor(x => x.Value).SecretValue());
-        RuleFor(x => x.Description).MaximumLength(WorkspaceSecret.DescriptionMaxLength);
+        RuleFor(x => x.Description).MaximumLength(WorkspaceSecret.DescriptionMaxLength).SafeDescription();
     }
 }
 

@@ -1,4 +1,5 @@
 using FluentResults;
+using TimeOps.Application.Common;
 using TimeOps.Contracts.Profiles;
 using TimeOps.Domains.Entities;
 using TimeOps.Provisioning.Profiles;
@@ -15,7 +16,8 @@ public static class ProfileYaml
     {
         try
         {
-            return ProfileParser.Parse(yaml, Source);
+            var profile = ProfileParser.Parse(yaml, Source);
+            return DisplayProblem(profile) is { } problem ? ProfileErrors.Invalid(problem) : profile;
         }
         catch (ProfileFormatException error)
         {
@@ -30,11 +32,25 @@ public static class ProfileYaml
         try
         {
             var profile = ProfileParser.Parse(yaml, Source);
+            if (DisplayProblem(profile) is { } problem) return new ProfileValidationResponse(false, problem, null, null, [], []);
             return new ProfileValidationResponse(true, null, null, profile.Name, profile.ToInputs(), profile.ToStepNames());
         }
         catch (ProfileFormatException error)
         {
             return new ProfileValidationResponse(false, error.Message, error.Line, null, [], []);
         }
+    }
+
+    /// <summary>
+    /// The texts of a profile people read in lists and runs (name, description, step names) follow the display-text rule
+    /// (docs/security.md SEC-54): a YAML double-quoted scalar can hold <c>\u202E</c> or <c>\0</c>. Null when they do.
+    /// </summary>
+    private static string? DisplayProblem(Profile profile)
+    {
+        if (!DisplayText.IsSafeName(profile.Name)) return $"metadata.name: {DisplayText.NameMessage}";
+        if (!DisplayText.IsSafeDescription(profile.Description)) return $"metadata.description: {DisplayText.DescriptionMessage}";
+        return profile.Steps.FirstOrDefault(s => !DisplayText.IsSafeName(s.Name)) is { } step
+            ? $"Step '{step.Key}': {DisplayText.NameMessage}"
+            : null;
     }
 }

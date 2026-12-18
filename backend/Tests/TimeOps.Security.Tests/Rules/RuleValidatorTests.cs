@@ -23,6 +23,15 @@ public sealed class RuleValidatorTests
     [InlineData("  ")]
     public void Validate_WithoutName_IsRefused(string name) => AssertProblem(Rule([Valid]) with { Name = name }, "name");
 
+    /// <summary>The name shows in the rules list and the audit: it must read as what it is (SEC-54).</summary>
+    [Theory]
+    [InlineData("allow-office\u202Ekcolb")]
+    [InlineData("a\u2067b\u2069")]
+    [InlineData("office\u200B")]
+    [InlineData("office\U000E0041")]
+    public void Validate_NameWithBidiOrInvisibleCharacter_IsRefused(string name) =>
+        AssertProblem(Rule([Valid]) with { Name = name }, "name");
+
     [Fact]
     public void Validate_LongName_IsRefused() =>
         AssertProblem(Rule([Valid]) with { Name = new string('n', RuleLimits.NameMaxLength + 1) }, "name");

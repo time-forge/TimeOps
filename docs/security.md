@@ -241,10 +241,26 @@ One review per class: find every place, fix, add tests that send the payloads.
 - [ ] **SEC-53 Header, log and terminal escape injection** · S
   CR/LF rejected in values that become headers (tokens in `http.extraHeader`); structured logging only; the terminal
   and log viewers ignore OSC 52 (clipboard writes) and check OSC 8 links.
-- [ ] **SEC-54 Cross-site scripting** · S
+- [x] **SEC-54 Cross-site scripting** · S · spec `docs/superpowers/specs/2026-12-18-xss-design.md` · done 2026-12-18
   Check that no `dangerouslySetInnerHTML` or `innerHTML` appears, markdown renders no raw HTML, every dynamic `href` is
   checked by scheme. Validators reject control and bidirectional characters (`U+202E`) in names and descriptions.
   `X-Content-Type-Options: nosniff` and `Cache-Control: no-store` on API responses.
+  Audit 2026-12-18: **hole** in names, descriptions and emails people type (workspaces, servers, clusters, credentials,
+  secrets, secret groups, source repositories, Docker hosts, access tokens, environments, users, security rules,
+  provisioning profile name, description and step names). They took `U+202E` and the other bidirectional controls,
+  zero-width and tag characters and C0/C1 controls: a credential named `invoice\u202Efdp.exe` reads as another name in
+  lists, pickers and the audit, ESC sequences reach logs, a NUL answered 500 on Postgres. **Hole** in API responses: no
+  `nosniff` and no `no-store` on `/api`, `/hubs`, `/openapi` and `/mcp`. Fixed in `DisplayTextRule` (Core, by Unicode
+  category: no `Cc`, `Cf`, `Zl`, `Zp`, `Cn`, `Co` or lone surrogate; only the emoji joiner `U+200D`; line breaks and tabs
+  in descriptions), used by the validators (`DisplayText` `.SafeName()` / `.SafeDescription()`), `RuleValidator` and
+  `ProfileYaml`; and in `ApiResponseHeaders`. Tests in `SecurityTest/Injection/XssTests.cs`, `DisplayTextTests.cs`,
+  `TimeOps.Security.Tests/Text/DisplayTextRuleTests.cs`, `RuleValidatorTests` (`Validate_NameWithBidiOrInvisibleCharacter_IsRefused`),
+  `UserTests` / `SetupTests` (`*EmailWith*`), `frontend/src/components/shared/markdown.test.tsx`, `frontend/src/lib/chart.test.ts`;
+  with each check switched off on purpose its tests turn red, and React still escapes markup in names (the rule guards
+  how a name reads, not script). Checked and safe: no raw HTML sink in the UI, markdown without raw HTML (links
+  `http(s)`, images `https` only), chart links and icons through `httpUrl` / `chartIconUrl`, server file downloads as
+  `application/octet-stream` attachments, the UI's CSP; fields with a strict pattern (slugs, DNS labels, role, group and
+  repository names) already refused these characters. Values stored before stay; saving them again asks for a fix.
 - [x] **SEC-55 Path traversal and archive extraction** · S · spec `docs/superpowers/specs/2026-12-18-path-traversal-design.md` · done 2026-12-18
   Snapshot extraction, build contexts, any upload or file path: review the guards (`..`, absolute paths, symlinks out
   of the root), tests with crafted archives.
