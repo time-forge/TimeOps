@@ -137,6 +137,7 @@ public sealed class DockerConnectionTests
     [InlineData("metabase", "metabase", 3000, "metabase")]
     [InlineData("vaultwarden", "vaultwarden", 80, "vaultwarden")]
     [InlineData("docker-registry", "registry", 5000, "docker-registry")]
+    [InlineData("cloudflared", "cloudflared", 2000, "cloudflare")]
     public void BuiltInAppTemplates_RenderWithDefaults_AndDescribeTheirWebInterface(string name, string service, int port, string icon)
     {
         var template = DockerTemplateCatalog.BuiltIn.Find(name)!;
@@ -151,7 +152,8 @@ public sealed class DockerConnectionTests
         Assert.Equal(new TemplateWeb(service, port), template.Web);
         Assert.Equal(service, template.SharedNetworkService);
         Assert.Equal((TemplateCategories.Application, icon), (template.Category, template.Icon));
-        Assert.All(template.Inputs.Where(i => i.Type == TemplateInputType.Secret),
+        // A required secret is typed by the user (a tunnel token), never generated.
+        Assert.All(template.Inputs.Where(i => i.Type == TemplateInputType.Secret && i.Generate is not null),
             i => Assert.Null(DockerTemplateRenderer.Problem(i, DockerTemplateRenderer.Generate(i))));
     }
 

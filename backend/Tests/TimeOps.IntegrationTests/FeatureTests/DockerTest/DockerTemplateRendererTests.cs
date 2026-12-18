@@ -140,6 +140,84 @@ public sealed class DockerTemplateRendererTests
     [InlineData(256000, "256")]
     public void Cores_FromMillicores_UpToTwoDecimals(int millicores, string cores) => Assert.Equal(cores, DockerTemplateRenderer.Cores(millicores));
 
+    private static string SecretTemplate(string secretKeys) => $$$"""
+        apiVersion: timeops/v1
+        kind: DockerTemplate
+        metadata:
+          name: t
+          title: T
+          description: d
+          version: 1
+          category: application
+        spec:
+          inputs:
+            token:
+              label: Token
+              type: secret
+        {{{secretKeys}}}
+          compose: |
+            services:
+              a:
+                image: x
+                environment:
+                  TOKEN: "{{ inputs.token }}"
+        """;
+
+    [Fact]
+    public void Parse_RequiredSecretWithoutGenerate_IsTypedByTheUser_NeverGenerated()
+    {
+        var template = DockerTemplateParser.Parse(SecretTemplate("      required: true"), "t.yaml");
+
+        var token = Assert.Single(template.Inputs);
+        Assert.True(token.Required);
+        Assert.Null(token.Generate);
+    }
+
+    [Fact]
+    public void Parse_GeneratedSecret_IsNotRequired()
+    {
+        var token = Assert.Single(DockerTemplateParser.Parse(SecretTemplate("      generate: 16"), "t.yaml").Inputs);
+
+        Assert.False(token.Required);
+        Assert.Equal(16, token.Generate);
+    }
+
+    [Theory]
+    [InlineData("      required: false", "spec.inputs.token.generate")] // neither generated nor typed
+    [InlineData("      required: true\n      generate: 16", "spec.inputs.token.required")] // both
+    [InlineData("      required: true\n      default: x", "spec.inputs.token.default")]
+    public void Parse_SecretGeneratedAndRequiredTogether_OrNeither_Throws(string keys, string path)
+    {
+        var error = Assert.Throws<DockerTemplateException>(() => DockerTemplateParser.Parse(SecretTemplate(keys), "t.yaml"));
+
+        Assert.Contains(path, error.Message, StringComparison.Ordinal);
+    }
+
+    private static readonly DockerTemplate Tunnel = DockerTemplateParser.Parse(SecretTemplate("      required: true"), "t.yaml");
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void MissingRequiredSecrets_EmptyWithNothingKept_IsRequired(string? value)
+    {
+        var missing = DockerTemplateRenderer.MissingRequiredSecrets(Tunnel, new Dictionary<string, string?> { ["token"] = value }, []);
+
+        Assert.Equal("is required", Assert.Single(missing, p => p.Key == "token").Value);
+    }
+
+    [Fact]
+    public void MissingRequiredSecrets_GivenOrKept_OrGenerated_IsNotMissing()
+    {
+        Assert.Empty(DockerTemplateRenderer.MissingRequiredSecrets(Tunnel, new Dictionary<string, string?> { ["token"] = "eyJtyped" }, []));
+        // Kept: a reference or a stored value of the application (edit), or unreadable values (reported elsewhere).
+        Assert.Empty(DockerTemplateRenderer.MissingRequiredSecrets(Tunnel, new Dictionary<string, string?>(), ["token"]));
+        Assert.Empty(DockerTemplateRenderer.MissingRequiredSecrets(Postgres, new Dictionary<string, string?>(), []));
+    }
+
+    [Fact]
+    public void Generate_RequiredSecret_Throws_NeverDrawsAValue() =>
+        Assert.Throws<InvalidOperationException>(() => DockerTemplateRenderer.Generate(Assert.Single(Tunnel.Inputs)));
+
     [Fact]
     public void Parse_TemplateDeclaringResources_Throws()
     {

@@ -246,9 +246,12 @@ public static partial class DockerTemplateParser
             throw Error(file, $"{path}.{OptionsKey}", "is only for select or text");
         if (type == TemplateInputType.Secret)
         {
-            if (input.Generate is not ({ } g and >= MinGenerate and <= MaxGenerate))
-                throw Error(file, $"{path}.{GenerateKey}", $"is required for a secret, {MinGenerate}–{MaxGenerate}");
-            if (input.Default is not null) throw Error(file, $"{path}.{DefaultKey}", "a secret has no default (it is generated)");
+            // Either generated when left empty, or required: a value only the user has (a tunnel token), typed or referenced.
+            if (input.Required && input.Generate is not null)
+                throw Error(file, $"{path}.{RequiredKey}", "a required secret is typed by the user, never generated: drop generate");
+            if (!input.Required && input.Generate is not ({ } g and >= MinGenerate and <= MaxGenerate))
+                throw Error(file, $"{path}.{GenerateKey}", $"is required for a secret that is not required, {MinGenerate}–{MaxGenerate}");
+            if (input.Default is not null) throw Error(file, $"{path}.{DefaultKey}", "a secret has no default (it is generated or typed)");
         }
         else if (input.Generate is not null)
         {

@@ -202,7 +202,8 @@ public sealed class DockerAppService(
     /// <summary>
     /// Checks the inputs and renders the compose file. Each secret input is either a reference (<c>${{ secrets.NAME }}</c>,
     /// a workspace secret resolved by every run) or a value stored encrypted on the application (typed, or generated when
-    /// empty on create); empty on edit keeps what the input had.
+    /// empty on create; a required input is never generated, so empty on create is refused); empty on edit keeps what the
+    /// input had.
     /// </summary>
     /// <param name="references">The application's secret inputs that reference a workspace secret (input → secret name).</param>
     /// <param name="stored">The application's stored secret input values (input → value); null when they do not decrypt.</param>
@@ -212,7 +213,10 @@ public sealed class DockerAppService(
     {
         var (values, problems) = DockerTemplateRenderer.Check(template, inputs ?? new Dictionary<string, string?>());
         var given = secretInputs ?? new Dictionary<string, string?>();
-        var all = problems.Concat(DockerTemplateRenderer.SecretProblems(template, given)).DistinctBy(p => p.Key)
+        // Unreadable stored values are reported below, never as missing.
+        IReadOnlyCollection<string> hasValue = stored is null ? [.. template.Inputs.Select(i => i.Name)] : [.. references.Keys, .. stored.Keys];
+        var all = problems.Concat(DockerTemplateRenderer.SecretProblems(template, given))
+            .Concat(DockerTemplateRenderer.MissingRequiredSecrets(template, given, hasValue)).DistinctBy(p => p.Key)
             .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
         if (all.Count > 0) return DockerAppErrors.TemplateInputInvalid(all);
 

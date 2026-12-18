@@ -19,6 +19,9 @@ The Cloudflare repository (`https://cloudflare.github.io/helm-charts`, suggested
 A tunnel is one or the other: do not give a dashboard-managed tunnel a local `ingress` list. To switch, create a new
 tunnel.
 
+On a **Docker host**, use the **Cloudflare Tunnel** template instead (Docker apps → New → Template): the same remotely
+managed tunnel, one token, routes in the dashboard pointing at apps by name ([Docker apps](../docker-apps.md)).
+
 With the wildcard setup below you rarely touch either: a new hostname is an Ingress in the cluster.
 
 ## 1. Prepare the tunnel in Cloudflare

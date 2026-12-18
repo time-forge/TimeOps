@@ -125,7 +125,10 @@ public static partial class DockerTemplateRenderer
         return (values, problems);
     }
 
-    /// <summary>Problems of the given secret values (empty values are fine: generated on create, kept on edit).</summary>
+    /// <summary>
+    /// Problems of the given secret values (empty values are fine here: generated on create, kept on edit; a required one
+    /// left empty is <see cref="MissingRequiredSecrets"/>).
+    /// </summary>
     public static IReadOnlyDictionary<string, string> SecretProblems(DockerTemplate template, IReadOnlyDictionary<string, string?> secrets)
     {
         var problems = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -138,14 +141,26 @@ public static partial class DockerTemplateRenderer
         return problems;
     }
 
+    /// <summary>
+    /// The required secret inputs (a value only the user has, never generated) left without one: not given, not a
+    /// reference and not in <paramref name="kept"/> (the inputs that already have a value: referenced or stored on edit).
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> MissingRequiredSecrets(DockerTemplate template, IReadOnlyDictionary<string, string?> secrets,
+        IReadOnlyCollection<string> kept) =>
+        template.Inputs
+            .Where(i => i.Type == TemplateInputType.Secret && i.Required && string.IsNullOrEmpty(secrets.GetValueOrDefault(i.Name)) && !kept.Contains(i.Name))
+            .ToDictionary(i => i.Name, _ => RequiredMessage, StringComparer.Ordinal);
+
     /// <summary>A random secret value of the input's length (letters and digits: safe in any client and URL).</summary>
     public static string Generate(TemplateInput input)
     {
+        // A required secret is typed by the user: callers check MissingRequiredSecrets first.
+        if (input.Generate is null) throw new InvalidOperationException($"Input '{input.Name}' is required, never generated.");
         // Drawn again until the value passes the input's own checks: a pattern may ask for a digit, an upper-case and a
         // lower-case letter (SQL Server's password policy), which a random draw misses now and then.
         for (var attempt = 0; attempt < MaxGenerateAttempts; attempt++)
         {
-            var value = System.Security.Cryptography.RandomNumberGenerator.GetString(GeneratedAlphabet, input.Generate ?? DockerTemplateParser.MinGenerate);
+            var value = System.Security.Cryptography.RandomNumberGenerator.GetString(GeneratedAlphabet, input.Generate.Value);
             if (Problem(input, value) is null) return value;
         }
         throw new InvalidOperationException($"No generated value passes the checks of input '{input.Name}'.");

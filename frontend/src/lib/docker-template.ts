@@ -23,11 +23,26 @@ export function templateCategoryItems(templates: { category?: string | null }[])
   ]
 }
 
-/** Values of a new form: each input's default (secrets start empty = generated). */
+/** Values of a new form: each input's default (secrets start empty = generated, or required: typed by the user). */
 export function templateDefaults(template: DockerTemplate): TemplateValues {
   return Object.fromEntries(
     template.inputs.filter((i) => i.type !== "secret").map((i) => [i.name, i.default ?? ""])
   )
+}
+
+/**
+ * The placeholder of a secret field: on edit, empty keeps the current value; on create, empty is generated, except for a
+ * required secret (a value only the user has, such as a tunnel token), which the Api refuses empty.
+ */
+export function secretPlaceholder(
+  input: { required: boolean; generate?: number | null },
+  editing: boolean,
+  stored: boolean
+) {
+  if (editing) return stored ? "Unchanged (stored encrypted on this app)" : "Unchanged"
+  return input.required
+    ? "Required: a value or ${{ secrets.NAME }}"
+    : `Generated (${input.generate ?? ""} characters)`
 }
 
 /** Api `details` (`inputs.<name>` → messages) as problems by input name. */

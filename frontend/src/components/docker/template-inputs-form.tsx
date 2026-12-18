@@ -25,13 +25,14 @@ import { useCopy } from "@/hooks/use-copy"
 import {
   isSecretReference,
   referencedSecret,
+  secretPlaceholder,
   VERSION_INPUT,
   type TemplateValues,
 } from "@/lib/docker-template"
 
 /**
  * The form of a Docker template, rendered from its inputs (spec 2026-12-04-docker-templates-design): text, number, select
- * and secret fields; a text with options offers them as suggestions and still takes any value (an image tag). A secret field takes a value (stored encrypted on the app; empty = generated on create, kept on
+ * and secret fields; a text with options offers them as suggestions and still takes any value (an image tag). A secret field takes a value (stored encrypted on the app; empty = generated on create (a required one is refused), kept on
  * edit) or `${{ secrets.NAME }}` (a workspace secret). The Api checks the same rules; its errors come back per input.
  */
 export function TemplateInputsForm({
@@ -129,13 +130,7 @@ export function TemplateInputsForm({
                 id={id}
                 value={value}
                 onChange={set}
-                placeholder={
-                  editing
-                    ? stored
-                      ? "Unchanged (stored encrypted on this app)"
-                      : "Unchanged"
-                    : `Generated (${input.generate ?? ""} characters)`
-                }
+                placeholder={secretPlaceholder(input, editing, stored)}
                 invalid={Boolean(problem)}
                 disabled={disabled}
                 workspaceSecrets={workspaceSecrets}

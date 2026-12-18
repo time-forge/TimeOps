@@ -245,6 +245,72 @@ public sealed class DockerTemplateTests(DockerApiFactory api) : IClassFixture<Do
         await ApiAssert.Success<DockerAppResponse>(await PostAsync(ws, host.Id, name: "1db"));
     }
 
+    private const string Cloudflared = "cloudflared";
+
+    /// <summary>The shape of a tunnel token: Base64 of the JSON the Cloudflare dashboard shows (never a real one).</summary>
+    private const string TunnelToken = "eyJhIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAiLCJ0IjoiMDAwMDAwMDAtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDAwIiwicyI6IkFBQUEifQ==";
+
+    [Fact]
+    public async Task Create_RequiredSecretEmpty_IsRefused_NeverGenerated()
+    {
+        var (ws, host, _) = await HostAsync();
+
+        var missing = await ApiAssert.Error(await PostAsync(ws, host.Id, template: Cloudflared), HttpStatusCode.BadRequest,
+            DockerAppErrors.Codes.TemplateInputInvalid);
+        Assert.Equal(["inputs.token"], missing.Details!.Keys);
+        var empty = await ApiAssert.Error(await PostAsync(ws, host.Id, secrets: new() { ["token"] = "" }, template: Cloudflared),
+            HttpStatusCode.BadRequest, DockerAppErrors.Codes.TemplateInputInvalid);
+        Assert.Equal(["inputs.token"], empty.Details!.Keys);
+    }
+
+    [Theory]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    [InlineData("not-a-token")]
+    [InlineData("eyJ\nTUNNEL_TOKEN=other")] // a second line for the env file
+    [InlineData("--url=http://169.254.169.254")]
+    public async Task Create_TokenNotShapedLikeATunnelToken_IsRefused(string token)
+    {
+        var (ws, host, _) = await HostAsync();
+
+        var invalid = await ApiAssert.Error(await PostAsync(ws, host.Id, secrets: new() { ["token"] = token }, template: Cloudflared),
+            HttpStatusCode.BadRequest, DockerAppErrors.Codes.TemplateInputInvalid);
+        Assert.Equal(["inputs.token"], invalid.Details!.Keys);
+    }
+
+    [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task Create_TypedToken_IsStoredOnTheApp_EmptyOnEditKeepsIt()
+    {
+        var (ws, host, hostName) = await HostAsync();
+
+        var app = await ApiAssert.Success<DockerAppResponse>(await PostAsync(ws, host.Id, secrets: new() { ["token"] = TunnelToken },
+            template: Cloudflared, name: "tunnel"));
+
+        Assert.Contains("TUNNEL_TOKEN: \"${TIMEOPS_INPUT_TOKEN}\"", app.Compose);
+        Assert.DoesNotContain(TunnelToken, app.Compose);
+        Assert.Equal(TunnelToken, await RevealAsync(ws, app.Id, "token"));
+        await ApiAssert.Success<DockerAppResponse>(await ws.Client.PutAsJsonAsync(AppUrl(ws, app.Id),
+            new UpdateDockerAppRequest(null, null, null, Map(("version", "2026.11.1")), Map(("token", ""))), TestJson.Options, Ct));
+        Assert.Equal(TunnelToken, await RevealAsync(ws, app.Id, "token"));
+
+        await ApplyAsync(ws, app.Id);
+        Assert.Equal($"TIMEOPS_INPUT_TOKEN=\"{TunnelToken}\"\n", api.Docker.EnvFiles[hostName][app.ComposeProject]);
+        Assert.All(api.Docker.Calls.Where(c => c.Host == hostName), c => Assert.DoesNotContain(TunnelToken, c.Script));
+    }
+
+    [Fact]
+    public async Task Create_TokenAsSecretReference_UsesTheWorkspaceSecret()
+    {
+        var (ws, host, _) = await HostAsync();
+        await SecretRequests.CreateAsync(ws, "CLOUDFLARE_TUNNEL_TOKEN");
+
+        var app = await ApiAssert.Success<DockerAppResponse>(await PostAsync(ws, host.Id,
+            secrets: new() { ["token"] = "${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}" }, template: Cloudflared, name: "tunnel"));
+
+        Assert.Equal("CLOUDFLARE_TUNNEL_TOKEN", app.TemplateSecrets["token"]);
+        Assert.Contains("TUNNEL_TOKEN: \"${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}\"", app.Compose);
+    }
+
     [Fact]
     public async Task Update_EmptyKeeps_ValueReplaces_ReferenceSwitches_AndComposeIsRefused()
     {

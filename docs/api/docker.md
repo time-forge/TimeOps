@@ -196,8 +196,13 @@ Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`. Built in: 
 
 - Create with `template` (and `compose` null): `inputs` = name → value of the non-secret inputs (missing or empty =
   the default; an empty optional input leaves out the compose entries that use it); `secretInputs` = name → value
-  (missing or empty = generated, letters and digits, the input's `generate` length). Every problem comes back at once
-  in `DOCKER_APP_TEMPLATE_INPUT_INVALID` `details` (`inputs.<name>`).
+  (missing or empty = generated, letters and digits, the input's `generate` length). A secret input with `required`
+  true has no `generate` (a value only the user has, e.g. Cloudflare Tunnel's token): missing or empty is refused
+  (`is required`), never generated. Every problem comes back at once in `DOCKER_APP_TEMPLATE_INPUT_INVALID` `details`
+  (`inputs.<name>`).
+- Template files: a `secret` input has either `generate` (12–128, not required: empty = generated) or `required: true`
+  (no `generate`: typed by the user or a reference); both, or neither, is refused when the catalog loads. A secret never
+  has a `default`.
 - A secret input's value is either a **reference** or a **stored value**:
   - exactly `${{ secrets.NAME }}` (the whole value, any spacing inside and around the braces, `NAME` in
     UPPER_SNAKE_CASE): the workspace secret, resolved from the attached groups like a compose file's reference

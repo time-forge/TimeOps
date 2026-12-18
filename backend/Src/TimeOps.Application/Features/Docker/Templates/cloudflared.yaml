@@ -1,0 +1,60 @@
+# Cloudflare Tunnel connector in one container, remotely managed: the routes (public hostname → service) live in the
+# Cloudflare dashboard (Zero Trust → Networks → Tunnels → Public Hostname), and this container only runs the connector
+# with the tunnel's token. The token is a required secret (typed and stored encrypted on the application, or
+# ${{ secrets.NAME }}), never generated: it reaches cloudflared as TUNNEL_TOKEN from the env file, never in the compose
+# file or on the command line. The connector joins the host's shared network (web section), so a dashboard route points
+# at another application by its name, e.g. http://grafana:3000 (template applications with a web or connection section
+# are on that network; a compose application declares it as an external network). The web port is the metrics server
+# (/metrics, /ready on 2000): scrape it from Prometheus as <application name>:2000, never give it a domain. No inbound
+# port: the connector dials out to Cloudflare. Read-only root file system, no capabilities, no privilege escalation (the
+# image runs as a non-root user and needs no file with a token). Health checked with `cloudflared tunnel ready` (200 only
+# while connected to Cloudflare; the image has no shell), logs capped.
+apiVersion: timeops/v1
+kind: DockerTemplate
+metadata:
+  name: cloudflared
+  title: Cloudflare Tunnel
+  description: Publishes this host's applications through a Cloudflare Tunnel managed in the Cloudflare dashboard (official cloudflared image). Needs the tunnel's token.
+  version: 1
+  category: application
+  icon: cloudflare
+spec:
+  inputs:
+    version:
+      label: Version
+      type: text
+      options: ["2026.11.1", "latest"]
+      default: "2026.11.1"
+      pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}\\z"
+      description: "Image tag of cloudflare/cloudflared: pick a suggestion or type any tag."
+    token:
+      label: Tunnel token
+      type: secret
+      required: true
+      pattern: "^eyJ[A-Za-z0-9+/=_-]{40,4000}\\z"
+      description: "The long eyJ… string of the tunnel's install command (Zero Trust → Networks → Tunnels → the tunnel → Configure). Stored encrypted on this app, or ${{ secrets.NAME }}. Whoever has it can serve traffic for your hostnames: refresh it in Cloudflare if it leaked."
+  compose: |
+    services:
+      cloudflared:
+        image: "cloudflare/cloudflared:{{ inputs.version }}"
+        restart: unless-stopped
+        command: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:2000", "run"]
+        environment:
+          TUNNEL_TOKEN: "{{ inputs.token }}"
+        read_only: true
+        cap_drop: ["ALL"]
+        security_opt: ["no-new-privileges:true"]
+        healthcheck:
+          test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
+          interval: 10s
+          timeout: 5s
+          retries: 6
+          start_period: 20s
+        logging:
+          driver: json-file
+          options:
+            max-size: "10m"
+            max-file: "3"
+  web:
+    service: cloudflared
+    port: 2000

@@ -218,6 +218,9 @@ Spec: `docs/superpowers/specs/2026-12-04-docker-templates-design.md`.
   compose changes.
 - A generated secret is drawn again until it passes the input's own checks (`DockerTemplateRenderer.Generate`): a
   template may give a secret input a pattern (SQL Server's password policy) and leave it empty by default.
+- A secret input is either generated (`generate`) or **required** (`required: true`, no `generate`: a value only the user
+  has, such as a tunnel token; added 2026-12-18): empty on create is refused (`DockerTemplateRenderer.MissingRequiredSecrets`),
+  never generated; empty on edit keeps the value like any secret.
 - `DockerTemplateRenderer` is the one renderer: `{{ inputs.NAME }}` only inside parsed string scalars (written double
   quoted), never by text substitution; an entry using an empty optional input is dropped.
 - A secret input is a workspace secret when its whole value is `${{ secrets.NAME }}` (`DockerTemplateRenderer.ReferencedSecret`,
