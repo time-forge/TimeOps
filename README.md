@@ -79,6 +79,15 @@ TIMEOPS_TEST_DB_PROVIDER=postgres dotnet test --solution TimeOps.slnx     # the 
 
 Tests run with their own fixed master key and their own database; they do not need your local settings.
 
+Code coverage: an HTML report in `backend/coverage-report/index.html` (EF migrations and test projects are not counted):
+
+```bash
+cd backend
+dotnet tool restore && rm -rf TestResults
+dotnet test --solution TimeOps.slnx -- --coverage --coverage-output-format cobertura --coverage-settings "$PWD/coverage.settings.xml"
+dotnet reportgenerator -reports:"TestResults/*.cobertura.xml" -targetdir:coverage-report -reporttypes:"Html;TextSummary"
+```
+
 ### Desktop app
 
 Requires Rust (rustup) besides the above. Build the bundled Api and helm, then the app:

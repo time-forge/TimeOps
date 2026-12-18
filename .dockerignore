@@ -6,7 +6,8 @@
 **/obj
 **/node_modules
 frontend/dist
-backend/Tests/TestResults
+**/TestResults
+backend/coverage-report
 backend/Src/TimeOps.Api/data
 **/*.db
 **/*.db-shm

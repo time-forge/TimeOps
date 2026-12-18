@@ -4,6 +4,9 @@ obj/
 *.user
 .vs/
 .idea/
+# Test results and code coverage (AGENTS.md "Commands")
+TestResults/
+backend/coverage-report/
 
 # Local data
 *.db
@@ -26,6 +29,7 @@ appsettings.*.local.json
 CLAUDE.local.md
 .claude/settings.local.json
 .claude/agent-memory-local/
+.claude/worktrees/
 
 # macOS
 .DS_Store

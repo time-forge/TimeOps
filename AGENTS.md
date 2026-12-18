@@ -168,6 +168,11 @@ dotnet run --project Src/TimeOps.Cli -- --help
 dotnet run --project Src/TimeOps.Api                          # once: cp appsettings.Sample.json appsettings.json, set Encryption:MasterKey
 dotnet test --solution TimeOps.slnx                          # SQLite
 TIMEOPS_TEST_DB_PROVIDER=postgres dotnet test --solution TimeOps.slnx   # same tests on Postgres
+# code coverage (Microsoft.Testing.Extensions.CodeCoverage): one Cobertura file per test project in TestResults/,
+# then an HTML report in coverage-report/ (both git-ignored); never pass --coverage-output (projects overwrite it)
+dotnet tool restore && rm -rf TestResults
+dotnet test --solution TimeOps.slnx -- --coverage --coverage-output-format cobertura --coverage-settings "$PWD/coverage.settings.xml"
+dotnet reportgenerator -reports:"TestResults/*.cobertura.xml" -targetdir:coverage-report -reporttypes:"Html;TextSummary"
 ```
 
 ```bash

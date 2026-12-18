@@ -19,6 +19,8 @@ paths:
   (MCP: `McpTests.ConfiguredMcpApiFactory`). Guarded by `Conventions/TestSettingsTests`.
 - Run: `cd backend && dotnet test --solution TimeOps.slnx` (xunit v3 on Microsoft.Testing.Platform, enabled in
   `global.json`). Postgres: prefix with `TIMEOPS_TEST_DB_PROVIDER=postgres`.
+- Code coverage: Microsoft.Testing.Extensions.CodeCoverage in every test project, settings in
+  `backend/coverage.settings.xml`; commands in `AGENTS.md` "Commands".
 - Assert responses with `ApiAssert.Success<T>` / `ApiAssert.Error(response, status, XxxErrors.Codes.Y)`: they also
   check the envelope and the W3C `traceId`. Compare error codes with the catalog constants, never string literals.
 - **Own tenant per test**: feature tests start with
