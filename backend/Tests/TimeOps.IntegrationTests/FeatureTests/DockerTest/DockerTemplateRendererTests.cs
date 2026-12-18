@@ -3,6 +3,7 @@ using TimeOps.Application.Features.Docker.Templates;
 using TimeOps.Contracts.Docker;
 using TimeOps.IntegrationTests.Infrastructure;
 using Xunit;
+using YamlDotNet.RepresentationModel;
 
 namespace TimeOps.IntegrationTests.FeatureTests.DockerTest;
 
@@ -290,6 +291,93 @@ public sealed class DockerTemplateRendererTests
             new Dictionary<string, string>(), ["password"]);
 
         Assert.Contains("POSTGRES_DB: \"a$${HOME}b\"", compose);
+    }
+
+    private static readonly DockerTemplate TextTemplate = DockerTemplateParser.Parse("""
+        apiVersion: timeops/v1
+        kind: DockerTemplate
+        metadata:
+          name: t
+          title: T
+          description: d
+          version: 1
+          category: application
+        spec:
+          inputs:
+            note:
+              label: Note
+              type: text
+            other:
+              label: Other
+              type: text
+          compose: |
+            services:
+              a:
+                image: x
+                environment:
+                  NOTE: "{{ inputs.note }}"
+                  OTHER: "{{ inputs.other }}"
+        """, "t.yaml");
+
+    /// <summary>
+    /// docs/security.md SEC-52: a typed input value lands in a compose string scalar and nowhere else. It cannot add a key,
+    /// a service, an anchor or a tag, is never expanded again (another input, a secret reference), and compose reads its
+    /// <c>$</c> literally.
+    /// </summary>
+    [Theory]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    [InlineData("x\"\n    privileged: true")]
+    [InlineData("x\n  b:\n    image: evil")]
+    [InlineData("x\n    volumes: [\"/:/host\"]")]
+    [InlineData("{{ inputs.other }}")]
+    [InlineData("${{ secrets.DB_PASSWORD }}")]
+    [InlineData("$${{ secrets.DB_PASSWORD }}")]
+    [InlineData("${TIMEOPS_SECRET_DB_PASSWORD}")]
+    [InlineData("*ref")]
+    [InlineData("&a x")]
+    [InlineData("!!binary aGk=")]
+    [InlineData("<<: *a")]
+    [InlineData("'single' \"double\" `tick` # not a comment")]
+    public void Render_HostileTextInput_StaysOneLiteralString(string note)
+    {
+        var compose = DockerTemplateRenderer.Render(TextTemplate, new Dictionary<string, string> { ["note"] = note, ["other"] = "SECRET-OTHER" },
+            new Dictionary<string, string>(), []);
+
+        var root = (YamlMappingNode)LoadYaml(compose);
+        var services = (YamlMappingNode)root["services"];
+        Assert.Equal(["a"], services.Children.Keys.Select(k => ((YamlScalarNode)k).Value));
+        var a = (YamlMappingNode)services["a"];
+        Assert.Equal(["image", "environment"], a.Children.Keys.Select(k => ((YamlScalarNode)k).Value));
+        var environment = (YamlMappingNode)a["environment"];
+        Assert.Equal(note.Replace("$", "$$", StringComparison.Ordinal), ((YamlScalarNode)environment["NOTE"]).Value);
+        Assert.Equal("SECRET-OTHER", ((YamlScalarNode)environment["OTHER"]).Value);
+        Assert.Empty(DockerSecrets.Collect(compose));
+        // The host's file keeps it as written: compose reads `$$` as one literal `$`, so no variable is ever read.
+        var host = (YamlMappingNode)((YamlMappingNode)((YamlMappingNode)((YamlMappingNode)LoadYaml(DockerSecrets.HostCompose(compose, [])))["services"])["a"])["environment"];
+        Assert.Equal(note.Replace("$", "$$", StringComparison.Ordinal), ((YamlScalarNode)host["NOTE"]).Value);
+    }
+
+    /// <summary>
+    /// docs/security.md SEC-52: a secret's value is written once, into the env file, escaped so compose never reads a
+    /// reference or a variable in it (one pass).
+    /// </summary>
+    [Theory]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    [InlineData("${TIMEOPS_SECRET_B}", "$${TIMEOPS_SECRET_B}")]
+    [InlineData("${{ secrets.B }}", "$${{ secrets.B }}")]
+    [InlineData("a\"\nTIMEOPS_SECRET_B=\"stolen", "a\\\"\\nTIMEOPS_SECRET_B=\\\"stolen")]
+    public void EnvFile_SecretValueWithAReferenceOrALine_IsOneEscapedValue(string value, string written)
+    {
+        var env = DockerSecrets.EnvFile(new Dictionary<string, string> { ["A"] = value, ["B"] = "b" }, new Dictionary<string, string>())!;
+
+        Assert.Equal($"TIMEOPS_SECRET_A=\"{written}\"\nTIMEOPS_SECRET_B=\"b\"\n", env);
+    }
+
+    private static YamlNode LoadYaml(string yaml)
+    {
+        var stream = new YamlStream();
+        stream.Load(new StringReader(yaml));
+        return stream.Documents[0].RootNode;
     }
 
     [Fact]

@@ -234,10 +234,26 @@ One review per class: find every place, fix, add tests that send the payloads.
   `-`. No other hole found in the five engines. The patterns behind command values end with `\z`; some others (host names,
   secret names, template ids, colours) still end with `$`, which accepts one trailing newline: no way into a command found.
   Rules for new code: `.claude/rules/secure-coding.md`.
-- [ ] **SEC-52 Template injection** · M
+- [x] **SEC-52 Template injection** · M · done 2026-12-18
   `${{ secrets.NAME }}` resolves in one pass (a secret value containing `${{ ... }}` is never expanded again);
   template inputs (`{{ inputs.x }}`) are escaped for the YAML or compose context they land in; `helm template` of
   untrusted charts runs without plugins or cluster lookups.
+  Audit 2026-12-18: no hole. **Docker template inputs:** `DockerTemplateRenderer` replaces `{{ inputs.NAME }}` inside
+  parsed string scalars in one pass (a regular expression with an evaluator, never run again) and doubles `$`, so a value
+  with a line break, quotes, `: `, an anchor, an alias, a tag, another input or `${{ secrets.X }}` / `${VAR}` stays one
+  literal string, in the rendered file and in the host's (`DockerTemplateRendererTests.Render_HostileTextInput_StaysOneLiteralString`,
+  12 cases; red with the `$` doubling off or a second pass). **Docker secret values** go only to the env file, escaped by
+  `ComposeEnvFile` (`$$`, quotes, line feeds; checked against real compose by `RealDockerTests`): a value holding a
+  reference, a variable or a new line is one value (`EnvFile_SecretValueWithAReferenceOrALine_IsOneEscapedValue`; red
+  with the `$` escape off). **Kubernetes:** values are substituted before helm with every `${{` of a value handed on as
+  `$${{`, so the second pass over the rendered manifests resolves only the chart's own references
+  (`SecretPlaceholdersTests.ValuesThenRender_RoundTrip_ResolvesOnlyTheChartsReferences`, `SubstituteValues_KeepEscaped_EscapesEveryOpening`;
+  both red with the escape off). **helm:** `helm template` without a shell, the chart checked by scheme (http(s)
+  repositories, `oci://`, a local chart from a snapshot), value files resolved inside the snapshot (no URL), the
+  arguments fixed (`HelmTemplateRendererTests` asserts the exact list), so no plugin scheme and no server-side flag is
+  reached; a probe with helm 4 and a reachable `KUBECONFIG` showed `lookup` returns `{}` without a connection.
+  Not covered: a chart that runs `tpl` on a value renders `{{ }}` written in that value (a secret's value included); the
+  chart decides that, as for any value.
 - [x] **SEC-53 Header, log and terminal escape injection** · S · spec `docs/superpowers/specs/2026-12-18-terminal-escapes-design.md` · done 2026-12-18
   CR/LF rejected in values that become headers (tokens in `http.extraHeader`); structured logging only; the terminal
   and log viewers ignore OSC 52 (clipboard writes) and check OSC 8 links.
