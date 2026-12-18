@@ -8,8 +8,8 @@ access tokens built**; read-only tools for applications and clusters (spec
 ## Design
 
 - **Project `backend/Src/TimeOps.Mcp`**: the tools, the options and the token check. It references Application and
-  Contracts only, never Infra or the Api. Tools call the same `IXxxService` interfaces as the endpoints, so they get
-  tenant scoping, validation and errors for free.
+  Contracts only (and `ClientAddress` of `Core/TimeOps.Security`, through Application), never Infra or the Api. Tools
+  call the same `IXxxService` interfaces as the endpoints, so they get tenant scoping, validation and errors for free.
 - **Hosted by `TimeOps.Api` today**: `builder.Services.AddTimeOpsMcp(configuration)` + `app.MapTimeOpsMcp()`. One
   container, services already in DI. To run it as a host of its own later, create a web project that registers the
   database, Infra and Application the way the Api does and calls the same two methods. The tools do not change.
@@ -21,10 +21,11 @@ access tokens built**; read-only tools for applications and clusters (spec
   (roles included, audit names the user), narrowed to the token's scopes (`mcp:read`, `mcp:logs`) and workspaces
   (`McpCaller`). The session cookie never reaches `/mcp`, and a token never reaches `/api`. OAuth is not used (the MCP
   spec makes authorization optional).
-- **Failed attempts**: per client IP, at most `Mcp:FailedAuthPerMinute` failed token checks per minute, then 429 with
-  `Retry-After` until the minute ends. The IP is the client's when the Api trusts the proxy's `X-Forwarded-For`
-  (`Network:TrustedProxies`, [Behind a proxy](releases.md#behind-a-proxy)); without it, behind a proxy every
-  caller shares the proxy's IP and one bad client can lock out the others.
+- **Failed attempts**: per client IP (IPv6 per /64, IPv4-mapped addresses as IPv4, like the sign-in limit), at most
+  `Mcp:FailedAuthPerMinute` failed token checks per minute, then 429 with `Retry-After` until the minute ends. The IP
+  is the client's when the Api trusts the proxy's `X-Forwarded-For` (`Network:TrustedProxies`,
+  [Behind a proxy](releases.md#behind-a-proxy)); without it, behind a proxy every caller shares the proxy's IP and one
+  bad client can lock out the others.
 
 ## Configuration
 

@@ -270,6 +270,50 @@ public sealed class McpTests(McpTests.McpApiFactory api) : IClassFixture<McpTest
     }
 
     [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task FailedAttempts_FromOneIpv6Network_CountAsOneClient_OtherNetworksKeepTheirOwn()
+    {
+        await using var own = new ConfiguredMcpApiFactory(failedAuthPerMinute: 3);
+        var bad = $"{BearerScheme} {UnknownToken}";
+
+        // One customer holds a whole /64: a new address for each guess must not start a new count.
+        for (var i = 1; i <= 3; i++)
+        {
+            using var guess = From(own, $"2001:db8:1:2::{i}");
+            Assert.Equal(HttpStatusCode.Unauthorized, (await PostListToolsAsync(guess, bad)).StatusCode);
+        }
+        using var sameNetwork = From(own, "2001:db8:1:2:ffff:ffff:ffff:ffff");
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await PostListToolsAsync(sameNetwork, bad)).StatusCode);
+
+        using var otherNetwork = From(own, "2001:db8:1:3::1");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await PostListToolsAsync(otherNetwork, bad)).StatusCode);
+    }
+
+    [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task FailedAttempts_Ipv4AndItsMappedIpv6Spelling_CountAsOneClient()
+    {
+        await using var own = new ConfiguredMcpApiFactory(failedAuthPerMinute: 3);
+        var bad = $"{BearerScheme} {UnknownToken}";
+
+        // A dual-stack socket reports an IPv4 client as ::ffff:a.b.c.d: both spellings are the same client.
+        for (var i = 0; i < 3; i++)
+        {
+            using var guess = From(own, i % 2 == 0 ? "203.0.113.7" : "::ffff:203.0.113.7");
+            Assert.Equal(HttpStatusCode.Unauthorized, (await PostListToolsAsync(guess, bad)).StatusCode);
+        }
+        using var otherSpelling = From(own, "::ffff:203.0.113.7");
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await PostListToolsAsync(otherSpelling, bad)).StatusCode);
+    }
+
+    /// <summary>A client whose requests come from <paramref name="address"/>.</summary>
+    private static HttpClient From(TimeOpsApiFactory factory, string address) =>
+        new(factory.Server.CreateHandler(context => context.Connection.RemoteIpAddress = IPAddress.Parse(address)))
+        {
+            BaseAddress = factory.Server.BaseAddress,
+        };
+
+    [Fact]
     public async Task Post_WhenDisabled_ReturnsNotFound()
     {
         // Signed in: anonymous requests to unknown paths get 401 from the fallback policy before routing says 404.

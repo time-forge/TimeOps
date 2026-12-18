@@ -244,6 +244,21 @@ public sealed class SecurityRulesTests
         Assert.Throws<ArgumentException>(() =>
             new ServiceCollection().AddSecurityRules(options => options.InitialRules = [Rule()]));
 
+    [Fact]
+    public void AddSecurityRules_WithoutOptions_StartsWithNoRules()
+    {
+        using var services = new ServiceCollection()
+            .AddLogging()
+            .AddScoped<IRuleSource, FakeSource>()
+            .AddSecurityRules()
+            .BuildServiceProvider(validateScopes: true);
+
+        var rules = services.GetRequiredService<Snapshot<RuleSet>>().Value;
+
+        Assert.Empty(rules.Custom);
+        Assert.Empty(rules.RateLimits);
+    }
+
     private sealed class FakeSource : IRuleSource
     {
         private int _loads;

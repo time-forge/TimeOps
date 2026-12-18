@@ -52,4 +52,11 @@ public sealed class InMemoryRuleCounterTests : IDisposable
         Assert.False((await _counter.CountAsync(Rule with { Name = "Renamed", RateLimit = Rule.RateLimit! with { } }, Client, Ct)).Allowed);
         Assert.True((await _counter.CountAsync(Rule with { RateLimit = new RateLimit(6, TimeSpan.FromMinutes(1)) }, Client, Ct)).Allowed);
     }
+
+    [Fact]
+    public async Task Count_RuleWithoutRateLimit_Throws()
+    {
+        // Only a rate limit rule is counted: a custom rule reaching the counter is a bug of the caller, not "allowed".
+        await Assert.ThrowsAsync<ArgumentException>(async () => await _counter.CountAsync(Rule with { RateLimit = null }, Client, Ct));
+    }
 }

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 using TimeOps.Application.Features.ApiTokens;
+using TimeOps.Security.Network;
 
 namespace TimeOps.Mcp.Authentication;
 
@@ -25,12 +26,12 @@ internal sealed class ApiTokenAuthenticationHandler(
 {
     public const string SchemeName = "ApiToken";
     private const string BearerScheme = "Bearer";
-    private const string UnknownClient = "unknown";
     private const string InvalidTokenMessage = "Invalid access token.";
     private const string BlockedMessage = "Too many failed access token attempts.";
     private const string BlockedItem = "TimeOps.Mcp.Blocked";
 
-    private string Client => Context.Connection.RemoteIpAddress?.ToString() ?? UnknownClient;
+    /// <summary>The same client key as the security rules: IPv4-mapped addresses as IPv4, IPv6 per /64.</summary>
+    private string Client => ClientAddress.Key(Context.Connection.RemoteIpAddress);
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {

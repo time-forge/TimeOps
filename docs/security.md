@@ -31,7 +31,10 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   (`SameOriginGuard`, `Sec-Fetch-Site`); CSP `script-src 'self'`, `frame-ancestors 'none'`; API responses never
   compressed (BREACH).
 - MCP: its own authentication scheme, tokens limited to workspaces and scopes, read-only tools, failed checks limited
-  per client IP.
+  per client IP. Fixed 2026-12-18 (found through code coverage): the limit counted the raw address, so a new IPv6
+  address of the same /64 for each guess, or the `::ffff:` spelling of an IPv4 address, was never limited and each one
+  added a counter. It now uses the security rules' client key (`ClientAddress.Key`: IPv6 per /64, IPv4-mapped as IPv4);
+  tests `McpTest/McpTests.cs` `FailedAttempts_*`.
 - Image and Kubernetes manifest: non-root, all capabilities dropped, seccomp `RuntimeDefault`, no service account token
   mounted, helm checked against its sha256; GitHub Actions pinned by commit SHA.
 - Desktop: no Tauri IPC for any origin; master key in the OS credential store.

@@ -3,8 +3,6 @@ namespace TimeOps.Security.Rules;
 /// <summary>The rules that apply now, prepared for matching. What a <see cref="Snapshot{T}"/> holds.</summary>
 public sealed class RuleSet
 {
-    public static readonly RuleSet Empty = new([], []);
-
     private RuleSet(IReadOnlyList<RuleMatcher> custom, IReadOnlyList<RuleMatcher> rateLimits)
     {
         Custom = custom;
