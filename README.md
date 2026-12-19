@@ -3,6 +3,7 @@
 [![Release](https://github.com/time-forge/TimeOps/actions/workflows/release.yml/badge.svg?event=release)](https://github.com/time-forge/TimeOps/actions/workflows/release.yml)
 ![Line coverage](https://github.com/time-forge/TimeOps/raw/badges/badge_linecoverage.svg)
 ![Branch coverage](https://github.com/time-forge/TimeOps/raw/badges/badge_branchcoverage.svg)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 A self-hosted build, deploy and provisioning platform: provision servers over SSH (k3s, firewall, SSH hardening),
 manage clusters and deploy applications (Helm charts, OCI charts, plain YAML, Git) with plan / apply, workspace
@@ -100,3 +101,7 @@ Without it Claude Code still works, following `AGENTS.md` and `.claude/` alone.
 - [docs/roadmap.md](docs/roadmap.md): the plan; [AGENTS.md](AGENTS.md): conventions and decisions for contributors
   and coding agents.
 - [docs/releases.md](docs/releases.md): the image, Kubernetes, the master key, upgrades and the release workflow.
+
+## License
+
+[Apache License 2.0](LICENSE).
