@@ -225,6 +225,105 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
     }
 
     [Fact]
+    public async Task ListPods_StatusColumn_TerminatingEvictedUnknownAndFailedInit()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        void Pod(string name, string rest) =>
+            api.Kube.Put($"/api/v1/namespaces/{ns}/pods/{name}", $"apiVersion: v1\nkind: Pod\nmetadata: {{ name: {name} }}\n{rest}");
+        // A pod being deleted is Terminating whatever its phase.
+        api.Kube.Put($"/api/v1/namespaces/{ns}/pods/leaving",
+            "apiVersion: v1\nkind: Pod\nmetadata: { name: leaving, deletionTimestamp: \"2026-12-01T10:00:00Z\" }\nstatus: { phase: Running }");
+        Pod("evicted", "status: { phase: Failed, reason: Evicted }");
+        Pod("new", "spec: { containers: [{ name: app }] }");
+        Pod("init-error", """
+            spec: { initContainers: [{ name: migrate }, { name: seed }], containers: [{ name: app }] }
+            status:
+              phase: Pending
+              initContainerStatuses:
+                - { name: migrate, state: { terminated: { reason: Error, exitCode: 1 } } }
+                - { name: seed, state: { waiting: { reason: PodInitializing } } }
+            """);
+        Pod("init-crash", """
+            spec: { initContainers: [{ name: wait }], containers: [{ name: app }] }
+            status: { phase: Pending, initContainerStatuses: [{ name: wait, state: { waiting: { reason: CrashLoopBackOff } } }] }
+            """);
+
+        var list = await ApiAssert.Success<ResourceListResponse<PodSummary>>(await ws.Client.GetAsync(Url(ws, clusterId, $"pods?namespace={ns}"), Ct));
+
+        string Status(string name) => Assert.Single(list.Items, p => p.Meta.Name == name).Status;
+        Assert.Equal(("Terminating", "Evicted", "Unknown"), (Status("leaving"), Status("evicted"), Status("new")));
+        Assert.Equal(("Init:Error", "Init:CrashLoopBackOff"), (Status("init-error"), Status("init-crash")));
+    }
+
+    [Fact]
+    public async Task ListEvents_LastSeenAndCount_FallBackInKubernetesOrder()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        void Event(string name, string rest) =>
+            api.Kube.Put($"/api/v1/namespaces/{ns}/events/{name}",
+                $"apiVersion: v1\nkind: Event\nmetadata: {{ name: {name}, creationTimestamp: \"2026-12-01T01:00:00Z\" }}\n{rest}");
+        Event("classic", "type: Warning\nreason: BackOff\nmessage: restarting\ninvolvedObject: { kind: Pod, name: web-1 }\ncount: 3\n"
+            + "lastTimestamp: \"2026-12-01T05:00:00Z\"\neventTime: \"2026-12-01T04:00:00Z\"");
+        Event("micro", "eventTime: \"2026-12-01T04:00:00.123456Z\"");
+        Event("series", "series: { count: 7, lastObservedTime: \"2026-12-01T03:00:00Z\" }");
+        Event("bare", "reason: Created");
+
+        var list = await ApiAssert.Success<ResourceListResponse<EventSummary>>(await ws.Client.GetAsync(Url(ws, clusterId, $"events?namespace={ns}"), Ct));
+
+        EventSummary Named(string name) => Assert.Single(list.Items, e => e.Meta.Name == name);
+        var classic = Named("classic");
+        Assert.Equal(("Warning", "BackOff", "restarting", "Pod", "web-1", 3), (classic.Type, classic.Reason, classic.Message, classic.ObjectKind,
+            classic.ObjectName, classic.Count));
+        Assert.Equal(new DateTime(2026, 12, 1, 5, 0, 0, DateTimeKind.Utc), classic.LastSeenAt);
+        Assert.Equal(new DateTime(2026, 12, 1, 4, 0, 0, DateTimeKind.Utc).AddTicks(1_234_560), Named("micro").LastSeenAt);
+        Assert.Equal((7, new DateTime(2026, 12, 1, 3, 0, 0, DateTimeKind.Utc)), (Named("series").Count, Named("series").LastSeenAt!.Value));
+        // Nothing but the object's own creation time; an event without any count happened once.
+        Assert.Equal((1, new DateTime(2026, 12, 1, 1, 0, 0, DateTimeKind.Utc)), (Named("bare").Count, Named("bare").LastSeenAt!.Value));
+    }
+
+    [Fact]
+    public async Task ListNodes_CordonedNode_WithUsage()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var node = "node-" + Guid.NewGuid().ToString("N")[..8];
+        api.Kube.On("GET", "/api/v1/nodes", HttpStatusCode.OK, $$$"""
+            {"kind":"NodeList","metadata":{},"items":[{"metadata":{"name":"{{{node}}}"},"spec":{"unschedulable":true},
+              "status":{"conditions":[{"type":"Ready","status":"False"}]}}]}
+            """);
+        api.Kube.On("GET", "/apis/metrics.k8s.io/v1beta1/nodes", HttpStatusCode.OK, $$$"""
+            {"items":[{"metadata":{"name":"{{{node}}}"},"usage":{"cpu":"1500m","memory":"2Gi"}}]}
+            """);
+
+        var list = await ApiAssert.Success<ResourceListResponse<NodeSummary>>(await ws.Client.GetAsync(Url(ws, clusterId, "nodes"), Ct));
+
+        var summary = Assert.Single(list.Items, n => n.Meta.Name == node);
+        Assert.Equal((false, true, 0), (summary.Ready, summary.Unschedulable, summary.PodCount));
+        Assert.Empty(summary.Roles);
+        Assert.Equal((1500L, 2L * 1024 * 1024 * 1024), (summary.CpuUsageMillicores!.Value, summary.MemoryUsageBytes!.Value));
+        Assert.Null(summary.PodCapacity);
+    }
+
+    [Fact]
+    public async Task ListConfigMaps_NullOrNumberValues_AndBinaryKeysByName()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        api.Kube.On("GET", $"/api/v1/namespaces/{ns}/configmaps", HttpStatusCode.OK, $$$"""
+            {"kind":"ConfigMapList","metadata":{},"items":[{"metadata":{"name":"settings","namespace":"{{{ns}}}"},
+              "data":{"empty":null,"port":8080,"mode":"fast"},"binaryData":{"logo.png":"iVBO","a.bin":"AA=="}}]}
+            """);
+
+        var list = await ApiAssert.Success<ResourceListResponse<ConfigMapSummary>>(
+            await ws.Client.GetAsync(Url(ws, clusterId, $"configmaps?namespace={ns}"), Ct));
+
+        var map = Assert.Single(list.Items);
+        Assert.Equal(new Dictionary<string, string> { ["empty"] = "", ["port"] = "8080", ["mode"] = "fast" }, map.Data);
+        Assert.Equal(["a.bin", "logo.png"], map.BinaryKeys);
+    }
+
+    [Fact]
     public async Task ListDeployments_ReadsReplicasImagesAndStrategy_DefaultsWhenMissing()
     {
         var (ws, clusterId) = await ClusterAsync();
@@ -337,6 +436,7 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
             """);
         api.Kube.Put($"/apis/networking.k8s.io/v1/namespaces/{ns}/ingresses/plain",
             "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata: { name: plain }\nspec: { tls: [] }");
+        api.Kube.Put($"/apis/networking.k8s.io/v1/namespaces/{ns}/ingresses/bare", "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata: { name: bare }");
 
         var list = await ApiAssert.Success<ResourceListResponse<IngressSummary>>(await ws.Client.GetAsync(Url(ws, clusterId, $"ingresses?namespace={ns}"), Ct));
 
@@ -349,6 +449,7 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
         Assert.Equal(((string?)null, false), (plain.ClassName, plain.Tls));
         Assert.Empty(plain.Hosts);
         Assert.Empty(plain.Addresses);
+        Assert.False(Assert.Single(list.Items, i => i.Meta.Name == "bare").Tls);
     }
 
     [Fact]

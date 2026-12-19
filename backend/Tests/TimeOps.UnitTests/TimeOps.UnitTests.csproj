@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- Unit tests of Domains and Application: one entity or function at a time, no Api, no database, no network.
+         Anything that needs the Api, a repository or a database goes to TimeOps.IntegrationTests (.claude/rules/testing.md). -->
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="xunit.v3" />
+        <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+        <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    </ItemGroup>
+
+    <!-- Application only (Domains and Contracts come with it): never Infra or the Api. -->
+    <ItemGroup>
+        <ProjectReference Include="..\..\Src\TimeOps.Application\TimeOps.Application.csproj" />
+    </ItemGroup>
+
+    <!-- The security trait, one source for the test projects (docs/security.md SEC-101). -->
+    <ItemGroup>
+        <Compile Include="..\TimeOps.Security.Tests\TestTraits.cs" Link="TestTraits.cs" />
+    </ItemGroup>
+
+</Project>

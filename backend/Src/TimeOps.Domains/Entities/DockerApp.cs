@@ -378,12 +378,6 @@ public sealed partial class DockerApp : AggregateRoot
         foreach (var domain in _domains) domain.MarkRoute(RouteFor());
     }
 
-    /// <summary>After an uninstall: nothing to route.</summary>
-    public void MarkDomainsInactive()
-    {
-        foreach (var domain in _domains) domain.MarkRoute(DomainRouteStatus.Inactive);
-    }
-
     private DomainRouteStatus RouteFor() => Deployed ? DomainRouteStatus.Pending : DomainRouteStatus.Inactive;
 
     public void RecordContainers(string containersJson, DateTime now)

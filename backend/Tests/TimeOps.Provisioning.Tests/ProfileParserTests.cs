@@ -81,11 +81,49 @@ public sealed class ProfileParserTests
     [InlineData("port: { type: int, default: \"22\" }", "port: { type: int, default: abc }", "default")]
     [InlineData("      key: read-token\n", "      key: install-thing\n", "duplicate")]
     [InlineData("      check: thing --version\n      run: install-thing \"$TIMEOPS_INPUT_VERSION\"\n", "", "check")]
+    [InlineData("metadata:\n  name: demo\n  description: Demo profile\n", "", "metadata.name")]
+    [InlineData("port: { type: int", "Port: { type: int", "spec.inputs.Port must be lowercase")]
+    [InlineData("    - name: Read token\n      key: read-token\n", "    - key: read-token\n", "spec.steps[1].name is required")]
+    [InlineData("output: node_token", "output: Node-Token", "spec.steps[1].output")]
+    [InlineData("timeoutSeconds: 60", "timeoutSeconds: 0", "spec.steps[0].timeoutSeconds")]
+    [InlineData("timeoutSeconds: 60", "timeoutSeconds: 3601", "spec.steps[0].timeoutSeconds")]
     public void Parse_InvalidContent_IsAnError(string from, string to, string expected)
     {
         var error = Assert.Throws<ProfileFormatException>(() => ProfileParser.Parse(Valid.Replace(from, to), Source));
 
         Assert.Contains(expected, error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Parse_DescriptionOverTheLimit_IsAnError()
+    {
+        var yaml = Valid.Replace("description: Demo profile", "description: " + new string('x', ProfileParser.MaxDescriptionLength + 1));
+
+        var error = Assert.Throws<ProfileFormatException>(() => ProfileParser.Parse(yaml, Source));
+
+        Assert.Contains("metadata.description", error.Message, StringComparison.Ordinal);
+        Assert.Equal(ProfileParser.MaxDescriptionLength, ProfileParser.Parse(Valid.Replace("description: Demo profile",
+            "description: " + new string('x', ProfileParser.MaxDescriptionLength)), Source).Description.Length);
+    }
+
+    [Theory]
+    [InlineData("", "the file is empty")]
+    [InlineData("apiVersion: timeops/v1\nkind: Profile\nmetadata: { name: t }\n", "spec is required")]
+    [InlineData("apiVersion: timeops/v1\nkind: Profile\nmetadata: { name: t }\nspec: {}\n", "spec.steps needs at least one step")]
+    public void Parse_MissingParts_IsAnErrorNamingThem(string yaml, string expected)
+    {
+        var error = Assert.Throws<ProfileFormatException>(() => ProfileParser.Parse(yaml, Source));
+
+        Assert.Equal($"{Source}: {expected}", error.Message);
+    }
+
+    [Fact]
+    public void Parse_InputWithoutSettings_IsAnOptionalString()
+    {
+        var profile = ProfileParser.Parse(Valid.Replace("token: { type: string, sensitive: true }", "token:"), Source);
+
+        var token = profile.Inputs.Single(i => i.Name == "token");
+        Assert.Equal((ProfileInputTypes.String, false, false, null), (token.Type, token.Required, token.Sensitive, token.Default));
     }
 
     [Fact]

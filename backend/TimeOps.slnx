@@ -22,6 +22,7 @@
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/TimeOps.IntegrationTests/TimeOps.IntegrationTests.csproj" />
+    <Project Path="Tests/TimeOps.UnitTests/TimeOps.UnitTests.csproj" />
     <Project Path="Tests/TimeOps.Provisioning.Tests/TimeOps.Provisioning.Tests.csproj" />
     <Project Path="Tests/TimeOps.Kubernetes.Tests/TimeOps.Kubernetes.Tests.csproj" />
     <Project Path="Tests/TimeOps.Sources.Tests/TimeOps.Sources.Tests.csproj" />

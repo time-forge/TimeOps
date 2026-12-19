@@ -24,6 +24,11 @@ paths:
   `backend/coverage.settings.xml`; commands in `AGENTS.md` "Commands".
 - Assert responses with `ApiAssert.Success<T>` / `ApiAssert.Error(response, status, XxxErrors.Codes.Y)`: they also
   check the envelope and the W3C `traceId`. Compare error codes with the catalog constants, never string literals.
+- **Unit or integration:** a test that calls one entity, function or options class of Domains / Application directly, with no
+  Api, repository or database, goes to `Tests/TimeOps.UnitTests` (references Application only, never Infra or the Api), in
+  `Features/{Feature}/` named like `TimeOps.Application/Features/{Feature}`. Entity guards behind a validator are tested
+  there, because no request can reach them. Everything through the Api stays an integration test; engine logic stays in
+  its engine's test project (`TimeOps.Provisioning.Tests`, ...).
 - **Own tenant per test**: feature tests start with
   `var ws = await TestWorkspace.CreateAsync(api);` and scope every call to it (`ws.Url(ServerEndpoints.Group)`).
   Never rely on the Default workspace or on data created by another test. This is what lets tests share a factory

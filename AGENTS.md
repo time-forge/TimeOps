@@ -40,7 +40,7 @@ backend/                          .NET solution (TimeOps.slnx, global.json, Dire
   Src/TimeOps.Cli                 host: `timeops` binary
   Src/TimeOps.Mcp                 MCP server for AI agents (tools, access-token auth); hosted by Api on /mcp, no Infra
   Src/TimeOps.Api                 host: minimal API, SignalR, workers (phase 2)
-  Tests/                          integration tests, provisioning E2E
+  Tests/                          integration tests (Api over HTTP), unit tests (TimeOps.UnitTests: Domains + Application), engine tests, E2E
 frontend/                         React UI (Vite, TS, TanStack, shadcn on Base UI); see .claude/rules/frontend.md
 deploy/docker/                    Dockerfile (the platform image: Api + embedded UI, helm, git, sqlite3), install.sh / uninstall.sh (server install)
 deploy/k8s/timeops.yaml           install on Kubernetes with kubectl (one pod, SQLite volume); Helm chart later
