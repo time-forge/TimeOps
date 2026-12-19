@@ -1,2 +1,8 @@
 # Supply-chain policy: only install package versions published at least 24 hours ago.
 minimumReleaseAge: 1440
+
+# Security floors for packages that come in through others (Dependabot alerts, docs/security.md SEC-85): never a
+# version below the fix, within the same major version.
+overrides:
+  cross-spawn@<7.1.1: ^7.1.2   # eslint: command injection on Windows
+  ws@<7.5.14: ^7.5.14          # @microsoft/signalr (Node only): memory exhaustion

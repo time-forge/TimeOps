@@ -401,8 +401,10 @@ One review per class: find every place, fix, add tests that send the payloads.
   CodeQL, secret scanning. The release workflow is today the only one that runs tests.
 - [~] **SEC-81 Dependency update bot** · S · started 2026-12-19
   NuGet, pnpm, GitHub Actions, Docker base images, Cargo.
-- [ ] **SEC-82 Image integrity** · M
+- [~] **SEC-82 Image integrity** · M · started 2026-12-19
   Base images pinned by digest, image scan in the release, SBOM and provenance, keyless signing (cosign).
+  2026-12-19: the three base images of `deploy/docker/Dockerfile` are pinned by tag and digest (Dependabot proposes the
+  new digest when a tag moves). Still to do: image scan in the release, SBOM and provenance, signing.
 - [ ] **SEC-83 Desktop release integrity** · M
   Signed `SHA256SUMS` (the installer checks against a file from the same place), updater key in a protected
   environment with approval, Developer ID signing on macOS.
@@ -413,11 +415,15 @@ One review per class: find every place, fix, add tests that send the payloads.
   repository of a personal account only with GitHub Pro / Team. It applies by itself once the repository is public
   or the plan allows it. The branch `badges` stays out of it (CI force-pushes it). Still to do: protected
   environments for the release secrets, signed tags.
-- [ ] **SEC-85 Known advisory: `ws` through `@microsoft/signalr`** · S
+- [x] **SEC-85 Known advisory: `ws` through `@microsoft/signalr`** · S · done 2026-12-19
   Used only on Node (the browser has its own WebSocket), so not reachable; override to `>=7.5.14` for a clean audit.
 
 ## 10. Deployment hardening
 
+  Done 2026-12-19: `overrides` in `frontend/pnpm-workspace.yaml` (`ws@<7.5.14: ^7.5.14`, resolves 7.5.15), with the
+  same floor for `cross-spawn` (`<7.1.1: ^7.1.2`, through eslint) and `vite` raised to `^8.3.8`. Left: `minimatch` 10
+  through eslint (moderate, lint only; the fix is in 11) and `glib` in the desktop shell (the fix needs gtk-rs 0.20,
+  waiting for tauri).
 - [ ] **SEC-90 Container hardening** · S
   Read-only root file system with an `emptyDir` / tmpfs for `/tmp`, resource limits, a fixed Docker subnet.
 - [ ] **SEC-91 Kubernetes manifest** · M

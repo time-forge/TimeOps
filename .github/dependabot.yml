@@ -112,8 +112,8 @@ updates:
     commit-message:
       prefix: "ci(deps)"
 
-  # Base images of deploy/docker/Dockerfile. They are tags today (node:22, dotnet 10.0), so only a newer tag is
-  # proposed; pinning them by digest is SEC-82. Major versions (node 24, .NET 11) are a decision, not an update.
+  # Base images of deploy/docker/Dockerfile, pinned by tag and digest (SEC-82): when the tag moves (a patched image),
+  # Dependabot proposes the new digest. Major versions (node 24, .NET 11) are a decision, not an update.
   - package-ecosystem: docker
     directory: /deploy/docker
     schedule:

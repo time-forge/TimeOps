@@ -7,9 +7,9 @@ name: Coverage badges
 on:
   workflow_dispatch:
 
+# Read-only at the top; the one job below gets what it needs (OpenSSF Scorecard "Token-Permissions").
 permissions:
-  contents: write # push the branch `badges`
-  actions: read # download the artifact of another run
+  contents: read
 
 concurrency:
   group: coverage-badges
@@ -20,6 +20,9 @@ jobs:
     name: Redraw the badges
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write # push the branch `badges`
+      actions: read # download the artifact of another run
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

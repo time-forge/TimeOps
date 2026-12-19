@@ -7,7 +7,7 @@
 # docs/user-guide/backup.md says. Without its master key a backup cannot be read.
 
 # The UI: built on the build machine's architecture (its output is plain files), embedded into the Api by its build.
-FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS ui
+FROM --platform=$BUILDPLATFORM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS ui
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 # pnpm in the version of package.json "packageManager".
@@ -16,7 +16,7 @@ COPY frontend/ ./
 RUN pnpm build && test -f dist/index.html
 
 # The Api: framework-dependent, cross-published for the target architecture (no emulation needed).
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e AS build
 WORKDIR /src
 COPY backend/ ./backend/
 COPY --from=ui /src/frontend/dist/ ./frontend/dist/
@@ -30,7 +30,7 @@ RUN case "$TARGETARCH" in arm64) rid=linux-arm64 ;; *) rid=linux-x64 ;; esac \
     && rm -f /out/*.pdb /out/appsettings.json /out/appsettings.Development.json \
     && mv /out/appsettings.Sample.json /out/appsettings.json
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:48d998547a4ababd526e52f9d11420393ca8671648025978813ec7f46feae8b4
 ARG TARGETARCH
 # helm renders charts (`helm template`), git fetches application sources, sqlite3 takes online backups
 # (docs/user-guide/backup.md). helm is pinned and checked against the checksums published for that version.
