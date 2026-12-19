@@ -271,9 +271,11 @@ The Dockerfile builds the UI (`pnpm build`), embeds `frontend/dist` into `TimeOp
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs **by hand only** (**Actions → CI → Run workflow**): on pushes and pull requests it is
-off for now (too many pull requests); its `on:` block keeps the two triggers commented out, to turn back on. The checks
-that gate a version are the release's (`release.yml`), on the tagged commit. CI publishes nothing:
+`.github/workflows/ci.yml` runs **by hand** (**Actions → CI → Run workflow**) and **on Dependabot's pull requests**,
+before you merge them (its jobs check the pull request's author): other pull requests and pushes run nothing for now (too
+many pull requests); to change that, drop the jobs' `if` or uncomment `push:`. `desktop-check.yml` does the same for
+Dependabot's pull requests that touch `desktop/`. The checks that gate a version are the release's (`release.yml`), on
+the tagged commit. CI publishes nothing:
 
 - backend tests on SQLite and PostgreSQL (both run to the end, so one failing database does not hide the other);
 - frontend lint, typecheck, unit tests (`pnpm test`) and the production build;

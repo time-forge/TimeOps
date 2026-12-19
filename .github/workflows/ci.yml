@@ -1,5 +1,6 @@
-# Runs by hand only (Actions -> CI -> Run workflow; docs/releases.md "Continuous integration"): the release runs the
-# same checks on the tagged commit (release.yml), and the README badges follow the releases.
+# Runs by hand (Actions -> CI -> Run workflow) and on Dependabot's pull requests, before they are merged
+# (docs/releases.md "Continuous integration"); the release runs the same checks on the tagged commit (release.yml), and
+# the README badges follow the releases.
 #   backend-tests     backend tests on SQLite and Postgres; the SQLite run also measures code coverage and shows one
 #                     table per assembly on the run's summary page (report only, never fails the run)
 #   frontend-checks   lint, typecheck, unit tests and the production build
@@ -7,12 +8,13 @@
 name: CI
 
 on:
-  # OFF on pushes and pull requests for now (2026-12-19: too many pull requests). To turn them back on, uncomment:
+  # OFF on pushes, and on pull requests other than Dependabot's (2026-12-19: too many pull requests): the jobs' `if`.
+  # To run on every pull request again, drop the `if`; on pushes to main, uncomment:
   # push:
   #   branches: [main]
   #   paths-ignore: ["**.md", "docs/**", ".claude/**"]
-  # pull_request:
-  #   paths-ignore: ["**.md", "docs/**", ".claude/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", ".claude/**"]
   workflow_dispatch:
 
 permissions:
@@ -30,6 +32,8 @@ env:
 jobs:
   backend-tests:
     name: Backend tests (${{ matrix.provider }})
+    # Pull requests: Dependabot's only (it writes no code locally); other pull requests run CI by hand.
+    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -90,6 +94,8 @@ jobs:
 
   frontend-checks:
     name: Frontend checks
+    # Pull requests: Dependabot's only (it writes no code locally); other pull requests run CI by hand.
+    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

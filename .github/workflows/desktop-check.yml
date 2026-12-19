@@ -2,13 +2,14 @@
 # (WebKitGTK compiles; macOS is built by the release workflow). docs/superpowers/specs/2026-11-27-desktop-app-design.md
 name: Desktop check
 
-# DISABLED for now: the pull_request trigger is commented out; run it by hand (workflow_dispatch) when needed.
+# By hand (workflow_dispatch), and on Dependabot's pull requests that touch the desktop app (the jobs' `if`; other pull
+# requests run it by hand). To run on every such pull request again, drop the `if`.
 on:
-  # pull_request:
-  #   paths:
-  #     - "desktop/**"
-  #     - "deploy/desktop/**"
-  #     - ".github/workflows/desktop-check.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - "deploy/desktop/**"
+      - ".github/workflows/desktop-check.yml"
   workflow_dispatch:
 
 permissions:
@@ -21,6 +22,8 @@ concurrency:
 jobs:
   scripts:
     name: Scripts
+    # Pull requests: Dependabot's only (it writes no code locally); other pull requests run CI by hand.
+    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -32,6 +35,8 @@ jobs:
 
   shell:
     name: Shell (Linux)
+    # Pull requests: Dependabot's only (it writes no code locally); other pull requests run CI by hand.
+    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
