@@ -5,12 +5,127 @@
 ![Branch coverage](https://github.com/time-forge/TimeOps/raw/badges/badge_branchcoverage.svg)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-A self-hosted build, deploy and provisioning platform: provision servers over SSH (k3s, firewall, SSH hardening),
-manage clusters and deploy applications (Helm charts, OCI charts, plain YAML, Git) with plan / apply, workspace
-secrets and environments. ASP.NET Core (.NET 10) API with a React UI, shipped as one container image (a server, Docker or
-Kubernetes).
+**TimeOps is an open-source, self-hosted platform that takes a bare server all the way to running applications:
+provision it over SSH, deploy to Docker, or grow into Kubernetes, all from one UI.**
 
-## Run it
+Start with one Docker host and a template. When you outgrow it, TimeOps installs k3s on your server and keeps the
+same workspaces, environments, secrets and credentials. No agent on your servers, no Docker socket in your proxy,
+Apache-2.0 with no proprietary parts.
+
+<!-- Screenshots: Overview, Docker app, Kubernetes application tree, Provisioning run (light / dark). -->
+
+## Why TimeOps
+
+- **From a bare server, not from a ready cluster.** Provisioning profiles install Docker, k3s and Helm and harden
+  the host, step by step (`check` → `run` → re-check), so a run can be repeated safely.
+- **Docker and Kubernetes in one model.** One set of environments, secret groups and credentials serves both
+  runtimes. Move up to Kubernetes without changing tools.
+- **Agentless.** TimeOps reaches servers over SSH and clusters through their API. Nothing calls back, so TimeOps can
+  run behind NAT, and no extra root container runs on each server.
+- **Secure by design.** The proxy reads its routes from files and never mounts the Docker socket. User input never
+  reaches a shell by string concatenation. Secrets are encrypted with a master key the database does not hold. The
+  security plan is public: [docs/security.md](docs/security.md).
+
+## Features
+
+| Area | What you get |
+|---|---|
+| **Provisioning** | Servers over SSH with pinned host keys; YAML profiles (base hardening, Docker, k3s, Helm CLI, and their uninstall); repeatable runs with live logs; a browser terminal on every server |
+| **Docker** | Docker hosts, apps from a compose file or from 44 templates (PostgreSQL, MySQL, Redis, n8n, WordPress, Gitea, Keycloak, Grafana…); plan / apply; resource limits; containers, images and volumes per host |
+| **Domains & HTTPS** | One Traefik proxy per Docker host (file provider, no socket); domains apart from apps, applied at once without a restart; Let's Encrypt |
+| **Kubernetes** | Applications from Helm repositories, OCI charts, plain YAML or Git; plan / apply / uninstall with server-side apply; live resource tree, health, events, pod logs and a pod terminal |
+| **Cluster management** | Create a k3s cluster on your server, or import any cluster by kubeconfig (stored encrypted); several clusters per workspace; nodes, namespaces and resources at a glance |
+| **Builds** | BuildKit builds from a Git repository or a host directory, with a live log, cancel and rebuild |
+| **Environments** | Named, ordered stages (dev, staging, prod) shared by both runtimes; placement rules; protected environments |
+| **Secrets & credentials** | Encrypted, versioned secret groups referenced as `${{ secrets.NAME }}`, scoped by cluster, namespace or environment; one credential library (SSH keys, passwords, tokens) per workspace |
+| **Teams** | Workspaces, members and roles; custom roles with fine-grained permissions; audit log |
+| **Observe** | Overview of servers, clusters and applications; background health checks; run history |
+| **AI agents** | Built-in MCP server with personal access tokens (read-only tools today) |
+| **Database** | SQLite out of the box, PostgreSQL by configuration |
+
+## How it compares
+
+TimeOps sits between the single-host PaaS tools and the Kubernetes delivery tools. The table shows what each tool
+does **out of the box**, as its own documentation describes it: ✅ built in, ◐ partial, plugin or paid tier,
+❌ not available or not documented, 🛣️ on the TimeOps roadmap.
+
+| | **TimeOps** | Coolify | Dokploy | CapRover | Dokku | Kamal | Kubero | Argo CD |
+|---|---|---|---|---|---|---|---|---|
+| **Provisioning** | | | | | | | | |
+| Prepare a bare server over SSH (installs Docker) | ✅ | ✅ | ✅ | ◐ ¹ | ❌ ² | ✅ | ❌ | ❌ |
+| Install k3s on a server | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| Host hardening (firewall, SSH) as repeatable steps | ✅ | ❌ ³ | ◐ ⁴ | ❌ | ◐ ⁵ | ❌ | ❌ | ❌ |
+| Runs outside what it manages, no agent | ✅ | ◐ ⁶ | ◐ ⁷ | ❌ ⁸ | ❌ ⁸ | ✅ | ❌ ⁹ | ◐ ⁹ |
+| **Docker** | | | | | | | | |
+| Web UI | ✅ | ✅ | ✅ | ✅ | ◐ paid | ❌ | ✅ | ✅ |
+| Docker Compose apps | ✅ | ✅ | ✅ | ◐ subset | ❌ | ❌ | ❌ | ❌ |
+| One-click templates | ✅ 44 | ✅ 360+ | ✅ 700+ | ✅ 300+ | ❌ | ❌ | ✅ 160+ | ❌ |
+| Automatic HTTPS (Let's Encrypt) | ✅ | ✅ | ✅ | ✅ | ◐ plugin | ◐ one server | ✅ | ❌ |
+| Build images from Git | ◐ ¹⁰ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Auto-deploy on push | 🛣️ | ✅ | ✅ | ✅ | ◐ | ❌ | ✅ | ✅ |
+| Preview deployments per pull request | 🛣️ | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ |
+| **Kubernetes** | | | | | | | | |
+| Deploy to Kubernetes | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ | ✅ |
+| Any Helm chart (repository, OCI) | ✅ | ❌ | ❌ | ❌ | ◐ ¹¹ | ❌ | ◐ ¹¹ | ✅ |
+| Plain YAML manifests | ✅ | ❌ | ❌ | ❌ | ◐ ¹² | ❌ | ❌ | ✅ |
+| Diff before apply | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ | ✅ |
+| Live resource tree, health, pod logs | ✅ | ❌ | ❌ | ❌ | ◐ | ❌ | ◐ logs | ✅ |
+| Continuous Git sync (GitOps) | 🛣️ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ✅ |
+| **Kubernetes cluster management** | | | | | | | | |
+| Create a cluster from a bare server | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ ¹³ | ❌ |
+| Connect existing clusters (kubeconfig) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ |
+| Several clusters from one place | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ◐ | ✅ |
+| Multi-node | ◐ ¹⁴ | ◐ | ✅ Swarm | ✅ Swarm | ✅ k3s | ✅ | ✅ | ✅ |
+| **Platform** | | | | | | | | |
+| Environments (dev / staging / prod) | ✅ | ✅ | ✅ | ◐ projects | ❌ | ✅ | ✅ | ◐ projects |
+| Encrypted secrets with references | ✅ | ✅ | ✅ | ❌ | ❌ | ◐ ¹⁵ | ❌ | ❌ ¹⁶ |
+| Custom roles and permissions | ✅ | ◐ ¹⁷ | ◐ paid | ❌ | ◐ paid | ❌ | ❌ | ✅ |
+| Audit log | ✅ | ✅ | ◐ paid | ❌ | ◐ paid | ◐ | ◐ | ◐ |
+| Browser terminal | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | ◐ off by default |
+| Notifications and alerts | 🛣️ | ✅ | ✅ | ◐ paid | ◐ plugins | ◐ hooks | ✅ | ✅ |
+| Database / volume backups built in | ❌ ¹⁸ | ✅ | ✅ | ◐ config only | ✅ | ❌ | ❌ | ❌ |
+| Built-in MCP server | ◐ read-only | ✅ | ◐ separate package | ❌ | ❌ | ❌ | ❌ | ❌ |
+| License | Apache-2.0 | Apache-2.0 | Apache-2.0 + source-available `/proprietary` | Apache-2.0 | MIT (Pro: commercial) | MIT | GPL-3.0 | Apache-2.0 |
+
+1. The manual setup has you install Docker yourself; the one-line installer targets a fresh Ubuntu server.
+2. Dokku is installed on the server itself (bootstrap script), not prepared from outside.
+3. Firewall and SSH hardening are documented as manual steps.
+4. Fail2ban and SSH settings from the UI; the firewall is only reported.
+5. Community UFW plugin.
+6. Its monitoring container (Sentinel) runs on each server, on by default for new servers.
+7. Servers are managed over SSH; the docs do not say whether self-hosted monitoring adds an agent.
+8. Installed on the server it runs apps on; more nodes join a Docker Swarm (CapRover) or a k3s cluster (Dokku).
+9. Runs inside a Kubernetes cluster. Argo CD reaches further clusters through a service account.
+10. BuildKit builds from a repository or a host directory; pushing to a registry is on the roadmap.
+11. Helm is used internally (Dokku's per-app releases, Kubero's add-ons); no arbitrary user charts documented.
+12. Kustomize post-processing of the generated output.
+13. Creates clusters through cloud provider APIs (GKE, DigitalOcean, Linode, Scaleway) or Kind, not on a bare server.
+14. Any multi-node cluster you connect; multi-node k3s from a bare server is on the roadmap.
+15. Secrets fetched from external password managers; the local secrets file is plain dotenv.
+16. The docs recommend external tools (Sealed Secrets, External Secrets Operator).
+17. Fixed roles (Owner, Admin, Member) with per-resource access levels.
+18. On purpose: data backups are left to dedicated tools (Velero, the database operator's own backups), with tested
+    walkthroughs: [PostgreSQL with CloudNativePG](docs/user-guide/walkthroughs/postgres-cnpg-backup.md).
+
+**Argo CD** is not a PaaS: it is a GitOps delivery tool for Kubernetes and works well next to TimeOps. TimeOps covers
+the steps before it (the server, the cluster) and the Docker side it does not cover.
+
+Values come from each project's own website, README and documentation, checked in December 2026. Template counts are
+the projects' own figures. Spotted a mistake? Open an issue and we will fix it.
+
+## Install
+
+On a Linux server (installs Docker when missing, keeps the master key in `/etc/timeops/master.env`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/time-forge/TimeOps/main/deploy/docker/install.sh -o install.sh
+sudo sh install.sh
+```
+
+Open `http://<server>:8080`: the first visit creates the first admin. Run the script again to upgrade (the database
+is backed up first).
+
+Or with Docker directly:
 
 ```bash
 openssl rand -base64 32 > timeops-master.key     # once: the master key, keep a copy apart from the data
@@ -19,11 +134,16 @@ docker run -d --name timeops -p 8080:8080 -v timeops-data:/data \
 ```
 
 `<version>`: the newest release, from [Releases](https://github.com/time-forge/TimeOps/releases) or
-[Docker Hub](https://hub.docker.com/r/ghcr.io/time-forge/timeops/tags) (a tag like `X.Y.Z` or `X.Y.Z-dev.N`). Always a fixed version, never
-`latest`: pre-releases get no `latest` tag, and a fixed tag decides when you upgrade.
+[Docker Hub](https://hub.docker.com/r/ghcr.io/time-forge/timeops/tags). Always a fixed version, never `latest`.
+Kubernetes install, the master key, upgrades: [docs/releases.md](docs/releases.md). Backups of TimeOps itself:
+[docs/user-guide/backup.md](docs/user-guide/backup.md).
 
-Open `http://localhost:8080`: the first visit creates the first admin. Kubernetes, the master key, upgrades and
-releases: [docs/releases.md](docs/releases.md). Backups: [docs/user-guide/backup.md](docs/user-guide/backup.md).
+## Documentation
+
+- [User guide](docs/user-guide/README.md): how to use TimeOps, with walkthroughs (PostgreSQL, MongoDB,
+  Cloudflare Tunnel, ObjectStore, backups).
+- [Roadmap](docs/roadmap.md): what is built and what comes next.
+- [Security](docs/security.md) and [SECURITY.md](SECURITY.md): the security plan and how to report a vulnerability.
 
 ## Develop
 
@@ -94,14 +214,6 @@ claude plugin install superpowers@claude-plugins-official --scope project
 
 Without it Claude Code still works, following `AGENTS.md` and `.claude/` alone.
 
-## Documentation
-
-- [docs/user-guide/](docs/user-guide/README.md): how to use TimeOps, with walkthroughs (PostgreSQL, MongoDB,
-  Cloudflare Tunnel, ObjectStore, backups).
-- [docs/roadmap.md](docs/roadmap.md): the plan; [AGENTS.md](AGENTS.md): conventions and decisions for contributors
-  and coding agents.
-- [docs/releases.md](docs/releases.md): the image, Kubernetes, the master key, upgrades and the release workflow.
-
 ## License
 
-[Apache License 2.0](LICENSE).
+[Apache License 2.0](LICENSE). No proprietary or source-available parts.
