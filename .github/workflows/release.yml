@@ -3,7 +3,7 @@
 #   prepare   the tag format and that the tagged commit is on main
 #   test      backend tests on SQLite and Postgres (the SQLite run also measures code coverage: a table on the run's
 #             summary page, report only), frontend lint, typecheck, unit tests and build, hadolint on
-#             the Dockerfile; the same checks as ci.yml
+#             the Dockerfile, Gitleaks over the whole git history; the same checks as ci.yml
 #   image     the container image per architecture on native runners, pushed by digest to Docker Hub, smoke-tested
 #             and scanned (Trivy: a CRITICAL finding with a fix stops the release; HIGH is shown on the summary page)
 #   manifest  after the tests passed: one multi-arch image tagged X.Y.Z, X.Y and latest (not for pre-releases)
@@ -139,6 +139,18 @@ jobs:
         with:
           dockerfile: deploy/docker/Dockerfile
 
+  secret-scan:
+    name: Secret scan
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the whole history: a secret removed later is still in it
+          persist-credentials: false
+      - run: .github/scripts/gitleaks.sh
+
   frontend-checks:
     name: Frontend checks
     needs: prepare
@@ -257,7 +269,7 @@ jobs:
 
   manifest:
     name: Image tags
-    needs: [prepare, backend-tests, dockerfile-lint, frontend-checks, image]
+    needs: [prepare, backend-tests, dockerfile-lint, secret-scan, frontend-checks, image]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

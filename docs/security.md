@@ -75,7 +75,7 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
 | 3. Inbound and outbound policy | SEC-40, SEC-45, SEC-41, SEC-42, SEC-43 | Who may come in, where TimeOps may go |
 | 4. Injection review | SEC-50 to SEC-58, SEC-104 | One pass per class, each with tests |
 | 5. Servers and detection | SEC-60 to SEC-63, SEC-70 to SEC-75 | Harden and watch the managed servers |
-| 6. Build, release, deploy | SEC-82 to SEC-85, SEC-90 to SEC-93 | Supply chain and runtime hardening |
+| 6. Build, release, deploy | SEC-82 to SEC-86, SEC-90 to SEC-93 | Supply chain and runtime hardening |
 | Gate | SEC-30 | Must be done before adding a user you would not give every server |
 | Later | SEC-31, SEC-44, SEC-64, SEC-76 | When the product needs them |
 
@@ -402,6 +402,7 @@ One review per class: find every place, fix, add tests that send the payloads.
 - [ ] **SEC-80 Pull request workflow** · S
   Backend tests on SQLite and Postgres, frontend lint and typecheck, `dotnet list package --vulnerable`, `pnpm audit`,
   CodeQL, secret scanning. The release workflow is today the only one that runs tests.
+  2026-12-19: secret scanning done as SEC-86 (Gitleaks in `ci.yml` and `release.yml`).
 - [x] **SEC-81 Dependency update bot** · S · done 2026-12-19
   NuGet, pnpm, GitHub Actions, Docker base images (Cargo went with the desktop app, dropped 2026-12-19).
   Done: `.github/dependabot.yml` (weekly, grouped, 3 to 7 days of cooldown; packages bound to .NET 10, TypeScript 6 and
@@ -427,13 +428,24 @@ One review per class: find every place, fix, add tests that send the payloads.
   environments for the release secrets, signed tags.
 - [x] **SEC-85 Known advisory: `ws` through `@microsoft/signalr`** · S · done 2026-12-19
   Used only on Node (the browser has its own WebSocket), so not reachable; override to `>=7.5.14` for a clean audit.
-
-## 10. Deployment hardening
-
   Done 2026-12-19: `overrides` in `frontend/pnpm-workspace.yaml` (`ws@<7.5.14: ^7.5.14`, resolves 7.5.15), with the
   same floors for `cross-spawn` (`<7.1.1: ^7.1.2`) and `minimatch` (`>=10 <11.0.8: ^11.0.8`), both through eslint,
   and `vite` raised to `^8.3.8`; `pnpm audit` finds nothing. The desktop shell's crates (`glib`) went with the desktop
   app (dropped 2026-12-19).
+- [x] **SEC-86 Secrets in the git history** · S · done 2026-12-19
+  Before the repository goes public, every commit is searched for secrets, and every release and CI run searches again.
+  Audit 2026-12-19 (Gitleaks 8.30, 249 commits): **one real key**, a development `Encryption:MasterKey` in
+  `backend/Src/TimeOps.Api/appsettings.json` from 2026-11-26 until the file left git the next day (`855a619`); the
+  same value was the static MCP key of that time (since replaced by access tokens). It opens nothing: every
+  installation sets its own master key (`AGENTS.md` "Master key"), so the history is kept as it is (rotating a
+  master key: SEC-92). The 12 other findings are test values (fixture SSH keys, the test master key, made-up
+  passwords, the RFC 6238 TOTP key). Done: `.github/scripts/gitleaks.sh` (pinned version, checksum checked, output
+  redacted) as the job `secret-scan` of `ci.yml` and `release.yml` (a finding tags no image); accepted findings by
+  fingerprint in `.gitleaksignore`, each group with its reason. Checked in a Linux container: the repository scans
+  clean, a planted GitHub token in a scratch clone fails the job.
+
+## 10. Deployment hardening
+
 - [ ] **SEC-90 Container hardening** · S
   Read-only root file system with an `emptyDir` / tmpfs for `/tmp`, resource limits, a fixed Docker subnet.
 - [ ] **SEC-91 Kubernetes manifest** · M
