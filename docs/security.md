@@ -2,7 +2,7 @@
 
 **To report a vulnerability, see the security policy:
 [SECURITY.md](https://github.com/time-forge/TimeOps/blob/main/SECURITY.md)** (private report through GitHub, never a
-public issue). Scorecard reads this file as a security policy too, so it carries the link.
+public issue).
 
 The security work of TimeOps in one list: every item has an id (`SEC-xx`), a reason, a size, what it depends on and a
 status. Work through it item by item; a spec, PR or commit names the id it implements.

@@ -9,6 +9,9 @@ paths:
 
 # Security library rules
 
+Reporting a vulnerability: [SECURITY.md](https://github.com/time-forge/TimeOps/blob/main/SECURITY.md). Keep this link:
+OpenSSF Scorecard looks the policy up by file name, in any folder, and scores the first match, which is this file.
+
 Rules for all code (injection, XSS, SSRF, …): `secure-coding.md`. This file is only about the protection library.
 
 Design: `docs/superpowers/specs/2026-12-17-security-rules-design.md`; plan: `docs/security.md` (SEC-40, SEC-45, SEC-42).
