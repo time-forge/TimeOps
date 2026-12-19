@@ -4,7 +4,8 @@
 #   test      backend tests on SQLite and Postgres (the SQLite run also measures code coverage: a table on the run's
 #             summary page, report only), frontend lint, typecheck, unit tests and build, hadolint on
 #             the Dockerfile; the same checks as ci.yml
-#   image     the container image per architecture on native runners, pushed by digest to Docker Hub
+#   image     the container image per architecture on native runners, pushed by digest to Docker Hub, smoke-tested
+#             and scanned (Trivy: a CRITICAL finding with a fix stops the release; HIGH is shown on the summary page)
 #   manifest  after the tests passed: one multi-arch image tagged X.Y.Z, X.Y and latest (not for pre-releases)
 #   release   updates the published release: notes kept (generated when empty), the pull command added once,
 #             pre-release / latest set from the tag, the coverage summary attached (coverage-X.Y.Z.txt), the README
@@ -213,6 +214,34 @@ jobs:
           curl -fsS http://localhost:8080/api/v1/auth/setup | grep -q '"needsSetup":true'
           docker exec timeops sh -c 'helm version --short && git --version && sqlite3 --version'
           docker logs timeops 2>&1 | tail -20
+      # SEC-82: the published image is scanned before it gets a tag. CRITICAL with a fix stops the release; HIGH and
+      # unfixed findings are reported only (the base image's Debian packages often have some nobody can fix yet).
+      - name: Scan the image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          version: v0.77.0
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Image findings (report only)
+        if: always() && steps.build.outputs.digest != ''
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          version: v0.77.0
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          format: table
+          output: trivy.txt
+          skip-setup-trivy: true
+      - name: Findings on the summary page
+        if: always() && steps.build.outputs.digest != ''
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          { echo "### Image scan ($ARCH): CRITICAL and HIGH"; echo; echo '```'; cat trivy.txt 2>/dev/null || echo "no report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Keep the digest
         env:
           DIGEST: ${{ steps.build.outputs.digest }}

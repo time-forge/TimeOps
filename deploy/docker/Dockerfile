@@ -34,9 +34,9 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:48d998547a4ababd526e52f9d114203
 ARG TARGETARCH
 # helm renders charts (`helm template`), git fetches application sources, sqlite3 takes online backups
 # (docs/user-guide/backup.md). helm is pinned and checked against the checksums published for that version.
-ARG HELM_VERSION=v4.3.1
-ARG HELM_SHA256_AMD64=0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b
-ARG HELM_SHA256_ARM64=8cf8f66ecbc252ac8f7f06cca68aba88508ddfde3a6a34feb1678ad1694b4f88
+ARG HELM_VERSION=v4.3.3
+ARG HELM_SHA256_AMD64=6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
+ARG HELM_SHA256_ARM64=4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637
 # Not pinned apt versions (DL3008): Debian removes old ones, so a pin breaks the build and misses its security fixes.
 # No pipefail (DL4006): the one pipe starts with `echo`, and `sha256sum -c` decides.
 # hadolint ignore=DL3008,DL4006

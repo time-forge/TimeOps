@@ -62,7 +62,7 @@ public sealed class BuiltInProfileTests
     {
         var profile = Catalog.Find("helm-cli")!;
 
-        Assert.Equal("v4.3.1", profile.Inputs.Single(i => i.Name == "version").Default);
+        Assert.Equal("v4.3.3", profile.Inputs.Single(i => i.Name == "version").Default);
         Assert.Equal([PackageModule.ModuleName, null], profile.Steps.Select(ModuleOf));
         Assert.NotNull(profile.Steps[1].Check);
         Assert.Contains("sha256sum -c", profile.Steps[1].Run, StringComparison.Ordinal);

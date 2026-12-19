@@ -1,6 +1,5 @@
-# Runs by hand (Actions -> CI -> Run workflow) and on Dependabot's pull requests, before they are merged
-# (docs/releases.md "Continuous integration"); the release runs the same checks on the tagged commit (release.yml), and
-# the README badges follow the releases.
+# Runs by hand only (Actions -> CI -> Run workflow, on any branch; docs/releases.md "Continuous integration"): the
+# release runs the same checks on the tagged commit (release.yml), and the README badges follow the releases.
 #   backend-tests     backend tests on SQLite and Postgres; the SQLite run also measures code coverage and shows one
 #                     table per assembly on the run's summary page (report only, never fails the run)
 #   dockerfile-lint   hadolint on deploy/docker/Dockerfile
@@ -9,13 +8,13 @@
 name: CI
 
 on:
-  # OFF on pushes, and on pull requests other than Dependabot's (2026-12-19: too many pull requests): the jobs' `if`.
-  # To run on every pull request again, drop the `if`; on pushes to main, uncomment:
+  # OFF on pushes and pull requests, Dependabot's included (2026-12-19: too many runs). To turn one back on, uncomment it;
+  # the jobs' `if` then runs pull requests of Dependabot only (drop it for every pull request).
   # push:
   #   branches: [main]
   #   paths-ignore: ["**.md", "docs/**", ".claude/**"]
-  pull_request:
-    paths-ignore: ["**.md", "docs/**", ".claude/**"]
+  # pull_request:
+  #   paths-ignore: ["**.md", "docs/**", ".claude/**"]
   workflow_dispatch:
 
 permissions:

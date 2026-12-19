@@ -405,13 +405,17 @@ One review per class: find every place, fix, add tests that send the payloads.
 - [x] **SEC-81 Dependency update bot** · S · done 2026-12-19
   NuGet, pnpm, GitHub Actions, Docker base images (Cargo went with the desktop app, dropped 2026-12-19).
   Done: `.github/dependabot.yml` (weekly, grouped, 3 to 7 days of cooldown; packages bound to .NET 10, TypeScript 6 and
-  Node 22 get no major version), alerts and security updates on in the repository settings, CI on Dependabot's pull
-  requests before they are merged. First catch: YamlDotNet 18.1 brought a depth limit of its own, one below
+  Node 22 get no major version), alerts and security updates on in the repository settings; CI on its pull requests by
+  hand (automatic runs turned off 2026-12-19, too many). First catch: YamlDotNet 18.1 brought a depth limit of its own, one below
   `YamlLimits.MaxDepth` (SEC-57) and with an exception callers do not expect; `YamlLimits.Load` now sets it one above.
 - [~] **SEC-82 Image integrity** · M · started 2026-12-19
   Base images pinned by digest, image scan in the release, SBOM and provenance, keyless signing (cosign).
   2026-12-19: the three base images of `deploy/docker/Dockerfile` are pinned by tag and digest (Dependabot proposes the
-  new digest when a tag moves). Still to do: image scan in the release, SBOM and provenance, signing.
+  new digest when a tag moves). Image scan in the release (Trivy 0.77, after the smoke test,
+  before any tag): a CRITICAL finding with a fix stops the release, CRITICAL and HIGH are listed on the summary page.
+  First scan (before helm 4.3.3): no CRITICAL; 10 HIGH, all in the Go code of the bundled helm (stdlib, x/net), 8 still in
+  helm 4.3.3, the newest release; nothing HIGH in the Debian packages or the .NET libraries. Still to do: SBOM and
+  provenance, signing.
 - ~~**SEC-83 Desktop release integrity**~~ dropped 2026-12-19: the desktop app was dropped (`AGENTS.md` "Decisions").
   It was: signed `SHA256SUMS`, updater key in a protected environment with approval, Developer ID signing on macOS.
 - [~] **SEC-84 Repository protection** · S · started 2026-12-19

@@ -271,10 +271,10 @@ The Dockerfile builds the UI (`pnpm build`), embeds `frontend/dist` into `TimeOp
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs **by hand** (**Actions → CI → Run workflow**) and **on Dependabot's pull requests**,
-before you merge them (its jobs check the pull request's author): other pull requests and pushes run nothing for now (too
-many pull requests); to change that, drop the jobs' `if` or uncomment `push:`. The checks that gate a version are the
-release's (`release.yml`), on the tagged commit. CI publishes nothing:
+`.github/workflows/ci.yml` runs **by hand only** (**Actions → CI → Run workflow**, on any branch, a Dependabot one
+included): pushes and pull requests run nothing for now (too many runs); its `on:` block keeps both triggers commented
+out. Test a Dependabot pull request before merging it by running CI on its branch. The checks that gate a version are
+the release's (`release.yml`), on the tagged commit. CI publishes nothing:
 
 - backend tests on SQLite and PostgreSQL (both run to the end, so one failing database does not hide the other);
 - frontend lint, typecheck, unit tests (`pnpm test`) and the production build;
@@ -314,7 +314,8 @@ suffix: `v0.1.0`, `v0.1.1`, `v0.2.0-rc.1`. `0.1.0`, `v0.1` or `release-1` are re
    - checks the tag format and that the commit is on `main`;
    - runs the backend tests on SQLite and PostgreSQL, and the frontend lint, typecheck, unit tests and build (the same
      checks as [CI](#continuous-integration)); the SQLite run measures code coverage and draws the README badges;
-   - builds the image for amd64 and arm64 on native runners, smoke-tests each one (UI, setup endpoint, tools) and pushes
+   - builds the image for amd64 and arm64 on native runners, smoke-tests each one (UI, setup endpoint, tools), scans it
+     with Trivy (a CRITICAL finding with a fix stops the release; HIGH ones are listed on the summary page) and pushes
      it by digest;
    - once everything passed, tags the multi-arch image `X.Y.Z`, `X.Y` and `latest` (a pre-release gets `X.Y.Z` only);
    - updates the release: your title and notes stay (generated notes when empty), the `docker pull` section is added
