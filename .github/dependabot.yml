@@ -1,0 +1,110 @@
+# Dependency updates (docs/security.md SEC-81). Weekly, one grouped pull request per ecosystem for minor and patch
+# updates; a major update comes alone, because it may need code changes. Security updates come as soon as an advisory
+# is published (repository Settings -> Code security -> Dependabot security updates), not on this schedule.
+# Cooldown: a version must be some days old before it is proposed, like pnpm's minimumReleaseAge (frontend) and the
+# "stay one release behind" note in backend/Directory.Packages.props. Not covered here: helm (HELM_VERSION and its
+# checksums in deploy/docker/Dockerfile, docs/releases.md "Updating the pinned helm") and the postgres service images
+# of the workflows.
+version: 2
+
+updates:
+  # Backend packages (central versions in Directory.Packages.props) and local tools (dotnet-tools.json).
+  - package-ecosystem: nuget
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    groups:
+      nuget-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+
+  # The .NET SDK pinned in backend/global.json.
+  - package-ecosystem: dotnet-sdk
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    groups:
+      frontend-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: npm
+    directory: /desktop
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    groups:
+      desktop-npm-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: cargo
+    directory: /desktop/src-tauri
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    groups:
+      cargo-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(deps)"
+
+  # Actions are pinned by commit SHA with the version in a comment; Dependabot updates both.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci(deps)"
+
+  # Base images of deploy/docker/Dockerfile. They are tags today (node:22, dotnet 10.0), so only a newer tag is
+  # proposed; pinning them by digest is SEC-82. Major versions (node 24, .NET 11) are a decision, not an update.
+  - package-ecosystem: docker
+    directory: /deploy/docker
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: "chore(deps)"

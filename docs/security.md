@@ -399,7 +399,7 @@ One review per class: find every place, fix, add tests that send the payloads.
 - [ ] **SEC-80 Pull request workflow** · S
   Backend tests on SQLite and Postgres, frontend lint and typecheck, `dotnet list package --vulnerable`, `pnpm audit`,
   CodeQL, secret scanning. The release workflow is today the only one that runs tests.
-- [ ] **SEC-81 Dependency update bot** · S
+- [~] **SEC-81 Dependency update bot** · S · started 2026-12-19
   NuGet, pnpm, GitHub Actions, Docker base images, Cargo.
 - [ ] **SEC-82 Image integrity** · M
   Base images pinned by digest, image scan in the release, SBOM and provenance, keyless signing (cosign).
