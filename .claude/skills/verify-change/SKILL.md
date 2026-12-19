@@ -26,8 +26,8 @@ A part not touched is not run.
 - Build and test with the commands of the files above: the whole suite of each part touched, once, at the end (while
   working, run only the tests of what you change: `--filter-class`, `--project`).
 - Backend runs on SQLite. Add Postgres when the change touches the schema or how data is queried: entities, EF
-  configurations, migrations, repositories (`Infra/Repos/`), raw SQL. CI (`ci.yml`) runs both on every push to `main`
-  and every pull request; say in the report what you left to it.
+  configurations, migrations, repositories (`Infra/Repos/`), raw SQL. A release (`release.yml`) runs both; CI
+  (`ci.yml`) only when run by hand. Say in the report what you left to the release.
 - Plain `dotnet test`: code coverage only when the user asks for it (`AGENTS.md` "Commands").
 - Read the totals of every run (total, failed, skipped). Skipped tests that need Docker or SSH are expected; anything
   else is not.
@@ -45,5 +45,5 @@ A part not touched is not run.
 ## 4. Report
 
 Per part: the commands run and their result (totals, or failures by name). Then what was not run and why (for
-example "Postgres: left to CI, no schema or query change"). The change
+example "Postgres: left to the release, no schema or query change"). The change
 is done only when every part touched is green; otherwise say what is red. Never commit (`AGENTS.md` "Git").

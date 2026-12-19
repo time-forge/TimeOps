@@ -19,7 +19,7 @@ paths:
   (MCP: `McpTests.ConfiguredMcpApiFactory`). Guarded by `Conventions/TestSettingsTests`.
 - Run: `cd backend && dotnet test --solution TimeOps.slnx` (xunit v3 on Microsoft.Testing.Platform, enabled in
   `global.json`). Postgres: prefix with `TIMEOPS_TEST_DB_PROVIDER=postgres`. Before a change is done: SQLite, and
-  Postgres too when the schema or queries change (`verify-change`); CI runs both on every push and pull request.
+  Postgres too when the schema or queries change (`verify-change`); a release runs both (CI only when run by hand).
 - Code coverage: Microsoft.Testing.Extensions.CodeCoverage in every test project, settings in
   `backend/coverage.settings.xml`; commands in `AGENTS.md` "Commands".
 - Assert responses with `ApiAssert.Success<T>` / `ApiAssert.Error(response, status, XxxErrors.Codes.Y)`: they also

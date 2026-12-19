@@ -1,0 +1,58 @@
+# Redraws the README's coverage badges by hand (Actions -> Coverage badges -> Run workflow; docs/releases.md
+# "Continuous integration"), without running any test: it takes the coverage numbers (Summary.json of the artifact
+# coverage-report) of the newest successful release, or CI run on main, and draws them with the current
+# .github/scripts/coverage-badge.sh. For a change to how badges look; the numbers stay those of that run.
+name: Coverage badges
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write # push the branch `badges`
+  actions: read # download the artifact of another run
+
+concurrency:
+  group: coverage-badges
+  cancel-in-progress: false
+
+jobs:
+  render:
+    name: Redraw the badges
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Coverage of the newest successful run
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Releases run on their tag; CI counts only when it ran on main.
+          newest="$( {
+            gh run list --workflow release.yml --status success --limit 1 \
+              --json createdAt,databaseId,headSha -q '.[] | "\(.createdAt) \(.databaseId) \(.headSha)"'
+            gh run list --workflow ci.yml --branch main --status success --limit 1 \
+              --json createdAt,databaseId,headSha -q '.[] | "\(.createdAt) \(.databaseId) \(.headSha)"'
+          } | sort -r | head -n 1)"
+          if [[ -z "$newest" ]]; then echo "::error::No successful release or CI run on main yet."; exit 1; fi
+          read -r _ run_id sha <<< "$newest"
+          if ! gh run download "$run_id" -n coverage-report -D "$RUNNER_TEMP/coverage" \
+            || [[ ! -f "$RUNNER_TEMP/coverage/Summary.json" ]]; then
+            echo "::error::Run $run_id has no coverage numbers (artifacts last 14 days for CI, 90 for a release): run CI or a release again."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Coverage of run $run_id (commit ${sha:0:7})" >> "$GITHUB_STEP_SUMMARY"
+      - name: Draw the badges
+        run: |
+          .github/scripts/coverage-badge.sh "$RUNNER_TEMP/coverage/Summary.json" line "$RUNNER_TEMP/coverage/badge_linecoverage.svg"
+          .github/scripts/coverage-badge.sh "$RUNNER_TEMP/coverage/Summary.json" branch "$RUNNER_TEMP/coverage/badge_branchcoverage.svg"
+      - name: Publish the badges
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_SHA: ${{ steps.source.outputs.sha }}
+        run: .github/scripts/push-badges.sh "$RUNNER_TEMP/coverage"

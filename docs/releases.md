@@ -271,8 +271,9 @@ The Dockerfile builds the UI (`pnpm build`), embeds `frontend/dist` into `TimeOp
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push to `main`, every pull request and by hand (**Actions → CI → Run
-workflow**). It publishes nothing:
+`.github/workflows/ci.yml` runs **by hand only** (**Actions → CI → Run workflow**): on pushes and pull requests it is
+off for now (too many pull requests); its `on:` block keeps the two triggers commented out, to turn back on. The checks
+that gate a version are the release's (`release.yml`), on the tagged commit. CI publishes nothing:
 
 - backend tests on SQLite and PostgreSQL (both run to the end, so one failing database does not hide the other);
 - frontend lint, typecheck, unit tests (`pnpm test`) and the production build;
@@ -281,15 +282,19 @@ workflow**). It publishes nothing:
   artifact `coverage-report` (kept 14 days). It is a report: low coverage never fails the run. The numbers merge the
   seven test projects (a line counts as covered when any of them runs it); EF migrations, test projects and generated
   code are left out (`backend/coverage.settings.xml`). Locally: `AGENTS.md` "Commands".
-- **badges** (pushes to `main` only, after both test runs passed): the job `coverage-badges` force-pushes the line and
-  branch coverage badges (`badge_linecoverage.svg`, `badge_branchcoverage.svg`, drawn by
-  `.github/scripts/coverage-badge.sh`: whole percents rounded half up, 95.5 → 96) as the one commit of the branch
-  `badges`, which the README shows. A failed run publishes no badge: the last one stays. Only this job may write to the repository; never merge
-  `badges`. The README badges are visible to whoever can read the repository.
 
-A commit or pull request that only changes Markdown, `docs/` or `.claude/` runs nothing (`paths-ignore`). A new push to
-a pull request cancels its older run; runs on `main` always finish. A release runs the same checks again
-on the tagged commit (`release.yml`).
+**README badges:** the release's status, and the line and branch coverage of the newest release
+(`badge_linecoverage.svg`, `badge_branchcoverage.svg`, drawn by `.github/scripts/coverage-badge.sh`: whole percents
+rounded half up, 95.5 → 96). After the tests and images passed, the job `release` force-pushes them as the one commit
+of the branch `badges` (`.github/scripts/push-badges.sh`); a failed release leaves the last ones. Never merge `badges`.
+To redraw them without running tests, after a change to how they look: **Actions → Coverage badges → Run workflow**
+(`badges.yml`, the numbers of the newest successful release or hand-run CI on `main`). The badges are visible to
+whoever can read the repository.
+
+**Security practices:** `.github/workflows/scorecard.yml` runs [OpenSSF Scorecard](https://scorecard.dev) every Monday
+and by hand (**Actions → Scorecard → Run workflow**): a score per check on the run's summary page, the JSON as an
+artifact. The repository is private, so nothing is published and there is no badge yet; the file says what to change
+when the repository turns public.
 
 ## Make a release
 
@@ -306,13 +311,13 @@ suffix: `v0.1.0`, `v0.1.1`, `v0.2.0-rc.1`. `0.1.0`, `v0.1` or `release-1` are re
    the one you published:
    - checks the tag format and that the commit is on `main`;
    - runs the backend tests on SQLite and PostgreSQL, and the frontend lint, typecheck, unit tests and build (the same
-     checks as [CI](#continuous-integration)); the SQLite run measures code coverage;
+     checks as [CI](#continuous-integration)); the SQLite run measures code coverage and draws the README badges;
    - builds the image for amd64 and arm64 on native runners, smoke-tests each one (UI, setup endpoint, tools) and pushes
      it by digest;
    - once everything passed, tags the multi-arch image `X.Y.Z`, `X.Y` and `latest` (a pre-release gets `X.Y.Z` only);
    - updates the release: your title and notes stay (generated notes when empty), the `docker pull` section is added
      once, **the tag** decides pre-release / latest (`-rc.1`, `-dev.2` → pre-release, whatever was ticked), and the
-     coverage summary is attached as `coverage-X.Y.Z.txt`.
+     coverage summary is attached as `coverage-X.Y.Z.txt` and the README coverage badges are published.
 
 Pushing a tag with git publishes nothing; only a published release does. Saving a draft does not start the workflow.
 

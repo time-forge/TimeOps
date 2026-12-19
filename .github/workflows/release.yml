@@ -6,7 +6,8 @@
 #   image     the container image per architecture on native runners, pushed by digest to Docker Hub
 #   manifest  after the tests passed: one multi-arch image tagged X.Y.Z, X.Y and latest (not for pre-releases)
 #   release   updates the published release: notes kept (generated when empty), the pull command added once,
-#             pre-release / latest set from the tag, the coverage summary attached (coverage-X.Y.Z.txt)
+#             pre-release / latest set from the tag, the coverage summary attached (coverage-X.Y.Z.txt), the README
+#             coverage badges published (branch `badges`, .github/scripts/push-badges.sh)
 # DISABLED for now (commented out at the end of this file): desktop and desktop-publish. Uncomment them once the
 # updater keys below are set.
 #   desktop   after the tests passed: the desktop app per target (macOS arm64 + x64, Linux x64), ad-hoc signed on
@@ -119,8 +120,11 @@ jobs:
         run: |
           dotnet tool restore
           dotnet reportgenerator -reports:"TestResults/*.cobertura.xml" -targetdir:coverage-report \
-            -reporttypes:"Html;MarkdownAssembliesSummary;TextSummary"
+            -reporttypes:"Html;MarkdownAssembliesSummary;TextSummary;JsonSummary"
           cat coverage-report/Summary.md >> "$GITHUB_STEP_SUMMARY"
+          # Whole percents rounded half up (95.5 -> 96), for the README badges (job release).
+          ../.github/scripts/coverage-badge.sh coverage-report/Summary.json line coverage-report/badge_linecoverage.svg
+          ../.github/scripts/coverage-badge.sh coverage-report/Summary.json branch coverage-report/badge_branchcoverage.svg
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.coverage
         with:
@@ -261,10 +265,18 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-report
           path: ${{ runner.temp }}/coverage
+      - name: Publish the coverage badges
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/push-badges.sh "$RUNNER_TEMP/coverage"
       - name: Attach the coverage summary
         env:
           GH_TOKEN: ${{ github.token }}

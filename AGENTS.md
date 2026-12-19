@@ -198,7 +198,7 @@ Migrations must be added for **both** providers (see `.claude/rules/database.md`
 
 - A bug fix or a new behaviour (backend, frontend, desktop) starts with a failing test that shows the bug or the missing
   behaviour; then write the code that makes it pass, then run the whole suite of that part (backend: SQLite, plus
-  Postgres when the schema or queries change; CI runs both).
+  Postgres when the schema or queries change; a release runs both).
 - A test that passes at once proves nothing yet: break the code on purpose, watch the test fail, put the code back.
 - Not needed for docs, configuration, or visual-only changes (colours, spacing, layout).
 - Security tests go further: `.claude/rules/secure-coding.md` "Tests: think like the attacker".

@@ -1,6 +1,6 @@
 # TimeOps
 
-[![CI](https://github.com/time-forge/TimeOps/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/time-forge/TimeOps/actions/workflows/ci.yml)
+[![Release](https://github.com/time-forge/TimeOps/actions/workflows/release.yml/badge.svg?event=release)](https://github.com/time-forge/TimeOps/actions/workflows/release.yml)
 ![Line coverage](https://github.com/time-forge/TimeOps/raw/badges/badge_linecoverage.svg)
 ![Branch coverage](https://github.com/time-forge/TimeOps/raw/badges/badge_branchcoverage.svg)
 
