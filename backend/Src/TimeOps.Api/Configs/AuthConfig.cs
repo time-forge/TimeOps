@@ -42,7 +42,7 @@ public static class AuthConfig
             options.Cookie.HttpOnly = true;
             // Same-origin SPA: Strict blocks cross-site requests from carrying the cookie (CSRF protection).
             options.Cookie.SameSite = SameSiteMode.Strict;
-            // Desktop and development run on http; production behind TLS gets a Secure cookie.
+            // Development and first access by IP address run on http; production behind TLS gets a Secure cookie.
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             options.ExpireTimeSpan = PersistentCookieLifetime;
             options.SlidingExpiration = true;

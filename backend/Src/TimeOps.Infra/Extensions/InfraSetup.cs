@@ -43,7 +43,7 @@ public static class InfraSetup
     private const string SqliteEnableWal = "PRAGMA journal_mode=WAL;";
 
     /// <summary>
-    /// Registers the database. The host decides the provider (CLI/desktop: SQLite only; Api: config switch),
+    /// Registers the database. The host decides the provider (CLI: SQLite only; Api: config switch),
     /// so <paramref name="configureProvider"/> calls UseSqlite/UseNpgsql with the matching migrations assembly.
     /// </summary>
     public static IServiceCollection AddTimeOpsData(
@@ -175,7 +175,7 @@ public static class InfraSetup
 
         if (db.Database.ProviderName == SqliteProviderName)
         {
-            // Several processes (desktop Api, CLI) may share the file: WAL lets readers and one writer coexist.
+            // Several processes (the Api, the CLI) may share the file: WAL lets readers and one writer coexist.
             await db.Database.ExecuteSqlRawAsync(SqliteEnableWal, ct);
         }
 

@@ -20,11 +20,11 @@ It ships as two hosts over the same backend layers:
 | Phase | Scope | Sections |
 |---|---|---|
 | **1. Engine + Api + React** (first) | `TimeOps.Provisioning` engine, Api (provisioning endpoints, runs as jobs, SignalR, OpenAPI), React UI for servers/clusters/run logs; k3s single-node cluster | 0.3, 5 |
-| 2. Desktop app | Package Api + React as a desktop app (local mode, SQLite) | 0.2 |
+| ~~2. Desktop app~~ | Dropped 2026-12-19: TimeOps is a PaaS that runs on a server (container image, Kubernetes); code in git history (last in commit `94fe0c3`) | — |
 | 3. Platform features | GitHub, build, push, deploy; server mode with login; SQLite or Postgres | 1–4 |
 | Later | `timeops` CLI; k3s agents (multi-node), k3s HA, k8s (kubeadm) | 5.4, 5.7 |
 
-Database: SQLite first for every host (desktop, CLI, Api); the Api switches to Postgres by configuration.
+Database: SQLite first for every host (CLI, Api); the Api switches to Postgres by configuration.
 
 ### Modules (the menu) and status
 
@@ -266,9 +266,9 @@ Each adapter group in `TimeOps.Infra` exposes an `AddTimeOpsXxx()` extension met
 - Scaffolded in `frontend/`: Vite 8, TypeScript 6, React 19, pnpm 10, TanStack Router + Query, axios, SignalR,
   shadcn/ui on **Base UI** (no Radix), Tailwind v4, react-hook-form + zod, zustand, xterm.js. English only.
   Conventions: [.claude/rules/frontend.md](../.claude/rules/frontend.md).
-- In development, Vite proxies `/api` and `/hubs` (SignalR) to the Api; in production the build (`frontend/dist`) is embedded into the Api assembly (`TimeOps.Api.csproj`, `Extensions/WebUi.cs`), so the platform ships as one container (and one desktop app); see `docs/releases.md`.
+- In development, Vite proxies `/api` and `/hubs` (SignalR) to the Api; in production the build (`frontend/dist`) is embedded into the Api assembly (`TimeOps.Api.csproj`, `Extensions/WebUi.cs`), so the platform ships as one container; see `docs/releases.md`.
 - API **types are generated from the Api's OpenAPI document** with openapi-typescript; services and hooks are written by hand. CI fails when the generated types are out of date.
-- Auth: same-origin cookie auth (ASP.NET Core Identity) on every host, login required; the first run shows a setup page that creates the first `system admin`. CSRF protection: `SameSite=Strict` session cookie plus a `Sec-Fetch-Site: same-origin` check on unsafe methods. Before deploying behind a TLS-terminating proxy: forwarded headers (known proxies) or a forced `Secure` cookie, (a recovery path for a locked-out only admin exists: host command `TimeOps.Api reset-password`, `docs/api/auth.md`); login rate limiting per IP. Three system roles: `system admin` (installation-wide), `admin` and `user` per workspace; checks in every service and user management come later. No external auth server. Auth is never mocked in the frontend; if a single-user "no login" mode is ever needed (e.g. desktop), it is an Api setting (`Auth:Mode = none`), not a frontend flag. Design: `docs/superpowers/specs/2026-11-09-auth-login-design.md`.
+- Auth: same-origin cookie auth (ASP.NET Core Identity) on every host, login required; the first run shows a setup page that creates the first `system admin`. CSRF protection: `SameSite=Strict` session cookie plus a `Sec-Fetch-Site: same-origin` check on unsafe methods. Before deploying behind a TLS-terminating proxy: forwarded headers (known proxies) or a forced `Secure` cookie, (a recovery path for a locked-out only admin exists: host command `TimeOps.Api reset-password`, `docs/api/auth.md`); login rate limiting per IP. Three system roles: `system admin` (installation-wide), `admin` and `user` per workspace; checks in every service and user management come later. No external auth server. Auth is never mocked in the frontend; if a single-user "no login" mode is ever needed, it is an Api setting (`Auth:Mode = none`), not a frontend flag. Design: `docs/superpowers/specs/2026-11-09-auth-login-design.md`.
 - The UI talks only to the Api. The CLI and the UI never call each other.
 - **Server terminal** (done): interactive SSH shell in the browser (`/servers/$serverId/terminal`, SignalR
   `/hubs/terminal`, xterm.js). Sessions live in the Api process: several Api replicas need sticky sessions for the
@@ -587,7 +587,7 @@ Full concept mapping (with what is built), the profile YAML format and how a ste
 The engine lives in **`TimeOps.Provisioning`**, a project with no database, ASP.NET or Wolverine reference. It
 is used by:
 
-- **The platform** (phase 1): provisioning from the API/React UI, wrapped in a job; packaged as a desktop app in phase 2.
+- **The platform** (phase 1): provisioning from the API/React UI, wrapped in a job; shipped as one container image.
 - **The CLI** (later): offline, from the user's terminal.
 
 Hosts plug in through interfaces that the engine defines:
@@ -890,15 +890,11 @@ Packages are added only when the code that needs them is written. Versions are p
 5. **React**: generated types, servers/clusters pages, Apply, realtime run log.
 6. **Profiles**: `base`, `k3s-server`; E2E on a VM.
 
-**Phase 2 – desktop app** (in progress; design `docs/superpowers/specs/2026-11-27-desktop-app-design.md`): Tauri v2
-shell with the Api as sidecar (local mode, SQLite), macOS (arm64 + x64) and Linux x64: `.dmg`, AppImage, `.deb`,
-`install.sh`, signed auto-update, master key in the OS credential store. Next in this phase: Developer ID signing and
-notarization (needs an Apple Developer account; the workflow passes the `APPLE_*` secrets, but the Api's Mach-O files in
-`Contents/Resources/api` still need signing with hardened runtime + JIT entitlements, see `docs/releases.md`), Linux
-arm64.
-**Windows support** for the whole app comes after macOS + Linux: today the backend assumes Linux / macOS
-(`TimeOps.Sources` refuses Windows: symlinks, Windows-invalid file names, long paths, file modes, read-only pack files on
-delete, bundled MinGit, a Windows CI leg; `HelmTemplateRenderer` uses `UnixCreateMode`; check SSH / provisioning too).
+**Phase 2 – desktop app**: ~~Tauri v2 shell with the Api as sidecar~~, **dropped 2026-12-19**. A PaaS has to run all
+the time (deploys, health checks, scheduled work, webhooks); a desktop app stops with the laptop, and self-hosted
+platforms ship as a server install. The design stays in `docs/superpowers/specs/2026-11-27-desktop-app-design.md`, the
+code in git history (last in commit `94fe0c3`). **Windows** is not planned either: TimeOps runs on Linux servers
+(`TimeOps.Sources` refuses Windows; `HelmTemplateRenderer` uses `UnixCreateMode`).
 
 **Phase 3 – platform features**
 
@@ -945,4 +941,4 @@ GitHub App and webhooks (rest of 7), builds and registries (8–10), the Docker 
 | Item | When to do it | What is decided |
 |---|---|---|
 | **Master key rotation** (phase 2 of the master key spec) | Before TimeOps runs for other people, or as soon as a master key may have leaked. Not needed for a development install that can be reinstalled (delete the database, new key) | Host command `TimeOps.Api rotate-master-key --new-key-file <path>` (like `reset-password`, never an endpoint), run with the **old** key configured: decrypt every `data_protection_keys` row with the old key (all must succeed, else nothing is written), encrypt with the new one, one transaction; refuse a new key equal to the old; audit with both key ids only. Then the operator swaps the configuration (Docker variable / file, Kubernetes Secret `timeops-master-key`) and restarts. Stored secrets (`dp1`) are untouched. Backups taken before still need the old key: keep it until they expire. Tests on SQLite and Postgres (start with the new key reads secrets, the old key is refused, bad arguments); a user-guide page like `reset-password.md`. Estimate: 1–2 h with an agent |
-| Master key from a KMS / Vault / OS keychain | With desktop packaging (keychain) or a cloud install that has a KMS | A new `IMasterKeySource` implementation; nothing else changes |
+| Master key from a KMS / Vault | A cloud install that has a KMS | A new `IMasterKeySource` implementation; nothing else changes |

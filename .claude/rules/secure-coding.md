@@ -2,7 +2,6 @@
 paths:
   - "backend/**"
   - "frontend/**"
-  - "desktop/**"
   - "deploy/**"
 ---
 

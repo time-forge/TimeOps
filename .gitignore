@@ -37,9 +37,3 @@ CLAUDE.local.md
 # Frontend
 frontend/node_modules/
 frontend/dist/
-
-# Desktop app: build outputs (deploy/desktop/build-sidecar.sh, cargo, tauri)
-desktop/src-tauri/binaries/
-desktop/src-tauri/target/
-desktop/src-tauri/gen/
-desktop/node_modules/

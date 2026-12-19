@@ -1,6 +1,6 @@
 # Database design
 
-Schema of the TimeOps database, shared by every host (CLI, desktop, Api) and both providers (SQLite, Postgres).
+Schema of the TimeOps database, shared by every host (CLI, Api) and both providers (SQLite, Postgres).
 Update this file with every new table, column or index. Conventions: `.claude/rules/database.md`.
 
 Scope of this version: **workspaces, credentials, servers**, **provisioning** (clusters, runs, logs, workspace profiles) and **users /

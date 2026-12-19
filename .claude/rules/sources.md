@@ -19,7 +19,7 @@ Design: `docs/superpowers/specs/2026-11-12-sources-engine-design.md`. Plan of th
 - **git CLI only** (CliWrap, no shell); LibGit2Sharp was rejected (no SSH, no shallow fetch by SHA). git ≥ 2.32.
 - **Linux and macOS only**: `PlatformGuard` throws `NotSupported` on Windows before touching disk; CA1416 is
   suppressed inside the engine project only (an assembly-level `[UnsupportedOSPlatform]` would warn at every caller).
-  Windows support is an app-wide task with desktop packaging (`docs/roadmap.md`).
+  Windows is not planned: TimeOps runs on Linux servers (`docs/roadmap.md`).
 - Errors are `SourceException(SourceErrorKind, message)`; callers map kinds to their own `AppError` codes.
 
 ## Running git (`Git/GitEnvironment`)

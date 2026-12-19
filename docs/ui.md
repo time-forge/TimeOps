@@ -29,8 +29,8 @@ bottom dock" below.
     into the shell colour.
   - Light: white shell on lavender `#f3f2fa`; dark (default): deep navy `#13161f` on `#0b0d14`. No ambient glow, no
     glass: surfaces are opaque.
-  - Fonts: Plus Jakarta Sans (text), JetBrains Mono (mono), bundled with `@fontsource` (no CDN: the desktop app works
-    offline).
+  - Fonts: Plus Jakarta Sans (text), JetBrains Mono (mono), bundled with `@fontsource` (no CDN: the UI works without
+    internet access).
   - Switching: header Sun/Moon menu (Light · Dark · System) and "Toggle theme" in ⌘K. The choice is stored in
     `localStorage` (`timeops.theme`, default dark); an inline script in `index.html` sets the `dark` class before the
     first paint (no flash). Toasts, the YAML editor and the run log follow the theme (the log has its own ANSI palette
@@ -225,8 +225,8 @@ Every page uses the real Api (2026-11-10: the cluster and kube mocks were remove
 | 1 (next)                        |                                                                                                       | Provisioning                                                                                                           |
 | Later                           | Apps, Builds, Deployments, Domains, Certificates, Integrations                                        | Watch (realtime), Port forwards, CRDs, permissions                                                                     |
 
-Port forwarding needs the Api to proxy Kubernetes port-forward: safe in desktop (local) mode; server mode needs
-authorization first. The pod shell (exec) is built (2026-11-11) and open to every signed-in user, like the server
+Port forwarding needs the Api to proxy Kubernetes port-forward, and authorization first (TimeOps runs on a server
+that several people reach). The pod shell (exec) is built (2026-11-11) and open to every signed-in user, like the server
 terminal; permissions come later.
 
 ## Cluster resource pages

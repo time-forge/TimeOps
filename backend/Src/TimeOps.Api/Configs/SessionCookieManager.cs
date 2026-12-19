@@ -4,7 +4,7 @@ namespace TimeOps.Api.Configs;
 
 /// <summary>
 /// docs/security.md SEC-02: over HTTPS the session cookie carries the <c>__Host-</c> prefix, so a browser accepts it from
-/// this host only and an app on a sibling domain cannot set it. Plain http (first access by IP address, desktop,
+/// this host only and an app on a sibling domain cannot set it. Plain http (first access by IP address,
 /// development) keeps the plain name: browsers refuse the prefix there. Over HTTPS the plain name is never read, or a
 /// sibling domain could still set that one.
 /// </summary>

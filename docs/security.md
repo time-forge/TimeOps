@@ -41,7 +41,6 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   tests `McpTest/McpTests.cs` `FailedAttempts_*`.
 - Image and Kubernetes manifest: non-root, all capabilities dropped, seccomp `RuntimeDefault`, no service account token
   mounted, helm checked against its sha256; GitHub Actions pinned by commit SHA.
-- Desktop: no Tauri IPC for any origin; master key in the OS credential store.
 
 ## Decisions taken while planning (2026-12-12)
 
@@ -95,7 +94,7 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   `SecurityTest/Authentication/SessionCookieTests.cs`)
   Stops an app on a sibling domain from setting (tossing) the session cookie; a TimeOps on a base domain of its host has
   such siblings. The name follows the request instead of an option: `__Host-timeops.auth` over HTTPS, where the plain
-  name is no longer read, and `timeops.auth` over plain http (first access by IP address, desktop, development), where
+  name is no longer read, and `timeops.auth` over plain http (first access by IP address, development), where
   browsers refuse the prefix. Needs the proxy in `Network:TrustedProxies` (SEC-10); without it TimeOps sees http and
   keeps the plain name. The rename signs everyone on HTTPS out once: say so in the release notes.
 
@@ -404,14 +403,13 @@ One review per class: find every place, fix, add tests that send the payloads.
   Backend tests on SQLite and Postgres, frontend lint and typecheck, `dotnet list package --vulnerable`, `pnpm audit`,
   CodeQL, secret scanning. The release workflow is today the only one that runs tests.
 - [~] **SEC-81 Dependency update bot** · S · started 2026-12-19
-  NuGet, pnpm, GitHub Actions, Docker base images, Cargo.
+  NuGet, pnpm, GitHub Actions, Docker base images (Cargo went with the desktop app, dropped 2026-12-19).
 - [~] **SEC-82 Image integrity** · M · started 2026-12-19
   Base images pinned by digest, image scan in the release, SBOM and provenance, keyless signing (cosign).
   2026-12-19: the three base images of `deploy/docker/Dockerfile` are pinned by tag and digest (Dependabot proposes the
   new digest when a tag moves). Still to do: image scan in the release, SBOM and provenance, signing.
-- [ ] **SEC-83 Desktop release integrity** · M
-  Signed `SHA256SUMS` (the installer checks against a file from the same place), updater key in a protected
-  environment with approval, Developer ID signing on macOS.
+- ~~**SEC-83 Desktop release integrity**~~ dropped 2026-12-19: the desktop app was dropped (`AGENTS.md` "Decisions").
+  It was: signed `SHA256SUMS`, updater key in a protected environment with approval, Developer ID signing on macOS.
 - [~] **SEC-84 Repository protection** · S · started 2026-12-19
   Release secrets in protected GitHub environments, branch protection on `main`, signed tags.
   2026-12-19: ruleset `main protection` on the default branch (restrict deletions, block force pushes; no pull request
@@ -426,8 +424,8 @@ One review per class: find every place, fix, add tests that send the payloads.
 
   Done 2026-12-19: `overrides` in `frontend/pnpm-workspace.yaml` (`ws@<7.5.14: ^7.5.14`, resolves 7.5.15), with the
   same floors for `cross-spawn` (`<7.1.1: ^7.1.2`) and `minimatch` (`>=10 <11.0.8: ^11.0.8`), both through eslint,
-  and `vite` raised to `^8.3.8`; `pnpm audit` finds nothing. Left: `glib` and other crates in the desktop shell (the
-  fixes need gtk-rs 0.20, waiting for tauri).
+  and `vite` raised to `^8.3.8`; `pnpm audit` finds nothing. The desktop shell's crates (`glib`) went with the desktop
+  app (dropped 2026-12-19).
 - [ ] **SEC-90 Container hardening** · S
   Read-only root file system with an `emptyDir` / tmpfs for `/tmp`, resource limits, a fixed Docker subnet.
 - [ ] **SEC-91 Kubernetes manifest** · M

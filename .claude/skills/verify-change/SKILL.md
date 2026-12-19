@@ -1,6 +1,6 @@
 ---
 name: verify-change
-description: Checks a TimeOps change before it is reported as done - builds, runs the test suites of every part the change touches (backend on SQLite, Postgres too when the schema or queries change; frontend; desktop), then checks the docs. Use before saying a change is finished, fixed or passing.
+description: Checks a TimeOps change before it is reported as done - builds, runs the test suites of every part the change touches (backend on SQLite, Postgres too when the schema or queries change; frontend), then checks the docs. Use before saying a change is finished, fixed or passing.
 ---
 
 # Verify a change
@@ -16,7 +16,6 @@ Run `git status --short` and sort the paths:
 |---|---|---|
 | `backend/**` | backend | `AGENTS.md` "Commands", `.claude/rules/testing.md`, `.claude/rules/database.md` |
 | `frontend/**` | frontend | `AGENTS.md` "Commands", `.claude/rules/frontend.md` (its check commands) |
-| `desktop/**`, `deploy/desktop/**` | desktop | `AGENTS.md` "Commands", `.claude/rules/desktop.md` |
 | docs, `.claude/**`, `*.md` only | nothing to run | read the change: links, names, files it mentions exist |
 
 A part not touched is not run.

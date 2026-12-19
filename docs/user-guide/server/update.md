@@ -18,8 +18,7 @@ sudo sh install.sh --version v0.2.0    # or a given one
 The backup is made only while TimeOps runs. It is `/data/backups/timeops-<time>.db` in the volume `timeops-data`.
 
 On Kubernetes: [change the image tag and apply again](../../releases.md#run-on-kubernetes); if your file still sets
-`ASPNETCORE_FORWARDEDHEADERS_ENABLED`, [replace it](../../releases.md#behind-a-proxy) as well. The desktop app:
-[Update](../desktop/update.md).
+`ASPNETCORE_FORWARDEDHEADERS_ENABLED`, [replace it](../../releases.md#behind-a-proxy) as well.
 
 ## Go back to the previous version
 

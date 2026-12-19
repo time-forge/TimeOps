@@ -6,8 +6,8 @@
 
 A self-hosted build, deploy and provisioning platform: provision servers over SSH (k3s, firewall, SSH hardening),
 manage clusters and deploy applications (Helm charts, OCI charts, plain YAML, Git) with plan / apply, workspace
-secrets and environments. ASP.NET Core (.NET 10) API with a React UI, shipped as one container image and as a desktop
-app for macOS and Linux.
+secrets and environments. ASP.NET Core (.NET 10) API with a React UI, shipped as one container image (a server, Docker or
+Kubernetes).
 
 ## Run it
 
@@ -23,16 +23,6 @@ docker run -d --name timeops -p 8080:8080 -v timeops-data:/data \
 
 Open `http://localhost:8080`: the first visit creates the first admin. Kubernetes, the master key, upgrades and
 releases: [docs/releases.md](docs/releases.md). Backups: [docs/user-guide/backup.md](docs/user-guide/backup.md).
-
-### Desktop app (macOS, Linux x64)
-
-```bash
-curl -fsSL https://github.com/time-forge/TimeOps/releases/latest/download/install.sh | sh
-```
-
-Or download the `.dmg`, `.AppImage` or `.deb` from [Releases](https://github.com/time-forge/TimeOps/releases):
-[install guide](docs/user-guide/desktop/install.md) (macOS asks once to *Open Anyway*: the build is not signed with an
-Apple Developer ID yet).
 
 ## Develop
 
@@ -91,17 +81,6 @@ dotnet tool restore && rm -rf TestResults
 dotnet test --solution TimeOps.slnx -- --coverage --coverage-output-format cobertura --coverage-settings "$PWD/coverage.settings.xml"
 dotnet reportgenerator -reports:"TestResults/*.cobertura.xml" -targetdir:coverage-report -reporttypes:"Html;TextSummary"
 ```
-
-### Desktop app
-
-Requires Rust (rustup) besides the above. Build the bundled Api and helm, then the app:
-
-```bash
-sh deploy/desktop/build-sidecar.sh aarch64-apple-darwin     # or x86_64-apple-darwin, x86_64-unknown-linux-gnu
-pnpm -C desktop install && pnpm -C desktop tauri build --bundles app
-```
-
-Requirements per OS, running it, starting from scratch and the shell's tests: [deploy/desktop/README.md](deploy/desktop/README.md).
 
 ### Claude Code (optional)
 

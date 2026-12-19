@@ -138,8 +138,7 @@ src/
   shapes use `rounded-lg`, dots / avatars / pills `rounded-full`. Outside
   `components/ui/` never use `rounded` (4px), `rounded-sm`, `rounded-2xl`+ or `rounded-[…]`. Ports of a mockup follow
   this too; name the difference in `docs/ui.md`.
-- URLs are always relative (`/api/...`, `/hubs/...`). The same build runs behind the Vite proxy, the Api and the
-  desktop shell.
+- URLs are always relative (`/api/...`, `/hubs/...`). The same build runs behind the Vite proxy and the Api.
 
 ## Realtime (SignalR)
 
@@ -158,7 +157,7 @@ src/
 
 ## Auth
 
-- Every host (web, desktop) uses the same-origin session cookie (`timeops.auth`, over HTTPS `__Host-timeops.auth`; HttpOnly, SameSite=Strict) set by
+- Every host uses the same-origin session cookie (`timeops.auth`, over HTTPS `__Host-timeops.auth`; HttpOnly, SameSite=Strict) set by
   `/api/v1/auth/login` or `/setup`. axios and SignalR send it automatically; there is no bearer token. API:
   `docs/api/auth.md`.
 - App pages live under the pathless layout `routes/_app.tsx`; its `beforeLoad` sends the user to `/setup` while no

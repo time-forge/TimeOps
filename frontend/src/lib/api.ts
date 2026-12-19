@@ -3,7 +3,7 @@ import axios, { isAxiosError } from "axios"
 import { getErrorCode } from "@/lib/api-response"
 import { TWO_FACTOR_SETUP_REQUIRED } from "@/lib/two-factor"
 
-// Relative base URL only: the same build runs behind the Vite proxy, the Api, and the desktop shell.
+// Relative base URL only: the same build runs behind the Vite proxy and the Api.
 // Auth is the same-origin session cookie (HttpOnly, SameSite=Strict): nothing to attach here.
 export const api = axios.create({
   baseURL: "/api",

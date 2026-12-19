@@ -22,8 +22,8 @@ Report it privately through GitHub: open the repository's **Security** tab and c
 
 Please include:
 
-- the TimeOps version or commit, and how it runs (container image, Kubernetes, desktop app, operating system);
-- the affected part (API, UI, MCP endpoint, provisioning over SSH, Kubernetes or Docker deploys, desktop shell) and the
+- the TimeOps version or commit, and how it runs (container image, Kubernetes, operating system);
+- the affected part (API, UI, MCP endpoint, provisioning over SSH, Kubernetes or Docker deploys) and the
   configuration that matters;
 - steps or a small script to reproduce, and what an attacker gains;
 - whether the problem is already known to others or public.

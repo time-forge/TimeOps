@@ -38,7 +38,7 @@ step() { printf '\n==> %s\n' "$*"; }
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 # --- checks --------------------------------------------------------------------------------------------------------
-[ "$(uname -s)" = Linux ] || fail "this installer is for Linux servers (desktop: see docs/user-guide/desktop)"
+[ "$(uname -s)" = Linux ] || fail "this installer is for Linux servers"
 [ "$(id -u)" -eq 0 ] || fail "run it as root: sudo sh $0"
 case "$(uname -m)" in x86_64|amd64|aarch64|arm64) ;; *) fail "unsupported architecture $(uname -m) (amd64, arm64)" ;; esac
 case "$port" in ''|*[!0-9]*) fail "--port must be a number" ;; esac

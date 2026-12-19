@@ -14,7 +14,7 @@ whether it does, ask the user before going on.
 TimeOps is a **self-hosted build, deploy & provisioning platform** (C# / .NET 10, React later). It ships as two
 hosts over the same backend layers:
 
-- **TimeOps platform** (phase 1, current): ASP.NET Core API + React UI, later packaged as a desktop app.
+- **TimeOps platform** (phase 1, current): ASP.NET Core API + React UI, one container image.
   Provisions servers over SSH (agentless configuration management: k3s, firewall, SSH hardening);
   later GitHub → BuildKit build → registry push → deploy to Docker or k3s/k8s.
 - **`timeops` CLI** (later): the same provisioning from a terminal. Runs locally, SQLite only.
@@ -42,8 +42,6 @@ backend/                          .NET solution (TimeOps.slnx, global.json, Dire
   Src/TimeOps.Api                 host: minimal API, SignalR, workers (phase 2)
   Tests/                          integration tests, provisioning E2E
 frontend/                         React UI (Vite, TS, TanStack, shadcn on Base UI); see .claude/rules/frontend.md
-desktop/                          desktop app (Tauri v2 shell, Rust): Api as sidecar; see .claude/rules/desktop.md
-deploy/desktop/                   build-sidecar.sh (Api + helm for the bundle), install.sh (one-line installer)
 deploy/docker/                    Dockerfile (the platform image: Api + embedded UI, helm, git, sqlite3), install.sh / uninstall.sh (server install)
 deploy/k8s/timeops.yaml           install on Kubernetes with kubectl (one pod, SQLite volume); Helm chart later
 docs/                             roadmap.md, releases.md (image, tags, release workflow), application-delivery.md, ui.md, database.md (ERD; update with every schema change), provisioning.md, proxy.md (domains: TimeOps ↔ Traefik), security.md (security plan: `SEC-xx` items with status), outbox.md (background work after a change), docker-route-sync.md
@@ -100,7 +98,7 @@ Application, Contracts (+ Core/Security through Application) ◀── Mcp ◀�
     (`return WorkspaceErrors.LastWorkspace;`), codes as constants in `XxxErrors.Codes`. Standard:
     `.claude/rules/backend.md` "Errors".
   - Every command method calls `IValidator<TRequest>.ValidateAsync(...)` itself as its first step.
-- **Api** (web + desktop sidecar): minimal API endpoints implement `IEndpoint`, are mapped under `/api/v1`, inject the
+- **Api** (web): minimal API endpoints implement `IEndpoint`, are mapped under `/api/v1`, inject the
   service and map results with `ApiResults.FromResult(...)`. Never touch `DbContext` or repositories from an endpoint.
 - **CLI** (later): resolves the same services from DI.
 - **Repositories**: one per aggregate root (`IServerRepository : IRepository<Server>`), interface in
@@ -134,10 +132,10 @@ Application, Contracts (+ Core/Security through Application) ◀── Mcp ◀�
 ## Decisions (agreed)
 
 - **.NET**: **.NET 10 LTS**, SDK 10.0.405 pinned in `backend/global.json`. *Why:* LTS until Nov 2028; .NET 11 (STS) adds no support time.
-- **Hosts**: Api (+ React, + desktop shell) and CLI over the same Application/Infra. *Why:* One codebase, several products.
+- **Hosts**: Api (+ React) and CLI over the same Application/Infra. *Why:* One codebase, several products.
 - **Engine**: Separate project `TimeOps.Provisioning`, no DB. *Why:* Compiler-enforced boundary; reusable by any host.
 - **Deploy**: Separate project `TimeOps.Kubernetes` (no DB): `helm template` (CLI) + server-side apply; managed installs are **Applications** (C# `App`), "Release" is reserved for versions. *Why:* Same boundary as provisioning; CLI reuses it without the Api.
-- **Database**: **SQLite first** for every host. CLI and desktop: SQLite only; Api: `Database:Provider = sqlite | postgres` (default sqlite). *Why:* Local tools need zero setup; a shared platform may need Postgres.
+- **Database**: **SQLite first** for every host. CLI: SQLite only; Api: `Database:Provider = sqlite | postgres` (default sqlite). *Why:* Local tools need zero setup; a shared platform may need Postgres.
 - **Date/time**: **UTC `DateTime` everywhere**, no `DateTimeOffset`. *Why:* Both providers compare and sort it natively.
 - **Use cases**: **Services**: interface in Application, implementation in Infra, injected into minimal API endpoints; no mediator library (Wolverine was tried and dropped). *Why:* No codegen step or runtime compiler; Api, CLI and workers call the same services.
 - **Profiles**: **YAML**, strict parsing, steps `check` → `run`/`upload` → re-check. *Why:* Familiar to configuration-management users; data, not C#.
@@ -147,18 +145,18 @@ Application, Contracts (+ Core/Security through Application) ◀── Mcp ◀�
 - **Environments**: Workspace = project; **one `environments` table for every runtime** (C# `AppEnvironment`) named freely, ordered, `protected`; Kubernetes and Docker applications pick one (`applications.environment_id` / `docker_applications.environment_id`, single-column FK `SET NULL`); placement rules (`target` cluster + namespace pattern, or Docker host; `default` / `only`) checked on save; secret group scopes may name an environment. Promotion copies a version, never configuration (later). *Why:* One chart per stage without a project layer; protect prod; keep secrets per stage.
 - **Credentials**: One **library** per workspace in `credentials` (credential kinds `username_password`, `ssh_key`, `token`; `ISecretProtector` purpose `credential`); consumers store only a `credential_id` and accept kinds (`CredentialConsumers`: servers ssh_key/username_password, Git token/username_password); unnamed = private to one server; delete in use → 409; separate from workspace secrets. *Why:* Pick a login by name everywhere (servers, Git, later registries/webhooks); rotate in one place.
 - **Kubeconfigs**: Stored encrypted for every cluster (`ISecretProtector`, purpose `kubeconfig`), never returned or logged. Server clusters: `k3s.yaml` read over SSH once (create, backfill, "Refresh credentials"), then the API is called **directly** at `https://<node>:6443` like imported clusters; the SSH tunnel connector stays for later reuse. *Why:* One connection path for every cluster; polling the API must not open SSH per request.
-- **Master key**: Data Protection's key ring stays in the DB, **each key encrypted with a master key from config** (`Encryption:MasterKey`, 32 bytes Base64, AES-256-GCM, `IMasterKeySource`; on Kubernetes the env var from a Secret `secretKeyRef`; the Api removes `Encryption__*` from its environment once read, so helm/git never inherit it; never in a committed appsettings file); required on every Api, Development included (developers: their git-ignored `appsettings.json`, copied from `appsettings.Sample.json`, the only committed settings file); desktop: generated by the shell on the first run, kept in the OS credential store (macOS Keychain, Linux Secret Service), passed as `Encryption__MasterKey`, never regenerated over an existing database; CLI decides with its packaging; plain keys of older databases are encrypted on start; a wrong key stops the start. Secrets keep `dp1`. *Why:* A database or backup alone decrypts nothing (same model as ObjectStore); no ciphertext rewrite.
-- **Agentless**: **No TimeOps agent on servers** (no monitoring agent container on each server): provisioning, Docker deploys and server state go over SSH, clusters through their API; TimeOps always pulls, a server never calls back. Workloads the user installs (exporters, Prometheus) are applications, not agents. *Why:* Agentless model; the desktop app sits behind NAT where a server cannot reach it; no extra root container per server.
+- **Master key**: Data Protection's key ring stays in the DB, **each key encrypted with a master key from config** (`Encryption:MasterKey`, 32 bytes Base64, AES-256-GCM, `IMasterKeySource`; on Kubernetes the env var from a Secret `secretKeyRef`; the Api removes `Encryption__*` from its environment once read, so helm/git never inherit it; never in a committed appsettings file); required on every Api, Development included (developers: their git-ignored `appsettings.json`, copied from `appsettings.Sample.json`, the only committed settings file); CLI decides with its packaging; plain keys of older databases are encrypted on start; a wrong key stops the start. Secrets keep `dp1`. *Why:* A database or backup alone decrypts nothing (same model as ObjectStore); no ciphertext rewrite.
+- **Agentless**: **No TimeOps agent on servers** (no monitoring agent container on each server): provisioning, Docker deploys and server state go over SSH, clusters through their API; TimeOps always pulls, a server never calls back. Workloads the user installs (exporters, Prometheus) are applications, not agents. *Why:* Agentless model; TimeOps may run behind NAT (a private network) where a server cannot reach it; no extra root container per server.
 - **Domains**: Docker hosts: one **Traefik system Docker app** (`role = proxy`), **file provider only** (no `docker.sock`, no labels); the proxy joins routed apps' networks, domains live apart from apps (a route sync worker applies them at once; never an app run, no app restart); Let's Encrypt HTTP-01 now, DNS-01 wildcards later with Traefik holding the token; **tables per runtime** (`docker_application_domains` now, `application_domains` for clusters later) over shared `Features/DomainNames` services; spec `2026-12-05-docker-domains-design.md`. *Why:* A socket in an Internet-facing container is root on the host; the user's compose is never rewritten; uniqueness per proxy / per cluster; providers swap by implementation.
 - **Runs/jobs**: DB is the source of truth; runs have an owner + lease; **who runs what is decided only in the DB** (compare-and-swap claim + owner + lease timestamp, renewed while working), **never by in-process state** (static field, singleton `lock`/`SemaphoreSlim`/dictionary, flag): `.claude/rules/jobs.md` "Coordination". *Why:* Two CLI processes, replicas or a restart never corrupt state; memory is lost on restart and invisible to another process.
 - **Scope**: k3s single node first; multi-node, HA, k8s later (`docs/roadmap.md` 5.7). *Why:* Model has N nodes from the start.
-- **Frontend**: React in `frontend/`, shadcn on **Base UI** (no Radix), types from OpenAPI (openapi-typescript), English only, served by the Api. *Why:* One container / desktop app for the platform.
-- **Auth**: **ASP.NET Core Identity**, same-origin cookie, login required on every host; first run shows a setup page that creates the first `system admin`; three system roles, never deleted: `system admin` (installation-wide) and `admin` / `user` per workspace (`workspace_members`); system admins add further workspace roles (2026-12-16, the same in every workspace; a role is never renamed, because users are given one by name); user → role → permissions (`Permissions` constants `feature.action`; grants of `user` and added roles in `role_permissions`, admins hold all), resolved only by `IWorkspaceAccessService`; endpoints declare theirs with `.RequirePermission`, outsiders get 404; a forgotten password is reset on the host (`TimeOps.Api reset-password`, never an endpoint). *Why:* One login model for web and desktop; no external auth server; host access is the recovery authorization.
-- **Desktop**: **Tauri v2** shell (`desktop/`), the **unchanged** self-contained Api as sidecar, configured only through settings it already reads (`ASPNETCORE_URLS` on loopback with a port the shell picks, `AllowedHosts`, `/healthz` for readiness, SIGTERM to stop); packaging never changes Api code; no Tauri IPC for any origin; macOS + Linux x64 first (ad-hoc signed until a Developer ID), Windows / Linux arm64 later; git from the system, helm bundled. *Why:* One backend for container and desktop; small installer with signing and updater built in.
-- **Order**: Engine + Api + React first, then desktop packaging (phase 2, in progress); CLI later. *Why:* UI product first; desktop reuses Api + React.
+- **Frontend**: React in `frontend/`, shadcn on **Base UI** (no Radix), types from OpenAPI (openapi-typescript), English only, served by the Api. *Why:* One container for the platform.
+- **Auth**: **ASP.NET Core Identity**, same-origin cookie, login required on every host; first run shows a setup page that creates the first `system admin`; three system roles, never deleted: `system admin` (installation-wide) and `admin` / `user` per workspace (`workspace_members`); system admins add further workspace roles (2026-12-16, the same in every workspace; a role is never renamed, because users are given one by name); user → role → permissions (`Permissions` constants `feature.action`; grants of `user` and added roles in `role_permissions`, admins hold all), resolved only by `IWorkspaceAccessService`; endpoints declare theirs with `.RequirePermission`, outsiders get 404; a forgotten password is reset on the host (`TimeOps.Api reset-password`, never an endpoint). *Why:* One login model for every host; no external auth server; host access is the recovery authorization.
+- **Desktop app**: ~~Tauri v2 shell with the Api as sidecar~~, **dropped 2026-12-19**: TimeOps is a PaaS that runs on a server (container image, Kubernetes), where deploys, health checks and scheduled work keep running; a desktop app stops with the laptop, and self-hosted platforms ship as a server install. Its code stays in git history (last in commit `94fe0c3`). *Why:* Less to build, sign and patch (its Rust dependencies held most known vulnerabilities).
+- **Order**: Engine + Api + React first; CLI later. *Why:* UI product first.
 
 Details: `.claude/rules/database.md`, `.claude/rules/jobs.md`, `.claude/rules/provisioning.md`, `.claude/rules/sources.md`,
-`.claude/rules/desktop.md`, `.claude/rules/docker.md`.
+`.claude/rules/docker.md`.
 
 ## Commands
 
@@ -186,17 +184,11 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 docker build -f deploy/docker/Dockerfile -t timeops .      # the platform image; releases: publish a GitHub Release vX.Y.Z (docs/releases.md)
 ```
 
-```bash
-sh deploy/desktop/build-sidecar.sh aarch64-apple-darwin    # desktop: Api + helm into desktop/src-tauri/binaries
-pnpm -C desktop install && pnpm -C desktop tauri build --bundles app
-cd desktop/src-tauri && cargo test -- --include-ignored     # shell tests (+ the real Api)
-```
-
 Migrations must be added for **both** providers (see `.claude/rules/database.md`).
 
 ## Tests first
 
-- A bug fix or a new behaviour (backend, frontend, desktop) starts with a failing test that shows the bug or the missing
+- A bug fix or a new behaviour (backend, frontend) starts with a failing test that shows the bug or the missing
   behaviour; then write the code that makes it pass, then run the whole suite of that part (backend: SQLite, plus
   Postgres when the schema or queries change; a release runs both).
 - A test that passes at once proves nothing yet: break the code on purpose, watch the test fail, put the code back.

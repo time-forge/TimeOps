@@ -1,6 +1,6 @@
-# Releases, the container image and the desktop app
+# Releases and the container image
 
-TimeOps ships as **one container image** (and a desktop app, see "Desktop app" below): the Api with the React UI embedded (`deploy/docker/Dockerfile`), published to
+TimeOps ships as **one container image**: the Api with the React UI embedded (`deploy/docker/Dockerfile`), published to
 Docker Hub as `ghcr.io/time-forge/timeops` for `linux/amd64` and `linux/arm64`.
 
 ## Install on a server
@@ -95,7 +95,7 @@ Restart after changing it.
 
 | Deployment | `Network__TrustedProxies` | Also needed for the real client IP |
 |---|---|---|
-| Port only (`http://<server-ip>:8080`), desktop app, development | empty | nothing: the client connects directly |
+| Port only (`http://<server-ip>:8080`), development | empty | nothing: the client connects directly |
 | `install.sh` + Settings → Instance domain | filled in by `install.sh`: the subnet of `timeops_default`, where the proxy joins TimeOps | nothing |
 | Your own proxy on Docker | the subnet of the network it shares with TimeOps: `docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}' <network>` | nothing |
 | A CDN or tunnel in front of the proxy | the proxy's network **and** the CDN's published ranges (a tunnel: its container's network) | Your own proxy must trust the CDN too (Traefik: `entryPoints.<name>.forwardedHeaders.trustedIPs`). The proxy TimeOps installs has no such setting yet (SEC-13 in `docs/security.md`): behind a CDN, TimeOps sees the CDN's address |
@@ -273,9 +273,8 @@ The Dockerfile builds the UI (`pnpm build`), embeds `frontend/dist` into `TimeOp
 
 `.github/workflows/ci.yml` runs **by hand** (**Actions → CI → Run workflow**) and **on Dependabot's pull requests**,
 before you merge them (its jobs check the pull request's author): other pull requests and pushes run nothing for now (too
-many pull requests); to change that, drop the jobs' `if` or uncomment `push:`. `desktop-check.yml` does the same for
-Dependabot's pull requests that touch `desktop/`. The checks that gate a version are the release's (`release.yml`), on
-the tagged commit. CI publishes nothing:
+many pull requests); to change that, drop the jobs' `if` or uncomment `push:`. The checks that gate a version are the
+release's (`release.yml`), on the tagged commit. CI publishes nothing:
 
 - backend tests on SQLite and PostgreSQL (both run to the end, so one failing database does not hide the other);
 - frontend lint, typecheck, unit tests (`pnpm test`) and the production build;
@@ -330,48 +329,8 @@ or delete the release and its tag and publish a new one.
 **Repository secrets** (Settings → Secrets and variables → Actions): `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a
 Docker Hub personal access token with Read & Write on `ghcr.io/time-forge/timeops`).
 
-## Desktop app
-
-The same release workflow builds the desktop app after the tests passed (jobs `desktop`, `desktop-publish`;
-design `docs/superpowers/specs/2026-11-27-desktop-app-design.md`) and attaches to the release:
-
-| Asset | |
-|---|---|
-| `TimeOps_<v>_aarch64.dmg`, `TimeOps_<v>_x64.dmg` | macOS installers (Apple Silicon, Intel) |
-| `TimeOps_<v>_amd64.AppImage`, `TimeOps_<v>_amd64.deb` | Linux x64 |
-| `TimeOps_<v>_<arch>.app.tar.gz`, `*.sig`, `.AppImage.sig` | updater packages and their signatures |
-| `latest.json` | what the in-app updater reads; **not attached to pre-releases**, so they are never offered |
-| `SHA256SUMS`, `install.sh` | the one-line installer and the checksums it verifies |
-
-**Updater key (required, once).** Every update is signed; the app only installs packages signed with the key whose
-public half it was built with.
-
-```bash
-pnpm -C desktop tauri signer generate -w ~/.tauri/timeops.key   # asks for a password; never commit the files
-```
-
-Then, under Settings → Secrets and variables → Actions: secrets `TAURI_SIGNING_PRIVATE_KEY` (the content of
-`timeops.key`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; **variable** `TIMEOPS_UPDATER_PUBKEY` (the content of
-`timeops.key.pub`). Without them the `desktop` job stops with an error. Keep the private key safe: losing it means
-installed apps can no longer update (they must be reinstalled by hand); leaking it lets anyone sign updates.
-
-**macOS signing.** Without an Apple Developer account the app is **ad-hoc signed**: users confirm *Open Anyway* once
-(`docs/user-guide/desktop/install.md`) and macOS asks again for Keychain access after each update. With a Developer ID,
-add the secrets `APPLE_CERTIFICATE` (the `.p12`, Base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`
-(`Developer ID Application: <name> (<team>)`), `APPLE_ID`, `APPLE_PASSWORD` (an app-specific password) and
-`APPLE_TEAM_ID`: the bundler then signs the shell with the Developer ID and notarizes it. **Not verified yet:** the
-Api under `Contents/Resources/api` (`TimeOps.Api`, `createdump`, `*.dylib`) must also be signed with the hardened
-runtime and the JIT entitlements .NET needs (`com.apple.security.cs.allow-jit`,
-`com.apple.security.cs.allow-unsigned-executable-memory`) before notarization accepts the app. That signing step is
-the remaining work of the Developer ID item in `docs/roadmap.md`; try it on a pre-release first.
-
-Pull requests touching `desktop/` or `deploy/desktop/` run `.github/workflows/desktop-check.yml` (shellcheck, the
-install script tests, the sidecar build, `cargo test` with the real Api, a Linux debug bundle). Local build:
-`deploy/desktop/README.md`.
-
 ## Updating the pinned helm
 
 The image installs helm `HELM_VERSION` and checks it against `HELM_SHA256_AMD64` / `HELM_SHA256_ARM64` in the
-Dockerfile; the desktop build reads the same lines (`HELM_SHA256_DARWIN_ARM64` / `HELM_SHA256_DARWIN_AMD64` for macOS).
-To move to a new version, take all four values from `https://get.helm.sh/helm-<version>-<os>-<arch>.tar.gz.sha256sum`,
+Dockerfile. To move to a new version, take both values from `https://get.helm.sh/helm-<version>-<os>-<arch>.tar.gz.sha256sum`,
 and keep the `helm-cli` provisioning profile's default version in step.
