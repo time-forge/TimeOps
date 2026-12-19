@@ -225,6 +225,133 @@ public sealed class ClusterResourceTests(ClusterApiFactory api) : IClassFixture<
     }
 
     [Fact]
+    public async Task ListDeployments_ReadsReplicasImagesAndStrategy_DefaultsWhenMissing()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        api.Kube.Put($"/apis/apps/v1/namespaces/{ns}/deployments/web", """
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: { name: web }
+            spec:
+              replicas: 3
+              strategy: { type: RollingUpdate }
+              template: { spec: { containers: [{ name: app, image: web:2 }, { name: proxy, image: envoy:1 }, { name: again, image: web:2 }] } }
+            status: { readyReplicas: 2, updatedReplicas: 3, availableReplicas: 1 }
+            """);
+        api.Kube.Put($"/apis/apps/v1/namespaces/{ns}/deployments/bare", "apiVersion: apps/v1\nkind: Deployment\nmetadata: { name: bare }");
+
+        var list = await ApiAssert.Success<ResourceListResponse<DeploymentSummary>>(
+            await ws.Client.GetAsync(Url(ws, clusterId, $"deployments?namespace={ns}"), Ct));
+
+        var web = Assert.Single(list.Items, d => d.Meta.Name == "web");
+        Assert.Equal((3, 2, 3, 1, "RollingUpdate"), (web.Replicas, web.ReadyReplicas, web.UpdatedReplicas, web.AvailableReplicas, web.Strategy));
+        Assert.Equal(["web:2", "envoy:1"], web.Images);
+        // Kubernetes defaults spec.replicas to 1; nothing reported yet is 0.
+        var bare = Assert.Single(list.Items, d => d.Meta.Name == "bare");
+        Assert.Equal((1, 0, 0, 0, null), (bare.Replicas, bare.ReadyReplicas, bare.UpdatedReplicas, bare.AvailableReplicas, bare.Strategy));
+        Assert.Empty(bare.Images);
+    }
+
+    [Fact]
+    public async Task ListJobs_StatusFromConditionsThenSuspend_CountsAndTimes()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        void Job(string name, string body) =>
+            api.Kube.Put($"/apis/batch/v1/namespaces/{ns}/jobs/{name}", $"apiVersion: batch/v1\nkind: Job\nmetadata: {{ name: {name} }}\n{body}");
+        Job("done", """
+            spec: { completions: 2 }
+            status:
+              succeeded: 2
+              startTime: "2026-12-01T08:00:00Z"
+              completionTime: "2026-12-01T08:05:00Z"
+              conditions: [{ type: Complete, status: "True" }]
+            """);
+        Job("broken", """
+            status: { failed: 4, conditions: [{ type: Complete, status: "False" }, { type: Failed, status: "True" }] }
+            """);
+        Job("paused", "spec: { suspend: true }");
+        Job("busy", "status: { active: 1, startTime: \"2026-12-01T09:00:00Z\" }");
+
+        var list = await ApiAssert.Success<ResourceListResponse<JobSummary>>(await ws.Client.GetAsync(Url(ws, clusterId, $"jobs?namespace={ns}"), Ct));
+
+        JobSummary Named(string name) => Assert.Single(list.Items, j => j.Meta.Name == name);
+        var done = Named("done");
+        Assert.Equal(("Complete", 2, 2, 0, 0), (done.Status, done.Completions, done.Succeeded, done.Failed, done.Active));
+        Assert.Equal((new DateTime(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc), new DateTime(2026, 12, 1, 8, 5, 0, DateTimeKind.Utc)),
+            (done.StartedAt, done.CompletedAt));
+        Assert.Equal(("Failed", 4, (int?)null), (Named("broken").Status, Named("broken").Failed, Named("broken").Completions));
+        Assert.Equal("Suspended", Named("paused").Status);
+        var busy = Named("busy");
+        Assert.Equal(("Running", 1, (DateTime?)null), (busy.Status, busy.Active, busy.CompletedAt));
+    }
+
+    [Fact]
+    public async Task ListServices_ReadsPortsAndExternalAddresses()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        api.Kube.Put($"/api/v1/namespaces/{ns}/services/edge", """
+            apiVersion: v1
+            kind: Service
+            metadata: { name: edge }
+            spec:
+              type: LoadBalancer
+              clusterIP: 10.43.0.10
+              externalIPs: [203.0.113.7]
+              ports:
+                - { name: http, port: 80, targetPort: web, protocol: TCP, nodePort: 30080 }
+                - { port: 53, targetPort: 5353, protocol: UDP }
+                - { port: 9000 }
+            status: { loadBalancer: { ingress: [{ ip: 203.0.113.7 }, { hostname: lb.example.com }, { ip: 198.51.100.2 }] } }
+            """);
+
+        var list = await ApiAssert.Success<ResourceListResponse<ServiceSummary>>(await ws.Client.GetAsync(Url(ws, clusterId, $"services?namespace={ns}"), Ct));
+
+        var service = Assert.Single(list.Items);
+        Assert.Equal(("LoadBalancer", "10.43.0.10"), (service.Type, service.ClusterIp));
+        // The same address from spec and status once; a target port is a name or a number; TCP when no protocol is given.
+        Assert.Equal(["203.0.113.7", "lb.example.com", "198.51.100.2"], service.ExternalIps);
+        Assert.Equal([
+            new ServicePortSummary("http", 80, "web", "TCP", 30080),
+            new ServicePortSummary(null, 53, "5353", "UDP", null),
+            new ServicePortSummary(null, 9000, null, "TCP", null),
+        ], service.Ports);
+    }
+
+    [Fact]
+    public async Task ListIngresses_ReadsHostsTlsAndAddresses()
+    {
+        var (ws, clusterId) = await ClusterAsync();
+        var ns = Ns();
+        api.Kube.Put($"/apis/networking.k8s.io/v1/namespaces/{ns}/ingresses/site", """
+            apiVersion: networking.k8s.io/v1
+            kind: Ingress
+            metadata: { name: site }
+            spec:
+              ingressClassName: traefik
+              tls: [{ hosts: [shop.example.com], secretName: shop-tls }]
+              rules: [{ host: shop.example.com }, { host: api.example.com }, { host: shop.example.com }, { http: {} }]
+            status: { loadBalancer: { ingress: [{ ip: 10.0.0.4 }, { hostname: edge.example.com }] } }
+            """);
+        api.Kube.Put($"/apis/networking.k8s.io/v1/namespaces/{ns}/ingresses/plain",
+            "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata: { name: plain }\nspec: { tls: [] }");
+
+        var list = await ApiAssert.Success<ResourceListResponse<IngressSummary>>(await ws.Client.GetAsync(Url(ws, clusterId, $"ingresses?namespace={ns}"), Ct));
+
+        var site = Assert.Single(list.Items, i => i.Meta.Name == "site");
+        Assert.Equal(("traefik", true), (site.ClassName, site.Tls));
+        Assert.Equal(["shop.example.com", "api.example.com"], site.Hosts);
+        Assert.Equal(["10.0.0.4", "edge.example.com"], site.Addresses);
+        // An empty tls list is no TLS.
+        var plain = Assert.Single(list.Items, i => i.Meta.Name == "plain");
+        Assert.Equal(((string?)null, false), (plain.ClassName, plain.Tls));
+        Assert.Empty(plain.Hosts);
+        Assert.Empty(plain.Addresses);
+    }
+
+    [Fact]
     [Trait(TestTraits.Category, TestTraits.Security)]
     public async Task GetYaml_Secret_ReturnsBase64Data_IsAudited_AndEditable()
     {
