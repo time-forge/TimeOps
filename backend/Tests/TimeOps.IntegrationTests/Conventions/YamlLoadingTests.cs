@@ -13,8 +13,8 @@ namespace TimeOps.IntegrationTests.Conventions;
 [Trait(TestTraits.Category, TestTraits.Security)]
 public sealed partial class YamlLoadingTests
 {
-    // `new YamlStream(`, `YamlStream stream = new(` and YamlDotNet's `new Parser(` (what YamlLimits wraps).
-    [GeneratedRegex(@"new\s+YamlStream\s*\(|YamlStream\s+\w+\s*=\s*new\s*\(|new\s+(YamlDotNet\.Core\.)?Parser\s*\(")]
+    // `new YamlStream(`, `new YamlStream {`, `YamlStream stream = new(` and YamlDotNet's `new Parser(` (what YamlLimits wraps).
+    [GeneratedRegex(@"new\s+YamlStream\s*[({]|YamlStream\s+\w+\s*=\s*new\s*\(|new\s+(YamlDotNet\.Core\.)?Parser\s*\(")]
     private static partial Regex YamlTreeCreation();
 
     private const string SolutionFile = "TimeOps.slnx";

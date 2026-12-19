@@ -30,6 +30,20 @@ public sealed class YamlLimitsTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void Load_NestingAtTheLimit_CanBeWrittenAgain(bool block)
+    {
+        // Callers change the tree and write it back (Helm values, compose): writing must not have a lower limit than loading.
+        var stream = YamlLimits.Load(block ? YamlAttacks.BlockNesting(YamlLimits.MaxDepth) : YamlAttacks.FlowNesting(YamlLimits.MaxDepth));
+        using var text = new StringWriter();
+
+        stream.Save(text, assignAnchors: false);
+
+        Assert.Equal(stream.Documents[0].RootNode, YamlLimits.Load(text.ToString()).Documents[0].RootNode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void Load_OneLevelOverTheLimit_IsRefusedWithItsPosition(bool block)
     {
         var yaml = block ? YamlAttacks.BlockNesting(YamlLimits.MaxDepth + 1) : YamlAttacks.FlowNesting(YamlLimits.MaxDepth + 1);

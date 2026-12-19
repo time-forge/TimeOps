@@ -1,9 +1,8 @@
 # Dependency updates (docs/security.md SEC-81). Weekly, one grouped pull request per ecosystem for minor and patch
 # updates; a major update comes alone, because it may need code changes. Security updates come as soon as an advisory
 # is published (repository Settings -> Code security -> Dependabot security updates), not on this schedule.
-# Cooldown: a version must be some days old before it is proposed, like pnpm's minimumReleaseAge (frontend) and the
-# "stay one release behind" note in backend/Directory.Packages.props. Not covered here: helm (HELM_VERSION and its
-# checksums in deploy/docker/Dockerfile, docs/releases.md "Updating the pinned helm") and the postgres service images
+# Cooldown: a version must be some days old before it is proposed, like pnpm's minimumReleaseAge (frontend).
+# Not covered here: helm (HELM_VERSION and its checksums in deploy/docker/Dockerfile, docs/releases.md "Updating the pinned helm") and the postgres service images
 # of the workflows.
 version: 2
 
@@ -61,6 +60,13 @@ updates:
     cooldown:
       default-days: 3
       semver-major-days: 7
+    ignore:
+      # 7 has no JS API yet: typescript-eslint and openapi-typescript crash with it (.claude/rules/frontend.md).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # Follows the Node version of the build (node 22: Dockerfile, workflows).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       frontend-minor-and-patch:
         update-types: [minor, patch]

@@ -32,7 +32,9 @@ public static class YamlLimits
     /// <exception cref="YamlException">Invalid YAML, or <see cref="YamlLimitException"/> past a limit.</exception>
     public static YamlStream Load(string yaml)
     {
-        var stream = new YamlStream();
+        // YamlStream's own limit (100 by default) counts the innermost scalar too and throws InvalidOperationException, which
+        // callers do not expect: one above ours, so LimitedParser always refuses first.
+        var stream = new YamlStream { MaxDepth = MaxDepth + 1 };
         stream.Load(new LimitedParser(new Parser(new StringReader(yaml))));
         return stream;
     }

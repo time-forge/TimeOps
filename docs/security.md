@@ -402,8 +402,12 @@ One review per class: find every place, fix, add tests that send the payloads.
 - [ ] **SEC-80 Pull request workflow** · S
   Backend tests on SQLite and Postgres, frontend lint and typecheck, `dotnet list package --vulnerable`, `pnpm audit`,
   CodeQL, secret scanning. The release workflow is today the only one that runs tests.
-- [~] **SEC-81 Dependency update bot** · S · started 2026-12-19
+- [x] **SEC-81 Dependency update bot** · S · done 2026-12-19
   NuGet, pnpm, GitHub Actions, Docker base images (Cargo went with the desktop app, dropped 2026-12-19).
+  Done: `.github/dependabot.yml` (weekly, grouped, 3 to 7 days of cooldown; packages bound to .NET 10, TypeScript 6 and
+  Node 22 get no major version), alerts and security updates on in the repository settings, CI on Dependabot's pull
+  requests before they are merged. First catch: YamlDotNet 18.1 brought a depth limit of its own, one below
+  `YamlLimits.MaxDepth` (SEC-57) and with an exception callers do not expect; `YamlLimits.Load` now sets it one above.
 - [~] **SEC-82 Image integrity** · M · started 2026-12-19
   Base images pinned by digest, image scan in the release, SBOM and provenance, keyless signing (cosign).
   2026-12-19: the three base images of `deploy/docker/Dockerfile` are pinned by tag and digest (Dependabot proposes the
