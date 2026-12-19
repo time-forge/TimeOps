@@ -2,8 +2,9 @@
 # and its vX.Y.Z tag come from GitHub; this workflow never creates a release:
 #   prepare   the tag format and that the tagged commit is on main
 #   test      backend tests on SQLite and Postgres (the SQLite run also measures code coverage: a table on the run's
-#             summary page, report only), frontend lint, typecheck, unit tests and build, hadolint on
-#             the Dockerfile, Gitleaks over the whole git history; the same checks as ci.yml
+#             summary page, report only; and runs the SFTP tests against a real OpenSSH container), frontend lint,
+#             typecheck, unit tests and build, hadolint on the Dockerfile, Gitleaks over the whole git history; the
+#             same checks as ci.yml
 #   image     the container image per architecture on native runners, pushed by digest to Docker Hub, smoke-tested
 #             and scanned (Trivy: a CRITICAL finding with a fix stops the release; HIGH is shown on the summary page)
 #   manifest  after the tests passed: one multi-arch image tagged X.Y.Z, X.Y and latest (not for pre-releases)
@@ -72,10 +73,13 @@ jobs:
       matrix:
         include:
           # Coverage once: both databases run the same code through EF Core, so their reports are the same.
+          # The SFTP tests against a real OpenSSH container (RealSftpTests, ~10 s) need no database, so once (ci.yml).
           - provider: sqlite
             coverage: true
+            sftp-e2e: "1"
           - provider: postgres
             coverage: false
+            sftp-e2e: "0"
     services:
       postgres:
         image: postgres:17
@@ -86,6 +90,7 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       TIMEOPS_TEST_DB_PROVIDER: ${{ matrix.provider }}
+      TIMEOPS_SFTP_E2E: ${{ matrix.sftp-e2e }}
       TIMEOPS_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=postgres;SSL Mode=Disable
     defaults:
       run:

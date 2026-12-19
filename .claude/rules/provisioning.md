@@ -73,7 +73,8 @@ update it when the profile format or step semantics change.
 - Files: `ISftpConnector` → `ISftpSession` (SSH.NET `SftpClient`, login user's rights, no sudo). Login and host key check are
   shared with the shell in `SshNetConnection`. **Never call `SftpClient.Delete*` / `RenameFile` on a path the user picked**:
   they resolve links first and hit the target; act on the entry from its folder's listing. Changes here run
-  `TIMEOPS_SFTP_E2E=1` (`RealSftpTests`, OpenSSH in Docker). Spec: `2026-12-15-server-files-design.md`.
+  `TIMEOPS_SFTP_E2E=1` (`RealSftpTests`, one OpenSSH container shared through `SftpServerFixture`, reset before each test;
+  ci.yml and release.yml run them in the SQLite job). Spec: `2026-12-15-server-files-design.md`.
 - Interactive terminal: `IRemoteShell.OpenTerminalAsync(TerminalSize)` → `ITerminalSession` (SSH.NET `ShellStream`,
   `xterm-256color`). The session **owns the connection** (disposing it closes the client; the shell is not used or
   disposed after). Keystrokes go to the PTY as-is: the one place user input reaches a server without being an

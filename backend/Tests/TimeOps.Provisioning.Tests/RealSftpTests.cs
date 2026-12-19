@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using TimeOps.Provisioning.Ssh;
 using TimeOps.Security.Tests;
@@ -8,58 +7,31 @@ namespace TimeOps.Provisioning.Tests;
 
 /// <summary>
 /// The SFTP session against a real OpenSSH server in a container (<c>TIMEOPS_SFTP_E2E=1</c>, needs Docker). What matters here
-/// cannot be faked: links, rights, modes and owners, as the server answers them.
+/// cannot be faked: links, rights, modes and owners, as the server answers them. The tests share one server
+/// (<see cref="SftpServerFixture"/>), reset before each test.
 /// </summary>
-public sealed class RealSftpTests : IAsyncLifetime
+public sealed class RealSftpTests(SftpServerFixture server) : IClassFixture<SftpServerFixture>, IAsyncLifetime
 {
-    private const string EnableVariable = "TIMEOPS_SFTP_E2E";
-    private const string Image = "alpine:3.21";
-    private const string User = "deploy";
-    private const string Password = "Sftp-Passw0rd!";
-    private const string Home = "/home/deploy";
+    private const string Home = SftpServerFixture.Home;
     private const int MaxEntries = 1000;
 
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Timeout = SftpServerFixture.Timeout;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private string? _container;
-    private SshTarget _target = null!;
-    private string _fingerprint = "";
-
     public async ValueTask InitializeAsync()
     {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable(EnableVariable) == "1", $"Set {EnableVariable}=1 to run against a real SSH server in Docker.");
-        var start = $"apk add --no-cache openssh >/dev/null && ssh-keygen -A >/dev/null && adduser -D {User} && echo '{User}:{Password}' | chpasswd && exec /usr/sbin/sshd -D -e";
-        _container = (await DockerAsync("run", "-d", "--rm", "-p", "127.0.0.1::22", Image, "sh", "-c", start)).Trim();
-        var port = int.Parse((await DockerAsync("port", _container, "22")).Trim().Split(':')[^1]);
-        _target = new SshTarget("127.0.0.1", port, User, new PasswordAuth(Password));
-        for (var attempt = 0; ; attempt++)
-        {
-            try
-            {
-                await using var shell = await new SshNetConnector().ConnectAsync(_target, null, Timeout, Ct);
-                _fingerprint = shell.HostKey.Fingerprint;
-                return;
-            }
-            catch (SshConnectException) when (attempt < 60)
-            {
-                await Task.Delay(500, Ct);
-            }
-        }
+        Assert.SkipUnless(SftpServerFixture.Enabled, $"Set {SftpServerFixture.EnableVariable}=1 to run against a real SSH server in Docker.");
+        await server.ResetAsync();
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        if (_container is not null) await DockerAsync("rm", "-f", _container);
-    }
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    private Task<ISftpSession> ConnectAsync() => new SshNetSftpConnector().ConnectAsync(_target, _fingerprint, Timeout, Timeout, Ct);
+    private Task<ISftpSession> ConnectAsync() => new SshNetSftpConnector().ConnectAsync(server.Target, server.Fingerprint, Timeout, Timeout, Ct);
 
-    /// <summary>Runs a script as root on the server and returns its output.</summary>
-    private Task<string> RootAsync(string script) => DockerAsync("exec", _container!, "sh", "-c", script);
+    private Task<string> RootAsync(string script) => server.RootAsync(script);
 
-    private Task<string> UserAsync(string script) => DockerAsync("exec", "-u", User, "-w", Home, _container!, "sh", "-c", script);
+    private Task<string> UserAsync(string script) => server.UserAsync(script);
 
     private static MemoryStream Text(string text) => new(Encoding.UTF8.GetBytes(text));
 
@@ -70,9 +42,9 @@ public sealed class RealSftpTests : IAsyncLifetime
     public async Task Connect_AnotherHostKey_IsRefused()
     {
         var error = await Assert.ThrowsAsync<SshConnectException>(() =>
-            new SshNetSftpConnector().ConnectAsync(_target, "SHA256:other", Timeout, Timeout, Ct));
+            new SshNetSftpConnector().ConnectAsync(server.Target, "SHA256:other", Timeout, Timeout, Ct));
         Assert.Equal(SshFailure.HostKeyMismatch, error.Failure);
-        Assert.Equal(_fingerprint, error.PresentedHostKey!.Fingerprint);
+        Assert.Equal(server.Fingerprint, error.PresentedHostKey!.Fingerprint);
     }
 
     [Fact]
@@ -238,15 +210,5 @@ public sealed class RealSftpTests : IAsyncLifetime
 
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
             new(Task.Run(() => Read(new byte[buffer.Length], 0, buffer.Length), cancellationToken));
-    }
-
-    private static async Task<string> DockerAsync(params string[] arguments)
-    {
-        using var process = Process.Start(new ProcessStartInfo("docker", arguments) { RedirectStandardOutput = true, RedirectStandardError = true })!;
-        var error = process.StandardError.ReadToEndAsync();
-        var output = await process.StandardOutput.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        Assert.True(process.ExitCode == 0, $"docker {arguments[0]}: {await error}");
-        return output;
     }
 }
