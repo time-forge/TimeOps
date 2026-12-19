@@ -2,7 +2,8 @@
 # and its vX.Y.Z tag come from GitHub; this workflow never creates a release:
 #   prepare   the tag format and that the tagged commit is on main
 #   test      backend tests on SQLite and Postgres (the SQLite run also measures code coverage: a table on the run's
-#             summary page, report only), frontend lint, typecheck, unit tests and build; the same checks as ci.yml
+#             summary page, report only), frontend lint, typecheck, unit tests and build, hadolint on
+#             the Dockerfile; the same checks as ci.yml
 #   image     the container image per architecture on native runners, pushed by digest to Docker Hub
 #   manifest  after the tests passed: one multi-arch image tagged X.Y.Z, X.Y and latest (not for pre-releases)
 #   release   updates the published release: notes kept (generated when empty), the pull command added once,
@@ -124,6 +125,19 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
+  dockerfile-lint:
+    name: Dockerfile lint
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: deploy/docker/Dockerfile
+
   frontend-checks:
     name: Frontend checks
     needs: prepare
@@ -214,7 +228,7 @@ jobs:
 
   manifest:
     name: Image tags
-    needs: [prepare, backend-tests, frontend-checks, image]
+    needs: [prepare, backend-tests, dockerfile-lint, frontend-checks, image]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

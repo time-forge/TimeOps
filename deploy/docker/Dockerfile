@@ -37,6 +37,9 @@ ARG TARGETARCH
 ARG HELM_VERSION=v4.3.1
 ARG HELM_SHA256_AMD64=0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b
 ARG HELM_SHA256_ARM64=8cf8f66ecbc252ac8f7f06cca68aba88508ddfde3a6a34feb1678ad1694b4f88
+# Not pinned apt versions (DL3008): Debian removes old ones, so a pin breaks the build and misses its security fixes.
+# No pipefail (DL4006): the one pipe starts with `echo`, and `sha256sum -c` decides.
+# hadolint ignore=DL3008,DL4006
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl git sqlite3 \
     && case "$TARGETARCH" in arm64) sum="$HELM_SHA256_ARM64" ;; *) sum="$HELM_SHA256_AMD64" ;; esac \
@@ -52,6 +55,8 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=build /out/ ./
 RUN mkdir /data && chown app:app /data
+# By name (DL3066): the user comes with the base image; Kubernetes sets the number (deploy/k8s/timeops.yaml).
+# hadolint ignore=DL3066
 USER app
 # The base image listens on 8080 (ASPNETCORE_HTTP_PORTS). Behind a TLS proxy, set Network__TrustedProxies to the proxy's
 # network so the sign-in cookie is marked Secure (docs/releases.md "Behind a proxy").

@@ -453,6 +453,14 @@ One review per class: find every place, fix, add tests that send the payloads.
   `backend/Tests/TimeOps.IntegrationTests/FeatureTests/SecurityTest/{Area}/`; the security of one feature stays next to its
   other tests. The rule: `.claude/rules/testing.md`. A folder for a new area comes with its first test. A project of its own
   (`TimeOps.SecurityTests` over a shared `TimeOps.Testing`) only for browser, DAST or fuzz tests.
+- [x] **SEC-105 Property-based tests for hostile input** · S · done 2026-12-19
+  `frontend/src/lib/hostile-input.fuzz.test.ts` (fast-check, 5 000 random inputs per rule, part of `pnpm test`) for what
+  stands between outside text and the browser: `safeRedirect`, `httpUrl` / `chartIconUrl`, `logLineForDisplay`.
+  **Hole** found: `safeRedirect` compared text, but the browser drops tabs and line breaks and resolves dot segments, so
+  `/login?redirect=/%09/evil.com` or `/.//evil.com` passed as a path of this origin (open redirect after signing in; not
+  tried end to end in a browser). Fixed: the address is read with `URL` and must keep the origin, with no path that starts
+  with `//`. Tests: `frontend/src/lib/redirect.test.ts`, red on the old code. Client only: the Api never redirects to an
+  address from a request.
 - [ ] **SEC-102 Scan-style tests** · M · depends on SEC-101
   Every endpoint requires a session unless allowlisted (read from `EndpointDataSource`); every endpoint and hub refuses
   an id of another workspace. New endpoints are covered without a new test.

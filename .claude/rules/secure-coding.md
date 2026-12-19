@@ -62,7 +62,8 @@ open reviews are in `docs/security.md`; the protection library has its own rules
   tabs carry `rel="noreferrer"` (it implies `noopener`).
 - The content security policy (`WebUi.cs`) is not loosened to make a library work: no `unsafe-eval`, no foreign origin.
 - **CSRF:** a GET changes nothing; every write passes `SameOriginGuard`. No CORS for other origins.
-- **Open redirect:** only through `safeRedirect`. No secret or token in a URL, `localStorage` or `sessionStorage`.
+- **Open redirect:** only through `safeRedirect`, which reads the address with `URL` as the browser does (comparing text misses
+  `/\t/evil.com`). A function that guards the browser against outside text also gets a property in `hostile-input.fuzz.test.ts`. No secret or token in a URL, `localStorage` or `sessionStorage`.
 
 ## Requests TimeOps makes (SSRF)
 

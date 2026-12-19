@@ -278,6 +278,7 @@ release's (`release.yml`), on the tagged commit. CI publishes nothing:
 
 - backend tests on SQLite and PostgreSQL (both run to the end, so one failing database does not hide the other);
 - frontend lint, typecheck, unit tests (`pnpm test`) and the production build;
+- hadolint on `deploy/docker/Dockerfile` (a rule that does not fit is ignored next to the line, with the reason);
 - **code coverage** on the SQLite run only (both databases run the same code through EF Core, so their reports are the
   same): a table of line and branch coverage per assembly on the run's summary page, and the HTML report as the
   artifact `coverage-report` (kept 14 days). It is a report: low coverage never fails the run. The numbers merge the

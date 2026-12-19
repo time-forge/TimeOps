@@ -3,6 +3,7 @@
 # the README badges follow the releases.
 #   backend-tests     backend tests on SQLite and Postgres; the SQLite run also measures code coverage and shows one
 #                     table per assembly on the run's summary page (report only, never fails the run)
+#   dockerfile-lint   hadolint on deploy/docker/Dockerfile
 #   frontend-checks   lint, typecheck, unit tests and the production build
 # Publishes nothing.
 name: CI
@@ -91,6 +92,19 @@ jobs:
           path: backend/coverage-report
           retention-days: 14
           if-no-files-found: error
+
+  dockerfile-lint:
+    name: Dockerfile lint
+    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: deploy/docker/Dockerfile
 
   frontend-checks:
     name: Frontend checks
