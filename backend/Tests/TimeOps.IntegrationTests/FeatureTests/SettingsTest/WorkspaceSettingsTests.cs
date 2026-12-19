@@ -106,6 +106,17 @@ public sealed class WorkspaceSettingsTests(ClusterApiFactory api) : IClassFixtur
         Assert.Equal(HttpStatusCode.BadRequest, (await PutAsync(ws, (RuntimeMode)42)).StatusCode);
     }
 
+    /// <summary>A section read in the wrong scope would read (or write) another row: a programming error, refused at once.</summary>
+    [Fact]
+    public async Task Section_InTheWrongScope_Throws()
+    {
+        using var scope = api.Services.CreateScope();
+        var settings = scope.ServiceProvider.GetRequiredService<ISettingValueService>();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => settings.GetAsync(SettingSections.Navigation, null, Ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => settings.GetAsync(SettingSections.TwoFactor, Guid.NewGuid(), Ct));
+    }
+
     [Fact]
     public async Task UnknownWorkspace_ReturnsNotFound()
     {

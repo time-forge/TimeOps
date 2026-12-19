@@ -124,6 +124,18 @@ public sealed class BuildTests(BuildApiFactory api) : IClassFixture<BuildApiFact
         Assert.Equal(done.Run.LastSeq, logs[^1].Seq);
     }
 
+    [Theory]
+    [InlineData("My  Web.App (v2)", "my-web-app-v2:latest")]
+    [InlineData("___", "build:latest")]
+    public async Task Start_PathBuild_WithoutImageName_MakesOneFromTheDirectory(string directory, string image)
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+
+        var done = await BuildToEndAsync(ws, PathBuild(api.Hosts.Add("builder-name"), NewDirectory(directory)));
+
+        Assert.Equal((RunStatus.Succeeded, image), (done.Run.Status, done.Run.Image));
+    }
+
     [Fact]
     public async Task Start_RepositoryBuild_RecordsCommitAndShortShaTag_AndRemovesSnapshot()
     {

@@ -343,6 +343,20 @@ public sealed class SourceRepositoryTests(TimeOpsApiFactory api) : IClassFixture
     }
 
     [Fact]
+    public async Task TestConnection_WithUsernamePasswordCredential_Ok()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var (url, sha) = Fixture();
+        var credential = await CredentialRequests.CreateAsync(ws, CredentialRequests.UsernamePasswordRequest("git-login"));
+
+        var result = await ApiAssert.Success<SourceTestResponse>(await ws.Client.PostAsJsonAsync(Url(ws, "/test"),
+            new TestSourceConnectionRequest(url, credential.Id, null), TestJson.Options, Ct));
+
+        Assert.True(result.Ok);
+        Assert.Equal(sha, result.Sha);
+    }
+
+    [Fact]
     public async Task TestConnection_SshKeyCredential_ReturnsKindNotSupported()
     {
         var ws = await TestWorkspace.CreateAsync(api);

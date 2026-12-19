@@ -84,4 +84,25 @@ public sealed class PlanParserTests
             new PlannedChange(PlannedKind.Container, "custom-name", null, PlannedAction.Unchanged),
         ], plan);
     }
+
+    /// <summary>Verbs this version does not know, and names that only look like <c>project-service-n</c>.</summary>
+    [Fact]
+    public void ParsePlan_UnknownVerbs_AreIgnored_UnusualNamesHaveNoService()
+    {
+        string[] lines =
+        [
+            " DRY-RUN MODE -  web Interrupted",
+            " DRY-RUN MODE -  Container timeops-dry-web-1  Waiting",
+            " DRY-RUN MODE -  Container timeops-dry-job  Creating",
+            " DRY-RUN MODE -  Container timeops-dry-web-blue  Creating",
+        ];
+
+        var plan = DockerClient.ParsePlan(lines, Project);
+
+        Assert.Equal(
+        [
+            new PlannedChange(PlannedKind.Container, "timeops-dry-job", null, PlannedAction.Create),
+            new PlannedChange(PlannedKind.Container, "timeops-dry-web-blue", null, PlannedAction.Create),
+        ], plan);
+    }
 }

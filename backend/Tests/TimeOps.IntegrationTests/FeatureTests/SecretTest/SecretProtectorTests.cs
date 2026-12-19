@@ -31,6 +31,13 @@ public sealed class SecretProtectorTests(TimeOpsApiFactory api) : IClassFixture<
     }
 
     [Theory]
+    [InlineData("no scheme")]
+    [InlineData(":empty")]
+    [InlineData("dp9:later")]
+    public void Decrypt_UnknownScheme_Throws(string ciphertext) =>
+        Assert.Throws<InvalidOperationException>(() => Protector().Decrypt(ciphertext, Scope));
+
+    [Theory]
     [MemberData(nameof(AppTest.SourceFormats.ManifestNames), MemberType = typeof(AppTest.SourceFormats))]
     public void RoundTrip_ApplicationSource_IsExact(string format)
     {

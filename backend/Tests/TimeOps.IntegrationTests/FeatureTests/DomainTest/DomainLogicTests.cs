@@ -64,6 +64,33 @@ public sealed class DomainLogicTests
     }
 
     [Fact]
+    public void Evaluate_Ipv6_ComparesAddresses_NotTheirSpelling()
+    {
+        var both = new PublicAddresses(Ip, Ip6);
+        Assert.Equal(DomainDnsStatus.Ok, Evaluate([Ip], ["2001:DB8:0:0::10"], both).Status);
+        Assert.Equal(DomainDnsStatus.Mismatch, Evaluate([Ip], ["2001:db8::11"], both).Status);
+        Assert.Equal(DomainDnsStatus.Mismatch, Evaluate([Ip], [Ip6, "2001:db8::11"], both).Status);
+        Assert.Equal(DomainDnsStatus.Mismatch, Evaluate([Ip], ["not-an-address"], both).Status);
+    }
+
+    [Fact]
+    public void Evaluate_Ipv6OnlyHost_NeedsNoARecord_AndRefusesOne()
+    {
+        var v6Only = new PublicAddresses(null, Ip6);
+        Assert.Equal(DomainDnsStatus.Ok, Evaluate([], [Ip6], v6Only).Status);
+
+        var stale = Evaluate([Ip], [Ip6], v6Only);
+        Assert.Equal((DomainDnsStatus.Mismatch, DomainDnsChecker.MismatchHint), (stale.Status, stale.Hint));
+    }
+
+    [Fact]
+    public void Evaluate_OnlyTheAaaaRecordExists_IsMissingTheARecord()
+    {
+        var result = Evaluate([], [Ip6], new PublicAddresses(Ip, Ip6));
+        Assert.Equal((DomainDnsStatus.Missing, DomainDnsChecker.MissingHint), (result.Status, result.Hint));
+    }
+
+    [Fact]
     public void Suggest_OnlyDomainsNotOk_AndBindLines()
     {
         var suggester = new DnsRecordSuggester();
@@ -88,6 +115,17 @@ public sealed class DomainLogicTests
         Assert.Matches("^shop-[a-z0-9]{6}\\.203-0-113-10\\.sslip\\.io$", name.Value.Value);
         Assert.True(name.Value.IsSslip);
         Assert.Null(factory.Create("shop", new PublicAddresses(null, Ip6)));
+    }
+
+    [Fact]
+    public void Sslip_LongName_IsCut_WithoutADoubleHyphen_AndNeedsAnIpv4Address()
+    {
+        var factory = new SslipDomainFactory();
+        var name = factory.Create(new string('a', 39) + "-" + new string('b', 20), V4Only);
+        Assert.NotNull(name);
+        Assert.Matches("^a{39}-[a-z0-9]{6}\\.203-0-113-10\\.sslip\\.io$", name.Value.Value);
+        Assert.Null(factory.Create("shop", new PublicAddresses("not-an-address", null)));
+        Assert.Null(factory.Create("shop", new PublicAddresses(Ip6, null)));
     }
 
     [Fact]

@@ -66,6 +66,40 @@ public sealed class MasterKeyTests(TimeOpsApiFactory api) : IClassFixture<TimeOp
     }
 
     [Fact]
+    public void Cipher_UnknownVersion_Fails()
+    {
+        var key = NewKey();
+        var payload = MasterKeyCipher.Encrypt(key, "secret"u8, AssociatedData);
+        payload[0] = MasterKeyCipher.Version + 1;
+
+        Assert.Throws<CryptographicException>(() => MasterKeyCipher.Decrypt(key, payload, AssociatedData));
+    }
+
+    [Fact]
+    public void MasterKey_WrongLength_IsRefused_WithoutShowingIt()
+    {
+        var shorter = RandomNumberGenerator.GetBytes(MasterKey.Length - 1);
+
+        var error = Assert.Throws<ArgumentException>(() => MasterKey.FromBytes(shorter));
+
+        Assert.DoesNotContain(Convert.ToBase64String(shorter), error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("c2hvcnQ=")]
+    [InlineData("not base64!")]
+    public void Source_MissingOrInvalidKey_Throws_WithoutShowingIt(string? configured)
+    {
+        var source = new ConfiguredMasterKeySource(Microsoft.Extensions.Options.Options.Create(new EncryptionOptions { MasterKey = configured }));
+
+        var error = Assert.Throws<InvalidOperationException>(() => source.Get());
+
+        Assert.Contains(EncryptionOptions.MasterKeySetting, error.Message, StringComparison.Ordinal);
+        if (configured is not null) Assert.DoesNotContain(configured, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void MasterKey_ToString_ShowsTheIdOnly()
     {
         var key = NewKey();

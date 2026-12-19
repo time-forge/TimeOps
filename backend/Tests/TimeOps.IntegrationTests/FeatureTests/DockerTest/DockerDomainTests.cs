@@ -314,6 +314,25 @@ public sealed class DockerDomainTests(DockerApiFactory api) : IClassFixture<Dock
             DomainErrors.Codes.NotFound);
     }
 
+    /// <summary>The template's web interface comes first, then its connection; a service neither names gets port 80.</summary>
+    [Theory]
+    [InlineData("rabbitmq", "rabbitmq", 15672)]
+    [InlineData("postgres", "db", 5432)]
+    [InlineData("wordpress", "wordpress", 80)]
+    public async Task Domains_OfATemplate_OfferItsMainServiceAndPort(string template, string service, int port)
+    {
+        var host = await HostAsync();
+        var app = await ApiAssert.Success<DockerAppResponse>(await host.Ws.Client.PostAsJsonAsync(host.Ws.Url(DockerAppEndpoints.Group),
+            new CreateDockerAppRequest(host.Docker.Id, "shop", null, null, null, template, new Dictionary<string, string?>(), null), TestJson.Options, Ct));
+
+        var list = await ListAsync(host.Ws, app.Id);
+
+        Assert.Equal(service, list.Services[0]);
+        Assert.Equal(port, list.DefaultPorts[service]);
+        Assert.All(list.Services.Skip(1), s => Assert.Equal(80, list.DefaultPorts[s]));
+        Assert.Equal(port, (await DomainAsync(host.Ws, app.Id, $"{template}.example.com", service)).Port);
+    }
+
     [Fact]
     public async Task CreateDomain_LimitReached_ReturnsConflict()
     {

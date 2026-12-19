@@ -355,6 +355,76 @@ public sealed class DockerClientTests : IDisposable
         Assert.False(DockerClient.CutLog("short\n").Truncated);
     }
 
+    [Fact]
+    public void CutLog_OneLineOverTheLimit_IsKept()
+    {
+        var line = new string('b', DockerClient.MaxLogBytes + 1);
+
+        Assert.Equal(new ContainerLog(line, true), DockerClient.CutLog(line));
+    }
+
+    [Fact]
+    public void ParseProjects_ReadsArrayAndLines_MissingFieldsAreEmpty()
+    {
+        const string lines = "warning: something\n{\"Name\":\"shop\",\"Status\":\"running(1)\",\"ConfigFiles\":\"/a.yml\"}\n{\"Name\":\"blog\"}\n";
+
+        Assert.Equal([new ComposeProjectInfo("shop", "running(1)", "/a.yml"), new ComposeProjectInfo("blog", "", "")], DockerClient.ParseProjects(lines));
+        Assert.Equal([new ComposeProjectInfo("", "", "")], DockerClient.ParseProjects("[{}]"));
+        Assert.Empty(DockerClient.ParseProjects("null\n"));
+        Assert.Empty(DockerClient.ParseProjects(" \n"));
+    }
+
+    [Fact]
+    public async Task Up_LongErrorLine_IsCutInTheMessage()
+    {
+        await Client.WriteAsync(_project, Compose, null, Ct);
+        _host.Environment["FAKE_DOCKER_FAIL"] = "up";
+        _host.Environment["FAKE_DOCKER_FAIL_MESSAGE"] = new string('e', 20_000);
+
+        var error = await Assert.ThrowsAsync<DockerCommandException>(() => Client.UpAsync(_project, 120, (_, _) => { }, Ct));
+
+        Assert.Equal(DockerFailure.CommandFailed, error.Failure);
+        Assert.InRange(error.Message.Length, 100, 10_000);
+    }
+
+    [Theory]
+    [InlineData("pg_data", true)]
+    [InlineData("0a.b-c", true)]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("-v", false)]
+    [InlineData("a/b", false)]
+    [InlineData("../etc", false)]
+    [InlineData("a\n", false)]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public void VolumeRef_IsADockerName(string? name, bool valid) => Assert.Equal(valid, VolumeRef.IsValid(name));
+
+    [Theory]
+    [InlineData("nginx:1.27", true)]
+    [InlineData("registry.example.com:5000/shop/web:v1", true)]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("nginx", false)]
+    [InlineData("Nginx:1", false)]
+    [InlineData("nginx:1?force=1", false)]
+    [InlineData("a/../b:1", false)]
+    [InlineData("nginx:1\n", false)]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public void ImageTagRef_IsANameWithATag(string? reference, bool valid) => Assert.Equal(valid, ImageTagRef.IsValid(reference));
+
+    [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public void Refs_OverTheLengthLimit_AreRefused()
+    {
+        Assert.True(VolumeRef.IsValid(new string('v', VolumeRef.MaxLength)));
+        Assert.False(VolumeRef.IsValid(new string('v', VolumeRef.MaxLength + 1)));
+        Assert.False(ImageTagRef.IsValid(new string('i', ImageTagRef.MaxLength) + ":1"));
+    }
+
+    [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public void ComposeProject_InvalidName_Throws() => Assert.Throws<ArgumentException>(() => new ComposeProject("shop;rm"));
+
     [Theory]
     [InlineData("shop", true)]
     [InlineData("my-app-2", true)]

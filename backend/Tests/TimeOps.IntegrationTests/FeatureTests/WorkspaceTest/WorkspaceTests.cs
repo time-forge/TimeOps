@@ -48,6 +48,19 @@ public sealed class WorkspaceTests(TimeOpsApiFactory api) : IClassFixture<TimeOp
         Assert.Null(created.UpdatedAt);
     }
 
+    [Theory]
+    [InlineData("42 Answers {v2}", "^workspace-42-answers-v2$")]
+    [InlineData("Dots... & ~dashes~ --", "^dots-dashes$")]
+    [InlineData("!!!", "^workspace(-[0-9]+)?$")]
+    [InlineData("日本", "^workspace(-[0-9]+)?$")]
+    public async Task Create_WithoutSlug_NameWithOtherCharacters_StillGetsAValidSlug(string name, string expected)
+    {
+        var created = await ApiAssert.Success<WorkspaceResponse>(await _client.PostAsJsonAsync(Route, new CreateWorkspaceRequest(name, null, null), Ct));
+
+        Assert.Matches(expected, created.Slug);
+        Assert.True(Workspace.IsValidSlug(created.Slug));
+    }
+
     [Fact]
     public async Task Create_SameNameTwice_AddsNumericSuffix()
     {

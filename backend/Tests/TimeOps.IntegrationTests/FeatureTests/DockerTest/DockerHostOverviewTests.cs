@@ -151,6 +151,15 @@ public sealed class DockerHostOverviewTests(DockerApiFactory api) : IClassFixtur
     }
 
     [Fact]
+    public async Task Overview_NoSampledMountHoldsTheDataRoot_HasNoDisk()
+    {
+        var (ws, hostId, _) = await HostAsync();
+        await SampleAsync(hostId, new ServerFilesystem("/data", "/dev/sdb1", "ext4", 50 * GiB, 20 * GiB));
+
+        Assert.Null((await OverviewAsync(ws, hostId)).Disk);
+    }
+
+    [Fact]
     public async Task Overview_InfoUnreadable_ReturnsBadGateway()
     {
         var (ws, hostId, _) = await HostAsync(FakeDockerApi.NoInfoPrefix);

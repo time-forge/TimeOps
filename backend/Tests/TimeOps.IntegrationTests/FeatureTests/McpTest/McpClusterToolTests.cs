@@ -115,6 +115,27 @@ public sealed class McpClusterToolTests(McpApplicationToolTests.McpClusterApiFac
         Assert.Equal(ClusterKinds.Pods, list.GetProperty("kind").GetString());
     }
 
+    /// <summary>Search also matches the namespace, and an object without one (a node) is searched by name.</summary>
+    [Fact]
+    public async Task ListResources_Search_MatchesNameOrNamespace()
+    {
+        var (ws, cluster, client) = await SetupAsync();
+        await using var _ = client;
+        var ns = Ns();
+        SeedPod(ns, "by-namespace");
+
+        var (podError, pods) = await CallAsync(client, ClusterTools.ListClusterResourcesName,
+            Args(ws, cluster, (ClusterTools.KindArgument, ClusterKinds.Pods), (ClusterTools.SearchArgument, ns.ToUpperInvariant())));
+        var (nodeError, nodes) = await CallAsync(client, ClusterTools.ListClusterResourcesName,
+            Args(ws, cluster, (ClusterTools.KindArgument, ClusterKinds.Nodes), (ClusterTools.SearchArgument, "no-such-" + ns)));
+
+        Assert.False(podError, pods);
+        Assert.Equal("by-namespace", Assert.Single(JsonDocument.Parse(pods).RootElement.GetProperty("items").EnumerateArray())
+            .GetProperty("meta").GetProperty("name").GetString());
+        Assert.False(nodeError, nodes);
+        Assert.Equal(0, JsonDocument.Parse(nodes).RootElement.GetProperty("total").GetInt32());
+    }
+
     [Fact]
     public async Task ListResources_NamespaceFilter_OnlyThatNamespace()
     {
@@ -192,6 +213,7 @@ public sealed class McpClusterToolTests(McpApplicationToolTests.McpClusterApiFac
     [InlineData("pod")]
     [InlineData("Pod")]
     [InlineData("PODS")]
+    [InlineData(" po ")]
     public async Task ListResources_KindAliases_AreAccepted(string kind)
     {
         var (ws, cluster, client) = await SetupAsync();
@@ -201,6 +223,29 @@ public sealed class McpClusterToolTests(McpApplicationToolTests.McpClusterApiFac
 
         Assert.False(isError, text);
         Assert.Equal(ClusterKinds.Pods, JsonDocument.Parse(text).RootElement.GetProperty("kind").GetString());
+    }
+
+    /// <summary>Nodes and namespaces live in no namespace: the argument may be left out.</summary>
+    [Theory]
+    [InlineData("node", "/api/v1/nodes/", "Node")]
+    [InlineData("ns", "/api/v1/namespaces/", "Namespace")]
+    public async Task GetResource_ClusterScopedKind_NeedsNoNamespace(string kind, string path, string kubeKind)
+    {
+        var (ws, cluster, client) = await SetupAsync();
+        await using var _ = client;
+        var name = "obj-" + Guid.NewGuid().ToString("N")[..6];
+        api.Kube.Objects[path + name] = new JsonObject
+        {
+            ["kind"] = kubeKind,
+            ["metadata"] = new JsonObject { ["name"] = name, ["uid"] = "uid-" + name, ["resourceVersion"] = "1" },
+            ["status"] = new JsonObject { ["phase"] = "Active" },
+        };
+
+        var (isError, text) = await CallAsync(client, ClusterTools.GetClusterResourceName,
+            Args(ws, cluster, (ClusterTools.KindArgument, kind), (ClusterTools.NameArgument, name)));
+
+        Assert.False(isError, text);
+        Assert.Contains(name, text);
     }
 
     [Fact]

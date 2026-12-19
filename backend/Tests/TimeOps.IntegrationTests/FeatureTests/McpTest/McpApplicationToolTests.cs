@@ -10,6 +10,7 @@ using TimeOps.Contracts.Common;
 using TimeOps.Domains.Entities;
 using TimeOps.IntegrationTests.FeatureTests.AppTest;
 using TimeOps.IntegrationTests.FeatureTests.ClusterTest;
+using TimeOps.IntegrationTests.FeatureTests.EnvironmentTest;
 using TimeOps.IntegrationTests.FeatureTests.SecretStoreTest;
 using TimeOps.IntegrationTests.Infrastructure;
 using TimeOps.Mcp;
@@ -421,6 +422,90 @@ public sealed class McpApplicationToolTests(McpApplicationToolTests.McpClusterAp
 
         Assert.False(isError, text);
         Assert.Equal(LogLine + "\n", text);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    [InlineData(ApplicationPodTools.MaxSinceMinutes + 1)]
+    public async Task PodLogs_SinceOutOfRange_IsToolError(int sinceMinutes)
+    {
+        var applied = await AppliedAsync();
+        await using var client = await ConnectAsync(applied.Ws);
+
+        var (isError, text) = await CallAsync(client, ApplicationPodTools.GetApplicationPodLogsName,
+            LogArgs(applied, more: [(ApplicationPodTools.ContainerArgument, "web"), (ApplicationPodTools.SinceMinutesArgument, sinceMinutes)]));
+
+        Assert.True(isError);
+        Assert.EndsWith(ApplicationPodTools.SinceMinutesMessage, text);
+    }
+
+    [Fact]
+    public async Task PodLogs_SinceMinutes_IsSentAsSeconds()
+    {
+        var applied = await AppliedAsync();
+        StubLog(applied, LogLine + "\n");
+        await using var client = await ConnectAsync(applied.Ws);
+
+        var (isError, text) = await CallAsync(client, ApplicationPodTools.GetApplicationPodLogsName,
+            LogArgs(applied, more: [(ApplicationPodTools.ContainerArgument, "web"), (ApplicationPodTools.SinceMinutesArgument, 5)]));
+
+        Assert.False(isError, text);
+        Assert.Contains(api.Kube.Requests, r => r.PathAndQuery.StartsWith($"/api/v1/namespaces/{applied.Ns}/pods/{PodName}/log", StringComparison.Ordinal)
+                                                && r.PathAndQuery.Contains("sinceSeconds=300", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task PodLogs_OneHugeLine_KeepsItsEnd()
+    {
+        var applied = await AppliedAsync();
+        StubLog(applied, new string('x', ApplicationPodTools.MaxOutputBytes) + LogLine);
+        await using var client = await ConnectAsync(applied.Ws);
+
+        var (isError, text) = await CallAsync(client, ApplicationPodTools.GetApplicationPodLogsName,
+            LogArgs(applied, more: [(ApplicationPodTools.ContainerArgument, "web")]));
+
+        Assert.False(isError, text);
+        Assert.StartsWith(ApplicationPodTools.CutLine, text);
+        Assert.EndsWith(LogLine, text);
+    }
+
+    [Fact]
+    public async Task PodLogs_SeveralContainersWithoutInit_ListsThemOnly_NoPodLeft_SaysSo()
+    {
+        var applied = await AppliedAsync();
+        var podPath = $"/api/v1/namespaces/{applied.Ns}/pods/{PodName}";
+        ((JsonObject)api.Kube.Objects[podPath]["spec"]!).Remove("initContainers");
+        await using var client = await ConnectAsync(applied.Ws);
+
+        var (_, choose) = await CallAsync(client, ApplicationPodTools.GetApplicationPodLogsName, LogArgs(applied));
+        Assert.EndsWith(ApplicationPodTools.ChooseContainerMessage(PodName, ["web", "proxy"], []), choose);
+        Assert.DoesNotContain("init containers", choose, StringComparison.Ordinal);
+
+        Assert.True(api.Kube.Objects.Remove(podPath));
+        var (isError, gone) = await CallAsync(client, ApplicationPodTools.GetApplicationPodLogsName, LogArgs(applied));
+        Assert.True(isError);
+        Assert.EndsWith("The application has no pods right now.", gone);
+    }
+
+    [Fact]
+    public async Task ListAndStatus_ShowTheEnvironmentOfTheApplication()
+    {
+        var ws = await TestWorkspace.CreateAsync(api);
+        var clusterId = (await ClusterRequests.CreateAsync(ws)).Id;
+        var environment = await EnvironmentRequests.CreateAsync(ws, EnvironmentRequests.Create("staging"));
+        await AppTests.CreateAsync(ws, new CreateAppRequest(clusterId, "web", Ns(), AppSourceType.Yaml, null, null, null, null,
+            "apiVersion: v1\nkind: ConfigMap\nmetadata: { name: web }\n", false, false, null, EnvironmentId: environment.Id));
+        await using var client = await ConnectAsync(ws);
+
+        var (listError, list) = await CallAsync(client, ApplicationTools.ListApplicationsName, Args(ws));
+        var (statusError, status) = await CallAsync(client, ApplicationTools.GetApplicationStatusName, Args(ws, (ApplicationTools.ApplicationArgument, "web")));
+
+        Assert.False(listError, list);
+        Assert.Equal("staging", Assert.Single(Json(list).GetProperty("items").EnumerateArray()).GetProperty("environment").GetString());
+        Assert.False(statusError, status);
+        Assert.Equal("staging", Json(status).GetProperty("application").GetProperty("environment").GetString());
+        Assert.False(Json(status).TryGetProperty("lastRun", out var lastRun) && lastRun.ValueKind != JsonValueKind.Null); // never applied
     }
 
     /// <summary>MCP on, stub Kubernetes API (the committed appsettings.json may set Mcp either way).</summary>
