@@ -406,8 +406,13 @@ One review per class: find every place, fix, add tests that send the payloads.
 - [ ] **SEC-83 Desktop release integrity** · M
   Signed `SHA256SUMS` (the installer checks against a file from the same place), updater key in a protected
   environment with approval, Developer ID signing on macOS.
-- [ ] **SEC-84 Repository protection** · S
+- [~] **SEC-84 Repository protection** · S · started 2026-12-19
   Release secrets in protected GitHub environments, branch protection on `main`, signed tags.
+  2026-12-19: ruleset `main protection` on the default branch (restrict deletions, block force pushes; no pull request
+  or status check required, CI runs by hand) is saved but **not enforced**: GitHub enforces rulesets on a private
+  repository of a personal account only with GitHub Pro / Team. It applies by itself once the repository is public
+  or the plan allows it. The branch `badges` stays out of it (CI force-pushes it). Still to do: protected
+  environments for the release secrets, signed tags.
 - [ ] **SEC-85 Known advisory: `ws` through `@microsoft/signalr`** · S
   Used only on Node (the browser has its own WebSocket), so not reachable; override to `>=7.5.14` for a clean audit.
 

@@ -18,9 +18,15 @@ jobs:
     name: Scorecard
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Read-only. On a private repository Scorecard also queries commits with their pull requests and the checks that
+    # ran; without issues, pull-requests and checks it fails with "Resource not accessible by integration"
+    # (ListCommits; scorecard-action README "Additional permissions for private repositories").
     permissions:
       contents: read
       actions: read
+      issues: read
+      pull-requests: read
+      checks: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

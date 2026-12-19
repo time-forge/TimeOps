@@ -17,6 +17,20 @@ updates:
     cooldown:
       default-days: 3
       semver-major-days: 7
+    # Packages that ship with .NET follow the runtime: 10.0.x on .NET 10 (AGENTS.md "Decisions"), never 11.x.
+    ignore:
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL" # follows EF Core's major version
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotnet-ef"
+        update-types: ["version-update:semver-major"]
     groups:
       nuget-minor-and-patch:
         update-types: [minor, patch]
@@ -24,7 +38,8 @@ updates:
     commit-message:
       prefix: "chore(deps)"
 
-  # The .NET SDK pinned in backend/global.json.
+  # The .NET SDK pinned in backend/global.json: patches of .NET 10 only. .NET 10 is the LTS the project stays on
+  # (AGENTS.md "Decisions"); .NET 11 is STS and moving is a decision, not an update.
   - package-ecosystem: dotnet-sdk
     directory: /backend
     schedule:
@@ -32,6 +47,9 @@ updates:
       day: monday
     cooldown:
       default-days: 3
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "chore(deps)"
 
