@@ -2,7 +2,7 @@
 # release runs the same checks on the tagged commit (release.yml), and the README badges follow the releases.
 #   backend-tests     backend tests on SQLite and Postgres; the SQLite run also measures code coverage and shows one
 #                     table per assembly on the run's summary page (report only, never fails the run), and runs the
-#                     SFTP tests against a real OpenSSH container (TIMEOPS_SFTP_E2E)
+#                     SSH and SFTP tests against a real OpenSSH container (TIMEOPS_SFTP_E2E)
 #   dockerfile-lint   hadolint on deploy/docker/Dockerfile
 #   secret-scan       Gitleaks over the whole git history (.github/scripts/gitleaks.sh, known findings in .gitleaksignore)
 #   frontend-checks   lint, typecheck, unit tests and the production build
@@ -43,7 +43,7 @@ jobs:
       matrix:
         include:
           # Coverage once: both databases run the same code through EF Core, so their reports are the same.
-          # The SFTP tests against a real OpenSSH container (RealSftpTests, ~10 s) need no database, so once too.
+          # The SSH and SFTP tests against a real OpenSSH container (RealSshTests, RealSftpTests, ~15 s) need no database, so once too.
           - provider: sqlite
             coverage: true
             sftp-e2e: "1"

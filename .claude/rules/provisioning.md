@@ -73,7 +73,7 @@ update it when the profile format or step semantics change.
 - Files: `ISftpConnector` → `ISftpSession` (SSH.NET `SftpClient`, login user's rights, no sudo). Login and host key check are
   shared with the shell in `SshNetConnection`. **Never call `SftpClient.Delete*` / `RenameFile` on a path the user picked**:
   they resolve links first and hit the target; act on the entry from its folder's listing. Changes here run
-  `TIMEOPS_SFTP_E2E=1` (`RealSftpTests`, one OpenSSH container shared through `SftpServerFixture`, reset before each test;
+  `TIMEOPS_SFTP_E2E=1` (`RealSftpTests`, one OpenSSH container shared through `SshServerFixture`, reset before each test;
   ci.yml and release.yml run them in the SQLite job). Spec: `2026-12-15-server-files-design.md`.
 - Interactive terminal: `IRemoteShell.OpenTerminalAsync(TerminalSize)` → `ITerminalSession` (SSH.NET `ShellStream`,
   `xterm-256color`). The session **owns the connection** (disposing it closes the client; the shell is not used or
@@ -88,6 +88,8 @@ update it when the profile format or step semantics change.
   fixed relay commands only (`docker system dial-stdio`); no value in the command. The interface's default throws
   `NotSupportedException` so test doubles need not implement it.
 - The CLI reads keys from the path in `cluster.yaml` / `CredentialRef`; it never copies key material into the DB.
+- Changes to the SSH.NET adapters (`SshNetConnector`, `SshNetStream`, `SshNetTerminalSession`, `SshNetConnection`) run
+  `TIMEOPS_SFTP_E2E=1` too: `RealSshTests` (login, host key, commands, streams, terminal, port forward) on the same container.
 
 ## Tests
 

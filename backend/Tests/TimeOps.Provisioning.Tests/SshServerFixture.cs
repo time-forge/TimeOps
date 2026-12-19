@@ -5,11 +5,11 @@ using Xunit;
 namespace TimeOps.Provisioning.Tests;
 
 /// <summary>
-/// One real OpenSSH server in a container, shared by all <see cref="RealSftpTests"/> (<c>TIMEOPS_SFTP_E2E=1</c>, needs Docker):
-/// installing OpenSSH once instead of once per test. Each test calls <see cref="ResetAsync"/> first, so no test sees what
-/// another one left behind.
+/// One real OpenSSH server in a container, shared by <see cref="RealSftpTests"/> and <see cref="RealSshTests"/> through
+/// <see cref="SshServerCollection"/> (<c>TIMEOPS_SFTP_E2E=1</c>, needs Docker): OpenSSH is installed once, not once per test.
+/// Each test calls <see cref="ResetAsync"/> first, so no test sees what another one left behind.
 /// </summary>
-public sealed class SftpServerFixture : IAsyncLifetime
+public sealed class SshServerFixture : IAsyncLifetime
 {
     public const string EnableVariable = "TIMEOPS_SFTP_E2E";
     public const string User = "deploy";
@@ -34,7 +34,9 @@ public sealed class SftpServerFixture : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         if (!Enabled) return;
-        var start = $"apk add --no-cache openssh >/dev/null && ssh-keygen -A >/dev/null && cp {Config} {Config}.orig"
+        // Alpine turns TCP forwarding off; RealSshTests forwards a port, as TimeOps does to reach the k3s API.
+        var start = $"apk add --no-cache openssh >/dev/null && ssh-keygen -A >/dev/null"
+            + $" && sed -i '/^AllowTcpForwarding/d' {Config} && sed -i '1i AllowTcpForwarding yes' {Config} && cp {Config} {Config}.orig"
             + $" && adduser -D {User} && echo '{User}:{Password}' | chpasswd && exec /usr/sbin/sshd -D -e";
         _container = (await DockerAsync("run", "-d", "--rm", "-p", "127.0.0.1::22", Image, "sh", "-c", start)).Trim();
         var port = int.Parse((await DockerAsync("port", _container, "22")).Trim().Split(':')[^1]);
@@ -60,7 +62,7 @@ public sealed class SftpServerFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Empties the login user's home and <c>/srv/app</c>, and puts the server's configuration back (then waits until SFTP
+    /// Empties the login user's home (authorized keys included) and <c>/srv/app</c>, and puts the server's configuration back (then waits until SFTP
     /// answers again), so each test starts from the same server.
     /// </summary>
     public async Task ResetAsync()
@@ -98,4 +100,11 @@ public sealed class SftpServerFixture : IAsyncLifetime
         Assert.True(process.ExitCode == 0, $"docker {arguments[0]}: {await error}");
         return output;
     }
+}
+
+/// <summary>The tests that use the real SSH server: one server for all of them, and they run one after another.</summary>
+[CollectionDefinition(Name)]
+public sealed class SshServerCollection : ICollectionFixture<SshServerFixture>
+{
+    public const string Name = "Real SSH server";
 }

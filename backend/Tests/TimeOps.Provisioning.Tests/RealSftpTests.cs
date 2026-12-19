@@ -8,20 +8,21 @@ namespace TimeOps.Provisioning.Tests;
 /// <summary>
 /// The SFTP session against a real OpenSSH server in a container (<c>TIMEOPS_SFTP_E2E=1</c>, needs Docker). What matters here
 /// cannot be faked: links, rights, modes and owners, as the server answers them. The tests share one server
-/// (<see cref="SftpServerFixture"/>), reset before each test.
+/// (<see cref="SshServerFixture"/>), reset before each test.
 /// </summary>
-public sealed class RealSftpTests(SftpServerFixture server) : IClassFixture<SftpServerFixture>, IAsyncLifetime
+[Collection(SshServerCollection.Name)]
+public sealed class RealSftpTests(SshServerFixture server) : IAsyncLifetime
 {
-    private const string Home = SftpServerFixture.Home;
+    private const string Home = SshServerFixture.Home;
     private const int MaxEntries = 1000;
 
-    private static readonly TimeSpan Timeout = SftpServerFixture.Timeout;
+    private static readonly TimeSpan Timeout = SshServerFixture.Timeout;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public async ValueTask InitializeAsync()
     {
-        Assert.SkipUnless(SftpServerFixture.Enabled, $"Set {SftpServerFixture.EnableVariable}=1 to run against a real SSH server in Docker.");
+        Assert.SkipUnless(SshServerFixture.Enabled, $"Set {SshServerFixture.EnableVariable}=1 to run against a real SSH server in Docker.");
         await server.ResetAsync();
     }
 
