@@ -1,5 +1,9 @@
 # Security plan
 
+**To report a vulnerability, see the security policy:
+[SECURITY.md](https://github.com/time-forge/TimeOps/blob/main/SECURITY.md)** (private report through GitHub, never a
+public issue). Scorecard reads this file as a security policy too, so it carries the link.
+
 The security work of TimeOps in one list: every item has an id (`SEC-xx`), a reason, a size, what it depends on and a
 status. Work through it item by item; a spec, PR or commit names the id it implements.
 
@@ -421,9 +425,9 @@ One review per class: find every place, fix, add tests that send the payloads.
 ## 10. Deployment hardening
 
   Done 2026-12-19: `overrides` in `frontend/pnpm-workspace.yaml` (`ws@<7.5.14: ^7.5.14`, resolves 7.5.15), with the
-  same floor for `cross-spawn` (`<7.1.1: ^7.1.2`, through eslint) and `vite` raised to `^8.3.8`. Left: `minimatch` 10
-  through eslint (moderate, lint only; the fix is in 11) and `glib` in the desktop shell (the fix needs gtk-rs 0.20,
-  waiting for tauri).
+  same floors for `cross-spawn` (`<7.1.1: ^7.1.2`) and `minimatch` (`>=10 <11.0.8: ^11.0.8`), both through eslint,
+  and `vite` raised to `^8.3.8`; `pnpm audit` finds nothing. Left: `glib` and other crates in the desktop shell (the
+  fixes need gtk-rs 0.20, waiting for tauri).
 - [ ] **SEC-90 Container hardening** · S
   Read-only root file system with an `emptyDir` / tmpfs for `/tmp`, resource limits, a fixed Docker subnet.
 - [ ] **SEC-91 Kubernetes manifest** · M
