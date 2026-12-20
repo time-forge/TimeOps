@@ -16,8 +16,8 @@ Apache-2.0 with no proprietary parts.
 
 ## Why TimeOps
 
-- **From a bare server, not from a ready cluster.** Provisioning profiles install Docker, k3s and Helm and harden
-  the host, step by step (`check` → `run` → re-check), so a run can be repeated safely.
+- **From a bare server, not from a ready cluster.** Provisioning profiles install Docker, k3s and Helm and set up
+  the firewall, step by step (`check` → `run` → re-check), so a run can be repeated safely.
 - **Docker and Kubernetes in one model.** One set of environments, variable groups and credentials serves both
   runtimes. Move up to Kubernetes without changing tools.
 - **Agentless.** TimeOps reaches servers over SSH and clusters through their API. Nothing calls back, so TimeOps can
@@ -30,7 +30,7 @@ Apache-2.0 with no proprietary parts.
 
 | Area | What you get |
 |---|---|
-| **Provisioning** | Servers over SSH with pinned host keys; YAML profiles (base hardening, Docker, k3s, Helm CLI, and their uninstall); repeatable runs with live logs; a browser terminal on every server |
+| **Provisioning** | Servers over SSH with pinned host keys; YAML profiles (base packages and firewall, Docker, k3s, Helm CLI, and their uninstall); repeatable runs with live logs; a browser terminal on every server |
 | **Docker** | Docker hosts, apps from a compose file or from 44 templates (PostgreSQL, MySQL, Redis, n8n, WordPress, Gitea, Keycloak, Grafana…); plan / apply; resource limits; containers, images and volumes per host |
 | **Domains & HTTPS** | One Traefik proxy per Docker host (file provider, no socket); domains apart from apps, applied at once without a restart; Let's Encrypt |
 | **Kubernetes** | Applications from Helm repositories, OCI charts, plain YAML or Git; plan / apply / uninstall with server-side apply; live resource tree, health, events, pod logs and a pod terminal |
@@ -54,7 +54,7 @@ does **out of the box**, as its own documentation describes it: ✅ built in, �
 | **Provisioning** | | | | | | | | |
 | Prepare a bare server over SSH (installs Docker) | ✅ | ✅ | ✅ | ◐ ¹ | ❌ ² | ✅ | ❌ | ❌ |
 | Install k3s on a server | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
-| Host hardening (firewall, SSH) as repeatable steps | ✅ | ❌ ³ | ◐ ⁴ | ❌ | ◐ ⁵ | ❌ | ❌ | ❌ |
+| Host hardening (firewall, SSH) as repeatable steps | ◐ ¹⁹ | ❌ ³ | ◐ ⁴ | ❌ | ◐ ⁵ | ❌ | ❌ | ❌ |
 | Runs outside what it manages, no agent | ✅ | ◐ ⁶ | ◐ ⁷ | ❌ ⁸ | ❌ ⁸ | ✅ | ❌ ⁹ | ◐ ⁹ |
 | **Docker** | | | | | | | | |
 | Web UI | ✅ | ✅ | ✅ | ✅ | ◐ paid | ❌ | ✅ | ✅ |
@@ -106,6 +106,7 @@ does **out of the box**, as its own documentation describes it: ✅ built in, �
 17. Fixed roles (Owner, Admin, Member) with per-resource access levels.
 18. On purpose: data backups are left to dedicated tools (Velero, the database operator's own backups), with tested
     walkthroughs: [PostgreSQL with CloudNativePG](docs/user-guide/walkthroughs/postgres-cnpg-backup.md).
+19. Firewall only (the `base` profile); SSH hardening is on the roadmap.
 
 **Argo CD** is not a PaaS: it is a GitOps delivery tool for Kubernetes and works well next to TimeOps. TimeOps covers
 the steps before it (the server, the cluster) and the Docker side it does not cover.
