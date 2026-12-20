@@ -50,8 +50,10 @@ export function WorkspaceSwitcher({
           >
             {/* No left padding: the logo's edge lines up with the edge of the menu items below. */}
             <img src="/logo.svg" alt="" className="size-9 shrink-0" />
-            <span className="grid flex-1 text-left leading-tight">
-              <span className="truncate font-medium">{current?.name ?? "Workspace"}</span>
+            <span className="grid flex-1 gap-0.5 text-left leading-tight">
+              <span className="truncate text-base font-semibold">
+                {current?.name ?? "Workspace"}
+              </span>
               {/* What this control is; the user's role is in the account menu. */}
               <span className="truncate text-xs text-muted-foreground">Workspace</span>
             </span>
