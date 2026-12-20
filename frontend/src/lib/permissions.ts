@@ -113,7 +113,12 @@ const PERMISSION_GROUPS: PermissionGroup[] = [
       {
         value: "secrets.edit",
         label: "Edit secrets",
-        description: "Create, change and delete secrets and secret groups.",
+        description: "Create, change and delete secrets and variable groups.",
+      },
+      {
+        value: "variables.edit",
+        label: "Edit variables",
+        description: "Create, change and delete variables.",
       },
       {
         value: "credentials.edit",

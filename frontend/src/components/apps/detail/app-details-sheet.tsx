@@ -73,7 +73,7 @@ export function AppDetailsSheet({
             <Field label="Destination" mono>
               {app.clusterName ?? app.clusterId} ({app.namespace})
             </Field>
-            <Field label="Secret groups" mono>
+            <Field label="Variable groups" mono>
               {app.secretGroups.map((g) => g.name).join(" → ") || "—"}
             </Field>
             <Field label="Managed Secret" mono>

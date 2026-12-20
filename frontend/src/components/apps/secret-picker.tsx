@@ -95,7 +95,7 @@ export function SecretPicker({
 
           {groups && (
             <Field>
-              <FieldLabel>Secret group of this application</FieldLabel>
+              <FieldLabel>Variable group of this application</FieldLabel>
               {groups.onChange ? (
                 <SecretGroupSelect
                   groups={groups.groups}
@@ -108,8 +108,8 @@ export function SecretPicker({
               )}
               <FieldDescription className="text-xs">
                 {groups.onChange
-                  ? "One group for every secret of this application, on top of default (the group wins for a name both hold)."
-                  : "Saved with several groups: when several hold a name, the last one wins. Change them in the secret groups field."}
+                  ? "One group for every variable and secret of this application, on top of default (the group wins for a name both hold)."
+                  : "Saved with several groups: when several hold a name, the last one wins. Change them in the variable groups field."}
               </FieldDescription>
             </Field>
           )}
@@ -145,7 +145,7 @@ export function SecretPicker({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="h-auto w-full justify-start gap-2 py-2 text-left"
+                      className="h-auto! w-full justify-start gap-2 py-2 text-left"
                       onClick={() => insert(s)}
                     >
                       <span className="min-w-0 flex-1">

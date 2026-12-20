@@ -1412,6 +1412,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/docker-apps/{appId}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDockerAppStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/docker-apps/{appId}/start": {
         parameters: {
             query?: never;
@@ -2580,6 +2596,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/variables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetVariables"];
+        put?: never;
+        post: operations["CreateVariable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/variables/{variableId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateVariable"];
+        post?: never;
+        delete: operations["DeleteVariable"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/variables/{variableId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApplyVariable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces": {
         parameters: {
             query?: never;
@@ -2753,6 +2817,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["DockerAppRunResponse"];
+        };
+        ApiResponseOfDockerAppStatsResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["DockerAppStatsResponse"];
         };
         ApiResponseOfDockerBuildCachePruneResponse: {
             success: boolean;
@@ -2943,6 +3012,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["WorkspaceSecretResponse"][];
+        };
+        ApiResponseOfIReadOnlyListOfWorkspaceVariableResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["WorkspaceVariableResponse"][];
         };
         ApiResponseOfMonitoringOverviewResponse: {
             success: boolean;
@@ -3214,6 +3288,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["WorkspaceSshKeyResponse"];
         };
+        ApiResponseOfWorkspaceVariableResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["WorkspaceVariableResponse"];
+        };
         ApiTokenResponse: {
             /** Format: uuid */
             id: string;
@@ -3294,7 +3373,15 @@ export interface components {
         };
         /** @enum {unknown} */
         AppHealthState: "healthy" | "progressing" | "suspended" | "degraded" | "missing" | "not_deployed" | "stopped" | "unknown";
+        AppliedVariableResponse: {
+            name: string;
+            groupName: string;
+            value: string;
+        };
         ApplySecretRequest: {
+            appIds: string[];
+        };
+        ApplyVariableRequest: {
             appIds: string[];
         };
         /** @enum {unknown} */
@@ -3365,6 +3452,8 @@ export interface components {
             secretsChanged: boolean;
             secretGroups: components["schemas"]["AppSecretGroupResponse"][];
             sourceChanged: boolean;
+            variableRefs: string[];
+            variablesChanged: boolean;
             git?: null | components["schemas"]["AppGitSourceResponse"];
             environment?: null | components["schemas"]["AppEnvironmentResponse"];
         };
@@ -3381,6 +3470,7 @@ export interface components {
             secretGroups: {
                 [key: string]: string;
             };
+            variables: components["schemas"]["AppliedVariableResponse"][];
         };
         /** @enum {unknown} */
         AppRunMode: "plan" | "apply" | "uninstall";
@@ -3845,6 +3935,13 @@ export interface components {
             isSystemAdmin: boolean;
             workspaces: components["schemas"]["UserWorkspaceRoleRequest"][];
         };
+        CreateVariableRequest: {
+            name: string;
+            value: string;
+            description: null | string;
+            /** Format: uuid */
+            groupId?: null | string;
+        };
         CreateWorkspaceRequest: {
             name: string;
             slug: null | string;
@@ -4000,6 +4097,8 @@ export interface components {
             lastRun: null | components["schemas"]["DockerLastRunResponse"];
             needsApply: boolean;
             limits: components["schemas"]["DockerResourceLimits"];
+            variableRefs: string[];
+            variablesChanged: boolean;
             environment?: null | components["schemas"]["AppEnvironmentResponse"];
         };
         DockerAppRunDetailResponse: {
@@ -4014,6 +4113,7 @@ export interface components {
             secretGroups: {
                 [key: string]: string;
             };
+            variables: components["schemas"]["AppliedVariableResponse"][];
         };
         /** @enum {unknown} */
         DockerAppRunMode: "plan" | "apply" | "uninstall";
@@ -5315,6 +5415,8 @@ export interface components {
             scopes: components["schemas"]["SecretGroupScopeResponse"][];
             /** Format: int32 */
             secretCount: number;
+            /** Format: int32 */
+            variableCount: number;
             usedBy: components["schemas"]["SecretGroupUsageResponse"][];
             /** Format: date-time */
             createdAt: string;
@@ -5845,6 +5947,10 @@ export interface components {
             isSystemAdmin: boolean;
             workspaces: components["schemas"]["UserWorkspaceRoleRequest"][];
         };
+        UpdateVariableRequest: {
+            value: null | string;
+            description: null | string;
+        };
         UpdateWorkspaceRequest: {
             name: string;
             slug: string;
@@ -5879,6 +5985,17 @@ export interface components {
         ValidateProfileRequest: {
             yaml: string;
         };
+        VariableUsageResponse: {
+            /** Format: uuid */
+            appId: string;
+            appName: string;
+            runtime: components["schemas"]["VariableUsageRuntime"];
+            location: null | string;
+            appliedValue: null | string;
+            environment?: null | components["schemas"]["AppEnvironmentResponse"];
+        };
+        /** @enum {unknown} */
+        VariableUsageRuntime: "cluster" | "docker";
         WorkspaceProfileDetailResponse: {
             profile: components["schemas"]["WorkspaceProfileResponse"];
             inputs: components["schemas"]["ProfileInputResponse"][];
@@ -5936,6 +6053,23 @@ export interface components {
             fingerprint: string;
             publicKey: string;
             installCommand: string;
+        };
+        WorkspaceVariableResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: null | string;
+            value: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** Format: date-time */
+            updatedAt: null | string;
+            updatedBy: null | string;
+            usedBy: components["schemas"]["VariableUsageResponse"][];
+            /** Format: uuid */
+            groupId: string;
+            groupName: string;
         };
     };
     responses: never;
@@ -10823,6 +10957,47 @@ export interface operations {
             };
         };
     };
+    GetDockerAppStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfDockerAppStatsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     StartDockerApp: {
         parameters: {
             query?: never;
@@ -15434,6 +15609,219 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetVariables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfWorkspaceVariableResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CreateVariable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVariableRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfWorkspaceVariableResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateVariable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                variableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateVariableRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfWorkspaceVariableResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeleteVariable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                variableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    ApplyVariable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                variableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyVariableRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfSecretApplyResultResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

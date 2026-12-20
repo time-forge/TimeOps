@@ -152,7 +152,7 @@ export function AppHistoryDialog({
         onOpenChange={(next) => !next && setRollingBack(null)}
         destructive
         title={`Roll back to revision ${rollingBack?.revision ?? ""}`}
-        description="Applies that run's source, version, values and secret groups again (secrets resolve to their current values). Objects the current revision added and that one did not have are pruned."
+        description="Applies that run's source, version, values and variable groups again (variables and secrets resolve to their current values). Objects the current revision added and that one did not have are pruned."
         confirmLabel="Rollback"
         confirmText={environment?.protected ? environment.name : undefined}
         pendingLabel="Starting…"

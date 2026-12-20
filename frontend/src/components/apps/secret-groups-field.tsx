@@ -85,7 +85,7 @@ export function SecretGroupsField({
           onValueChange={(v) => v && onChange([...value, v])}
           disabled={disabled}
         >
-          <SelectTrigger size="sm" className="w-56" aria-label="Attach a secret group">
+          <SelectTrigger size="sm" className="w-56" aria-label="Attach a variable group">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

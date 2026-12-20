@@ -6,6 +6,7 @@ import { ObjectActionBadge, RunModeBadge } from "@/components/apps/app-run-badge
 import { RunLog } from "@/components/runs/run-log"
 import { StepStatusIcon } from "@/components/runs/run-status"
 import { YamlEditor } from "@/components/runs/yaml-editor"
+import { UsedVariables } from "@/components/runs/used-variables"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { CompactPagination } from "@/components/shared/data-list"
 import { RunStatusBadge } from "@/components/shared/status"
@@ -67,7 +68,7 @@ function AppRunPage() {
     )
   }
 
-  const { run, steps, objects, snapshot, warnings, secretVersions, secretGroups } = data
+  const { run, steps, objects, snapshot, warnings, secretVersions, secretGroups, variables } = data
   const runAgain = () =>
     start.mutate(
       {
@@ -144,6 +145,7 @@ function AppRunPage() {
               </span>
             </p>
           )}
+          <UsedVariables variables={variables} />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button

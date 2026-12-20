@@ -33,10 +33,11 @@ export function AppStatusBanner({
   onPlan: () => void
 }) {
   const deployed = app.inventoryCount > 0
-  const pending = deployed && (app.sourceChanged || app.secretsChanged)
+  const pending = deployed && (app.sourceChanged || app.secretsChanged || app.variablesChanged)
   const reasons = [
     app.sourceChanged && "the source changed (version, values or groups)",
     app.secretsChanged && `secrets changed (${app.secretRefs.join(", ")})`,
+    app.variablesChanged && `variables changed (${app.variableRefs.join(", ")})`,
   ].filter(Boolean)
 
   return (

@@ -32,6 +32,7 @@ import {
   TriangleAlert,
   UserCog,
   Users,
+  Variable,
   Wrench,
   type LucideIcon,
 } from "lucide-react"
@@ -52,6 +53,7 @@ export type GlobalRoute =
   | "/docker-templates"
   | "/domains"
   | "/applications"
+  | "/variables"
   | "/secrets"
   | "/credentials"
   | "/environments"
@@ -157,6 +159,7 @@ export const globalNav: GlobalNavSection[] = [
   {
     label: "Security",
     items: [
+      { title: "Variables", to: "/variables", icon: Variable },
       { title: "Secrets", to: "/secrets", icon: KeyRound },
       { title: "Credentials", to: "/credentials", icon: LockKeyhole },
     ],

@@ -42,7 +42,7 @@ export function SecretGroupSelect({
       onValueChange={(id) => id && onChange(id === base ? [base] : [base, id])}
       disabled={disabled}
     >
-      <SelectTrigger className="w-full" aria-label="Secret group" aria-invalid={invalid}>
+      <SelectTrigger className="w-full" aria-label="Variable group" aria-invalid={invalid}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

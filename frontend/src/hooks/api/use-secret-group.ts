@@ -22,6 +22,7 @@ const useInvalidateGroups = () => {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["UseGetSecretGroupList"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetSecretList"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetVariableList"] }),
     ])
 }
 

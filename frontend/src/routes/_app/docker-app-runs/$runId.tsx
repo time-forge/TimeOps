@@ -6,6 +6,7 @@ import { ChangesTable, ContainerTable, DockerRunModeBadge } from "@/components/d
 import { RunLog } from "@/components/runs/run-log"
 import { StepStatusIcon } from "@/components/runs/run-status"
 import { YamlEditor } from "@/components/runs/yaml-editor"
+import { UsedVariables } from "@/components/runs/used-variables"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { RunStatusBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
@@ -56,7 +57,7 @@ function DockerAppRunPage() {
     )
   }
 
-  const { run, steps, changes, containers, compose, secretVersions, secretGroups } = data
+  const { run, steps, changes, containers, compose, secretVersions, secretGroups, variables } = data
   const usedSecrets = Object.entries(secretVersions)
   const recreated = changes.filter((c) => c.action === "recreate").length
   const applyThisPlan = () =>
@@ -115,6 +116,7 @@ function DockerAppRunPage() {
               </span>
             </p>
           )}
+          <UsedVariables variables={variables} />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button

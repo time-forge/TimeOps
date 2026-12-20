@@ -128,7 +128,7 @@ function ApplicationView({ appId }: { appId: string }) {
   }
 
   const deployed = app.inventoryCount > 0
-  const pending = deployed && (app.sourceChanged || app.secretsChanged)
+  const pending = deployed && (app.sourceChanged || app.secretsChanged || app.variablesChanged)
   const health = tree.data?.health ?? (tree.error ? "unknown" : "progressing")
   const healthNote = tree.error
     ? `Cluster not readable: ${getErrorMessage(tree.error)}`

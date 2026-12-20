@@ -22,13 +22,14 @@ import { useDeleteSecretGroup, useGetSecretGroupList } from "@/hooks/api/use-sec
 /** Why a group cannot be deleted, or null when it can. */
 function deleteBlocker(group: SecretGroup): string | null {
   if (group.isDefault) return "The default group cannot be deleted."
-  if (group.secretCount > 0) return `Holds ${group.secretCount} secret(s): delete them first.`
+  if (group.variableCount + group.secretCount > 0)
+    return `Holds ${group.variableCount} variable(s) and ${group.secretCount} secret(s): delete them first.`
   if (group.usedBy.length > 0)
     return `Attached to ${group.usedBy.map((u) => u.appName).join(", ")}: detach it first.`
   return null
 }
 
-/** Secret groups of the workspace: scopes ("where it can be used"), secret counts, attached applications. */
+/** Variable groups (code: secret groups) of the workspace: scopes ("where it can be used"), variable and secret counts, attached applications. */
 export function SecretGroupsSheet({
   open,
   onOpenChange,
@@ -49,10 +50,11 @@ export function SecretGroupsSheet({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent className="w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
           <SheetHeader className="border-b">
-            <SheetTitle>Secret groups</SheetTitle>
+            <SheetTitle>Variable groups</SheetTitle>
             <SheetDescription>
-              Applications attach groups in order; for a name held by several attached groups, the
-              last one wins. Scopes limit which clusters and namespaces may use a group.
+              A group holds variables and secrets. Applications attach groups in order; for a name
+              held by several attached groups, the last one wins. Scopes limit which clusters and
+              namespaces may use a group.
             </SheetDescription>
             <div>
               <Button size="sm" onClick={() => setCreating(true)}>
@@ -72,6 +74,7 @@ export function SecretGroupsSheet({
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-sm font-semibold">{group.name}</span>
                         {group.isDefault && <ToneBadge tone="muted">default</ToneBadge>}
+                        <ToneBadge tone="muted">{group.variableCount} variables</ToneBadge>
                         <ToneBadge tone="muted">{group.secretCount} secrets</ToneBadge>
                       </div>
                       {group.description && (

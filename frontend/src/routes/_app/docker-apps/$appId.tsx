@@ -5,6 +5,7 @@ import { z } from "zod"
 
 import type { DockerApp, DockerAppRunMode, DockerTemplate } from "@/@types/models"
 import { SecretPicker } from "@/components/apps/secret-picker"
+import { VariablePicker } from "@/components/apps/variable-picker"
 import {
   AppStateText,
   ContainerStateText,
@@ -70,6 +71,7 @@ import {
 } from "@/hooks/api/use-docker"
 import { isActive } from "@/hooks/api/use-run"
 import { useGetSecretList } from "@/hooks/api/use-secret"
+import { useGetVariableList } from "@/hooks/api/use-variable"
 import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
 import { useCopy } from "@/hooks/use-copy"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
@@ -882,6 +884,7 @@ function ConfigurationForm({
 }) {
   const update = useUpdateDockerApp(workspaceId, { meta: { skipErrorToast: true } })
   const { data: allSecrets } = useGetSecretList(workspaceId)
+  const { data: allVariables } = useGetVariableList(workspaceId)
   const { data: groups } = useGetSecretGroupList(workspaceId)
   const [compose, setCompose] = useState(app.compose ?? "")
   const [timeout, setTimeoutSeconds] = useState(String(app.timeoutSeconds))
@@ -902,6 +905,7 @@ function ConfigurationForm({
   const [saved, setSaved] = useState(false)
   const editor = useRef<EditorView | null>(null)
   const workspaceSecrets = resolvedSecrets(allSecrets ?? [], groupIds)
+  const workspaceVariables = resolvedSecrets(allVariables ?? [], groupIds)
   const secretGroups = dockerGroupBinding(groups ?? [], workspaceId, groupIds, setGroupIds)
   const insert = (text: string) => {
     const view = editor.current
@@ -1001,7 +1005,7 @@ function ConfigurationForm({
             </FieldDescription>
           </Field>
           <Field>
-            <FieldLabel>Secret group</FieldLabel>
+            <FieldLabel>Variable group</FieldLabel>
             <DockerSecretGroupField
               groups={groups ?? []}
               workspaceId={workspaceId}
@@ -1086,16 +1090,24 @@ function ConfigurationForm({
               <div>
                 <h3 className="text-sm font-semibold">Compose file</h3>
                 <p className="text-xs text-muted-foreground">
-                  Reference workspace secrets with{" "}
+                  Reference workspace variables with{" "}
+                  <span className="font-mono">{"${{ vars.NAME }}"}</span> and secrets with{" "}
                   <span className="font-mono">{"${{ secrets.NAME }}"}</span>.
                 </p>
               </div>
-              <SecretPicker
-                secrets={workspaceSecrets}
-                onInsert={insert}
-                disabled={update.isPending}
-                groups={secretGroups}
-              />
+              <div className="flex gap-2">
+                <VariablePicker
+                  variables={workspaceVariables}
+                  onInsert={insert}
+                  disabled={update.isPending}
+                />
+                <SecretPicker
+                  secrets={workspaceSecrets}
+                  onInsert={insert}
+                  disabled={update.isPending}
+                  groups={secretGroups}
+                />
+              </div>
             </div>
             <div className="h-[28rem] overflow-hidden rounded-lg border">
               <YamlEditor

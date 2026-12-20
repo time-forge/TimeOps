@@ -160,10 +160,10 @@ export function SecretGroupDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{group ? `Edit group ${group.name}` : "New secret group"}</DialogTitle>
+          <DialogTitle>{group ? `Edit group ${group.name}` : "New variable group"}</DialogTitle>
           <DialogDescription>
-            Secrets that belong together, usually one group per environment (dev, staging,
-            production). A secret name can hold a different value in each group, so applications
+            Variables and secrets that belong together, usually one group per environment (dev,
+            staging, production). A name can hold a different value in each group, so applications
             keep the same references and only attach another group.
           </DialogDescription>
         </DialogHeader>

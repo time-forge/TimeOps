@@ -238,7 +238,7 @@ export function DockerTemplateForm({
           {workspaceId && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel>Secret group</FieldLabel>
+                <FieldLabel>Variable group</FieldLabel>
                 <DockerSecretGroupField
                   groups={groups ?? []}
                   workspaceId={workspaceId}

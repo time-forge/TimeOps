@@ -52,6 +52,7 @@ import {
   Upload,
   UserRound,
   X,
+  Variable,
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -76,6 +77,7 @@ export const ICONS = {
   add: Plus,
   addKey: KeyRound,
   secret: KeyRound,
+  variable: Variable,
   undo: Undo2,
   copy: Copy,
   copied: Check,

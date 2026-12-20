@@ -49,6 +49,7 @@ import { Route as AppSecretsIndexRouteImport } from './routes/_app/secrets/index
 import { Route as AppServersIndexRouteImport } from './routes/_app/servers/index'
 import { Route as AppServersServerIdRouteImport } from './routes/_app/servers/$serverId'
 import { Route as AppUsersIndexRouteImport } from './routes/_app/users/index'
+import { Route as AppVariablesIndexRouteImport } from './routes/_app/variables/index'
 import { Route as AppClustersClusterIdIndexRouteImport } from './routes/_app/clusters/$clusterId/index'
 import { Route as AppClustersClusterIdResourceRouteImport } from './routes/_app/clusters/$clusterId/$resource'
 import { Route as AppClustersClusterIdConfigmapsRouteImport } from './routes/_app/clusters/$clusterId/configmaps'
@@ -277,6 +278,11 @@ const AppUsersIndexRoute = AppUsersIndexRouteImport.update({
   path: '/users/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppVariablesIndexRoute = AppVariablesIndexRouteImport.update({
+  id: '/variables/',
+  path: '/variables/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppClustersClusterIdIndexRoute =
   AppClustersClusterIdIndexRouteImport.update({
     id: '/',
@@ -474,6 +480,7 @@ export interface FileRoutesByFullPath {
   '/secrets/': typeof AppSecretsIndexRoute
   '/servers/': typeof AppServersIndexRoute
   '/users/': typeof AppUsersIndexRoute
+  '/variables/': typeof AppVariablesIndexRoute
   '/clusters/$clusterId/$resource': typeof AppClustersClusterIdResourceRoute
   '/clusters/$clusterId/configmaps': typeof AppClustersClusterIdConfigmapsRoute
   '/clusters/$clusterId/daemonsets': typeof AppClustersClusterIdDaemonsetsRoute
@@ -539,6 +546,7 @@ export interface FileRoutesByTo {
   '/secrets': typeof AppSecretsIndexRoute
   '/servers': typeof AppServersIndexRoute
   '/users': typeof AppUsersIndexRoute
+  '/variables': typeof AppVariablesIndexRoute
   '/clusters/$clusterId/$resource': typeof AppClustersClusterIdResourceRoute
   '/clusters/$clusterId/configmaps': typeof AppClustersClusterIdConfigmapsRoute
   '/clusters/$clusterId/daemonsets': typeof AppClustersClusterIdDaemonsetsRoute
@@ -608,6 +616,7 @@ export interface FileRoutesById {
   '/_app/secrets/': typeof AppSecretsIndexRoute
   '/_app/servers/': typeof AppServersIndexRoute
   '/_app/users/': typeof AppUsersIndexRoute
+  '/_app/variables/': typeof AppVariablesIndexRoute
   '/_app/clusters/$clusterId/$resource': typeof AppClustersClusterIdResourceRoute
   '/_app/clusters/$clusterId/configmaps': typeof AppClustersClusterIdConfigmapsRoute
   '/_app/clusters/$clusterId/daemonsets': typeof AppClustersClusterIdDaemonsetsRoute
@@ -677,6 +686,7 @@ export interface FileRouteTypes {
     | '/secrets/'
     | '/servers/'
     | '/users/'
+    | '/variables/'
     | '/clusters/$clusterId/$resource'
     | '/clusters/$clusterId/configmaps'
     | '/clusters/$clusterId/daemonsets'
@@ -742,6 +752,7 @@ export interface FileRouteTypes {
     | '/secrets'
     | '/servers'
     | '/users'
+    | '/variables'
     | '/clusters/$clusterId/$resource'
     | '/clusters/$clusterId/configmaps'
     | '/clusters/$clusterId/daemonsets'
@@ -810,6 +821,7 @@ export interface FileRouteTypes {
     | '/_app/secrets/'
     | '/_app/servers/'
     | '/_app/users/'
+    | '/_app/variables/'
     | '/_app/clusters/$clusterId/$resource'
     | '/_app/clusters/$clusterId/configmaps'
     | '/_app/clusters/$clusterId/daemonsets'
@@ -1127,6 +1139,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppUsersIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/variables/': {
+      id: '/_app/variables/'
+      path: '/variables'
+      fullPath: '/variables/'
+      preLoaderRoute: typeof AppVariablesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/clusters/$clusterId/': {
       id: '/_app/clusters/$clusterId/'
       path: '/'
@@ -1423,6 +1442,7 @@ interface AppRouteChildren {
   AppSecretsIndexRoute: typeof AppSecretsIndexRoute
   AppServersIndexRoute: typeof AppServersIndexRoute
   AppUsersIndexRoute: typeof AppUsersIndexRoute
+  AppVariablesIndexRoute: typeof AppVariablesIndexRoute
   AppServersServerIdTerminalRoute: typeof AppServersServerIdTerminalRoute
   AppSettingsSecurityRulesRuleIdRoute: typeof AppSettingsSecurityRulesRuleIdRoute
   AppSettingsSecurityRulesNewRoute: typeof AppSettingsSecurityRulesNewRoute
@@ -1465,6 +1485,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSecretsIndexRoute: AppSecretsIndexRoute,
   AppServersIndexRoute: AppServersIndexRoute,
   AppUsersIndexRoute: AppUsersIndexRoute,
+  AppVariablesIndexRoute: AppVariablesIndexRoute,
   AppServersServerIdTerminalRoute: AppServersServerIdTerminalRoute,
   AppSettingsSecurityRulesRuleIdRoute: AppSettingsSecurityRulesRuleIdRoute,
   AppSettingsSecurityRulesNewRoute: AppSettingsSecurityRulesNewRoute,

@@ -11,6 +11,7 @@ import { NamespaceField } from "@/components/apps/namespace-field"
 import { SecretGroupSelect } from "@/components/apps/secret-group-select"
 import { SecretGroupsField } from "@/components/apps/secret-groups-field"
 import { SecretPicker } from "@/components/apps/secret-picker"
+import { VariablePicker } from "@/components/apps/variable-picker"
 import { YamlEditor } from "@/components/runs/yaml-editor"
 import { Icon } from "@/components/shared/icons"
 import { Button } from "@/components/ui/button"
@@ -47,6 +48,7 @@ import {
   type AppFormValues,
 } from "@/lib/app-form"
 import { useGetSecretList } from "@/hooks/api/use-secret"
+import { useGetVariableList } from "@/hooks/api/use-variable"
 import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { applyApiErrors } from "@/lib/form-errors"
@@ -87,6 +89,7 @@ export function AppForm({
   const managedName = useWatch({ control: form.control, name: "managedSecretName" })
   const workspaceId = useWorkspaceId()
   const { data: allSecrets } = useGetSecretList(workspaceId)
+  const { data: allVariables } = useGetVariableList(workspaceId)
   const { data: groups } = useGetSecretGroupList(workspaceId)
   const groupIds = useWatch({ control: form.control, name: "secretGroupIds" })
   const managedKeys = useWatch({ control: form.control, name: "managedSecretKeys" })
@@ -118,6 +121,7 @@ export function AppForm({
   const pickedGroup = (groups ?? []).find((g) => g.id === groupIds?.at(-1))
   /** What the source can reference: one secret per name, from the last attached group holding it. */
   const secrets = resolvedSecrets(allSecrets ?? [], groupIds)
+  const variables = resolvedSecrets(allVariables ?? [], groupIds)
   /** The group is picked in "Insert secret"; an application with several groups keeps the ordered list below. */
   const secretGroups: SecretGroupBinding | undefined = workspaceId
     ? {
@@ -405,11 +409,12 @@ export function AppForm({
           </Field>
 
           <Field data-invalid={Boolean(errors.secretGroupIds)}>
-            <FieldLabel>{simpleGroups ? "Secret group" : "Secret groups"}</FieldLabel>
+            <FieldLabel>{simpleGroups ? "Variable group" : "Variable groups"}</FieldLabel>
             <FieldDescription className="-mt-1 text-xs">
               {simpleGroups ? (
                 <>
-                  <code className="font-mono">{"${{ secrets.NAME }}"}</code> resolves from{" "}
+                  <code className="font-mono">{"${{ vars.NAME }}"}</code> and{" "}
+                  <code className="font-mono">{"${{ secrets.NAME }}"}</code> resolve from{" "}
                   {pickedGroup && !pickedGroup.isDefault ? (
                     <>
                       <span className="font-mono">{pickedGroup.name}</span>, then from{" "}
@@ -426,7 +431,8 @@ export function AppForm({
                 </>
               ) : (
                 <>
-                  <code className="font-mono">{"${{ secrets.NAME }}"}</code> resolves from these
+                  <code className="font-mono">{"${{ vars.NAME }}"}</code> and{" "}
+                  <code className="font-mono">{"${{ secrets.NAME }}"}</code> resolve from these
                   groups in order; when several hold a name, the last one wins.
                 </>
               )}
@@ -461,12 +467,15 @@ export function AppForm({
             <Field data-invalid={Boolean(errors.yaml)}>
               <div className="flex items-end justify-between gap-2">
                 <FieldLabel>Manifests</FieldLabel>
-                <SecretPicker
-                  secrets={secrets}
-                  onInsert={insert}
-                  disabled={isPending}
-                  groups={secretGroups}
-                />
+                <div className="flex gap-2">
+                  <VariablePicker variables={variables} onInsert={insert} disabled={isPending} />
+                  <SecretPicker
+                    secrets={secrets}
+                    onInsert={insert}
+                    disabled={isPending}
+                    groups={secretGroups}
+                  />
+                </div>
               </div>
               <div className="h-80 overflow-hidden rounded-md border">
                 <Controller
@@ -485,8 +494,9 @@ export function AppForm({
                 Secret references (<code className="font-mono">{"${{ secrets.NAME }}"}</code>) go in
                 the <code className="font-mono">stringData</code> of a <code>kind: Secret</code>;
                 workloads read it with <code className="font-mono">secretKeyRef</code> or{" "}
-                <code className="font-mono">envFrom</code>. Values are resolved on every run, never
-                stored here.
+                <code className="font-mono">envFrom</code>. Variables (
+                <code className="font-mono">{"${{ vars.NAME }}"}</code>) go in any string value.
+                Both are resolved on every run.
               </FieldDescription>
               <FieldError errors={[errors.yaml]} />
             </Field>
@@ -494,12 +504,15 @@ export function AppForm({
             <Field data-invalid={Boolean(errors.valuesYaml)}>
               <div className="flex items-end justify-between gap-2">
                 <FieldLabel>Values</FieldLabel>
-                <SecretPicker
-                  secrets={secrets}
-                  onInsert={insert}
-                  disabled={isPending}
-                  groups={secretGroups}
-                />
+                <div className="flex gap-2">
+                  <VariablePicker variables={variables} onInsert={insert} disabled={isPending} />
+                  <SecretPicker
+                    secrets={secrets}
+                    onInsert={insert}
+                    disabled={isPending}
+                    groups={secretGroups}
+                  />
+                </div>
               </div>
               <div className="h-64 overflow-hidden rounded-md border">
                 <Controller

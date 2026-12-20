@@ -87,7 +87,7 @@ export const appSchema = z
     /** Resolution order: the last group holding a name wins. */
     secretGroupIds: z
       .array(z.string())
-      .min(1, "Attach at least one secret group.")
+      .min(1, "Attach at least one variable group.")
       .max(APP_MAX_SECRET_GROUPS),
   })
   .superRefine((v, ctx) => {

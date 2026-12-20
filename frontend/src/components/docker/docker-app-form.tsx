@@ -6,6 +6,7 @@ import { z } from "zod"
 
 import type { DockerHost } from "@/@types/models"
 import { SecretPicker } from "@/components/apps/secret-picker"
+import { VariablePicker } from "@/components/apps/variable-picker"
 import { DockerEnvironmentField } from "@/components/docker/docker-environment-field"
 import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
 import { YamlEditor } from "@/components/runs/yaml-editor"
@@ -28,6 +29,7 @@ import {
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { useGetSecretList } from "@/hooks/api/use-secret"
+import { useGetVariableList } from "@/hooks/api/use-variable"
 import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { applyApiErrors } from "@/lib/form-errors"
@@ -89,6 +91,7 @@ export function DockerAppForm({
   const [apiError, setApiError] = useState<string | null>(null)
   const workspaceId = useWorkspaceId()
   const { data: allSecrets } = useGetSecretList(workspaceId)
+  const { data: allVariables } = useGetVariableList(workspaceId)
   const { data: groups } = useGetSecretGroupList(workspaceId)
   const editor = useRef<EditorView | null>(null)
   /** The user picked an environment: the host's rules stop pre-filling it. */
@@ -116,6 +119,7 @@ export function DockerAppForm({
   const hostId = useWatch({ control: form.control, name: "dockerHostId" })
   /** What the compose file can reference: one secret per name, from the last attached group holding it. */
   const secrets = resolvedSecrets(allSecrets ?? [], groupIds)
+  const variables = resolvedSecrets(allVariables ?? [], groupIds)
   const items = hosts.map((h) => ({ value: h.id, label: h.name }))
 
   const submit = (plan: boolean) =>
@@ -212,7 +216,7 @@ export function DockerAppForm({
           {workspaceId && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field data-invalid={Boolean(errors.secretGroupIds)}>
-                <FieldLabel>Secret group</FieldLabel>
+                <FieldLabel>Variable group</FieldLabel>
                 <DockerSecretGroupField
                   groups={groups ?? []}
                   workspaceId={workspaceId}
@@ -251,21 +255,24 @@ export function DockerAppForm({
           <Field data-invalid={Boolean(errors.compose)}>
             <div className="flex items-end justify-between gap-2">
               <FieldLabel>Compose file</FieldLabel>
-              <SecretPicker
-                secrets={secrets}
-                onInsert={insert}
-                disabled={isPending}
-                groups={
-                  workspaceId
-                    ? dockerGroupBinding(groups ?? [], workspaceId, groupIds, (ids) =>
-                        form.setValue("secretGroupIds", ids, {
-                          shouldDirty: true,
-                          shouldValidate: true,
-                        })
-                      )
-                    : undefined
-                }
-              />
+              <div className="flex gap-2">
+                <VariablePicker variables={variables} onInsert={insert} disabled={isPending} />
+                <SecretPicker
+                  secrets={secrets}
+                  onInsert={insert}
+                  disabled={isPending}
+                  groups={
+                    workspaceId
+                      ? dockerGroupBinding(groups ?? [], workspaceId, groupIds, (ids) =>
+                          form.setValue("secretGroupIds", ids, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          })
+                        )
+                      : undefined
+                  }
+                />
+              </div>
             </div>
             <div className="h-96 overflow-hidden rounded-lg border">
               <Controller

@@ -80,7 +80,7 @@ export function TemplateInputsForm({
           referenced !== null &&
           workspaceSecrets !== undefined &&
           !workspaceSecrets.some((s) => s.name === referenced)
-            ? `${referenced} is not in this application's secret group or default: insert another secret or type a value.`
+            ? `${referenced} is not in this application's variable group or default: insert another secret or type a value.`
             : undefined
         const problem = problems?.[input.name] ?? unresolved
         const set = (next: string) =>
