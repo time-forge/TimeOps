@@ -14,6 +14,7 @@ namespace TimeOps.Infra.Services.SecretGroups;
 public sealed class SecretGroupService(
     ISecretGroupRepository groups,
     IWorkspaceSecretRepository secrets,
+    IWorkspaceVariableRepository variables,
     IAppRepository apps,
     IDockerAppRepository dockerApps,
     IClusterRepository clusters,
@@ -36,10 +37,11 @@ public sealed class SecretGroupService(
         var clusterNames = await ClusterNamesAsync(workspaceId, ct);
         var environmentNames = await EnvironmentNamesAsync(workspaceId, ct);
         var counts = await secrets.CountByGroupAsync(workspaceId, ct);
+        var variableCounts = await variables.CountByGroupAsync(workspaceId, ct);
         var result = new List<SecretGroupResponse>();
         foreach (var group in await groups.ListAsync(workspaceId, ct))
-            result.Add(group.ToResponse(counts.GetValueOrDefault(group.Id), await UsagesAsync(workspaceId, group.Id, clusterNames, ct), clusterNames,
-                environmentNames));
+            result.Add(group.ToResponse(counts.GetValueOrDefault(group.Id), variableCounts.GetValueOrDefault(group.Id),
+                await UsagesAsync(workspaceId, group.Id, clusterNames, ct), clusterNames, environmentNames));
         return result;
     }
 
@@ -58,7 +60,7 @@ public sealed class SecretGroupService(
         await groups.AddAsync(group, ct);
         await groups.SaveChangesAsync(ct);
         await RecordAsync(group, AuditActions.SecretGroupCreate, ScopeDetails(group), ct);
-        return group.ToResponse(0, [], clusterNames, await EnvironmentNamesAsync(workspaceId, ct));
+        return group.ToResponse(0, 0, [], clusterNames, await EnvironmentNamesAsync(workspaceId, ct));
     }
 
     public async Task<Result<SecretGroupResponse>> UpdateAsync(Guid workspaceId, Guid groupId, UpdateSecretGroupRequest request, string actor,
@@ -91,6 +93,7 @@ public sealed class SecretGroupService(
         details[DescriptionDetail] = descriptionChanged;
         await RecordAsync(group, AuditActions.SecretGroupUpdate, details, ct);
         return group.ToResponse((await secrets.CountByGroupAsync(workspaceId, ct)).GetValueOrDefault(group.Id),
+            (await variables.CountByGroupAsync(workspaceId, ct)).GetValueOrDefault(group.Id),
             await UsagesAsync(workspaceId, group.Id, clusterNames, ct), clusterNames, await EnvironmentNamesAsync(workspaceId, ct));
     }
 
@@ -99,8 +102,9 @@ public sealed class SecretGroupService(
         var group = await groups.FindAsync(workspaceId, groupId, ct);
         if (group is null) return SecretGroupErrors.NotFound(groupId);
         if (group.IsDefault) return SecretGroupErrors.Default;
-        if ((await secrets.CountByGroupAsync(workspaceId, ct)).GetValueOrDefault(groupId) is > 0 and var count)
-            return SecretGroupErrors.NotEmpty(group.Name, count);
+        var secretCount = (await secrets.CountByGroupAsync(workspaceId, ct)).GetValueOrDefault(groupId);
+        var variableCount = (await variables.CountByGroupAsync(workspaceId, ct)).GetValueOrDefault(groupId);
+        if (secretCount + variableCount > 0) return SecretGroupErrors.NotEmpty(group.Name, secretCount, variableCount);
         var attachedBy = (await apps.ListAttachingGroupAsync(workspaceId, groupId, ct)).Select(a => a.Name)
             .Concat((await dockerApps.ListAttachingGroupAsync(workspaceId, groupId, ct)).Select(a => a.Name)).ToList();
         if (attachedBy.Count > 0) return SecretGroupErrors.InUse(group.Name, attachedBy);

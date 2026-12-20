@@ -13,23 +13,14 @@ public sealed record ResolvedSecrets(IReadOnlyDictionary<string, WorkspaceSecret
 }
 
 /// <summary>
-/// How <c>${{ secrets.NAME }}</c> picks a value: among the application's attached groups (in order), the <b>last</b> group
-/// holding the name wins. The only place that decides it: runs, saves, "needs apply", usage and "Save and apply" all
-/// call it.
+/// How <c>${{ secrets.NAME }}</c> picks a value: the last attached group holding the name wins (<see cref="GroupResolution"/>).
+/// Runs, saves, "needs apply", usage and "Save and apply" all call it.
 /// </summary>
 public static class SecretResolution
 {
     public static ResolvedSecrets Resolve(IReadOnlyList<Guid> groupOrder, IReadOnlyCollection<string> names, IEnumerable<WorkspaceSecret> candidates)
     {
-        var rank = new Dictionary<Guid, int>();
-        for (var i = 0; i < groupOrder.Count; i++) rank[groupOrder[i]] = i;
-        var found = new Dictionary<string, WorkspaceSecret>(StringComparer.Ordinal);
-        foreach (var secret in candidates)
-        {
-            if (!rank.TryGetValue(secret.GroupId, out var position) || !names.Contains(secret.Name)) continue;
-            if (!found.TryGetValue(secret.Name, out var current) || rank[current.GroupId] < position) found[secret.Name] = secret;
-        }
-        var missing = names.Where(n => !found.ContainsKey(n)).Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal).ToList();
+        var (found, missing) = GroupResolution.Resolve(groupOrder, names, candidates);
         return new ResolvedSecrets(found, missing);
     }
 

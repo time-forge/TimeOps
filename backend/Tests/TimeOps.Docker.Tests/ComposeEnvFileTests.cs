@@ -27,4 +27,7 @@ public sealed class ComposeEnvFileTests
 
     [Fact]
     public void Variable_PrefixesTheSecretName() => Assert.Equal("TIMEOPS_SECRET_DB_PASSWORD", ComposeEnvFile.Variable("DB_PASSWORD"));
+
+    [Fact]
+    public void WorkspaceVariable_HasItsOwnPrefix() => Assert.Equal("TIMEOPS_VAR_API_URL", ComposeEnvFile.WorkspaceVariable("API_URL"));
 }

@@ -72,6 +72,8 @@ public sealed record UpdateAppRequest(
 
 /// <param name="SecretRefs">Workspace secret names the source and the managed Secret reference, plus the ones only the last successful apply found in the rendered manifests (a chart's own values or templates).</param>
 /// <param name="SecretsChanged">A referenced name resolves to another secret or version (or the references changed) since the last successful apply.</param>
+/// <param name="VariableRefs">As <paramref name="SecretRefs"/>, for workspace variables.</param>
+/// <param name="VariablesChanged">A referenced variable resolves to another group or value (or the references changed) since the last successful apply.</param>
 /// <param name="SecretGroups">Attached secret groups in resolution order.</param>
 /// <param name="SourceChanged">
 /// The application was applied and its source, version, values, managed Secret or secret groups changed since the last
@@ -105,6 +107,8 @@ public sealed record AppResponse(
     bool SecretsChanged,
     IReadOnlyList<AppSecretGroupResponse> SecretGroups,
     bool SourceChanged,
+    IReadOnlyList<string> VariableRefs,
+    bool VariablesChanged,
     AppGitSourceResponse? Git = null,
     AppEnvironmentResponse? Environment = null);
 

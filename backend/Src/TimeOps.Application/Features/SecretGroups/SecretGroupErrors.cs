@@ -16,19 +16,19 @@ public static class SecretGroupErrors
     }
 
     public static AppError NotFound(Guid groupId) =>
-        AppError.NotFound(Codes.NotFound, $"Secret group '{groupId}' was not found.");
+        AppError.NotFound(Codes.NotFound, $"Variable group '{groupId}' was not found.");
 
     public static AppError NameTaken(string name) =>
-        AppError.Conflict(Codes.NameTaken, $"A secret group named '{name}' already exists in this workspace.");
+        AppError.Conflict(Codes.NameTaken, $"A variable group named '{name}' already exists in this workspace.");
 
     public static AppError Default =>
-        AppError.Conflict(Codes.Default, "The default secret group cannot be deleted.");
+        AppError.Conflict(Codes.Default, "The default variable group cannot be deleted.");
 
-    public static AppError NotEmpty(string name, int count) =>
-        AppError.Conflict(Codes.NotEmpty, $"Secret group '{name}' still holds {count} secret(s). Delete them first.");
+    public static AppError NotEmpty(string name, int secrets, int variables) =>
+        AppError.Conflict(Codes.NotEmpty, $"Variable group '{name}' still holds {secrets} secret(s) and {variables} variable(s). Delete them first.");
 
     public static AppError InUse(string name, IEnumerable<string> apps) =>
-        AppError.Conflict(Codes.InUse, $"Secret group '{name}' is attached to {string.Join(", ", apps)}. Detach it first.");
+        AppError.Conflict(Codes.InUse, $"Variable group '{name}' is attached to {string.Join(", ", apps)}. Detach it first.");
 
     public static AppError ScopeExcludesApps(string name, IEnumerable<string> apps) =>
         AppError.Conflict(Codes.ScopeExcludesApps,

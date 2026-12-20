@@ -55,6 +55,9 @@ public interface IAppRepository : IRepository<App>
     /// <summary>Applications whose source, managed Secret or last applied render references the secret <paramref name="name"/>; no tracking.</summary>
     Task<IReadOnlyList<App>> ListUsingSecretAsync(Guid workspaceId, string name, CancellationToken ct);
 
+    /// <summary>Applications whose source or last applied render references the variable <paramref name="name"/>; no tracking.</summary>
+    Task<IReadOnlyList<App>> ListUsingVariableAsync(Guid workspaceId, string name, CancellationToken ct);
+
     /// <summary>Applications attaching the secret group, ordered by name; no tracking.</summary>
     Task<IReadOnlyList<App>> ListAttachingGroupAsync(Guid workspaceId, Guid groupId, CancellationToken ct);
 
@@ -72,6 +75,12 @@ public interface IAppRepository : IRepository<App>
 
     /// <summary>The application's last apply run that succeeded (newest first), if any; no tracking.</summary>
     Task<AppRun?> FindLastSuccessfulApplyAsync(Guid workspaceId, Guid appId, CancellationToken ct);
+
+    /// <summary>
+    /// <c>variable_values_json</c> of the application's last <paramref name="limit"/> apply runs that recorded one, whatever
+    /// their result (newest first), without <paramref name="exceptRunId"/>.
+    /// </summary>
+    Task<IReadOnlyList<string>> ListRecentVariableValuesAsync(Guid workspaceId, Guid appId, Guid exceptRunId, int limit, CancellationToken ct);
 
     /// <summary>The application has a queued or running run.</summary>
     Task<bool> HasActiveRunAsync(Guid workspaceId, Guid appId, CancellationToken ct);

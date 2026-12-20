@@ -29,6 +29,7 @@ public static partial class DockerTemplateRenderer
     private const string CarriageReturnMessage = "must not contain a carriage return";
     private const string SecretTooLongMessage = "must be at most {0} bytes";
     private const string ReferenceMessage = "must be a value or exactly one ${{ secrets.NAME }} reference (NAME in UPPER_SNAKE_CASE)";
+    private const string VariableInputMessage = "Variables cannot be used in template inputs yet.";
     private const string VariableOpen = "${";
     private const string Dollar = "$";
     private const string EscapedDollar = "$$";
@@ -60,6 +61,10 @@ public static partial class DockerTemplateRenderer
     [GeneratedRegex(@"^\s*\$\{\{\s*secrets\.([A-Z][A-Z0-9_]{0,99})\s*\}\}\s*$")]
     private static partial Regex SecretReference();
 
+    /// <summary>A workspace variable reference anywhere in a value (its <c>$</c> would be escaped, so the text would be deployed as it is).</summary>
+    [GeneratedRegex(@"\$\{\{\s*vars\.", RegexOptions.IgnoreCase)]
+    private static partial Regex WorkspaceVariableReference();
+
     /// <summary>The workspace secret a secret input's value names (<c>${{ secrets.NAME }}</c>, the whole value), or null.</summary>
     public static string? ReferencedSecret(string? value) =>
         value is not null && SecretReference().Match(value) is { Success: true } match ? match.Groups[1].Value : null;
@@ -76,6 +81,7 @@ public static partial class DockerTemplateRenderer
     /// <summary>Why <paramref name="value"/> does not fit the input (a user-facing message), or null.</summary>
     public static string? Problem(TemplateInput input, string value)
     {
+        if (input.Type != TemplateInputType.Secret && WorkspaceVariableReference().IsMatch(value)) return VariableInputMessage;
         switch (input.Type)
         {
             case TemplateInputType.Number:

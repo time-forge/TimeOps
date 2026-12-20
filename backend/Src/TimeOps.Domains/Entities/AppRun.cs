@@ -32,6 +32,11 @@ public sealed class AppRun : AggregateRoot
     /// characters each, plus a group id and a version).
     /// </summary>
     public const int SecretVersionsJsonMaxLength = 20000;
+    /// <summary>
+    /// JSON object variable name → group and value applied, for <see cref="App.MaxSecretNames"/> names of
+    /// <see cref="WorkspaceVariable.ValueMaxBytes"/> each, at up to 6 characters per byte once escaped.
+    /// </summary>
+    public const int VariableValuesJsonMaxLength = 3_000_000;
     /// <summary>JSON list of warnings (secret and object names, never values).</summary>
     public const int WarningsJsonMaxLength = 8000;
     public const int TriggeredByMaxLength = 500;
@@ -116,6 +121,9 @@ public sealed class AppRun : AggregateRoot
 
     /// <summary>JSON object: secret name → version this run applied; null until the run resolved its secrets.</summary>
     public string? SecretVersionsJson { get; private set; }
+
+    /// <summary>JSON object: variable name → group and value this run applied (not secret); null until the run resolved its variables.</summary>
+    public string? VariableValuesJson { get; private set; }
 
     /// <summary>JSON list of warnings (e.g. a secret value rendered outside a Secret); names only.</summary>
     public string? WarningsJson { get; private set; }
@@ -227,6 +235,9 @@ public sealed class AppRun : AggregateRoot
 
     public void RecordSecrets(string versionsJson) =>
         SecretVersionsJson = Bounded(versionsJson, SecretVersionsJsonMaxLength, nameof(versionsJson));
+
+    public void RecordVariables(string valuesJson) =>
+        VariableValuesJson = Bounded(valuesJson, VariableValuesJsonMaxLength, nameof(valuesJson));
 
     public void RecordWarnings(string warningsJson) =>
         WarningsJson = Bounded(warningsJson, WarningsJsonMaxLength, nameof(warningsJson));

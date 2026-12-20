@@ -23,7 +23,7 @@ public static class EnvironmentErrors
 
     public static AppError InUse(string name, IEnumerable<string> groups) =>
         AppError.Conflict(Codes.InUse,
-            $"Environment '{name}' is named by the scopes of secret group(s) {string.Join(", ", groups)}. Change those scopes first: removing them would let the groups be used anywhere.");
+            $"Environment '{name}' is named by the scopes of variable group(s) {string.Join(", ", groups)}. Change those scopes first: removing them would let the groups be used anywhere.");
 
     public static AppError Limit(int max) =>
         AppError.BadRequest(Codes.Limit, $"A workspace has at most {max} environments.");

@@ -16,6 +16,12 @@ public static class ComposeEnvFile
     /// <summary>The name of a secret's variable (names are UPPER_SNAKE_CASE already).</summary>
     public static string Variable(string secretName) => SecretPrefix + secretName;
 
+    /// <summary>Prefix of the variables workspace variable references become (<c>${{ vars.API_URL }}</c> → <c>${TIMEOPS_VAR_API_URL}</c>).</summary>
+    public const string VariablePrefix = "TIMEOPS_VAR_";
+
+    /// <summary>The compose variable of a workspace variable (names are UPPER_SNAKE_CASE already).</summary>
+    public static string WorkspaceVariable(string name) => VariablePrefix + name;
+
     /// <summary>Prefix of the variables a template's stored secret inputs become (<c>password</c> → <c>${TIMEOPS_INPUT_PASSWORD}</c>).</summary>
     public const string InputPrefix = "TIMEOPS_INPUT_";
 

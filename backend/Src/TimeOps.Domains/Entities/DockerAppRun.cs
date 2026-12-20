@@ -115,12 +115,21 @@ public sealed class DockerAppRun : AggregateRoot
     /// <summary>JSON object: secret name → group and version this run applied; null until the run resolved its secrets.</summary>
     public string? SecretVersionsJson { get; private set; }
 
+    /// <summary>JSON object: variable name → group and value this run applied (not secret); null until the run resolved its variables.</summary>
+    public string? VariableValuesJson { get; private set; }
+
     public IReadOnlyList<Guid> SecretGroupIds() => App.ReadSecretGroupIds(SecretGroupIdsJson, WorkspaceId);
 
     public void RecordSecrets(string versionsJson)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan(versionsJson.Length, AppRun.SecretVersionsJsonMaxLength, nameof(versionsJson));
         SecretVersionsJson = versionsJson;
+    }
+
+    public void RecordVariables(string valuesJson)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(valuesJson.Length, AppRun.VariableValuesJsonMaxLength, nameof(valuesJson));
+        VariableValuesJson = valuesJson;
     }
 
     /// <summary>JSON: what the apply would do (plan) or did (apply), from <c>compose up --dry-run</c>; null before that step.</summary>

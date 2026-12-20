@@ -34,6 +34,7 @@ public sealed record SecretGroupResponse(
     bool IsDefault,
     IReadOnlyList<SecretGroupScopeResponse> Scopes,
     int SecretCount,
+    int VariableCount,
     IReadOnlyList<SecretGroupUsageResponse> UsedBy,
     DateTime CreatedAt,
     string CreatedBy,

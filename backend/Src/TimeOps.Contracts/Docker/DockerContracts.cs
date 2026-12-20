@@ -1,6 +1,7 @@
 using TimeOps.Contracts.Apps;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Runs;
+using TimeOps.Contracts.Variables;
 
 namespace TimeOps.Contracts.Docker;
 
@@ -163,7 +164,9 @@ public sealed record DockerTemplateValueResponse(string Input, string Value);
 /// <param name="Containers">The containers seen last (after a run, or a refresh) at <paramref name="ContainersAt"/>.</param>
 /// <param name="Connection">Template applications whose template describes one; null otherwise.</param>
 /// <param name="LastRun">The latest run (any mode); null before the first.</param>
-/// <param name="NeedsApply">Deployed, but the saved configuration is not the one the host runs (saved after the last successful apply, or an older run was applied). Workspace secret values are not tracked.</param>
+/// <param name="NeedsApply">Deployed, but the saved configuration is not the one the host runs (saved after the last successful apply, or an older run was applied), or <paramref name="VariablesChanged"/>. Workspace secret values are not tracked.</param>
+/// <param name="VariableRefs">Workspace variable names the compose file references.</param>
+/// <param name="VariablesChanged">Deployed, and a referenced variable has another value (or group) than the last successful apply used.</param>
 public sealed record DockerAppResponse(
     Guid Id,
     string Name,
@@ -192,6 +195,8 @@ public sealed record DockerAppResponse(
     DockerLastRunResponse? LastRun,
     bool NeedsApply,
     DockerResourceLimits Limits,
+    IReadOnlyList<string> VariableRefs,
+    bool VariablesChanged,
     AppEnvironmentResponse? Environment = null);
 
 /// <summary>Docker applications list. <see cref="Search"/> matches the name.</summary>
@@ -260,9 +265,11 @@ public sealed record DockerPlannedChangeResponse(DockerPlannedKind Kind, string 
 /// <param name="Compose">The compose file this run used; null when it cannot be decrypted.</param>
 /// <param name="SecretVersions">Workspace secret name → version the run resolved; empty when it used none.</param>
 /// <param name="SecretGroups">Workspace secret name → name of the group it came from (empty for a deleted group).</param>
+/// <param name="Variables">Workspace variables the run resolved, with the values it used.</param>
 public sealed record DockerAppRunDetailResponse(DockerAppRunResponse Run, IReadOnlyList<RunStepResponse> Steps,
     IReadOnlyList<DockerPlannedChangeResponse> Changes, IReadOnlyList<DockerContainerResponse> Containers, string? Compose,
-    IReadOnlyDictionary<string, int> SecretVersions, IReadOnlyDictionary<string, string> SecretGroups);
+    IReadOnlyDictionary<string, int> SecretVersions, IReadOnlyDictionary<string, string> SecretGroups,
+    IReadOnlyList<AppliedVariableResponse> Variables);
 
 /// <summary>
 /// Docker application runs list (newest first). <see cref="Status"/> / <see cref="Mode"/> as the API writes them;

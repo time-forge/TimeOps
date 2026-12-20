@@ -6,6 +6,7 @@ using TimeOps.Contracts.Common;
 using TimeOps.Domains.Entities;
 using TimeOps.Kubernetes.Manifests;
 using TimeOps.Kubernetes.Rendering;
+using TimeOps.Application.Features.Variables;
 using TimeOps.Kubernetes.Secrets;
 using AppSourceType = TimeOps.Contracts.Apps.AppSourceType;
 
@@ -54,30 +55,34 @@ internal static partial class AppValidation
     {
         v.RuleFor(x => groupIds(x))
             .Must(ids => ids is null || ids.Count is > 0 and <= App.MaxSecretGroups)
-            .WithMessage($"Attach between 1 and {App.MaxSecretGroups} secret groups.")
+            .WithMessage($"Attach between 1 and {App.MaxSecretGroups} variable groups.")
             .Must(ids => ids is null || (ids.All(id => id != Guid.Empty) && ids.Distinct().Count() == ids.Count))
-            .WithMessage("Attach each secret group once.")
+            .WithMessage("Attach each variable group once.")
             .OverridePropertyName(nameof(CreateAppRequest.SecretGroupIds));
     }
 
-    /// <summary>All names the source and the managed Secret reference must fit the application's columns.</summary>
+    private static readonly string TooManyVariablesMessage =
+        $"Too many variable references: at most {App.MaxSecretNames} names and {App.SecretNamesJsonMaxLength} characters of names in all.";
+
+    /// <summary>All names the source and the managed Secret reference, and the variables it references, must fit the application's columns.</summary>
     public static void SecretReferences<T>(AbstractValidator<T> v, Func<T, AppSourceType> type, Func<T, string?> yaml, Func<T, string?> values,
         Func<T, IReadOnlyList<string>?> keys)
     {
         v.RuleFor(x => x).Custom((request, context) =>
         {
-            IReadOnlyList<string> names;
+            IReadOnlyList<string> names, variables;
             try
             {
                 names = AppSecretReferences.Collect(type(request).ToDomain(), yaml(request), values(request), keys(request) ?? []);
+                variables = VariableReferences.Collect(type(request).ToDomain(), yaml(request), values(request));
             }
             catch (Exception error) when (error is ManifestFormatException or YamlDotNet.Core.YamlException)
             {
                 return; // the source rules report it
             }
-            if (App.FitsSecretNames(names)) return;
-            context.AddFailure(new FluentValidation.Results.ValidationFailure(type(request) == AppSourceType.Yaml ? "Yaml" : "ValuesYaml",
-                TooManyNamesMessage));
+            var property = type(request) == AppSourceType.Yaml ? "Yaml" : "ValuesYaml";
+            if (!App.FitsSecretNames(names)) context.AddFailure(new FluentValidation.Results.ValidationFailure(property, TooManyNamesMessage));
+            if (!App.FitsSecretNames(variables)) context.AddFailure(new FluentValidation.Results.ValidationFailure(property, TooManyVariablesMessage));
         });
     }
 

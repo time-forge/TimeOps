@@ -52,7 +52,7 @@ public static class ClusterErrors
     /// <summary>A scope names the cluster: deleting it would widen the group's scope (a group limited to it would become usable anywhere).</summary>
     public static AppError UsedBySecretGroup(string name, IEnumerable<string> groups) =>
         AppError.Conflict(Codes.UsedBySecretGroup,
-            $"Cluster '{name}' is named in the scopes of secret group(s) {string.Join(", ", groups)}. Change those scopes first.");
+            $"Cluster '{name}' is named in the scopes of variable group(s) {string.Join(", ", groups)}. Change those scopes first.");
 
     /// <summary>The inspector's message (never quotes the kubeconfig).</summary>
     public static AppError KubeconfigInvalid(string reason) => AppError.BadRequest(Codes.KubeconfigInvalid, reason);

@@ -23,6 +23,8 @@ internal static class DockerValidation
     private const string SecretGroupIdsProperty = "SecretGroupIds";
     private static readonly string TooManyNamesMessage =
         $"Too many secret references: at most {App.MaxSecretNames} names and {App.SecretNamesJsonMaxLength} characters of names in all.";
+    private static readonly string TooManyVariablesMessage =
+        $"Too many variable references: at most {App.MaxSecretNames} names and {App.SecretNamesJsonMaxLength} characters of names in all.";
 
     public static void AppName<T>(AbstractValidator<T> v, Func<T, string?> name) =>
         v.RuleFor(x => name(x)).NotEmpty().MaximumLength(DockerApp.NameMaxLength)
@@ -88,10 +90,11 @@ internal static class DockerValidation
                     context.AddFailure(ComposeProperty, problem);
                     return;
                 }
-                // ${{ secrets.NAME }} in string values only (same rules as Helm values): wrong spellings, keys.
-                var (names, issues) = SecretPlaceholders.ScanValues(text);
-                foreach (var issue in issues) context.AddFailure(ComposeProperty, $"{issue.Path}: {issue.Message}");
-                if (!App.FitsSecretNames(names)) context.AddFailure(ComposeProperty, TooManyNamesMessage);
+                // ${{ secrets.NAME }} and ${{ vars.NAME }} in string values only (same rules as Helm values): wrong spellings, keys.
+                var scan = SecretPlaceholders.ScanValues(text);
+                foreach (var issue in scan.Issues) context.AddFailure(ComposeProperty, $"{issue.Path}: {issue.Message}");
+                if (!App.FitsSecretNames(scan.Names)) context.AddFailure(ComposeProperty, TooManyNamesMessage);
+                if (!App.FitsSecretNames(scan.Variables)) context.AddFailure(ComposeProperty, TooManyVariablesMessage);
             }));
     }
 
@@ -99,9 +102,9 @@ internal static class DockerValidation
     public static void SecretGroups<T>(AbstractValidator<T> v, Func<T, IReadOnlyList<Guid>?> groupIds) =>
         v.RuleFor(x => groupIds(x))
             .Must(ids => ids is null || ids.Count is > 0 and <= App.MaxSecretGroups)
-            .WithMessage($"Attach between 1 and {App.MaxSecretGroups} secret groups.")
+            .WithMessage($"Attach between 1 and {App.MaxSecretGroups} variable groups.")
             .Must(ids => ids is null || (ids.All(id => id != Guid.Empty) && ids.Distinct().Count() == ids.Count))
-            .WithMessage("Attach each secret group once.")
+            .WithMessage("Attach each variable group once.")
             .OverridePropertyName(SecretGroupIdsProperty);
 
     private static string? Problem(string text)

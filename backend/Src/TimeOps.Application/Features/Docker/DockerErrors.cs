@@ -44,6 +44,7 @@ public static class DockerAppErrors
         public const string ServerBusy = "DOCKER_APP_SERVER_BUSY";
         public const string NothingToUninstall = "DOCKER_APP_NOTHING_TO_UNINSTALL";
         public const string SecretUnknown = "DOCKER_APP_SECRET_UNKNOWN";
+        public const string VariableUnknown = "DOCKER_APP_VARIABLE_UNKNOWN";
         public const string SecretGroupUnknown = "DOCKER_APP_SECRET_GROUP_UNKNOWN";
         public const string SecretGroupScoped = "DOCKER_APP_SECRET_GROUP_SCOPED";
         public const string TemplateUnknown = "DOCKER_APP_TEMPLATE_UNKNOWN";
@@ -102,16 +103,22 @@ public static class DockerAppErrors
     /// <summary>References to secrets no attached group holds; each with the closest name of those groups when one is near.</summary>
     public static AppError SecretUnknown(IEnumerable<(string Name, string? Suggestion)> missing) =>
         AppError.BadRequest(Codes.SecretUnknown, string.Join(" ", missing.Select(m => m.Suggestion is null
-            ? $"Secret {m.Name} is not in the application's secret groups."
-            : $"Secret {m.Name} is not in the application's secret groups. Did you mean {m.Suggestion}?")));
+            ? $"Secret {m.Name} is not in the application's variable groups."
+            : $"Secret {m.Name} is not in the application's variable groups. Did you mean {m.Suggestion}?")));
+
+    /// <summary>As <see cref="SecretUnknown"/>, for variables.</summary>
+    public static AppError VariableUnknown(IEnumerable<(string Name, string? Suggestion)> missing) =>
+        AppError.BadRequest(Codes.VariableUnknown, string.Join(" ", missing.Select(m => m.Suggestion is null
+            ? $"Variable {m.Name} is not in the application's variable groups."
+            : $"Variable {m.Name} is not in the application's variable groups. Did you mean {m.Suggestion}?")));
 
     public static AppError SecretGroupUnknown(IEnumerable<Guid> ids) =>
-        AppError.BadRequest(Codes.SecretGroupUnknown, $"Secret group(s) {string.Join(", ", ids)} do not exist in this workspace.");
+        AppError.BadRequest(Codes.SecretGroupUnknown, $"Variable group(s) {string.Join(", ", ids)} do not exist in this workspace.");
 
     /// <summary>Groups with scopes name clusters and namespaces; Docker applications may attach unrestricted groups only (for now).</summary>
     public static AppError SecretGroupScoped(IEnumerable<string> groups) =>
         AppError.BadRequest(Codes.SecretGroupScoped,
-            $"Secret group(s) {string.Join(", ", groups)} have scopes (clusters, namespaces, environments): Docker applications can attach only groups without scopes for now.");
+            $"Variable group(s) {string.Join(", ", groups)} have scopes (clusters, namespaces, environments): Docker applications can attach only groups without scopes for now.");
 
     public static AppError TemplateUnknown(string template) =>
         AppError.BadRequest(Codes.TemplateUnknown, $"There is no Docker template named '{template}'.");

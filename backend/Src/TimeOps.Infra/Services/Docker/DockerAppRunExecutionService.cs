@@ -8,6 +8,7 @@ using TimeOps.Application.Features.Outbox;
 using TimeOps.Application.Features.Health;
 using TimeOps.Application.Features.Runs;
 using TimeOps.Application.Features.Secrets;
+using TimeOps.Application.Features.Variables;
 using TimeOps.Application.Services;
 using TimeOps.Kubernetes.Secrets;
 using TimeOps.Docker;
@@ -32,6 +33,7 @@ public sealed class DockerAppRunExecutionService(
     ISecretProtector secrets,
     ISecretGroupRepository secretGroups,
     ISecretResolutionService resolution,
+    IVariableResolutionService variableResolution,
     IAppHealthService health,
     IDockerRouteSync routeSync,
     IProxyRouteRenderer routes,
@@ -53,20 +55,24 @@ public sealed class DockerAppRunExecutionService(
     private const string RecordFailed = "The run finished but its result could not be recorded. See the Api log for details.";
     private const string ErrorPrefix = "! ";
     private const string SecretsLineFormat = "Workspace secrets: {0}";
+    private const string SecretStampFormat = "{0}:{1}";
     private const string SecretEntryFormat = "{0} (v{1}) from {2}";
     private const string GroupGone =
-        "A secret group of this application no longer exists. Attach existing groups and save the application, then start a new run. Nothing was applied.";
+        "A variable group of this application no longer exists. Attach existing groups and save the application, then start a new run. Nothing was applied.";
     private const string GroupScopedFormat =
-        "Secret group(s) {0} have scopes now: Docker applications can use only groups without scopes. Attach other groups, then start a new run. Nothing was applied.";
+        "Variable group(s) {0} have scopes now: Docker applications can use only groups without scopes. Attach other groups, then start a new run. Nothing was applied.";
     private const string TemplateValuesUnreadable =
         "The stored secret inputs of this run cannot be decrypted (the encryption keys of this installation changed). Enter them again with Edit settings, then start a new run. Nothing was applied.";
     private const string InputCarriageReturnFormat =
         "Template input `{0}` holds a carriage return, which a Docker env file cannot carry. Change it with Edit settings, then start a new run. Nothing was applied.";
-    private const string MissingFormat = "Secret(s) {0} no longer exist in the application's secret groups. Nothing was applied.";
+    private const string MissingFormat = "Secret(s) {0} no longer exist in the application's variable groups. Nothing was applied.";
     private const string UnreadableFormat =
         "Secret `{0}` could not be decrypted (the encryption keys of this installation changed). Set its value again on the Secrets page, then start a new run.";
     private const string CarriageReturnFormat =
         "Secret `{0}` holds a carriage return, which a Docker env file cannot carry. Change its value, then start a new run. Nothing was applied.";
+    private const string VariablesLineFormat = "Workspace variables: {0}";
+    private const string VariableEntryFormat = "{0} from {1}";
+    private const string VariableMissingFormat = "Variable(s) {0} no longer exist in the application's variable groups. Nothing was applied.";
     private const string ConnectedFormat = "Connected to {0} ({1}) as {2}";
     private const string VersionsFormat = "Docker {0}, Compose {1}{2}";
     private const string ThroughSudo = " (through sudo -n)";
@@ -101,6 +107,9 @@ public sealed class DockerAppRunExecutionService(
 
         /// <summary>name → group and version of every secret the run resolved (JSON, recorded on the run).</summary>
         public string? SecretVersions { get; set; }
+
+        /// <summary>name → group and value of every variable the run resolved (JSON, recorded on the run).</summary>
+        public string? VariableValues { get; set; }
     }
 
     public async Task ExecuteAsync(Guid runId, CancellationToken ct)
@@ -169,6 +178,7 @@ public sealed class DockerAppRunExecutionService(
     {
         if (outcome.Changes is { } changes) run.RecordChanges(DockerMappings.WriteChanges(changes));
         if (outcome.SecretVersions is { } versions) run.RecordSecrets(versions);
+        if (outcome.VariableValues is { } variables) run.RecordVariables(variables);
         if (outcome.Containers is { } containers)
         {
             var json = DockerMappings.WriteContainers(containers, outcome.Details);
@@ -225,9 +235,10 @@ public sealed class DockerAppRunExecutionService(
             // Decrypted in memory for the script only; never logged.
             var source = secrets.RevealCompose(run.WorkspaceId, run.ComposeCiphertext);
             if (source is null) return (RunStatus.Failed, ComposeUnreadable);
-            // Before connecting: a deleted or unreadable secret fails the run without touching the host.
+            // Before connecting: a deleted variable, or a deleted or unreadable secret, fails the run without touching the host.
             var names = DockerSecrets.Collect(source);
-            var (resolved, error) = await ResolveAsync(run, names, ct);
+            var variableNames = DockerSecrets.CollectVariables(source);
+            var (resolved, error) = await ResolveAsync(run, names, variableNames, ct);
             if (resolved is null) return (RunStatus.Failed, error);
             // A template application's secret inputs stored on it (typed or generated): decrypted for the env file only.
             var inputs = secrets.RevealTemplateValues(run.WorkspaceId, run.TemplateValuesCiphertext);
@@ -241,8 +252,14 @@ public sealed class DockerAppRunExecutionService(
                 reporter.Line(Format(SecretsLineFormat, string.Join(ListSeparator, resolved.Versions.OrderBy(v => v.Key, StringComparer.Ordinal)
                     .Select(v => Format(SecretEntryFormat, v.Key, v.Value.Version, resolved.GroupNames.GetValueOrDefault(v.Value.GroupId) ?? "")))));
             }
-            compose = DockerSecrets.HostCompose(source, names);
-            envFile = DockerSecrets.EnvFile(resolved.Values, inputs);
+            if (resolved.Variables.Count > 0)
+            {
+                outcome.VariableValues = VariableValues.Write(resolved.Variables);
+                reporter.Line(Format(VariablesLineFormat, string.Join(ListSeparator, resolved.Variables.OrderBy(v => v.Key, StringComparer.Ordinal)
+                    .Select(v => Format(VariableEntryFormat, v.Key, resolved.GroupNames.GetValueOrDefault(v.Value.GroupId) ?? "")))));
+            }
+            compose = DockerConfigRollout.Stamp(DockerSecrets.HostCompose(source, names, variableNames), resolved.Stamps);
+            envFile = DockerSecrets.EnvFile(resolved.Values, inputs, resolved.Variables.ToDictionary(v => v.Key, v => v.Value.Value, StringComparer.Ordinal));
         }
 
         await using var session = await sessions.OpenAsync(host, ct);
@@ -357,19 +374,24 @@ public sealed class DockerAppRunExecutionService(
         if (changes.Count == 0) reporter.Line(NoChangesLine);
     }
 
-    /// <summary>Workspace secrets the run uses: name → value (in memory only), name → group and version, group names.</summary>
+    /// <summary>
+    /// Workspace secrets the run uses: name → value (in memory only), name → group and version; workspace variables: name →
+    /// group and value; group names; compose variable → what its rollout checksum follows (<see cref="DockerConfigRollout"/>).
+    /// </summary>
     private sealed record Resolved(IReadOnlyDictionary<string, string> Values, IReadOnlyDictionary<string, AppliedSecret> Versions,
-        IReadOnlyDictionary<Guid, string> GroupNames);
+        IReadOnlyDictionary<string, AppliedVariable> Variables, IReadOnlyDictionary<Guid, string> GroupNames, IReadOnlyDictionary<string, string> Stamps);
 
     /// <summary>
-    /// Values and versions of <paramref name="names"/> from the run's snapshot groups, checked again (a group may have
+    /// Values of the secrets <paramref name="names"/> and of <paramref name="variables"/> from the run's snapshot groups, checked again (a group may have
     /// been deleted or scoped since the save); an error when a group or a name is missing, a value unreadable or not
     /// writable to an env file.
     /// </summary>
-    private async Task<(Resolved?, string?)> ResolveAsync(DockerAppRun run, IReadOnlyList<string> names, CancellationToken ct)
+    private async Task<(Resolved?, string?)> ResolveAsync(DockerAppRun run, IReadOnlyList<string> names, IReadOnlyList<string> variables,
+        CancellationToken ct)
     {
-        if (names.Count == 0)
-            return (new Resolved(new Dictionary<string, string>(), new Dictionary<string, AppliedSecret>(), new Dictionary<Guid, string>()), null);
+        if (names.Count + variables.Count == 0)
+            return (new Resolved(new Dictionary<string, string>(), new Dictionary<string, AppliedSecret>(), new Dictionary<string, AppliedVariable>(),
+                new Dictionary<Guid, string>(), new Dictionary<string, string>()), null);
         var groupIds = run.SecretGroupIds();
         var groups = await secretGroups.ListByIdsAsync(run.WorkspaceId, groupIds, ct);
         if (groupIds.Count != groups.Count) return (null, GroupGone);
@@ -378,6 +400,9 @@ public sealed class DockerAppRunExecutionService(
 
         var lookup = await resolution.ResolveAsync(run.WorkspaceId, groupIds, names, ct);
         if (lookup.Missing.Count > 0) return (null, Format(MissingFormat, string.Join(ListSeparator, lookup.Missing.Select(m => $"`{m}`"))));
+        var variableLookup = await variableResolution.ResolveAsync(run.WorkspaceId, groupIds, variables, ct);
+        if (variableLookup.Missing.Count > 0)
+            return (null, Format(VariableMissingFormat, string.Join(ListSeparator, variableLookup.Missing.Select(m => $"`{m}`"))));
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var secret in lookup.Found.Values)
         {
@@ -392,6 +417,10 @@ public sealed class DockerAppRunExecutionService(
             }
             if (!ComposeEnvFile.CanHold(values[secret.Name])) return (null, Format(CarriageReturnFormat, secret.Name));
         }
-        return (new Resolved(values, lookup.AppliedAll(), groups.ToDictionary(g => g.Id, g => g.Name)), null);
+        // A secret's id and version, never its value: a secret created again with the same name starts at version 1 with another id.
+        var stamps = lookup.Found.Values.Select(s => KeyValuePair.Create(ComposeEnvFile.Variable(s.Name), Format(SecretStampFormat, s.Id, s.Version)))
+            .Concat(variableLookup.Found.Values.Select(v => KeyValuePair.Create(ComposeEnvFile.WorkspaceVariable(v.Name), v.Value)))
+            .ToDictionary(StringComparer.Ordinal);
+        return (new Resolved(values, lookup.AppliedAll(), variableLookup.AppliedAll(), groups.ToDictionary(g => g.Id, g => g.Name), stamps), null);
     }
 }

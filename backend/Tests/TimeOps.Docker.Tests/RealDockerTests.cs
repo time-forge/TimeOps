@@ -315,6 +315,81 @@ public sealed class RealDockerTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// A workspace variable in <c>environment:</c> and in the <c>content:</c> of a compose config reaches the container byte for
+    /// byte; changing only its value in the env file recreates the container that has it in its environment (nothing in the
+    /// compose file changes). Compose 2.32 does not for a config's content, so a run also changes a label of that service
+    /// (<c>DockerConfigRollout</c> in Application); without this label change the container must be seen to stay, or the label is not needed any more.
+    /// </summary>
+    [Fact]
+    public async Task Variables_OnRealDocker_ExactBytes_AndChangeRecreates()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable(EnableVariable) == "1", $"Set {EnableVariable}=1 to run against the local Docker.");
+        Directory.CreateDirectory(_home);
+        var client = new DockerClient(new LocalShell(_home), Timeout);
+        var project = new ComposeProject(ProjectName + "-vars");
+        void Log(string line, bool _) { }
+        const string compose = """
+            services:
+              env:
+                image: nginx:alpine
+                environment:
+                  API_URL: ${TIMEOPS_VAR_API_URL}
+              file:
+                image: nginx:alpine
+                labels: { io.timeops.values-checksum: "1" }
+                configs:
+                  - source: app
+                    target: /etc/app.conf
+            configs:
+              app:
+                content: "${TIMEOPS_VAR_API_URL}"
+            """;
+        static string EnvOf(string value) => ComposeEnvFile.Format(new Dictionary<string, string> { [ComposeEnvFile.WorkspaceVariable("API_URL")] = value });
+        async Task<Dictionary<string, string>> IdsAsync() =>
+            (await client.PsAsync(project, Ct)).ToDictionary(c => c.Service, c => DockerOutputAsync("inspect", "--format", "{{.Id}}", c.Name).Result.Trim());
+        try
+        {
+            await client.WriteAsync(project, compose, EnvOf(Tricky), Ct);
+            await client.UpAsync(project, 120, Log, Ct);
+            var before = await IdsAsync();
+            var running = (await client.PsAsync(project, Ct)).ToDictionary(c => c.Service, c => c.Name);
+            Assert.Contains("API_URL=" + Tricky, await ContainerEnvAsync(running["env"]));
+            Assert.Equal(Tricky, await DockerOutputAsync("exec", running["file"], "cat", "/etc/app.conf"));
+
+            await client.WriteAsync(project, compose, EnvOf(Tricky), Ct);
+            await client.UpAsync(project, 120, Log, Ct);
+            Assert.Equal(before, await IdsAsync()); // same value: nothing is recreated
+
+            await client.WriteAsync(project, compose, EnvOf("https://new.example.com"), Ct);
+            await client.UpAsync(project, 120, Log, Ct);
+            var after = await IdsAsync();
+            Assert.NotEqual(before["env"], after["env"]);
+            running = (await client.PsAsync(project, Ct)).ToDictionary(c => c.Service, c => c.Name);
+            Assert.Contains("API_URL=https://new.example.com", await ContainerEnvAsync(running["env"]));
+            Assert.Equal(before["file"], after["file"]);
+
+            await client.WriteAsync(project, compose.Replace("\"1\"", "\"2\""), EnvOf("https://new.example.com"), Ct);
+            await client.UpAsync(project, 120, Log, Ct);
+            Assert.NotEqual(before["file"], (await IdsAsync())["file"]);
+            Assert.Equal(after["env"], (await IdsAsync())["env"]); // the other service is left alone
+            running = (await client.PsAsync(project, Ct)).ToDictionary(c => c.Service, c => c.Name);
+            Assert.Equal("https://new.example.com", await DockerOutputAsync("exec", running["file"], "cat", "/etc/app.conf"));
+        }
+        finally
+        {
+            await client.DownAsync(project, Timeout, Log, Ct);
+        }
+    }
+
+    private static async Task<string> DockerOutputAsync(params string[] args)
+    {
+        using var process = Process.Start(new ProcessStartInfo("docker", args) { RedirectStandardOutput = true })!;
+        var text = await process.StandardOutput.ReadToEndAsync(Ct);
+        await process.WaitForExitAsync(Ct);
+        return text;
+    }
+
     private static async Task<int> DockerExitAsync(params string[] args)
     {
         using var process = Process.Start(new ProcessStartInfo("docker", args) { RedirectStandardOutput = true, RedirectStandardError = true })!;

@@ -8,7 +8,7 @@ namespace TimeOps.Domains.Entities;
 /// which value they applied. Names are canonical UPPER_SNAKE_CASE (normalized before they reach the entity), unique in
 /// their <see cref="SecretGroup"/>, and never change.
 /// </summary>
-public sealed class WorkspaceSecret : AggregateRoot
+public sealed class WorkspaceSecret : AggregateRoot, IGroupedValue
 {
     public const int NameMaxLength = 100;
     public const int DescriptionMaxLength = 500;

@@ -45,6 +45,16 @@ public sealed class FakeManifestRenderer : IManifestRenderer
     /// <summary>Value = a secret name the chart itself references (as if its own values.yaml held the placeholder).</summary>
     public const string ChartSecretRefKey = "chartSecretRef";
     public const string ChartConfigRefKey = "chartConfigRef";
+    /// <summary>Value = a variable name the chart's own ConfigMap (<see cref="ChartRefConfigMapName"/>) references.</summary>
+    public const string ChartVariableRefKey = "chartVariableRef";
+    /// <summary>Value = a variable name the chart uses as an object's name.</summary>
+    public const string ChartVariableNameKey = "chartVariableName";
+    /// <summary>
+    /// Value = a database host: the chart renders <see cref="ChartDatabaseSecretName"/> with a password generated on every
+    /// render and a <c>uri</c> holding it and the host, and a Deployment <c>web</c> reading it.
+    /// </summary>
+    public const string ChartDatabaseHostKey = "chartDatabaseHost";
+    public const string ChartDatabaseSecretName = "chart-db";
     public const string ChartRefSecretName = "chart-ref-secret";
     public const string ChartRefConfigMapName = "chart-ref-config";
     /// <summary>Prefix of the chart's base64 <c>data</c> value (<c>b64enc</c> of <c>tok-${{ secrets.NAME }}</c>).</summary>
@@ -113,6 +123,30 @@ public sealed class FakeManifestRenderer : IManifestRenderer
             {
                 ["data"] = new System.Text.Json.Nodes.JsonObject { ["v"] = SecretPlaceholders.Reference(configRef) },
             }));
+        if (ValueOf(request.ValuesYaml, ChartVariableRefKey) is { } variableRef)
+            manifests.Add(Object("v1", "ConfigMap", ChartRefConfigMapName, new System.Text.Json.Nodes.JsonObject
+            {
+                ["data"] = new System.Text.Json.Nodes.JsonObject { ["v"] = SecretPlaceholders.VariableReference(variableRef) },
+            }));
+        if (ValueOf(request.ValuesYaml, ChartVariableNameKey) is { } nameRef)
+            manifests.Add(Object("v1", "ConfigMap", SecretPlaceholders.VariableReference(nameRef), []));
+        if (ValueOf(request.ValuesYaml, ChartDatabaseHostKey) is { } host)
+        {
+            var password = Guid.NewGuid().ToString("N");
+            manifests.AddRange(ManifestParser.Parse($$"""
+                apiVersion: v1
+                kind: Secret
+                metadata: { name: {{ChartDatabaseSecretName}} }
+                stringData: { password: "{{password}}", uri: "postgres://app:{{password}}@{{host}}/app" }
+                ---
+                apiVersion: apps/v1
+                kind: Deployment
+                metadata: { name: web }
+                spec:
+                  replicas: 1
+                  template: { spec: { containers: [ { name: web, image: nginx, envFrom: [ { secretRef: { name: {{ChartDatabaseSecretName}} } } ] } ] } }
+                """));
+        }
         if (ValueOf(request.ValuesYaml, RenderConfigMapKey) is { } config)
             manifests.Add(Object("v1", "ConfigMap", ChartConfigMapName, new System.Text.Json.Nodes.JsonObject { ["data"] = new System.Text.Json.Nodes.JsonObject { ["v"] = config } }));
         return new RenderResult(manifests, "v4.3.1");

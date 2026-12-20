@@ -55,6 +55,9 @@ public static class AuditActions
     public const string BaseDomainCreate = "docker.base_domain.create";
     public const string BaseDomainUpdate = "docker.base_domain.update";
     public const string BaseDomainDelete = "docker.base_domain.delete";
+    public const string VariableCreate = "variable.create";
+    public const string VariableUpdate = "variable.update";
+    public const string VariableDelete = "variable.delete";
     public const string SecretGroupCreate = "secret_group.create";
     public const string SecretGroupUpdate = "secret_group.update";
     public const string SecretGroupDelete = "secret_group.delete";

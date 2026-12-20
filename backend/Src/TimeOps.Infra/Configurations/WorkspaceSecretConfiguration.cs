@@ -38,19 +38,26 @@ public sealed class WorkspaceSecretConfiguration : IEntityTypeConfiguration<Work
 public sealed class SecretApplyItemConfiguration : IEntityTypeConfiguration<SecretApplyItem>
 {
     public const string TableName = "secret_apply_items";
+    public const string OneSourceConstraint = "ck_secret_apply_items_one_source";
+    /// <summary>Portable SQL (SQLite and Postgres): exactly one of the source columns is set.</summary>
+    private const string OneSourceSql = "(secret_id IS NULL) <> (variable_id IS NULL)";
 
     public void Configure(EntityTypeBuilder<SecretApplyItem> builder)
     {
-        builder.ToTable(TableName);
+        builder.ToTable(TableName, t => t.HasCheckConstraint(OneSourceConstraint, OneSourceSql));
         builder.HasKey(i => i.Id);
         builder.Property(i => i.Id).ValueGeneratedNever();
         builder.Property(i => i.Status).HasSnakeCaseConversion();
         builder.Property(i => i.Reason).HasMaxLength(SecretApplyItem.ReasonMaxLength);
 
-        // Items follow their secret; the application and run are plain ids (an item outliving its app is skipped).
+        // Items follow their secret or variable; the application and run are plain ids (an item outliving its app is skipped).
         builder.HasOne<WorkspaceSecret>().WithMany()
             .HasForeignKey(i => new { i.WorkspaceId, i.SecretId })
             .HasPrincipalKey(s => new { s.WorkspaceId, s.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<WorkspaceVariable>().WithMany()
+            .HasForeignKey(i => new { i.WorkspaceId, i.VariableId })
+            .HasPrincipalKey(v => new { v.WorkspaceId, v.Id })
             .OnDelete(DeleteBehavior.Cascade);
 
         // The sequencer: pending items per cluster in order.

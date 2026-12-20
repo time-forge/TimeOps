@@ -7,6 +7,7 @@ using TimeOps.Application.Features.Health;
 using TimeOps.Application.Features.Clusters;
 using TimeOps.Application.Features.Environments;
 using TimeOps.Application.Features.Secrets;
+using TimeOps.Application.Features.Variables;
 using TimeOps.Application.Features.Workspaces;
 using TimeOps.Application.Services;
 using TimeOps.Contracts.Apps;
@@ -22,10 +23,12 @@ public sealed class AppService(
     IClusterRepository clusters,
     IWorkspaceRepository workspaces,
     IWorkspaceSecretRepository workspaceSecrets,
+    IWorkspaceVariableRepository workspaceVariables,
     ISecretGroupRepository secretGroups,
     IEnvironmentRepository environments,
     ISourceRepositoryRepository sourceRepositories,
     ISecretResolutionService resolution,
+    IVariableResolutionService variableResolution,
     ISecretProtector secrets,
     IAppHealthService health,
     IWorkspaceAccessService access,
@@ -100,7 +103,8 @@ public sealed class AppService(
         var app = new App(workspaceId, cluster.Id, request.Name, request.Namespace, request.SourceType.ToDomain(), request.RepoUrl, request.Chart,
             request.Version, yaml, values, request.AdoptExisting, request.OverwriteSecrets,
             request.TimeoutSeconds ?? App.DefaultTimeoutSeconds, actor, Now, git);
-        SetSecrets(app, references.Value, request.ManagedSecretName, request.ManagedSecretKeys);
+        SetSecrets(app, references.Value.Secrets, request.ManagedSecretName, request.ManagedSecretKeys);
+        app.SetVariableRefs(references.Value.Variables);
         app.SetSecretGroups(groupIds);
         app.SetEnvironment(request.EnvironmentId);
         await apps.AddAsync(app, ct);
@@ -135,7 +139,8 @@ public sealed class AppService(
         var (yaml, values) = secrets.Protect(workspaceId, request.Yaml, request.ValuesYaml);
         app.Update(request.SourceType.ToDomain(), request.RepoUrl, request.Chart, request.Version, yaml, values,
             request.AdoptExisting, request.OverwriteSecrets, request.TimeoutSeconds ?? app.TimeoutSeconds, actor, Now, git);
-        SetSecrets(app, references.Value, request.ManagedSecretName, request.ManagedSecretKeys);
+        SetSecrets(app, references.Value.Secrets, request.ManagedSecretName, request.ManagedSecretKeys);
+        app.SetVariableRefs(references.Value.Variables);
         app.SetSecretGroups(groupIds);
         app.SetEnvironment(request.EnvironmentId);
         await apps.SaveChangesAsync(ct);
@@ -167,6 +172,9 @@ public sealed class AppService(
         var current = (await resolution.ResolveAsync(app.WorkspaceId, groupIds, refs, ct)).AppliedAll();
         var last = await apps.FindLastSuccessfulApplyAsync(app.WorkspaceId, app.Id, ct);
         var changed = AppSecretReferences.Changed(refs, last, current);
+        var variableRefs = app.VariableRefs();
+        var variablesChanged = VariableReferences.Changed(variableRefs, last is not null, last?.VariableValuesJson,
+            (await variableResolution.ResolveAsync(app.WorkspaceId, groupIds, variableRefs, ct)).AppliedAll());
         var groupNames = (await secretGroups.ListByIdsAsync(app.WorkspaceId, groupIds, ct)).ToDictionary(g => g.Id, g => g.Name);
         var source = secrets.Reveal(app.WorkspaceId, app.YamlCiphertext, app.ValuesCiphertext);
         // Only while something is deployed: after an uninstall the last apply describes objects that are gone.
@@ -176,7 +184,7 @@ public sealed class AppService(
             ? await sourceRepositories.FindAsync(app.WorkspaceId, repositoryId, ct)
             : null;
         var environment = app.EnvironmentId is { } environmentId ? await environments.FindAsync(app.WorkspaceId, environmentId, ct) : null;
-        return app.ToResponse(clusterName, source, changed, groupNames, sourceChanged, repository, environment);
+        return app.ToResponse(clusterName, source, changed, groupNames, sourceChanged, variablesChanged, repository, environment);
     }
 
     /// <summary>
@@ -205,16 +213,31 @@ public sealed class AppService(
         return denied.Count > 0 ? AppErrors.SecretGroupNotAllowed(denied.Select(g => g.Name), clusterName, @namespace) : Result.Ok();
     }
 
-    /// <summary>The secret names the request references, or APP_SECRET_UNKNOWN for names none of the attached groups holds.</summary>
-    private async Task<Result<IReadOnlyList<string>>> ReferencesAsync(Guid workspaceId, IReadOnlyList<Guid> groupIds,
+    /// <summary>Names the request references; the two kinds never fall back to each other.</summary>
+    private sealed record References(IReadOnlyList<string> Secrets, IReadOnlyList<string> Variables);
+
+    /// <summary>
+    /// The secret and variable names the request references, or APP_SECRET_UNKNOWN / APP_VARIABLE_UNKNOWN for names none of
+    /// the attached groups holds.
+    /// </summary>
+    private async Task<Result<References>> ReferencesAsync(Guid workspaceId, IReadOnlyList<Guid> groupIds,
         TimeOps.Domains.Entities.AppSourceType sourceType, string? yaml, string? values, IReadOnlyList<string>? managedKeys, CancellationToken ct)
     {
-        var refs = AppSecretReferences.Collect(sourceType, yaml, values, managedKeys ?? []);
-        if (refs.Count == 0) return Result.Ok(refs);
-        var resolved = await resolution.ResolveAsync(workspaceId, groupIds, refs, ct);
-        if (resolved.Missing.Count == 0) return Result.Ok(refs);
-        var available = (await workspaceSecrets.ListByGroupsAsync(workspaceId, groupIds, ct)).Select(s => s.Name).Distinct().ToList();
-        return AppErrors.SecretUnknown(resolved.Missing.Select(m => (m, AppSecretReferences.Suggest(m, available))));
+        var refs = new References(AppSecretReferences.Collect(sourceType, yaml, values, managedKeys ?? []),
+            VariableReferences.Collect(sourceType, yaml, values));
+        var secretsMissing = (await resolution.ResolveAsync(workspaceId, groupIds, refs.Secrets, ct)).Missing;
+        if (secretsMissing.Count > 0)
+        {
+            var available = (await workspaceSecrets.ListByGroupsAsync(workspaceId, groupIds, ct)).Select(s => s.Name).Distinct().ToList();
+            return AppErrors.SecretUnknown(secretsMissing.Select(m => (m, AppSecretReferences.Suggest(m, available))));
+        }
+        var variablesMissing = (await variableResolution.ResolveAsync(workspaceId, groupIds, refs.Variables, ct)).Missing;
+        if (variablesMissing.Count > 0)
+        {
+            var available = (await workspaceVariables.ListByGroupsAsync(workspaceId, groupIds, ct)).Select(v => v.Name).Distinct().ToList();
+            return AppErrors.VariableUnknown(variablesMissing.Select(m => (m, AppSecretReferences.Suggest(m, available))));
+        }
+        return refs;
     }
 
     private static void SetSecrets(App app, IReadOnlyList<string> refs, string? managedName, IReadOnlyList<string>? managedKeys)

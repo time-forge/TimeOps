@@ -35,6 +35,12 @@ public sealed record Manifest(string ApiVersion, string Kind, string Name, strin
     public const string AnnotationsField = "annotations";
     public const string LabelsField = "labels";
 
+    /// <summary>
+    /// Keys of a ConfigMap's or Secret's <c>data</c> / <c>stringData</c> whose workspace variable references TimeOps replaced
+    /// itself, with the values written there. Null = none (a variable that went through helm is not known here).
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? VariableKeys { get; init; }
+
     public string Group => ApiVersion.Contains('/') ? ApiVersion[..ApiVersion.IndexOf('/')] : "";
 
     public string Version => ApiVersion.Contains('/') ? ApiVersion[(ApiVersion.IndexOf('/') + 1)..] : ApiVersion;

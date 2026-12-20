@@ -65,7 +65,7 @@ public sealed class SecretApplySequencer(
             }
             catch (Exception error)
             {
-                logger.LogError(error, "Secret apply item {ItemId} could not be started", itemId);
+                logger.LogError(error, "Apply item {ItemId} could not be started", itemId);
                 more = await TrySkipAsync(workspaceId, itemId, SecretApplyReasons.NotStarted(UnexpectedStart));
             }
             if (!more) return;
@@ -104,7 +104,7 @@ public sealed class SecretApplySequencer(
         {
             current.Started(started.Value.Id);
             await secrets.SaveChangesAsync(none);
-            logger.LogInformation("Secret apply item {ItemId} started application run {RunId}", itemId, started.Value.Id);
+            logger.LogInformation("Apply item {ItemId} started application run {RunId}", itemId, started.Value.Id);
             return false; // the cluster is busy now
         }
         var error = started.Errors.OfType<AppError>().FirstOrDefault();
@@ -126,7 +126,7 @@ public sealed class SecretApplySequencer(
         }
         catch (Exception error)
         {
-            logger.LogError(error, "Secret apply item {ItemId} could not be marked skipped", itemId);
+            logger.LogError(error, "Apply item {ItemId} could not be marked skipped", itemId);
             return false;
         }
     }

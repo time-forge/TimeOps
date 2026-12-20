@@ -26,6 +26,8 @@ public sealed class AppConfiguration : IEntityTypeConfiguration<App>
         builder.Property(a => a.InventoryJson).HasMaxLength(App.InventoryMaxLength);
         builder.Property(a => a.SecretRefsJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
         builder.Property(a => a.RenderedSecretRefsJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
+        builder.Property(a => a.VariableRefsJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
+        builder.Property(a => a.RenderedVariableRefsJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
         builder.Property(a => a.ManagedSecretName).HasMaxLength(App.ManagedSecretNameMaxLength);
         builder.Property(a => a.ManagedSecretKeysJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
         builder.Property(a => a.SourcePath).HasMaxLength(App.SourcePathMaxLength);
@@ -104,6 +106,7 @@ public sealed class AppRunConfiguration : IEntityTypeConfiguration<AppRun>
         builder.Property(r => r.ManagedSecretName).HasMaxLength(App.ManagedSecretNameMaxLength);
         builder.Property(r => r.ManagedSecretKeysJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(App.EmptyList);
         builder.Property(r => r.SecretVersionsJson).HasMaxLength(AppRun.SecretVersionsJsonMaxLength);
+        builder.Property(r => r.VariableValuesJson).HasMaxLength(AppRun.VariableValuesJsonMaxLength);
         builder.Property(r => r.SecretGroupIdsJson).HasMaxLength(App.SecretGroupIdsJsonMaxLength).HasDefaultValue(App.EmptyList);
         builder.Property(r => r.WarningsJson).HasMaxLength(AppRun.WarningsJsonMaxLength);
         builder.Property(r => r.ObjectsJson).HasMaxLength(AppRun.ObjectsJsonMaxLength);

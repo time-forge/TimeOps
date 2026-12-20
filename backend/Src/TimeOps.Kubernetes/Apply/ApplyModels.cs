@@ -1,4 +1,5 @@
 using TimeOps.Kubernetes.Manifests;
+using TimeOps.Kubernetes.Secrets;
 
 namespace TimeOps.Kubernetes.Apply;
 
@@ -39,8 +40,9 @@ public sealed record InventoryItem(string ApiVersion, string Kind, string? Names
 /// Values that must be applied as rendered (the run's resolved secret-store values): a Secret key holding one of them
 /// is never replaced by the cluster's value, whatever <paramref name="OverwriteSecrets"/> says. Null = none.
 /// </param>
+/// <param name="Variables">How workspace variables inside an existing Secret get their new value. Null = none used.</param>
 public sealed record ApplyOptions(Guid AppId, int Revision, string Namespace, bool AdoptExisting, bool OverwriteSecrets, TimeSpan HealthTimeout,
-    IReadOnlyCollection<string>? StoreValues = null, bool Upgrade = false);
+    IReadOnlyCollection<string>? StoreValues = null, bool Upgrade = false, VariableMerge? Variables = null);
 
 /// <param name="Inventory">After success: what the application now owns. After a failure: previous ∪ applied.</param>
 public sealed record ApplyOutcome(IReadOnlyList<ObjectResult> Results, IReadOnlyList<InventoryItem> Inventory, bool Succeeded, string? Error);

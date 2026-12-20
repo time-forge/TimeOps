@@ -57,6 +57,7 @@ public sealed class DockerAppConfiguration : IEntityTypeConfiguration<DockerApp>
         builder.Property(a => a.ComposeCiphertext).HasMaxLength(DockerApp.ComposeCiphertextMaxLength);
         builder.Property(a => a.ContainersJson).HasMaxLength(DockerApp.ContainersJsonMaxLength).HasDefaultValue(DockerApp.EmptyList);
         builder.Property(a => a.SecretRefsJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(DockerApp.EmptyList);
+        builder.Property(a => a.VariableRefsJson).HasMaxLength(App.SecretNamesJsonMaxLength).HasDefaultValue(DockerApp.EmptyList);
         builder.Property(a => a.Template).HasMaxLength(DockerApp.TemplateMaxLength);
         builder.Property(a => a.InputsJson).HasMaxLength(DockerApp.InputsJsonMaxLength).HasDefaultValue(DockerApp.EmptyObject);
         builder.Property(a => a.TemplateSecretsJson).HasMaxLength(DockerApp.TemplateSecretsJsonMaxLength).HasDefaultValue(DockerApp.EmptyObject);
@@ -167,6 +168,7 @@ public sealed class DockerAppRunConfiguration : IEntityTypeConfiguration<DockerA
         builder.Property(r => r.SecretGroupIdsJson).HasMaxLength(App.SecretGroupIdsJsonMaxLength).HasDefaultValue(App.EmptyList);
         builder.Property(r => r.TemplateValuesCiphertext).HasMaxLength(DockerApp.TemplateValuesCiphertextMaxLength);
         builder.Property(r => r.SecretVersionsJson).HasMaxLength(AppRun.SecretVersionsJsonMaxLength);
+        builder.Property(r => r.VariableValuesJson).HasMaxLength(AppRun.VariableValuesJsonMaxLength);
 
         // No FK to the application or the host: run history survives their deletion (the name is a snapshot).
         builder.HasOne<Workspace>().WithMany().HasForeignKey(r => r.WorkspaceId).OnDelete(DeleteBehavior.Cascade);

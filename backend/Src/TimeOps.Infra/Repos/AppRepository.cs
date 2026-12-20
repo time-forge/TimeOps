@@ -63,6 +63,14 @@ public sealed class AppRepository(AppDbContext db) : Repository<App>(db), IAppRe
             .OrderBy(a => a.Name).ThenBy(a => a.Id).ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<App>> ListUsingVariableAsync(Guid workspaceId, string name, CancellationToken ct)
+    {
+        var quoted = $"\"{name}\"";   // as ListUsingSecretAsync
+        return await Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId
+                && (a.VariableRefsJson.Contains(quoted) || a.RenderedVariableRefsJson.Contains(quoted)))
+            .OrderBy(a => a.Name).ThenBy(a => a.Id).ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<AppPlacement>> ListPlacementsAsync(Guid workspaceId, CancellationToken ct) =>
         await Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId)
             .Select(a => new AppPlacement(a.Id, a.ClusterId, a.Namespace, a.EnvironmentId)).ToListAsync(ct);
@@ -76,6 +84,11 @@ public sealed class AppRepository(AppDbContext db) : Repository<App>(db), IAppRe
         Runs.AsNoTracking()
             .Where(r => r.WorkspaceId == workspaceId && r.AppId == appId && r.Mode == AppRunMode.Apply && r.Status == RunStatus.Succeeded)
             .OrderByDescending(r => r.FinishedAt).ThenByDescending(r => r.Id).FirstOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<string>> ListRecentVariableValuesAsync(Guid workspaceId, Guid appId, Guid exceptRunId, int limit, CancellationToken ct) =>
+        await Runs.AsNoTracking()
+            .Where(r => r.WorkspaceId == workspaceId && r.AppId == appId && r.Id != exceptRunId && r.Mode == AppRunMode.Apply && r.VariableValuesJson != null)
+            .OrderByDescending(r => r.QueuedAt).ThenByDescending(r => r.Id).Take(limit).Select(r => r.VariableValuesJson!).ToListAsync(ct);
 
     public async Task<bool> TryAddRunAsync(AppRun run, CancellationToken ct)
     {

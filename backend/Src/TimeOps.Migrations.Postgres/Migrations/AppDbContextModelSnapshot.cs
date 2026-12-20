@@ -376,6 +376,14 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasDefaultValue("[]")
                         .HasColumnName("rendered_secret_refs_json");
 
+                    b.Property<string>("RenderedVariableRefsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("rendered_variable_refs_json");
+
                     b.Property<string>("RepoUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -438,6 +446,14 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasMaxLength(90000)
                         .HasColumnType("character varying(90000)")
                         .HasColumnName("values_ciphertext");
+
+                    b.Property<string>("VariableRefsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("variable_refs_json");
 
                     b.Property<string>("Version")
                         .HasMaxLength(100)
@@ -867,6 +883,11 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasMaxLength(90000)
                         .HasColumnType("character varying(90000)")
                         .HasColumnName("values_ciphertext");
+
+                    b.Property<string>("VariableValuesJson")
+                        .HasMaxLength(3000000)
+                        .HasColumnType("character varying(3000000)")
+                        .HasColumnName("variable_values_json");
 
                     b.Property<string>("Version")
                         .HasMaxLength(100)
@@ -1818,6 +1839,14 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("updated_by");
 
+                    b.Property<string>("VariableRefsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("variable_refs_json");
+
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid")
                         .HasColumnName("workspace_id");
@@ -2169,6 +2198,11 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("updated_by");
+
+                    b.Property<string>("VariableValuesJson")
+                        .HasMaxLength(3000000)
+                        .HasColumnType("character varying(3000000)")
+                        .HasColumnName("variable_values_json");
 
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid")
@@ -2992,7 +3026,7 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("run_id");
 
-                    b.Property<Guid>("SecretId")
+                    b.Property<Guid?>("SecretId")
                         .HasColumnType("uuid")
                         .HasColumnName("secret_id");
 
@@ -3011,6 +3045,10 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("updated_by");
 
+                    b.Property<Guid?>("VariableId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variable_id");
+
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid")
                         .HasColumnName("workspace_id");
@@ -3021,10 +3059,16 @@ namespace TimeOps.Migrations.Postgres.Migrations
                     b.HasIndex("WorkspaceId", "SecretId")
                         .HasDatabaseName("ix_secret_apply_items_workspace_id_secret_id");
 
+                    b.HasIndex("WorkspaceId", "VariableId")
+                        .HasDatabaseName("ix_secret_apply_items_workspace_id_variable_id");
+
                     b.HasIndex("Status", "ClusterId", "Order")
                         .HasDatabaseName("ix_secret_apply_items_status_cluster_id_order");
 
-                    b.ToTable("secret_apply_items", (string)null);
+                    b.ToTable("secret_apply_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_secret_apply_items_one_source", "(secret_id IS NULL) <> (variable_id IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.SecretGroup", b =>
@@ -3909,6 +3953,72 @@ namespace TimeOps.Migrations.Postgres.Migrations
                     b.ToTable("workspace_secrets", (string)null);
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.WorkspaceVariable", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("value");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_workspace_variables");
+
+                    b.HasAlternateKey("WorkspaceId", "Id")
+                        .HasName("ak_workspace_variable_workspace_id_id");
+
+                    b.HasIndex("WorkspaceId", "Name")
+                        .HasDatabaseName("ix_workspace_variables_workspace_id_name");
+
+                    b.HasIndex("WorkspaceId", "GroupId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_workspace_variables_workspace_id_group_id_name");
+
+                    b.ToTable("workspace_variables", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("TimeOps.Domains.Entities.Role", null)
@@ -4348,8 +4458,14 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasForeignKey("WorkspaceId", "SecretId")
                         .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
                         .HasConstraintName("fk_secret_apply_items_workspace_secret_workspace_id_secret_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.WorkspaceVariable", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "VariableId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_secret_apply_items_workspace_variable_workspace_id_variable");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.SecretGroup", b =>
@@ -4502,6 +4618,24 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_workspace_secrets_secret_groups_workspace_id_group_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.WorkspaceVariable", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_workspace_variables_workspaces_workspace_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.SecretGroup", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "GroupId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_workspace_variables_secret_groups_workspace_id_group_id");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.ApiToken", b =>

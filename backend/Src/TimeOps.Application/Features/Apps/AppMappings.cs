@@ -28,13 +28,13 @@ public static class AppMappings
     /// <param name="groupNames">Names of the attached groups by id (a missing entry shows the id).</param>
     /// <param name="repository">The Git source's repository (null for other sources, or when it was deleted).</param>
     public static AppResponse ToResponse(this App app, string? clusterName, AppSourceText source, bool secretsChanged,
-        IReadOnlyDictionary<Guid, string> groupNames, bool sourceChanged, SourceRepository? repository = null, AppEnvironment? environment = null) =>
+        IReadOnlyDictionary<Guid, string> groupNames, bool sourceChanged, bool variablesChanged, SourceRepository? repository = null, AppEnvironment? environment = null) =>
         new(app.Id, app.ClusterId, clusterName, app.Name, app.Namespace, app.SourceType.ToContract(), app.RepoUrl, app.Chart, app.Version,
             source.ValuesYaml, source.Yaml, app.AdoptExisting, app.OverwriteSecrets, app.TimeoutSeconds, app.Revision, app.InventoryCount,
             app.LastRunId, app.LastAppliedAt, app.CreatedAt, app.UpdatedAt, source.Unreadable,
             app.SecretRefs(), app.ManagedSecretName, app.ManagedSecretKeys(), secretsChanged,
             [.. app.SecretGroupIds().Select(id => new AppSecretGroupResponse(id, groupNames.GetValueOrDefault(id, id.ToString())))],
-            sourceChanged,
+            sourceChanged, app.VariableRefs(), variablesChanged,
             app.SourceRepositoryId is { } repositoryId
                 ? new AppGitSourceResponse(repositoryId, repository?.Name, repository?.Url, app.SourcePath,
                     app.SourceRevision ?? App.DefaultSourceRevision, app.ValueFiles())

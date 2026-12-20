@@ -103,6 +103,8 @@ public sealed class App : AggregateRoot
         SecretRefsJson = EmptyList;
         RenderedSecretRefsJson = EmptyList;
         ManagedSecretKeysJson = EmptyList;
+        VariableRefsJson = EmptyList;
+        RenderedVariableRefsJson = EmptyList;
         _secretGroups.Add(new AppSecretGroup(workspaceId, Id, workspaceId, 0));   // the default group's id is the workspace id
     }
 
@@ -164,6 +166,12 @@ public sealed class App : AggregateRoot
     /// the last successful apply: unknown when the application is saved, since the chart is rendered only by a run.
     /// </summary>
     public string RenderedSecretRefsJson { get; private set; } = EmptyList;
+
+    /// <summary>JSON list of the workspace variable names the source references.</summary>
+    public string VariableRefsJson { get; private set; } = EmptyList;
+
+    /// <summary>As <see cref="RenderedSecretRefsJson"/>, for variables.</summary>
+    public string RenderedVariableRefsJson { get; private set; } = EmptyList;
 
     /// <summary>Name of the Secret TimeOps renders from <see cref="ManagedSecretKeysJson"/>; null = none.</summary>
     public string? ManagedSecretName { get; private set; }
@@ -227,6 +235,13 @@ public sealed class App : AggregateRoot
     public IReadOnlyList<string> SecretRefs() =>
         [.. ReadNames(SecretRefsJson).Union(ReadNames(RenderedSecretRefsJson), StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
+    /// <summary>Every variable name the application uses: the source's and the ones its last successful apply found in the render.</summary>
+    public IReadOnlyList<string> VariableRefs() =>
+        [.. ReadNames(VariableRefsJson).Union(ReadNames(RenderedVariableRefsJson), StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+    /// <summary>Records the variables the source references (at most <see cref="MaxSecretNames"/>, checked by the validator).</summary>
+    public void SetVariableRefs(IReadOnlyList<string> names) => VariableRefsJson = WriteNames(names);
+
     public IReadOnlyList<string> ManagedSecretKeys() => ReadNames(ManagedSecretKeysJson);
 
     /// <summary>Records what the source references and the managed Secret (none when <paramref name="managedSecretKeys"/> is empty).</summary>
@@ -273,6 +288,9 @@ public sealed class App : AggregateRoot
 
     /// <summary>A successful apply found these names in the rendered manifests (and not in the source).</summary>
     public void RecordRenderedSecretRefs(IReadOnlyList<string> names) => RenderedSecretRefsJson = WriteNames(names);
+
+    /// <summary>As <see cref="RecordRenderedSecretRefs"/>, for variables.</summary>
+    public void RecordRenderedVariableRefs(IReadOnlyList<string> names) => RenderedVariableRefsJson = WriteNames(names);
 
     /// <summary>A successful apply wrote <paramref name="revision"/>; the inventory is what the application now owns.</summary>
     public void RecordApply(int revision, string inventoryJson, int inventoryCount, DateTime now)

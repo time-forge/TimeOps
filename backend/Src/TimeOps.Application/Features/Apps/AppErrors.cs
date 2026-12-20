@@ -14,6 +14,7 @@ public static class AppErrors
         public const string ServerBusy = "APP_SERVER_BUSY";
         public const string NothingToUninstall = "APP_NOTHING_TO_UNINSTALL";
         public const string SecretUnknown = "APP_SECRET_UNKNOWN";
+        public const string VariableUnknown = "APP_VARIABLE_UNKNOWN";
         public const string SecretGroupUnknown = "APP_SECRET_GROUP_UNKNOWN";
         public const string SecretGroupNotAllowed = "APP_SECRET_GROUP_NOT_ALLOWED";
         public const string SourceRepositoryUnknown = "APP_SOURCE_REPOSITORY_UNKNOWN";
@@ -49,14 +50,19 @@ public static class AppErrors
     /// <summary>References to secrets no attached group holds; each with the closest name of those groups when one is near.</summary>
     public static AppError SecretUnknown(IEnumerable<(string Name, string? Suggestion)> missing) =>
         AppError.BadRequest(Codes.SecretUnknown, string.Join(" ", missing.Select(m => m.Suggestion is null
-            ? $"Secret {m.Name} is not in the application's secret groups."
-            : $"Secret {m.Name} is not in the application's secret groups. Did you mean {m.Suggestion}?")));
+            ? $"Secret {m.Name} is not in the application's variable groups."
+            : $"Secret {m.Name} is not in the application's variable groups. Did you mean {m.Suggestion}?")));
+
+    public static AppError VariableUnknown(IEnumerable<(string Name, string? Suggestion)> missing) =>
+        AppError.BadRequest(Codes.VariableUnknown, string.Join(" ", missing.Select(m => m.Suggestion is null
+            ? $"Variable {m.Name} is not in the application's variable groups."
+            : $"Variable {m.Name} is not in the application's variable groups. Did you mean {m.Suggestion}?")));
 
     public static AppError SecretGroupUnknown(IEnumerable<Guid> ids) =>
-        AppError.BadRequest(Codes.SecretGroupUnknown, $"Secret group(s) {string.Join(", ", ids)} do not exist in this workspace.");
+        AppError.BadRequest(Codes.SecretGroupUnknown, $"Variable group(s) {string.Join(", ", ids)} do not exist in this workspace.");
 
     /// <summary>Attached groups whose scopes do not allow the application's cluster and namespace.</summary>
     public static AppError SecretGroupNotAllowed(IEnumerable<string> groups, string clusterName, string @namespace) =>
         AppError.BadRequest(Codes.SecretGroupNotAllowed,
-            $"Secret group(s) {string.Join(", ", groups)} cannot be used in namespace '{@namespace}' of cluster '{clusterName}' (see the group's scopes).");
+            $"Variable group(s) {string.Join(", ", groups)} cannot be used in namespace '{@namespace}' of cluster '{clusterName}' (see the group's scopes).");
 }

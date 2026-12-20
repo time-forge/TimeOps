@@ -81,6 +81,7 @@ public sealed partial class DockerApp : AggregateRoot
         Role = role;
         ContainersJson = EmptyList;
         SecretRefsJson = EmptyList;
+        VariableRefsJson = EmptyList;
         Apply(composeCiphertext, timeoutSeconds);
         _secretGroups.Add(new DockerAppSecretGroup(workspaceId, Id, workspaceId, 0)); // the default group's id is the workspace id
     }
@@ -262,6 +263,9 @@ public sealed partial class DockerApp : AggregateRoot
     /// <summary>JSON list of the workspace secret names the compose file references (names, not values).</summary>
     public string SecretRefsJson { get; private set; } = EmptyList;
 
+    /// <summary>JSON list of the workspace variable names the compose file references.</summary>
+    public string VariableRefsJson { get; private set; } = EmptyList;
+
     /// <summary>The attached secret groups by position (link rows).</summary>
     public IReadOnlyList<DockerAppSecretGroup> SecretGroups => _secretGroups;
 
@@ -269,6 +273,8 @@ public sealed partial class DockerApp : AggregateRoot
     public IReadOnlyList<Guid> SecretGroupIds() => [.. _secretGroups.OrderBy(g => g.Position).Select(g => g.GroupId)];
 
     public IReadOnlyList<string> SecretRefs() => App.ReadNames(SecretRefsJson);
+
+    public IReadOnlyList<string> VariableRefs() => App.ReadNames(VariableRefsJson);
 
     /// <summary>Replaces the attached groups: 1 to <see cref="App.MaxSecretGroups"/>, no duplicates, in resolution order.</summary>
     public void SetSecretGroups(IReadOnlyList<Guid> groupIds)
@@ -286,6 +292,13 @@ public sealed partial class DockerApp : AggregateRoot
     {
         if (!App.FitsSecretNames(names)) throw new ArgumentOutOfRangeException(nameof(names), "Too many secret names.");
         SecretRefsJson = System.Text.Json.JsonSerializer.Serialize(names.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>As <see cref="SetSecretRefs"/>, for variables.</summary>
+    public void SetVariableRefs(IReadOnlyList<string> names)
+    {
+        if (!App.FitsSecretNames(names)) throw new ArgumentOutOfRangeException(nameof(names), "Too many variable names.");
+        VariableRefsJson = System.Text.Json.JsonSerializer.Serialize(names.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
     }
 
     /// <summary>The attached groups as a run snapshot (ordered JSON list of ids).</summary>

@@ -61,6 +61,12 @@ public interface IDockerAppRepository : IRepository<DockerApp>
     /// <summary>Docker applications whose compose file references the secret <paramref name="name"/>; no tracking.</summary>
     Task<IReadOnlyList<DockerApp>> ListUsingSecretAsync(Guid workspaceId, string name, CancellationToken ct);
 
+    /// <summary>Docker applications whose compose file references the variable <paramref name="name"/>; no tracking.</summary>
+    Task<IReadOnlyList<DockerApp>> ListUsingVariableAsync(Guid workspaceId, string name, CancellationToken ct);
+
+    /// <summary>The application's last apply run that succeeded (newest first), if any; no tracking.</summary>
+    Task<DockerAppRun?> FindLastSuccessfulApplyAsync(Guid workspaceId, Guid appId, CancellationToken ct);
+
     /// <summary>Adds and saves (a run is always queued: a busy host makes it wait for the claim); false on a save conflict.</summary>
     Task<bool> TryAddRunAsync(DockerAppRun run, CancellationToken ct);
 

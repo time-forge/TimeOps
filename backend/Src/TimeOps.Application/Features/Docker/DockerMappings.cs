@@ -66,7 +66,7 @@ public static class DockerMappings
     /// <param name="lastRun">The run of <see cref="DockerApp.LastRunId"/>; null when none.</param>
     /// <param name="environment">The environment of <see cref="DockerApp.EnvironmentId"/>; null when none.</param>
     public static DockerAppResponse ToResponse(this DockerApp app, string? hostName, string? compose, Templates.DockerTemplate? template,
-        string? serverHost, DockerAppRun? lastRun, AppEnvironment? environment)
+        string? serverHost, DockerAppRun? lastRun, AppEnvironment? environment, bool variablesChanged)
     {
         var containers = ReadContainers(app.ContainersJson);
         var inputs = ReadMap(app.InputsJson);
@@ -75,7 +75,7 @@ public static class DockerMappings
         return new DockerAppResponse(app.Id, app.Name, app.ComposeProject, app.DockerHostId, hostName, compose, compose is null, app.TimeoutSeconds, app.Deployed,
             app.Revision, app.LastAppliedAt, app.LastRunId, containers, app.ContainersAt, app.CreatedAt, app.CreatedBy, app.UpdatedAt,
             app.SecretGroupIds(), app.SecretRefs(), app.Template, app.TemplateVersion, inputs, templateSecrets, connection,
-            lastRun?.ToLastRun(), app.NeedsApply, app.Limits(), environment.ToAppEnvironment());
+            lastRun?.ToLastRun(), app.NeedsApply || variablesChanged, app.Limits(), app.VariableRefs(), variablesChanged, environment.ToAppEnvironment());
     }
 
     /// <summary>

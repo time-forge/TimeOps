@@ -83,6 +83,12 @@ public static class Permissions
         public const string Edit = "secrets.edit";
     }
 
+    public static class Variables
+    {
+        /// <summary>Change them; names and values are visible to every member.</summary>
+        public const string Edit = "variables.edit";
+    }
+
     public static class Credentials
     {
         public const string Edit = "credentials.edit";
@@ -97,7 +103,7 @@ public static class Permissions
     public static IReadOnlyList<string> All { get; } =
     [
         Apps.Deploy, Apps.DeployProtected, Apps.Edit, Builds.Run, Repositories.Edit, Servers.Edit, Docker.Edit, Clusters.Edit,
-        Domains.Edit, Environments.Edit, Terminal.Use, Files.Use, Secrets.Reveal, Secrets.Edit, Credentials.Edit, Workspace.Edit,
+        Domains.Edit, Environments.Edit, Terminal.Use, Files.Use, Secrets.Reveal, Secrets.Edit, Variables.Edit, Credentials.Edit, Workspace.Edit,
     ];
 
     public static bool IsKnown(string permission) => All.Contains(permission);

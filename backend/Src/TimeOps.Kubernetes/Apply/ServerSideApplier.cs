@@ -399,7 +399,8 @@ public sealed class ServerSideApplier(TimeProvider? time = null, TimeSpan? pollI
         var body = manifest.Body;
         IReadOnlyList<string> kept = [];
         if (manifest.Group == KnownKinds.CoreGroup && manifest.Kind == KnownKinds.Secret)
-            (body, kept) = SecretPreserver.Prepare(body, live, run.Options.OverwriteSecrets, run.Options.StoreValues);
+            (body, kept) = SecretPreserver.Prepare(body, live, run.Options.OverwriteSecrets, run.Options.StoreValues, run.Options.Variables,
+                manifest.VariableKeys);
 
         JsonObject result;
         try

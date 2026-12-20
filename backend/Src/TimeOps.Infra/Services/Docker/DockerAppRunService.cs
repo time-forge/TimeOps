@@ -6,6 +6,7 @@ using TimeOps.Application.Features.Docker;
 using TimeOps.Application.Features.Environments;
 using TimeOps.Application.Features.Runs;
 using TimeOps.Application.Features.Secrets;
+using TimeOps.Application.Features.Variables;
 using TimeOps.Application.Features.Workspaces;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Docker;
@@ -115,13 +116,16 @@ public sealed class DockerAppRunService(
         var run = await apps.FindRunAsync(workspaceId, runId, ct);
         if (run is null) return DockerAppRunErrors.NotFound(runId);
         var applied = SecretVersions.Read(run.SecretVersionsJson, run.WorkspaceId);
-        var groupNames = (await secretGroups.ListByIdsAsync(workspaceId, [.. applied.Values.Select(a => a.GroupId).Distinct()], ct))
+        var variables = VariableValues.Read(run.VariableValuesJson);
+        var groupNames = (await secretGroups.ListByIdsAsync(workspaceId,
+                [.. applied.Values.Select(a => a.GroupId).Concat(variables.Values.Select(v => v.GroupId)).Distinct()], ct))
             .ToDictionary(g => g.Id, g => g.Name);
         return new DockerAppRunDetailResponse(run.ToResponse(), AppRunRecords.ReadSteps(run.StepsJson), DockerMappings.ReadChanges(run.ChangesJson),
             DockerMappings.ReadContainers(run.ContainersJson),
             secrets.RevealCompose(run.WorkspaceId, run.ComposeCiphertext),
             applied.ToDictionary(p => p.Key, p => p.Value.Version, StringComparer.Ordinal),
-            applied.ToDictionary(p => p.Key, p => groupNames.GetValueOrDefault(p.Value.GroupId, string.Empty), StringComparer.Ordinal));
+            applied.ToDictionary(p => p.Key, p => groupNames.GetValueOrDefault(p.Value.GroupId, string.Empty), StringComparer.Ordinal),
+            variables.ToResponses(groupNames));
     }
 
     public async Task<Result<IReadOnlyList<RunLogLine>>> GetLogsAsync(Guid workspaceId, Guid runId, long afterSeq, CancellationToken ct)

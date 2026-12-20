@@ -63,6 +63,18 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
             .OrderBy(a => a.Name).ThenBy(a => a.Id).ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<DockerApp>> ListUsingVariableAsync(Guid workspaceId, string name, CancellationToken ct)
+    {
+        var quoted = $"\"{name}\"";   // as ListUsingSecretAsync
+        return await Set.AsNoTracking().Where(a => a.WorkspaceId == workspaceId && a.VariableRefsJson.Contains(quoted))
+            .OrderBy(a => a.Name).ThenBy(a => a.Id).ToListAsync(ct);
+    }
+
+    public Task<DockerAppRun?> FindLastSuccessfulApplyAsync(Guid workspaceId, Guid appId, CancellationToken ct) =>
+        Runs.AsNoTracking()
+            .Where(r => r.WorkspaceId == workspaceId && r.AppId == appId && r.Mode == DockerAppRunMode.Apply && r.Status == RunStatus.Succeeded)
+            .OrderByDescending(r => r.FinishedAt).ThenByDescending(r => r.Id).FirstOrDefaultAsync(ct);
+
     public async Task<IReadOnlyList<(Guid WorkspaceId, Guid AppId, bool Deployed)>> ListHealthTargetsAsync(CancellationToken ct) =>
         (await Set.AsNoTracking().OrderBy(a => a.Id).Select(a => new { a.WorkspaceId, a.Id, a.Deployed }).ToListAsync(ct))
         .Select(a => (a.WorkspaceId, a.Id, a.Deployed)).ToList();
