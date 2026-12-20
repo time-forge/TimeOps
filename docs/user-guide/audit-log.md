@@ -7,7 +7,7 @@
 | Area | Recorded actions |
 |---|---|
 | Cluster resources | Edit YAML, delete, restart, scale, open a pod shell, **reveal** or edit a Secret |
-| Secrets | Create, change, delete secrets and secret groups |
+| Secrets and variables | Create, change, delete secrets, variables and their groups |
 | Credentials | Create, change (which fields), delete, and **use**: every time a saved credential is sent to a host or URL by a test |
 | Servers, repositories, environments | Create, change, delete (environments: reorder too) |
 

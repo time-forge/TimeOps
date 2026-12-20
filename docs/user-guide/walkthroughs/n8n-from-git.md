@@ -83,7 +83,7 @@ already point there:
 | `database.password` | `${{ secrets.POSTGRES_PASSWORD }}` (resolved by TimeOps inside the chart's Secret) |
 | `n8n.encryptionKey` | `${{ secrets.N8N_ENCRYPTION_KEY }}` |
 
-So the application only needs the secret group holding both secrets, and its domain in Values.
+So the application only needs the variable group holding both secrets, and its domain in Values.
 
 | Value | Default | Notes |
 |---|---|---|
@@ -114,7 +114,7 @@ helm template n8n apps/n8n --set n8n.encryptionKey=x | grep '^kind:'
 | Repository | `my-gitops` |
 | Path | `apps/n8n` |
 | Revision | `main` (or a tag / commit SHA to pin it) |
-| Secret groups | the group holding `POSTGRES_PASSWORD` and `N8N_ENCRYPTION_KEY` |
+| Variable groups | the group holding `POSTGRES_PASSWORD` and `N8N_ENCRYPTION_KEY` |
 | Values | overrides of `apps/n8n/values.yaml`, e.g. below |
 
 ```yaml

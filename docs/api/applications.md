@@ -26,6 +26,8 @@ Health: the list does not carry it; the page reads `GET …/app-health?kind=clus
   anywhere else (Deployment `env.value`, ConfigMap, annotations, Secret `data`) is a 400 `VALIDATION_FAILED` on `yaml`.
   Wrong spellings (`${{ NAME }}`, `${{ secret.NAME }}`, non-canonical names) are a 400 with the canonical form.
   Values are resolved at execution, never stored in the application or its runs.
+- **Variable references** (`docs/api/variables.md`): `${{ vars.NAME }}` in any string value, outside Secrets too; not in a
+  key or an object's `apiVersion`, `kind`, `metadata.name`, `metadata.namespace`.
 - **References inside a chart** (its own `values.yaml` or templates): found only when a run renders the chart, so
   saving does not check them. After rendering (every source), a reference in a Secret's `stringData` or base64 `data`
   (`b64enc`) resolves from the attached groups like the values' (groups and scopes checked again). A name none of them
@@ -70,7 +72,7 @@ Health: the list does not carry it; the page reads `GET …/app-health?kind=clus
     workspace, each with its remedy.
   - `overwriteSecrets`: apply rendered Secret data as is (otherwise existing keys keep the cluster's value).
   - `timeoutSeconds`: health wait, 30–3600 (default 300).
-- `secretGroupIds` (optional, on create and update): the secret groups to attach, in resolution order (1–20, no
+- `secretGroupIds` (optional, on create and update): the secret groups to attach (secrets and variables), in resolution order (1–20, no
   repeat; the **last** group holding a name wins). Create without it = `[default group]` (its id is the workspace id);
   update without it keeps the current groups.
 - `UpdateAppRequest`: the same without `clusterId`, `name`, `namespace`.
@@ -80,7 +82,8 @@ Health: the list does not carry it; the page reads `GET …/app-health?kind=clus
   `managedSecretName` /
   `managedSecretKeys`: the managed Secret; `secretsChanged`: a referenced name now resolves to another secret or
   version (new value, or groups attached / removed / reordered) or the references changed, since the last successful
-  apply. `secretGroups: [{ id, name }]`: attached groups in resolution order. `sourceChanged`: something is deployed (not after an uninstall), and the source
+  apply. `variableRefs` / `variablesChanged`: the same for variables (compared by group and value).
+  `secretGroups: [{ id, name }]`: attached groups in resolution order. `sourceChanged`: something is deployed (not after an uninstall), and the source
   (type, repository, chart, version, YAML, values: compared decrypted), the managed Secret or the secret groups (order
   included) differ from the last successful apply; changes made in the cluster are not detected (Plan finds them).
   `sourceUnreadable`: the stored YAML / values do not decrypt (the encryption keys of the installation changed); both are

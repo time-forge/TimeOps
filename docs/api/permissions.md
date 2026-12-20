@@ -32,6 +32,7 @@ adds starts with none.
 | `files.use` | Server files, reading included |
 | `secrets.reveal` | Values: a cluster Secret's data or YAML, a stored value of a Docker template |
 | `secrets.edit` | Workspace secrets and groups; a cluster Secret's values (with `secrets.reveal`, because the answer holds them; through its YAML also with `clusters.edit`) |
+| `variables.edit` | Workspace variables (their groups: `secrets.edit`). Reading them, values included, needs only a role |
 | `credentials.edit` | Credentials |
 | `workspace.edit` | Name, slug and settings of the workspace |
 
@@ -66,7 +67,8 @@ The same in every workspace. **System admins only** (policy `SystemAdmin`); ever
 
 ## Details
 
-- **Save and apply** (`POST /secrets/{id}/apply`) needs `secrets.edit` and `apps.deploy`. Applications in a protected
+- **Save and apply** (`POST /secrets/{id}/apply`) needs `secrets.edit` and `apps.deploy`; for a variable
+  (`POST /variables/{id}/apply`) `variables.edit` and `apps.deploy`. Applications in a protected
   environment are `skipped` with the reason when the user lacks `apps.deploy_protected`.
 - **Protected environments guard deploys made through TimeOps**, not every way to touch the workload. `clusters.edit`,
   `docker.edit`, `domains.edit` and `terminal.use` act on the cluster or host itself and reach protected applications too:

@@ -175,7 +175,7 @@ points to an object that does not exist yet.
 | Name | `postgres-backup` |
 | Namespace | `postgres` (the database's namespace: the plugin reads the `ObjectStore` from there) |
 | Source | **Plain YAML** |
-| Secret groups | the group holding the two secrets of step 3 |
+| Variable groups | the group holding the two secrets of step 3 |
 
 Manifests:
 
@@ -348,7 +348,7 @@ delete it. Your `postgres` keeps running.
    ```
 
 2. **Applications → New application**: name `postgres-restore`, namespace `postgres-restore`, Source **Plain YAML**,
-   the same secret group. The ObjectStore and its Secret are per namespace, so they come along:
+   the same variable group. The ObjectStore and its Secret are per namespace, so they come along:
 
    ```yaml
    apiVersion: v1

@@ -18,7 +18,7 @@ Apache-2.0 with no proprietary parts.
 
 - **From a bare server, not from a ready cluster.** Provisioning profiles install Docker, k3s and Helm and harden
   the host, step by step (`check` → `run` → re-check), so a run can be repeated safely.
-- **Docker and Kubernetes in one model.** One set of environments, secret groups and credentials serves both
+- **Docker and Kubernetes in one model.** One set of environments, variable groups and credentials serves both
   runtimes. Move up to Kubernetes without changing tools.
 - **Agentless.** TimeOps reaches servers over SSH and clusters through their API. Nothing calls back, so TimeOps can
   run behind NAT, and no extra root container runs on each server.
@@ -37,7 +37,7 @@ Apache-2.0 with no proprietary parts.
 | **Cluster management** | Create a k3s cluster on your server, or import any cluster by kubeconfig (stored encrypted); several clusters per workspace; nodes, namespaces and resources at a glance |
 | **Builds** | BuildKit builds from a Git repository or a host directory, with a live log, cancel and rebuild |
 | **Environments** | Named, ordered stages (dev, staging, prod) shared by both runtimes; placement rules; protected environments |
-| **Secrets & credentials** | Encrypted, versioned secret groups referenced as `${{ secrets.NAME }}`, scoped by cluster, namespace or environment; one credential library (SSH keys, passwords, tokens) per workspace |
+| **Secrets, variables & credentials** | Encrypted, versioned secrets (`${{ secrets.NAME }}`) and plain variables (`${{ vars.NAME }}`) in shared groups, scoped by cluster, namespace or environment; one credential library (SSH keys, passwords, tokens) per workspace |
 | **Teams** | Workspaces, members and roles; custom roles with fine-grained permissions; audit log |
 | **Observe** | Overview of servers, clusters and applications; background health checks; run history |
 | **AI agents** | Built-in MCP server with personal access tokens (read-only tools today) |

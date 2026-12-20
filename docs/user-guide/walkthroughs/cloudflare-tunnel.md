@@ -49,7 +49,7 @@ target `<tunnel id>.cfargotunnel.com`, **Proxied**.
 ## 2. Store the token
 
 **Secrets → New secret**: `CLOUDFLARE_TUNNEL_TOKEN`, the token from step 1. It is stored encrypted and never shown
-again. A secret group of its own is fine; scope it to the cluster and namespace `cloudflare`.
+again. A variable group of its own is fine; scope it to the cluster and namespace `cloudflare`.
 
 ## 3. Install cloudflared
 
@@ -63,7 +63,7 @@ again. A secret group of its own is fine; scope it to the cluster and namespace 
 | Name | `cloudflared` |
 | Namespace | `cloudflare` (created on the first apply) |
 | Source | **Helm repository** (filled in from the Charts page) |
-| Secret groups | the group holding `CLOUDFLARE_TUNNEL_TOKEN` |
+| Variable groups | the group holding `CLOUDFLARE_TUNNEL_TOKEN` |
 
 Values:
 
@@ -87,7 +87,7 @@ apply time; the stored values and the run history only hold the reference. No **
 ### Option B: Plain YAML (full control)
 
 Use it to pin the connectors to some nodes (control-plane, an edge node), set resources or lock the container down.
-**Applications → New application**, same cluster, name and namespace, Source **Plain YAML**, the same secret group:
+**Applications → New application**, same cluster, name and namespace, Source **Plain YAML**, the same variable group:
 
 ```yaml
 apiVersion: v1

@@ -23,6 +23,7 @@ YAML, with your values.
 - [From an OCI registry](applications/oci-registry.md): charts stored in a container registry (`oci://`)
 - [Browse Helm charts](charts.md): a repository's charts, versions, README and default values; create an application from one
 - [Environments](environments.md): dev, staging, production; protection, placement rules, secrets per environment
+- [Variables](variables.md): configuration that is not secret, shared by applications, with a value per environment
 - [Docker apps](docker-apps.md): a Docker Compose file deployed to a server running Docker, without Kubernetes
 
 ## Credentials, repositories and builds

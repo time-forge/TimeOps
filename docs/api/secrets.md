@@ -4,7 +4,8 @@ Workspace secrets that applications reference as `${{ secrets.NAME }}`
 (`docs/superpowers/specs/2026-11-11-workspace-secrets-design.md`). Values are **write-only**: stored only through
 `ISecretProtector`, never returned, logged or stored in a run. Every secret belongs to a **secret group**
 (`docs/superpowers/specs/2026-11-12-secret-groups-design.md`); a name is unique per group, so `DB_PASSWORD` can hold
-another value in `dev` and `production`. Applications attach groups in order and resolve each name from the **last**
+another value in `dev` and `production`. Groups also hold **variables** (`docs/api/variables.md`); the UI calls them
+**variable groups**. Applications attach groups in order and resolve each name from the **last**
 attached group holding it.
 
 | Method | Route | Body → success | Errors |
@@ -39,7 +40,7 @@ attached group holding it.
 | GET | `/api/v1/workspaces/{ws}/secret-groups` | `SecretGroupResponse[]` ordered by name | 404 `WORKSPACE_NOT_FOUND` |
 | POST | `/api/v1/workspaces/{ws}/secret-groups` | `CreateSecretGroupRequest { name, description?, scopes? }` → `SecretGroupResponse` | 400 `VALIDATION_FAILED` / `SECRET_GROUP_CLUSTER_UNKNOWN`, 404 `WORKSPACE_NOT_FOUND`, 409 `SECRET_GROUP_NAME_TAKEN` |
 | PUT | `/api/v1/workspaces/{ws}/secret-groups/{id}` | `UpdateSecretGroupRequest { description?, scopes? }` → `SecretGroupResponse` (replaces the description; `scopes` replaces the scopes, `[]` = anywhere, **omitted / null keeps them**; the name never changes) | 400 `VALIDATION_FAILED` / `SECRET_GROUP_CLUSTER_UNKNOWN`, 404 `SECRET_GROUP_NOT_FOUND`, 409 `SECRET_GROUP_SCOPE_EXCLUDES_APPS` (an attached application would no longer match: names them; any scope excludes the Docker applications that attach the group, which accept only groups without scopes for now) |
-| DELETE | `/api/v1/workspaces/{ws}/secret-groups/{id}` | 204 | 404 `SECRET_GROUP_NOT_FOUND`, 409 `SECRET_GROUP_DEFAULT` / `SECRET_GROUP_NOT_EMPTY` / `SECRET_GROUP_IN_USE` (attached to applications or Docker applications: names them) |
+| DELETE | `/api/v1/workspaces/{ws}/secret-groups/{id}` | 204 | 404 `SECRET_GROUP_NOT_FOUND`, 409 `SECRET_GROUP_DEFAULT` / `SECRET_GROUP_NOT_EMPTY` (holds secrets or variables) / `SECRET_GROUP_IN_USE` (attached to applications or Docker applications: names them) |
 
 - `name`: lowercase letters, digits and `-`, starting and ending with a letter or digit, ≤ 63, unique in the workspace;
   never changes (manifests will reference it).
@@ -53,7 +54,7 @@ attached group holding it.
   (`*-prd`, `team-*`, `*`). Checked when an application is saved (`APP_SECRET_GROUP_NOT_ALLOWED`) and again when a run
   resolves secrets (the run fails before connecting). A cluster named by a scope cannot be deleted
   (`CLUSTER_USED_BY_SECRET_GROUP`).
-- `SecretGroupResponse { id, name, description, provider, isDefault, scopes: [{ clusterId, clusterName, namespacePattern, environmentId, environmentName }], secretCount, usedBy: [{ appId, appName, namespace, clusterName }], createdAt, createdBy, updatedAt, updatedBy }`.
+- `SecretGroupResponse { id, name, description, provider, isDefault, scopes: [{ clusterId, clusterName, namespacePattern, environmentId, environmentName }], secretCount, variableCount, usedBy: [{ appId, appName, namespace, clusterName }], createdAt, createdBy, updatedAt, updatedBy }`.
   `provider`: `timeops` (values stored in TimeOps); external stores (Azure Key Vault…) later.
 - Create, update and delete are audited (`secret_group.create` / `update` / `delete`; scopes and names only).
 

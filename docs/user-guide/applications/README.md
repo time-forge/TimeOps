@@ -39,7 +39,7 @@ The chart's documentation usually says which one it uses (`helm repo add …` = 
 | Field        | Meaning                                                                                                                                                                                                                                                                                                                                 |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Source       | Helm repository, OCI registry, Plain YAML or Git repository (see the guides above).                                                                                                                                                                                                                                                     |
-| Secret group | Where `${{ secrets.NAME }}` takes its values: the picked group first, then **`default`**, which every application shares. Leave it on `default` when the application has no values of its own; pick the environment's group (for example `automation-prod`) otherwise. See [Passwords and other secrets](#passwords-and-other-secrets). |
+| Variable group | Where `${{ secrets.NAME }}` takes its values: the picked group first, then **`default`**, which every application shares. Leave it on `default` when the application has no values of its own; pick the environment's group (for example `automation-prod`) otherwise. See [Passwords and other secrets](#passwords-and-other-secrets). |
 | Values       | Your chart values in YAML. Optional: empty = the chart's defaults. **Insert secret** writes a `${{ secrets.NAME }}` reference at the cursor; it lists only the secrets the picked group and `default` provide. (Plain YAML shows **Manifests** instead.)                                                                                |
 
 ### 3. Advanced (closed by default)
@@ -161,7 +161,7 @@ credentials changed). The time next to the badge is the age of the last check.
 ## Go back to an earlier version
 
 **History and rollback** lists every run. **Rollback** on an earlier successful apply deploys that run's source,
-version, values and secret groups again (secrets take their current values). The application's saved source does not
+version, values and variable groups again (secrets take their current values). The application's saved source does not
 change, so the next **Apply** deploys it again: to stay on the earlier version, set it in **Details** and **Save**.
 
 ## Change an application
@@ -205,12 +205,13 @@ dbPassword: ${{ secrets.DB_PASSWORD }}
 - TimeOps only sees these references when a run renders the chart. A misspelled name is therefore reported by **Plan**,
   not when you save. Nothing is applied when that happens.
 - A reference that ends up outside a Secret (a Deployment's `env.value`, a ConfigMap) stops the run. Put the value in
-  a Secret and read it with `secretKeyRef`.
+  a Secret and read it with `secretKeyRef`. A value that is not secret can be a [variable](../variables.md), which works
+  there.
 - To keep the text `${{ … }}` as it is, write `$${{ … }}`.
 
-### One chart, several environments: secret groups
+### One chart, several environments: variable groups
 
-Secrets live in **groups**. Every workspace has a `default` group; create more on **Secrets → Groups**, typically one
+Secrets and [variables](../variables.md) live in **groups**. Every workspace has a `default` group; create more on **Secrets → Groups**, typically one
 per environment, and give each the **same secret names** with different values:
 
 | Group        | `DB_PASSWORD`           |
@@ -218,7 +219,7 @@ per environment, and give each the **same secret names** with different values:
 | `dev`        | the dev password        |
 | `production` | the production password |
 
-On the application, **Secret group** picks one group. The values stay identical in every environment
+On the application, **Variable group** picks one group. The values stay identical in every environment
 (`${{ secrets.DB_PASSWORD }}`); only the picked group changes: `dev` on the dev application, `production` on the
 production one.
 
@@ -284,8 +285,8 @@ set yourself (`kubectl delete … -l timeops.io/app=$OLD`, CRDs excepted) before
 | Render fails: chart or version not found                                                             | Wrong repository URL, chart name or version. Check them with the commands in the source's guide.                                                                                                       |
 | Render fails: `unauthorized` / `401` / `403`                                                         | The repository or registry is private. Private sources are not supported yet.                                                                                                                          |
 | Render fails: `helm` not found                                                                       | The TimeOps server has no `helm` command. Ask your administrator.                                                                                                                                      |
-| Saving fails: secret group not allowed                                                               | The group's scopes do not include this cluster / namespace. Attach another group, or widen the group's scopes on **Secrets → Groups**.                                                                 |
-| Plan fails: the rendered manifests reference a secret that is not in the application's secret groups | The chart itself references that name. Create the secret in an attached group, or attach the group that holds it.                                                                                      |
+| Saving fails: variable group not allowed                                                               | The group's scopes do not include this cluster / namespace. Attach another group, or widen the group's scopes on **Secrets → Groups**.                                                                 |
+| Plan fails: the rendered manifests reference a secret that is not in the application's variable groups | The chart itself references that name. Create the secret in an attached group, or attach the group that holds it.                                                                                      |
 | Plan fails: secrets referenced outside a Secret                                                      | The chart puts `${{ secrets.… }}` in a Deployment or a ConfigMap. Move it into a Secret, or set the value in the application's values instead.                                                         |
 | Plan shows `conflict`                                                                                | An object with the same name exists. No owner: remove it, or turn on **Adopt existing objects**. Another application's: see [Conflicts with another application](#conflicts-with-another-application). |
 | Apply fails at Wait for health                                                                       | Pods do not start in time. Open the cluster's **Pods** page: status, events and logs show why (wrong image, missing secret, not enough resources).                                                     |

@@ -67,6 +67,14 @@ Design: `docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`; referen
   version per name). Which secret a name resolves to is decided only by `SecretResolution` (Application): the run
   snapshot's ordered secret groups, last group holding the name wins; the groups' scopes are checked again before
   resolving (docs/api/secrets.md "Secret groups").
+- **Workspace variables** (`${{ vars.NAME }}`, not secret; docs/api/variables.md) go through the same tokenizer and the same
+  two passes, a token carrying its kind: `vars.` never finds a secret. Allowed in any string value except the object's
+  identity (`apiVersion`, `kind`, `metadata.name` / `namespace`); a value is literal text, never resolved again.
+  A variable is ordinary text (`info`, a host), so "the key holds it" must never replace a whole key, unlike a secret:
+  charts generate passwords next to it. `VariableMerge` changes only the variable's part of a live Secret key;
+  `Manifest.VariableKeys` (keys TimeOps substituted itself) is exact, text matching is only for what went through helm.
+  `RolloutStamp` writes them in a **separate** annotation, `timeops.io/variables-checksum` (ConfigMap and Secret keys the
+  pod reads; a hash of the variables' values, never of the text around them): `secrets-checksum` must stay byte for byte the same, or every stamped workload restarts on upgrade.
 - Kinds without a typed client go through `IClusterSession.Rest` (`KubeRest`: GET / apply / DELETE with the client's
   credentials) and `Discovery` (kind → resource; `Invalidate()` after CRDs are established).
 - Application runs: execution in `Infra/Services/Apps/AppRunExecutionService` (Connect → Render → Plan → Apply →

@@ -11,7 +11,7 @@ only; reading it is not audited. Needs a session (`docs/api/auth.md`).
   page; `nextCursor: null` = nothing older in the range. No offsets, no totals (the trail only grows).
 - **Range**: always bounded. `to` defaults to now, `from` to 7 days before `to`; at most 90 days (`VALIDATION_FAILED`
   when `from` ≥ `to` or the span is longer).
-- **Filters**: `category` (snake case: `cluster_resource`, `workspace_secret`, `cluster`, `server`, `application`,
+- **Filters**: `category` (snake case: `cluster_resource`, `workspace_secret` (variables too), `cluster`, `server`, `application`,
   `auth`, `source_repository`, `credential`, `environment`, `docker`, `settings`), `clusterId`, `search` (contained in the actor name, the
   action or the target name; **case-sensitive** on both providers, ≤ 200). `pageSize` 1–200, default 50.
 - `AuditEventResponse { id, occurredAt, category, action, outcome, actorName, actorUserId, clusterId, clusterName,

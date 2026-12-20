@@ -57,7 +57,7 @@ before creating databases: every `Cluster` goes through the operator's webhook.
 | Name | `postgres` |
 | Namespace | `postgres` (created when missing; every database of the workspace goes here, one `Cluster` each) |
 | Source | **Plain YAML** |
-| Secret groups | the group holding `POSTGRES_PASSWORD` (`default`) |
+| Variable groups | the group holding `POSTGRES_PASSWORD` (`default`) |
 
 Manifests:
 
@@ -190,7 +190,7 @@ database:
   password: ${{ secrets.POSTGRES_PASSWORD }}
 ```
 
-Attach the secret group holding `POSTGRES_PASSWORD` to the application. One TimeOps secret feeds both sides: the
+Attach the variable group holding `POSTGRES_PASSWORD` to the application. One TimeOps secret feeds both sides: the
 database's credentials Secret (step 3) and the application's own Secret.
 
 Start over (wrong namespace, test data): **Uninstall** the database application. The `Cluster` and its volume are

@@ -205,6 +205,16 @@ Spec: `docs/superpowers/specs/2026-11-12-secret-groups-design.md`; API: `docs/ap
   manifest in a dev cluster cannot use a group scoped to production. Who may edit or attach a group stays with role
   permissions (later).
 
+### Variables in the same groups, built 2026-12-20
+
+Spec: `docs/superpowers/specs/2026-12-20-workspace-variables-design.md`; API: `docs/api/variables.md`.
+
+- `${{ vars.NAME }}` holds configuration that is not secret. It resolves from the same groups with the same rule and scope
+  checks, works in any string value (ConfigMap, `env[].value`, annotations), and is readable everywhere.
+- Each run records the values it used, so "needs apply" compares values. Workloads reading one through a ConfigMap or
+  Secret roll by `timeops.io/variables-checksum`; `timeops.io/secrets-checksum` is unchanged.
+- The UI says "Variable groups". Tables, code and API still say "secret group" until the rename (roadmap backlog).
+
 ### References inside a chart, built 2026-11-12
 
 `${{ secrets.NAME }}` also works in a chart's own `values.yaml` and templates (and, later, charts from Git). This is

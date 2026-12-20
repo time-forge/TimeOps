@@ -13,7 +13,7 @@ The same chart can run in every environment. Create one application per environm
 - the same source;
 - its own cluster or namespace;
 - its own values (domain, replicas…);
-- its own secret group (same secret names, other values).
+- its own variable group (same secret names, other values).
 
 Your workspace is the project: environments live directly in it. Kubernetes applications and Docker apps use the same
 environments: `production` can label a chart on a cluster and a compose app on a Docker host.
@@ -148,7 +148,7 @@ Docker apps work the same way: the **Environment** field of a new Docker app (an
 follows the rules of the chosen Docker host, and the Docker apps list has the same column and filter. See
 [Docker apps](docker-apps.md#environment).
 
-## Secret groups by environment
+## Variable groups by environment
 
 In **Security → Secrets → Groups**, a scope of a group can name an environment (Kubernetes applications only for now;
 Docker apps attach only groups without scopes) (the **Environment** column of the
@@ -161,14 +161,14 @@ and again before every run.
 Click the bin on its row and type its name.
 
 - Its applications **keep running**. They lose the environment, and with it its rules and protection.
-- It **cannot be deleted** while a secret group scope names it. Deleting it would let that group be used anywhere.
+- It **cannot be deleted** while a variable group scope names it. Deleting it would let that group be used anywhere.
   Change the scope first; the error message names the groups.
 
 ## Example: n8n in dev and production
 
 1. Create `dev` (green, rule `main` / `dev-*` / Default) and `production` (red, **Protected**, rule `main` / `prd-*`
    / Only).
-2. Secret groups:
+2. Variable groups:
    - `automation-dev`, scoped to environment `dev`;
    - `automation-prod`, scoped to environment `production`.
    Both hold `N8N_ENCRYPTION_KEY` and `DB_PASSWORD` with different values.

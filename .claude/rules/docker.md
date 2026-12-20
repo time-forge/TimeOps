@@ -174,6 +174,13 @@ Spec: `docs/superpowers/specs/2026-12-04-docker-secrets-design.md`.
 - Resolution goes through `SecretResolution` / `ISecretResolutionService`; the run checks groups again (deleted,
   scoped) and masks every value (`ValueMask`). Docker applications attach only groups without scopes until Docker host
   scopes exist (phase 2b).
+- **Variables** (`${{ vars.NAME }}`, not secret) take the same path: `${TIMEOPS_VAR_NAME}` (`ComposeEnvFile.VariablePrefix`),
+  same env file, resolved by `GroupResolution`, never masked, recorded on the run with their values.
+- **Inline configs do not recreate by themselves** (checked with Compose 2.32.4): a new `content:` of a config, through a
+  variable or a literal edit, leaves the running container as it is; a new `environment:` value does recreate it.
+  `DockerConfigRollout` therefore writes the label `io.timeops.values-checksum` on services using a config that holds a
+  variable or secret (a secret counts by id + version, **never its value**: labels are readable by anyone who can inspect
+  the container). Only the host's copy has it, not the stored compose file. Covered by `RealDockerTests`.
 
 ## Proxy and domains
 

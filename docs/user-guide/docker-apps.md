@@ -65,8 +65,9 @@ volumes:
   TimeOps never deletes it.
 - **Config file** (`configs:` with `content:`, Docker Compose 2.23 or later): the file's text lives in the compose file,
   so it is stored encrypted with it, applied with it and shown in Plan. `${{ secrets.NAME }}` works inside it (the
-  value comes from the secret at apply time, never stored in the file). For small text files only: the whole compose
-  file is limited to 64,000 bytes. Large or binary files (images, models, data sets) go in a volume or a directory.
+  value comes from the secret at apply time, never stored in the file), and so does `${{ vars.NAME }}`. A new value of
+  either recreates the containers using the config on the next apply. Other edits of the text do not: give the config a
+  new name. For small text files only: the whole compose file is limited to 64,000 bytes. Large or binary files (images, models, data sets) go in a volume or a directory.
 - Avoid absolute host paths (`/etc:/etc`, `/:/host`): a container then reads or changes the server itself.
 
 ### From a template
@@ -85,7 +86,7 @@ volumes:
 A generated or typed password is stored **encrypted on the app** (not on the Secrets page): on the app's **Configuration** tab the
 eye shows it and the copy button copies it (each is recorded in the audit log). A password written as
 `${{ secrets.NAME }}` (the whole value; spaces inside the braces are fine) is that workspace secret instead, resolved
-from the app's secret group on every apply. Anything else that contains `${{` is refused, so a mistyped reference never
+from the app's variable group on every apply. Anything else that contains `${{` is refused, so a mistyped reference never
 becomes the password.
 
 The other templates work the same way (empty password = generated; the port is optional):
@@ -320,7 +321,7 @@ Below it, the tabs:
 - **Exec**: pick a running container and press **Connect** for a shell in it (bash when the image has it, else sh): vim,
   top and Ctrl+C work like in a terminal. Disconnect, changing the container or leaving the page closes it, and anything
   still running in that shell is stopped. Opening a shell is recorded in the audit log; what you type is not.
-- **Configuration**: the template form or the compose file, the start timeout and the secret group. **Save
+- **Configuration**: the template form or the compose file, the start timeout and the variable group. **Save
   configuration** stores them; apply to change the server.
 - **Runs**: the run history; select a run to see its steps, changes and live log next to it (**Open** shows the full run
   page). Starting a plan or an apply opens this tab on the new run.
@@ -476,8 +477,8 @@ services:
 
 - In a one-line mapping (`environment: { … }`) quote the reference: `{ DB_PASSWORD: "${{ secrets.DB_PASSWORD }}" }`.
   Unquoted, its `{` and `}` end the mapping and the file is not valid YAML.
-- **Secret group**: references resolve from `default` (shared by every application), or from a group you pick, then
-  `default`. Compose apps pick it in the Secret group field (or at the top of the **Insert
+- **Variable group**: references resolve from `default` (shared by every application), or from a group you pick, then
+  `default`. Compose apps pick it in the Variable group field (or at the top of the **Insert
   secret** dialog); template apps pick it in the dialog, next to the secret inputs, and the field only shows it. Groups with scopes (cluster, namespace, environment) cannot be used by Docker apps yet.
 - On every plan and apply TimeOps reads the current values. Apply writes them to
   `~/.timeops/docker/<name>/.timeops.env` on the server, in plain text that only the login user (and root) can read;
@@ -486,7 +487,10 @@ services:
 - A value cannot contain a carriage return (Windows line ending): the run stops and says which secret.
 - After changing a secret, apply the app again to use the new value.
 
+Configuration that is not secret (an address, a log level) goes in a variable: `${{ vars.NAME }}`, see
+[Variables](variables.md).
+
 ## Not yet
 
-Scheduled volume backups and restore, secret groups with scopes for Docker hosts, "save and apply" from the Secrets page, more templates, secret groups scoped to an environment, compose files from a Git repository, Docker Swarm and image builds come later. For domains: a shared app domain per host
+Scheduled volume backups and restore, variable groups with scopes for Docker hosts, "save and apply" from the Secrets page, more templates, variable groups scoped to an environment, compose files from a Git repository, Docker Swarm and image builds come later. For domains: a shared app domain per host
 (`*.apps.example.com`), DNS records created through a DNS provider, wildcard certificates and your own (bought) certificates come later.

@@ -114,7 +114,7 @@ manifest: uncomment them there (its "Backups" paragraph) instead of steps 2–3,
 | Name | `mongo-backup` |
 | Namespace | `mongo` (the database's namespace) |
 | Source | **Plain YAML** |
-| Secret groups | the group holding the two secrets of step 1 |
+| Variable groups | the group holding the two secrets of step 1 |
 
 Manifests:
 

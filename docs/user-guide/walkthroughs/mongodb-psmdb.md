@@ -70,7 +70,7 @@ simple). It is stored encrypted and never shown again.
 | Name | `mongo` |
 | Namespace | `mongo` (created when missing) |
 | Source | **Plain YAML** |
-| Secret groups | the group holding `MONGO_APP_PASSWORD` (`default`); with backups, also `MONGO_BACKUP_S3_KEY_ID` and `MONGO_BACKUP_S3_SECRET` |
+| Variable groups | the group holding `MONGO_APP_PASSWORD` (`default`); with backups, also `MONGO_BACKUP_S3_KEY_ID` and `MONGO_BACKUP_S3_SECRET` |
 
 Manifests (the commented parts turn on backups; see "Backups" below):
 
@@ -247,7 +247,7 @@ mongodb:
   uri: mongodb://app:${{ secrets.MONGO_APP_PASSWORD }}@mongo-rs0.mongo.svc.cluster.local:27017/app?replicaSet=rs0&authSource=app
 ```
 
-Attach the secret group holding `MONGO_APP_PASSWORD` to the application. One TimeOps secret feeds both sides: the
+Attach the variable group holding `MONGO_APP_PASSWORD` to the application. One TimeOps secret feeds both sides: the
 database's user Secret (step 3) and the application's connection string. Never write the password into the
 connection string of a committed file.
 

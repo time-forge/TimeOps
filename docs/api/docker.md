@@ -108,7 +108,7 @@ or when the details were dropped to fit the 32000-character column (details go f
 **Last run and pending changes** (list and detail): `lastRun` = `{ id, mode, status, at }` of the latest run of any
 mode (`at` = finished, else started, else queued; null before the first run). `needsApply` = deployed, but the saved
 configuration is not the one the host runs: it was saved after the last successful apply, or an older run was applied
-again (`fromRunId`). A plan or a failed apply leaves it as it was; an uninstall clears it (not deployed). Changed values
+again (`fromRunId`), or a variable it uses changed (`variablesChanged`). A plan or a failed apply leaves it as it was; an uninstall clears it (not deployed). Changed values
 of workspace secrets are not tracked.
 
 **Containers and ports.** `containers[]` = `{ service, name, image, state, health, status, ports[], networks }` as `compose ps --all`
@@ -154,6 +154,15 @@ only groups without scopes for now). Each run resolves the values, writes them t
 `${TIMEOPS_SECRET_NAME}`; uninstall deletes `.timeops.env`. Values are masked in the run's lines and errors and never
 stored; a value with a carriage return fails the run. A secret or group a Docker application uses cannot be deleted
 (`SECRET_IN_USE`, `SECRET_GROUP_IN_USE`), and a group it attaches cannot get scopes (`SECRET_GROUP_SCOPE_EXCLUDES_APPS`).
+
+**Variables** (`docs/api/variables.md`): `${{ vars.NAME }}` works in the same places, through the same file, as
+`${TIMEOPS_VAR_NAME}`. Values are not masked, and the run detail returns them (`variables: [{ name, groupName, value }]`).
+The application returns `variableRefs` and `variablesChanged`. A template's inputs refuse a variable.
+
+**Inline configs**: Compose does not recreate a container when the `content:` of a config it uses changes. A service using
+a config that holds a variable or a secret therefore gets the label `io.timeops.values-checksum` in the host's compose
+file (secrets count by id and version, never by value). The saved compose file is not changed. Other edits of
+`content:` are not covered.
 
 ## Environments
 

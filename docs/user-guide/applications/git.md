@@ -55,7 +55,7 @@ tag or a commit SHA in **Revision**.
 - Inside the repository (the chart's `values.yaml`, value files, templates, manifests): `${{ secrets.NAME }}` is
   resolved **only in a `kind: Secret`** (`stringData`, or `data` with `b64enc`). Anywhere else the run fails, so a
   placeholder never reaches a pod as a password. The repository never holds the values.
-- Attach the secret groups holding those names to the application.
+- Attach the variable groups holding those names to the application.
 
 ## Good to know
 
