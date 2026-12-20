@@ -3,7 +3,6 @@ import type {
   CreateWorkspaceRequest,
   NavigationSettings,
   UpdateNavigationSettingsRequest,
-  UpdateWorkspaceRequest,
   Workspace,
 } from "@/@types/models"
 import { api } from "@/lib/api"
@@ -18,11 +17,6 @@ export const workspaceService = {
   create: (request: CreateWorkspaceRequest) =>
     api
       .post<ApiResponse<Workspace>>("/v1/workspaces", request)
-      .then((res) => unwrapApiResponse(res.data)),
-  /** Permission `workspace.edit`; the default workspace keeps its slug. */
-  update: (workspaceId: string, request: UpdateWorkspaceRequest) =>
-    api
-      .put<ApiResponse<Workspace>>(`/v1/workspaces/${workspaceId}`, request)
       .then((res) => unwrapApiResponse(res.data)),
   /** System admins; never the default or the last workspace. */
   remove: async (workspaceId: string) => {

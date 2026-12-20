@@ -67,12 +67,11 @@ Sign-in, two-factor setup and the 401 redirect keep the prefix: `/login`, `/two-
   workspace. Its name and description can change. An older installation whose default slug was already changed has no
   default workspace: only the "last workspace" rule (409 `WORKSPACE_LAST`) protects it; giving a workspace the slug
   `default` makes it the default one.
-- **Settings → General, card "Workspace"**: name, slug, description, Save (`PUT /workspaces/{id}`, permission
-  `workspace.edit`; the UI shows it to everyone, the Api refuses others). The slug field is read-only for the default
-  workspace, with the reason. Changing the slug warns that links and bookmarks with `/w/{old}` stop working; after saving,
-  a page under `/w/{old}` loads `/w/{new}/settings`.
-- **Card "Delete workspace"**, system admins only (the Api requires it), not shown for the default workspace (a note
-  instead). Type-to-confirm with the workspace's name. The text says what goes: everything TimeOps keeps for the
+- **No rename in the UI** (decided 2026-12-20 by the user, after a first "Workspace" card on Settings → General was built):
+  a workspace keeps the name, slug and description it was created with, so its links never change. `PUT /workspaces/{id}`
+  stays in the Api (permission `workspace.edit`, the default slug rules above, audited) for API clients.
+- **Card "Delete workspace"**, system admins only (the Api requires it), not shown for the default workspace (no note
+  either, 2026-12-20). Type-to-confirm with the workspace's name. The text says what goes: everything TimeOps keeps for the
   workspace (servers, Docker hosts, clusters, applications, runs, credentials, secrets, variables, environments, domains);
   and what stays: containers, releases and files on the servers and clusters keep running, unmanaged. Then the page loads
   `/` (the default workspace).

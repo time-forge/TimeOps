@@ -29,10 +29,23 @@ describe("WorkspaceDeleteCard", () => {
     await waitFor(() => expect(container.textContent).toBe(""))
   })
 
-  it("offers no delete for the default workspace", async () => {
-    renderCard(ws("default", "Default"), true)
-    expect(await screen.findByText(/default workspace cannot be deleted/i)).toBeTruthy()
-    expect(screen.queryByRole("button", { name: /delete workspace/i })).toBeNull()
+  it("is not shown for the default workspace", async () => {
+    // Next to another workspace's card, so the check runs once the user is loaded.
+    const view = renderWithQuery(
+      <>
+        <WorkspaceDeleteCard workspace={ws("default", "Default")} />
+        <WorkspaceDeleteCard workspace={ws("team-a", "Team A")} />
+      </>
+    )
+    view.queryClient.setQueryData(AUTH_QUERY_KEYS.UseGetMe(), {
+      id: "me",
+      email: "me@example.com",
+      roles: ["system admin"],
+    })
+    expect(await screen.findByRole("button", { name: /delete workspace/i })).toBeTruthy()
+    expect(
+      screen.getAllByText("Delete workspace", { selector: "[data-slot=card-title]" })
+    ).toHaveLength(1)
   })
 
   it("deletes after the name is typed, then opens the default workspace", async () => {

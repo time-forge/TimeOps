@@ -29,13 +29,8 @@ Only system admins can do this.
 Other people do not see the new workspace until you give them a role in it: **Administration** → **Users**, the pencil
 next to the person ([Users](users.md)).
 
-## Rename a workspace
-
-Open **Settings** → **General**, card **Workspace**. Change the name, the slug or the description and press **Save**.
-Workspace admins and system admins can do this.
-
-Changing the **slug** changes the address: links and bookmarks with the old `/w/…` stop working, so tell your team. The
-**default** workspace keeps its slug `default`, because an address without `/w/…` opens it; its name can change.
+A workspace keeps the name and slug you give it here: the UI has no way to change them, so links to it keep working.
+Choose them with care.
 
 ## Delete a workspace
 

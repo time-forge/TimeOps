@@ -10,8 +10,8 @@ import { DEFAULT_WORKSPACE_SLUG } from "@/hooks/use-workspace-id"
 import { loadPage } from "@/lib/workspace-url"
 
 /**
- * Settings → General, system admins only (the Api requires it): delete the workspace, never the default one. Then the
- * page loads the default workspace.
+ * Settings → General, system admins only (the Api requires it): delete the workspace. Not shown for the default
+ * workspace, which cannot be deleted (the Api refuses too). Then the page loads the default workspace.
  */
 export function WorkspaceDeleteCard({
   workspace,
@@ -23,49 +23,43 @@ export function WorkspaceDeleteCard({
   const systemAdmin = isSystemAdmin(useGetMe().data)
   const remove = useDeleteWorkspace(workspace.id)
   const [confirming, setConfirming] = useState(false)
-  if (!systemAdmin) return null
-  const isDefault = workspace.slug === DEFAULT_WORKSPACE_SLUG
+  if (!systemAdmin || workspace.slug === DEFAULT_WORKSPACE_SLUG) return null
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Delete workspace</CardTitle>
         <CardDescription>
-          {isDefault
-            ? "The default workspace cannot be deleted: addresses without /w/… open it."
-            : "Removes the workspace and everything TimeOps keeps for it. What runs on your servers and clusters keeps running."}
+          Removes the workspace and everything TimeOps keeps for it. What runs on your servers and
+          clusters keeps running.
         </CardDescription>
-        {!isDefault && (
-          <CardAction>
-            <Button variant="destructive" onClick={() => setConfirming(true)}>
-              Delete workspace
-            </Button>
-          </CardAction>
-        )}
+        <CardAction>
+          <Button variant="destructive" onClick={() => setConfirming(true)}>
+            Delete workspace
+          </Button>
+        </CardAction>
       </CardHeader>
-      {!isDefault && (
-        <ConfirmDialog
-          open={confirming}
-          onOpenChange={setConfirming}
-          destructive
-          title={`Delete workspace ${workspace.name}?`}
-          subtitle="This action cannot be undone."
-          description={
-            <>
-              TimeOps forgets its servers, Docker hosts, clusters, applications, runs and logs,
-              credentials, secrets, variables, environments and domains. Containers, Kubernetes
-              resources and files on your servers and clusters are <strong>not</strong> removed:
-              they keep running, and nothing manages them any more. Uninstall what you no longer
-              need first.
-            </>
-          }
-          confirmText={workspace.name}
-          confirmLabel="Delete"
-          pendingLabel="Deleting…"
-          isPending={remove.isPending || remove.isSuccess}
-          onConfirm={() => remove.mutate(undefined, { onSuccess: () => onNavigate("/") })}
-        />
-      )}
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        destructive
+        title={`Delete workspace ${workspace.name}?`}
+        subtitle="This action cannot be undone."
+        description={
+          <>
+            TimeOps forgets its servers, Docker hosts, clusters, applications, runs and logs,
+            credentials, secrets, variables, environments and domains. Containers, Kubernetes
+            resources and files on your servers and clusters are <strong>not</strong> removed: they
+            keep running, and nothing manages them any more. Uninstall what you no longer need
+            first.
+          </>
+        }
+        confirmText={workspace.name}
+        confirmLabel="Delete"
+        pendingLabel="Deleting…"
+        isPending={remove.isPending || remove.isSuccess}
+        onConfirm={() => remove.mutate(undefined, { onSuccess: () => onNavigate("/") })}
+      />
     </Card>
   )
 }

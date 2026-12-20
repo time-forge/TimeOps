@@ -9,7 +9,6 @@ import {
 import { InstanceDomainCard } from "@/components/settings/instance-domain-card"
 import { NavigationCard } from "@/components/settings/navigation-card"
 import { TwoFactorRequirementCard } from "@/components/settings/two-factor-requirement-card"
-import { WorkspaceCard } from "@/components/settings/workspace-card"
 import { WorkspaceDeleteCard } from "@/components/settings/workspace-delete-card"
 import { PageHeader } from "@/components/shared/page-header"
 import { useGetMe } from "@/hooks/api/use-auth"
@@ -59,10 +58,6 @@ function SettingsPage() {
 
       {tab === "general" && (
         <>
-          {/* Keyed by id and slug: the form starts again from the saved values. */}
-          {workspace && (
-            <WorkspaceCard key={`${workspace.id}:${workspace.slug}`} workspace={workspace} />
-          )}
           <NavigationCard workspaceId={workspaceId} />
           {workspace && <WorkspaceDeleteCard workspace={workspace} />}
         </>

@@ -2,7 +2,7 @@ import { z } from "zod"
 
 import { isWorkspaceSlug } from "@/lib/workspace-url"
 
-/** The Api's limits (`Workspace`, Create/UpdateWorkspaceValidator); the Api checks again. */
+/** The Api's limits (`Workspace`, CreateWorkspaceValidator); the Api checks again. */
 export const WORKSPACE_NAME_MAX = 200
 export const WORKSPACE_DESCRIPTION_MAX = 1000
 export const WORKSPACE_SLUG_MESSAGE =
@@ -15,14 +15,8 @@ export const optionalWorkspaceSlugField = z
   .string()
   .trim()
   .refine((slug) => slug === "" || isWorkspaceSlug(slug), WORKSPACE_SLUG_MESSAGE)
-export const workspaceSlugField = z
-  .string()
-  .trim()
-  .min(1, "Enter a slug.")
-  .refine(isWorkspaceSlug, WORKSPACE_SLUG_MESSAGE)
 
 /** Error codes the Api reports on the slug field. */
 export const WORKSPACE_SLUG_CODES = {
   WORKSPACE_SLUG_TAKEN: "slug",
-  WORKSPACE_DEFAULT_SLUG: "slug",
 } as const
