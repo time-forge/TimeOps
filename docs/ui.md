@@ -89,22 +89,26 @@ bottom dock" below.
 ## Layout
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│ [TimeOps] [● Home ▾ / ● home-k3s ▾] [ns ▾ (cluster only)]   [⌘K Search]   [+ Create ▾] [● Live] │
-├──────────────┬───────────────────────────────────────────────────────────────────────────┤
-│ sidebar      │ page                                                                      │
-│ (global or   │                                                                           │
-│  cluster)    │                                                                           │
-└──────────────┴───────────────────────────────────────────────────────────────────────────┘
+┌──────────────────┬───────────────────────────────────────────────────────────┐
+│ [◆ Default    ⇅] │ [≡ mobile] [⌘K Search pages, apps and servers…]   [☾] [●] │
+│    Workspace     ├───────────────────────────────────────────────────────────┤
+│ sidebar menu     │ page                                                      │
+│ (global, cluster │                                                           │
+│  or Docker host) │                                                           │
+└──────────────────┴───────────────────────────────────────────────────────────┘
 ```
 
+- **Sidebar, the full height** (2026-12-20): the workspace switcher at the very top, in a row as high as the page header
+  so their bottom borders line up; then the menu. The switcher
+  carries the TimeOps logo (the shell has no other). On mobile the sidebar is a sheet opened by the header's menu button.
+- **Header, right of the sidebar, above the page**: the search box (⌘K) on the left, the theme toggle and the account on
+  the right. It holds tools only; where you are is in the sidebar.
 - **Workspace switcher** (top of the sidebar, the same in the global, cluster and Docker host menus): the workspace's
-  initial, name and the user's role; the menu lists the user's workspaces (name + slug, a check on the current one), and for
+  TimeOps logo, its name and the word "Workspace" under it (the user's role is in the account menu); the menu lists the user's workspaces (name + slug, a check on the current one), and for
   system admins **Create workspace** (dialog: name, slug optional, description; then the new workspace opens). Another
   workspace loads its Overview at `/w/{slug}/` (a page load: no query or store of the old workspace stays). See "Routes".
-- **Context switcher** (header): "Home", one Docker host (opens its Overview) or one cluster (opens
-  `/clusters/$clusterId`). It lists the runtimes of Settings → Navigation, like the sidebar, plus the one of the open page
-  when a link led to a hidden one.
+- **No context switcher** (removed 2026-12-20): a Docker host's or a cluster's own menu says where you are ("All
+  Docker hosts" / "All clusters" and its name); the Docker hosts and Clusters pages and ⌘K open another one.
 - **Account** (header, right): `UserAvatar` (a disc with the first letter of the email, coloured by the user's id, so it
   never changes) with the email and role next to it from `lg` up; opens the account menu.
 - **Namespace filter**: only inside a cluster; stored in the `ns` search param so links keep it.

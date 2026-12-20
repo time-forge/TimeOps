@@ -41,7 +41,7 @@ src/
   config/navigation.ts global and cluster menus (docs/ui.md); add a page here and it appears in sidebar + ⌘K; a runtime's
                        page goes in its section (`runtime`), so the workspace's runtime mode hides it with the section
   components/ui/       shadcn components (generated, edit sparingly)
-  components/layout/   app shell: header, context switcher, namespace select, sidebar, command menu
+  components/layout/   app shell: header, workspace switcher, namespace select, sidebar, command menu
   components/shared/   page header, metric card, status badges, query/empty states
   services/api/        one service per resource (HTTP)
   hooks/api/           one file of TanStack Query hooks per resource (`use-server.ts`) + `QUERY_KEYS`

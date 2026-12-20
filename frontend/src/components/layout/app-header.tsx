@@ -1,7 +1,5 @@
-import { Link } from "@tanstack/react-router"
 import { Search } from "lucide-react"
 
-import { ContextSwitcher } from "@/components/layout/context-switcher"
 import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { UserMenu } from "@/components/layout/user-menu"
 import { Button } from "@/components/ui/button"
@@ -9,26 +7,21 @@ import { Kbd } from "@/components/ui/kbd"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { useUiStore } from "@/store/ui"
 
+/** Above the page, right of the sidebar: search on the left, theme and account on the right. */
 export function AppHeader() {
   const setCommandOpen = useUiStore((s) => s.setCommandOpen)
 
   return (
     <header
       data-slot="app-header"
-      className="sticky top-0 z-50 flex h-(--header-height) w-full items-center gap-2 border-b bg-background/80 px-3"
+      className="sticky top-0 z-50 flex h-(--header-height) w-full shrink-0 items-center gap-2 border-b bg-background/80 px-3"
     >
       <SidebarTrigger className="md:hidden" />
-      <Link to="/" className="mr-2 flex items-center gap-2 font-semibold tracking-tight">
-        <img src="/logo.svg" alt="" className="size-7" />
-        <span className="hidden sm:inline">TimeOps</span>
-      </Link>
-
-      <ContextSwitcher />
 
       <Button
         variant="outline"
         size="sm"
-        className="mx-auto hidden w-full max-w-md justify-start gap-2 text-muted-foreground md:flex"
+        className="hidden w-full max-w-md justify-start gap-2 text-muted-foreground md:flex"
         onClick={() => setCommandOpen(true)}
       >
         <Search />
@@ -36,7 +29,7 @@ export function AppHeader() {
         <Kbd>⌘K</Kbd>
       </Button>
 
-      <div className="ml-auto flex items-center gap-2 md:ml-0">
+      <div className="ml-auto flex items-center gap-2">
         <ThemeToggle />
         <UserMenu />
       </div>

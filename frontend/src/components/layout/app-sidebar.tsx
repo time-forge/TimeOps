@@ -36,9 +36,12 @@ export function AppSidebar() {
   const clusterId = useClusterContext()
   const dockerHostId = useDockerHostContext()
   return (
-    <Sidebar className="top-(--header-height) h-[calc(100svh-var(--header-height))]!">
-      <SidebarHeader>
-        <WorkspaceSwitcher />
+    <Sidebar>
+      <SidebarHeader className="p-0">
+        {/* As high as the page header, so their bottom borders line up. */}
+        <div className="flex h-(--header-height) shrink-0 items-center border-b px-2">
+          <WorkspaceSwitcher />
+        </div>
       </SidebarHeader>
       {clusterId ? (
         <ClusterSidebarContent clusterId={clusterId} />

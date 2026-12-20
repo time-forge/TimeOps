@@ -20,7 +20,7 @@ import { useGetWorkspaceList, useWorkspaceId } from "@/hooks/use-workspace-id"
 import { loadPage, workspaceHomeHref } from "@/lib/workspace-url"
 
 /**
- * The workspace the pages work in, at the top of the sidebar; another one loads its Overview (`/w/{slug}/`), and system
+ * The workspace the pages work in, at the very top of the sidebar; another one loads its Overview (`/w/{slug}/`), and system
  * admins create one here (docs/superpowers/specs/2026-12-20-workspace-url-design.md).
  */
 export function WorkspaceSwitcher({
@@ -44,20 +44,16 @@ export function WorkspaceSwitcher({
               <SidebarMenuButton
                 size="lg"
                 aria-label={`Workspace: ${current?.name ?? "none"}`}
-                className="data-popup-open:bg-sidebar-accent"
+                className="py-1.5 pl-0 data-popup-open:bg-sidebar-accent"
               />
             }
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground uppercase">
-              {current?.name.charAt(0) ?? "?"}
-            </span>
+            {/* No left padding: the logo's edge lines up with the edge of the menu items below. */}
+            <img src="/logo.svg" alt="" className="size-9 shrink-0" />
             <span className="grid flex-1 text-left leading-tight">
               <span className="truncate font-medium">{current?.name ?? "Workspace"}</span>
-              {current?.role && (
-                <span className="truncate text-xs text-muted-foreground capitalize">
-                  {current.role}
-                </span>
-              )}
+              {/* What this control is; the user's role is in the account menu. */}
+              <span className="truncate text-xs text-muted-foreground">Workspace</span>
             </span>
             <ChevronsUpDown className="ml-auto opacity-60" />
           </DropdownMenuTrigger>
