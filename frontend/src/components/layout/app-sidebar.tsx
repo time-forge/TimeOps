@@ -1,5 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router"
-import { ChevronLeft } from "lucide-react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
+import { useState } from "react"
 
 import {
   Sidebar,
@@ -14,15 +15,16 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { Badge } from "@/components/ui/badge"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher"
 import {
   clusterNav,
   dockerHostNav,
   globalFooterNav,
-  isNavLink,
+  isNavActive,
   visibleGlobalNav,
   type GlobalNavItem,
+  type GlobalNavSection,
 } from "@/config/navigation"
 import { isSystemAdmin, useGetMe } from "@/hooks/api/use-auth"
 import { useGetClusterById } from "@/hooks/api/use-cluster"
@@ -31,6 +33,7 @@ import { useRuntimeMode } from "@/hooks/api/use-navigation-settings"
 import { useClusterContext } from "@/hooks/use-cluster-context"
 import { useDockerHostContext } from "@/hooks/use-docker-host-context"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
+import { readOpenSections, saveSectionOpen } from "@/lib/nav-sections"
 
 export function AppSidebar() {
   const clusterId = useClusterContext()
@@ -102,52 +105,86 @@ function GlobalSidebarContent() {
   const { pathname } = useLocation()
   const runtimeMode = useRuntimeMode(useWorkspaceId())
   const systemAdmin = isSystemAdmin(useGetMe().data)
-  const isActive = (to: string) => (to === "/" ? pathname === "/" : pathname.startsWith(to))
 
-  const renderItem = (item: GlobalNavItem) =>
-    isNavLink(item) ? (
-      <SidebarMenuItem key={item.title}>
-        <SidebarMenuButton isActive={isActive(item.to)} render={<Link to={item.to} />}>
-          <item.icon />
-          <span>{item.title}</span>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    ) : (
-      // Planned module: visible so people see where TimeOps is going, but not a link.
-      <SidebarMenuItem key={item.title}>
-        <SidebarMenuButton
-          aria-disabled
-          title={item.soon}
-          tooltip={`${item.title}: ${item.soon}`}
-          className="cursor-default hover:bg-transparent active:bg-transparent"
-        >
-          <item.icon />
-          <span>{item.title}</span>
-        </SidebarMenuButton>
-        <SidebarMenuBadge>
-          <Badge variant="outline" className="h-5 px-1.5 text-xs font-normal text-muted-foreground">
-            Soon
-          </Badge>
-        </SidebarMenuBadge>
-      </SidebarMenuItem>
-    )
+  const renderItem = (item: GlobalNavItem) => (
+    <SidebarMenuItem key={item.to}>
+      <SidebarMenuButton isActive={isNavActive(item.to, pathname)} render={<Link to={item.to} />}>
+        <item.icon />
+        <span>{item.title}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  )
 
   return (
     <>
       <SidebarContent>
-        {visibleGlobalNav(runtimeMode, systemAdmin).map((section, i) => (
-          <SidebarGroup key={section.label ?? i}>
-            {section.label && <SidebarGroupLabel>{section.label}</SidebarGroupLabel>}
-            <SidebarGroupContent>
-              <SidebarMenu>{section.items.map(renderItem)}</SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+        {visibleGlobalNav(runtimeMode, systemAdmin).map((section, i) =>
+          section.collapsible && section.label ? (
+            <FoldingSection
+              key={section.label}
+              section={section}
+              label={section.label}
+              holdsPage={section.items.some((item) => isNavActive(item.to, pathname))}
+              renderItem={renderItem}
+            />
+          ) : (
+            <SidebarGroup key={section.label ?? i}>
+              {section.label && <SidebarGroupLabel>{section.label}</SidebarGroupLabel>}
+              <SidebarGroupContent>
+                <SidebarMenu>{section.items.map(renderItem)}</SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          )
+        )}
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>{globalFooterNav.map(renderItem)}</SidebarMenu>
       </SidebarFooter>
     </>
+  )
+}
+
+/**
+ * A section opened less often (`collapsible`): closed until the user opens it (remembered in this browser), and opened
+ * when the current page moves into it, so the active page is never hidden.
+ */
+function FoldingSection({
+  section,
+  label,
+  holdsPage,
+  renderItem,
+}: {
+  section: GlobalNavSection
+  label: string
+  holdsPage: boolean
+  renderItem: (item: GlobalNavItem) => React.ReactNode
+}) {
+  const [open, setOpen] = useState(() => holdsPage || readOpenSections().includes(label))
+  const [heldPage, setHeldPage] = useState(holdsPage)
+  if (holdsPage !== heldPage) {
+    setHeldPage(holdsPage)
+    if (holdsPage) setOpen(true)
+  }
+  const toggle = (next: boolean) => {
+    setOpen(next)
+    saveSectionOpen(label, next)
+  }
+
+  return (
+    <Collapsible open={open} onOpenChange={toggle} render={<SidebarGroup />}>
+      <SidebarGroupLabel
+        render={<CollapsibleTrigger />}
+        className="group/fold w-full cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+      >
+        {label}
+        <ChevronRight className="ml-auto transition-transform group-data-panel-open/fold:rotate-90" />
+      </SidebarGroupLabel>
+      <CollapsibleContent>
+        <SidebarGroupContent>
+          <SidebarMenu>{section.items.map(renderItem)}</SidebarMenu>
+        </SidebarGroupContent>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 

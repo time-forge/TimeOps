@@ -21,7 +21,7 @@ server.
 
 ## Create a credential
 
-1. Open **Infrastructure → Credentials** and click **New credential**.
+1. Open **Configuration → Credentials** and click **New credential**.
 2. **Name**: how you will find it, e.g. `github-bot` or `prod-deploy-key`. It cannot be changed later.
 3. **Kind**, then the fields of that kind. **Description** is optional.
 4. Click **Create**.

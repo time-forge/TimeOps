@@ -1,7 +1,6 @@
 import {
   Activity,
   ArrowRightLeft,
-  BellRing,
   Box,
   Boxes,
   CalendarClock,
@@ -25,10 +24,8 @@ import {
   Server,
   ServerCog,
   Settings,
-  ShieldCheck,
   SquareStack,
   Package,
-  Store,
   TriangleAlert,
   UserCog,
   Users,
@@ -40,9 +37,8 @@ import {
 import type { RuntimeMode } from "@/@types/models"
 import { showsRuntime, type Runtime } from "@/lib/runtime-mode"
 
-// Global level (docs/ui.md "Navigation"). Planned modules are listed with `soon` (one line on what they will do):
-// the sidebar shows them dimmed with a "Soon" badge and no link, and the ⌘K menu leaves them out. When a page ships,
-// replace `soon` with its route.
+// Global level (docs/ui.md "Navigation"). Planned modules are not listed: they live in docs/roadmap.md until their
+// page ships.
 export type GlobalRoute =
   | "/"
   | "/servers"
@@ -68,40 +64,38 @@ export type GlobalRoute =
   | "/settings"
 
 /** `commandTitle`: the ⌘K name when the sidebar's short one needs its section ("Apps" → "Docker apps"). */
-export type GlobalNavItem = { title: string; icon: LucideIcon; commandTitle?: string } & (
-  { to: GlobalRoute; soon?: never } | { to?: never; soon: string }
-)
-
-/** A navigation entry with a page (not a planned one). */
-export type GlobalNavLink = Extract<GlobalNavItem, { to: GlobalRoute }>
-
-export const isNavLink = (item: GlobalNavItem): item is GlobalNavLink => item.to !== undefined
+export type GlobalNavItem = {
+  title: string
+  icon: LucideIcon
+  to: GlobalRoute
+  commandTitle?: string
+}
 
 /**
  * `runtime`: the section belongs to one runtime and is hidden when the workspace's runtime mode is the other one
- * (Settings → Navigation, `lib/runtime-mode.ts`); sections without it are shared and always shown.
+ * (Settings → Navigation, `lib/runtime-mode.ts`); sections without it are shared and always shown. A runtime's
+ * section holds only that runtime's pages, so hiding it never hides a shared one.
  * `systemAdminOnly`: installation-wide pages, hidden from everyone else (the Api refuses them too).
+ * `collapsible`: the sidebar folds the section (closed until opened, remembered per browser, open while it holds the
+ * current page); for sections opened less often. ⌘K lists its pages either way. Never on a runtime's section.
  */
 export type GlobalNavSection = {
   label?: string
   runtime?: Runtime
   systemAdminOnly?: boolean
+  collapsible?: boolean
   items: GlobalNavItem[]
 }
 
 export const globalNav: GlobalNavSection[] = [
-  {
-    // Environments are shared by every runtime (Docker and Kubernetes apps pick one), so they sit with Overview.
-    items: [
-      { title: "Overview", to: "/", icon: LayoutDashboard },
-      { title: "Environments", to: "/environments", icon: SquareStack },
-    ],
-  },
+  { items: [{ title: "Overview", to: "/", icon: LayoutDashboard }] },
   {
     label: "Infrastructure",
     items: [
       { title: "Servers", to: "/servers", icon: Server },
       { title: "Files", to: "/files", icon: Folder },
+      // Shared by both runtimes (Docker domains now, cluster domains later), so not in a runtime's section.
+      { title: "Domains", to: "/domains", icon: Globe },
     ],
   },
   {
@@ -125,22 +119,13 @@ export const globalNav: GlobalNavSection[] = [
       { title: "Clusters", to: "/clusters", icon: Boxes },
       { title: "Apps", commandTitle: "Kubernetes apps", to: "/applications", icon: LayoutGrid },
       { title: "Charts", to: "/charts", icon: Package },
-      { title: "Catalog", icon: Store, soon: "Ready-made applications installed in one click" },
     ],
   },
   {
-    label: "Source & build",
+    label: "Build",
     items: [
       { title: "Repositories", to: "/repositories", icon: GitBranch },
       { title: "Builds", to: "/builds", icon: Hammer },
-      { title: "Registries", icon: Container, soon: "Container registries builds push to" },
-    ],
-  },
-  {
-    label: "Networking",
-    items: [
-      { title: "Domains", to: "/domains", icon: Globe },
-      { title: "Certificates", icon: ShieldCheck, soon: "TLS certificates issued and renewed" },
     ],
   },
   {
@@ -149,24 +134,23 @@ export const globalNav: GlobalNavSection[] = [
       { title: "Runs", to: "/runs", icon: ListChecks },
       { title: "Monitoring", to: "/monitoring", icon: Activity },
       { title: "Audit log", to: "/audit", icon: ScrollText },
-      {
-        title: "Alerts",
-        icon: BellRing,
-        soon: "Thresholds and notifications (Slack, email, webhook)",
-      },
     ],
   },
   {
-    label: "Security",
+    // What apps of every runtime read: the environment they run in, values, secrets and logins.
+    label: "Configuration",
+    collapsible: true,
     items: [
+      { title: "Environments", to: "/environments", icon: SquareStack },
       { title: "Variables", to: "/variables", icon: Variable },
       { title: "Secrets", to: "/secrets", icon: KeyRound },
       { title: "Credentials", to: "/credentials", icon: LockKeyhole },
     ],
   },
   {
-    label: "User management",
+    label: "Administration",
     systemAdminOnly: true,
+    collapsible: true,
     items: [
       { title: "Users", to: "/users", icon: Users },
       { title: "Roles", to: "/roles", icon: UserCog },
@@ -180,9 +164,11 @@ export const visibleGlobalNav = (mode: RuntimeMode, systemAdmin: boolean) =>
     (section) => showsRuntime(mode, section.runtime) && (systemAdmin || !section.systemAdminOnly)
   )
 
+/** True when `pathname` is the page of `to` or one under it. */
+export const isNavActive = (to: GlobalRoute, pathname: string) =>
+  to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`)
+
 export const globalFooterNav: GlobalNavItem[] = [
-  // Hidden until it is built (roadmap "Administration"); restore with its `Plug` icon import:
-  // { title: "Integrations", icon: Plug, soon: "Git providers, DNS providers, notification channels" },
   { title: "Settings", to: "/settings", icon: Settings },
 ]
 

@@ -354,7 +354,7 @@ is not deployed (apply it), and **failed** with the reason (for example, the ser
 **Sync routes** writes them again. Uninstalling the app removes its routes; they come back on the next apply.
 
 **Base domains** save a DNS record per app: create one wildcard record `*.apps.example.com` (A / AAAA) to the host's
-public address at your DNS provider, then add `apps.example.com` under **Networking → Domains → Base domains** for that
+public address at your DNS provider, then add `apps.example.com` under **Infrastructure → Domains → Base domains** for that
 Docker host (Check DNS tells you when the wildcard answers). The Add domain dialog then offers a name plus
 `.apps.example.com`; choose **Custom domain** to type any hostname. A host can have several base domains; the
 **default** one is offered first. Each name still gets its own certificate. Deleting a base domain keeps the domains
@@ -370,14 +370,14 @@ The **Certificate** column shows what the proxy serves for each HTTPS domain: **
 issued it yet, usually under a minute once DNS points here), **issued** (with the days left; amber within 14 days),
 **staging** (test certificates browsers do not trust), **failed** (click it: the CA's error and what to do, e.g. open
 port 80 or turn off a CDN proxy) or **not checked** (the host could not be reached; the last status stays). TimeOps
-checks again after each change, on **Recheck**, and in the background. **Networking → Domains** lists every domain of
+checks again after each change, on **Recheck**, and in the background. **Infrastructure → Domains** lists every domain of
 the workspace with its certificate, and filters the ones expiring soon.
 
 Certificates renew by themselves: the proxy asks Let's Encrypt for a new one 30 days before the current one ends and
 tries again every day if that fails, while it keeps serving the current one. When a renewal is a few days late, the
 badge turns amber with **renewal overdue**; click it to see the proxy's error and what to fix (usually DNS moved, port
 80 closed, a CDN proxy, or a CAA record). Once fixed, the next daily retry renews it; nothing else to do. The filter
-**Renewal overdue** on Networking → Domains lists every such certificate.
+**Renewal overdue** on Infrastructure → Domains lists every such certificate.
 
 **HSTS** (edit a domain → "Tell browsers to always use HTTPS"): once the certificate is issued, browsers that visited
 the site use HTTPS only for a year, even when someone types `http://`. Leave it off while testing: a browser that saw
@@ -397,7 +397,7 @@ a domain with HTTPS instead of `http://<ip>:8080`:
 
 TimeOps checks that it runs on that host, then the proxy routes the domain within seconds; the certificate follows like
 for any domain. TimeOps does not appear in the Docker apps list (it is a system application named `timeops`, a name
-you cannot use for your own apps), but its domain shows under Networking → Domains. **Remove** in the same card stops
+you cannot use for your own apps), but its domain shows under Infrastructure → Domains. **Remove** in the same card stops
 routing the domain; TimeOps keeps running and stays reachable on its port.
 
 Once you can sign in on the domain, [close port 8080](server/install.md#close-the-port). Open it again before you remove

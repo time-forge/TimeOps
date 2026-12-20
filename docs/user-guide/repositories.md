@@ -23,7 +23,7 @@ credential; to rotate the token, edit the credential on the **Credentials** page
 ## Which token to create
 
 A read-only token is enough. Tokens expire: when one does, **Test** shows *Authentication failed*; edit the credential
-(**Infrastructure → Credentials**) and paste a new one.
+(**Configuration → Credentials**) and paste a new one.
 
 | Host | Token | Permission | Username (empty = this default) |
 |---|---|---|---|

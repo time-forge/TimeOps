@@ -248,7 +248,7 @@ The route, network join and file are the same. Two things differ:
 
 A **base domain** (`apps.example.com`, table `base_domains`, spec `2026-12-07-base-domains-design.md`) saves a DNS
 change per application: the user creates one wildcard record `*.apps.example.com` → the host's public address, adds
-the base domain under **Networking → Domains → Base domains**, and the Add domain dialog offers `<name>.apps.example.com`.
+the base domain under **Infrastructure → Domains → Base domains**, and the Add domain dialog offers `<name>.apps.example.com`.
 "Generate domain" uses the host's default base domain (`<app>.apps.example.com`, HTTPS) and falls back to sslip.io
 without one. Nothing changes on the proxy side: a name under a base domain is an ordinary domain with its own route
 and its own HTTP-01 certificate (wildcard certificates are D4). The wildcard check resolves a random name
@@ -293,7 +293,7 @@ application; nothing in the sync knows about it. Saving checks over SSH that the
 - `pending` for longer than `Domains:CertificateIssueTimeoutMinutes` (default 10) becomes `failed`; the error is the
   proxy's last log line about that hostname's ACME order (fixed script, hostname as a variable, `grep -F`). A hint
   (`CertificateHints`) says what to do: DNS, CAA, port 80 / CDN proxy, rate limit, staging.
-- Every domain of the workspace with its certificate: Networking → Domains (`GET /domains`, `docs/api/domains.md`).
+- Every domain of the workspace with its certificate: Infrastructure → Domains (`GET /domains`, `docs/api/domains.md`).
 
 ### Ownership of `dynamic/`
 

@@ -3,7 +3,7 @@
 A **build** turns a Dockerfile into a Docker image. TimeOps sends the code to one of your Docker hosts and builds it
 there with BuildKit; the image stays in that host's Docker, ready for a Docker app to use (`image: shop-web:3f2a1b9c0d4e`).
 
-Open **Source & build → Builds**.
+Open **Build → Builds**.
 
 ## Start a build
 

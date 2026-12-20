@@ -4,7 +4,7 @@ System admins add the people who can sign in to TimeOps.
 
 ## Add a user
 
-1. Open **User management** → **Users** in the menu. Only system admins see it.
+1. Open **Administration** → **Users** in the menu. Only system admins see it.
 2. Press **New user**, type the person's email and a password: at least 8 characters with upper and lower case, a digit and
    a symbol.
 3. Choose the **Role**:
@@ -35,7 +35,7 @@ Buttons show for everyone, also for people who may not use them: TimeOps then an
 
 ## Add a role
 
-1. Open **User management** → **Roles** and press **New role**. Only system admins see it.
+1. Open **Administration** → **Roles** and press **New role**. Only system admins see it.
 2. Type a name in plain letters, for example "Developer" or "Team Lead". It cannot be changed later. Press **Create role**. Its page opens.
 3. Tick what it may do, see below, and press **Save** at the top. Until then its people can only read.
 4. Give it to people under **Users**: it is in the **Role** list now.
@@ -45,7 +45,7 @@ Buttons show for everyone, also for people who may not use them: TimeOps then an
 
 ## Choose what a role may do
 
-1. Open **User management** → **Roles** and press the role: **User** or one you added.
+1. Open **Administration** → **Roles** and press the role: **User** or one you added.
 2. Tick what people with the role may do. An orange note says why to think twice about a permission.
 3. Press **Save**.
 

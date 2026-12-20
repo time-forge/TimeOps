@@ -18,7 +18,7 @@ When in doubt, make it a secret. A variable and a secret may have the same name;
 
 ## Create and use one
 
-1. **Security → Variables → New variable**: a name (saved as `API_URL` style), a value and a group.
+1. **Configuration → Variables → New variable**: a name (saved as `API_URL` style), a value and a group.
 2. In an application's values, manifests or compose file, click **Insert variable**, or type the reference.
 
 In a Kubernetes ConfigMap:

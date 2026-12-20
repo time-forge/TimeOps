@@ -26,7 +26,7 @@ Only system admins can do this.
    If you type one: lowercase letters, digits and hyphens, starting with a letter.
 4. Press **Create workspace**. TimeOps opens the new workspace. It is empty: add servers, credentials and secrets to it.
 
-Other people do not see the new workspace until you give them a role in it: **User management** → **Users**, the pencil
+Other people do not see the new workspace until you give them a role in it: **Administration** → **Users**, the pencil
 next to the person ([Users](users.md)).
 
 ## Rename a workspace

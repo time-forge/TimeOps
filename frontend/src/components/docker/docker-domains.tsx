@@ -129,7 +129,7 @@ export function DockerDomainsTab({
           own. Add a domain on an application&apos;s Domains tab; every domain of the workspace is
           listed under{" "}
           <Link to="/domains" className="font-medium text-foreground hover:underline">
-            Networking → Domains
+            Infrastructure → Domains
           </Link>
           .
         </p>
