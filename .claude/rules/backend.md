@@ -301,6 +301,9 @@ public readonly record struct SecretScope(Guid WorkspaceId, string Purpose); // 
 - Cached reads go through `ICacheService` (`Core/TimeOps.Caching`): `GetOrCreateAsync(key, factory, new CacheEntry(ttl), ct)`,
   `RemoveAsync`, `RemoveByTagAsync`. Never inject HybridCache, `IMemoryCache` or `IDistributedCache`, and never write a
   cache of your own (dictionary + timestamps, an injected clock): expiry and single flight belong to the library.
+- One exception, older than this rule: `InMemoryChartIndexCache` (Helm repository indexes and chart files). `ChartService`
+  revalidates an expired index with its ETag, so it needs the expired value, which `ICacheService` no longer returns; a
+  large index may also pass HybridCache's default size limit (1 MB per entry). Not a pattern for new code.
 - The provider is host configuration (`Cache:Provider` = `memory` default | `redis`, `Cache:Redis:ConnectionString`), read
   once at start by the Api (`Configs/CacheConfig.cs`); a bad value stops the start. Not a runtime setting.
 - Cached values are immutable records or arrays that serialize with System.Text.Json (with Redis they leave the
