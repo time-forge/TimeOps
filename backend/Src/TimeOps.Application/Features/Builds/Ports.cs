@@ -41,6 +41,12 @@ public interface IBuildSources
     Task<BuildSourceInfo?> FindAsync(Guid workspaceId, BuildSource source, CancellationToken ct);
 
     /// <summary>
+    /// The commit a repository source means now, without checking it out (a pipeline fixes its commits before the first
+    /// build). Throws <see cref="BuildSourceException"/> with a user-facing message when it cannot.
+    /// </summary>
+    Task<string> ResolveAsync(Guid workspaceId, BuildSource.Repository source, CancellationToken ct);
+
+    /// <summary>
     /// Fetches the source for build <paramref name="buildId"/>; progress lines go to <paramref name="onLine"/>.
     /// Throws <see cref="BuildSourceException"/> with a user-facing message (no secret) when it cannot.
     /// </summary>

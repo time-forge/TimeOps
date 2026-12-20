@@ -96,6 +96,9 @@ public sealed class HubAccessTests(ServerApiFactory api) : IClassFixture<ServerA
         await using var builds = await ConnectAsync(api, BuildsHub.Route, outsider.Cookie);
         Assert.Contains(WorkspaceErrors.Codes.NotFound, (await Assert.ThrowsAsync<HubException>(() =>
             builds.InvokeAsync<List<RunLogLine>>(nameof(BuildsHub.Subscribe), ws.Id, run.Id, 0L, Ct))).Message, StringComparison.Ordinal);
+        await using var pipelines = await ConnectAsync(api, PipelinesHub.Route, outsider.Cookie);
+        Assert.Contains(WorkspaceErrors.Codes.NotFound, (await Assert.ThrowsAsync<HubException>(() =>
+            pipelines.InvokeAsync<object>(nameof(PipelinesHub.Subscribe), ws.Id, run.Id, Ct))).Message, StringComparison.Ordinal);
 
         await using var member = await ConnectAsync(api, RunsHub.Route, user.Cookie);
         await member.InvokeAsync<List<RunLogLine>>(nameof(RunsHub.Subscribe), ws.Id, run.Id, 0L, Ct);
@@ -109,7 +112,7 @@ public sealed class HubAccessTests(ServerApiFactory api) : IClassFixture<ServerA
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(m => m.GetBaseDefinition() == m).ToList();
 
-        Assert.Equal(new[] { nameof(BuildsHub.Unsubscribe), nameof(RunsHub.Unsubscribe), nameof(TerminalHub.Close), nameof(TerminalHub.Input), nameof(TerminalHub.Resize) }.Order(),
+        Assert.Equal(new[] { nameof(BuildsHub.Unsubscribe), nameof(PipelinesHub.Unsubscribe), nameof(RunsHub.Unsubscribe), nameof(TerminalHub.Close), nameof(TerminalHub.Input), nameof(TerminalHub.Resize) }.Order(),
             methods.Where(m => m.GetParameters().All(p => p.Name != WorkspaceAuthorization.WorkspaceParameter)).Select(m => m.Name).Order());
         Assert.All(methods.Where(m => m.DeclaringType == typeof(TerminalHub) && m.Name.StartsWith("Open", StringComparison.Ordinal)),
             m => Assert.Equal(Permissions.Terminal.Use, Assert.Single(m.GetCustomAttributes<PermissionAttribute>()).Permission));

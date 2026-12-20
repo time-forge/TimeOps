@@ -62,6 +62,9 @@ erDiagram
     docker_application_runs ||--o{ docker_application_run_logs : "log chunks"
     workspaces ||--o{ build_runs : owns
     build_runs ||--o{ build_run_logs : "log chunks"
+    workspaces ||--o{ pipelines : owns
+    pipelines ||--o{ pipeline_runs : "runs (cascade)"
+    pipeline_runs ||--o{ pipeline_run_steps : "steps (cascade)"
     docker_applications ||--o{ docker_app_variable_groups : "attaches, ordered"
     docker_applications ||--o{ docker_application_domains : "routes (proxy of its host)"
     variable_groups ||--o{ docker_app_variable_groups : "attached to (service refuses delete)"
@@ -459,6 +462,41 @@ erDiagram
         string owner_id "nullable"
         datetime lease_expires_at "nullable"
         string steps_json "nullable"
+    }
+
+    pipelines {
+        uuid id PK
+        uuid workspace_id FK
+        string name "unique per workspace"
+        string yaml
+        int last_run_number
+    }
+
+    pipeline_runs {
+        uuid id PK
+        uuid workspace_id FK
+        uuid pipeline_id FK
+        string pipeline_name "snapshot"
+        int number "unique per pipeline"
+        string tag
+        string yaml "snapshot"
+        uuid docker_host_id "no FK"
+        string docker_host_name "snapshot"
+        string commits_json
+        string status
+        string owner_id "nullable"
+        datetime lease_expires_at "nullable"
+    }
+
+    pipeline_run_steps {
+        uuid id PK
+        uuid workspace_id FK
+        uuid run_id FK
+        int sequence
+        string name
+        string type "build"
+        string status
+        string children_json "build run ids, no FK"
     }
 
     build_run_logs {
@@ -1097,6 +1135,29 @@ tag asked for), `built_tag` (128, nullable: the tag used; default the short comm
 As `application_run_logs`: chunks of numbered lines of one build; composite FK `(workspace_id, run_id)` → `build_runs`,
 cascade.
 
+### `pipelines`
+
+A saved pipeline file (added 2026-12-20, spec `2026-12-20-pipelines-design.md`). Columns: `workspace_id` (FK, cascade), `name`
+(100, the file's `metadata.name`), `yaml` (64000; the source of truth, hosts and repositories by name), `last_run_number`
+(raised in the same save as the new run), audit columns.
+
+### `pipeline_runs`
+
+One execution of a pipeline. Same lease/owner/interrupted rules as `build_runs`. Composite FK `(workspace_id, pipeline_id)` →
+`pipelines`, cascade: the history goes with its pipeline; the builds it started stay. No FK to the host or the repositories.
+
+Columns: `pipeline_name` (100, snapshot), `number`, `tag` (128), `yaml` (64000: the file this run executes), `docker_host_id` +
+`docker_host_name` (255, snapshot), `commits_json` (64000: name, repository, branch and commit of each source; the commit is
+null until the run resolved it), `status`, `triggered_by` (500), `owner_id` (200), `lease_expires_at`, `queued_at`,
+`started_at`, `finished_at`, `error_message` (4000), audit columns.
+
+### `pipeline_run_steps`
+
+The steps of a run, inserted with it. Composite FK `(workspace_id, run_id)` → `pipeline_runs`, cascade. Columns: `sequence`
+(from 1), `name` (100), `type` (20: `build`), `status` (`pending | running | succeeded | failed | cancelled | interrupted |
+skipped`), `message` (4000), `started_at`, `finished_at`, `children_json` (32000: kind, run id and label of the runs it started).
+No log table: the log is the build's (`build_run_logs`).
+
 ### `variable_groups`
 
 Named sets of workspace secrets that applications attach in order (`docs/superpowers/specs/2026-11-12-secret-groups-design.md`).
@@ -1365,8 +1426,8 @@ history outlives deleted workspaces, clusters and users. Not an aggregate root (
 | `id` | uuid | no | PK, v7 (time-ordered; cursor tiebreak) |
 | `workspace_id` | uuid | yes | Null for installation-level events (login, users) |
 | `occurred_at` | datetime | no | UTC |
-| `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` \| `source_repository` \| `credential` \| `environment` \| `docker` |
-| `action` | string(100) | no | `AuditActions` constants: `security_rule.create` / `.update` / `.delete`, `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `variable_group.create`, `variable_group.update`, `variable_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `user.create`, `user.password_change`, `user.two_factor_enable` / `.two_factor_disable` / `.two_factor_reset`, `user.recovery_codes_create`, `user.recovery_code_use`, `user.roles_update`, `user.lock`, `user.unlock`, `user.delete`, `role.permissions_update`, `role.create` / `.delete`, `token.create`, `token.revoke`, `token.revoke_all` |
+| `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` \| `source_repository` \| `credential` \| `environment` \| `docker` \| `pipeline` |
+| `action` | string(100) | no | `AuditActions` constants: `security_rule.create` / `.update` / `.delete`, `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `variable_group.create`, `variable_group.update`, `variable_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `pipeline.create` / `.update` / `.delete`, `user.password_reset`, `user.create`, `user.password_change`, `user.two_factor_enable` / `.two_factor_disable` / `.two_factor_reset`, `user.recovery_codes_create`, `user.recovery_code_use`, `user.roles_update`, `user.lock`, `user.unlock`, `user.delete`, `role.permissions_update`, `role.create` / `.delete`, `token.create`, `token.revoke`, `token.revoke_all` |
 | `outcome` | string(20) | no | `succeeded` \| `failed` \| `denied` (today only `succeeded` is written; `denied` comes with permissions) |
 | `actor_user_id` | uuid | yes | Null when no user (workers) |
 | `actor_name` | string(256) | no | The user's name at that time (`System` without a user) |
@@ -1633,6 +1694,13 @@ permission in code (`IWorkspaceAccessService.ListPermissionsAsync`). The migrati
 | `build_runs` | `(status, lease_expires_at)` (now) | Worker: queued backlog, expired leases |
 | `build_runs` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `build_run_logs` |
 | `build_run_logs` | unique `(workspace_id, run_id, seq_from)` (now) | Ordered replay and `afterSeq` paging; FK index |
+| `pipelines` | unique `(workspace_id, name)` (now) | One pipeline per name; the list by name; FK index |
+| `pipelines` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `pipeline_runs` |
+| `pipeline_runs` | unique `(workspace_id, pipeline_id, number)` (now) | A number once per pipeline; run list newest first; the last run of each pipeline; FK index |
+| `pipeline_runs` | unique `(pipeline_id)` **where** `status IN ('queued','running')` (now, `ux_pipeline_runs_active`) | One active run per pipeline; `TryAddAsync` maps its violation to 409 `PIPELINE_RUN_ACTIVE` |
+| `pipeline_runs` | `(status, lease_expires_at)` (now) | Worker: queued backlog, expired leases |
+| `pipeline_runs` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `pipeline_run_steps` |
+| `pipeline_run_steps` | unique `(workspace_id, run_id, sequence)` (now) | Steps of a run in order; FK index |
 | `docker_app_variable_groups` | unique `(workspace_id, docker_app_id, group_id)` (now) | A group once per Docker application; its links (loaded with it); FK index |
 | `docker_app_variable_groups` | `(workspace_id, group_id)` (now) | Docker applications attaching a group (group delete and scope checks); FK index |
 | `docker_applications` | (none: `secret_refs_json LIKE '%"NAME"%'`) | `ListUsingSecretAsync` (secret delete check): scans the workspace's Docker applications |

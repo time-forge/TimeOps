@@ -33,6 +33,7 @@ import {
   UserCog,
   Users,
   Variable,
+  Workflow,
   Wrench,
   type LucideIcon,
 } from "lucide-react"
@@ -61,6 +62,7 @@ export type GlobalRoute =
   | "/monitoring"
   | "/repositories"
   | "/builds"
+  | "/pipelines"
   | "/charts"
   | "/runs"
   | "/users"
@@ -133,6 +135,7 @@ export const globalNav: GlobalNavSection[] = [
     items: [
       { title: "Repositories", to: "/repositories", icon: GitBranch },
       { title: "Builds", to: "/builds", icon: Hammer },
+      { title: "Pipelines", to: "/pipelines", icon: Workflow },
     ],
   },
   {

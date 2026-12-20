@@ -93,7 +93,8 @@ Rules:
   `FindRunForExecutionAsync`, `IsRunActiveAsync`: the source cache's owner check), the same worker methods of
   `IDockerAppRepository` (`ListQueuedRunIdsAsync`, `InterruptExpiredRunsAsync`, `TryClaimRunAsync`, `RenewRunLeaseAsync`,
   `FindRunForExecutionAsync`), the same worker methods of `IBuildRunRepository` (`ListQueuedIdsAsync`, `InterruptExpiredAsync`,
-  `TryClaimAsync`, `RenewLeaseAsync`, `FindForExecutionAsync`, `IsActiveAsync`: the source cache's owner check), and the secret-apply sequencer's `IWorkspaceSecretRepository.ListPendingApplyClusterIdsAsync` /
+  `TryClaimAsync`, `RenewLeaseAsync`, `FindForExecutionAsync`, `IsActiveAsync`: the source cache's owner check), the same worker methods of `IPipelineRunRepository`
+  (`ListQueuedIdsAsync`, `InterruptExpiredAsync`, `TryClaimAsync`, `RenewLeaseAsync`, `FindForExecutionAsync`), and the secret-apply sequencer's `IWorkspaceSecretRepository.ListPendingApplyClusterIdsAsync` /
   `FindNextPendingApplyItemAsync` (all workspaces; each item carries its workspace id, used for every later call).
   The startup credential move's `ISourceRepositoryRepository.ListWithLegacyTokenAsync` (all workspaces, startup only;
   each repository's own workspace id scopes the credential it gets). The health worker's
@@ -108,7 +109,7 @@ Rules:
   `IOutboxMessageRepository` methods (`ListDueAsync`, `TryClaimAsync`, `RenewAsync`, `CompleteAsync`, `ReleaseAsync`,
   `ReleaseExpiredAsync`, `FailGroupAsync`, `FailExhaustedAsync`, `DeleteProcessedAsync`: all workspaces, by claim
   token or group; each handler then works with the message's workspace id).
-  `IRunRepository.TryAddAsync`, `IAppRepository.TryAddRunAsync`, `IDockerAppRepository.TryAddRunAsync` and `IBuildRunRepository.TryAddAsync` save
+  `IRunRepository.TryAddAsync`, `IAppRepository.TryAddRunAsync`, `IDockerAppRepository.TryAddRunAsync`, `IBuildRunRepository.TryAddAsync` and `IPipelineRunRepository.TryAddAsync` save
   themselves to turn the one-active-run index violation into a result.
 - **Services use named methods only.** They never call `Query()` / `QueryNoTracking()` or compose LINQ on an
   `IQueryable`, and never inject the generic `IRepository<T>`: a missing query becomes a new, named repository

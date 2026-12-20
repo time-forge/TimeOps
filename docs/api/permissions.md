@@ -21,7 +21,8 @@ adds starts with none.
 | `apps.deploy` (default) | Plan, apply, cancel; start, stop, restart a Docker application; restart or scale a workload of a Kubernetes application |
 | `apps.deploy_protected` | In a protected environment, in addition: apply, uninstall, cancel (a plan needs only `apps.deploy`), start, stop, restart, scale; moving an application out of it; unprotecting or deleting the environment |
 | `apps.edit` | Create, change, delete an application; start an uninstall |
-| `builds.run` (default) | Start, cancel, repeat a build |
+| `builds.run` (default) | Start, cancel, repeat a build; start, cancel a pipeline run |
+| `pipelines.edit` | Create, change, delete a pipeline (running one: `builds.run`) |
 | `repositories.edit` | Source repositories and their tests; a build from a directory of the TimeOps machine |
 | `servers.edit` | Servers, connection tests, provisioning profiles and runs |
 | `docker.edit` | Docker hosts, their proxy and addresses, containers, images, volumes, networks |

@@ -24,6 +24,9 @@ public static class BuildErrors
     public static AppError HostBusy(string host, string activeImage) =>
         AppError.Conflict(Codes.HostBusy, $"Docker host '{host}' is building '{activeImage}': one build per host at a time. Wait for it or cancel it.");
 
+    /// <param name="message">What a caller that waited for the host says about it (pipelines).</param>
+    public static AppError HostStillBusy(string message) => AppError.Conflict(Codes.HostBusy, message);
+
     public static AppError NotCancellable(string status) =>
         AppError.Conflict(Codes.NotCancellable, $"The build is {status}: only queued or running builds can be cancelled.");
 

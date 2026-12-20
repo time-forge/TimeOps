@@ -84,9 +84,15 @@ public sealed partial class FakeBuildHosts : IBuildHosts
     public Guid Add(string name, Behavior behavior = Behavior.Succeed)
     {
         var id = Guid.NewGuid();
-        _hosts[id] = new Host(name, behavior);
-        if (behavior == Behavior.Hang) Building = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Set(id, name, behavior);
         return id;
+    }
+
+    /// <summary>A host with the id of a Docker host row, or another behavior for the next builds of a known one.</summary>
+    public void Set(Guid id, string name, Behavior behavior)
+    {
+        if (behavior == Behavior.Hang) Building = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _hosts[id] = new Host(name, behavior);
     }
 
     [System.Text.RegularExpressions.GeneratedRegex("""^([A-Z_0-9]+)=(?:'([A-Za-z0-9+/=]*)'|"\$\(printf '%s' '([A-Za-z0-9+/=]*)' \| base64 -d\)")$""")]

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Features.Builds;
+using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
 using TimeOps.Infra.Services.SourceRepositories;
 using TimeOps.Sources;
@@ -64,10 +65,11 @@ public sealed class BuildSources(
         return new PathCheckout(directory);
     }
 
-    private async Task<IBuildCheckout> CheckoutRepositoryAsync(Guid workspaceId, BuildSource.Repository source, Guid buildId, Action<string> onLine,
+    /// <summary>The repository and what signs in to it; throws when either is gone or unreadable.</summary>
+    private async Task<(SourceRepository Repository, SourceCredentials Credentials)> RepositoryAsync(Guid workspaceId, Guid repositoryId,
         CancellationToken ct)
     {
-        var repository = await repositories.FindAsync(workspaceId, source.RepositoryId, ct) ?? throw new BuildSourceException(RepositoryGone);
+        var repository = await repositories.FindAsync(workspaceId, repositoryId, ct) ?? throw new BuildSourceException(RepositoryGone);
         var gitCredentials = SourceCredentials.None;
         if (repository.CredentialId is { } credentialId)
         {
@@ -81,6 +83,30 @@ public sealed class BuildSources(
                 throw new BuildSourceException(CredentialUnreadable, error);
             }
         }
+        return (repository, gitCredentials);
+    }
+
+    public async Task<string> ResolveAsync(Guid workspaceId, BuildSource.Repository source, CancellationToken ct)
+    {
+        var (repository, gitCredentials) = await RepositoryAsync(workspaceId, source.RepositoryId, ct);
+        try
+        {
+            var location = SourceLocation.Parse(repository.Url, workspaceId.ToString(), sourcesOptions.Value);
+            return (await fetcher.ResolveAsync(location, gitCredentials, source.Revision, ct)).Sha;
+        }
+        catch (SourceException error)
+        {
+            throw Failure(error);
+        }
+    }
+
+    private static BuildSourceException Failure(SourceException error) =>
+        new(error.Kind == SourceErrorKind.AuthenticationFailed ? AuthenticationHint + error.Message : error.Message, error);
+
+    private async Task<IBuildCheckout> CheckoutRepositoryAsync(Guid workspaceId, BuildSource.Repository source, Guid buildId, Action<string> onLine,
+        CancellationToken ct)
+    {
+        var (repository, gitCredentials) = await RepositoryAsync(workspaceId, source.RepositoryId, ct);
         onLine(Format(RepositoryLineFormat, repository.Name, repository.NormalizedUrl));
 
         SourceSnapshot? snapshot = null;
@@ -99,7 +125,7 @@ public sealed class BuildSources(
         catch (SourceException error)
         {
             await new SnapshotCheckout(snapshot, logger).DisposeAsync();
-            throw new BuildSourceException(error.Kind == SourceErrorKind.AuthenticationFailed ? AuthenticationHint + error.Message : error.Message, error);
+            throw Failure(error);
         }
         catch
         {

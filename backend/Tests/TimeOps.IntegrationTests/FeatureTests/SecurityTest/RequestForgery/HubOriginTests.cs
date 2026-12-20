@@ -29,7 +29,7 @@ public sealed class HubOriginTests(TimeOpsApiFactory api) : IClassFixture<TimeOp
     /// <summary>Sent by sandboxed frames and file: pages.</summary>
     private const string NullOrigin = "null";
 
-    public static TheoryData<string> Hubs => [RunsHub.Route, BuildsHub.Route, TerminalHub.Route];
+    public static TheoryData<string> Hubs => [RunsHub.Route, BuildsHub.Route, PipelinesHub.Route, TerminalHub.Route];
 
     public static TheoryData<string, string> HubsAndOtherSites => new()
     {
@@ -37,6 +37,8 @@ public sealed class HubOriginTests(TimeOpsApiFactory api) : IClassFixture<TimeOp
         { RunsHub.Route, CrossSite },
         { BuildsHub.Route, SameSite },
         { BuildsHub.Route, CrossSite },
+        { PipelinesHub.Route, SameSite },
+        { PipelinesHub.Route, CrossSite },
         { TerminalHub.Route, SameSite },
         { TerminalHub.Route, CrossSite },
     };
@@ -49,6 +51,9 @@ public sealed class HubOriginTests(TimeOpsApiFactory api) : IClassFixture<TimeOp
         { BuildsHub.Route, ForeignOrigin },
         { BuildsHub.Route, OtherPortOrigin },
         { BuildsHub.Route, NullOrigin },
+        { PipelinesHub.Route, ForeignOrigin },
+        { PipelinesHub.Route, OtherPortOrigin },
+        { PipelinesHub.Route, NullOrigin },
         { TerminalHub.Route, ForeignOrigin },
         { TerminalHub.Route, OtherPortOrigin },
         { TerminalHub.Route, NullOrigin },

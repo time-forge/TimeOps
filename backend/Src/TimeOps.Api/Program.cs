@@ -30,6 +30,7 @@ builder.Services.AddHostedService<RunWorker>();
 builder.Services.AddHostedService<AppRunWorker>();
 builder.Services.AddHostedService<DockerAppRunWorker>();
 builder.Services.AddHostedService<BuildRunWorker>();
+builder.Services.AddHostedService<PipelineRunWorker>();
 builder.Services.AddHostedService<OutboxWorker>();
 builder.Services.AddHostedService<DockerRouteSyncWorker>();
 builder.Services.AddHostedService<DockerCertificateWorker>();
@@ -87,6 +88,7 @@ app.MapTimeOpsHealth();
 app.MapEndpoints(app.MapGroup(ApiRoutes.Prefix).RequireWorkspaceAccess());
 app.MapHub<RunsHub>(RunsHub.Route);
 app.MapHub<BuildsHub>(BuildsHub.Route);
+app.MapHub<PipelinesHub>(PipelinesHub.Route);
 // A shell must not outlive the sign-in: SignalR closes the connection when the cookie it started with expires.
 app.MapHub<TerminalHub>(TerminalHub.Route, options => options.CloseOnAuthenticationExpiration = true);
 // MCP for AI agents (Mcp:Enabled, personal access tokens); not mapped when off.

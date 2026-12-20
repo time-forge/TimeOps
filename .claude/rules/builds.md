@@ -48,6 +48,8 @@ API: `docs/api/builds.md`.
 - Allowed besides the ports: runtime settings through `ISettingsService.GetBuilds()`, the workspace check (`IWorkspaceRepository`: the tenant root, not a feature) and the shared
   run infrastructure every run kind uses (`IRunLogBuffer`, `IRunCancellation`, `RunLogChunker`, `StepStatuses`,
   `AppRunRecords` step JSON, `ProvisioningOptions` lease / log limits, `LeasedRunWorker`).
+- `IBuildSources.ResolveAsync` turns a revision into a commit without a checkout (pipelines fix every commit before the
+  first build).
 - `build_runs` / `build_run_logs` have `workspace_id` and **no FK** to repositories or hosts (name snapshots).
 - One active build per Docker host (filtered unique index). Runs follow `.claude/rules/jobs.md` ("Build runs").
 - Path builds read a directory on the TimeOps machine only inside `Builds:PathRoots` (host config, validated at

@@ -99,6 +99,15 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
             Assert.True(await builds.TryAddAsync(build, Ct));
             await builds.AddLogAsync(new BuildRunLog(ws.Id, build.Id, null, 1, 1, "line", now), Ct);
             await builds.SaveChangesAsync(Ct);
+            // A pipeline with a run and its step (three tables).
+            var pipelines = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IPipelineRepository>();
+            var pipeline = new Pipeline(ws.Id, "shop", "kind: Pipeline", "tester", now);
+            await pipelines.AddAsync(pipeline, Ct);
+            await pipelines.SaveChangesAsync(Ct);
+            pipeline.TakeRunNumber();
+            var pipelineRun = new PipelineRun(pipeline, "1", dockerHost.Id, "docker", "[]", "tester", now);
+            Assert.True(await setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IPipelineRunRepository>()
+                .TryAddAsync(pipelineRun, [new PipelineRunStep(pipelineRun, 1, "Build", "build")], Ct));
             var health = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IAppHealthRepository>();
             Assert.True(await health.TryAddAsync(new AppHealthRecord(ws.Id, AppHealthKind.DockerApplication, dockerApp.Id, now), Ct));
             var baseDomains = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IBaseDomainRepository>();
@@ -142,6 +151,9 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         Assert.False(await db.Set<DockerAppRunLog>().AnyAsync(l => l.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<BuildRun>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<BuildRunLog>().AnyAsync(l => l.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<Pipeline>().AnyAsync(p => p.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<PipelineRun>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<PipelineRunStep>().AnyAsync(s => s.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<AppHealthRecord>().AnyAsync(h => h.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<BaseDomain>().AnyAsync(b => b.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<OutboxMessage>().AnyAsync(m => m.WorkspaceId == ws.Id, Ct));

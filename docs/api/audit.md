@@ -12,7 +12,7 @@ only; reading it is not audited. Needs a session (`docs/api/auth.md`).
 - **Range**: always bounded. `to` defaults to now, `from` to 7 days before `to`; at most 90 days (`VALIDATION_FAILED`
   when `from` ≥ `to` or the span is longer).
 - **Filters**: `category` (snake case: `cluster_resource`, `workspace_secret` (variables too), `cluster`, `server`, `application`,
-  `auth`, `source_repository`, `credential`, `environment`, `docker`, `settings`, `workspace`), `clusterId`, `search` (contained in the actor name, the
+  `auth`, `source_repository`, `credential`, `environment`, `docker`, `settings`, `workspace`, `pipeline`), `clusterId`, `search` (contained in the actor name, the
   action or the target name; **case-sensitive** on both providers, ≤ 200). `pageSize` 1–200, default 50.
 - `AuditEventResponse { id, occurredAt, category, action, outcome, actorName, actorUserId, clusterId, clusterName,
   targetType, targetKey, targetName, details, traceId }`. `details` is the event's small JSON (names only, never secret

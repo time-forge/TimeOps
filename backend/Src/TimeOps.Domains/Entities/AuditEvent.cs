@@ -18,6 +18,7 @@ public enum AuditCategory
     Settings,
     /// <summary>Workspaces created, renamed, deleted (the delete at installation level).</summary>
     Workspace,
+    Pipeline,
 }
 
 public enum AuditOutcome
@@ -83,6 +84,9 @@ public static class AuditActions
     public const string EnvironmentUpdate = "environment.update";
     public const string EnvironmentDelete = "environment.delete";
     public const string EnvironmentReorder = "environment.reorder";
+    public const string PipelineCreate = "pipeline.create";
+    public const string PipelineUpdate = "pipeline.update";
+    public const string PipelineDelete = "pipeline.delete";
     /// <summary>A user's password set from the host's command line (<c>reset-password</c>); no actor (System).</summary>
     public const string UserPasswordReset = "user.password_reset";
     /// <summary>A user changed their own password, signed in.</summary>

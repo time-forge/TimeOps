@@ -31,6 +31,12 @@ public static class Permissions
         public const string Run = "builds.run";
     }
 
+    public static class Pipelines
+    {
+        /// <summary>Create, change, delete. Starting one needs <see cref="Builds.Run"/>.</summary>
+        public const string Edit = "pipelines.edit";
+    }
+
     public static class Repositories
     {
         public const string Edit = "repositories.edit";
@@ -102,7 +108,7 @@ public static class Permissions
 
     public static IReadOnlyList<string> All { get; } =
     [
-        Apps.Deploy, Apps.DeployProtected, Apps.Edit, Builds.Run, Repositories.Edit, Servers.Edit, Docker.Edit, Clusters.Edit,
+        Apps.Deploy, Apps.DeployProtected, Apps.Edit, Builds.Run, Pipelines.Edit, Repositories.Edit, Servers.Edit, Docker.Edit, Clusters.Edit,
         Domains.Edit, Environments.Edit, Terminal.Use, Files.Use, Secrets.Reveal, Secrets.Edit, Variables.Edit, Credentials.Edit, Workspace.Edit,
     ];
 

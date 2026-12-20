@@ -1012,6 +1012,92 @@ namespace TimeOps.Migrations.Postgres.Migrations
                     b.ToTable("app_variable_groups", (string)null);
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.ApplyItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("app_id");
+
+                    b.Property<Guid>("ClusterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cluster_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("FromRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_run_id");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer")
+                        .HasColumnName("order");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<Guid?>("SecretId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("secret_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid?>("VariableId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variable_id");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_apply_items");
+
+                    b.HasIndex("WorkspaceId", "SecretId")
+                        .HasDatabaseName("ix_apply_items_workspace_id_secret_id");
+
+                    b.HasIndex("WorkspaceId", "VariableId")
+                        .HasDatabaseName("ix_apply_items_workspace_id_variable_id");
+
+                    b.HasIndex("Status", "ClusterId", "Order")
+                        .HasDatabaseName("ix_apply_items_status_cluster_id_order");
+
+                    b.ToTable("apply_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_apply_items_one_source", "(secret_id IS NULL) <> (variable_id IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.AuditEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2569,6 +2655,258 @@ namespace TimeOps.Migrations.Postgres.Migrations
                     b.ToTable("outbox_messages", (string)null);
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.Pipeline", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("LastRunNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_run_number");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.Property<string>("Yaml")
+                        .IsRequired()
+                        .HasMaxLength(64000)
+                        .HasColumnType("character varying(64000)")
+                        .HasColumnName("yaml");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pipelines");
+
+                    b.HasAlternateKey("WorkspaceId", "Id")
+                        .HasName("ak_pipelines_workspace_id_id");
+
+                    b.HasIndex("WorkspaceId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pipelines_workspace_id_name");
+
+                    b.ToTable("pipelines", (string)null);
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.PipelineRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CommitsJson")
+                        .IsRequired()
+                        .HasMaxLength(64000)
+                        .HasColumnType("character varying(64000)")
+                        .HasColumnName("commits_json");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("DockerHostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("docker_host_id");
+
+                    b.Property<string>("DockerHostName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("docker_host_name");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("error_message");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<DateTime?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_expires_at");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<string>("OwnerId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("owner_id");
+
+                    b.Property<Guid>("PipelineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pipeline_id");
+
+                    b.Property<string>("PipelineName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("pipeline_name");
+
+                    b.Property<DateTime>("QueuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("queued_at");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Tag")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("tag");
+
+                    b.Property<string>("TriggeredBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("triggered_by");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.Property<string>("Yaml")
+                        .IsRequired()
+                        .HasMaxLength(64000)
+                        .HasColumnType("character varying(64000)")
+                        .HasColumnName("yaml");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pipeline_runs");
+
+                    b.HasAlternateKey("WorkspaceId", "Id")
+                        .HasName("ak_pipeline_runs_workspace_id_id");
+
+                    b.HasIndex("PipelineId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_pipeline_runs_active")
+                        .HasFilter("status IN ('queued', 'running')");
+
+                    b.HasIndex("Status", "LeaseExpiresAt")
+                        .HasDatabaseName("ix_pipeline_runs_status_lease_expires_at");
+
+                    b.HasIndex("WorkspaceId", "PipelineId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pipeline_runs_workspace_id_pipeline_id_number");
+
+                    b.ToTable("pipeline_runs", (string)null);
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.PipelineRunStep", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ChildrenJson")
+                        .HasMaxLength(32000)
+                        .HasColumnType("character varying(32000)")
+                        .HasColumnName("children_json");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("message");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pipeline_run_steps");
+
+                    b.HasIndex("WorkspaceId", "RunId", "Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pipeline_run_steps_workspace_id_run_id_sequence");
+
+                    b.ToTable("pipeline_run_steps", (string)null);
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.ProvisionProfile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2983,92 +3321,6 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasName("pk_role_permissions");
 
                     b.ToTable("role_permissions", (string)null);
-                });
-
-            modelBuilder.Entity("TimeOps.Domains.Entities.ApplyItem", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<Guid>("AppId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("app_id");
-
-                    b.Property<Guid>("ClusterId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("cluster_id");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("created_by");
-
-                    b.Property<Guid>("FromRunId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("from_run_id");
-
-                    b.Property<int>("Order")
-                        .HasColumnType("integer")
-                        .HasColumnName("order");
-
-                    b.Property<string>("Reason")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("reason");
-
-                    b.Property<Guid?>("RunId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("run_id");
-
-                    b.Property<Guid?>("SecretId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("secret_id");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<string>("UpdatedBy")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("updated_by");
-
-                    b.Property<Guid?>("VariableId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("variable_id");
-
-                    b.Property<Guid>("WorkspaceId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("workspace_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_apply_items");
-
-                    b.HasIndex("WorkspaceId", "SecretId")
-                        .HasDatabaseName("ix_apply_items_workspace_id_secret_id");
-
-                    b.HasIndex("WorkspaceId", "VariableId")
-                        .HasDatabaseName("ix_apply_items_workspace_id_variable_id");
-
-                    b.HasIndex("Status", "ClusterId", "Order")
-                        .HasDatabaseName("ix_apply_items_status_cluster_id_order");
-
-                    b.ToTable("apply_items", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_apply_items_one_source", "(secret_id IS NULL) <> (variable_id IS NULL)");
-                        });
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.SecurityRule", b =>
@@ -4194,6 +4446,23 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasConstraintName("fk_app_variable_groups_variable_group_workspace_id_group_id");
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.ApplyItem", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.WorkspaceSecret", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "SecretId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_apply_items_workspace_secret_workspace_id_secret_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.WorkspaceVariable", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "VariableId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_apply_items_workspace_variable_workspace_id_variable_id");
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.BaseDomain", b =>
                 {
                     b.HasOne("TimeOps.Domains.Entities.Cluster", null)
@@ -4399,6 +4668,38 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasConstraintName("fk_outbox_messages_workspaces_workspace_id");
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.Pipeline", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pipelines_workspaces_workspace_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.PipelineRun", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Pipeline", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "PipelineId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pipeline_runs_pipelines_workspace_id_pipeline_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.PipelineRunStep", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.PipelineRun", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "RunId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pipeline_run_steps_pipeline_runs_workspace_id_run_id");
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.ProvisionProfile", b =>
                 {
                     b.HasOne("TimeOps.Domains.Entities.Workspace", null)
@@ -4449,23 +4750,6 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_role_permissions_roles_role_id");
-                });
-
-            modelBuilder.Entity("TimeOps.Domains.Entities.ApplyItem", b =>
-                {
-                    b.HasOne("TimeOps.Domains.Entities.WorkspaceSecret", null)
-                        .WithMany()
-                        .HasForeignKey("WorkspaceId", "SecretId")
-                        .HasPrincipalKey("WorkspaceId", "Id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .HasConstraintName("fk_apply_items_workspace_secret_workspace_id_secret_id");
-
-                    b.HasOne("TimeOps.Domains.Entities.WorkspaceVariable", null)
-                        .WithMany()
-                        .HasForeignKey("WorkspaceId", "VariableId")
-                        .HasPrincipalKey("WorkspaceId", "Id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .HasConstraintName("fk_apply_items_workspace_variable_workspace_id_variable_id");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.Server", b =>

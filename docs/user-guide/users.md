@@ -21,10 +21,10 @@ can [change it](#choose-what-a-role-may-do). Roles you add start with reading on
 | | User | Admin | System admin |
 |---|---|---|---|
 | See everything in the workspace: servers, applications, runs, logs, secret names | yes | yes | yes |
-| Plan, apply, start, stop, restart existing applications; run builds of saved repositories | yes | yes | yes |
+| Plan, apply, start, stop, restart existing applications; run builds of saved repositories and pipelines | yes | yes | yes |
 | Apply, start, stop or cancel in a **protected** environment | no | yes | yes |
 | Create, change, uninstall and delete applications | no | yes | yes |
-| Change servers, Docker hosts, clusters, domains, environments, repositories, credentials, secrets | no | yes | yes |
+| Change servers, Docker hosts, clusters, domains, environments, repositories, pipelines, credentials, secrets | no | yes | yes |
 | Open terminals, use server files, see secret values | no | yes | yes |
 | Create and delete workspaces, manage users and roles | no | no | yes |
 

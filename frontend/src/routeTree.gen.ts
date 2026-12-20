@@ -40,6 +40,10 @@ import { Route as AppEnvironmentsIndexRouteImport } from './routes/_app/environm
 import { Route as AppFilesIndexRouteImport } from './routes/_app/files/index'
 import { Route as AppFilesServerIdRouteImport } from './routes/_app/files/$serverId'
 import { Route as AppMonitoringIndexRouteImport } from './routes/_app/monitoring/index'
+import { Route as AppPipelineRunsRunIdRouteImport } from './routes/_app/pipeline-runs/$runId'
+import { Route as AppPipelinesIndexRouteImport } from './routes/_app/pipelines/index'
+import { Route as AppPipelinesPipelineIdRouteImport } from './routes/_app/pipelines/$pipelineId'
+import { Route as AppPipelinesNewRouteImport } from './routes/_app/pipelines/new'
 import { Route as AppRepositoriesIndexRouteImport } from './routes/_app/repositories/index'
 import { Route as AppRolesIndexRouteImport } from './routes/_app/roles/index'
 import { Route as AppRolesRoleIdRouteImport } from './routes/_app/roles/$roleId'
@@ -232,6 +236,26 @@ const AppFilesServerIdRoute = AppFilesServerIdRouteImport.update({
 const AppMonitoringIndexRoute = AppMonitoringIndexRouteImport.update({
   id: '/monitoring/',
   path: '/monitoring/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPipelineRunsRunIdRoute = AppPipelineRunsRunIdRouteImport.update({
+  id: '/pipeline-runs/$runId',
+  path: '/pipeline-runs/$runId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPipelinesIndexRoute = AppPipelinesIndexRouteImport.update({
+  id: '/pipelines/',
+  path: '/pipelines/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPipelinesPipelineIdRoute = AppPipelinesPipelineIdRouteImport.update({
+  id: '/pipelines/$pipelineId',
+  path: '/pipelines/$pipelineId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPipelinesNewRoute = AppPipelinesNewRouteImport.update({
+  id: '/pipelines/new',
+  path: '/pipelines/new',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRepositoriesIndexRoute = AppRepositoriesIndexRouteImport.update({
@@ -464,6 +488,9 @@ export interface FileRoutesByFullPath {
   '/docker-apps/$appId': typeof AppDockerAppsAppIdRoute
   '/docker-apps/new': typeof AppDockerAppsNewRoute
   '/files/$serverId': typeof AppFilesServerIdRoute
+  '/pipeline-runs/$runId': typeof AppPipelineRunsRunIdRoute
+  '/pipelines/$pipelineId': typeof AppPipelinesPipelineIdRoute
+  '/pipelines/new': typeof AppPipelinesNewRoute
   '/roles/$roleId': typeof AppRolesRoleIdRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/servers/$serverId': typeof AppServersServerIdRoute
@@ -480,6 +507,7 @@ export interface FileRoutesByFullPath {
   '/environments/': typeof AppEnvironmentsIndexRoute
   '/files/': typeof AppFilesIndexRoute
   '/monitoring/': typeof AppMonitoringIndexRoute
+  '/pipelines/': typeof AppPipelinesIndexRoute
   '/repositories/': typeof AppRepositoriesIndexRoute
   '/roles/': typeof AppRolesIndexRoute
   '/runs/': typeof AppRunsIndexRoute
@@ -531,6 +559,9 @@ export interface FileRoutesByTo {
   '/docker-apps/$appId': typeof AppDockerAppsAppIdRoute
   '/docker-apps/new': typeof AppDockerAppsNewRoute
   '/files/$serverId': typeof AppFilesServerIdRoute
+  '/pipeline-runs/$runId': typeof AppPipelineRunsRunIdRoute
+  '/pipelines/$pipelineId': typeof AppPipelinesPipelineIdRoute
+  '/pipelines/new': typeof AppPipelinesNewRoute
   '/roles/$roleId': typeof AppRolesRoleIdRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/servers/$serverId': typeof AppServersServerIdRoute
@@ -547,6 +578,7 @@ export interface FileRoutesByTo {
   '/environments': typeof AppEnvironmentsIndexRoute
   '/files': typeof AppFilesIndexRoute
   '/monitoring': typeof AppMonitoringIndexRoute
+  '/pipelines': typeof AppPipelinesIndexRoute
   '/repositories': typeof AppRepositoriesIndexRoute
   '/roles': typeof AppRolesIndexRoute
   '/runs': typeof AppRunsIndexRoute
@@ -602,6 +634,9 @@ export interface FileRoutesById {
   '/_app/docker-apps/$appId': typeof AppDockerAppsAppIdRoute
   '/_app/docker-apps/new': typeof AppDockerAppsNewRoute
   '/_app/files/$serverId': typeof AppFilesServerIdRoute
+  '/_app/pipeline-runs/$runId': typeof AppPipelineRunsRunIdRoute
+  '/_app/pipelines/$pipelineId': typeof AppPipelinesPipelineIdRoute
+  '/_app/pipelines/new': typeof AppPipelinesNewRoute
   '/_app/roles/$roleId': typeof AppRolesRoleIdRoute
   '/_app/runs/$runId': typeof AppRunsRunIdRoute
   '/_app/servers/$serverId': typeof AppServersServerIdRoute
@@ -618,6 +653,7 @@ export interface FileRoutesById {
   '/_app/environments/': typeof AppEnvironmentsIndexRoute
   '/_app/files/': typeof AppFilesIndexRoute
   '/_app/monitoring/': typeof AppMonitoringIndexRoute
+  '/_app/pipelines/': typeof AppPipelinesIndexRoute
   '/_app/repositories/': typeof AppRepositoriesIndexRoute
   '/_app/roles/': typeof AppRolesIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
@@ -673,6 +709,9 @@ export interface FileRouteTypes {
     | '/docker-apps/$appId'
     | '/docker-apps/new'
     | '/files/$serverId'
+    | '/pipeline-runs/$runId'
+    | '/pipelines/$pipelineId'
+    | '/pipelines/new'
     | '/roles/$roleId'
     | '/runs/$runId'
     | '/servers/$serverId'
@@ -689,6 +728,7 @@ export interface FileRouteTypes {
     | '/environments/'
     | '/files/'
     | '/monitoring/'
+    | '/pipelines/'
     | '/repositories/'
     | '/roles/'
     | '/runs/'
@@ -740,6 +780,9 @@ export interface FileRouteTypes {
     | '/docker-apps/$appId'
     | '/docker-apps/new'
     | '/files/$serverId'
+    | '/pipeline-runs/$runId'
+    | '/pipelines/$pipelineId'
+    | '/pipelines/new'
     | '/roles/$roleId'
     | '/runs/$runId'
     | '/servers/$serverId'
@@ -756,6 +799,7 @@ export interface FileRouteTypes {
     | '/environments'
     | '/files'
     | '/monitoring'
+    | '/pipelines'
     | '/repositories'
     | '/roles'
     | '/runs'
@@ -810,6 +854,9 @@ export interface FileRouteTypes {
     | '/_app/docker-apps/$appId'
     | '/_app/docker-apps/new'
     | '/_app/files/$serverId'
+    | '/_app/pipeline-runs/$runId'
+    | '/_app/pipelines/$pipelineId'
+    | '/_app/pipelines/new'
     | '/_app/roles/$roleId'
     | '/_app/runs/$runId'
     | '/_app/servers/$serverId'
@@ -826,6 +873,7 @@ export interface FileRouteTypes {
     | '/_app/environments/'
     | '/_app/files/'
     | '/_app/monitoring/'
+    | '/_app/pipelines/'
     | '/_app/repositories/'
     | '/_app/roles/'
     | '/_app/runs/'
@@ -1086,6 +1134,34 @@ declare module '@tanstack/react-router' {
       path: '/monitoring'
       fullPath: '/monitoring/'
       preLoaderRoute: typeof AppMonitoringIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/pipeline-runs/$runId': {
+      id: '/_app/pipeline-runs/$runId'
+      path: '/pipeline-runs/$runId'
+      fullPath: '/pipeline-runs/$runId'
+      preLoaderRoute: typeof AppPipelineRunsRunIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/pipelines/': {
+      id: '/_app/pipelines/'
+      path: '/pipelines'
+      fullPath: '/pipelines/'
+      preLoaderRoute: typeof AppPipelinesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/pipelines/$pipelineId': {
+      id: '/_app/pipelines/$pipelineId'
+      path: '/pipelines/$pipelineId'
+      fullPath: '/pipelines/$pipelineId'
+      preLoaderRoute: typeof AppPipelinesPipelineIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/pipelines/new': {
+      id: '/_app/pipelines/new'
+      path: '/pipelines/new'
+      fullPath: '/pipelines/new'
+      preLoaderRoute: typeof AppPipelinesNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/repositories/': {
@@ -1439,6 +1515,9 @@ interface AppRouteChildren {
   AppDockerAppsAppIdRoute: typeof AppDockerAppsAppIdRoute
   AppDockerAppsNewRoute: typeof AppDockerAppsNewRoute
   AppFilesServerIdRoute: typeof AppFilesServerIdRoute
+  AppPipelineRunsRunIdRoute: typeof AppPipelineRunsRunIdRoute
+  AppPipelinesPipelineIdRoute: typeof AppPipelinesPipelineIdRoute
+  AppPipelinesNewRoute: typeof AppPipelinesNewRoute
   AppRolesRoleIdRoute: typeof AppRolesRoleIdRoute
   AppRunsRunIdRoute: typeof AppRunsRunIdRoute
   AppServersServerIdRoute: typeof AppServersServerIdRoute
@@ -1455,6 +1534,7 @@ interface AppRouteChildren {
   AppEnvironmentsIndexRoute: typeof AppEnvironmentsIndexRoute
   AppFilesIndexRoute: typeof AppFilesIndexRoute
   AppMonitoringIndexRoute: typeof AppMonitoringIndexRoute
+  AppPipelinesIndexRoute: typeof AppPipelinesIndexRoute
   AppRepositoriesIndexRoute: typeof AppRepositoriesIndexRoute
   AppRolesIndexRoute: typeof AppRolesIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
@@ -1483,6 +1563,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppDockerAppsAppIdRoute: AppDockerAppsAppIdRoute,
   AppDockerAppsNewRoute: AppDockerAppsNewRoute,
   AppFilesServerIdRoute: AppFilesServerIdRoute,
+  AppPipelineRunsRunIdRoute: AppPipelineRunsRunIdRoute,
+  AppPipelinesPipelineIdRoute: AppPipelinesPipelineIdRoute,
+  AppPipelinesNewRoute: AppPipelinesNewRoute,
   AppRolesRoleIdRoute: AppRolesRoleIdRoute,
   AppRunsRunIdRoute: AppRunsRunIdRoute,
   AppServersServerIdRoute: AppServersServerIdRoute,
@@ -1499,6 +1582,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEnvironmentsIndexRoute: AppEnvironmentsIndexRoute,
   AppFilesIndexRoute: AppFilesIndexRoute,
   AppMonitoringIndexRoute: AppMonitoringIndexRoute,
+  AppPipelinesIndexRoute: AppPipelinesIndexRoute,
   AppRepositoriesIndexRoute: AppRepositoriesIndexRoute,
   AppRolesIndexRoute: AppRolesIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,

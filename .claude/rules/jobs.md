@@ -129,6 +129,24 @@ snapshots are owned by `build-<id>`, and `SourceCacheWorker` asks `IBuildRunRepo
 Live events on `/hubs/builds` (`Subscribe`, `RunLog` / `RunStep` / `BuildStatus`). A rebuild is a new build. Spec:
 `docs/superpowers/specs/2026-12-12-builds-design.md`.
 
+## Pipeline runs (implemented, phase 1: build steps)
+
+`PipelineRunWorker` (Api) + `IPipelineRunExecutionService` (Infra), same `LeasedRunWorker` base and options. Tables
+`pipeline_runs` / `pipeline_run_steps`. One active run per pipeline (filtered unique index).
+
+- A pipeline run **starts ordinary runs and waits for them**: a build step calls `IBuildService.StartAsync` and reads the
+  build's status from the database every second. It never builds, locks a host or copies a log itself.
+- **A new DI scope for every call into the child's service**: it shares its scope's `AppDbContext`, whose tracked entities
+  would answer with an old status.
+- All commits are resolved (`IBuildSources.ResolveAsync`) and saved before the first build.
+- A busy host (`BUILD_HOST_BUSY`) means wait, at most 30 minutes. The first step that does not succeed ends the run
+  `failed`; later steps are `skipped`.
+- Cancel (or an unexpected error) cancels the child and waits for it to end; when TimeOps stops, the child's own worker
+  interrupts it. An interrupted pipeline run is never resumed.
+
+Live events on `/hubs/pipelines` (`Subscribe`, `PipelineRunStatus` / `PipelineRunStep`); the log comes from `/hubs/builds`.
+Spec: `docs/superpowers/specs/2026-12-20-pipelines-design.md`.
+
 ## Application health checks (implemented)
 
 Spec: `docs/superpowers/specs/2026-12-05-app-health-monitoring-design.md`. Observation only: no lease, no run status (a

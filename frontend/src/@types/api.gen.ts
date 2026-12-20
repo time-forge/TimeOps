@@ -1892,6 +1892,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/pipelines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPipelines"];
+        put?: never;
+        post: operations["CreatePipeline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pipelines/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidatePipeline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPipelineById"];
+        put: operations["UpdatePipeline"];
+        post?: never;
+        delete: operations["DeletePipeline"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPipelineRuns"];
+        put?: never;
+        post: operations["StartPipelineRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pipeline-runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPipelineRunById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pipeline-runs/{runId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelPipelineRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/profiles": {
         parameters: {
             query?: never;
@@ -2963,6 +3059,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["EnvironmentResponse"][];
         };
+        ApiResponseOfIReadOnlyListOfPipelineResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["PipelineResponse"][];
+        };
         ApiResponseOfIReadOnlyListOfProfileSummaryResponse: {
             success: boolean;
             traceId: string;
@@ -3063,6 +3164,11 @@ export interface components {
             traceId: string;
             data: null | components["schemas"]["PagedResponseOfDomainListItemResponse"];
         };
+        ApiResponseOfPagedResponseOfPipelineRunResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["PagedResponseOfPipelineRunResponse"];
+        };
         ApiResponseOfPagedResponseOfRunResponse: {
             success: boolean;
             traceId: string;
@@ -3072,6 +3178,26 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["PagedResponseOfServerSummaryResponse"];
+        };
+        ApiResponseOfPipelineDetailResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["PipelineDetailResponse"];
+        };
+        ApiResponseOfPipelineRunDetailResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["PipelineRunDetailResponse"];
+        };
+        ApiResponseOfPipelineRunResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["PipelineRunResponse"];
+        };
+        ApiResponseOfPipelineValidationResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["PipelineValidationResponse"];
         };
         ApiResponseOfPodLogResponse: {
             success: boolean;
@@ -3378,6 +3504,8 @@ export interface components {
             groupName: string;
             value: string;
         };
+        /** @enum {unknown} */
+        ApplyItemStatus: "pending" | "started" | "skipped";
         ApplySecretRequest: {
             appIds: string[];
         };
@@ -3881,6 +4009,9 @@ export interface components {
             color: null | string;
             protected: boolean;
             rules: null | components["schemas"]["EnvironmentRuleRequest"][];
+        };
+        CreatePipelineRequest: {
+            yaml: string;
         };
         CreateProfileRequest: {
             yaml: string;
@@ -5068,6 +5199,15 @@ export interface components {
             /** Format: int32 */
             pageSize: number;
         };
+        PagedResponseOfPipelineRunResponse: {
+            items: components["schemas"]["PipelineRunResponse"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
         PagedResponseOfRunResponse: {
             items: components["schemas"]["RunResponse"][];
             /** Format: int32 */
@@ -5092,6 +5232,90 @@ export interface components {
             sizeBytes: number;
             mountPoint: null | string;
             fsType: null | string;
+        };
+        PipelineDetailResponse: {
+            pipeline: components["schemas"]["PipelineResponse"];
+            yaml: string;
+        };
+        PipelineResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            lastRun: null | components["schemas"]["PipelineRunResponse"];
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            updatedBy: null | string;
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
+        PipelineRunDetailResponse: {
+            run: components["schemas"]["PipelineRunResponse"];
+            steps: components["schemas"]["PipelineRunStepResponse"][];
+            yaml: string;
+        };
+        PipelineRunResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            pipelineId: string;
+            pipelineName: string;
+            /** Format: int32 */
+            number: number;
+            tag: string;
+            /** Format: uuid */
+            dockerHostId: string;
+            dockerHostName: string;
+            sources: components["schemas"]["PipelineRunSourceResponse"][];
+            status: components["schemas"]["RunStatus"];
+            triggeredBy: string;
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            errorMessage: null | string;
+        };
+        PipelineRunSourceResponse: {
+            name: string;
+            /** Format: uuid */
+            repositoryId: string;
+            repositoryName: string;
+            branch: null | string;
+            commit: null | string;
+        };
+        PipelineRunStepResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            sequence: number;
+            name: string;
+            type: string;
+            status: components["schemas"]["PipelineStepStatus"];
+            message: null | string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            children: components["schemas"]["PipelineStepChildResponse"][];
+        };
+        /** @enum {unknown} */
+        PipelineStepChildKind: "build";
+        PipelineStepChildResponse: {
+            kind: components["schemas"]["PipelineStepChildKind"];
+            /** Format: uuid */
+            runId: string;
+            label: string;
+        };
+        /** @enum {unknown} */
+        PipelineStepStatus: "pending" | "running" | "succeeded" | "failed" | "cancelled" | "interrupted" | "skipped";
+        PipelineValidationResponse: {
+            valid: boolean;
+            error: null | string;
+            /** Format: int32 */
+            line: null | number;
+            name: null | string;
         };
         PodContainerSummary: {
             name: string;
@@ -5383,8 +5607,6 @@ export interface components {
             /** Format: int32 */
             replicas: number;
         };
-        /** @enum {unknown} */
-        ApplyItemStatus: "pending" | "started" | "skipped";
         SecretApplyResultResponse: {
             /** Format: uuid */
             appId: string;
@@ -5708,6 +5930,11 @@ export interface components {
             fromRunId?: null | string;
             confirmEnvironment?: null | string;
         };
+        StartPipelineRunRequest: {
+            commits?: null | {
+                [key: string]: string;
+            };
+        };
         StartRunRequest: {
             yaml: string;
             inputs: null | {
@@ -5848,6 +6075,9 @@ export interface components {
             /** Format: uuid */
             changeToken?: null | string;
         };
+        UpdatePipelineRequest: {
+            yaml: string;
+        };
         UpdateProfileRequest: {
             yaml: string;
         };
@@ -5936,6 +6166,9 @@ export interface components {
             workspaceId: string;
             name: string;
             role: string;
+        };
+        ValidatePipelineRequest: {
+            yaml: string;
         };
         ValidateProfileRequest: {
             yaml: string;
@@ -12623,6 +12856,421 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetPipelines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfPipelineResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CreatePipeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePipelineRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfPipelineDetailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    ValidatePipeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidatePipelineRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfPipelineValidationResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetPipelineById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pipelineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfPipelineDetailResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdatePipeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pipelineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePipelineRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfPipelineDetailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    DeletePipeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pipelineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetPipelineRuns: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                pipelineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfPagedResponseOfPipelineRunResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    StartPipelineRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                pipelineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartPipelineRunRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfPipelineRunResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetPipelineRunById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfPipelineRunDetailResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    CancelPipelineRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfPipelineRunResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

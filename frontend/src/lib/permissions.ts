@@ -39,7 +39,12 @@ const PERMISSION_GROUPS: PermissionGroup[] = [
       {
         value: "builds.run",
         label: "Run builds",
-        description: "Start, cancel and repeat builds of saved repositories.",
+        description: "Start, cancel and repeat builds of saved repositories; run pipelines.",
+      },
+      {
+        value: "pipelines.edit",
+        label: "Edit pipelines",
+        description: "Create, change and delete pipelines. Running one needs Run builds.",
       },
       {
         value: "repositories.edit",

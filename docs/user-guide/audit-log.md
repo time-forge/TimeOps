@@ -9,7 +9,7 @@
 | Cluster resources | Edit YAML, delete, restart, scale, open a pod shell, **reveal** or edit a Secret |
 | Secrets and variables | Create, change, delete secrets, variables and their groups |
 | Credentials | Create, change (which fields), delete, and **use**: every time a saved credential is sent to a host or URL by a test |
-| Servers, repositories, environments | Create, change, delete (environments: reorder too) |
+| Servers, repositories, pipelines, environments | Create, change, delete (environments: reorder too) |
 
 Reading lists and pages is not recorded; only changes, Secret reveals and credential uses are.
 

@@ -11,6 +11,7 @@ export const AUDIT_CATEGORIES: { value: string; label: string }[] = [
   { value: "cluster", label: "Clusters" },
   { value: "application", label: "Applications" },
   { value: "source_repository", label: "Repositories" },
+  { value: "pipeline", label: "Pipelines" },
   { value: "auth", label: "Sign-in" },
   { value: "settings", label: "Settings" },
   { value: "workspace", label: "Workspace" },
