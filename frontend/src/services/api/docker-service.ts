@@ -9,6 +9,7 @@ import type {
   DockerAppRunDetail,
   DockerAppRunListQuery,
   DockerAppRunPage,
+  DockerAppStats,
   DockerContainerLog,
   DockerContainerLogQuery,
   DockerVolumeList,
@@ -86,6 +87,11 @@ export const dockerAppService = {
   refresh: (workspaceId: string, appId: string) =>
     api
       .post<ApiResponse<DockerApp>>(`${appsUrl(workspaceId)}/${appId}/refresh`)
+      .then((res) => unwrapApiResponse(res.data)),
+  /** CPU and memory of the app's running containers (SSH; each container cached 15 s by the Api). */
+  getStats: (workspaceId: string, appId: string) =>
+    api
+      .get<ApiResponse<DockerAppStats>>(`${appsUrl(workspaceId)}/${appId}/stats`)
       .then((res) => unwrapApiResponse(res.data)),
   /** A template secret input stored on the app (audited by the Api). */
   revealTemplateValue: (workspaceId: string, appId: string, input: string) =>

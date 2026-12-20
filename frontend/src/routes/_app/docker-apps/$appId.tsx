@@ -16,6 +16,8 @@ import { DockerRunModeBadge } from "@/components/docker/docker-badges"
 import { DockerConnectionCard } from "@/components/docker/docker-connection-card"
 import { DockerVolumesTab } from "@/components/docker/docker-volumes-tab"
 import { DockerContainerLogs } from "@/components/docker/docker-container-logs"
+import { DockerAppOverview } from "@/components/docker/docker-app-overview"
+import { RESOURCE_VIEWS } from "@/lib/resource-graph"
 import { DockerDomainsTab } from "@/components/docker/docker-domains"
 import { DockerContainerShell } from "@/components/docker/docker-container-shell"
 import { DockerRunInspector } from "@/components/docker/docker-run-inspector"
@@ -94,7 +96,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-const TABS = ["containers", "domains", "logs", "exec", "volumes", "configuration", "runs"] as const
+const TABS = [
+  "overview",
+  "containers",
+  "domains",
+  "logs",
+  "exec",
+  "volumes",
+  "configuration",
+  "runs",
+] as const
 type Tab = (typeof TABS)[number]
 
 const searchSchema = z.object({
@@ -102,6 +113,8 @@ const searchSchema = z.object({
   run: z.string().optional().catch(undefined),
   /** Logs and Exec tabs: the container shown (name); default the first. */
   container: z.string().optional().catch(undefined),
+  /** Overview tab: Topology (default) or Tree view. */
+  view: z.enum(RESOURCE_VIEWS).optional().catch(undefined),
 })
 
 export const Route = createFileRoute("/_app/docker-apps/$appId")({
@@ -124,7 +137,7 @@ const failure = (error: unknown): Failure => ({
 function DockerAppPage() {
   const { appId } = Route.useParams()
   const search = Route.useSearch()
-  const tab: Tab = search.tab ?? "containers"
+  const tab: Tab = search.tab ?? "overview"
   const workspaceId = useWorkspaceId()
   const navigate = useNavigate()
   const { data: app, isLoading, error, refetch } = useGetDockerAppById(workspaceId, appId)
@@ -256,7 +269,12 @@ function DockerAppPage() {
   return (
     // The Logs and Exec tabs take the rest of the window: the page becomes a full-height column there only (the
     // other tabs grow with their content and the page scrolls).
-    <div className={cn("flex flex-col gap-6 p-6", (tab === "logs" || tab === "exec") && "h-full min-h-0")}>
+    <div
+      className={cn(
+        "flex flex-col gap-6 p-6",
+        (tab === "logs" || tab === "exec" || tab === "overview") && "h-full min-h-0"
+      )}
+    >
       {/* The header card and the tabs stay at the top while the page scrolls: state, actions and tabs in reach. */}
       <StickyTop padding="detail" className="gap-4">
         <div className="rounded-xl border bg-card p-5">
@@ -404,6 +422,7 @@ function DockerAppPage() {
           value={tab}
           onValueChange={(next) => setSearch({ tab: next })}
           tabs={[
+            { value: "overview", label: "Overview" },
             { value: "containers", label: `Containers (${app.containers.length})` },
             { value: "domains", label: "Domains" },
             { value: "logs", label: "Logs" },
@@ -458,6 +477,27 @@ function DockerAppPage() {
           appName={app.name}
           dockerHostId={app.dockerHostId}
         />
+      )}
+
+      {tab === "overview" && (
+        <div className="flex min-h-0 flex-1 flex-col gap-4">
+          {refreshError && (
+            <ErrorBanner
+              tone="warning"
+              title="Docker host unreachable"
+              code={refreshError.code}
+              message={refreshError.message}
+            />
+          )}
+          <DockerAppOverview
+            workspaceId={workspaceId}
+            app={app}
+            refreshing={refresh.isPending}
+            onRefresh={readContainers}
+            view={search.view ?? "graph"}
+            onViewChange={(view) => setSearch({ tab: "overview", view })}
+          />
+        </div>
       )}
 
       {tab === "containers" && (

@@ -281,6 +281,30 @@ environment's badge in its header and in the apps list, which can filter by it. 
 
 Below it, the tabs:
 
+- **Overview** (opens first): the app's resources as a **Topology** graph or a **Tree view**, filling the window.
+  CPU and memory are read live every 15 seconds while the tab is open (100 % CPU = one full CPU; memory without the
+  file cache); the app's card shows the total. **Stats unavailable** appears next to the filter when the server cannot
+  be reached. **Refresh** reads the containers again.
+  - **Topology** (the default) draws the app from left to right: the app, its compose services (a scaled service shows
+    `2/2`: running / all), their containers, then the networks and volumes each container uses (one used by several
+    containers is linked to each of them) and the domains of each service. Each card shows a health icon; a running
+    container shows its CPU and memory, a stopped one its exit code. **Auto layout**, the zoom buttons and the zoom
+    percentage (fit to the window) are at the top left; drag a card to move it, and `-` / `+` on its edge hides or shows
+    what is under it. Type in **Filter resources** to dim everything that does not match (name, kind or image).
+  - Click a card (any but the app's) to open a wide panel on it:
+    - **Container**: health, state, image, when it started or stopped and its exit code, restarts and restart policy, CPU
+      and memory with their limits, ports, networks with the container's address, mounts and labels. A value shown as
+      `—` is not known: press **Refresh**. Its **Logs** tab reads the log right there; its **Shell** tab (running
+      containers) opens a shell when you press **Connect**. Environment variables are never shown: they may hold passwords.
+    - **Service**: total CPU and memory, its containers and domains (click one to go to it), and **Logs** (pick the
+      container when there are several).
+    - **Domain**: its link, where it leads, and the state of its route, DNS and certificate, with the error and what to do.
+    - **Volume**: driver, path on the server and the containers mounting it; **Measure size** reads its size (slow on
+      large volumes).
+    - **Network**: driver, subnets and the containers attached with their addresses.
+  - **Tree view** lists the same resources nested, with **Logs** and **Shell** on each container and **Logs** on each service. The page remembers
+    the view in its address.
+  - Starting, stopping and restarting stay on the Containers tab.
 - **Containers**: the containers seen after the last run, with their image, state, ports (`5433→5432` = published on
   the server's port 5433; `5432` alone = only reachable from containers of the same app) and status. TimeOps reads them again
   every 5 minutes in the background (and after every run); press **Refresh** to read them now. The list shows how old

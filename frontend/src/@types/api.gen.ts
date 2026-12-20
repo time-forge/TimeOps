@@ -4041,6 +4041,9 @@ export interface components {
             lastSeq: number;
             logTruncated: boolean;
         };
+        DockerAppStatsResponse: {
+            containers: components["schemas"]["DockerContainerStatsResponse"][];
+        };
         DockerAppSummaryResponse: {
             /** Format: uuid */
             id: string;
@@ -4164,6 +4167,28 @@ export interface components {
             status: string;
             ports: components["schemas"]["DockerPortResponse"][];
             networks?: null | string[];
+            id?: null | string;
+            imageId?: null | string;
+            /** Format: int32 */
+            restartCount?: null | number;
+            /** Format: int32 */
+            exitCode?: null | number;
+            /** Format: date-time */
+            startedAt?: null | string;
+            /** Format: date-time */
+            finishedAt?: null | string;
+            mounts?: null | components["schemas"]["DockerContainerMountResponse"][];
+        };
+        DockerContainerStatsResponse: {
+            container: string;
+            /** Format: double */
+            cpuPercent: number;
+            /** Format: int64 */
+            memoryUsedBytes: number;
+            /** Format: int64 */
+            memoryLimitBytes: null | number;
+            /** Format: date-time */
+            readAt: string;
         };
         DockerDaemonResponse: {
             version: string;

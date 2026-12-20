@@ -90,6 +90,11 @@ export const DOCKER_QUERY_KEYS = {
     workspaceId,
     appId,
   ],
+  UseGetDockerAppStats: (workspaceId?: string, appId?: string) => [
+    "UseGetDockerAppStats",
+    workspaceId,
+    appId,
+  ],
   UseGetDockerAppRunList: (workspaceId?: string, query?: DockerAppRunListQuery) =>
     query
       ? ["UseGetDockerAppRunList", workspaceId, query]
@@ -175,6 +180,20 @@ export const useGetDockerAppById = (workspaceId?: string, appId?: string) =>
     queryKey: DOCKER_QUERY_KEYS.UseGetDockerAppById(workspaceId, appId),
     queryFn: () => dockerAppService.getById(workspaceId!, appId!),
     enabled: Boolean(workspaceId && appId),
+    retry: false,
+  })
+
+/** How often the Overview tab reads CPU and memory: the Api caches each container for the same 15 s. */
+export const DOCKER_STATS_INTERVAL_MS = 15_000
+
+/** CPU and memory while `enabled` (the Overview tab is shown); polling pauses while the browser tab is hidden. */
+export const useGetDockerAppStats = (workspaceId?: string, appId?: string, enabled = true) =>
+  useQuery({
+    queryKey: DOCKER_QUERY_KEYS.UseGetDockerAppStats(workspaceId, appId),
+    queryFn: () => dockerAppService.getStats(workspaceId!, appId!),
+    enabled: Boolean(workspaceId && appId) && enabled,
+    refetchInterval: DOCKER_STATS_INTERVAL_MS,
+    refetchIntervalInBackground: false,
     retry: false,
   })
 
