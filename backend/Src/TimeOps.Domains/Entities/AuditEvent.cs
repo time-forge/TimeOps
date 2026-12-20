@@ -16,6 +16,8 @@ public enum AuditCategory
     Environment,
     Docker,
     Settings,
+    /// <summary>Workspaces created, renamed, deleted (the delete at installation level).</summary>
+    Workspace,
 }
 
 public enum AuditOutcome
@@ -115,6 +117,12 @@ public static class AuditActions
     public const string SecurityRuleCreate = "security_rule.create";
     public const string SecurityRuleUpdate = "security_rule.update";
     public const string SecurityRuleDelete = "security_rule.delete";
+    /// <summary>In the new workspace's trail; details name its slug.</summary>
+    public const string WorkspaceCreate = "workspace.create";
+    /// <summary>Details name the changed fields and the previous name and slug; never the description's text.</summary>
+    public const string WorkspaceUpdate = "workspace.update";
+    /// <summary>Installation level (no workspace): the workspace's own trail can no longer be opened.</summary>
+    public const string WorkspaceDelete = "workspace.delete";
 }
 
 /// <summary>
