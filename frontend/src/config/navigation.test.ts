@@ -35,10 +35,11 @@ describe("global navigation", () => {
     ])
   })
 
-  it("never folds a runtime's section, and a folding section has a label to show", () => {
+  it("never folds a runtime's section, and a folding section has a label and an icon to show", () => {
     for (const section of globalNav.filter((s) => s.collapsible)) {
       expect(section.runtime).toBeUndefined()
       expect(section.label).toBeTruthy()
+      expect(section.icon).toBeTruthy()
     }
   })
 })

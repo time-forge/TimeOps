@@ -5,7 +5,6 @@ import { useState } from "react"
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -14,13 +13,14 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
 } from "@/components/ui/sidebar"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher"
 import {
   clusterNav,
   dockerHostNav,
-  globalFooterNav,
+  globalSettingsNav,
   isNavActive,
   visibleGlobalNav,
   type GlobalNavItem,
@@ -105,6 +105,8 @@ function GlobalSidebarContent() {
   const { pathname } = useLocation()
   const runtimeMode = useRuntimeMode(useWorkspaceId())
   const systemAdmin = isSystemAdmin(useGetMe().data)
+  const sections = visibleGlobalNav(runtimeMode, systemAdmin)
+  const folding = sections.filter((s) => s.collapsible && s.label && s.icon)
 
   const renderItem = (item: GlobalNavItem) => (
     <SidebarMenuItem key={item.to}>
@@ -116,49 +118,53 @@ function GlobalSidebarContent() {
   )
 
   return (
-    <>
-      <SidebarContent>
-        {visibleGlobalNav(runtimeMode, systemAdmin).map((section, i) =>
-          section.collapsible && section.label ? (
-            <FoldingSection
-              key={section.label}
-              section={section}
-              label={section.label}
-              holdsPage={section.items.some((item) => isNavActive(item.to, pathname))}
-              renderItem={renderItem}
-            />
-          ) : (
-            <SidebarGroup key={section.label ?? i}>
-              {section.label && <SidebarGroupLabel>{section.label}</SidebarGroupLabel>}
-              <SidebarGroupContent>
-                <SidebarMenu>{section.items.map(renderItem)}</SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          )
-        )}
-      </SidebarContent>
-      <SidebarFooter>
-        <SidebarMenu>{globalFooterNav.map(renderItem)}</SidebarMenu>
-      </SidebarFooter>
-    </>
+    <SidebarContent>
+      {sections
+        .filter((s) => !folding.includes(s))
+        .map((section, i) => (
+          <SidebarGroup key={section.label ?? i}>
+            {section.label && <SidebarGroupLabel>{section.label}</SidebarGroupLabel>}
+            <SidebarGroupContent>
+              <SidebarMenu>{section.items.map(renderItem)}</SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
+      {/* Folding sections, then Settings: the last group of the menu, nothing pinned to the bottom. */}
+      <SidebarGroup>
+        <SidebarGroupContent>
+          <SidebarMenu>
+            {folding.map((section) => (
+              <FoldingItem
+                key={section.label}
+                section={section}
+                holdsPage={section.items.some((item) => isNavActive(item.to, pathname))}
+                renderItem={renderItem}
+              />
+            ))}
+            {globalSettingsNav.map(renderItem)}
+          </SidebarMenu>
+        </SidebarGroupContent>
+      </SidebarGroup>
+    </SidebarContent>
   )
 }
 
 /**
- * A section opened less often (`collapsible`): closed until the user opens it (remembered in this browser), and opened
- * when the current page moves into it, so the active page is never hidden.
+ * A section opened less often (`collapsible`): a parent item like the pages (icon, label, chevron) with its pages folded
+ * under it. Closed until the user opens it (remembered in this browser), and opened when the current page moves into
+ * it, so the active page is never hidden.
  */
-function FoldingSection({
+function FoldingItem({
   section,
-  label,
   holdsPage,
   renderItem,
 }: {
   section: GlobalNavSection
-  label: string
   holdsPage: boolean
   renderItem: (item: GlobalNavItem) => React.ReactNode
 }) {
+  const label = section.label ?? ""
+  const SectionIcon = section.icon ?? ChevronRight
   const [open, setOpen] = useState(() => holdsPage || readOpenSections().includes(label))
   const [heldPage, setHeldPage] = useState(holdsPage)
   if (holdsPage !== heldPage) {
@@ -171,18 +177,14 @@ function FoldingSection({
   }
 
   return (
-    <Collapsible open={open} onOpenChange={toggle} render={<SidebarGroup />}>
-      <SidebarGroupLabel
-        render={<CollapsibleTrigger />}
-        className="group/fold w-full cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-      >
-        {label}
+    <Collapsible open={open} onOpenChange={toggle} render={<SidebarMenuItem />}>
+      <SidebarMenuButton render={<CollapsibleTrigger />} className="group/fold">
+        <SectionIcon />
+        <span>{label}</span>
         <ChevronRight className="ml-auto transition-transform group-data-panel-open/fold:rotate-90" />
-      </SidebarGroupLabel>
+      </SidebarMenuButton>
       <CollapsibleContent>
-        <SidebarGroupContent>
-          <SidebarMenu>{section.items.map(renderItem)}</SidebarMenu>
-        </SidebarGroupContent>
+        <SidebarMenuSub>{section.items.map(renderItem)}</SidebarMenuSub>
       </CollapsibleContent>
     </Collapsible>
   )

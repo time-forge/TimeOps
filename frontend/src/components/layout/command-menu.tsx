@@ -13,7 +13,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command"
-import { clusterPages, globalFooterNav, visibleGlobalNav } from "@/config/navigation"
+import { clusterPages, globalSettingsNav, visibleGlobalNav } from "@/config/navigation"
 import { isSystemAdmin, useGetMe } from "@/hooks/api/use-auth"
 import { useGetAppList } from "@/hooks/api/use-app"
 import { useGetClusterById, useGetClusterList } from "@/hooks/api/use-cluster"
@@ -95,7 +95,7 @@ function CommandMenuContent({ onClose }: { onClose: () => void }) {
   // Sections of a runtime the workspace hides are left out (Settings → Navigation); folded sidebar sections are not.
   const globalItems = [
     ...visibleGlobalNav(runtimeMode, systemAdmin).flatMap((s) => s.items),
-    ...globalFooterNav,
+    ...globalSettingsNav,
   ]
   // Provisioned-cluster pages come with cluster.yaml (roadmap 5.7).
   const pages = clusterPages.filter((p) => !p.provisionedOnly)

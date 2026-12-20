@@ -24,6 +24,8 @@ import {
   Server,
   ServerCog,
   Settings,
+  ShieldCheck,
+  SlidersHorizontal,
   SquareStack,
   Package,
   TriangleAlert,
@@ -76,14 +78,17 @@ export type GlobalNavItem = {
  * (Settings → Navigation, `lib/runtime-mode.ts`); sections without it are shared and always shown. A runtime's
  * section holds only that runtime's pages, so hiding it never hides a shared one.
  * `systemAdminOnly`: installation-wide pages, hidden from everyone else (the Api refuses them too).
- * `collapsible`: the sidebar folds the section (closed until opened, remembered per browser, open while it holds the
- * current page); for sections opened less often. ⌘K lists its pages either way. Never on a runtime's section.
+ * `collapsible`: the sidebar shows the section as one parent item (`label` + `icon`, the size of a page's item) whose
+ * pages fold under it (closed until opened, remembered per browser, open while it holds the current page); for sections
+ * opened less often, listed together after the others. ⌘K lists its pages either way. Never on a runtime's section.
  */
 export type GlobalNavSection = {
   label?: string
   runtime?: Runtime
   systemAdminOnly?: boolean
   collapsible?: boolean
+  /** The parent item's icon of a `collapsible` section. */
+  icon?: LucideIcon
   items: GlobalNavItem[]
 }
 
@@ -140,6 +145,7 @@ export const globalNav: GlobalNavSection[] = [
     // What apps of every runtime read: the environment they run in, values, secrets and logins.
     label: "Configuration",
     collapsible: true,
+    icon: SlidersHorizontal,
     items: [
       { title: "Environments", to: "/environments", icon: SquareStack },
       { title: "Variables", to: "/variables", icon: Variable },
@@ -151,6 +157,7 @@ export const globalNav: GlobalNavSection[] = [
     label: "Administration",
     systemAdminOnly: true,
     collapsible: true,
+    icon: ShieldCheck,
     items: [
       { title: "Users", to: "/users", icon: Users },
       { title: "Roles", to: "/roles", icon: UserCog },
@@ -168,7 +175,8 @@ export const visibleGlobalNav = (mode: RuntimeMode, systemAdmin: boolean) =>
 export const isNavActive = (to: GlobalRoute, pathname: string) =>
   to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`)
 
-export const globalFooterNav: GlobalNavItem[] = [
+/** Listed last in the menu, after the folding sections (not pinned to the bottom of the sidebar). */
+export const globalSettingsNav: GlobalNavItem[] = [
   { title: "Settings", to: "/settings", icon: Settings },
 ]
 

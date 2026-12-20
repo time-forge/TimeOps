@@ -72,9 +72,12 @@ describe("AppSidebar", () => {
     expect(await screen.findByRole("link", { name: "Servers" })).toBeTruthy()
     expect(link("Domains")).toBeTruthy()
     expect(link("Variables")).toBeNull()
-    expect(
-      screen.getByRole("button", { name: "Configuration" }).getAttribute("aria-expanded")
-    ).toBe("false")
+    const fold = screen.getByRole("button", { name: "Configuration" })
+    expect(fold.getAttribute("aria-expanded")).toBe("false")
+    // A parent menu item like the pages (same size, an icon), not a small section label.
+    expect(fold.getAttribute("data-slot")).toBe("sidebar-menu-button")
+    // Its icon, then the chevron.
+    expect(fold.querySelectorAll("svg")).toHaveLength(2)
   })
 
   it("opens a folded section on click and remembers it", async () => {
@@ -89,7 +92,8 @@ describe("AppSidebar", () => {
 
   it("opens the folded section that holds the current page", async () => {
     renderSidebar("/variables")
-    expect(await screen.findByRole("link", { name: "Variables" })).toBeTruthy()
+    const page = await screen.findByRole("link", { name: "Variables" })
+    expect(page.getAttribute("data-active")).not.toBeNull()
   })
 
   it("leaves the other runtime out, whatever is folded", async () => {
@@ -97,6 +101,19 @@ describe("AppSidebar", () => {
     expect(await screen.findByRole("link", { name: "Clusters" })).toBeTruthy()
     expect(link("Hosts")).toBeNull()
     expect(link("Domains")).toBeTruthy()
+  })
+
+  it("lists Settings in the menu after the folded sections, not at the bottom", async () => {
+    renderSidebar("/")
+    const settings = await screen.findByRole("link", { name: "Settings" })
+    expect(settings.closest("[data-slot=sidebar-footer]")).toBeNull()
+    const group = settings.closest("[data-slot=sidebar-group]")
+    const items = [...(group?.querySelectorAll("[data-slot=sidebar-menu-button]") ?? [])]
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Configuration",
+      "Administration",
+      "Settings",
+    ])
   })
 
   it("lists no planned module", async () => {
