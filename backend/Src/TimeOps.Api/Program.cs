@@ -40,6 +40,7 @@ builder.Services.AddTimeOpsDatabase(builder.Configuration);
 builder.Services.AddTimeOpsEncryption(builder.Configuration);
 builder.Services.AddTimeOpsForwardedHeaders(builder.Configuration);
 builder.Services.AddTimeOpsSecurityRules(builder.Configuration);
+builder.Services.AddTimeOpsCache(builder.Configuration);
 builder.Services.AddTimeOpsServices();
 builder.Services.AddTimeOpsAuth(builder.Services.AddTimeOpsIdentity());
 builder.Services.AddTimeOpsApplication();

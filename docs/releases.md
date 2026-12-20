@@ -80,6 +80,7 @@ starts (helm, git) never see it. On a server, pass it from a file only root can 
 | User | `app` (uid 1654), not root |
 | Tools in the image | `helm` (pinned, checksum checked), `git`, `sqlite3` (online backups: `docker exec timeops sqlite3 /data/timeops.db "VACUUM INTO '/data/backup.db'"`) |
 | PostgreSQL | `-e Database__Provider=postgres -e ConnectionStrings__TimeOps="Host=…;Database=timeops;Username=…;Password=…"` |
+| Cache | In memory by default. Several replicas can share a Redis: `-e Cache__Provider=redis -e Cache__Redis__ConnectionString="redis:6379,password=…"` (the connection string may hold a password: environment or Secret only). A wrong value stops the start |
 | Behind a TLS proxy | `-e Network__TrustedProxies=<the proxy's network>`, so the sign-in cookie is marked `Secure` and the client IP is real: [Behind a proxy](#behind-a-proxy) |
 
 With SQLite, run **one** container per database (a Kubernetes Deployment with `strategy: Recreate`); more replicas need

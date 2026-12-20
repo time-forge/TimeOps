@@ -296,6 +296,21 @@ public readonly record struct SecretScope(Guid WorkspaceId, string Purpose); // 
   each list/filter query. Document each index with the query it serves in `docs/database.md`; drop indexes no query
   needs.
 
+## Cache (`ICacheService`)
+
+- Cached reads go through `ICacheService` (`Core/TimeOps.Caching`): `GetOrCreateAsync(key, factory, new CacheEntry(ttl), ct)`,
+  `RemoveAsync`, `RemoveByTagAsync`. Never inject HybridCache, `IMemoryCache` or `IDistributedCache`, and never write a
+  cache of your own (dictionary + timestamps, an injected clock): expiry and single flight belong to the library.
+- The provider is host configuration (`Cache:Provider` = `memory` default | `redis`, `Cache:Redis:ConnectionString`), read
+  once at start by the Api (`Configs/CacheConfig.cs`); a bad value stops the start. Not a runtime setting.
+- Cached values are immutable records or arrays that serialize with System.Text.Json (with Redis they leave the
+  process); no secret is ever cached. Keys start with the feature's prefix and the scope (host, workspace) and are
+  built in one place next to the TTL (`DockerContainerKey.StatsCacheKey`); hash long parts.
+- A factory that fails throws: nothing is cached, the caller maps the exception to its error. A cache decides nothing
+  (`.claude/rules/jobs.md` "Coordination"): losing an entry costs one more read.
+- Tests do not control cache time: a recording `ICacheService` decorator (`Infrastructure/Fakes/RecordingCacheService`)
+  checks the key and the entry; behaviour ("the second call does not reach the host") runs on the real cache.
+
 ## Settings (`ISettingsService`)
 
 - One service for runtime settings: `ISettingsService` (`Application/Features/Settings`), `SettingsService` (Infra). One

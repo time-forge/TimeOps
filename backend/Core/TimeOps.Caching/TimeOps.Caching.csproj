@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- Cache boundary (.claude/rules/backend.md "Cache"): callers depend on ICacheService only; HybridCache (memory, or
+         memory + Redis) stays behind it. No TimeOps project, no ASP.NET. -->
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
+        <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" />
+    </ItemGroup>
+
+</Project>

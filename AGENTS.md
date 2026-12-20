@@ -24,6 +24,7 @@ hosts over the same backend layers:
 ```
 backend/                          .NET solution (TimeOps.slnx, global.json, Directory.*.props)
   Core/TimeOps.EfCore.Extensions  IRepository<T>/Repository<T>, Entity, AuditedEntity, EF helpers
+  Core/TimeOps.Caching            ICacheService (HybridCache: memory, or memory + Redis), options, DI; no TimeOps project, no ASP.NET
   Core/TimeOps.Security           security rules library (matching, validation, snapshot); no TimeOps project, no DB, no ASP.NET
   Core/TimeOps.Security.AspNetCore  its middleware: rate limit counting, rule refresh; TimeOps.Security + ASP.NET only
   Src/TimeOps.Provisioning        configuration-management engine (YAML profiles, step engine, SSH); no DB
@@ -57,6 +58,7 @@ Provisioning, Kubernetes, Sources, Docker, Builds ◀── Application
 Core/EfCore.Extensions ◀── Domains
 Core/Security ◀── Core/Security.AspNetCore
 Core/Security ◀── Application, Core/Security.AspNetCore ◀── Api
+Core/Caching ◀── Application
 Domains, Contracts ◀── Application ◀── Infra ◀── Migrations.* ◀── Cli, Api
 Contracts ◀── Cli, Api
 Application, Contracts (+ Core/Security through Application) ◀── Mcp ◀── Api
@@ -75,6 +77,9 @@ Application, Contracts (+ Core/Security through Application) ◀── Mcp ◀�
   `Microsoft.Extensions.*.Abstractions`. git CLI only (no LibGit2Sharp); Linux and macOS only. See `.claude/rules/sources.md`.
 - **`Core/TimeOps.Security` references no other TimeOps project, no NuGet package and no ASP.NET**, and stays AOT
   compatible: it is written to be reused by other applications. See `.claude/rules/security.md`.
+- **`Core/TimeOps.Caching` references no other TimeOps project and no ASP.NET** (HybridCache and its Redis package
+  only). Callers depend on `ICacheService`, never on HybridCache, `IMemoryCache` or `IDistributedCache`, so the library
+  can be replaced in that one project. See `.claude/rules/backend.md` "Cache".
 - **`TimeOps.Docker` and `TimeOps.Builds` reference no other TimeOps project and no NuGet package**; they reach a host
   only through `IDockerShell` / `IBuildShell` (Infra: SSH.NET, pinned key). See `.claude/rules/docker.md`, `builds.md`.
 - **`Application` and `Infra` must not reference ASP.NET** (`Microsoft.AspNetCore.App`), because the CLI is a host
@@ -148,6 +153,7 @@ Application, Contracts (+ Core/Security through Application) ◀── Mcp ◀�
 - **Master key**: Data Protection's key ring stays in the DB, **each key encrypted with a master key from config** (`Encryption:MasterKey`, 32 bytes Base64, AES-256-GCM, `IMasterKeySource`; on Kubernetes the env var from a Secret `secretKeyRef`; the Api removes `Encryption__*` from its environment once read, so helm/git never inherit it; never in a committed appsettings file); required on every Api, Development included (developers: their git-ignored `appsettings.json`, copied from `appsettings.Sample.json`, the only committed settings file); CLI decides with its packaging; plain keys of older databases are encrypted on start; a wrong key stops the start. Secrets keep `dp1`. *Why:* A database or backup alone decrypts nothing (same model as ObjectStore); no ciphertext rewrite.
 - **Agentless**: **No TimeOps agent on servers** (no monitoring agent container on each server): provisioning, Docker deploys and server state go over SSH, clusters through their API; TimeOps always pulls, a server never calls back. Workloads the user installs (exporters, Prometheus) are applications, not agents. *Why:* Agentless model; TimeOps may run behind NAT (a private network) where a server cannot reach it; no extra root container per server.
 - **Domains**: Docker hosts: one **Traefik system Docker app** (`role = proxy`), **file provider only** (no `docker.sock`, no labels); the proxy joins routed apps' networks, domains live apart from apps (a route sync worker applies them at once; never an app run, no app restart); Let's Encrypt HTTP-01 now, DNS-01 wildcards later with Traefik holding the token; **tables per runtime** (`docker_application_domains` now, `application_domains` for clusters later) over shared `Features/DomainNames` services; spec `2026-12-05-docker-domains-design.md`. *Why:* A socket in an Internet-facing container is root on the host; the user's compose is never rewritten; uniqueness per proxy / per cluster; providers swap by implementation.
+- **Cache**: one `ICacheService` (`Core/TimeOps.Caching`, 2026-12-20) over HybridCache: in-process by default (`Cache:Provider = memory`), memory + Redis when the host sets `Cache:Provider = redis` and `Cache:Redis:ConnectionString` (env or Secret only: it may hold a password); no clock or expiry logic of our own. Display data only: a cache never decides who runs what. *Why:* Stampede protection and Redis come with the library; users pick memory (nothing to install) or a shared Redis without code changes; the library stays swappable.
 - **Runs/jobs**: DB is the source of truth; runs have an owner + lease; **who runs what is decided only in the DB** (compare-and-swap claim + owner + lease timestamp, renewed while working), **never by in-process state** (static field, singleton `lock`/`SemaphoreSlim`/dictionary, flag): `.claude/rules/jobs.md` "Coordination". *Why:* Two CLI processes, replicas or a restart never corrupt state; memory is lost on restart and invisible to another process.
 - **Scope**: k3s single node first; multi-node, HA, k8s later (`docs/roadmap.md` 5.7). *Why:* Model has N nodes from the start.
 - **Frontend**: React in `frontend/`, shadcn on **Base UI** (no Radix), types from OpenAPI (openapi-typescript), English only, served by the Api. *Why:* One container for the platform.
