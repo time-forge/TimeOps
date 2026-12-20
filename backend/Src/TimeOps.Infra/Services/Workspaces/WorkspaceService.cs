@@ -21,6 +21,7 @@ public sealed class WorkspaceService(
     IWorkspaceSlugService slugs,
     IWorkspaceAccessService access,
     ISourceCache sourceCache,
+    IAuditService audit,
     ILogger<WorkspaceService> logger,
     IValidator<CreateWorkspaceRequest> createValidator,
     IValidator<UpdateWorkspaceRequest> updateValidator) : IWorkspaceService
@@ -63,6 +64,7 @@ public sealed class WorkspaceService(
         // Every workspace has its default secret group (id = workspace id), saved with it.
         await secretGroups.AddAsync(SecretGroup.CreateDefault(workspace.Id, workspace.CreatedBy, workspace.CreatedAt), ct);
         await workspaces.SaveChangesAsync(ct);
+        await audit.RecordAsync(WorkspaceAudit.Created(workspace), CancellationToken.None);
 
         return workspace.ToResponse(await access.GetRoleAsync(workspace.Id, ct));
     }
@@ -76,11 +78,17 @@ public sealed class WorkspaceService(
         if (workspace is null) return WorkspaceErrors.NotFound(workspaceId);
 
         var slug = request.Slug.Trim().ToLowerInvariant();
+        // The default workspace keeps its slug: an address without a workspace opens it, and its delete guard needs it.
+        if (workspace.Slug == Workspace.DefaultSlug && slug != Workspace.DefaultSlug)
+            return WorkspaceErrors.DefaultWorkspaceSlug;
         if (await workspaces.SlugExistsAsync(slug, exceptWorkspaceId: workspace.Id, ct))
             return WorkspaceErrors.SlugTaken(slug);
 
+        var (previousName, previousSlug, previousDescription) = (workspace.Name, workspace.Slug, workspace.Description);
         workspace.Update(request.Name, slug, request.Description);
         await workspaces.SaveChangesAsync(ct);
+        if (WorkspaceAudit.Updated(workspace, previousName, previousSlug, previousDescription) is { } entry)
+            await audit.RecordAsync(entry, CancellationToken.None);
 
         return workspace.ToResponse(await access.GetRoleAsync(workspace.Id, ct));
     }
@@ -92,9 +100,12 @@ public sealed class WorkspaceService(
 
         // The app always needs a workspace to work in (the default one is only created when none exists).
         if (await workspaces.CountAsync(ct) <= 1) return WorkspaceErrors.LastWorkspace;
+        // An address without a workspace opens the default one.
+        if (workspace.Slug == Workspace.DefaultSlug) return WorkspaceErrors.DefaultWorkspace;
 
         workspaces.Delete(workspace);
         await workspaces.SaveChangesAsync(ct);
+        await audit.RecordAsync(WorkspaceAudit.Deleted(workspace), CancellationToken.None);
 
         // The workspace's fetched repositories (cache scope = workspace id). Disposable: a failure is logged only.
         try

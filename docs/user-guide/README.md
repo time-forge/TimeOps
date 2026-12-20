@@ -34,6 +34,7 @@ YAML, with your values.
 
 ## Settings
 
+- [Workspaces](workspaces.md): switch workspace, links to a workspace, create, rename and delete one
 - [Navigation](navigation.md): show Docker menus, Kubernetes menus or both, for the whole workspace
 - [Security rules](security-rules.md): let in only your office and VPN, block an address, limit how many requests one client may send; try a rule with Log only first
 

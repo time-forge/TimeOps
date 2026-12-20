@@ -9,9 +9,11 @@ import {
 import { InstanceDomainCard } from "@/components/settings/instance-domain-card"
 import { NavigationCard } from "@/components/settings/navigation-card"
 import { TwoFactorRequirementCard } from "@/components/settings/two-factor-requirement-card"
+import { WorkspaceCard } from "@/components/settings/workspace-card"
+import { WorkspaceDeleteCard } from "@/components/settings/workspace-delete-card"
 import { PageHeader } from "@/components/shared/page-header"
 import { useGetMe } from "@/hooks/api/use-auth"
-import { useWorkspaceId } from "@/hooks/use-workspace-id"
+import { useCurrentWorkspace } from "@/hooks/use-workspace-id"
 import { SYSTEM_ADMIN_ROLE } from "@/lib/api-token"
 import { PageTabs } from "@/components/shared/page-tabs"
 
@@ -38,7 +40,8 @@ export const Route = createFileRoute("/_app/settings")({
 
 /** Settings (docs/ui.md): one tab per area, the tab in the URL (`?tab=`), full width like an application's page. */
 function SettingsPage() {
-  const workspaceId = useWorkspaceId()
+  const workspace = useCurrentWorkspace()
+  const workspaceId = workspace?.id
   const navigate = useNavigate({ from: Route.fullPath })
   const search = Route.useSearch()
   const isSystemAdmin = useGetMe().data?.roles.includes(SYSTEM_ADMIN_ROLE) ?? false
@@ -54,7 +57,16 @@ function SettingsPage() {
         tabs={tabs.map((t) => ({ value: t, label: TAB_LABELS[t] }))}
       />
 
-      {tab === "general" && <NavigationCard workspaceId={workspaceId} />}
+      {tab === "general" && (
+        <>
+          {/* Keyed by id and slug: the form starts again from the saved values. */}
+          {workspace && (
+            <WorkspaceCard key={`${workspace.id}:${workspace.slug}`} workspace={workspace} />
+          )}
+          <NavigationCard workspaceId={workspaceId} />
+          {workspace && <WorkspaceDeleteCard workspace={workspace} />}
+        </>
+      )}
       {tab === "access-tokens" && <ApiTokensCard />}
       {tab === "instance-domain" && <InstanceDomainCard workspaceId={workspaceId} />}
       {tab === "security" && (

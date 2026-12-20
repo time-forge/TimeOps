@@ -11,6 +11,8 @@ public static class WorkspaceErrors
         public const string NotFound = "WORKSPACE_NOT_FOUND";
         public const string SlugTaken = "WORKSPACE_SLUG_TAKEN";
         public const string LastWorkspace = "WORKSPACE_LAST";
+        public const string DefaultWorkspace = "WORKSPACE_DEFAULT";
+        public const string DefaultWorkspaceSlug = "WORKSPACE_DEFAULT_SLUG";
         public const string PermissionRequired = "WORKSPACE_PERMISSION_REQUIRED";
     }
 
@@ -22,6 +24,13 @@ public static class WorkspaceErrors
 
     public static AppError LastWorkspace =>
         AppError.Conflict(Codes.LastWorkspace, "The last workspace cannot be deleted.");
+
+    /// <summary>The workspace with slug <c>default</c>: the one an address without a workspace opens.</summary>
+    public static AppError DefaultWorkspace =>
+        AppError.Conflict(Codes.DefaultWorkspace, "The default workspace cannot be deleted.");
+
+    public static AppError DefaultWorkspaceSlug =>
+        AppError.Conflict(Codes.DefaultWorkspaceSlug, "The slug of the default workspace cannot be changed.");
 
     /// <param name="permission">One of <see cref="TimeOps.Domains.Entities.Permissions"/>.</param>
     public static AppError PermissionRequired(string permission) =>

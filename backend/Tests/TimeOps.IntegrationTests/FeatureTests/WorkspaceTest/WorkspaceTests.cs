@@ -147,6 +147,57 @@ public sealed class WorkspaceTests(TimeOpsApiFactory api) : IClassFixture<TimeOp
             HttpStatusCode.Conflict, WorkspaceErrors.Codes.LastWorkspace);
     }
 
+    /// <summary>Own database with a second workspace, so the last-workspace rule cannot answer first.</summary>
+    private static async Task<(TimeOpsApiFactory Api, HttpClient Client, WorkspaceResponse Default)> WithDefaultAndAnotherAsync()
+    {
+        var isolated = new TimeOpsApiFactory();
+        var client = await isolated.CreateSignedInClientAsync();
+        await ApiAssert.Success<WorkspaceResponse>(await client.PostAsJsonAsync(Route, new CreateWorkspaceRequest("Other", null, null), Ct));
+        var list = await ApiAssert.Success<List<WorkspaceResponse>>(await client.GetAsync(Route, Ct));
+        return (isolated, client, Assert.Single(list, w => w.Slug == Workspace.DefaultSlug));
+    }
+
+    [Fact]
+    public async Task Delete_DefaultWorkspace_ReturnsConflict_AndKeepsIt()
+    {
+        var (isolated, client, defaultWs) = await WithDefaultAndAnotherAsync();
+        await using var _ = isolated;
+
+        await ApiAssert.Error(await client.DeleteAsync($"{Route}/{defaultWs.Id}", Ct),
+            HttpStatusCode.Conflict, WorkspaceErrors.Codes.DefaultWorkspace);
+
+        await ApiAssert.Success<WorkspaceResponse>(await client.GetAsync($"{Route}/{defaultWs.Id}", Ct));
+    }
+
+    [Fact]
+    public async Task Update_DefaultWorkspaceSlug_ReturnsConflict_AndKeepsIt()
+    {
+        var (isolated, client, defaultWs) = await WithDefaultAndAnotherAsync();
+        await using var _ = isolated;
+
+        await ApiAssert.Error(
+            await client.PutAsJsonAsync($"{Route}/{defaultWs.Id}", new UpdateWorkspaceRequest("Default", "main", null), Ct),
+            HttpStatusCode.Conflict, WorkspaceErrors.Codes.DefaultWorkspaceSlug);
+
+        var after = await ApiAssert.Success<WorkspaceResponse>(await client.GetAsync($"{Route}/{defaultWs.Id}", Ct));
+        Assert.Equal(Workspace.DefaultSlug, after.Slug);
+    }
+
+    [Fact]
+    public async Task Update_DefaultWorkspaceNameAndDescription_KeepingItsSlug_Succeeds()
+    {
+        var (isolated, client, defaultWs) = await WithDefaultAndAnotherAsync();
+        await using var _ = isolated;
+
+        // The slug as typed: case and spaces are normalized before the comparison, as when it is saved.
+        var updated = await ApiAssert.Success<WorkspaceResponse>(await client.PutAsJsonAsync(
+            $"{Route}/{defaultWs.Id}", new UpdateWorkspaceRequest("Main team", " Default ", "Everything"), Ct));
+
+        Assert.Equal("Main team", updated.Name);
+        Assert.Equal(Workspace.DefaultSlug, updated.Slug);
+        Assert.Equal("Everything", updated.Description);
+    }
+
     [Fact]
     public async Task Post_MalformedJson_ReturnsBadRequestEnvelope()
     {

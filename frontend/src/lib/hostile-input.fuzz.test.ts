@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import { chartIconUrl, httpUrl } from "./chart"
 import { safeRedirect } from "./redirect"
 import { logLineForDisplay } from "./terminal-output"
+import { workspaceHomeHref } from "./workspace-url"
 
 /**
  * Property-based tests for the functions that stand between text from outside and the
@@ -51,6 +52,21 @@ describe("safeRedirect", () => {
           expect(url.pathname).not.toMatch(/^\/\//) // "/.//evil.com": another host once the path is used alone
         }
       ),
+      RUNS
+    )
+  })
+})
+
+describe("workspaceHomeHref", () => {
+  it("is always a path of this origin", async () => {
+    await fc.assert(
+      fc.property(fc.oneof(urlText, fc.stringMatching(/^[a-z][a-z0-9-]{0,70}$/)), (slug) => {
+        const href = workspaceHomeHref(slug)
+        const url = new URL(href, ORIGIN)
+        expect(url.origin).toBe(ORIGIN)
+        expect(url.pathname).not.toMatch(/^\/\//)
+        expect(href === "/" || /^\/w\/[a-z0-9-]+\/$/.test(href)).toBe(true)
+      }),
       RUNS
     )
   })

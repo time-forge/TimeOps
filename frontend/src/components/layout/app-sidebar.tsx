@@ -8,12 +8,14 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
+  SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 import { Badge } from "@/components/ui/badge"
+import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher"
 import {
   clusterNav,
   dockerHostNav,
@@ -35,6 +37,9 @@ export function AppSidebar() {
   const dockerHostId = useDockerHostContext()
   return (
     <Sidebar className="top-(--header-height) h-[calc(100svh-var(--header-height))]!">
+      <SidebarHeader>
+        <WorkspaceSwitcher />
+      </SidebarHeader>
       {clusterId ? (
         <ClusterSidebarContent clusterId={clusterId} />
       ) : dockerHostId ? (

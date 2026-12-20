@@ -35,7 +35,9 @@ public sealed class AuditLogTests(ServerApiFactory api) : IClassFixture<ServerAp
         Assert.Equal(["dev", "second"], first.Items.Select(e => e.TargetName));
         Assert.NotNull(first.NextCursor);
         var second = await PageAsync(ws, $"?pageSize=2&cursor={first.NextCursor}");
-        Assert.Equal(["first"], second.Items.Select(e => e.TargetName));
+        // The oldest event is the workspace's own creation (workspace.create).
+        Assert.Equal(["first", ws.Workspace.Name], second.Items.Select(e => e.TargetName));
+        Assert.Equal("workspace.create", second.Items[1].Action);
         Assert.Null(second.NextCursor);
         Assert.Equal("credential.create", second.Items[0].Action);
         Assert.Equal("credential", second.Items[0].Category);
@@ -71,7 +73,10 @@ public sealed class AuditLogTests(ServerApiFactory api) : IClassFixture<ServerAp
         var other = await TestWorkspace.CreateAsync(api);
         await SeedAsync(owner);
 
-        Assert.Empty((await PageAsync(other)).Items);
+        // Only its own creation: nothing of the owner's workspace.
+        var only = Assert.Single((await PageAsync(other)).Items);
+        Assert.Equal("workspace.create", only.Action);
+        Assert.Equal(other.Id.ToString(), only.TargetKey);
     }
 
     [Theory]
