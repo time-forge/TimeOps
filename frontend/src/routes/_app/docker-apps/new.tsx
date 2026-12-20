@@ -14,6 +14,7 @@ import {
   useGetDockerTemplateList,
   useStartDockerAppRun,
 } from "@/hooks/api/use-docker"
+import { useCreateAndRun } from "@/hooks/use-create-and-run"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { cn } from "@/lib/utils"
 
@@ -51,25 +52,19 @@ function NewDockerAppPage() {
   const { dockerHostId, template } = Route.useSearch()
   const { data: hosts } = useGetDockerHostList(workspaceId)
   const create = useCreateDockerApp(workspaceId, { meta: { skipErrorToast: true } })
-  // A failed plan start toasts (the app exists by then; its page offers Plan again).
+  // A failed run start toasts (the app exists by then; its page offers Plan and Apply again).
   const start = useStartDockerAppRun(workspaceId)
   const { data: templates } = useGetDockerTemplateList(workspaceId)
   const [source, setSource] = useState<Source>("template")
   const initialHost = dockerHostId ?? (hosts?.length === 1 ? hosts[0].id : undefined)
 
-  /** After creating: plan right away (its run page) or open the app. */
-  const created = async (appId: string, plan: boolean) => {
-    if (plan) {
-      try {
-        const run = await start.mutateAsync({ appId, request: { mode: "plan", fromRunId: null } })
-        await navigate({ to: "/docker-app-runs/$runId", params: { runId: run.id } })
-        return
-      } catch {
-        // Toasted by the global handler; the app page still offers Plan.
-      }
-    }
-    await navigate({ to: "/docker-apps/$appId", params: { appId } })
-  }
+  /** Create, then nothing, a plan or an apply (hooks/use-create-and-run.tsx). */
+  const { submit, confirmDialog } = useCreateAndRun({
+    workspaceId,
+    startRun: (appId, request) => start.mutateAsync({ appId, request }),
+    openRun: (runId) => navigate({ to: "/docker-app-runs/$runId", params: { runId } }),
+    openApp: (appId) => navigate({ to: "/docker-apps/$appId", params: { appId } }),
+  })
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-6">
@@ -83,8 +78,8 @@ function NewDockerAppPage() {
         </Link>
         <h1 className="text-page-title">New Docker app</h1>
         <p className="text-xs text-muted-foreground">
-          A Docker Compose project on one Docker host. Nothing is deployed until you plan and apply
-          it.
+          A Docker Compose project on one Docker host. Create & apply deploys it at once; a draft
+          deploys nothing until you apply it.
         </p>
       </div>
       {hosts && hosts.length === 0 && (
@@ -144,17 +139,18 @@ function NewDockerAppPage() {
           hosts={hosts}
           initialHostId={initialHost}
           isPending={create.isPending || start.isPending}
-          onSave={async (values, plan) => {
-            const app = await create.mutateAsync({
-              dockerHostId: values.dockerHostId,
-              name: values.name,
-              compose: values.compose,
-              timeoutSeconds: values.timeoutSeconds,
-              variableGroupIds: values.variableGroupIds,
-              environmentId: values.environmentId || null,
-            })
-            await created(app.id, plan)
-          }}
+          onSave={(values, action) =>
+            submit(action, values.environmentId || null, () =>
+              create.mutateAsync({
+                dockerHostId: values.dockerHostId,
+                name: values.name,
+                compose: values.compose,
+                timeoutSeconds: values.timeoutSeconds,
+                variableGroupIds: values.variableGroupIds,
+                environmentId: values.environmentId || null,
+              })
+            )
+          }
         />
       )}
       {hosts && hosts.length > 0 && source === "template" && templates && (
@@ -164,23 +160,25 @@ function NewDockerAppPage() {
           initialHostId={initialHost}
           initialTemplate={template}
           isPending={create.isPending || start.isPending}
-          onSave={async (values, plan) => {
-            const app = await create.mutateAsync({
-              dockerHostId: values.dockerHostId,
-              name: values.name,
-              compose: null,
-              timeoutSeconds: null,
-              variableGroupIds: values.variableGroupIds,
-              template: values.template,
-              inputs: values.inputs,
-              secretInputs: values.secretInputs,
-              limits: values.limits,
-              environmentId: values.environmentId,
-            })
-            await created(app.id, plan)
-          }}
+          onSave={(values, action) =>
+            submit(action, values.environmentId, () =>
+              create.mutateAsync({
+                dockerHostId: values.dockerHostId,
+                name: values.name,
+                compose: null,
+                timeoutSeconds: null,
+                variableGroupIds: values.variableGroupIds,
+                template: values.template,
+                inputs: values.inputs,
+                secretInputs: values.secretInputs,
+                limits: values.limits,
+                environmentId: values.environmentId,
+              })
+            )
+          }
         />
       )}
+      {confirmDialog}
     </div>
   )
 }

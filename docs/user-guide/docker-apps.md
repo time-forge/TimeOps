@@ -216,6 +216,11 @@ after saving. PostgreSQL sets the password only when it creates the data directo
 
 ## 4. Plan, apply, uninstall
 
+A new app's form ends with three buttons. **Create & apply** (the main one) saves the app and deploys it right away; in a
+**protected** environment it asks for the environment's name first, and Cancel creates nothing. **Create & plan** saves
+it and shows what an apply would do. **Create draft** only saves it. If the run cannot start (the host is busy with
+another one), the app is saved all the same: start **Apply** on its page.
+
 - **Plan** checks the file on the server and shows what an apply would do, container by container: **create**,
   **recreate** (the service restarts: a short interruption), **start**, **remove** (a service no longer in the file) or
   **unchanged**, and the images to pull. Nothing changes. **Apply this plan** on the plan's page applies exactly that
@@ -277,7 +282,7 @@ in use or the server cannot be reached.
 The new app form and **Configuration** have an **Environment** field ([environments](environments.md)). Its last
 item, **New environment…**, opens the environment dialog; the environment you create is selected at once. Its Docker host's rules fill it in (Default) or limit the choice (Only). The app shows the
 environment's badge in its header and in the apps list, which can filter by it. In a **protected** environment,
-**Apply**, **Uninstall**, **Uninstall and delete** and **Apply this plan** ask you to type the environment's name;
+**Apply**, **Create & apply**, **Uninstall**, **Uninstall and delete** and **Apply this plan** ask you to type the environment's name;
 **Plan**, **Start**, **Stop** and **Restart** do not.
 
 Below it, the tabs:

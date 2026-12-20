@@ -6,7 +6,7 @@ import { DockerVariableGroupField } from "@/components/docker/docker-variable-gr
 import { ResourceLimitsFields } from "@/components/docker/resource-limits-fields"
 import { TemplateInputsForm } from "@/components/docker/template-inputs-form"
 import { TemplatePicker } from "@/components/docker/template-picker"
-import { Button } from "@/components/ui/button"
+import { CreateActions } from "@/components/shared/create-actions"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -16,7 +16,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Spinner } from "@/components/ui/spinner"
 import { useGetSecretList } from "@/hooks/api/use-secret"
 import { useGetVariableGroupList } from "@/hooks/api/use-variable-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
@@ -29,6 +28,7 @@ import {
 } from "@/lib/docker-template"
 import { getErrorCode, getErrorDetails, getErrorMessage } from "@/lib/api-response"
 import { defaultGroupId, resolvedSecrets, dockerGroupBinding } from "@/lib/variable-group"
+import type { CreateAction } from "@/lib/create-action"
 
 const NAME_MAX = 63
 const DNS_LABEL = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/
@@ -62,8 +62,8 @@ export function DockerTemplateForm({
   /** The template picked first (its `name`); the first one when unset or unknown. */
   initialTemplate?: string
   isPending: boolean
-  /** `plan`: start a plan right after creating. Throws the Api error to show it on the form. */
-  onSave: (values: DockerTemplateFormValues, plan: boolean) => Promise<void>
+  /** `action`: what happens after creating (lib/create-action.ts). Throws the Api error to show it on the form. */
+  onSave: (values: DockerTemplateFormValues, action: CreateAction) => Promise<void>
 }) {
   const workspaceId = useWorkspaceId()
   const { data: groups } = useGetVariableGroupList(workspaceId)
@@ -96,7 +96,7 @@ export function DockerTemplateForm({
     if (!name || templates.some((t) => t.name === name)) setName(next.name)
   }
 
-  const submit = async (plan: boolean) => {
+  const submit = async (action: CreateAction) => {
     if (!template) return
     setApiError(null)
     setProblems({})
@@ -121,7 +121,7 @@ export function DockerTemplateForm({
           limits: parsed.limits,
           environmentId: environmentId || null,
         },
-        plan
+        action
       )
     } catch (error) {
       const code = getErrorCode(error)
@@ -264,20 +264,11 @@ export function DockerTemplateForm({
         </fieldset>
       )}
 
-      <div className="flex justify-end gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={isPending || !template}
-          onClick={() => void submit(false)}
-        >
-          Create
-        </Button>
-        <Button type="button" disabled={isPending || !template} onClick={() => void submit(true)}>
-          {isPending && <Spinner data-icon="inline-start" />}
-          Create & plan
-        </Button>
-      </div>
+      <CreateActions
+        isPending={isPending}
+        disabled={!template}
+        onAction={(action) => void submit(action)}
+      />
     </div>
   )
 }

@@ -10,7 +10,7 @@ import { VariablePicker } from "@/components/apps/variable-picker"
 import { DockerEnvironmentField } from "@/components/docker/docker-environment-field"
 import { DockerVariableGroupField } from "@/components/docker/docker-variable-group-field"
 import { YamlEditor } from "@/components/runs/yaml-editor"
-import { Button } from "@/components/ui/button"
+import { CreateActions } from "@/components/shared/create-actions"
 import {
   Field,
   FieldDescription,
@@ -27,13 +27,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Spinner } from "@/components/ui/spinner"
 import { useGetSecretList } from "@/hooks/api/use-secret"
 import { useGetVariableList } from "@/hooks/api/use-variable"
 import { useGetVariableGroupList } from "@/hooks/api/use-variable-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { applyApiErrors } from "@/lib/form-errors"
 import { defaultGroupId, resolvedSecrets, dockerGroupBinding } from "@/lib/variable-group"
+import type { CreateAction } from "@/lib/create-action"
 
 const NAME_MAX = 63
 const TIMEOUT_MIN = 30
@@ -85,8 +85,8 @@ export function DockerAppForm({
   hosts: DockerHost[]
   initialHostId?: string
   isPending: boolean
-  /** `plan`: start a plan right after creating. Throws the Api error to show it on the form. */
-  onSave: (values: DockerAppFormValues, plan: boolean) => Promise<void>
+  /** `action`: what happens after creating (lib/create-action.ts). Throws the Api error to show it on the form. */
+  onSave: (values: DockerAppFormValues, action: CreateAction) => Promise<void>
 }) {
   const [apiError, setApiError] = useState<string | null>(null)
   const workspaceId = useWorkspaceId()
@@ -122,11 +122,11 @@ export function DockerAppForm({
   const variables = resolvedSecrets(allVariables ?? [], groupIds)
   const items = hosts.map((h) => ({ value: h.id, label: h.name }))
 
-  const submit = (plan: boolean) =>
+  const submit = (action: CreateAction) =>
     form.handleSubmit(async (values) => {
       setApiError(null)
       try {
-        await onSave(values, plan)
+        await onSave(values, action)
       } catch (error) {
         setApiError(
           applyApiErrors(error, FIELDS, form.setError, {
@@ -145,7 +145,8 @@ export function DockerAppForm({
     })
 
   return (
-    <form onSubmit={submit(true)} noValidate className="space-y-4">
+    // Enter plans, as before the apply button existed: it never deploys by itself.
+    <form onSubmit={submit("plan")} noValidate className="space-y-4">
       {apiError && (
         <div
           role="alert"
@@ -295,20 +296,7 @@ export function DockerAppForm({
           </Field>
         </FieldGroup>
       </FieldSet>
-      <div className="flex justify-end gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={isPending}
-          onClick={() => void submit(false)()}
-        >
-          Create
-        </Button>
-        <Button type="submit" disabled={isPending}>
-          {isPending && <Spinner data-icon="inline-start" />}
-          Create & plan
-        </Button>
-      </div>
+      <CreateActions isPending={isPending} onAction={(action) => void submit(action)()} />
     </form>
   )
 }

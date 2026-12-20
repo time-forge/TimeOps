@@ -118,9 +118,14 @@ it does not make anything faster; it only fails sooner.
 
 ### 4. Save
 
-**Create & plan** (the main button) saves it and starts a Plan right away. That still deploys nothing: Plan only shows
-what Apply would change, and the run page offers **Apply** next. **Create** only saves it, for example to add the
-secrets it references first.
+| Button | What it does |
+|---|---|
+| **Create & apply** (the main button) | Saves it and deploys it right away: the run page opens and lists the changes as it applies them. In a **protected** environment it asks for the environment's name first; Cancel creates nothing |
+| **Create & plan** (also Enter) | Saves it and starts a Plan. Nothing is deployed: Plan only shows what Apply would change, and the run page offers **Apply** next |
+| **Create draft** | Only saves it, for example to add the secrets it references first |
+
+If the run cannot start (another run is active, for example), the application is saved all the same: its page opens, and
+you start **Apply** there.
 
 ## Plan, then apply
 

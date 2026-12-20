@@ -14,6 +14,7 @@ import { SecretPicker } from "@/components/apps/secret-picker"
 import { VariablePicker } from "@/components/apps/variable-picker"
 import { YamlEditor } from "@/components/runs/yaml-editor"
 import { Icon } from "@/components/shared/icons"
+import { CreateActions } from "@/components/shared/create-actions"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -58,27 +59,28 @@ import {
   resolvedSecrets,
   type VariableGroupBinding,
 } from "@/lib/variable-group"
+import type { CreateAction } from "@/lib/create-action"
 
 /**
  * Create (cluster, name, namespace editable) or edit an application. `onSave` returns the mutation promise; Api field
- * errors land under their inputs. `secondaryLabel` adds a second submit button; `onSave` then learns which one was used.
+ * errors land under their inputs. Editing shows one submit button (`submitLabel`); creating shows Create draft · Create &
+ * plan · Create & apply (`CreateActions`) and `onSave` learns which one was used.
  */
 export function AppForm({
   initial,
   clusters,
   editing,
   isPending,
-  submitLabel,
-  secondaryLabel,
+  submitLabel = "Save",
   onSave,
 }: {
   initial: AppFormValues
   clusters: Cluster[]
   editing: boolean
   isPending: boolean
-  submitLabel: string
-  secondaryLabel?: string
-  onSave: (values: AppFormOutput, secondary: boolean) => Promise<unknown>
+  submitLabel?: string
+  /** `action`: set when creating (lib/create-action.ts), undefined when editing. */
+  onSave: (values: AppFormOutput, action: CreateAction | undefined) => Promise<unknown>
 }) {
   const [apiError, setApiError] = useState<string | null>(null)
   const form = useForm<AppFormValues, unknown, AppFormOutput>({
@@ -165,11 +167,11 @@ export function AppForm({
     if (name) form.setValue("name", name, { shouldValidate: true })
   }
 
-  const submit = (secondary: boolean) =>
+  const submit = (action: CreateAction | undefined) =>
     form.handleSubmit(async (values) => {
       setApiError(null)
       try {
-        await onSave(values, secondary)
+        await onSave(values, action)
         form.reset(values)
       } catch (error) {
         setApiError(
@@ -188,7 +190,8 @@ export function AppForm({
     })
 
   return (
-    <form onSubmit={submit(false)} noValidate className="space-y-4">
+    // Enter saves when editing and plans when creating: it never deploys by itself.
+    <form onSubmit={submit(editing ? undefined : "plan")} noValidate className="space-y-4">
       {apiError && (
         <div
           role="alert"
@@ -638,22 +641,16 @@ export function AppForm({
           </Collapsible>
         </FieldGroup>
       </FieldSet>
-      <div className="flex justify-end gap-2">
-        {secondaryLabel && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={isPending}
-            onClick={() => void submit(true)()}
-          >
-            {secondaryLabel}
+      {editing ? (
+        <div className="flex justify-end gap-2">
+          <Button type="submit" disabled={isPending || !form.formState.isDirty}>
+            {isPending && <Spinner data-icon="inline-start" />}
+            {submitLabel}
           </Button>
-        )}
-        <Button type="submit" disabled={isPending || (editing && !form.formState.isDirty)}>
-          {isPending && <Spinner data-icon="inline-start" />}
-          {submitLabel}
-        </Button>
-      </div>
+        </div>
+      ) : (
+        <CreateActions isPending={isPending} onAction={(action) => void submit(action)()} />
+      )}
     </form>
   )
 }
