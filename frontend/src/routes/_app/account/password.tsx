@@ -9,7 +9,7 @@ import { PasswordInput } from "@/components/auth/password-input"
 import { ErrorBanner } from "@/components/shared/error-banner"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import {
   Field,
   FieldDescription,
@@ -76,17 +76,18 @@ function ChangePasswordPage() {
   })
 
   return (
-    <div className="mx-auto w-full max-w-lg space-y-5 p-6">
+    <div className="mx-auto w-full max-w-3xl space-y-5 p-6">
       <PageHeader
         divider={false}
         title="Change password"
         description="Your other sessions are signed out within 5 minutes and your open terminals close. Access tokens keep working."
       />
       <Card>
-        <CardContent>
-          <form onSubmit={(event) => void onSubmit(event)} noValidate>
-            <FieldSet disabled={pending}>
-              <FieldGroup className="gap-5">
+        <form onSubmit={(event) => void onSubmit(event)} noValidate>
+          {/* The fields stay narrow; the footer spans the card (hint left, button right). */}
+          <FieldSet disabled={pending} className="gap-(--card-spacing)">
+            <CardContent>
+              <FieldGroup className="max-w-md gap-5">
                 {apiError && <ErrorBanner code={null} message={apiError} />}
                 <Field data-invalid={Boolean(errors.currentPassword)}>
                   <FieldLabel htmlFor="current-password">Current password</FieldLabel>
@@ -119,14 +120,19 @@ function ChangePasswordPage() {
                   />
                   <FieldError errors={[errors.confirmPassword]} />
                 </Field>
-                <Button type="submit" className="w-full" disabled={pending}>
-                  {pending && <Spinner data-icon="inline-start" />}
-                  Change password
-                </Button>
               </FieldGroup>
-            </FieldSet>
-          </form>
-        </CardContent>
+            </CardContent>
+            <CardFooter className="justify-between gap-4">
+              <p className="text-xs text-muted-foreground">
+                Access tokens keep working after the change.
+              </p>
+              <Button type="submit" disabled={pending}>
+                {pending && <Spinner data-icon="inline-start" />}
+                Change password
+              </Button>
+            </CardFooter>
+          </FieldSet>
+        </form>
       </Card>
     </div>
   )

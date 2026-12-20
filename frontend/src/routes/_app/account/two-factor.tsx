@@ -54,7 +54,7 @@ function TwoFactorPage() {
   const toStatus = () => setStep({ name: "status" })
 
   return (
-    <div className="mx-auto w-full max-w-lg space-y-5 p-6">
+    <div className="mx-auto w-full max-w-3xl space-y-5 p-6">
       <PageHeader
         divider={false}
         title="Two-factor authentication"

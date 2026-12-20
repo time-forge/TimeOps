@@ -62,7 +62,7 @@ export function TwoFactorConfirmForm({
   return (
     <form onSubmit={(event) => void onSubmit(event)} noValidate>
       <FieldSet disabled={isSubmitting}>
-        <FieldGroup className="gap-5">
+        <FieldGroup className="max-w-md gap-5">
           {apiError && <ErrorBanner code={null} message={apiError} />}
           <Field data-invalid={Boolean(errors.currentPassword)}>
             <FieldLabel htmlFor="current-password">Your password</FieldLabel>
