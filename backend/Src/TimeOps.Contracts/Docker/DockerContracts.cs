@@ -104,8 +104,13 @@ public sealed record DockerPortResponse(string HostIp, int? HostPort, int Contai
 /// <param name="Ports">Published and exposed ports; a port published on several host addresses is listed once per address.</param>
 /// <param name="Networks">Networks the container is attached to (built-in ones left out, sorted); null when recorded before
 /// networks were stored (unknown).</param>
+/// <param name="Id">Details from the container's inspect (spec 2026-12-20-docker-app-resource-view-design): null when recorded
+/// before they were stored, when the inspect failed, or when they were shed to fit the column; never a sign of a problem.</param>
+/// <param name="ExitCode">Set only for an exited or dead container.</param>
 public sealed record DockerContainerResponse(string Service, string Name, string Image, string State, string Health, string Status,
-    IReadOnlyList<DockerPortResponse> Ports, IReadOnlyList<string>? Networks = null);
+    IReadOnlyList<DockerPortResponse> Ports, IReadOnlyList<string>? Networks = null,
+    string? Id = null, string? ImageId = null, int? RestartCount = null, int? ExitCode = null,
+    DateTime? StartedAt = null, DateTime? FinishedAt = null, IReadOnlyList<DockerContainerMountResponse>? Mounts = null);
 
 /// <summary>
 /// How to reach a template application's main service; never holds a password. Inside the project network:

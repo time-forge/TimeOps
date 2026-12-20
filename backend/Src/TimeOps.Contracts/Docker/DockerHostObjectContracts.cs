@@ -47,6 +47,15 @@ public sealed record DockerContainerHealthResponse(string Status, int FailingStr
 /// <summary>A mount: <paramref name="Type"/> <c>volume</c> (<paramref name="Name"/>), <c>bind</c> (<paramref name="Source"/> = host path) or <c>tmpfs</c>.</summary>
 public sealed record DockerContainerMountResponse(string Type, string? Name, string? Source, string Destination, bool ReadOnly);
 
+/// <summary>
+/// One sample of a running container (spec 2026-12-20-docker-app-resource-view-design): CPU as <c>docker stats</c> shows it
+/// (100 = one full CPU), memory without the inactive page cache. <paramref name="MemoryLimitBytes"/>: null = no limit.
+/// </summary>
+public sealed record DockerContainerStatsResponse(string Container, double CpuPercent, long MemoryUsedBytes, long? MemoryLimitBytes, DateTime ReadAt);
+
+/// <summary>The running containers of a Docker application (from its stored snapshot), each read at most every 15 s.</summary>
+public sealed record DockerAppStatsResponse(IReadOnlyList<DockerContainerStatsResponse> Containers);
+
 public sealed record DockerContainerNetworkResponse(string Name, string? IpAddress, IReadOnlyList<string> Aliases);
 
 /// <summary>

@@ -189,6 +189,13 @@ public enum ImageRemoval
 public sealed record ImagePrune(int Deleted, long ReclaimedBytes);
 
 /// <summary>
+/// One sample of a container's CPU and memory, computed as <c>docker stats</c> does. <see cref="MemoryUsedBytes"/>: usage
+/// without the inactive page cache; <see cref="MemoryLimitBytes"/>: the container's limit, else the host's memory (Docker
+/// reports that for an unlimited container); null only when Docker reports none.
+/// </summary>
+public sealed record ContainerStats(double CpuPercent, long MemoryUsedBytes, long? MemoryLimitBytes, DateTime ReadAt);
+
+/// <summary>
 /// One container's inspect, without what may hold secrets: environment, command, entrypoint, arguments and health-check
 /// output are never read. <see cref="NanoCpus"/> / <see cref="MemoryLimitBytes"/>: null when unlimited.
 /// </summary>

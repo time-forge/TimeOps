@@ -14,6 +14,12 @@ namespace TimeOps.Application.Features.Docker;
 public static class DockerMappings
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Stored snapshots leave null fields out: a container without details costs no more than before.</summary>
+    private static readonly JsonSerializerOptions WriteJson = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+    };
     private const string TcpProtocol = "tcp";
 
     /// <summary>Host addresses compose prints for a port published on every interface (empty: older versions).</summary>
@@ -121,21 +127,40 @@ public static class DockerMappings
             : (JsonSerializer.Deserialize<List<DockerContainerResponse>>(json, Json) ?? []).Select(c => c with { Ports = c.Ports ?? [] }).ToList();
 
     /// <summary>
-    /// JSON of the containers for a <see cref="DockerApp.ContainersJsonMaxLength"/> column: keeps the first ones that fit
-    /// (a project with hundreds of containers is not expected).
+    /// JSON of the containers for a <see cref="DockerApp.ContainersJsonMaxLength"/> column, with each container's inspect
+    /// <paramref name="details"/> (by name) when given. Too long: the details are dropped first (every container keeps what
+    /// compose ps reports, which domains and the proxy read), then the last containers until it fits.
     /// </summary>
-    public static string WriteContainers(IReadOnlyList<ContainerInfo> containers)
+    public static string WriteContainers(IReadOnlyList<ContainerInfo> containers, IReadOnlyDictionary<string, ContainerDetails>? details = null)
     {
-        var kept = containers.Select(c => new DockerContainerResponse(c.Service, c.Name, c.Image, c.State, c.Health, c.Status,
+        var plain = containers.Select(c => new DockerContainerResponse(c.Service, c.Name, c.Image, c.State, c.Health, c.Status,
             [.. c.Ports.Select(p => new DockerPortResponse(p.HostIp, p.HostPort, p.ContainerPort, p.Protocol))], c.Networks)).ToList();
-        var json = JsonSerializer.Serialize(kept, Json);
-        while (json.Length > DockerApp.ContainersJsonMaxLength && kept.Count > 0)
+        if (details is { Count: > 0 })
         {
-            kept.RemoveAt(kept.Count - 1);
-            json = JsonSerializer.Serialize(kept, Json);
+            var full = plain.Select(c => details.TryGetValue(c.Name, out var d) ? WithDetails(c, d) : c).ToList();
+            var fullJson = JsonSerializer.Serialize(full, WriteJson);
+            if (fullJson.Length <= DockerApp.ContainersJsonMaxLength) return fullJson;
+        }
+        var json = JsonSerializer.Serialize(plain, WriteJson);
+        while (json.Length > DockerApp.ContainersJsonMaxLength && plain.Count > 0)
+        {
+            plain.RemoveAt(plain.Count - 1);
+            json = JsonSerializer.Serialize(plain, WriteJson);
         }
         return json;
     }
+
+    private static DockerContainerResponse WithDetails(DockerContainerResponse c, ContainerDetails d) =>
+        c with
+        {
+            Id = d.Id,
+            ImageId = d.ImageId,
+            RestartCount = d.RestartCount,
+            ExitCode = d.ExitCode,
+            StartedAt = d.StartedAt,
+            FinishedAt = d.FinishedAt,
+            Mounts = [.. d.Mounts.Select(m => new DockerContainerMountResponse(m.Type, m.Name, m.Source, m.Destination, m.ReadOnly))],
+        };
 
     public static IReadOnlyList<DockerPlannedChangeResponse> ReadChanges(string? json) =>
         json is null ? [] : JsonSerializer.Deserialize<List<DockerPlannedChangeResponse>>(json, ChangesJson) ?? [];

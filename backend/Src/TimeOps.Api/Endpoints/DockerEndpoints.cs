@@ -100,6 +100,7 @@ public sealed class DockerAppEndpoints : IEndpoint
     public const string Root = "/";
     public const string ById = "/{appId:guid}";
     public const string Refresh = ById + "/refresh";
+    public const string Stats = ById + "/stats";
     public const string Start = ById + "/start";
     public const string Stop = ById + "/stop";
     public const string Restart = ById + "/restart";
@@ -114,6 +115,7 @@ public sealed class DockerAppEndpoints : IEndpoint
         public const string Create = "CreateDockerApp";
         public const string Update = "UpdateDockerApp";
         public const string Refresh = "RefreshDockerApp";
+        public const string Stats = "GetDockerAppStats";
         public const string Start = "StartDockerApp";
         public const string Stop = "StopDockerApp";
         public const string Restart = "RestartDockerApp";
@@ -165,6 +167,15 @@ public sealed class DockerAppEndpoints : IEndpoint
             .RequireMember()
             .WithName(Operations.Refresh)
             .Produces<ApiResponse<DockerAppResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
+
+        // CPU and memory of the running containers now (SSH, each container cached 15 s); the page polls it while Overview is open.
+        apps.MapGet(Stats, async (Guid workspaceId, Guid appId, HttpContext http, IDockerAppStatsService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.GetAsync(workspaceId, appId, ct)))
+            .RequireMember()
+            .WithName(Operations.Stats)
+            .Produces<ApiResponse<DockerAppStatsResponse>>()
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<ApiErrorResponse>(StatusCodes.Status502BadGateway);
 

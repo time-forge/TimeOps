@@ -265,7 +265,8 @@ public sealed class DockerAppService(
         {
             await using var session = await sessions.OpenAsync(host, ct);
             containers = await session.Client.PsAsync(new ComposeProject(app.ComposeProject), ct);
-            app.RecordContainers(DockerMappings.WriteContainers(containers), Now);
+            var details = await DockerContainerDetailsReader.ReadAsync(session.Client, containers, logger, ct);
+            app.RecordContainers(DockerMappings.WriteContainers(containers, details), Now);
         }
         catch (Exception error) when (error is DockerHostConnectException or DockerCommandException or TimeoutException or IOException)
         {

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using TimeOps.Caching;
 using TimeOps.IntegrationTests.Infrastructure.Fakes;
 using TimeOps.Provisioning.Ssh;
 
@@ -28,10 +29,16 @@ public sealed class DockerApiFactory : TimeOpsApiFactory
 
     public FakeCertificateProbe Certificates { get; } = new();
 
+    /// <summary>Records what the Api caches; the Api's own cache still answers.</summary>
+    public RecordingCacheService Cache { get; } = new();
+
     protected override void ConfigureTestServices(IServiceCollection services)
     {
         services.Replace(ServiceDescriptor.Singleton<ISshConnector>(Ssh));
         services.Replace(ServiceDescriptor.Singleton<TimeOps.Application.Abstractions.IDnsResolver>(Dns));
         services.Replace(ServiceDescriptor.Scoped<TimeOps.Application.Features.DomainNames.ICertificateProbe>(_ => Certificates));
+        var cache = services.Single(d => d.ServiceType == typeof(ICacheService));
+        services.Replace(ServiceDescriptor.Singleton<ICacheService>(sp =>
+            Cache.Wrap((ICacheService)ActivatorUtilities.CreateInstance(sp, cache.ImplementationType!))));
     }
 }

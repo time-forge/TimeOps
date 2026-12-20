@@ -28,6 +28,17 @@ Design: `docs/superpowers/specs/2026-12-04-docker-target-design.md`; API: `docs/
   minutes, calling `IDockerAppService.RefreshAsync` for deployed applications; decided 2026-12-05), never pushed by an
   agent. Refresh and runs record the health in `app_health` (`DockerAppHealth`, spec
   `2026-12-05-app-health-monitoring-design.md` phase 2).
+- **Container snapshot** (spec `2026-12-20-docker-app-resource-view-design.md`): after `compose ps`, Refresh and runs read
+  each container's inspect on the same session (`Infra/Docker/DockerContainerDetailsReader`, best effort: a 404 or a
+  failure never fails the caller) and store it in `containers_json` through `DockerMappings.WriteContainers` (the one
+  writer): over `DockerApp.ContainersJsonMaxLength` the details are dropped first, then the last containers. Health is
+  still classified from `compose ps` alone.
+- **Stats** (same spec): `DockerApiSession.ContainerStatsAsync` (CPU as `docker stats`, memory without inactive file
+  cache), read by the host-level `IDockerContainerService.GetStatsAsync`; the app page asks `IDockerAppStatsService`, which
+  takes the running containers from the snapshot, never from the request. One `ICacheService` entry per host and container
+  set (`DockerContainerKey.StatsCacheKey`: container ids, else names; `StatsTtl` 15 s), so concurrent pages share one read
+  and a failed read caches nothing. It is a **display cache**: it decides nothing (`.claude/rules/jobs.md` "Coordination"
+  is about who runs what).
 
 ## Remote commands
 

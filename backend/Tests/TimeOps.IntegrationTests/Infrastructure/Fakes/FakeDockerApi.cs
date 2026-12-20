@@ -56,6 +56,27 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
     /// <summary>Container actions through the API, in order: (host, container, start | stop | restart | delete).</summary>
     public ConcurrentQueue<(string Host, string Container, string Action)> ContainerActions { get; } = new();
 
+    /// <summary>Restart counts the inspect reports, by container name (0 when absent).</summary>
+    public ConcurrentDictionary<string, int> RestartCounts { get; } = new();
+
+    /// <summary>Containers whose inspect answers 404 (removed between compose ps and the inspect).</summary>
+    public ConcurrentDictionary<string, bool> VanishedContainers { get; } = new();
+
+    /// <summary>Stats reads per container name (<c>GET /containers/{name}/stats</c>).</summary>
+    public ConcurrentDictionary<string, int> StatsReads { get; } = new();
+
+    /// <summary>Memory the stats report as used: 300 MiB usage minus 100 MiB inactive page cache.</summary>
+    public const long StatsMemoryUsed = 200L * 1024 * 1024;
+
+    /// <summary>CPU the stats report: 200 ms over 2 s of 4 CPUs = 40 %.</summary>
+    public const double StatsCpuPercent = 40.0;
+
+    /// <summary>Containers whose inspect or stats request drops the SSH channel (the relay throws, as SSH.NET does).</summary>
+    public ConcurrentDictionary<string, bool> DroppedChannels { get; } = new();
+
+    /// <summary>Containers whose inspect answers 500 (the daemon fails).</summary>
+    public ConcurrentDictionary<string, bool> FailingInspects { get; } = new();
+
     /// <summary>(host, image id) → removed through the API (delete or prune).</summary>
     public ConcurrentDictionary<(string Host, string Image), bool> RemovedImages { get; } = new();
 
@@ -511,9 +532,29 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                         Respond(200, "[]");
                     }
                     return;
+                case ["containers", var statsName, "stats"] when method == "GET":
+                {
+                    var container = Uri.UnescapeDataString(statsName);
+                    if (_api.DroppedChannels.ContainsKey(container))
+                        throw new SshConnectException(SshFailure.Unreachable, "The connection to the server was lost.");
+                    _api.StatsReads.AddOrUpdate(container, 1, (_, n) => n + 1);
+                    if (_api.ContainerRunning(_host, container) is null) Respond(404, """{"message":"No such container"}""");
+                    else
+                        Respond(200, $$$$"""
+                            {"read":"2026-12-20T08:00:01Z",
+                             "cpu_stats":{"cpu_usage":{"total_usage":400000000},"system_cpu_usage":12000000000,"online_cpus":4},
+                             "precpu_stats":{"cpu_usage":{"total_usage":200000000},"system_cpu_usage":10000000000},
+                             "memory_stats":{"usage":314572800,"limit":{{{{MemoryLimit}}}},"stats":{"inactive_file":104857600}}}
+                            """);
+                    return;
+                }
                 case ["containers", var name, "json"]:
+                    if (_api.DroppedChannels.ContainsKey(Uri.UnescapeDataString(name)))
+                        throw new SshConnectException(SshFailure.Unreachable, "The connection to the server was lost.");
                     var running = _api.ContainerRunning(_host, Uri.UnescapeDataString(name));
-                    if (running is null) Respond(404, """{"message":"No such container"}""");
+                    if (_api.FailingInspects.ContainsKey(Uri.UnescapeDataString(name))) Respond(500, """{"message":"daemon failed"}""");
+                    else if (running is null || _api.VanishedContainers.ContainsKey(Uri.UnescapeDataString(name)))
+                        Respond(404, """{"message":"No such container"}""");
                     else
                     {
                         // A project's containers are on <project>_default (compose's default network).
@@ -530,7 +571,7 @@ public sealed class FakeDockerApi(FakeDockerDaemon daemon)
                             Id = IdOf(container),
                             Name = "/" + container,
                             Created = "2026-12-08T07:00:00.123456789Z",
-                            RestartCount = 0,
+                            RestartCount = _api.RestartCounts.GetValueOrDefault(container),
                             Image = listed.Image is null ? "" : ImageId(listed.Image),
                             State = new
                             {

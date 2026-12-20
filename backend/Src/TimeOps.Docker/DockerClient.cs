@@ -364,6 +364,7 @@ public sealed partial class DockerClient(IDockerShell shell, TimeSpan commandTim
         public const string DialStdio = "docker system dial-stdio";
         public const string Ping = "Docker API ping";
         public const string ContainerInspect = "Docker API container inspect";
+        public const string ContainerStats = "Docker API container stats";
         public const string ExecCreate = "Docker API exec create";
         public const string ExecStart = "Docker API exec start";
         public const string NetworkInspect = "Docker API network inspect";

@@ -93,6 +93,9 @@ public sealed class DockerAppRunExecutionService(
     {
         public IReadOnlyList<ContainerInfo>? Containers { get; set; }
 
+        /// <summary>Inspect details of <see cref="Containers"/>, by name (best effort; empty when unreadable).</summary>
+        public IReadOnlyDictionary<string, ContainerDetails>? Details { get; set; }
+
         /// <summary>What <c>compose up --dry-run</c> reported (plan and apply).</summary>
         public IReadOnlyList<PlannedChange>? Changes { get; set; }
 
@@ -168,7 +171,7 @@ public sealed class DockerAppRunExecutionService(
         if (outcome.SecretVersions is { } versions) run.RecordSecrets(versions);
         if (outcome.Containers is { } containers)
         {
-            var json = DockerMappings.WriteContainers(containers);
+            var json = DockerMappings.WriteContainers(containers, outcome.Details);
             run.RecordContainers(json);
             app?.RecordContainers(json, Now);
         }
@@ -295,6 +298,7 @@ public sealed class DockerAppRunExecutionService(
                     // A failed up (a container unhealthy) may leave the others running: record them, so the application
                     // shows them and can be uninstalled although it never became deployed.
                     outcome.Containers = await TryPsAsync(client, project, ct);
+                    if (outcome.Containers is { } left) outcome.Details = await DockerContainerDetailsReader.ReadAsync(client, left, logger, ct);
                     throw;
                 }
                 // Template databases, and template tools with a web interface (they reach the databases), join the shared
@@ -321,6 +325,7 @@ public sealed class DockerAppRunExecutionService(
         await reporter.StepAsync(DockerAppRunSteps.Status, ct);
         var containers = await client.PsAsync(project, ct);
         outcome.Containers = containers;
+        outcome.Details = await DockerContainerDetailsReader.ReadAsync(client, containers, logger, ct);
         foreach (var c in containers)
             reporter.Line(Format(ContainerFormat, c.Service, c.State, c.Health.Length > 0 ? Format(HealthFormat, c.Health) : "", c.Image, c.Status));
         if (containers.Count == 0) reporter.Line(NoContainersLine);
