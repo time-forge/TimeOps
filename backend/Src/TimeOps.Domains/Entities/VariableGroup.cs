@@ -17,7 +17,7 @@ public enum SecretProvider
 /// <see cref="Scopes"/> limit where the group may be used; none = anywhere. Every workspace has a default group whose
 /// id is the workspace id. The name never changes (manifests reference it).
 /// </summary>
-public sealed partial class SecretGroup : AggregateRoot
+public sealed partial class VariableGroup : AggregateRoot
 {
     public const int NameMaxLength = 63;
     public const int DescriptionMaxLength = 500;
@@ -27,9 +27,9 @@ public sealed partial class SecretGroup : AggregateRoot
     /// <summary>Lowercase letters, digits and hyphens; starts and ends with a letter or digit.</summary>
     public const string NamePattern = "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$";
 
-    private readonly List<SecretGroupScope> _scopes = [];
+    private readonly List<VariableGroupScope> _scopes = [];
 
-    public SecretGroup(Guid workspaceId, string name, string? description, IEnumerable<(Guid? ClusterId, string NamespacePattern, Guid? EnvironmentId)> scopes,
+    public VariableGroup(Guid workspaceId, string name, string? description, IEnumerable<(Guid? ClusterId, string NamespacePattern, Guid? EnvironmentId)> scopes,
         string createdBy, DateTime now)
         : base(createdBy, now)
     {
@@ -37,18 +37,18 @@ public sealed partial class SecretGroup : AggregateRoot
         ReplaceScopes(scopes);
     }
 
-    private SecretGroup(Guid id, Guid workspaceId, string createdBy, DateTime now)
+    private VariableGroup(Guid id, Guid workspaceId, string createdBy, DateTime now)
         : base(id, createdBy, now)
     {
         Init(workspaceId, DefaultName, null);
     }
 
-    private SecretGroup()
+    private VariableGroup()
     {
     }
 
     /// <summary>The workspace's default group: its id is the workspace id.</summary>
-    public static SecretGroup CreateDefault(Guid workspaceId, string createdBy, DateTime now) => new(workspaceId, workspaceId, createdBy, now);
+    public static VariableGroup CreateDefault(Guid workspaceId, string createdBy, DateTime now) => new(workspaceId, workspaceId, createdBy, now);
 
     public Guid WorkspaceId { get; private set; }
 
@@ -58,7 +58,7 @@ public sealed partial class SecretGroup : AggregateRoot
 
     public SecretProvider Provider { get; private set; }
 
-    public IReadOnlyList<SecretGroupScope> Scopes => _scopes;
+    public IReadOnlyList<VariableGroupScope> Scopes => _scopes;
 
     public bool IsDefault => Id == WorkspaceId;
 
@@ -91,13 +91,13 @@ public sealed partial class SecretGroup : AggregateRoot
         var list = scopes.ToList();
         ArgumentOutOfRangeException.ThrowIfGreaterThan(list.Count, MaxScopes, nameof(scopes));
         _scopes.Clear();
-        foreach (var (clusterId, pattern, environmentId) in list) _scopes.Add(new SecretGroupScope(WorkspaceId, Id, clusterId, pattern, environmentId));
+        foreach (var (clusterId, pattern, environmentId) in list) _scopes.Add(new VariableGroupScope(WorkspaceId, Id, clusterId, pattern, environmentId));
     }
 
     private void Init(Guid workspaceId, string name, string? description)
     {
         if (workspaceId == Guid.Empty) throw new ArgumentException("Workspace id is required.", nameof(workspaceId));
-        if (!IsValidName(name)) throw new ArgumentException($"Invalid secret group name '{name}'.", nameof(name));
+        if (!IsValidName(name)) throw new ArgumentException($"Invalid variable group name '{name}'.", nameof(name));
         WorkspaceId = workspaceId;
         Name = name;
         Description = Description_(description);
@@ -116,12 +116,12 @@ public sealed partial class SecretGroup : AggregateRoot
     private static partial Regex NameRegex();
 }
 
-/// <summary>One "where it can be used" rule of a <see cref="SecretGroup"/>: a cluster (or any) and a namespace pattern.</summary>
-public sealed class SecretGroupScope : Entity<Guid>
+/// <summary>One "where it can be used" rule of a <see cref="VariableGroup"/>: a cluster (or any) and a namespace pattern.</summary>
+public sealed class VariableGroupScope : Entity<Guid>
 {
     public const int NamespacePatternMaxLength = 63;
 
-    internal SecretGroupScope(Guid workspaceId, Guid groupId, Guid? clusterId, string namespacePattern, Guid? environmentId)
+    internal VariableGroupScope(Guid workspaceId, Guid groupId, Guid? clusterId, string namespacePattern, Guid? environmentId)
         : base(Guid.CreateVersion7())
     {
         if (clusterId == Guid.Empty) throw new ArgumentException("Use null for any cluster.", nameof(clusterId));
@@ -135,7 +135,7 @@ public sealed class SecretGroupScope : Entity<Guid>
         NamespacePattern = namespacePattern;
     }
 
-    private SecretGroupScope()
+    private VariableGroupScope()
     {
     }
 
@@ -157,7 +157,7 @@ public sealed class SecretGroupScope : Entity<Guid>
 }
 
 /// <summary>
-/// Namespace patterns of secret group scopes: a namespace name (lowercase letters, digits, <c>-</c>) where <c>*</c>
+/// Namespace patterns of variable group scopes: a namespace name (lowercase letters, digits, <c>-</c>) where <c>*</c>
 /// stands for any run of characters, matched against the whole name (<c>*-prd</c>, <c>team-*</c>, <c>*</c>).
 /// </summary>
 public static partial class NamespacePatterns
@@ -166,7 +166,7 @@ public static partial class NamespacePatterns
     private const char Wildcard = '*';
 
     public static bool IsValid(string? pattern) =>
-        !string.IsNullOrEmpty(pattern) && pattern.Length <= SecretGroupScope.NamespacePatternMaxLength && PatternRegex().IsMatch(pattern);
+        !string.IsNullOrEmpty(pattern) && pattern.Length <= VariableGroupScope.NamespacePatternMaxLength && PatternRegex().IsMatch(pattern);
 
     public static bool Matches(string pattern, string @namespace)
     {

@@ -55,7 +55,7 @@ public interface IDockerAppRepository : IRepository<DockerApp>
     /// <summary>The host has applications (host delete check).</summary>
     Task<bool> HasAppsOnHostAsync(Guid workspaceId, Guid dockerHostId, CancellationToken ct);
 
-    /// <summary>Docker applications attaching the secret group, ordered by name; no tracking.</summary>
+    /// <summary>Docker applications attaching the variable group, ordered by name; no tracking.</summary>
     Task<IReadOnlyList<DockerApp>> ListAttachingGroupAsync(Guid workspaceId, Guid groupId, CancellationToken ct);
 
     /// <summary>Docker applications whose compose file references the secret <paramref name="name"/>; no tracking.</summary>

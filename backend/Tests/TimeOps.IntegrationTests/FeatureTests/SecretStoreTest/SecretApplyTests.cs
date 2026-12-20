@@ -9,7 +9,7 @@ using TimeOps.Contracts.Apps;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Runs;
 using TimeOps.Contracts.Secrets;
-using SecretApplyItem = TimeOps.Domains.Entities.SecretApplyItem;
+using ApplyItem = TimeOps.Domains.Entities.ApplyItem;
 using TimeOps.Domains.Repositories;
 using TimeOps.IntegrationTests.FeatureTests.AppTest;
 using TimeOps.IntegrationTests.FeatureTests.ClusterTest;
@@ -97,7 +97,7 @@ public sealed class SecretApplyTests(ClusterApiFactory api) : IClassFixture<Clus
         var results = await ApplyAsync(s, a.AppId, b.AppId);
         await reached;
 
-        Assert.Equal([SecretApplyItemStatus.Started, SecretApplyItemStatus.Pending], results.Select(r => r.Status));
+        Assert.Equal([ApplyItemStatus.Started, ApplyItemStatus.Pending], results.Select(r => r.Status));
         Assert.Single(await RunsAsync(s.Ws, b.AppId));
         release.SetResult();
         Assert.Equal(RunStatus.Succeeded, (await AppRunTests.WaitForEndAsync(s.Ws, results[0].RunId!.Value)).Run.Status);
@@ -121,7 +121,7 @@ public sealed class SecretApplyTests(ClusterApiFactory api) : IClassFixture<Clus
         await reached;
         release.SetResult();
 
-        Assert.Equal([SecretApplyItemStatus.Started, SecretApplyItemStatus.Started], results.Select(r => r.Status));
+        Assert.Equal([ApplyItemStatus.Started, ApplyItemStatus.Started], results.Select(r => r.Status));
         foreach (var result in results)
             Assert.Equal(RunStatus.Succeeded, (await AppRunTests.WaitForEndAsync(s.Ws, result.RunId!.Value)).Run.Status);
     }
@@ -134,7 +134,7 @@ public sealed class SecretApplyTests(ClusterApiFactory api) : IClassFixture<Clus
 
         var result = Assert.Single(await ApplyAsync(s, app.Id));
 
-        Assert.Equal(SecretApplyItemStatus.Skipped, result.Status);
+        Assert.Equal(ApplyItemStatus.Skipped, result.Status);
         Assert.Null(result.RunId);
         Assert.Contains("never applied", result.Reason, StringComparison.Ordinal);
         Assert.Empty(await RunsAsync(s.Ws, app.Id));
@@ -148,7 +148,7 @@ public sealed class SecretApplyTests(ClusterApiFactory api) : IClassFixture<Clus
 
         var results = await ApplyAsync(s, other.Id, Guid.CreateVersion7());
 
-        Assert.All(results, r => Assert.Equal(SecretApplyItemStatus.Skipped, r.Status));
+        Assert.All(results, r => Assert.Equal(ApplyItemStatus.Skipped, r.Status));
         Assert.Contains("does not use", results[0].Reason, StringComparison.Ordinal);
         Assert.Contains("not found", results[1].Reason, StringComparison.Ordinal);
     }
@@ -204,7 +204,7 @@ public sealed class SecretApplyTests(ClusterApiFactory api) : IClassFixture<Clus
         using (var scope = api.Services.CreateScope())
         {
             var secrets = scope.ServiceProvider.GetRequiredService<IWorkspaceSecretRepository>();
-            secrets.AddApplyItem(new SecretApplyItem(s.Ws.Id, s.SecretId, a.AppId, cluster, a.RunId, 0, "tester", DateTime.UtcNow));
+            secrets.AddApplyItem(new ApplyItem(s.Ws.Id, s.SecretId, a.AppId, cluster, a.RunId, 0, "tester", DateTime.UtcNow));
             await secrets.SaveChangesAsync(Ct);
         }
 
@@ -272,9 +272,9 @@ public sealed class SecretApplyTests(ClusterApiFactory api) : IClassFixture<Clus
         {
             var results = await ApplyAsync(s, broken.AppId, fine.AppId);
 
-            Assert.Equal(SecretApplyItemStatus.Skipped, results[0].Status);
+            Assert.Equal(ApplyItemStatus.Skipped, results[0].Status);
             Assert.Contains("could not start", results[0].Reason, StringComparison.Ordinal);
-            Assert.Equal(SecretApplyItemStatus.Started, results[1].Status);
+            Assert.Equal(ApplyItemStatus.Started, results[1].Status);
             Assert.Equal(RunStatus.Succeeded, (await AppRunTests.WaitForEndAsync(s.Ws, results[1].RunId!.Value)).Run.Status);
         }
         finally

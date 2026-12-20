@@ -77,7 +77,7 @@ public sealed class AppRepository(AppDbContext db) : Repository<App>(db), IAppRe
 
     public async Task<IReadOnlyList<App>> ListAttachingGroupAsync(Guid workspaceId, Guid groupId, CancellationToken ct) =>
         await Set.AsNoTracking()
-            .Where(a => a.WorkspaceId == workspaceId && a.SecretGroups.Any(l => l.GroupId == groupId))
+            .Where(a => a.WorkspaceId == workspaceId && a.VariableGroups.Any(l => l.GroupId == groupId))
             .OrderBy(a => a.Name).ThenBy(a => a.Id).ToListAsync(ct);
 
     public Task<AppRun?> FindLastSuccessfulApplyAsync(Guid workspaceId, Guid appId, CancellationToken ct) =>

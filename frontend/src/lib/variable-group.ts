@@ -1,14 +1,14 @@
-// Secret group rules, mirrored from the Api (TimeOps.Domains SecretGroup / NamespacePatterns).
+// Variable group rules, mirrored from the Api (TimeOps.Domains VariableGroup / NamespacePatterns).
 
-import type { SecretGroup } from "@/@types/models"
+import type { VariableGroup } from "@/@types/models"
 
-export const SECRET_GROUP_NAME_MAX = 63
-export const SECRET_GROUP_DESCRIPTION_MAX = 500
-export const SECRET_GROUP_MAX_SCOPES = 50
+export const VARIABLE_GROUP_NAME_MAX = 63
+export const VARIABLE_GROUP_DESCRIPTION_MAX = 500
+export const VARIABLE_GROUP_MAX_SCOPES = 50
 /** Most groups one application attaches. */
-export const APP_MAX_SECRET_GROUPS = 20
-export const SECRET_GROUP_NAME = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
-export const SECRET_GROUP_NAME_MESSAGE =
+export const APP_MAX_VARIABLE_GROUPS = 20
+export const VARIABLE_GROUP_NAME = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
+export const VARIABLE_GROUP_NAME_MESSAGE =
   "Lowercase letters, digits and '-', starting and ending with a letter or digit (e.g. production)."
 export const NAMESPACE_PATTERN = /^[a-z0-9*](?:[a-z0-9*-]*[a-z0-9*])?$/
 export const NAMESPACE_PATTERN_MESSAGE =
@@ -38,12 +38,12 @@ export const isSimpleGroupLayout = (ids: string[], workspaceId: string) =>
   (ids.length === 1 || ids.length === 2) && ids[0] === defaultGroupId(workspaceId)
 
 /**
- * The application's secret groups, as "Insert secret" shows and changes them: `groups` are the ones it may pick
+ * The application's variable groups, as "Insert secret" shows and changes them: `groups` are the ones it may pick
  * (`default` included), `value` the attached list (`[default]` or `[default, picked]`). Without `onChange` the groups
  * are shown read-only (an application saved with another layout keeps it).
  */
-export type SecretGroupBinding = {
-  groups: SecretGroup[]
+export type VariableGroupBinding = {
+  groups: VariableGroup[]
   workspaceId: string
   value: string[]
   onChange?: (ids: string[]) => void
@@ -53,7 +53,7 @@ export type SecretGroupBinding = {
  * The groups a Docker application may attach: only groups without scopes (scopes name clusters and namespaces; Docker
  * host scopes come later): the Api refuses the others.
  */
-export const dockerSecretGroups = (groups: SecretGroup[]) =>
+export const dockerVariableGroups = (groups: VariableGroup[]) =>
   groups.filter((g) => g.scopes.length === 0)
 
 /**
@@ -61,13 +61,13 @@ export const dockerSecretGroups = (groups: SecretGroup[]) =>
  * saved with another layout (through the Api) keeps it: the picker shows it read-only.
  */
 export function dockerGroupBinding(
-  groups: SecretGroup[],
+  groups: VariableGroup[],
   workspaceId: string,
   value: string[],
   onChange: (ids: string[]) => void
-): SecretGroupBinding {
+): VariableGroupBinding {
   return {
-    groups: dockerSecretGroups(groups),
+    groups: dockerVariableGroups(groups),
     workspaceId,
     value,
     onChange: isSimpleGroupLayout(value, workspaceId) ? onChange : undefined,

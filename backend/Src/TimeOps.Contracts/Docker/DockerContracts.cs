@@ -49,7 +49,7 @@ public sealed record DockerResourceLimits(int? MemoryLimitMib, int? CpuLimitMill
 /// <param name="Name">The compose project name on the host: a lowercase DNS label (≤ 63), unique per host; never changes.</param>
 /// <param name="Compose">The compose file (YAML), ≤ 64,000 UTF-8 bytes. Encrypted at rest, never logged.</param>
 /// <param name="TimeoutSeconds">How long <c>compose up --wait</c> waits for the services, 30–3600; null = 300.</param>
-/// <param name="SecretGroupIds">Secret groups <c>${{ secrets.NAME }}</c> resolves from, in order (the last holding a name wins);
+/// <param name="VariableGroupIds">Variable groups <c>${{ secrets.NAME }}</c> resolves from, in order (the last holding a name wins);
 /// null = the workspace's default group. Only groups without scopes (phase 2a).</param>
 /// <param name="Compose">The compose file; null when <paramref name="Template"/> is set (one of the two).</param>
 /// <param name="Template">A template name (<c>GET docker-templates</c>): the compose file is rendered from <paramref name="Inputs"/>.</param>
@@ -61,11 +61,11 @@ public sealed record DockerResourceLimits(int? MemoryLimitMib, int? CpuLimitMill
 /// <param name="Limits">Template applications only; null = no limits.</param>
 /// <param name="EnvironmentId">The environment it belongs to (null = none); placement rules of the Docker host apply.</param>
 public sealed record CreateDockerAppRequest(Guid DockerHostId, string Name, string? Compose, int? TimeoutSeconds,
-    IReadOnlyList<Guid>? SecretGroupIds = null, string? Template = null, IReadOnlyDictionary<string, string?>? Inputs = null,
+    IReadOnlyList<Guid>? VariableGroupIds = null, string? Template = null, IReadOnlyDictionary<string, string?>? Inputs = null,
     IReadOnlyDictionary<string, string?>? SecretInputs = null, DockerResourceLimits? Limits = null, Guid? EnvironmentId = null);
 
 /// <param name="Compose">Compose applications only.</param>
-/// <param name="SecretGroupIds">null = keep the attached groups.</param>
+/// <param name="VariableGroupIds">null = keep the attached groups.</param>
 /// <param name="Inputs">Template applications only (all inputs; empty = the default).</param>
 /// <param name="SecretInputs">
 /// Template applications only: <c>${{ secrets.NAME }}</c> = reference that workspace secret, another value = replace the
@@ -73,7 +73,7 @@ public sealed record CreateDockerAppRequest(Guid DockerHostId, string Name, stri
 /// </param>
 /// <param name="Limits">Template applications only; null = keep the current ones, a field null = no limit.</param>
 /// <param name="EnvironmentId">The environment it belongs to; <b>null = none</b> (like Kubernetes applications).</param>
-public sealed record UpdateDockerAppRequest(string? Compose, int? TimeoutSeconds, IReadOnlyList<Guid>? SecretGroupIds = null,
+public sealed record UpdateDockerAppRequest(string? Compose, int? TimeoutSeconds, IReadOnlyList<Guid>? VariableGroupIds = null,
     IReadOnlyDictionary<string, string?>? Inputs = null, IReadOnlyDictionary<string, string?>? SecretInputs = null,
     DockerResourceLimits? Limits = null, Guid? EnvironmentId = null);
 
@@ -155,7 +155,7 @@ public sealed record DockerLastRunResponse(Guid Id, DockerAppRunMode Mode, RunSt
 public sealed record DockerTemplateValueResponse(string Input, string Value);
 
 /// <param name="Compose">Null when it cannot be decrypted (<paramref name="ComposeUnreadable"/>).</param>
-/// <param name="SecretGroupIds">Attached secret groups in resolution order.</param>
+/// <param name="VariableGroupIds">Attached variable groups in resolution order.</param>
 /// <param name="SecretRefs">Workspace secret names the compose file references.</param>
 /// <param name="ComposeProject">The compose project on the host (containers <c>&lt;project&gt;-&lt;service&gt;-1</c>, volumes <c>&lt;project&gt;_&lt;volume&gt;</c>): the name plus a random suffix; never changes.</param>
 /// <param name="Template">The template it was created from; null = a pasted compose file.</param>
@@ -185,7 +185,7 @@ public sealed record DockerAppResponse(
     DateTime CreatedAt,
     string CreatedBy,
     DateTime? UpdatedAt,
-    IReadOnlyList<Guid> SecretGroupIds,
+    IReadOnlyList<Guid> VariableGroupIds,
     IReadOnlyList<string> SecretRefs,
     string? Template,
     int? TemplateVersion,
@@ -264,11 +264,11 @@ public sealed record DockerPlannedChangeResponse(DockerPlannedKind Kind, string 
 /// <param name="Changes">What the apply would do (plan) or did (apply), from <c>compose up --dry-run</c>; empty for uninstall.</param>
 /// <param name="Compose">The compose file this run used; null when it cannot be decrypted.</param>
 /// <param name="SecretVersions">Workspace secret name → version the run resolved; empty when it used none.</param>
-/// <param name="SecretGroups">Workspace secret name → name of the group it came from (empty for a deleted group).</param>
+/// <param name="VariableGroups">Workspace secret name → name of the group it came from (empty for a deleted group).</param>
 /// <param name="Variables">Workspace variables the run resolved, with the values it used.</param>
 public sealed record DockerAppRunDetailResponse(DockerAppRunResponse Run, IReadOnlyList<RunStepResponse> Steps,
     IReadOnlyList<DockerPlannedChangeResponse> Changes, IReadOnlyList<DockerContainerResponse> Containers, string? Compose,
-    IReadOnlyDictionary<string, int> SecretVersions, IReadOnlyDictionary<string, string> SecretGroups,
+    IReadOnlyDictionary<string, int> SecretVersions, IReadOnlyDictionary<string, string> VariableGroups,
     IReadOnlyList<AppliedVariableResponse> Variables);
 
 /// <summary>

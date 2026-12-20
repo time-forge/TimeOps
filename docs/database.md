@@ -62,16 +62,16 @@ erDiagram
     docker_application_runs ||--o{ docker_application_run_logs : "log chunks"
     workspaces ||--o{ build_runs : owns
     build_runs ||--o{ build_run_logs : "log chunks"
-    docker_applications ||--o{ docker_app_secret_groups : "attaches, ordered"
+    docker_applications ||--o{ docker_app_variable_groups : "attaches, ordered"
     docker_applications ||--o{ docker_application_domains : "routes (proxy of its host)"
-    secret_groups ||--o{ docker_app_secret_groups : "attached to (service refuses delete)"
-    workspaces ||--o{ secret_groups : "owns (default group id = workspace id)"
-    secret_groups ||--o{ secret_group_scopes : "where it can be used"
-    clusters |o--o{ secret_group_scopes : "named by (service refuses the delete)"
-    secret_groups ||--o{ workspace_secrets : "holds (service refuses delete while not empty)"
-    secret_groups ||--o{ workspace_variables : "holds (service refuses delete while not empty)"
-    applications ||--o{ app_secret_groups : "attaches, ordered"
-    secret_groups ||--o{ app_secret_groups : "attached to (service refuses delete)"
+    variable_groups ||--o{ docker_app_variable_groups : "attached to (service refuses delete)"
+    workspaces ||--o{ variable_groups : "owns (default group id = workspace id)"
+    variable_groups ||--o{ variable_group_scopes : "where it can be used"
+    clusters |o--o{ variable_group_scopes : "named by (service refuses the delete)"
+    variable_groups ||--o{ workspace_secrets : "holds (service refuses delete while not empty)"
+    variable_groups ||--o{ workspace_variables : "holds (service refuses delete while not empty)"
+    applications ||--o{ app_variable_groups : "attaches, ordered"
+    variable_groups ||--o{ app_variable_groups : "attached to (service refuses delete)"
     workspaces ||--o{ workspace_secrets : owns
     workspaces ||--o{ workspace_variables : owns
     workspaces ||--o{ source_repositories : "connects (Git)"
@@ -83,10 +83,10 @@ erDiagram
     docker_hosts |o--o{ environment_rules : "named by (cascade)"
     environments |o--o{ applications : "labels (SET NULL on delete)"
     environments |o--o{ docker_applications : "labels (SET NULL on delete)"
-    environments |o--o{ secret_group_scopes : "named by (service refuses the delete)"
-    workspace_secrets |o--o{ secret_apply_items : "save and apply queue"
-    workspace_variables |o--o{ secret_apply_items : "save and apply queue"
-    applications |o--o{ secret_apply_items : "re-applied (no FK)"
+    environments |o--o{ variable_group_scopes : "named by (service refuses the delete)"
+    workspace_secrets |o--o{ apply_items : "save and apply queue"
+    workspace_variables |o--o{ apply_items : "save and apply queue"
+    applications |o--o{ apply_items : "re-applied (no FK)"
     servers ||--o| cluster_nodes : "member of (max one cluster)"
     clusters |o--o{ provision_runs : "run history"
     provision_runs ||--o{ provision_run_servers : "recap per server (planned)"
@@ -166,14 +166,14 @@ erDiagram
         bigint uptime_seconds
     }
 
-    secret_groups {
+    variable_groups {
         uuid id PK "default group: = workspace id"
         uuid workspace_id FK
         string name "lowercase slug, <= 63; UK per workspace; never renamed"
         string description "nullable, <= 500"
         string provider "timeops"
     }
-    secret_group_scopes {
+    variable_group_scopes {
         uuid id PK
         uuid workspace_id FK
         uuid group_id FK
@@ -201,7 +201,7 @@ erDiagram
         string namespace_pattern "<= 63; * for docker_host"
         string mode "default | only"
     }
-    app_secret_groups {
+    app_variable_groups {
         uuid id PK
         uuid workspace_id FK
         uuid app_id FK
@@ -225,7 +225,7 @@ erDiagram
         string description "nullable, <= 500"
         string value "plain text, <= 4000"
     }
-    secret_apply_items {
+    apply_items {
         uuid id PK
         uuid workspace_id FK
         uuid secret_id FK "nullable; exactly one of secret_id, variable_id"
@@ -398,7 +398,7 @@ erDiagram
         uuid change_token "concurrency token"
     }
 
-    docker_app_secret_groups {
+    docker_app_variable_groups {
         uuid id PK
         uuid workspace_id FK
         uuid docker_app_id FK
@@ -423,7 +423,7 @@ erDiagram
         string steps_json "nullable"
         string containers_json "nullable"
         string changes_json "nullable; dry-run result"
-        string secret_group_ids_json "snapshot"
+        string variable_group_ids_json "snapshot"
         string secret_versions_json "nullable; names and versions"
         string variable_values_json "nullable; names and values"
     }
@@ -872,11 +872,11 @@ Other columns: `workspace_id` (FK, cascade), `app_id`, `cluster_id` (lock scope)
 `count_created/updated/unchanged/conflict/pruned/failed`, `error_message` (4000), `steps_json` (32000: the fixed steps
 Connect, Render, Plan, Apply, Wait for health, Prune — uninstall: Connect, Delete, Wait for deletion — with status and
 message), `objects_json` (256000: per-object action and changed field paths, never values), `log_bytes`,
-`log_truncated`, `last_seq`, `managed_secret_name` / `managed_secret_keys_json` (snapshot), `secret_group_ids_json`
-(1000: ordered JSON list of the attached secret groups, snapshot; `[]` = the default group, runs from before secret
+`log_truncated`, `last_seq`, `managed_secret_name` / `managed_secret_keys_json` (snapshot), `variable_group_ids_json`
+(1000: ordered JSON list of the attached variable groups, snapshot; `[]` = the default group, runs from before secret
 groups), `variable_values_json` (3000000, nullable: JSON variable name → `{ group, value }` this run applied; variables are not secret),
 `secret_versions_json` (20000: JSON secret name → `{ group, version }` this run applied, up to 100 names; runs
-from before secret groups hold name → version, read as the default group; values are resolved at execution and never
+from before variable groups hold name → version, read as the default group; values are resolved at execution and never
 stored), `warnings_json` (8000: JSON list, e.g. a secret value rendered outside a
 Secret; names only), audit columns.
 
@@ -931,7 +931,7 @@ A Docker Compose project on a Docker host (C# `DockerApp`).
 | `deployed` | bool | no | True after a successful apply, false after a successful uninstall; delete needs false or `?forget=true` |
 | `last_run_id` | uuid | yes | Plain column (no FK) |
 | `last_applied_at` | datetime | yes | |
-| `config_version` | int | no | Increments on every save (compose, inputs, timeout, secret groups; an unchanged save counts too); each run copies it. Default 1 (existing rows) |
+| `config_version` | int | no | Increments on every save (compose, inputs, timeout, variable groups; an unchanged save counts too); each run copies it. Default 1 (existing rows) |
 | `applied_config_version` | int | yes | The `config_version` of the last successful apply (a repeated run brings its own). `needsApply` = deployed and it differs from `config_version`. Set to 1 for applications deployed before the column existed |
 | `containers_json` | string(32000) | no | Containers seen last (after a run or a refresh): service, name, image, state, health, status, ports (`hostIp`, `hostPort`, `containerPort`, `protocol`; missing in rows written before 2026-12-05 = none), networks, and since 2026-12-20 the inspect details `id`, `imageId`, `restartCount`, `exitCode`, `startedAt`, `finishedAt`, `mounts` (null fields left out; too long: the details are dropped first, then the last containers); default `[]` |
 | `containers_at` | datetime | yes | When they were read |
@@ -1059,16 +1059,16 @@ Other columns: `workspace_id` (FK, cascade), `app_id`, `docker_host_id` (lock sc
 `started_at`, `finished_at`, `revision` (written by a successful apply), `config_version` (the application's, or the
 repeated run's; default 1 for older runs), `error_message` (4000), `steps_json` (32000:
 Connect, Check Docker, Validate, Write compose file, Pull images, Start services / Stop services, Status),
-`containers_json` (32000: the project's containers when the run ended), `changes_json` (32000, nullable: what `compose up --dry-run` reported, plan and apply: kind, name, service, action), `secret_group_ids_json` (1000: ordered attached groups, snapshot; `[]` = the default group), `secret_versions_json` (20000, nullable: secret name → `{ group, version }` the run resolved; values are never stored), `variable_values_json` (3000000, nullable: variable name → `{ group, value }` the run resolved; not secret), `template_values_ciphertext` (40000, nullable: the application's stored secret inputs, copied as is), `log_bytes`, `log_truncated`, `last_seq`,
+`containers_json` (32000: the project's containers when the run ended), `changes_json` (32000, nullable: what `compose up --dry-run` reported, plan and apply: kind, name, service, action), `variable_group_ids_json` (1000: ordered attached groups, snapshot; `[]` = the default group), `secret_versions_json` (20000, nullable: secret name → `{ group, version }` the run resolved; values are never stored), `variable_values_json` (3000000, nullable: variable name → `{ group, value }` the run resolved; not secret), `template_values_ciphertext` (40000, nullable: the application's stored secret inputs, copied as is), `log_bytes`, `log_truncated`, `last_seq`,
 audit columns.
 
-### `docker_app_secret_groups`
+### `docker_app_variable_groups`
 
-A Docker application's attached secret groups in resolution order (the last group holding a name wins), like
-`app_secret_groups` (`docs/superpowers/specs/2026-12-04-docker-secrets-design.md`). `id` (a new row per change; the
+A Docker application's attached variable groups in resolution order (the last group holding a name wins), like
+`app_variable_groups` (`docs/superpowers/specs/2026-12-04-docker-secrets-design.md`). `id` (a new row per change; the
 migration `AddDockerSecrets` backfilled the default group for existing applications, reusing the application id),
 `workspace_id` + `docker_app_id` (composite FK → `docker_applications`, cascade), `workspace_id` + `group_id`
-(composite FK → `secret_groups`, cascade for workspace deletion; the service refuses to delete a group a Docker
+(composite FK → `variable_groups`, cascade for workspace deletion; the service refuses to delete a group a Docker
 application attaches, and to add scopes to it: only groups without scopes for now), `position` (0-based).
 
 ### `docker_application_run_logs`
@@ -1097,25 +1097,25 @@ tag asked for), `built_tag` (128, nullable: the tag used; default the short comm
 As `application_run_logs`: chunks of numbered lines of one build; composite FK `(workspace_id, run_id)` → `build_runs`,
 cascade.
 
-### `secret_groups`
+### `variable_groups`
 
 Named sets of workspace secrets that applications attach in order (`docs/superpowers/specs/2026-11-12-secret-groups-design.md`).
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
-| `id` | uuid | no | PK; alternate key `(workspace_id, id)`. The **default** group's id is the workspace id (created with the workspace; migration `AddSecretGroups` backfilled one per workspace) |
+| `id` | uuid | no | PK; alternate key `(workspace_id, id)`. The **default** group's id is the workspace id (created with the workspace; migration `AddVariableGroups` backfilled one per workspace) |
 | `workspace_id` | uuid | no | FK → `workspaces`, cascade |
 | `name` | string(63) | no | Lowercase letters, digits, `-`; unique `(workspace_id, name)` (also the list order); never renamed |
 | `description` | string(500) | yes | |
 | `provider` | string(20) | no | `timeops` (values in `workspace_secrets`); external stores later |
 | audit columns | | | |
 
-### `secret_group_scopes`
+### `variable_group_scopes`
 
-"Where it can be used": no row = anywhere. `id`, `workspace_id` + `group_id` (composite FK → `secret_groups`,
+"Where it can be used": no row = anywhere. `id`, `workspace_id` + `group_id` (composite FK → `variable_groups`,
 cascade), `workspace_id` + `cluster_id` (nullable = any cluster; composite FK → `clusters`, cascade in the database only so that
 deleting a workspace works on Postgres; **the service refuses to delete a cluster a scope names**
-(`CLUSTER_USED_BY_SECRET_GROUP`), so a restricted group never becomes unrestricted), `namespace_pattern`
+(`CLUSTER_USED_BY_VARIABLE_GROUP`), so a restricted group never becomes unrestricted), `namespace_pattern`
 (63: `*` matches any run, the whole name must match), `workspace_id` + `environment_id` (nullable = any environment,
 and applications without one; composite FK → `environments`, cascade in the database only; **the environment delete
 answers 409 `ENVIRONMENT_IN_USE`** while a scope names it). A scope matches when cluster, pattern and environment all
@@ -1167,12 +1167,12 @@ engine `TimeOps.Sources` fetches them; its cache lives on disk (`Sources:CacheDi
 | `last_tested_at`, `last_test_ok`, `last_test_message` (500), `last_test_sha` (64) | | yes | Last saved "Test connection"; cleared when the connection changes |
 | audit columns | | | |
 
-### `app_secret_groups`
+### `app_variable_groups`
 
 An application's attached groups in resolution order (the last group holding a name wins). `id` (a new row per change:
 links are replaced as a whole; the migration reused the application id for the backfilled default link),
 `workspace_id` + `app_id` (composite FK → `applications`, cascade), `workspace_id` + `group_id` (composite FK →
-`secret_groups`, cascade for workspace deletion; the service refuses to delete a group attached to an application),
+`variable_groups`, cascade for workspace deletion; the service refuses to delete a group attached to an application),
 `position` (0-based).
 
 ### `workspace_secrets`
@@ -1183,7 +1183,7 @@ Secrets applications reference as `${{ secrets.NAME }}` (`docs/superpowers/specs
 |---|---|---|---|
 | `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
 | `workspace_id` | uuid | no | FK → `workspaces`, cascade |
-| `group_id` | uuid | no | `(workspace_id, group_id)` FK → `secret_groups`, cascade for workspace deletion (the service refuses to delete a group holding secrets) |
+| `group_id` | uuid | no | `(workspace_id, group_id)` FK → `variable_groups`, cascade for workspace deletion (the service refuses to delete a group holding secrets) |
 | `name` | string(100) | no | Canonical UPPER_SNAKE_CASE; unique `(workspace_id, group_id, name)`; never renamed |
 | `description` | string(500) | yes | |
 | `value_ciphertext` | string(45000) | no | Value (≤ 32000 UTF-8 bytes, stored byte for byte) through `ISecretProtector` (purpose `workspace-secret`); never returned |
@@ -1193,25 +1193,25 @@ Secrets applications reference as `${{ secrets.NAME }}` (`docs/superpowers/specs
 ### `workspace_variables`
 
 Non-secret configuration applications reference as `${{ vars.NAME }}`
-(`docs/superpowers/specs/2026-12-20-workspace-variables-design.md`). It shares `secret_groups` with `workspace_secrets`; a
+(`docs/superpowers/specs/2026-12-20-workspace-variables-design.md`). It shares `variable_groups` with `workspace_secrets`; a
 variable and a secret may have the same name.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | `id` | uuid | no | PK; alternate key `(workspace_id, id)` |
 | `workspace_id` | uuid | no | FK → `workspaces`, cascade |
-| `group_id` | uuid | no | `(workspace_id, group_id)` FK → `secret_groups`, cascade for workspace deletion (the service refuses to delete a group holding variables) |
+| `group_id` | uuid | no | `(workspace_id, group_id)` FK → `variable_groups`, cascade for workspace deletion (the service refuses to delete a group holding variables) |
 | `name` | string(100) | no | Canonical UPPER_SNAKE_CASE; unique `(workspace_id, group_id, name)`; never renamed |
 | `description` | string(500) | yes | |
 | `value` | string(4000) | no | Plain text, 1 to 4000 UTF-8 bytes, stored as given |
 | audit columns | | | |
 
-### `secret_apply_items`
+### `apply_items`
 
 Applications to re-apply after a secret's or a variable's value changed ("save and apply"): each runs its last successful apply
 snapshot again with the new values. Items of one cluster start one after another (one active run per cluster).
 `id`, `workspace_id` + `secret_id` (nullable, composite FK → `workspace_secrets`, cascade) or `variable_id` (nullable, composite
-FK → `workspace_variables`, cascade; `ck_secret_apply_items_one_source`: exactly one is set), `app_id`, `cluster_id`, `from_run_id`
+FK → `workspace_variables`, cascade; `ck_apply_items_one_source`: exactly one is set), `app_id`, `cluster_id`, `from_run_id`
 (plain ids; the last successful apply when requested — the sequencer applies the application's last successful apply
 at start time, so a newer apply is never rolled back), `order` (request order), `status` (`pending | started |
 skipped`), `run_id`, `reason` (500), audit columns. Index `(status, cluster_id, order)`: the sequencer's clusters with
@@ -1366,7 +1366,7 @@ history outlives deleted workspaces, clusters and users. Not an aggregate root (
 | `workspace_id` | uuid | yes | Null for installation-level events (login, users) |
 | `occurred_at` | datetime | no | UTC |
 | `category` | string(20) | no | `cluster_resource` \| `workspace_secret` \| `cluster` \| `server` \| `application` \| `auth` \| `source_repository` \| `credential` \| `environment` \| `docker` |
-| `action` | string(100) | no | `AuditActions` constants: `security_rule.create` / `.update` / `.delete`, `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `secret_group.create`, `secret_group.update`, `secret_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `user.create`, `user.password_change`, `user.two_factor_enable` / `.two_factor_disable` / `.two_factor_reset`, `user.recovery_codes_create`, `user.recovery_code_use`, `user.roles_update`, `user.lock`, `user.unlock`, `user.delete`, `role.permissions_update`, `role.create` / `.delete`, `token.create`, `token.revoke`, `token.revoke_all` |
+| `action` | string(100) | no | `AuditActions` constants: `security_rule.create` / `.update` / `.delete`, `secret.reveal`, `secret.update`, `resource.update`, `resource.delete`, `workload.restart`, `workload.scale`, `pod.exec`, `docker.exec`, `server.file.upload`, `server.file.download`, `server.file.rename`, `server.file.delete`, `server.directory.create`, `variable_group.create`, `variable_group.update`, `variable_group.delete`, `source_repository.create` / `.update` / `.delete`, `credential.create` / `.update` / `.delete` / `.use`, `server.create` / `.update` / `.delete`, `environment.create` / `.update` / `.delete` / `.reorder`, `user.password_reset`, `user.create`, `user.password_change`, `user.two_factor_enable` / `.two_factor_disable` / `.two_factor_reset`, `user.recovery_codes_create`, `user.recovery_code_use`, `user.roles_update`, `user.lock`, `user.unlock`, `user.delete`, `role.permissions_update`, `role.create` / `.delete`, `token.create`, `token.revoke`, `token.revoke_all` |
 | `outcome` | string(20) | no | `succeeded` \| `failed` \| `denied` (today only `succeeded` is written; `denied` comes with permissions) |
 | `actor_user_id` | uuid | yes | Null when no user (workers) |
 | `actor_name` | string(256) | no | The user's name at that time (`System` without a user) |
@@ -1633,8 +1633,8 @@ permission in code (`IWorkspaceAccessService.ListPermissionsAsync`). The migrati
 | `build_runs` | `(status, lease_expires_at)` (now) | Worker: queued backlog, expired leases |
 | `build_runs` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `build_run_logs` |
 | `build_run_logs` | unique `(workspace_id, run_id, seq_from)` (now) | Ordered replay and `afterSeq` paging; FK index |
-| `docker_app_secret_groups` | unique `(workspace_id, docker_app_id, group_id)` (now) | A group once per Docker application; its links (loaded with it); FK index |
-| `docker_app_secret_groups` | `(workspace_id, group_id)` (now) | Docker applications attaching a group (group delete and scope checks); FK index |
+| `docker_app_variable_groups` | unique `(workspace_id, docker_app_id, group_id)` (now) | A group once per Docker application; its links (loaded with it); FK index |
+| `docker_app_variable_groups` | `(workspace_id, group_id)` (now) | Docker applications attaching a group (group delete and scope checks); FK index |
 | `docker_applications` | (none: `secret_refs_json LIKE '%"NAME"%'`) | `ListUsingSecretAsync` (secret delete check): scans the workspace's Docker applications |
 | `docker_applications` | (none: `variable_refs_json LIKE '%"NAME"%'`) | `ListUsingVariableAsync` (variable "used by" and delete check): as for secrets |
 | `application_runs` | (served by `(workspace_id, app_id, queued_at)`) | `FindLastSuccessfulApplyAsync`: an application's runs, filtered to succeeded applies and ordered by `finished_at` in the scan (one application's history) |
@@ -1647,28 +1647,28 @@ permission in code (`IWorkspaceAccessService.ListPermissionsAsync`). The migrati
 | `source_repositories` | unique `(workspace_id, normalized_url)` | One connection per repository (409 `SOURCE_REPOSITORY_URL_TAKEN`) |
 | `source_repositories` | unique `(workspace_id, id)` (alternate key) | Composite FK target for later references |
 | `source_repositories` | `(workspace_id, credential_id)` | FK index; "used by" of a credential (`ListUsingCredentialAsync`) |
-| `secret_groups` | unique `(workspace_id, name)` (now) | Name uniqueness (409 `SECRET_GROUP_NAME_TAKEN`); list order |
-| `secret_groups` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `workspace_secrets`, `secret_group_scopes`, `app_secret_groups` |
-| `secret_group_scopes` | `(workspace_id, group_id)` (now) | A group's scopes (loaded with it); FK index |
-| `secret_group_scopes` | `(workspace_id, cluster_id)` (now) | Cluster delete check (`ListNamesScopedToClusterAsync`); FK index |
-| `secret_group_scopes` | `(workspace_id, environment_id)` | Environment delete check (`ListNamesScopedToEnvironmentAsync`); FK index |
+| `variable_groups` | unique `(workspace_id, name)` (now) | Name uniqueness (409 `VARIABLE_GROUP_NAME_TAKEN`); list order |
+| `variable_groups` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `workspace_secrets`, `variable_group_scopes`, `app_variable_groups` |
+| `variable_group_scopes` | `(workspace_id, group_id)` (now) | A group's scopes (loaded with it); FK index |
+| `variable_group_scopes` | `(workspace_id, cluster_id)` (now) | Cluster delete check (`ListNamesScopedToClusterAsync`); FK index |
+| `variable_group_scopes` | `(workspace_id, environment_id)` | Environment delete check (`ListNamesScopedToEnvironmentAsync`); FK index |
 | `environments` | unique `(workspace_id, normalized_name)` | Name uniqueness (409 `ENVIRONMENT_NAME_TAKEN`) |
 | `environments` | `(workspace_id, sort_order)` | The list, in promotion order |
-| `environments` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `environment_rules`, `secret_group_scopes` |
+| `environments` | unique `(workspace_id, id)` (alternate key) | Composite FK target from `environment_rules`, `variable_group_scopes` |
 | `environment_rules` | `(workspace_id, environment_id)` | An environment's rules (loaded with it); FK index |
 | `environment_rules` | `(workspace_id, cluster_id)` | FK index (cluster delete cascade) |
 | `environment_rules` | `(workspace_id, docker_host_id)` | FK index (Docker host delete cascade) |
 | `applications` | `(workspace_id, environment_id)` | Applications filtered by environment; environment counts |
 | `applications` | `(environment_id)` | Single-column FK index (the `SET NULL` on environment delete) |
-| `app_secret_groups` | unique `(workspace_id, app_id, group_id)` (now) | A group once per application; the application's links (loaded with it); FK index |
-| `app_secret_groups` | `(workspace_id, group_id)` (now) | Applications attaching a group (`ListAttachingGroupAsync`: delete check, scope narrowing check, "attached to"); FK index |
-| `workspace_secrets` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `secret_apply_items` |
+| `app_variable_groups` | unique `(workspace_id, app_id, group_id)` (now) | A group once per application; the application's links (loaded with it); FK index |
+| `app_variable_groups` | `(workspace_id, group_id)` (now) | Applications attaching a group (`ListAttachingGroupAsync`: delete check, scope narrowing check, "attached to"); FK index |
+| `workspace_secrets` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `apply_items` |
 | `workspace_variables` | unique `(workspace_id, group_id, name)` (now) | As `workspace_secrets`: name uniqueness per group, lookup of names in attached groups, count per group; group FK index |
 | `workspace_variables` | `(workspace_id, name)` (now) | Variables list ordered by name across groups |
-| `workspace_variables` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `secret_apply_items` |
-| `secret_apply_items` | `(status, cluster_id, order)` (now) | Sequencer: clusters with pending items (`ListPendingApplyClusterIdsAsync`), each cluster's next pending item (`FindNextPendingApplyItemAsync`; its `created_at` tiebreak is sorted in the few pending rows of a cluster) |
-| `secret_apply_items` | `(workspace_id, secret_id)` (now) | FK index (cascade delete with the secret) |
-| `secret_apply_items` | `(workspace_id, variable_id)` (now) | FK index (cascade delete with the variable) |
+| `workspace_variables` | unique `(workspace_id, id)` (alternate key, now) | Composite FK target from `apply_items` |
+| `apply_items` | `(status, cluster_id, order)` (now) | Sequencer: clusters with pending items (`ListPendingApplyClusterIdsAsync`), each cluster's next pending item (`FindNextPendingApplyItemAsync`; its `created_at` tiebreak is sorted in the few pending rows of a cluster) |
+| `apply_items` | `(workspace_id, secret_id)` (now) | FK index (cascade delete with the secret) |
+| `apply_items` | `(workspace_id, variable_id)` (now) | FK index (cascade delete with the variable) |
 | `audit_events` | `(workspace_id, occurred_at, id)` (now) | Workspace feed, newest first, keyset cursor; time range |
 | `audit_events` | `(workspace_id, category, occurred_at)` (now) | Filter by category (action filtered in the scan) |
 | `audit_events` | `(workspace_id, actor_user_id, occurred_at)` (now) | Filter by actor within the workspace |

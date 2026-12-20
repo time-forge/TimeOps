@@ -90,6 +90,13 @@ describe("AppSidebar", () => {
     expect(await screen.findByRole("link", { name: "Variables" })).toBeTruthy()
   })
 
+  it("lists Variable groups as a page of Configuration", async () => {
+    renderSidebar("/variable-groups")
+    const page = await screen.findByRole("link", { name: "Variable groups" })
+    expect(page.getAttribute("href")).toBe("/variable-groups")
+    expect(page.getAttribute("data-active")).not.toBeNull()
+  })
+
   it("opens the folded section that holds the current page", async () => {
     renderSidebar("/variables")
     const page = await screen.findByRole("link", { name: "Variables" })

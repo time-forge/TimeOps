@@ -25,10 +25,10 @@ public interface IWorkspaceSecretRepository : IRepository<WorkspaceSecret>
     /// <summary>Secret count per group (groups without secrets are absent).</summary>
     Task<IReadOnlyDictionary<Guid, int>> CountByGroupAsync(Guid workspaceId, CancellationToken ct);
 
-    void AddApplyItem(SecretApplyItem item);
+    void AddApplyItem(ApplyItem item);
 
     /// <summary>Tracked; null when missing or in another workspace.</summary>
-    Task<SecretApplyItem?> FindApplyItemAsync(Guid workspaceId, Guid itemId, CancellationToken ct);
+    Task<ApplyItem?> FindApplyItemAsync(Guid workspaceId, Guid itemId, CancellationToken ct);
 
     // Sequencer (all workspaces; each item carries its workspace id):
 
@@ -36,5 +36,5 @@ public interface IWorkspaceSecretRepository : IRepository<WorkspaceSecret>
     Task<IReadOnlyList<Guid>> ListPendingApplyClusterIdsAsync(CancellationToken ct);
 
     /// <summary>The cluster's next pending item (oldest request first, then request order); tracked.</summary>
-    Task<SecretApplyItem?> FindNextPendingApplyItemAsync(Guid clusterId, CancellationToken ct);
+    Task<ApplyItem?> FindNextPendingApplyItemAsync(Guid clusterId, CancellationToken ct);
 }

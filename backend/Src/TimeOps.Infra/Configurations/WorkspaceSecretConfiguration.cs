@@ -20,9 +20,9 @@ public sealed class WorkspaceSecretConfiguration : IEntityTypeConfiguration<Work
         builder.Property(s => s.ValueCiphertext).HasMaxLength(WorkspaceSecret.ValueCiphertextMaxLength);
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(s => s.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
-        // A group with secrets cannot be deleted: SecretGroupService answers 409 SECRET_GROUP_NOT_EMPTY. The database
+        // A group with secrets cannot be deleted: VariableGroupService answers 409 VARIABLE_GROUP_NOT_EMPTY. The database
         // cascades only for workspace deletion (Postgres checks NO ACTION before the secrets' own cascade).
-        builder.HasOne<SecretGroup>().WithMany()
+        builder.HasOne<VariableGroup>().WithMany()
             .HasForeignKey(s => new { s.WorkspaceId, s.GroupId })
             .HasPrincipalKey(g => new { g.WorkspaceId, g.Id })
             .OnDelete(DeleteBehavior.Cascade);
@@ -35,20 +35,20 @@ public sealed class WorkspaceSecretConfiguration : IEntityTypeConfiguration<Work
     }
 }
 
-public sealed class SecretApplyItemConfiguration : IEntityTypeConfiguration<SecretApplyItem>
+public sealed class ApplyItemConfiguration : IEntityTypeConfiguration<ApplyItem>
 {
-    public const string TableName = "secret_apply_items";
-    public const string OneSourceConstraint = "ck_secret_apply_items_one_source";
+    public const string TableName = "apply_items";
+    public const string OneSourceConstraint = "ck_apply_items_one_source";
     /// <summary>Portable SQL (SQLite and Postgres): exactly one of the source columns is set.</summary>
     private const string OneSourceSql = "(secret_id IS NULL) <> (variable_id IS NULL)";
 
-    public void Configure(EntityTypeBuilder<SecretApplyItem> builder)
+    public void Configure(EntityTypeBuilder<ApplyItem> builder)
     {
         builder.ToTable(TableName, t => t.HasCheckConstraint(OneSourceConstraint, OneSourceSql));
         builder.HasKey(i => i.Id);
         builder.Property(i => i.Id).ValueGeneratedNever();
         builder.Property(i => i.Status).HasSnakeCaseConversion();
-        builder.Property(i => i.Reason).HasMaxLength(SecretApplyItem.ReasonMaxLength);
+        builder.Property(i => i.Reason).HasMaxLength(ApplyItem.ReasonMaxLength);
 
         // Items follow their secret or variable; the application and run are plain ids (an item outliving its app is skipped).
         builder.HasOne<WorkspaceSecret>().WithMany()

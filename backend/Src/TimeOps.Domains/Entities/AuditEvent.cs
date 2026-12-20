@@ -60,9 +60,9 @@ public static class AuditActions
     public const string VariableCreate = "variable.create";
     public const string VariableUpdate = "variable.update";
     public const string VariableDelete = "variable.delete";
-    public const string SecretGroupCreate = "secret_group.create";
-    public const string SecretGroupUpdate = "secret_group.update";
-    public const string SecretGroupDelete = "secret_group.delete";
+    public const string VariableGroupCreate = "variable_group.create";
+    public const string VariableGroupUpdate = "variable_group.update";
+    public const string VariableGroupDelete = "variable_group.delete";
     public const string SourceRepositoryCreate = "source_repository.create";
     public const string SourceRepositoryUpdate = "source_repository.update";
     public const string SourceRepositoryDelete = "source_repository.delete";

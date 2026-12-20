@@ -4,11 +4,11 @@ using TimeOps.Domains.Entities;
 
 namespace TimeOps.Infra.Configurations;
 
-public sealed class SecretGroupConfiguration : IEntityTypeConfiguration<SecretGroup>
+public sealed class VariableGroupConfiguration : IEntityTypeConfiguration<VariableGroup>
 {
-    public const string TableName = "secret_groups";
+    public const string TableName = "variable_groups";
 
-    public void Configure(EntityTypeBuilder<SecretGroup> builder)
+    public void Configure(EntityTypeBuilder<VariableGroup> builder)
     {
         builder.ToTable(TableName);
         builder.HasKey(g => g.Id);
@@ -16,8 +16,8 @@ public sealed class SecretGroupConfiguration : IEntityTypeConfiguration<SecretGr
         builder.HasAlternateKey(g => new { g.WorkspaceId, g.Id });
         builder.Ignore(g => g.IsDefault);
 
-        builder.Property(g => g.Name).HasMaxLength(SecretGroup.NameMaxLength);
-        builder.Property(g => g.Description).HasMaxLength(SecretGroup.DescriptionMaxLength);
+        builder.Property(g => g.Name).HasMaxLength(VariableGroup.NameMaxLength);
+        builder.Property(g => g.Description).HasMaxLength(VariableGroup.DescriptionMaxLength);
         builder.Property(g => g.Provider).HasSnakeCaseConversion();
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(g => g.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
@@ -34,18 +34,18 @@ public sealed class SecretGroupConfiguration : IEntityTypeConfiguration<SecretGr
     }
 }
 
-public sealed class SecretGroupScopeConfiguration : IEntityTypeConfiguration<SecretGroupScope>
+public sealed class VariableGroupScopeConfiguration : IEntityTypeConfiguration<VariableGroupScope>
 {
-    public const string TableName = "secret_group_scopes";
+    public const string TableName = "variable_group_scopes";
 
-    public void Configure(EntityTypeBuilder<SecretGroupScope> builder)
+    public void Configure(EntityTypeBuilder<VariableGroupScope> builder)
     {
         builder.ToTable(TableName);
         builder.HasKey(s => s.Id);
         builder.Property(s => s.Id).ValueGeneratedNever();
-        builder.Property(s => s.NamespacePattern).HasMaxLength(SecretGroupScope.NamespacePatternMaxLength);
+        builder.Property(s => s.NamespacePattern).HasMaxLength(VariableGroupScope.NamespacePatternMaxLength);
 
-        // ClusterService refuses to delete a cluster a scope names (CLUSTER_USED_BY_SECRET_GROUP): removing the scope
+        // ClusterService refuses to delete a cluster a scope names (CLUSTER_USED_BY_VARIABLE_GROUP): removing the scope
         // would turn a restricted group into one usable anywhere. The database cascades only so that deleting a
         // workspace (which removes its groups too) works on Postgres, where NO ACTION is checked before the scopes'
         // own cascade from the group has run.

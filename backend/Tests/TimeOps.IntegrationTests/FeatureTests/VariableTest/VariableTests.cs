@@ -4,10 +4,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TimeOps.Api.Endpoints;
 using TimeOps.Application.Common;
-using TimeOps.Application.Features.SecretGroups;
+using TimeOps.Application.Features.VariableGroups;
 using TimeOps.Application.Features.Variables;
 using TimeOps.Application.Features.Workspaces;
-using TimeOps.Contracts.SecretGroups;
+using TimeOps.Contracts.VariableGroups;
 using TimeOps.Contracts.Variables;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
@@ -41,9 +41,9 @@ internal static class VariableRequests
     public static async Task<List<WorkspaceVariableResponse>> ListAsync(TestWorkspace ws) =>
         await ApiAssert.Success<List<WorkspaceVariableResponse>>(await ws.Client.GetAsync(Url(ws), Ct));
 
-    public static async Task<SecretGroupResponse> GroupAsync(TestWorkspace ws, string name) =>
-        await ApiAssert.Success<SecretGroupResponse>(await ws.Client.PostAsJsonAsync(ws.Url(SecretGroupEndpoints.Group),
-            new CreateSecretGroupRequest(name, null, []), TestJson.Options, Ct));
+    public static async Task<VariableGroupResponse> GroupAsync(TestWorkspace ws, string name) =>
+        await ApiAssert.Success<VariableGroupResponse>(await ws.Client.PostAsJsonAsync(ws.Url(VariableGroupEndpoints.Group),
+            new CreateVariableGroupRequest(name, null, []), TestJson.Options, Ct));
 }
 
 public sealed class VariableTests(ClusterApiFactory api) : IClassFixture<ClusterApiFactory>
@@ -60,7 +60,7 @@ public sealed class VariableTests(ClusterApiFactory api) : IClassFixture<Cluster
         var app = new App(ws.Id, cluster.Id, name, "apps", AppSourceType.HelmRepo, "https://charts.example.com", "web", "1.0.0", null, null,
             false, false, App.DefaultTimeoutSeconds, "tester", DateTime.UtcNow);
         app.SetVariableRefs(names);
-        app.SetSecretGroups(groups);
+        app.SetVariableGroups(groups);
         await apps.AddAsync(app, Ct);
         await apps.SaveChangesAsync(Ct);
     }
@@ -88,7 +88,7 @@ public sealed class VariableTests(ClusterApiFactory api) : IClassFixture<Cluster
         var created = await VariableRequests.CreateAsync(ws, " api-url ", " {\"a\": 'ẩ'}\n\t ");
         var listed = Assert.Single(await VariableRequests.ListAsync(ws));
 
-        Assert.Equal(("API_URL", " {\"a\": 'ẩ'}\n\t ", ws.Id, SecretGroup.DefaultName), (created.Name, created.Value, created.GroupId, created.GroupName));
+        Assert.Equal(("API_URL", " {\"a\": 'ẩ'}\n\t ", ws.Id, VariableGroup.DefaultName), (created.Name, created.Value, created.GroupId, created.GroupName));
         Assert.Equal((created.Id, created.Value), (listed.Id, listed.Value));
         Assert.Empty(listed.UsedBy);
     }
@@ -131,7 +131,7 @@ public sealed class VariableTests(ClusterApiFactory api) : IClassFixture<Cluster
         Assert.Equal((prod.Id, "prod"), (inProd.GroupId, inProd.GroupName));
         await ApiAssert.Error(await VariableRequests.PostAsync(ws, "api-url", Url), HttpStatusCode.Conflict, VariableErrors.Codes.NameTaken);
         await ApiAssert.Error(await VariableRequests.PostAsync(ws, "OTHER", Url, Guid.NewGuid()), HttpStatusCode.NotFound,
-            SecretGroupErrors.Codes.NotFound);
+            VariableGroupErrors.Codes.NotFound);
     }
 
     [Fact]
@@ -188,13 +188,13 @@ public sealed class VariableTests(ClusterApiFactory api) : IClassFixture<Cluster
         var prod = await VariableRequests.GroupAsync(ws, "prod");
         var variable = await VariableRequests.CreateAsync(ws, "API_URL", Url, prod.Id);
 
-        var groups = await ApiAssert.Success<List<SecretGroupResponse>>(await ws.Client.GetAsync(ws.Url(SecretGroupEndpoints.Group), Ct));
+        var groups = await ApiAssert.Success<List<VariableGroupResponse>>(await ws.Client.GetAsync(ws.Url(VariableGroupEndpoints.Group), Ct));
         Assert.Equal((0, 1), groups.Where(g => g.Id == prod.Id).Select(g => (g.SecretCount, g.VariableCount)).Single());
-        await ApiAssert.Error(await ws.Client.DeleteAsync(ws.Url($"{SecretGroupEndpoints.Group}/{prod.Id}"), Ct), HttpStatusCode.Conflict,
-            SecretGroupErrors.Codes.NotEmpty);
+        await ApiAssert.Error(await ws.Client.DeleteAsync(ws.Url($"{VariableGroupEndpoints.Group}/{prod.Id}"), Ct), HttpStatusCode.Conflict,
+            VariableGroupErrors.Codes.NotEmpty);
 
         await VariableRequests.DeleteAsync(ws, variable.Id);
-        Assert.Equal(HttpStatusCode.NoContent, (await ws.Client.DeleteAsync(ws.Url($"{SecretGroupEndpoints.Group}/{prod.Id}"), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await ws.Client.DeleteAsync(ws.Url($"{VariableGroupEndpoints.Group}/{prod.Id}"), Ct)).StatusCode);
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public sealed class VariableTests(ClusterApiFactory api) : IClassFixture<Cluster
 
         await ApiAssert.Error(await VariableRequests.PutAsync(other, variable.Id, "x"), HttpStatusCode.NotFound, VariableErrors.Codes.NotFound);
         await ApiAssert.Error(await VariableRequests.DeleteAsync(other, variable.Id), HttpStatusCode.NotFound, VariableErrors.Codes.NotFound);
-        await ApiAssert.Error(await VariableRequests.PostAsync(other, "API_URL", Url, group.Id), HttpStatusCode.NotFound, SecretGroupErrors.Codes.NotFound);
+        await ApiAssert.Error(await VariableRequests.PostAsync(other, "API_URL", Url, group.Id), HttpStatusCode.NotFound, VariableGroupErrors.Codes.NotFound);
         Assert.Empty(await VariableRequests.ListAsync(other));
     }
 

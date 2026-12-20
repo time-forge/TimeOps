@@ -3,7 +3,7 @@ using TimeOps.Application.Common;
 using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.Secrets;
 using TimeOps.Contracts.Apps;
-using SecretApplyItem = TimeOps.Domains.Entities.SecretApplyItem;
+using ApplyItem = TimeOps.Domains.Entities.ApplyItem;
 using TimeOps.Domains.Repositories;
 
 namespace TimeOps.Infra.Services.Secrets;
@@ -75,7 +75,7 @@ public sealed class SecretApplySequencer(
     private const string UnexpectedStart = "an unexpected error (see the Api log).";
 
     /// <summary>Starts or skips the item; false when the cluster is busy now (stop for this cluster).</summary>
-    private async Task<bool> AdvanceItemAsync(SecretApplyItem item)
+    private async Task<bool> AdvanceItemAsync(ApplyItem item)
     {
         var none = CancellationToken.None;
         var (workspaceId, itemId) = (item.WorkspaceId, item.Id);

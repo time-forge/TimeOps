@@ -21,4 +21,4 @@ and users whose role allows **Workspace settings**; for others TimeOps answers t
 
 - Nothing is deleted or stopped. Hosts, clusters and applications keep running and keep their data.
 - A link to a hidden page (from Runs, Domains or a bookmark) still opens it.
-- Shared menus (Servers, Files, Repositories, Domains, Runs, Monitoring, Secrets, Credentials) are always shown.
+- Shared menus (Servers, Files, Repositories, Domains, Runs, Monitoring, Variable groups, Variables, Secrets, Credentials) are always shown.

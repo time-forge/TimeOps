@@ -288,7 +288,7 @@ One review per class: find every place, fix, add tests that send the payloads.
   checked by scheme. Validators reject control and bidirectional characters (`U+202E`) in names and descriptions.
   `X-Content-Type-Options: nosniff` and `Cache-Control: no-store` on API responses.
   Audit 2026-12-18: **hole** in names, descriptions and emails people type (workspaces, servers, clusters, credentials,
-  secrets, secret groups, source repositories, Docker hosts, access tokens, environments, users, security rules,
+  secrets, variable groups, source repositories, Docker hosts, access tokens, environments, users, security rules,
   provisioning profile name, description and step names). They took `U+202E` and the other bidirectional controls,
   zero-width and tag characters and C0/C1 controls: a credential named `invoice\u202Efdp.exe` reads as another name in
   lists, pickers and the audit, ESC sequences reach logs, a NUL answered 500 on Postgres. **Hole** in API responses: no

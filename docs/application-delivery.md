@@ -190,9 +190,9 @@ permissions are built. Options to choose from then:
 - Without the CRD, `kubectl` answers `no matches for kind "Application" in version "timeops.io/v1alpha1"`; the user
   guide shows this error and how to enable the CRD.
 
-## Secret groups, built 2026-11-12
+## Variable groups, built 2026-11-12
 
-Spec: `docs/superpowers/specs/2026-11-12-secret-groups-design.md`; API: `docs/api/secrets.md` "Secret groups".
+Spec: `docs/superpowers/specs/2026-11-12-secret-groups-design.md`; API: `docs/api/secrets.md` "Variable groups".
 
 - Secrets belong to groups (`dev`, `production`, `shared`); a name is unique per group. Applications attach groups in
   order and `${{ secrets.NAME }}` resolves from the last group holding it: one chart / manifest for every environment,
@@ -201,7 +201,7 @@ Spec: `docs/superpowers/specs/2026-11-12-secret-groups-design.md`; API: `docs/ap
 - `provider` per group (`timeops` today): an Azure Key Vault group later fetches values from the vault at run time
   (secret names map `DB_PASSWORD` ↔ `DB-PASSWORD`, Key Vault allows no `_`), nothing stored in TimeOps.
 - Scopes ("where it can be used": cluster + namespace pattern) are enforced on save and at run. This also settles the
-  manifest question of "App as code" above: a manifest names its groups (`spec.secretGroups: [shared, production]`), and a
+  manifest question of "App as code" above: a manifest names its groups (`spec.variableGroups: [shared, production]`), and a
   manifest in a dev cluster cannot use a group scoped to production. Who may edit or attach a group stays with role
   permissions (later).
 
@@ -213,7 +213,8 @@ Spec: `docs/superpowers/specs/2026-12-20-workspace-variables-design.md`; API: `d
   checks, works in any string value (ConfigMap, `env[].value`, annotations), and is readable everywhere.
 - Each run records the values it used, so "needs apply" compares values. Workloads reading one through a ConfigMap or
   Secret roll by `timeops.io/variables-checksum`; `timeops.io/secrets-checksum` is unchanged.
-- The UI says "Variable groups". Tables, code and API still say "secret group" until the rename (roadmap backlog).
+- Groups are "variable groups" everywhere: UI, tables (`variable_groups`, ...), code (`VariableGroup*`), API
+  (`/variable-groups`, `variableGroupIds`, `VARIABLE_GROUP_*`), renamed 2026-12-20.
 
 ### References inside a chart, built 2026-11-12
 
@@ -248,7 +249,7 @@ variables scoped by environment), promotion controllers (artifacts promoted thro
 environments as copies.
 
 **Today, without environments**, one chart already serves several stages: create one application per stage with the
-same source, its own cluster / namespace, its own secret groups (same secret names, other values) and its own values
+same source, its own cluster / namespace, its own variable groups (same secret names, other values) and its own values
 (typed in the application, or a `values-prod.yaml` from the repository). Missing: a stage label, shared rules, and a
 way to move a tested version forward.
 
@@ -261,7 +262,7 @@ way to move a tested version forward.
   cluster per environment" is the special case, enforced with an **environment rule**: cluster + namespace pattern →
   environment, mode `default` (pre-fills the form) or `only` (refuses another environment). Same matching as secret
   group scopes.
-- **Secret group scopes** gain an optional environment ("only for prod").
+- **Variable group scopes** gain an optional environment ("only for prod").
 - **Deleting an environment** that applications use is the user's responsibility for now (FK cascade as everywhere;
   a refusal can come later).
 
@@ -276,7 +277,7 @@ unchecked; the Environments page counts applications outside their rules.
 | `environments` (new) | `id`, `workspace_id`, `name` (unique per workspace), `description`, `sort_order`, `protected`, `color` (theme token), audit columns. Indexes: unique `(workspace_id, name)`, `(workspace_id, sort_order)`, alternate key `(workspace_id, id)` |
 | `applications` | `environment_id` nullable (existing applications: none) |
 | `environment_rules` (new) | `workspace_id`, `environment_id`, `cluster_id`, `namespace_pattern`, `mode` (`default` \| `only`) |
-| `secret_group_scopes` | `environment_id` nullable |
+| `variable_group_scopes` | `environment_id` nullable |
 
 UI: **Applications → Environments** page (list, order, protected, rules); an environment column, filter and badge on
 applications, runs and audit; the application form picks the environment (pre-filled by the rules). Audit
@@ -287,9 +288,9 @@ applications, runs and audit; the application form picks the environment (pre-fi
 - **Copies of one application are linked by name**: `n8n` in dev and `n8n` in prod are the same application (names
   never change; one application of a name per environment). No new table.
 - **Clone to environment** (once): copy an application into another environment, then change what belongs to the
-  environment: cluster / namespace, secret groups, values.
+  environment: cluster / namespace, variable groups, values.
 - **Promote** (every release): copy the **version** (Git commit, chart version) of the last successful run in the
-  previous environment to the next one, then plan / apply there. Secret groups and values of the target stay as they
+  previous environment to the next one, then plan / apply there. Variable groups and values of the target stay as they
   are: promote versions, never configuration (as GitOps promotion tools do).
 - The version comes from `application_runs` (they already store the snapshot and commit); a `releases` table only if
   that is not enough.

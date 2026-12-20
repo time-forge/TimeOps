@@ -17,7 +17,7 @@ public interface IEnvironmentService
 
     Task<Result<IReadOnlyList<EnvironmentResponse>>> ReorderAsync(Guid workspaceId, ReorderEnvironmentsRequest request, CancellationToken ct);
 
-    /// <summary>Its applications keep running, unlabelled; refused while a secret group scope names it.</summary>
+    /// <summary>Its applications keep running, unlabelled; refused while a variable group scope names it.</summary>
     Task<Result> DeleteAsync(Guid workspaceId, Guid environmentId, CancellationToken ct);
 
     /// <summary>What the rules say about a place: the default to pre-fill and the allowed set (empty = any).</summary>

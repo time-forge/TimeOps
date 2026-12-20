@@ -1,18 +1,18 @@
 using TimeOps.Application.Common;
 
-namespace TimeOps.Application.Features.SecretGroups;
+namespace TimeOps.Application.Features.VariableGroups;
 
-public static class SecretGroupErrors
+public static class VariableGroupErrors
 {
     public static class Codes
     {
-        public const string NotFound = "SECRET_GROUP_NOT_FOUND";
-        public const string NameTaken = "SECRET_GROUP_NAME_TAKEN";
-        public const string Default = "SECRET_GROUP_DEFAULT";
-        public const string NotEmpty = "SECRET_GROUP_NOT_EMPTY";
-        public const string InUse = "SECRET_GROUP_IN_USE";
-        public const string ScopeExcludesApps = "SECRET_GROUP_SCOPE_EXCLUDES_APPS";
-        public const string ClusterUnknown = "SECRET_GROUP_CLUSTER_UNKNOWN";
+        public const string NotFound = "VARIABLE_GROUP_NOT_FOUND";
+        public const string NameTaken = "VARIABLE_GROUP_NAME_TAKEN";
+        public const string Default = "VARIABLE_GROUP_DEFAULT";
+        public const string NotEmpty = "VARIABLE_GROUP_NOT_EMPTY";
+        public const string InUse = "VARIABLE_GROUP_IN_USE";
+        public const string ScopeExcludesApps = "VARIABLE_GROUP_SCOPE_EXCLUDES_APPS";
+        public const string ClusterUnknown = "VARIABLE_GROUP_CLUSTER_UNKNOWN";
     }
 
     public static AppError NotFound(Guid groupId) =>

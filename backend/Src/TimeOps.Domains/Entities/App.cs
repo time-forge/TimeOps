@@ -27,11 +27,11 @@ public sealed record AppGitSource(Guid RepositoryId, string? Path, string Revisi
 /// What a run deploys, copied onto the run when it starts (the worker runs the copy). YAML and values are
 /// <c>ISecretProtector</c> ciphertext (they may hold secrets); the run copies them as is.
 /// </summary>
-/// <param name="SecretGroupIdsJson">Ordered JSON list of the secret groups secrets resolve from; <c>[]</c> = the workspace's default group.</param>
+/// <param name="VariableGroupIdsJson">Ordered JSON list of the variable groups secrets resolve from; <c>[]</c> = the workspace's default group.</param>
 /// <param name="SourceRevision">Git only: what the run fetches (a run started from another run pins that run's commit).</param>
 public sealed record AppSnapshot(AppSourceType SourceType, string? RepoUrl, string? Chart, string? Version, string? ValuesCiphertext,
     string? YamlCiphertext, string? ManagedSecretName = null, string ManagedSecretKeysJson = App.EmptyList,
-    string SecretGroupIdsJson = App.EmptyList, Guid? SourceRepositoryId = null, string? SourcePath = null, string? SourceRevision = null,
+    string VariableGroupIdsJson = App.EmptyList, Guid? SourceRepositoryId = null, string? SourcePath = null, string? SourceRevision = null,
     string ValueFilesJson = App.EmptyList);
 
 /// <summary>
@@ -66,11 +66,11 @@ public sealed class App : AggregateRoot
     /// <summary>Most workspace secret names one application may reference (source + managed Secret).</summary>
     public const int MaxSecretNames = 100;
 
-    /// <summary>Most secret groups one application attaches.</summary>
-    public const int MaxSecretGroups = 20;
+    /// <summary>Most variable groups one application attaches.</summary>
+    public const int MaxVariableGroups = 20;
 
-    /// <summary>JSON list of <see cref="MaxSecretGroups"/> group ids.</summary>
-    public const int SecretGroupIdsJsonMaxLength = 1000;
+    /// <summary>JSON list of <see cref="MaxVariableGroups"/> group ids.</summary>
+    public const int VariableGroupIdsJsonMaxLength = 1000;
 
     /// <summary>Git source: path in the repository (same rule as the source engine's sub-path).</summary>
     public const int SourcePathMaxLength = 500;
@@ -85,7 +85,7 @@ public sealed class App : AggregateRoot
 
     public const int ValueFilesJsonMaxLength = 4000;
 
-    private readonly List<AppSecretGroup> _secretGroups = [];
+    private readonly List<AppVariableGroup> _variableGroups = [];
 
     public App(Guid workspaceId, Guid clusterId, string name, string @namespace, AppSourceType sourceType, string? repoUrl,
         string? chart, string? version, string? yamlCiphertext, string? valuesCiphertext, bool adoptExisting, bool overwriteSecrets,
@@ -105,7 +105,7 @@ public sealed class App : AggregateRoot
         ManagedSecretKeysJson = EmptyList;
         VariableRefsJson = EmptyList;
         RenderedVariableRefsJson = EmptyList;
-        _secretGroups.Add(new AppSecretGroup(workspaceId, Id, workspaceId, 0));   // the default group's id is the workspace id
+        _variableGroups.Add(new AppVariableGroup(workspaceId, Id, workspaceId, 0));   // the default group's id is the workspace id
     }
 
     private App()
@@ -195,21 +195,21 @@ public sealed class App : AggregateRoot
 
     public IReadOnlyList<string> ValueFiles() => ReadNames(ValueFilesJson);
 
-    /// <summary>The attached secret groups by position (link rows).</summary>
-    public IReadOnlyList<AppSecretGroup> SecretGroups => _secretGroups;
+    /// <summary>The attached variable groups by position (link rows).</summary>
+    public IReadOnlyList<AppVariableGroup> VariableGroups => _variableGroups;
 
-    /// <summary>The attached secret groups in resolution order (the last one wins for a name).</summary>
-    public IReadOnlyList<Guid> SecretGroupIds() => [.. _secretGroups.OrderBy(g => g.Position).Select(g => g.GroupId)];
+    /// <summary>The attached variable groups in resolution order (the last one wins for a name).</summary>
+    public IReadOnlyList<Guid> VariableGroupIds() => [.. _variableGroups.OrderBy(g => g.Position).Select(g => g.GroupId)];
 
-    /// <summary>Replaces the attached groups: 1 to <see cref="MaxSecretGroups"/>, no duplicates, in resolution order.</summary>
-    public void SetSecretGroups(IReadOnlyList<Guid> groupIds)
+    /// <summary>Replaces the attached groups: 1 to <see cref="MaxVariableGroups"/>, no duplicates, in resolution order.</summary>
+    public void SetVariableGroups(IReadOnlyList<Guid> groupIds)
     {
         ArgumentOutOfRangeException.ThrowIfZero(groupIds.Count, nameof(groupIds));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(groupIds.Count, MaxSecretGroups, nameof(groupIds));
-        if (groupIds.Distinct().Count() != groupIds.Count) throw new ArgumentException("Secret groups must not repeat.", nameof(groupIds));
-        if (SecretGroupIds().SequenceEqual(groupIds)) return;
-        _secretGroups.Clear();
-        for (var i = 0; i < groupIds.Count; i++) _secretGroups.Add(new AppSecretGroup(WorkspaceId, Id, groupIds[i], i));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(groupIds.Count, MaxVariableGroups, nameof(groupIds));
+        if (groupIds.Distinct().Count() != groupIds.Count) throw new ArgumentException("Variable groups must not repeat.", nameof(groupIds));
+        if (VariableGroupIds().SequenceEqual(groupIds)) return;
+        _variableGroups.Clear();
+        for (var i = 0; i < groupIds.Count; i++) _variableGroups.Add(new AppVariableGroup(WorkspaceId, Id, groupIds[i], i));
     }
 
     /// <summary>Labels the application with an environment (null = none); placement rules are checked by the service.</summary>
@@ -220,10 +220,10 @@ public sealed class App : AggregateRoot
     }
 
     public AppSnapshot Snapshot() => new(SourceType, RepoUrl, Chart, Version, ValuesCiphertext, YamlCiphertext, ManagedSecretName, ManagedSecretKeysJson,
-        WriteIds(SecretGroupIds()), SourceRepositoryId, SourcePath, SourceRevision, ValueFilesJson);
+        WriteIds(VariableGroupIds()), SourceRepositoryId, SourcePath, SourceRevision, ValueFilesJson);
 
-    /// <summary>A snapshot's group ids; <c>[]</c> (runs from before secret groups) = the default group.</summary>
-    public static IReadOnlyList<Guid> ReadSecretGroupIds(string? json, Guid workspaceId)
+    /// <summary>A snapshot's group ids; <c>[]</c> (runs from before variable groups) = the default group.</summary>
+    public static IReadOnlyList<Guid> ReadVariableGroupIds(string? json, Guid workspaceId)
     {
         var ids = string.IsNullOrEmpty(json) ? [] : System.Text.Json.JsonSerializer.Deserialize<List<Guid>>(json) ?? [];
         return ids.Count == 0 ? [workspaceId] : ids;
@@ -388,10 +388,10 @@ public sealed class App : AggregateRoot
     }
 }
 
-/// <summary>An application's attached secret group and its position (0 = first; the last position wins for a name).</summary>
-public sealed class AppSecretGroup
+/// <summary>An application's attached variable group and its position (0 = first; the last position wins for a name).</summary>
+public sealed class AppVariableGroup
 {
-    internal AppSecretGroup(Guid workspaceId, Guid appId, Guid groupId, int position)
+    internal AppVariableGroup(Guid workspaceId, Guid appId, Guid groupId, int position)
     {
         Id = Guid.CreateVersion7();
         WorkspaceId = workspaceId;
@@ -400,7 +400,7 @@ public sealed class AppSecretGroup
         Position = position;
     }
 
-    private AppSecretGroup()
+    private AppVariableGroup()
     {
     }
 

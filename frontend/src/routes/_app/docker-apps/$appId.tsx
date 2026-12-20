@@ -22,7 +22,7 @@ import { RESOURCE_VIEWS } from "@/lib/resource-graph"
 import { DockerDomainsTab } from "@/components/docker/docker-domains"
 import { DockerContainerShell } from "@/components/docker/docker-container-shell"
 import { DockerRunInspector } from "@/components/docker/docker-run-inspector"
-import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
+import { DockerVariableGroupField } from "@/components/docker/docker-variable-group-field"
 import { TemplateInputsForm } from "@/components/docker/template-inputs-form"
 import { ResourceLimitsFields } from "@/components/docker/resource-limits-fields"
 import { DockerAppLogo } from "@/components/docker/template-logo"
@@ -72,7 +72,7 @@ import {
 import { isActive } from "@/hooks/api/use-run"
 import { useGetSecretList } from "@/hooks/api/use-secret"
 import { useGetVariableList } from "@/hooks/api/use-variable"
-import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
+import { useGetVariableGroupList } from "@/hooks/api/use-variable-group"
 import { useCopy } from "@/hooks/use-copy"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorCode, getErrorDetails, getErrorMessage } from "@/lib/api-response"
@@ -86,7 +86,7 @@ import {
 } from "@/lib/docker-limits"
 import { templateProblems, type TemplateValues } from "@/lib/docker-template"
 import { formatAgo, formatDuration } from "@/lib/format"
-import { resolvedSecrets, dockerGroupBinding } from "@/lib/secret-group"
+import { resolvedSecrets, dockerGroupBinding } from "@/lib/variable-group"
 import { secretReference } from "@/lib/secret-name"
 import { cn } from "@/lib/utils"
 import { PageTabs } from "@/components/shared/page-tabs"
@@ -543,7 +543,7 @@ function DockerAppPage() {
             <DockerConnectionCard
               connection={app.connection}
               deployed={app.deployed}
-              secretGroupIds={app.secretGroupIds}
+              variableGroupIds={app.variableGroupIds}
               onReveal={async (input) => (await revealValue.mutateAsync({ appId, input })).value}
             />
           )}
@@ -869,7 +869,7 @@ function DockerAppPage() {
 
 /**
  * The Configuration tab: template inputs (or the compose file), start timeout and
- * secret group. Saving changes the stored app only; the next apply changes the host.
+ * variable group. Saving changes the stored app only; the next apply changes the host.
  */
 function ConfigurationForm({
   app,
@@ -885,10 +885,10 @@ function ConfigurationForm({
   const update = useUpdateDockerApp(workspaceId, { meta: { skipErrorToast: true } })
   const { data: allSecrets } = useGetSecretList(workspaceId)
   const { data: allVariables } = useGetVariableList(workspaceId)
-  const { data: groups } = useGetSecretGroupList(workspaceId)
+  const { data: groups } = useGetVariableGroupList(workspaceId)
   const [compose, setCompose] = useState(app.compose ?? "")
   const [timeout, setTimeoutSeconds] = useState(String(app.timeoutSeconds))
-  const [groupIds, setGroupIds] = useState<string[]>(app.secretGroupIds)
+  const [groupIds, setGroupIds] = useState<string[]>(app.variableGroupIds)
   const [environmentId, setEnvironmentId] = useState(app.environment?.id ?? "")
   const [environmentError, setEnvironmentError] = useState<string | null>(null)
   const [values, setValues] = useState<TemplateValues>(app.inputs)
@@ -906,7 +906,7 @@ function ConfigurationForm({
   const editor = useRef<EditorView | null>(null)
   const workspaceSecrets = resolvedSecrets(allSecrets ?? [], groupIds)
   const workspaceVariables = resolvedSecrets(allVariables ?? [], groupIds)
-  const secretGroups = dockerGroupBinding(groups ?? [], workspaceId, groupIds, setGroupIds)
+  const variableGroups = dockerGroupBinding(groups ?? [], workspaceId, groupIds, setGroupIds)
   const insert = (text: string) => {
     const view = editor.current
     if (!view) return
@@ -938,7 +938,7 @@ function ConfigurationForm({
           ? {
               compose: null,
               timeoutSeconds: Number(timeout) || null,
-              secretGroupIds: groupIds,
+              variableGroupIds: groupIds,
               inputs: values,
               secretInputs: Object.fromEntries(
                 Object.entries(secrets).filter(
@@ -952,7 +952,7 @@ function ConfigurationForm({
           : {
               compose,
               timeoutSeconds: Number(timeout) || null,
-              secretGroupIds: groupIds,
+              variableGroupIds: groupIds,
               environmentId: environmentId || null,
             },
       },
@@ -1006,7 +1006,7 @@ function ConfigurationForm({
           </Field>
           <Field>
             <FieldLabel>Variable group</FieldLabel>
-            <DockerSecretGroupField
+            <DockerVariableGroupField
               groups={groups ?? []}
               workspaceId={workspaceId}
               value={groupIds}
@@ -1054,7 +1054,7 @@ function ConfigurationForm({
                 editing
                 disabled={update.isPending}
                 workspaceSecrets={workspaceSecrets}
-                secretGroups={secretGroups}
+                variableGroups={variableGroups}
                 storedInputs={template.inputs
                   .filter((i) => i.type === "secret" && !(i.name in app.templateSecrets))
                   .map((i) => i.name)}
@@ -1105,7 +1105,7 @@ function ConfigurationForm({
                   secrets={workspaceSecrets}
                   onInsert={insert}
                   disabled={update.isPending}
-                  groups={secretGroups}
+                  groups={variableGroups}
                 />
               </div>
             </div>
@@ -1135,7 +1135,7 @@ function ConfigurationForm({
                 )
               )
               setTimeoutSeconds(String(app.timeoutSeconds))
-              setGroupIds(app.secretGroupIds)
+              setGroupIds(app.variableGroupIds)
               setEnvironmentId(app.environment?.id ?? "")
               setEnvironmentError(null)
               setProblems({})

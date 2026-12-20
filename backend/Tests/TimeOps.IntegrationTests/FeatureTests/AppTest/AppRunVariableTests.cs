@@ -116,7 +116,7 @@ public sealed class AppRunVariableTests(ClusterApiFactory api) : IClassFixture<C
         Assert.Equal(Url, Config(s));
         Assert.Equal(Url + "/v1", (string?)deployment["spec"]!["template"]!["spec"]!["containers"]![0]!["env"]![0]!["value"]);
         Assert.Equal("see " + Url, (string?)deployment["metadata"]!["annotations"]!["note"]);
-        Assert.Equal([new AppliedVariableResponse("API_URL", SecretGroup.DefaultName, Url)], done.Variables);
+        Assert.Equal([new AppliedVariableResponse("API_URL", VariableGroup.DefaultName, Url)], done.Variables);
         Assert.Contains("Workspace variables: API_URL from default", await LogsAsync(s, done.Run.Id), StringComparison.Ordinal);
         Assert.Equal(Url, Assert.Single(Assert.Single(await VariableRequests.ListAsync(s.Ws)).UsedBy).AppliedValue);
     }
@@ -324,7 +324,7 @@ public sealed class AppRunVariableTests(ClusterApiFactory api) : IClassFixture<C
         var app = await YamlAsync(s, ConfigMap(Reference));
         await InScopeAsync(async services =>
         {
-            var groups = services.GetRequiredService<ISecretGroupRepository>();
+            var groups = services.GetRequiredService<IVariableGroupRepository>();
             (await groups.FindAsync(s.Ws.Id, s.Ws.Id, Ct))!.Update(null, [(s.ClusterId, "*-prd", null)], "tester", DateTime.UtcNow);
             await groups.SaveChangesAsync(Ct);
         });

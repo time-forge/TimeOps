@@ -150,7 +150,7 @@ function NewDockerAppPage() {
               name: values.name,
               compose: values.compose,
               timeoutSeconds: values.timeoutSeconds,
-              secretGroupIds: values.secretGroupIds,
+              variableGroupIds: values.variableGroupIds,
               environmentId: values.environmentId || null,
             })
             await created(app.id, plan)
@@ -170,7 +170,7 @@ function NewDockerAppPage() {
               name: values.name,
               compose: null,
               timeoutSeconds: null,
-              secretGroupIds: values.secretGroupIds,
+              variableGroupIds: values.variableGroupIds,
               template: values.template,
               inputs: values.inputs,
               secretInputs: values.secretInputs,

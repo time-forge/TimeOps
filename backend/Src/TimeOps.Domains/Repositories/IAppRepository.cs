@@ -58,7 +58,7 @@ public interface IAppRepository : IRepository<App>
     /// <summary>Applications whose source or last applied render references the variable <paramref name="name"/>; no tracking.</summary>
     Task<IReadOnlyList<App>> ListUsingVariableAsync(Guid workspaceId, string name, CancellationToken ct);
 
-    /// <summary>Applications attaching the secret group, ordered by name; no tracking.</summary>
+    /// <summary>Applications attaching the variable group, ordered by name; no tracking.</summary>
     Task<IReadOnlyList<App>> ListAttachingGroupAsync(Guid workspaceId, Guid groupId, CancellationToken ct);
 
     /// <summary>Every application's place and environment (one query for the environments page).</summary>

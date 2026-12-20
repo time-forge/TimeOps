@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 
 import type { WorkspaceSecret } from "@/@types/models"
-import { SecretGroupSelect } from "@/components/apps/secret-group-select"
+import { VariableGroupSelect } from "@/components/apps/variable-group-select"
 import { Icon } from "@/components/shared/icons"
 import { IconButton } from "@/components/shared/icon-button"
 import { ToneBadge } from "@/components/shared/status"
@@ -16,11 +16,11 @@ import {
 } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
-import type { SecretGroupBinding } from "@/lib/secret-group"
+import type { VariableGroupBinding } from "@/lib/variable-group"
 import { secretReference } from "@/lib/secret-name"
 
 /**
- * "Insert secret": a dialog that inserts `${{ secrets.NAME }}`. It is where the application's secret group is picked
+ * "Insert secret": a dialog that inserts `${{ secrets.NAME }}`. It is where the application's variable group is picked
  * (`groups`): the list shows the secrets that group and `default` resolve, so a reference always names a secret the
  * application can read. `button` (default): a labelled button, for an editor's toolbar. `icon`: an icon button, next
  * to a field with its other icon actions (show, copy).
@@ -37,7 +37,7 @@ export function SecretPicker({
   onInsert: (reference: string) => void
   disabled?: boolean
   variant?: "button" | "icon"
-  groups?: SecretGroupBinding
+  groups?: VariableGroupBinding
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
@@ -97,7 +97,7 @@ export function SecretPicker({
             <Field>
               <FieldLabel>Variable group of this application</FieldLabel>
               {groups.onChange ? (
-                <SecretGroupSelect
+                <VariableGroupSelect
                   groups={groups.groups}
                   workspaceId={groups.workspaceId}
                   value={groups.value}

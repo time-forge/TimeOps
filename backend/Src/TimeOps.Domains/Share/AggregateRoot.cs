@@ -13,7 +13,7 @@ public abstract class AggregateRoot : AuditedEntity<Guid>
         SetCreatedBy(createdBy ?? SystemActor, createdAt);
     }
 
-    /// <summary>For an aggregate whose id is fixed by another one (a workspace's default secret group uses the workspace id).</summary>
+    /// <summary>For an aggregate whose id is fixed by another one (a workspace's default variable group uses the workspace id).</summary>
     protected AggregateRoot(Guid id, string? createdBy, DateTime? createdAt = null)
         : base(id)
     {

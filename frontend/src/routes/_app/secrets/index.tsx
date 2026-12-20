@@ -7,7 +7,6 @@ import { z } from "zod"
 import type { WorkspaceSecret } from "@/@types/models"
 import { CreateSecretDialog } from "@/components/secrets/create-secret-dialog"
 import { EditSecretDialog } from "@/components/secrets/edit-secret-dialog"
-import { SecretGroupsSheet } from "@/components/secrets/secret-groups-sheet"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { IconButton } from "@/components/shared/icon-button"
 import { DataListCard, ListPage } from "@/components/shared/data-list"
@@ -29,7 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useDeleteSecret, useGetSecretList } from "@/hooks/api/use-secret"
-import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
+import { useGetVariableGroupList } from "@/hooks/api/use-variable-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
 import { STICKY_HEADER } from "@/lib/data-list"
@@ -55,7 +54,7 @@ const ALL_GROUPS = "all"
 
 /**
  * Workspace secrets (docs/api/secrets.md). The list is small and not paged: one row per secret (a name may exist in
- * several groups), values never shown. Filter by group; "Groups" manages them.
+ * several groups), values never shown. Filter by group; groups have their own page (/variable-groups).
  */
 function SecretsPage() {
   const workspaceId = useWorkspaceId()
@@ -64,7 +63,6 @@ function SecretsPage() {
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<WorkspaceSecret | null>(null)
   const [deleting, setDeleting] = useState<WorkspaceSecret | null>(null)
-  const [managingGroups, setManagingGroups] = useState(false)
   const navigate = useNavigate()
   const groupFilter = Route.useSearch().group ?? ALL_GROUPS
   const setGroupFilter = (group: string) =>
@@ -73,7 +71,7 @@ function SecretsPage() {
       search: { group: group === ALL_GROUPS ? undefined : group },
       replace: true,
     })
-  const { data: groups } = useGetSecretGroupList(workspaceId)
+  const { data: groups } = useGetVariableGroupList(workspaceId)
   const groupItems = [
     { value: ALL_GROUPS, label: "All groups" },
     ...(groups ?? []).map((g) => ({ value: g.id, label: g.name })),
@@ -113,9 +111,6 @@ function SecretsPage() {
                 ))}
               </SelectContent>
             </Select>
-            <Button variant="outline" onClick={() => setManagingGroups(true)}>
-              Groups
-            </Button>
             <Button onClick={() => setCreating(true)}>
               <Plus data-icon="inline-start" />
               New secret
@@ -248,11 +243,6 @@ function SecretsPage() {
         onOpenChange={setCreating}
         workspaceId={workspaceId}
         groupId={groupFilter === ALL_GROUPS ? undefined : groupFilter}
-      />
-      <SecretGroupsSheet
-        open={managingGroups}
-        onOpenChange={setManagingGroups}
-        workspaceId={workspaceId}
       />
       <EditSecretDialog
         secret={editing}

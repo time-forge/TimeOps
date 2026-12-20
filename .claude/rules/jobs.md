@@ -101,7 +101,7 @@ chunking with `RunReporter` (`RunLogChunker`). One active run per cluster (filte
 snapshot. Each worker has its own `MaxConcurrentRuns` limit. Worker-side repository methods (claim, renew, sweep,
 queued ids, find for execution) take no workspace id, as for provisioning runs. Live events reuse `RunLog`/`RunStep` on `/hubs/runs` (`SubscribeApp`) plus `AppRunStatus`.
 
-**Secret "save and apply"** (`secret_apply_items`, `ISecretApplySequencer`): the DB is the queue. `AdvanceAsync`
+**Secret "save and apply"** (`apply_items`, `ISecretApplySequencer`): the DB is the queue. `AdvanceAsync`
 starts, per cluster, the next pending item through `IAppRunService.StartAsync` (its locks decide; a busy cluster or
 node leaves the item pending), re-running the application's last successful apply. It runs after the request, after
 every application run (`LeasedRunWorker.AfterRunAsync`) and on start and every sweep tick (`SweepExtraAsync`), so a

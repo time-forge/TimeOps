@@ -50,15 +50,15 @@ internal static partial class AppValidation
             .WithMessage(CanonicalKeyMessage).OverridePropertyName("ManagedSecretKeys");
     }
 
-    /// <summary>Optional ordered group ids: 1 to <see cref="App.MaxSecretGroups"/>, no empty id, no repeat.</summary>
-    public static void SecretGroups<T>(AbstractValidator<T> v, Func<T, IReadOnlyList<Guid>?> groupIds)
+    /// <summary>Optional ordered group ids: 1 to <see cref="App.MaxVariableGroups"/>, no empty id, no repeat.</summary>
+    public static void VariableGroups<T>(AbstractValidator<T> v, Func<T, IReadOnlyList<Guid>?> groupIds)
     {
         v.RuleFor(x => groupIds(x))
-            .Must(ids => ids is null || ids.Count is > 0 and <= App.MaxSecretGroups)
-            .WithMessage($"Attach between 1 and {App.MaxSecretGroups} variable groups.")
+            .Must(ids => ids is null || ids.Count is > 0 and <= App.MaxVariableGroups)
+            .WithMessage($"Attach between 1 and {App.MaxVariableGroups} variable groups.")
             .Must(ids => ids is null || (ids.All(id => id != Guid.Empty) && ids.Distinct().Count() == ids.Count))
             .WithMessage("Attach each variable group once.")
-            .OverridePropertyName(nameof(CreateAppRequest.SecretGroupIds));
+            .OverridePropertyName(nameof(CreateAppRequest.VariableGroupIds));
     }
 
     private static readonly string TooManyVariablesMessage =
@@ -193,7 +193,7 @@ public sealed class CreateAppRequestValidator : AbstractValidator<CreateAppReque
         AppValidation.Source(this, x => x.SourceType, x => x.RepoUrl, x => x.Chart, x => x.Version, x => x.Yaml, x => x.ValuesYaml, x => x.TimeoutSeconds);
         AppValidation.ManagedSecret(this, x => x.ManagedSecretName, x => x.ManagedSecretKeys);
         AppValidation.SecretReferences(this, x => x.SourceType, x => x.Yaml, x => x.ValuesYaml, x => x.ManagedSecretKeys);
-        AppValidation.SecretGroups(this, x => x.SecretGroupIds);
+        AppValidation.VariableGroups(this, x => x.VariableGroupIds);
         AppValidation.Git(this, x => x.SourceType, x => x.Git);
     }
 }
@@ -205,7 +205,7 @@ public sealed class UpdateAppRequestValidator : AbstractValidator<UpdateAppReque
         AppValidation.Source(this, x => x.SourceType, x => x.RepoUrl, x => x.Chart, x => x.Version, x => x.Yaml, x => x.ValuesYaml, x => x.TimeoutSeconds);
         AppValidation.ManagedSecret(this, x => x.ManagedSecretName, x => x.ManagedSecretKeys);
         AppValidation.SecretReferences(this, x => x.SourceType, x => x.Yaml, x => x.ValuesYaml, x => x.ManagedSecretKeys);
-        AppValidation.SecretGroups(this, x => x.SecretGroupIds);
+        AppValidation.VariableGroups(this, x => x.VariableGroupIds);
         AppValidation.Git(this, x => x.SourceType, x => x.Git);
     }
 }

@@ -52,7 +52,7 @@ public sealed class DockerAppRepository(AppDbContext db) : Repository<DockerApp>
 
     public async Task<IReadOnlyList<DockerApp>> ListAttachingGroupAsync(Guid workspaceId, Guid groupId, CancellationToken ct) =>
         await Set.AsNoTracking()
-            .Where(a => a.WorkspaceId == workspaceId && a.SecretGroups.Any(l => l.GroupId == groupId))
+            .Where(a => a.WorkspaceId == workspaceId && a.VariableGroups.Any(l => l.GroupId == groupId))
             .OrderBy(a => a.Name).ThenBy(a => a.Id).ToListAsync(ct);
 
     public async Task<IReadOnlyList<DockerApp>> ListUsingSecretAsync(Guid workspaceId, string name, CancellationToken ct)

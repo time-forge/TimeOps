@@ -2,7 +2,7 @@ using FluentResults;
 using FluentValidation;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Apps;
-using TimeOps.Application.Features.SecretGroups;
+using TimeOps.Application.Features.VariableGroups;
 using TimeOps.Application.Features.Secrets;
 using TimeOps.Application.Features.Variables;
 using TimeOps.Application.Features.Workspaces;
@@ -20,7 +20,7 @@ namespace TimeOps.Infra.Services.Variables;
 public sealed class VariableService(
     IWorkspaceVariableRepository variables,
     IWorkspaceSecretRepository applyItems,
-    ISecretGroupRepository groups,
+    IVariableGroupRepository groups,
     IVariableResolutionService resolution,
     IAppRepository apps,
     IDockerAppRepository dockerApps,
@@ -59,7 +59,7 @@ public sealed class VariableService(
         // No group = the default group, whose id is the workspace id.
         var groupId = request.GroupId ?? workspaceId;
         var group = await groups.FindAsync(workspaceId, groupId, ct);
-        if (group is null) return SecretGroupErrors.NotFound(groupId);
+        if (group is null) return VariableGroupErrors.NotFound(groupId);
         var name = SecretNames.Normalize(request.Name)!;
         if (await variables.FindByNameAsync(workspaceId, groupId, name, ct) is not null) return VariableErrors.NameTaken(name, group.Name);
 
@@ -112,14 +112,14 @@ public sealed class VariableService(
 
         // Request order = apply order within a cluster; every item of one request shares its creation time.
         var now = Now;
-        var rows = new List<(Guid AppId, string? AppName, SecretApplyItem? Item, string? Reason)>();
+        var rows = new List<(Guid AppId, string? AppName, ApplyItem? Item, string? Reason)>();
         var seen = new HashSet<Guid>();
         foreach (var appId in request.AppIds)
         {
             var (app, last, reason) = await ApplyTargetAsync(variable, appId, seen, ct);
             var item = app is null || last is null
                 ? null
-                : SecretApplyItem.ForVariable(workspaceId, variable.Id, appId, app.ClusterId, last.Id, rows.Count, actor, now);
+                : ApplyItem.ForVariable(workspaceId, variable.Id, appId, app.ClusterId, last.Id, rows.Count, actor, now);
             if (item is not null) applyItems.AddApplyItem(item);
             rows.Add((appId, app?.Name, item, reason));
         }
@@ -132,12 +132,12 @@ public sealed class VariableService(
         {
             if (row.Item is null)
             {
-                result.Add(new SecretApplyResultResponse(row.AppId, row.AppName, SecretApplyItemStatus.Skipped, null, row.Reason));
+                result.Add(new SecretApplyResultResponse(row.AppId, row.AppName, ApplyItemStatus.Skipped, null, row.Reason));
                 continue;
             }
             // The sequencer worked on its own tracked copies: read the item's state back.
             var item = await applyItems.FindApplyItemAsync(workspaceId, row.Item.Id, ct);
-            result.Add(new SecretApplyResultResponse(row.AppId, row.AppName, item?.Status.ToContract() ?? SecretApplyItemStatus.Pending, item?.RunId,
+            result.Add(new SecretApplyResultResponse(row.AppId, row.AppName, item?.Status.ToContract() ?? ApplyItemStatus.Pending, item?.RunId,
                 item?.Reason));
         }
         return result;
@@ -156,7 +156,7 @@ public sealed class VariableService(
         // The re-run is the last successful apply's snapshot, so its groups decide (the current ones before any apply).
         var last = await apps.FindLastSuccessfulApplyAsync(variable.WorkspaceId, appId, ct);
         if (!app.VariableRefs().Contains(variable.Name, StringComparer.Ordinal)
-            || !await ResolvesAsync(variable, last?.SecretGroupIds() ?? app.SecretGroupIds(), ct))
+            || !await ResolvesAsync(variable, last?.VariableGroupIds() ?? app.VariableGroupIds(), ct))
             return (app, null, SecretApplyReasons.VariableNotUsing);
         if (last is null) return (app, null, SecretApplyReasons.NeverApplied);
         return app.InventoryCount == 0 ? (app, null, SecretApplyReasons.NotDeployed) : (app, last, null);
@@ -199,7 +199,7 @@ public sealed class VariableService(
         foreach (var app in await apps.ListUsingVariableAsync(variable.WorkspaceId, variable.Name, ct))
         {
             var last = await apps.FindLastSuccessfulApplyAsync(variable.WorkspaceId, app.Id, ct);
-            if (await ResolvesAsync(variable, app.SecretGroupIds(), ct) || last is not null && await ResolvesAsync(variable, last.SecretGroupIds(), ct))
+            if (await ResolvesAsync(variable, app.VariableGroupIds(), ct) || last is not null && await ResolvesAsync(variable, last.VariableGroupIds(), ct))
                 result.Add((app, last));
         }
         return result;
@@ -212,7 +212,7 @@ public sealed class VariableService(
         foreach (var app in await dockerApps.ListUsingVariableAsync(variable.WorkspaceId, variable.Name, ct))
         {
             var last = await dockerApps.FindLastSuccessfulApplyAsync(variable.WorkspaceId, app.Id, ct);
-            if (await ResolvesAsync(variable, app.SecretGroupIds(), ct) || last is not null && await ResolvesAsync(variable, last.SecretGroupIds(), ct))
+            if (await ResolvesAsync(variable, app.VariableGroupIds(), ct) || last is not null && await ResolvesAsync(variable, last.VariableGroupIds(), ct))
                 result.Add((app, last));
         }
         return result;

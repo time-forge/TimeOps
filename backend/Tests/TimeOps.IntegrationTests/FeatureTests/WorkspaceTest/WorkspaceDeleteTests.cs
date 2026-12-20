@@ -41,13 +41,13 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         var fromServer = await ApiAssert.Success<TimeOps.Contracts.Clusters.ClusterResponse>(
             await ClusterRequests.PostFromServerAsync(ws, server.Id));
         var imported = await ClusterRequests.ImportAsync(ws);
-        // An environment with a rule on the cluster, named by a secret group scope, labelling an application.
+        // An environment with a rule on the cluster, named by a variable group scope, labelling an application.
         var prod = await EnvironmentTest.EnvironmentRequests.CreateAsync(ws, EnvironmentTest.EnvironmentRequests.Create("prod", false,
             new TimeOps.Contracts.Environments.EnvironmentRuleRequest(fromServer.Id, "*", TimeOps.Contracts.Environments.EnvironmentRuleMode.Default)));
-        await ApiAssert.Success<TimeOps.Contracts.SecretGroups.SecretGroupResponse>(await ws.Client.PostAsJsonAsync(
-            ws.Url(TimeOps.Api.Endpoints.SecretGroupEndpoints.Group),
-            new TimeOps.Contracts.SecretGroups.CreateSecretGroupRequest("prod-only", null,
-                [new TimeOps.Contracts.SecretGroups.SecretGroupScopeRequest(fromServer.Id, "*", prod.Id)]), TestJson.Options, Ct));
+        await ApiAssert.Success<TimeOps.Contracts.VariableGroups.VariableGroupResponse>(await ws.Client.PostAsJsonAsync(
+            ws.Url(TimeOps.Api.Endpoints.VariableGroupEndpoints.Group),
+            new TimeOps.Contracts.VariableGroups.CreateVariableGroupRequest("prod-only", null,
+                [new TimeOps.Contracts.VariableGroups.VariableGroupScopeRequest(fromServer.Id, "*", prod.Id)]), TestJson.Options, Ct));
         await AppTests.CreateAsync(ws, Chart(fromServer.Id, "in-prod") with { EnvironmentId = prod.Id });
         await AppTests.CreateAsync(ws, Chart(fromServer.Id, "on-server") with { EnvironmentId = prod.Id });
         await AppTests.CreateAsync(ws, Chart(imported.Id, "on-import"));
@@ -88,7 +88,7 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
             dockerApp.AddDomain(Hostname.Parse("shop.example.com"), DockerAppDomain.RootPath, false, "web", 80, true, null, false, "tester", now);
             var dockerApps = setup.ServiceProvider.GetRequiredService<TimeOps.Domains.Repositories.IDockerAppRepository>();
             await dockerApps.AddAsync(dockerApp, Ct);
-            var dockerRun = new DockerAppRun(dockerApp, DockerAppRunMode.Plan, dockerApp.ComposeCiphertext, dockerApp.SecretGroupIdsJson(), null, dockerApp.ConfigVersion, "tester", now);
+            var dockerRun = new DockerAppRun(dockerApp, DockerAppRunMode.Plan, dockerApp.ComposeCiphertext, dockerApp.VariableGroupIdsJson(), null, dockerApp.ConfigVersion, "tester", now);
             Assert.True(await dockerApps.TryAddRunAsync(dockerRun, Ct));
             await dockerApps.AddRunLogAsync(new DockerAppRunLog(ws.Id, dockerRun.Id, null, 1, 1, "line", now), Ct);
             await dockerApps.SaveChangesAsync(Ct);
@@ -136,7 +136,7 @@ public sealed class WorkspaceDeleteTests(ClusterApiFactory api) : IClassFixture<
         Assert.False(await db.Set<EnvironmentRule>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<DockerHost>().AnyAsync(h => h.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<DockerApp>().AnyAsync(a => a.WorkspaceId == ws.Id, Ct));
-        Assert.False(await db.Set<DockerAppSecretGroup>().AnyAsync(l => l.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<DockerAppVariableGroup>().AnyAsync(l => l.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<DockerAppDomain>().AnyAsync(d => d.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<DockerAppRun>().AnyAsync(r => r.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<DockerAppRunLog>().AnyAsync(l => l.WorkspaceId == ws.Id, Ct));

@@ -26,10 +26,10 @@ public sealed class DockerAppRun : AggregateRoot
     /// <summary>JSON list of the changes <c>compose up --dry-run</c> reported (kind, name, service, action).</summary>
     public const int ChangesJsonMaxLength = 32000;
 
-    /// <param name="secretGroupIdsJson">Ordered JSON list of the secret groups the run resolves from (the application's, or the run it repeats).</param>
+    /// <param name="variableGroupIdsJson">Ordered JSON list of the variable groups the run resolves from (the application's, or the run it repeats).</param>
     /// <param name="templateValuesCiphertext">The template's secret input values (the application's, or the run it repeats); null = none.</param>
     /// <param name="configVersion">The application's <see cref="DockerApp.ConfigVersion"/> (or the repeated run's).</param>
-    public DockerAppRun(DockerApp app, DockerAppRunMode mode, string composeCiphertext, string secretGroupIdsJson, string? templateValuesCiphertext,
+    public DockerAppRun(DockerApp app, DockerAppRunMode mode, string composeCiphertext, string variableGroupIdsJson, string? templateValuesCiphertext,
         int configVersion, string triggeredBy, DateTime now)
         : base(createdBy: triggeredBy, createdAt: now)
     {
@@ -43,8 +43,8 @@ public sealed class DockerAppRun : AggregateRoot
         ArgumentOutOfRangeException.ThrowIfGreaterThan(composeCiphertext.Length, DockerApp.ComposeCiphertextMaxLength, nameof(composeCiphertext));
         ComposeCiphertext = composeCiphertext;
         TimeoutSeconds = app.TimeoutSeconds;
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(secretGroupIdsJson.Length, App.SecretGroupIdsJsonMaxLength, nameof(secretGroupIdsJson));
-        SecretGroupIdsJson = secretGroupIdsJson;
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(variableGroupIdsJson.Length, App.VariableGroupIdsJsonMaxLength, nameof(variableGroupIdsJson));
+        VariableGroupIdsJson = variableGroupIdsJson;
         ArgumentOutOfRangeException.ThrowIfGreaterThan(templateValuesCiphertext?.Length ?? 0, DockerApp.TemplateValuesCiphertextMaxLength,
             nameof(templateValuesCiphertext));
         TemplateValuesCiphertext = templateValuesCiphertext;
@@ -106,8 +106,8 @@ public sealed class DockerAppRun : AggregateRoot
     /// <summary>JSON: the project's containers when the run ended (plan: before any change).</summary>
     public string? ContainersJson { get; private set; }
 
-    /// <summary>Ordered JSON list of the secret groups when the run was queued.</summary>
-    public string SecretGroupIdsJson { get; private set; } = App.EmptyList;
+    /// <summary>Ordered JSON list of the variable groups when the run was queued.</summary>
+    public string VariableGroupIdsJson { get; private set; } = App.EmptyList;
 
     /// <summary>Snapshot of the application's <see cref="DockerApp.TemplateValuesCiphertext"/> (copied as is); null = none.</summary>
     public string? TemplateValuesCiphertext { get; private set; }
@@ -118,7 +118,7 @@ public sealed class DockerAppRun : AggregateRoot
     /// <summary>JSON object: variable name → group and value this run applied (not secret); null until the run resolved its variables.</summary>
     public string? VariableValuesJson { get; private set; }
 
-    public IReadOnlyList<Guid> SecretGroupIds() => App.ReadSecretGroupIds(SecretGroupIdsJson, WorkspaceId);
+    public IReadOnlyList<Guid> VariableGroupIds() => App.ReadVariableGroupIds(VariableGroupIdsJson, WorkspaceId);
 
     public void RecordSecrets(string versionsJson)
     {

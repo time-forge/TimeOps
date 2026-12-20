@@ -54,7 +54,7 @@ import {
 } from "@/lib/environment"
 import { applyApiErrors } from "@/lib/form-errors"
 import { showsRuntime } from "@/lib/runtime-mode"
-import { NAMESPACE_PATTERN, NAMESPACE_PATTERN_MESSAGE } from "@/lib/secret-group"
+import { NAMESPACE_PATTERN, NAMESPACE_PATTERN_MESSAGE } from "@/lib/variable-group"
 
 const schema = z.object({
   name: z.string().trim().min(1, "Enter a name.").max(ENVIRONMENT_NAME_MAX),

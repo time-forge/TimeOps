@@ -6,11 +6,11 @@ using TimeOps.Api.Endpoints;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Apps;
 using TimeOps.Application.Features.Clusters;
-using TimeOps.Application.Features.SecretGroups;
+using TimeOps.Application.Features.VariableGroups;
 using TimeOps.Application.Features.Secrets;
 using TimeOps.Contracts.Apps;
 using TimeOps.Contracts.Runs;
-using TimeOps.Contracts.SecretGroups;
+using TimeOps.Contracts.VariableGroups;
 using TimeOps.Contracts.Secrets;
 using TimeOps.Domains.Entities;
 using TimeOps.Domains.Repositories;
@@ -24,20 +24,20 @@ using RunStatus = TimeOps.Contracts.Runs.RunStatus;
 
 namespace TimeOps.IntegrationTests.FeatureTests.SecretStoreTest;
 
-/// <summary>Secret groups: names unique per group, ordered attachment (last wins), scopes, and the in-use rules.</summary>
-public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<ClusterApiFactory>
+/// <summary>Variable groups: names unique per group, ordered attachment (last wins), scopes, and the in-use rules.</summary>
+public sealed class VariableGroupTests(ClusterApiFactory api) : IClassFixture<ClusterApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private const string Key = "DB_PASSWORD";
     private const string Values = "auth:\n  password: ${{ secrets.DB_PASSWORD }}";
 
-    private static string Groups(TestWorkspace ws, string suffix = "") => ws.Url(SecretGroupEndpoints.Group + suffix);
+    private static string Groups(TestWorkspace ws, string suffix = "") => ws.Url(VariableGroupEndpoints.Group + suffix);
 
-    private static Task<HttpResponseMessage> PostGroupAsync(TestWorkspace ws, string name, params SecretGroupScopeRequest[] scopes) =>
-        ws.Client.PostAsJsonAsync(Groups(ws), new CreateSecretGroupRequest(name, null, scopes), TestJson.Options, Ct);
+    private static Task<HttpResponseMessage> PostGroupAsync(TestWorkspace ws, string name, params VariableGroupScopeRequest[] scopes) =>
+        ws.Client.PostAsJsonAsync(Groups(ws), new CreateVariableGroupRequest(name, null, scopes), TestJson.Options, Ct);
 
-    private static async Task<SecretGroupResponse> GroupAsync(TestWorkspace ws, string name, params SecretGroupScopeRequest[] scopes) =>
-        await ApiAssert.Success<SecretGroupResponse>(await PostGroupAsync(ws, name, scopes));
+    private static async Task<VariableGroupResponse> GroupAsync(TestWorkspace ws, string name, params VariableGroupScopeRequest[] scopes) =>
+        await ApiAssert.Success<VariableGroupResponse>(await PostGroupAsync(ws, name, scopes));
 
     private static async Task<WorkspaceSecretResponse> SecretAsync(TestWorkspace ws, Guid? groupId, string value, string name = Key) =>
         await ApiAssert.Success<WorkspaceSecretResponse>(await ws.Client.PostAsJsonAsync(SecretRequests.Url(ws),
@@ -68,10 +68,10 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
     {
         var ws = await TestWorkspace.CreateAsync(api);
 
-        var groups = await ApiAssert.Success<List<SecretGroupResponse>>(await ws.Client.GetAsync(Groups(ws), Ct));
+        var groups = await ApiAssert.Success<List<VariableGroupResponse>>(await ws.Client.GetAsync(Groups(ws), Ct));
 
         var group = Assert.Single(groups);
-        Assert.Equal((ws.Id, SecretGroup.DefaultName, true, SecretGroupProvider.Timeops), (group.Id, group.Name, group.IsDefault, group.Provider));
+        Assert.Equal((ws.Id, VariableGroup.DefaultName, true, VariableGroupProvider.Timeops), (group.Id, group.Name, group.IsDefault, group.Provider));
         Assert.Empty(group.Scopes);
     }
 
@@ -79,14 +79,14 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
     public async Task Create_Validation_NameTaken_UnknownCluster()
     {
         var (ws, clusterId) = await SeedAsync();
-        await GroupAsync(ws, "n8n-prd", new SecretGroupScopeRequest(clusterId, "*-prd"));
+        await GroupAsync(ws, "n8n-prd", new VariableGroupScopeRequest(clusterId, "*-prd"));
 
         await ApiAssert.Error(await PostGroupAsync(ws, "N8N Prd"), HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
-        await ApiAssert.Error(await PostGroupAsync(ws, "ok", new SecretGroupScopeRequest(null, "Bad_Ns")), HttpStatusCode.BadRequest,
+        await ApiAssert.Error(await PostGroupAsync(ws, "ok", new VariableGroupScopeRequest(null, "Bad_Ns")), HttpStatusCode.BadRequest,
             CommonErrors.Codes.ValidationFailed);
-        await ApiAssert.Error(await PostGroupAsync(ws, "n8n-prd"), HttpStatusCode.Conflict, SecretGroupErrors.Codes.NameTaken);
-        await ApiAssert.Error(await PostGroupAsync(ws, "other", new SecretGroupScopeRequest(Guid.NewGuid(), "*")), HttpStatusCode.BadRequest,
-            SecretGroupErrors.Codes.ClusterUnknown);
+        await ApiAssert.Error(await PostGroupAsync(ws, "n8n-prd"), HttpStatusCode.Conflict, VariableGroupErrors.Codes.NameTaken);
+        await ApiAssert.Error(await PostGroupAsync(ws, "other", new VariableGroupScopeRequest(Guid.NewGuid(), "*")), HttpStatusCode.BadRequest,
+            VariableGroupErrors.Codes.ClusterUnknown);
     }
 
     [Fact]
@@ -98,12 +98,12 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
         var inDefault = await SecretAsync(ws, null, "dev-value");
         var inPrd = await SecretAsync(ws, prd.Id, "prd-value");
 
-        Assert.Equal((ws.Id, SecretGroup.DefaultName), (inDefault.GroupId, inDefault.GroupName));
+        Assert.Equal((ws.Id, VariableGroup.DefaultName), (inDefault.GroupId, inDefault.GroupName));
         Assert.Equal((prd.Id, "prd"), (inPrd.GroupId, inPrd.GroupName));
         await ApiAssert.Error(await ws.Client.PostAsJsonAsync(SecretRequests.Url(ws), new CreateSecretRequest(Key, "x", null, prd.Id), TestJson.Options, Ct),
             HttpStatusCode.Conflict, SecretErrors.Codes.NameTaken);
         await ApiAssert.Error(await ws.Client.PostAsJsonAsync(SecretRequests.Url(ws), new CreateSecretRequest("X", "x", null, Guid.NewGuid()), TestJson.Options, Ct),
-            HttpStatusCode.NotFound, SecretGroupErrors.Codes.NotFound);
+            HttpStatusCode.NotFound, VariableGroupErrors.Codes.NotFound);
     }
 
     [Fact]
@@ -122,8 +122,8 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
         Assert.Equal(RunStatus.Succeeded, done.Run.Status);
         Assert.Contains("prd-value", RenderedValues(ns), StringComparison.Ordinal);
         Assert.DoesNotContain("shared-value", RenderedValues(ns), StringComparison.Ordinal);
-        Assert.Equal("prd", done.SecretGroups[Key]);
-        Assert.Equal(["shared", "prd"], app.SecretGroups.Select(g => g.Name));
+        Assert.Equal("prd", done.VariableGroups[Key]);
+        Assert.Equal(["shared", "prd"], app.VariableGroups.Select(g => g.Name));
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
             AppErrors.Codes.SecretUnknown);
         Assert.Contains(Key, error.Message, StringComparison.Ordinal);
         await ApiAssert.Error(await AppTests.PostAsync(ws, Chart(clusterId, Ns(), [Guid.NewGuid()])), HttpStatusCode.BadRequest,
-            AppErrors.Codes.SecretGroupUnknown);
+            AppErrors.Codes.VariableGroupUnknown);
         await ApiAssert.Error(await AppTests.PostAsync(ws, Chart(clusterId, Ns(), [prd.Id, prd.Id])), HttpStatusCode.BadRequest,
             CommonErrors.Codes.ValidationFailed);
     }
@@ -148,20 +148,20 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
     {
         var (ws, clusterId) = await SeedAsync();
         var other = await ClusterRequests.CreateAsync(ws, "other");
-        var prd = await GroupAsync(ws, "prd", new SecretGroupScopeRequest(clusterId, "*-prd"));
+        var prd = await GroupAsync(ws, "prd", new VariableGroupScopeRequest(clusterId, "*-prd"));
         await SecretAsync(ws, prd.Id, "prd-value");
 
         await ApiAssert.Error(await AppTests.PostAsync(ws, Chart(clusterId, "shop-dev", [prd.Id])), HttpStatusCode.BadRequest,
-            AppErrors.Codes.SecretGroupNotAllowed);
+            AppErrors.Codes.VariableGroupNotAllowed);
         await ApiAssert.Error(await AppTests.PostAsync(ws, Chart(other.Id, "shop-prd", [prd.Id])), HttpStatusCode.BadRequest,
-            AppErrors.Codes.SecretGroupNotAllowed);
+            AppErrors.Codes.VariableGroupNotAllowed);
         var app = await AppTests.CreateAsync(ws, Chart(clusterId, "shop-prd", [prd.Id]));
 
         await ApiAssert.Error(await ws.Client.PutAsJsonAsync(Groups(ws, $"/{prd.Id}"),
-                new UpdateSecretGroupRequest(null, [new SecretGroupScopeRequest(clusterId, "*-live")]), TestJson.Options, Ct),
-            HttpStatusCode.Conflict, SecretGroupErrors.Codes.ScopeExcludesApps);
-        var widened = await ApiAssert.Success<SecretGroupResponse>(await ws.Client.PutAsJsonAsync(Groups(ws, $"/{prd.Id}"),
-            new UpdateSecretGroupRequest("prod values", [new SecretGroupScopeRequest(clusterId, "*-prd"), new SecretGroupScopeRequest(null, "*-live")]),
+                new UpdateVariableGroupRequest(null, [new VariableGroupScopeRequest(clusterId, "*-live")]), TestJson.Options, Ct),
+            HttpStatusCode.Conflict, VariableGroupErrors.Codes.ScopeExcludesApps);
+        var widened = await ApiAssert.Success<VariableGroupResponse>(await ws.Client.PutAsJsonAsync(Groups(ws, $"/{prd.Id}"),
+            new UpdateVariableGroupRequest("prod values", [new VariableGroupScopeRequest(clusterId, "*-prd"), new VariableGroupScopeRequest(null, "*-live")]),
             TestJson.Options, Ct));
         Assert.Equal(2, widened.Scopes.Count);
         Assert.Equal(app.Name, Assert.Single(widened.UsedBy).AppName);
@@ -178,7 +178,7 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
         using (var scope = api.Services.CreateScope())
         {
             // Bypasses the service check on purpose: scopes can also change between a save and a run.
-            var groups = scope.ServiceProvider.GetRequiredService<ISecretGroupRepository>();
+            var groups = scope.ServiceProvider.GetRequiredService<IVariableGroupRepository>();
             var group = (await groups.FindAsync(ws.Id, prd.Id, Ct))!;
             group.Update(null, [(clusterId, "*-prd", null)], "tester", DateTime.UtcNow);
             await groups.SaveChangesAsync(Ct);
@@ -208,7 +208,7 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
         var reordered = await ApiAssert.Success<AppResponse>(await PutAppAsync(ws, app.Id, Update([b.Id, a.Id])));
 
         Assert.True(reordered.SecretsChanged);
-        Assert.Equal(["b", "a"], reordered.SecretGroups.Select(g => g.Name));
+        Assert.Equal(["b", "a"], reordered.VariableGroups.Select(g => g.Name));
     }
 
     [Fact]
@@ -228,7 +228,7 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
 
         var skipped = await ApiAssert.Success<List<SecretApplyResultResponse>>(await ws.Client.PostAsJsonAsync(
             SecretRequests.Url(ws, $"/{shadowed.Id}/apply"), new ApplySecretRequest([app.Id]), TestJson.Options, Ct));
-        Assert.Equal(SecretApplyItemStatus.Skipped, Assert.Single(skipped).Status);
+        Assert.Equal(ApplyItemStatus.Skipped, Assert.Single(skipped).Status);
 
         await ApiAssert.Error(await ws.Client.DeleteAsync(SecretRequests.Url(ws, $"/{winner.Id}"), Ct), HttpStatusCode.Conflict, SecretErrors.Codes.InUse);
         Assert.Equal(HttpStatusCode.NoContent, (await ws.Client.DeleteAsync(SecretRequests.Url(ws, $"/{shadowed.Id}"), Ct)).StatusCode);
@@ -244,26 +244,26 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
         await AppTests.CreateAsync(ws, Chart(clusterId, Ns(), [attached.Id], values: "replicas: 1"));
         var empty = await GroupAsync(ws, "empty");
 
-        await ApiAssert.Error(await ws.Client.DeleteAsync(Groups(ws, $"/{ws.Id}"), Ct), HttpStatusCode.Conflict, SecretGroupErrors.Codes.Default);
-        await ApiAssert.Error(await ws.Client.DeleteAsync(Groups(ws, $"/{full.Id}"), Ct), HttpStatusCode.Conflict, SecretGroupErrors.Codes.NotEmpty);
-        await ApiAssert.Error(await ws.Client.DeleteAsync(Groups(ws, $"/{attached.Id}"), Ct), HttpStatusCode.Conflict, SecretGroupErrors.Codes.InUse);
+        await ApiAssert.Error(await ws.Client.DeleteAsync(Groups(ws, $"/{ws.Id}"), Ct), HttpStatusCode.Conflict, VariableGroupErrors.Codes.Default);
+        await ApiAssert.Error(await ws.Client.DeleteAsync(Groups(ws, $"/{full.Id}"), Ct), HttpStatusCode.Conflict, VariableGroupErrors.Codes.NotEmpty);
+        await ApiAssert.Error(await ws.Client.DeleteAsync(Groups(ws, $"/{attached.Id}"), Ct), HttpStatusCode.Conflict, VariableGroupErrors.Codes.InUse);
         Assert.Equal(HttpStatusCode.NoContent, (await ws.Client.DeleteAsync(Groups(ws, $"/{empty.Id}"), Ct)).StatusCode);
 
         using var scope = api.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TimeOps.Infra.Contexts.AppDbContext>();
         var actions = await db.Set<AuditEvent>().AsNoTracking().Where(e => e.WorkspaceId == ws.Id && e.TargetKey == empty.Id.ToString())
             .Select(e => e.Action).ToListAsync(Ct);
-        Assert.Equal([AuditActions.SecretGroupCreate, AuditActions.SecretGroupDelete], actions.Order());
+        Assert.Equal([AuditActions.VariableGroupCreate, AuditActions.VariableGroupDelete], actions.Order());
     }
 
     [Fact]
     public async Task ClusterNamedByAScope_CannotBeDeleted()
     {
         var (ws, clusterId) = await SeedAsync();
-        await GroupAsync(ws, "prd", new SecretGroupScopeRequest(clusterId, "*"));
+        await GroupAsync(ws, "prd", new VariableGroupScopeRequest(clusterId, "*"));
 
         var error = await ApiAssert.Error(await ws.Client.DeleteAsync(ClusterRequests.ById(ws, clusterId), Ct), HttpStatusCode.Conflict,
-            ClusterErrors.Codes.UsedBySecretGroup);
+            ClusterErrors.Codes.UsedByVariableGroup);
 
         Assert.Contains("prd", error.Message, StringComparison.Ordinal);
     }
@@ -275,31 +275,31 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
         var group = await GroupAsync(ws, "prd");
         var missing = Guid.NewGuid();
 
-        await ApiAssert.Error(await ws.Client.PutAsJsonAsync(Groups(ws, $"/{missing}"), new UpdateSecretGroupRequest(null, null), TestJson.Options, Ct),
-            HttpStatusCode.NotFound, SecretGroupErrors.Codes.NotFound);
-        await ApiAssert.Error(await ws.Client.DeleteAsync(Groups(ws, $"/{missing}"), Ct), HttpStatusCode.NotFound, SecretGroupErrors.Codes.NotFound);
+        await ApiAssert.Error(await ws.Client.PutAsJsonAsync(Groups(ws, $"/{missing}"), new UpdateVariableGroupRequest(null, null), TestJson.Options, Ct),
+            HttpStatusCode.NotFound, VariableGroupErrors.Codes.NotFound);
+        await ApiAssert.Error(await ws.Client.DeleteAsync(Groups(ws, $"/{missing}"), Ct), HttpStatusCode.NotFound, VariableGroupErrors.Codes.NotFound);
         await ApiAssert.Error(await ws.Client.PutAsJsonAsync(Groups(ws, $"/{group.Id}"),
-                new UpdateSecretGroupRequest(null, [new SecretGroupScopeRequest(Guid.NewGuid(), "*")]), TestJson.Options, Ct),
-            HttpStatusCode.BadRequest, SecretGroupErrors.Codes.ClusterUnknown);
+                new UpdateVariableGroupRequest(null, [new VariableGroupScopeRequest(Guid.NewGuid(), "*")]), TestJson.Options, Ct),
+            HttpStatusCode.BadRequest, VariableGroupErrors.Codes.ClusterUnknown);
     }
 
     [Fact]
     public async Task Update_NullScopes_KeepsThem_EmptyClearsThem_AndIsAudited()
     {
         var (ws, clusterId) = await SeedAsync();
-        var group = await GroupAsync(ws, "prd", new SecretGroupScopeRequest(clusterId, "*-prd"));
+        var group = await GroupAsync(ws, "prd", new VariableGroupScopeRequest(clusterId, "*-prd"));
 
-        var kept = await ApiAssert.Success<SecretGroupResponse>(await ws.Client.PutAsJsonAsync(Groups(ws, $"/{group.Id}"),
-            new UpdateSecretGroupRequest("prod", null), TestJson.Options, Ct));
-        var cleared = await ApiAssert.Success<SecretGroupResponse>(await ws.Client.PutAsJsonAsync(Groups(ws, $"/{group.Id}"),
-            new UpdateSecretGroupRequest("prod", []), TestJson.Options, Ct));
+        var kept = await ApiAssert.Success<VariableGroupResponse>(await ws.Client.PutAsJsonAsync(Groups(ws, $"/{group.Id}"),
+            new UpdateVariableGroupRequest("prod", null), TestJson.Options, Ct));
+        var cleared = await ApiAssert.Success<VariableGroupResponse>(await ws.Client.PutAsJsonAsync(Groups(ws, $"/{group.Id}"),
+            new UpdateVariableGroupRequest("prod", []), TestJson.Options, Ct));
 
         Assert.Equal(("prod", "*-prd"), (kept.Description, Assert.Single(kept.Scopes).NamespacePattern));
         Assert.Empty(cleared.Scopes);
         using var scope = api.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TimeOps.Infra.Contexts.AppDbContext>();
         Assert.Equal(2, await db.Set<AuditEvent>().AsNoTracking()
-            .CountAsync(e => e.WorkspaceId == ws.Id && e.TargetKey == group.Id.ToString() && e.Action == AuditActions.SecretGroupUpdate, Ct));
+            .CountAsync(e => e.WorkspaceId == ws.Id && e.TargetKey == group.Id.ToString() && e.Action == AuditActions.VariableGroupUpdate, Ct));
     }
 
     [Fact]
@@ -326,7 +326,7 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
         var onPrd = await ApiAssert.Success<List<SecretApplyResultResponse>>(await ws.Client.PostAsJsonAsync(
             SecretRequests.Url(ws, $"/{inPrd.Id}/apply"), new ApplySecretRequest([app.Id]), TestJson.Options, Ct));
 
-        Assert.Equal(SecretApplyItemStatus.Skipped, Assert.Single(onPrd).Status);
+        Assert.Equal(ApplyItemStatus.Skipped, Assert.Single(onPrd).Status);
         // In use both ways: the current groups resolve prd's, the last apply resolves default's.
         await ApiAssert.Error(await ws.Client.DeleteAsync(SecretRequests.Url(ws, $"/{inDefault.Id}"), Ct), HttpStatusCode.Conflict, SecretErrors.Codes.InUse);
         await ApiAssert.Error(await ws.Client.DeleteAsync(SecretRequests.Url(ws, $"/{inPrd.Id}"), Ct), HttpStatusCode.Conflict, SecretErrors.Codes.InUse);
@@ -338,7 +338,7 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
         var keep = await TestWorkspace.CreateAsync(api); // never the last workspace
         var ws = await TestWorkspace.CreateAsync(api);
         var clusterId = (await ClusterRequests.CreateAsync(ws)).Id;
-        var prd = await GroupAsync(ws, "prd", new SecretGroupScopeRequest(clusterId, "*"));
+        var prd = await GroupAsync(ws, "prd", new VariableGroupScopeRequest(clusterId, "*"));
         await SecretAsync(ws, prd.Id, "prd-value");
         await AppTests.CreateAsync(ws, Chart(clusterId, Ns(), [prd.Id]));
 
@@ -346,7 +346,7 @@ public sealed class SecretGroupTests(ClusterApiFactory api) : IClassFixture<Clus
 
         using var scope = api.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TimeOps.Infra.Contexts.AppDbContext>();
-        Assert.False(await db.Set<SecretGroup>().AnyAsync(g => g.WorkspaceId == ws.Id, Ct));
+        Assert.False(await db.Set<VariableGroup>().AnyAsync(g => g.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<WorkspaceSecret>().AnyAsync(s => s.WorkspaceId == ws.Id, Ct));
         Assert.False(await db.Set<App>().AnyAsync(a => a.WorkspaceId == ws.Id, Ct));
     }

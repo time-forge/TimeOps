@@ -211,7 +211,7 @@ dbPassword: ${{ secrets.DB_PASSWORD }}
 
 ### One chart, several environments: variable groups
 
-Secrets and [variables](../variables.md) live in **groups**. Every workspace has a `default` group; create more on **Secrets → Groups**, typically one
+Secrets and [variables](../variables.md) live in **groups**. Every workspace has a `default` group; create more on **Configuration → Variable groups**, typically one
 per environment, and give each the **same secret names** with different values:
 
 | Group        | `DB_PASSWORD`           |
@@ -285,7 +285,7 @@ set yourself (`kubectl delete … -l timeops.io/app=$OLD`, CRDs excepted) before
 | Render fails: chart or version not found                                                             | Wrong repository URL, chart name or version. Check them with the commands in the source's guide.                                                                                                       |
 | Render fails: `unauthorized` / `401` / `403`                                                         | The repository or registry is private. Private sources are not supported yet.                                                                                                                          |
 | Render fails: `helm` not found                                                                       | The TimeOps server has no `helm` command. Ask your administrator.                                                                                                                                      |
-| Saving fails: variable group not allowed                                                               | The group's scopes do not include this cluster / namespace. Attach another group, or widen the group's scopes on **Secrets → Groups**.                                                                 |
+| Saving fails: variable group not allowed                                                               | The group's scopes do not include this cluster / namespace. Attach another group, or widen the group's scopes on **Configuration → Variable groups**.                                                                 |
 | Plan fails: the rendered manifests reference a secret that is not in the application's variable groups | The chart itself references that name. Create the secret in an attached group, or attach the group that holds it.                                                                                      |
 | Plan fails: secrets referenced outside a Secret                                                      | The chart puts `${{ secrets.… }}` in a Deployment or a ConfigMap. Move it into a Secret, or set the value in the application's values instead.                                                         |
 | Plan shows `conflict`                                                                                | An object with the same name exists. No owner: remove it, or turn on **Adopt existing objects**. Another application's: see [Conflicts with another application](#conflicts-with-another-application). |

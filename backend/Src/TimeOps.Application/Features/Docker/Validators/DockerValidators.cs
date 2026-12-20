@@ -20,7 +20,7 @@ internal static class DockerValidation
     private const string NoServicesMessage = "The compose file needs a `services` mapping with at least one service.";
     private const string ServicesKey = "services";
     private const string ComposeProperty = "Compose";
-    private const string SecretGroupIdsProperty = "SecretGroupIds";
+    private const string VariableGroupIdsProperty = "VariableGroupIds";
     private static readonly string TooManyNamesMessage =
         $"Too many secret references: at most {App.MaxSecretNames} names and {App.SecretNamesJsonMaxLength} characters of names in all.";
     private static readonly string TooManyVariablesMessage =
@@ -98,14 +98,14 @@ internal static class DockerValidation
             }));
     }
 
-    /// <summary>Optional ordered group ids: 1 to <see cref="App.MaxSecretGroups"/>, no empty id, no repeat.</summary>
-    public static void SecretGroups<T>(AbstractValidator<T> v, Func<T, IReadOnlyList<Guid>?> groupIds) =>
+    /// <summary>Optional ordered group ids: 1 to <see cref="App.MaxVariableGroups"/>, no empty id, no repeat.</summary>
+    public static void VariableGroups<T>(AbstractValidator<T> v, Func<T, IReadOnlyList<Guid>?> groupIds) =>
         v.RuleFor(x => groupIds(x))
-            .Must(ids => ids is null || ids.Count is > 0 and <= App.MaxSecretGroups)
-            .WithMessage($"Attach between 1 and {App.MaxSecretGroups} variable groups.")
+            .Must(ids => ids is null || ids.Count is > 0 and <= App.MaxVariableGroups)
+            .WithMessage($"Attach between 1 and {App.MaxVariableGroups} variable groups.")
             .Must(ids => ids is null || (ids.All(id => id != Guid.Empty) && ids.Distinct().Count() == ids.Count))
             .WithMessage("Attach each variable group once.")
-            .OverridePropertyName(SecretGroupIdsProperty);
+            .OverridePropertyName(VariableGroupIdsProperty);
 
     private static string? Problem(string text)
     {
@@ -146,7 +146,7 @@ public sealed class CreateDockerAppRequestValidator : AbstractValidator<CreateDo
         RuleFor(x => x.Template).MaximumLength(DockerApp.TemplateMaxLength);
         When(x => x.Compose is not null, () => DockerValidation.Compose(this, x => x.Compose));
         DockerValidation.Timeout(this, x => x.TimeoutSeconds);
-        DockerValidation.SecretGroups(this, x => x.SecretGroupIds);
+        DockerValidation.VariableGroups(this, x => x.VariableGroupIds);
         DockerValidation.Limits(this, x => x.Limits);
     }
 }
@@ -159,7 +159,7 @@ public sealed class UpdateDockerAppRequestValidator : AbstractValidator<UpdateDo
             .WithMessage("Send the compose file (compose applications) or the inputs (template applications).");
         When(x => x.Compose is not null, () => DockerValidation.Compose(this, x => x.Compose));
         DockerValidation.Timeout(this, x => x.TimeoutSeconds);
-        DockerValidation.SecretGroups(this, x => x.SecretGroupIds);
+        DockerValidation.VariableGroups(this, x => x.VariableGroupIds);
         DockerValidation.Limits(this, x => x.Limits);
     }
 }

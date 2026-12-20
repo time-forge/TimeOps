@@ -28,7 +28,7 @@ public sealed class DockerAppRunService(
     IRunLogBuffer buffer,
     IRunEvents events,
     ISecretProtector secrets,
-    ISecretGroupRepository secretGroups,
+    IVariableGroupRepository variableGroups,
     IEnvironmentRepository environments,
     IValidator<StartDockerAppRunRequest> startValidator,
     IValidator<DockerAppRunListRequest> listValidator,
@@ -59,7 +59,7 @@ public sealed class DockerAppRunService(
             return EnvironmentErrors.ConfirmationRequired(environment.Name);
 
         var compose = app.ComposeCiphertext;
-        var groupIds = app.SecretGroupIdsJson();
+        var groupIds = app.VariableGroupIdsJson();
         var templateValues = app.TemplateValuesCiphertext;
         var configVersion = app.ConfigVersion;
         if (request.FromRunId is { } fromRunId)
@@ -68,7 +68,7 @@ public sealed class DockerAppRunService(
             if (from is null) return DockerAppRunErrors.NotFound(fromRunId);
             if (from.AppId != app.Id) return DockerAppRunErrors.OtherApplication(fromRunId);
             compose = from.ComposeCiphertext;
-            groupIds = from.SecretGroupIdsJson;
+            groupIds = from.VariableGroupIdsJson;
             templateValues = from.TemplateValuesCiphertext;
             configVersion = from.ConfigVersion;
         }
@@ -117,7 +117,7 @@ public sealed class DockerAppRunService(
         if (run is null) return DockerAppRunErrors.NotFound(runId);
         var applied = SecretVersions.Read(run.SecretVersionsJson, run.WorkspaceId);
         var variables = VariableValues.Read(run.VariableValuesJson);
-        var groupNames = (await secretGroups.ListByIdsAsync(workspaceId,
+        var groupNames = (await variableGroups.ListByIdsAsync(workspaceId,
                 [.. applied.Values.Select(a => a.GroupId).Concat(variables.Values.Select(v => v.GroupId)).Distinct()], ct))
             .ToDictionary(g => g.Id, g => g.Name);
         return new DockerAppRunDetailResponse(run.ToResponse(), AppRunRecords.ReadSteps(run.StepsJson), DockerMappings.ReadChanges(run.ChangesJson),

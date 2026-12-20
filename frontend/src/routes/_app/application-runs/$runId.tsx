@@ -68,7 +68,8 @@ function AppRunPage() {
     )
   }
 
-  const { run, steps, objects, snapshot, warnings, secretVersions, secretGroups, variables } = data
+  const { run, steps, objects, snapshot, warnings, secretVersions, variableGroups, variables } =
+    data
   const runAgain = () =>
     start.mutate(
       {
@@ -137,8 +138,8 @@ function AppRunPage() {
               <span className="font-mono">
                 {usedSecrets
                   .map(([name, version]) =>
-                    secretGroups[name]
-                      ? `${name} v${version} (${secretGroups[name]})`
+                    variableGroups[name]
+                      ? `${name} v${version} (${variableGroups[name]})`
                       : `${name} v${version}`
                   )
                   .join(", ")}

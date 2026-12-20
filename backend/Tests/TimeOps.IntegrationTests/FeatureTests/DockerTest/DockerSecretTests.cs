@@ -4,11 +4,11 @@ using System.Text;
 using TimeOps.Api.Endpoints;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Docker;
-using TimeOps.Application.Features.SecretGroups;
+using TimeOps.Application.Features.VariableGroups;
 using TimeOps.Application.Features.Secrets;
 using TimeOps.Contracts.Docker;
 using TimeOps.Contracts.Runs;
-using TimeOps.Contracts.SecretGroups;
+using TimeOps.Contracts.VariableGroups;
 using TimeOps.IntegrationTests.FeatureTests.SecretStoreTest;
 using TimeOps.IntegrationTests.FeatureTests.ServerTest;
 using TimeOps.IntegrationTests.Infrastructure;
@@ -27,7 +27,7 @@ public sealed class DockerSecretTests(DockerApiFactory api) : IClassFixture<Dock
 
     private static string AppsUrl(TestWorkspace ws) => ws.Url(DockerAppEndpoints.Group);
     private static string AppUrl(TestWorkspace ws, Guid id) => ws.Url($"{DockerAppEndpoints.Group}/{id}");
-    private static string GroupsUrl(TestWorkspace ws, string suffix = "") => ws.Url(SecretGroupEndpoints.Group + suffix);
+    private static string GroupsUrl(TestWorkspace ws, string suffix = "") => ws.Url(VariableGroupEndpoints.Group + suffix);
 
     private async Task<(TestWorkspace Ws, DockerHostResponse Host, string HostName)> HostAsync()
     {
@@ -65,13 +65,13 @@ public sealed class DockerSecretTests(DockerApiFactory api) : IClassFixture<Dock
         await SecretRequests.CreateAsync(ws, "DB_PASSWORD", Value);
         var app = await ApiAssert.Success<DockerAppResponse>(await PostAppAsync(ws, host.Id, Compose));
         Assert.Equal(["DB_PASSWORD"], app.SecretRefs);
-        Assert.Equal([ws.Id], app.SecretGroupIds);
+        Assert.Equal([ws.Id], app.VariableGroupIds);
 
         var done = await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
 
         Assert.Equal(RunStatus.Succeeded, done.Run.Status);
         Assert.Equal(1, done.SecretVersions["DB_PASSWORD"]);
-        Assert.Equal("default", done.SecretGroups["DB_PASSWORD"]);
+        Assert.Equal("default", done.VariableGroups["DB_PASSWORD"]);
         var hostCompose = api.Docker.Files[hostName][app.ComposeProject];
         Assert.Contains("${TIMEOPS_SECRET_DB_PASSWORD}", hostCompose);
         Assert.Contains("$${{ not.a.secret }}", hostCompose); // compose reads $$ as a literal $
@@ -100,27 +100,27 @@ public sealed class DockerSecretTests(DockerApiFactory api) : IClassFixture<Dock
         await ApiAssert.Error(await PostAppAsync(ws, host.Id, Compose.Replace("secrets.DB_PASSWORD", "secret.db-password")),
             HttpStatusCode.BadRequest, CommonErrors.Codes.ValidationFailed);
         await ApiAssert.Error(await PostAppAsync(ws, host.Id, Compose, [Guid.NewGuid()]), HttpStatusCode.BadRequest,
-            DockerAppErrors.Codes.SecretGroupUnknown);
+            DockerAppErrors.Codes.VariableGroupUnknown);
     }
 
     [Fact]
     public async Task Groups_WithScopes_CannotBeAttached_AndAttachedGroupsStayUnscopedAndCannotBeDeleted()
     {
         var (ws, host, _) = await HostAsync();
-        var scoped = await ApiAssert.Success<SecretGroupResponse>(await ws.Client.PostAsJsonAsync(GroupsUrl(ws),
-            new CreateSecretGroupRequest("prod-only", null, [new SecretGroupScopeRequest(null, "prod-*")]), TestJson.Options, Ct));
+        var scoped = await ApiAssert.Success<VariableGroupResponse>(await ws.Client.PostAsJsonAsync(GroupsUrl(ws),
+            new CreateVariableGroupRequest("prod-only", null, [new VariableGroupScopeRequest(null, "prod-*")]), TestJson.Options, Ct));
         await ApiAssert.Error(await PostAppAsync(ws, host.Id, "services:\n  web:\n    image: nginx\n", [ws.Id, scoped.Id]),
-            HttpStatusCode.BadRequest, DockerAppErrors.Codes.SecretGroupScoped);
+            HttpStatusCode.BadRequest, DockerAppErrors.Codes.VariableGroupScoped);
 
-        var shared = await ApiAssert.Success<SecretGroupResponse>(await ws.Client.PostAsJsonAsync(GroupsUrl(ws),
-            new CreateSecretGroupRequest("shared", null, null), TestJson.Options, Ct));
+        var shared = await ApiAssert.Success<VariableGroupResponse>(await ws.Client.PostAsJsonAsync(GroupsUrl(ws),
+            new CreateVariableGroupRequest("shared", null, null), TestJson.Options, Ct));
         await ApiAssert.Success<DockerAppResponse>(await PostAppAsync(ws, host.Id, "services:\n  web:\n    image: nginx\n", [ws.Id, shared.Id]));
 
         await ApiAssert.Error(await ws.Client.PutAsJsonAsync(GroupsUrl(ws, $"/{shared.Id}"),
-                new UpdateSecretGroupRequest(null, [new SecretGroupScopeRequest(null, "*")]), TestJson.Options, Ct),
-            HttpStatusCode.Conflict, SecretGroupErrors.Codes.ScopeExcludesApps);
+                new UpdateVariableGroupRequest(null, [new VariableGroupScopeRequest(null, "*")]), TestJson.Options, Ct),
+            HttpStatusCode.Conflict, VariableGroupErrors.Codes.ScopeExcludesApps);
         var inUse = await ApiAssert.Error(await ws.Client.DeleteAsync(GroupsUrl(ws, $"/{shared.Id}"), Ct), HttpStatusCode.Conflict,
-            SecretGroupErrors.Codes.InUse);
+            VariableGroupErrors.Codes.InUse);
         Assert.Contains("shop", inUse.Message);
     }
 

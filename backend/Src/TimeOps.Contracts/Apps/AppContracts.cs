@@ -49,7 +49,7 @@ public sealed record CreateAppRequest(
     int? TimeoutSeconds,
     string? ManagedSecretName = null,
     IReadOnlyList<string>? ManagedSecretKeys = null,
-    IReadOnlyList<Guid>? SecretGroupIds = null,
+    IReadOnlyList<Guid>? VariableGroupIds = null,
     AppGitSourceRequest? Git = null,
     Guid? EnvironmentId = null);
 
@@ -66,7 +66,7 @@ public sealed record UpdateAppRequest(
     int? TimeoutSeconds,
     string? ManagedSecretName = null,
     IReadOnlyList<string>? ManagedSecretKeys = null,
-    IReadOnlyList<Guid>? SecretGroupIds = null,
+    IReadOnlyList<Guid>? VariableGroupIds = null,
     AppGitSourceRequest? Git = null,
     Guid? EnvironmentId = null);
 
@@ -74,9 +74,9 @@ public sealed record UpdateAppRequest(
 /// <param name="SecretsChanged">A referenced name resolves to another secret or version (or the references changed) since the last successful apply.</param>
 /// <param name="VariableRefs">As <paramref name="SecretRefs"/>, for workspace variables.</param>
 /// <param name="VariablesChanged">A referenced variable resolves to another group or value (or the references changed) since the last successful apply.</param>
-/// <param name="SecretGroups">Attached secret groups in resolution order.</param>
+/// <param name="VariableGroups">Attached variable groups in resolution order.</param>
 /// <param name="SourceChanged">
-/// The application was applied and its source, version, values, managed Secret or secret groups changed since the last
+/// The application was applied and its source, version, values, managed Secret or variable groups changed since the last
 /// successful apply (an apply would deploy something else). Changes made in the cluster are not detected.
 /// </param>
 public sealed record AppResponse(
@@ -105,7 +105,7 @@ public sealed record AppResponse(
     string? ManagedSecretName,
     IReadOnlyList<string> ManagedSecretKeys,
     bool SecretsChanged,
-    IReadOnlyList<AppSecretGroupResponse> SecretGroups,
+    IReadOnlyList<AppVariableGroupResponse> VariableGroups,
     bool SourceChanged,
     IReadOnlyList<string> VariableRefs,
     bool VariablesChanged,
@@ -116,8 +116,8 @@ public sealed record AppResponse(
 /// <param name="Protected">Apply and uninstall need <see cref="StartAppRunRequest"/>'s <c>ConfirmEnvironment</c> = <see cref="Name"/>.</param>
 public sealed record AppEnvironmentResponse(Guid Id, string Name, string Color, bool Protected);
 
-/// <summary>An attached secret group, in resolution order (the last one holding a name wins).</summary>
-public sealed record AppSecretGroupResponse(Guid Id, string Name);
+/// <summary>An attached variable group, in resolution order (the last one holding a name wins).</summary>
+public sealed record AppVariableGroupResponse(Guid Id, string Name);
 
 /// <summary>A row of the applications list (no values or YAML).</summary>
 public sealed record AppSummaryResponse(

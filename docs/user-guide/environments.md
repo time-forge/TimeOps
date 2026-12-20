@@ -150,7 +150,7 @@ follows the rules of the chosen Docker host, and the Docker apps list has the sa
 
 ## Variable groups by environment
 
-In **Configuration → Secrets → Groups**, a scope of a group can name an environment (Kubernetes applications only for now;
+In **Configuration → Variable groups**, a scope of a group can name an environment (Kubernetes applications only for now;
 Docker apps attach only groups without scopes) (the **Environment** column of the
 scope row; **Any environment** = no limit). A group scoped to `production` can only be attached to applications of
 `production`, so a dev application can never read production passwords. The check runs when the application is saved

@@ -24,7 +24,7 @@ public sealed class AppService(
     IWorkspaceRepository workspaces,
     IWorkspaceSecretRepository workspaceSecrets,
     IWorkspaceVariableRepository workspaceVariables,
-    ISecretGroupRepository secretGroups,
+    IVariableGroupRepository variableGroups,
     IEnvironmentRepository environments,
     ISourceRepositoryRepository sourceRepositories,
     ISecretResolutionService resolution,
@@ -90,7 +90,7 @@ public sealed class AppService(
         var placed = await PlaceAsync(workspaceId, request.EnvironmentId, cluster.Id, request.Namespace, ct);
         if (placed.IsFailed) return placed.ToResult<AppResponse>();
         // No groups = the default group, whose id is the workspace id.
-        var groupIds = request.SecretGroupIds ?? [workspaceId];
+        var groupIds = request.VariableGroupIds ?? [workspaceId];
         var allowed = await CheckGroupsAsync(workspaceId, groupIds, cluster.Id, cluster.Name, request.Namespace, request.EnvironmentId, ct);
         if (allowed.IsFailed) return allowed.ToResult<AppResponse>();
         var git = request.Git.ToDomain(request.SourceType);
@@ -105,7 +105,7 @@ public sealed class AppService(
             request.TimeoutSeconds ?? App.DefaultTimeoutSeconds, actor, Now, git);
         SetSecrets(app, references.Value.Secrets, request.ManagedSecretName, request.ManagedSecretKeys);
         app.SetVariableRefs(references.Value.Variables);
-        app.SetSecretGroups(groupIds);
+        app.SetVariableGroups(groupIds);
         app.SetEnvironment(request.EnvironmentId);
         await apps.AddAsync(app, ct);
         await apps.SaveChangesAsync(ct);
@@ -125,7 +125,7 @@ public sealed class AppService(
         // Like every field of the update, the environment is replaced: null = none. Rules are checked on every save.
         var placed = await PlaceAsync(workspaceId, request.EnvironmentId, app.ClusterId, app.Namespace, ct);
         if (placed.IsFailed) return placed.ToResult<AppResponse>();
-        var groupIds = request.SecretGroupIds ?? app.SecretGroupIds();
+        var groupIds = request.VariableGroupIds ?? app.VariableGroupIds();
         var cluster = await clusters.FindAsync(workspaceId, app.ClusterId, ct);
         var allowed = await CheckGroupsAsync(workspaceId, groupIds, app.ClusterId, cluster?.Name ?? app.ClusterId.ToString(), app.Namespace,
             request.EnvironmentId, ct);
@@ -141,7 +141,7 @@ public sealed class AppService(
             request.AdoptExisting, request.OverwriteSecrets, request.TimeoutSeconds ?? app.TimeoutSeconds, actor, Now, git);
         SetSecrets(app, references.Value.Secrets, request.ManagedSecretName, request.ManagedSecretKeys);
         app.SetVariableRefs(references.Value.Variables);
-        app.SetSecretGroups(groupIds);
+        app.SetVariableGroups(groupIds);
         app.SetEnvironment(request.EnvironmentId);
         await apps.SaveChangesAsync(ct);
         return await ResponseAsync(app, cluster?.Name, ct);
@@ -168,14 +168,14 @@ public sealed class AppService(
     private async Task<AppResponse> ResponseAsync(App app, string? clusterName, CancellationToken ct)
     {
         var refs = app.SecretRefs();
-        var groupIds = app.SecretGroupIds();
+        var groupIds = app.VariableGroupIds();
         var current = (await resolution.ResolveAsync(app.WorkspaceId, groupIds, refs, ct)).AppliedAll();
         var last = await apps.FindLastSuccessfulApplyAsync(app.WorkspaceId, app.Id, ct);
         var changed = AppSecretReferences.Changed(refs, last, current);
         var variableRefs = app.VariableRefs();
         var variablesChanged = VariableReferences.Changed(variableRefs, last is not null, last?.VariableValuesJson,
             (await variableResolution.ResolveAsync(app.WorkspaceId, groupIds, variableRefs, ct)).AppliedAll());
-        var groupNames = (await secretGroups.ListByIdsAsync(app.WorkspaceId, groupIds, ct)).ToDictionary(g => g.Id, g => g.Name);
+        var groupNames = (await variableGroups.ListByIdsAsync(app.WorkspaceId, groupIds, ct)).ToDictionary(g => g.Id, g => g.Name);
         var source = secrets.Reveal(app.WorkspaceId, app.YamlCiphertext, app.ValuesCiphertext);
         // Only while something is deployed: after an uninstall the last apply describes objects that are gone.
         var sourceChanged = last is not null && app.InventoryCount > 0
@@ -206,11 +206,11 @@ public sealed class AppService(
     private async Task<Result> CheckGroupsAsync(Guid workspaceId, IReadOnlyList<Guid> groupIds, Guid clusterId, string clusterName, string @namespace,
         Guid? environmentId, CancellationToken ct)
     {
-        var groups = await secretGroups.ListByIdsAsync(workspaceId, groupIds, ct);
+        var groups = await variableGroups.ListByIdsAsync(workspaceId, groupIds, ct);
         var unknown = groupIds.Where(id => groups.All(g => g.Id != id)).ToList();
-        if (unknown.Count > 0) return AppErrors.SecretGroupUnknown(unknown);
+        if (unknown.Count > 0) return AppErrors.VariableGroupUnknown(unknown);
         var denied = SecretResolution.Denied(groups, clusterId, @namespace, environmentId);
-        return denied.Count > 0 ? AppErrors.SecretGroupNotAllowed(denied.Select(g => g.Name), clusterName, @namespace) : Result.Ok();
+        return denied.Count > 0 ? AppErrors.VariableGroupNotAllowed(denied.Select(g => g.Name), clusterName, @namespace) : Result.Ok();
     }
 
     /// <summary>Names the request references; the two kinds never fall back to each other.</summary>

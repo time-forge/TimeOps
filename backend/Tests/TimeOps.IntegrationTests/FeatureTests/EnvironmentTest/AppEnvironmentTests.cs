@@ -6,7 +6,7 @@ using TimeOps.Application.Features.Environments;
 using TimeOps.Contracts.Apps;
 using TimeOps.Contracts.Common;
 using TimeOps.Contracts.Environments;
-using TimeOps.Contracts.SecretGroups;
+using TimeOps.Contracts.VariableGroups;
 using TimeOps.Contracts.Secrets;
 using TimeOps.IntegrationTests.FeatureTests.AppTest;
 using TimeOps.IntegrationTests.FeatureTests.ClusterTest;
@@ -127,7 +127,7 @@ public sealed class AppEnvironmentTests(ClusterApiFactory api) : IClassFixture<C
             SecretRequests.Url(ws, $"/{secret.Id}/apply"), new ApplySecretRequest([app.Id]), TestJson.Options, Ct));
 
         var result = Assert.Single(results);
-        Assert.Equal(SecretApplyItemStatus.Started, result.Status);
+        Assert.Equal(ApplyItemStatus.Started, result.Status);
         await AppRunTests.WaitForEndAsync(ws, result.RunId!.Value);
     }
 
@@ -137,24 +137,24 @@ public sealed class AppEnvironmentTests(ClusterApiFactory api) : IClassFixture<C
         var (ws, clusterId) = await SeedAsync();
         var prod = await CreateAsync(ws, Create("prod"));
         var dev = await CreateAsync(ws, Create("dev"));
-        var group = await ApiAssert.Success<SecretGroupResponse>(await ws.Client.PostAsJsonAsync(ws.Url(SecretGroupEndpoints.Group),
-            new CreateSecretGroupRequest("prod-only", null, [new SecretGroupScopeRequest(null, "*", prod.Id)]), TestJson.Options, Ct));
+        var group = await ApiAssert.Success<VariableGroupResponse>(await ws.Client.PostAsJsonAsync(ws.Url(VariableGroupEndpoints.Group),
+            new CreateVariableGroupRequest("prod-only", null, [new VariableGroupScopeRequest(null, "*", prod.Id)]), TestJson.Options, Ct));
         Assert.Equal("prod", Assert.Single(group.Scopes).EnvironmentName);
 
         await ApiAssert.Error(await AppTests.PostAsync(ws, AppTests.Chart(clusterId, "web", Ns()) with
             {
-                EnvironmentId = dev.Id, SecretGroupIds = [group.Id],
+                EnvironmentId = dev.Id, VariableGroupIds = [group.Id],
             }),
-            HttpStatusCode.BadRequest, AppErrors.Codes.SecretGroupNotAllowed);
-        await AppTests.CreateAsync(ws, AppTests.Chart(clusterId, "web", Ns()) with { EnvironmentId = prod.Id, SecretGroupIds = [group.Id] });
+            HttpStatusCode.BadRequest, AppErrors.Codes.VariableGroupNotAllowed);
+        await AppTests.CreateAsync(ws, AppTests.Chart(clusterId, "web", Ns()) with { EnvironmentId = prod.Id, VariableGroupIds = [group.Id] });
     }
 
     [Fact]
     public async Task Scope_UnknownEnvironment_ReturnsEnvironmentNotFound()
     {
         var (ws, _) = await SeedAsync();
-        await ApiAssert.Error(await ws.Client.PostAsJsonAsync(ws.Url(SecretGroupEndpoints.Group),
-                new CreateSecretGroupRequest("ghost", null, [new SecretGroupScopeRequest(null, "*", Guid.NewGuid())]), TestJson.Options, Ct),
+        await ApiAssert.Error(await ws.Client.PostAsJsonAsync(ws.Url(VariableGroupEndpoints.Group),
+                new CreateVariableGroupRequest("ghost", null, [new VariableGroupScopeRequest(null, "*", Guid.NewGuid())]), TestJson.Options, Ct),
             HttpStatusCode.NotFound, EnvironmentErrors.Codes.NotFound);
     }
 }

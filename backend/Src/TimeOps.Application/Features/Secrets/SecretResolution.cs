@@ -25,6 +25,6 @@ public static class SecretResolution
     }
 
     /// <summary>The groups among <paramref name="groups"/> whose scopes do not allow the target (cluster + namespace).</summary>
-    public static IReadOnlyList<SecretGroup> Denied(IEnumerable<SecretGroup> groups, Guid clusterId, string @namespace, Guid? environmentId) =>
+    public static IReadOnlyList<VariableGroup> Denied(IEnumerable<VariableGroup> groups, Guid clusterId, string @namespace, Guid? environmentId) =>
         [.. groups.Where(g => !g.Allows(clusterId, @namespace, environmentId)).OrderBy(g => g.Name, StringComparer.Ordinal)];
 }

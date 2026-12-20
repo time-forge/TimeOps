@@ -31,7 +31,7 @@ public sealed class DockerAppRunExecutionService(
     IRunLogBuffer buffer,
     IRunCancellation cancellation,
     ISecretProtector secrets,
-    ISecretGroupRepository secretGroups,
+    IVariableGroupRepository variableGroups,
     ISecretResolutionService resolution,
     IVariableResolutionService variableResolution,
     IAppHealthService health,
@@ -392,8 +392,8 @@ public sealed class DockerAppRunExecutionService(
         if (names.Count + variables.Count == 0)
             return (new Resolved(new Dictionary<string, string>(), new Dictionary<string, AppliedSecret>(), new Dictionary<string, AppliedVariable>(),
                 new Dictionary<Guid, string>(), new Dictionary<string, string>()), null);
-        var groupIds = run.SecretGroupIds();
-        var groups = await secretGroups.ListByIdsAsync(run.WorkspaceId, groupIds, ct);
+        var groupIds = run.VariableGroupIds();
+        var groups = await variableGroups.ListByIdsAsync(run.WorkspaceId, groupIds, ct);
         if (groupIds.Count != groups.Count) return (null, GroupGone);
         var scoped = groups.Where(g => g.Scopes.Count > 0).Select(g => $"`{g.Name}`").ToList();
         if (scoped.Count > 0) return (null, Format(GroupScopedFormat, string.Join(ListSeparator, scoped)));

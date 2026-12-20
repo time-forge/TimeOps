@@ -38,8 +38,8 @@ public sealed class WorkspaceVariableRepositoryTests(ClusterApiFactory api) : IC
 
     private Task<Guid> AddGroupAsync(Guid workspaceId, string name) => InScopeAsync(async services =>
     {
-        var groups = services.GetRequiredService<ISecretGroupRepository>();
-        var group = new SecretGroup(workspaceId, name, null, [], "tester", Now);
+        var groups = services.GetRequiredService<IVariableGroupRepository>();
+        var group = new VariableGroup(workspaceId, name, null, [], "tester", Now);
         await groups.AddAsync(group, Ct);
         await groups.SaveChangesAsync(Ct);
         return group.Id;
@@ -145,11 +145,11 @@ public sealed class WorkspaceVariableRepositoryTests(ClusterApiFactory api) : IC
         {
             var database = services.GetRequiredService<AppDbContext>().Database;
             var both = await Assert.ThrowsAnyAsync<DbException>(() =>
-                database.ExecuteSqlAsync($"UPDATE secret_apply_items SET secret_id = {secretId} WHERE id = {itemId}", Ct));
+                database.ExecuteSqlAsync($"UPDATE apply_items SET secret_id = {secretId} WHERE id = {itemId}", Ct));
             var neither = await Assert.ThrowsAnyAsync<DbException>(() =>
-                database.ExecuteSqlAsync($"UPDATE secret_apply_items SET variable_id = NULL WHERE id = {itemId}", Ct));
-            Assert.Contains(SecretApplyItemConfiguration.OneSourceConstraint, both.Message);
-            Assert.Contains(SecretApplyItemConfiguration.OneSourceConstraint, neither.Message);
+                database.ExecuteSqlAsync($"UPDATE apply_items SET variable_id = NULL WHERE id = {itemId}", Ct));
+            Assert.Contains(ApplyItemConfiguration.OneSourceConstraint, both.Message);
+            Assert.Contains(ApplyItemConfiguration.OneSourceConstraint, neither.Message);
             return true;
         });
     }
@@ -157,7 +157,7 @@ public sealed class WorkspaceVariableRepositoryTests(ClusterApiFactory api) : IC
     private Task<Guid> AddItemAsync(Guid workspaceId, Guid variableId) => InScopeAsync(async services =>
     {
         var secrets = services.GetRequiredService<IWorkspaceSecretRepository>();
-        var item = SecretApplyItem.ForVariable(workspaceId, variableId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 0, "tester", Now);
+        var item = ApplyItem.ForVariable(workspaceId, variableId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 0, "tester", Now);
         item.Skip("test"); // never picked up by the sequencer
         secrets.AddApplyItem(item);
         await secrets.SaveChangesAsync(Ct);
@@ -195,7 +195,7 @@ public sealed class WorkspaceVariableRepositoryTests(ClusterApiFactory api) : IC
         {
             var db = services.GetRequiredService<AppDbContext>();
             Assert.False(await db.Set<WorkspaceVariable>().AnyAsync(v => v.WorkspaceId == ws.Id, Ct));
-            Assert.False(await db.Set<SecretApplyItem>().AnyAsync(i => i.WorkspaceId == ws.Id, Ct));
+            Assert.False(await db.Set<ApplyItem>().AnyAsync(i => i.WorkspaceId == ws.Id, Ct));
             return true;
         });
     }

@@ -11,8 +11,8 @@ Enums are snake_case strings. Runs (plan / apply / uninstall): see "Runs" below.
 |---|---|---|---|
 | GET | `/api/v1/workspaces/{ws}/applications?page=&pageSize=&clusterId=&search=&sortBy=&sortDesc=` | `PagedResponse<AppSummaryResponse>`. `page`/`pageSize` as servers, `clusterId` filter, `search` (≤ 200) matches name or namespace (case-insensitive), `sortBy` a field of `AppSummaryResponse` (`name` default, `namespace`, `createdAt`, `lastAppliedAt`, `revision`, …; no allowlist: an unknown field is a 500), `sortDesc` | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/applications/{id}` | `AppResponse` | 404 `APP_NOT_FOUND` |
-| POST | `/api/v1/workspaces/{ws}/applications` | `CreateAppRequest` → `AppResponse` | 400 `VALIDATION_FAILED` / `APP_SECRET_UNKNOWN` (a referenced secret is in none of the attached groups; the message suggests the closest name of those groups) / `APP_SECRET_GROUP_UNKNOWN` / `APP_SECRET_GROUP_NOT_ALLOWED` (a group's scopes exclude the cluster + namespace) / `APP_SOURCE_REPOSITORY_UNKNOWN`, 404 `CLUSTER_NOT_FOUND`, 409 `APP_NAME_TAKEN` (same name in the cluster namespace) |
-| PUT | `/api/v1/workspaces/{ws}/applications/{id}` | `UpdateAppRequest` → `AppResponse`. Changes apply on the next run (a queued run uses its own snapshot) | 400 `VALIDATION_FAILED` / `APP_SECRET_UNKNOWN` / `APP_SECRET_GROUP_UNKNOWN` / `APP_SECRET_GROUP_NOT_ALLOWED` / `APP_SOURCE_REPOSITORY_UNKNOWN`, 404 `APP_NOT_FOUND` |
+| POST | `/api/v1/workspaces/{ws}/applications` | `CreateAppRequest` → `AppResponse` | 400 `VALIDATION_FAILED` / `APP_SECRET_UNKNOWN` (a referenced secret is in none of the attached groups; the message suggests the closest name of those groups) / `APP_VARIABLE_GROUP_UNKNOWN` / `APP_VARIABLE_GROUP_NOT_ALLOWED` (a group's scopes exclude the cluster + namespace) / `APP_SOURCE_REPOSITORY_UNKNOWN`, 404 `CLUSTER_NOT_FOUND`, 409 `APP_NAME_TAKEN` (same name in the cluster namespace) |
+| PUT | `/api/v1/workspaces/{ws}/applications/{id}` | `UpdateAppRequest` → `AppResponse`. Changes apply on the next run (a queued run uses its own snapshot) | 400 `VALIDATION_FAILED` / `APP_SECRET_UNKNOWN` / `APP_VARIABLE_GROUP_UNKNOWN` / `APP_VARIABLE_GROUP_NOT_ALLOWED` / `APP_SOURCE_REPOSITORY_UNKNOWN`, 404 `APP_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/applications/{id}/resources` | `AppResourceTreeResponse`: the application's objects read live (its inventory) with their children (Deployment → ReplicaSet → Pod; StatefulSet / DaemonSet / Job → Pod; CronJob → Job → Pod; Service → EndpointSlice) and the health of each; nothing stored, polled by the page. Nothing deployed → `health: missing`, no nodes, no cluster call. Spec: `docs/superpowers/specs/2026-11-12-application-resource-tree-design.md` | 404 `APP_NOT_FOUND` / `CLUSTER_NOT_FOUND`, 403 `CLUSTER_RESOURCE_FORBIDDEN`, 502 `CLUSTER_UNREACHABLE` / `CLUSTER_KUBECONFIG_UNREADABLE` |
 | DELETE | `/api/v1/workspaces/{ws}/applications/{id}?forget=` | 204. Allowed when nothing is deployed (never applied, or uninstalled). With objects in the cluster only with `forget=true`: removes it from TimeOps **without touching the cluster** (the UI confirms). Run history stays | 404 `APP_NOT_FOUND`, 409 `APP_NOT_UNINSTALLED` / `APP_RUN_ACTIVE` (a run is queued or running: wait or cancel it) |
 
@@ -40,7 +40,7 @@ Health: the list does not carry it; the page reads `GET …/app-health?kind=clus
   `managedSecretName` (default `<app>-secrets`) in the application's namespace, keys = names; charts read it with their
   `existingSecret`-style values, YAML workloads with `secretKeyRef` / `envFrom`.
 
-- `CreateAppRequest { clusterId, name, namespace, sourceType, repoUrl, chart, version, valuesYaml, yaml, adoptExisting, overwriteSecrets, timeoutSeconds, managedSecretName?, managedSecretKeys?, secretGroupIds?, git?, environmentId? }`
+- `CreateAppRequest { clusterId, name, namespace, sourceType, repoUrl, chart, version, valuesYaml, yaml, adoptExisting, overwriteSecrets, timeoutSeconds, managedSecretName?, managedSecretKeys?, variableGroupIds?, git?, environmentId? }`
   - `environmentId` (`docs/api/environments.md`): the stage it belongs to; null = none. Also on
     `UpdateAppRequest`, where it is replaced like every field (null = none). Checked on every save: 404
     `ENVIRONMENT_NOT_FOUND` (missing or another workspace), 400 `ENVIRONMENT_NOT_ALLOWED` (an `only` rule matching the
@@ -72,7 +72,7 @@ Health: the list does not carry it; the page reads `GET …/app-health?kind=clus
     workspace, each with its remedy.
   - `overwriteSecrets`: apply rendered Secret data as is (otherwise existing keys keep the cluster's value).
   - `timeoutSeconds`: health wait, 30–3600 (default 300).
-- `secretGroupIds` (optional, on create and update): the secret groups to attach (secrets and variables), in resolution order (1–20, no
+- `variableGroupIds` (optional, on create and update): the variable groups to attach (secrets and variables), in resolution order (1–20, no
   repeat; the **last** group holding a name wins). Create without it = `[default group]` (its id is the workspace id);
   update without it keeps the current groups.
 - `UpdateAppRequest`: the same without `clusterId`, `name`, `namespace`.
@@ -83,8 +83,8 @@ Health: the list does not carry it; the page reads `GET …/app-health?kind=clus
   `managedSecretKeys`: the managed Secret; `secretsChanged`: a referenced name now resolves to another secret or
   version (new value, or groups attached / removed / reordered) or the references changed, since the last successful
   apply. `variableRefs` / `variablesChanged`: the same for variables (compared by group and value).
-  `secretGroups: [{ id, name }]`: attached groups in resolution order. `sourceChanged`: something is deployed (not after an uninstall), and the source
-  (type, repository, chart, version, YAML, values: compared decrypted), the managed Secret or the secret groups (order
+  `variableGroups: [{ id, name }]`: attached groups in resolution order. `sourceChanged`: something is deployed (not after an uninstall), and the source
+  (type, repository, chart, version, YAML, values: compared decrypted), the managed Secret or the variable groups (order
   included) differ from the last successful apply; changes made in the cluster are not detected (Plan finds them).
   `sourceUnreadable`: the stored YAML / values do not decrypt (the encryption keys of the installation changed); both are
   then null. The application stays usable: paste the source again (PUT), or uninstall / delete it. A run of such a
@@ -113,7 +113,7 @@ Health: the list does not carry it; the page reads `GET …/app-health?kind=clus
 |---|---|---|---|
 | POST | `/api/v1/workspaces/{ws}/applications/{id}/runs` | `StartAppRunRequest { mode: plan \| apply \| uninstall, fromRunId?, confirmEnvironment? }` (`confirmEnvironment`: the environment's name, ignoring case, for apply / uninstall in a protected environment; otherwise 400 `ENVIRONMENT_CONFIRMATION_REQUIRED`) → `AppRunResponse` (queued). The run stores a **snapshot** of the source (or of `fromRunId`'s: "run again" / rollback) and executes it | 400 `VALIDATION_FAILED` / `APP_NOTHING_TO_UNINSTALL` / `APP_RUN_OTHER_APPLICATION`, 404 `APP_NOT_FOUND` / `APP_RUN_NOT_FOUND`, 409 `APP_CLUSTER_BUSY` (one active application run per cluster; names it) / `APP_SERVER_BUSY` (a provisioning run is active on a node) |
 | GET | `/api/v1/workspaces/{ws}/application-runs?page=&pageSize=&appId=&status=&mode=&search=&sortBy=&sortDesc=` | `PagedResponse<AppRunResponse>`, newest first | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` |
-| GET | `/api/v1/workspaces/{ws}/application-runs/{runId}` | `AppRunDetailResponse { run, steps, objects, objectsTruncated, snapshot, warnings, secretVersions }` (snapshot decrypted, with `managedSecretName` / `managedSecretKeys`; `snapshot.sourceUnreadable` as for the application; `warnings`: e.g. "Secret X appears in ConfigMap/y", names only; `secretVersions`: workspace secret name → version the run used; `secretGroups`: name → the group it came from) | 404 `APP_RUN_NOT_FOUND` |
+| GET | `/api/v1/workspaces/{ws}/application-runs/{runId}` | `AppRunDetailResponse { run, steps, objects, objectsTruncated, snapshot, warnings, secretVersions }` (snapshot decrypted, with `managedSecretName` / `managedSecretKeys`; `snapshot.sourceUnreadable` as for the application; `warnings`: e.g. "Secret X appears in ConfigMap/y", names only; `secretVersions`: workspace secret name → version the run used; `variableGroups`: name → the group it came from) | 404 `APP_RUN_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/application-runs/{runId}/logs?afterSeq=` | `RunLogLine[]` (stored lines) | 404 `APP_RUN_NOT_FOUND` |
 | POST | `/api/v1/workspaces/{ws}/application-runs/{runId}/cancel` | `AppRunResponse` | 404 `APP_RUN_NOT_FOUND`, 409 `APP_RUN_NOT_CANCELLABLE` |
 

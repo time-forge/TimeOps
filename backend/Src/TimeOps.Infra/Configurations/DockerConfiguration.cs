@@ -80,12 +80,12 @@ public sealed class DockerAppConfiguration : IEntityTypeConfiguration<DockerApp>
             .HasPrincipalKey(e => e.Id)
             .OnDelete(DeleteBehavior.SetNull);
 
-        // Attached secret groups, always loaded with the application (resolution order); replaced as a whole.
-        builder.HasMany(a => a.SecretGroups).WithOne()
+        // Attached variable groups, always loaded with the application (resolution order); replaced as a whole.
+        builder.HasMany(a => a.VariableGroups).WithOne()
             .HasForeignKey(l => new { l.WorkspaceId, l.DockerAppId })
             .HasPrincipalKey(a => new { a.WorkspaceId, a.Id })
             .OnDelete(DeleteBehavior.Cascade);
-        builder.Navigation(a => a.SecretGroups).UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
+        builder.Navigation(a => a.VariableGroups).UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
 
         // Domains (at most DockerApp.MaxDomains), always loaded with the application.
         builder.HasMany(a => a.Domains).WithOne()
@@ -165,7 +165,7 @@ public sealed class DockerAppRunConfiguration : IEntityTypeConfiguration<DockerA
         builder.Property(r => r.StepsJson).HasMaxLength(DockerAppRun.StepsJsonMaxLength);
         builder.Property(r => r.ContainersJson).HasMaxLength(DockerAppRun.ContainersJsonMaxLength);
         builder.Property(r => r.ChangesJson).HasMaxLength(DockerAppRun.ChangesJsonMaxLength);
-        builder.Property(r => r.SecretGroupIdsJson).HasMaxLength(App.SecretGroupIdsJsonMaxLength).HasDefaultValue(App.EmptyList);
+        builder.Property(r => r.VariableGroupIdsJson).HasMaxLength(App.VariableGroupIdsJsonMaxLength).HasDefaultValue(App.EmptyList);
         builder.Property(r => r.TemplateValuesCiphertext).HasMaxLength(DockerApp.TemplateValuesCiphertextMaxLength);
         builder.Property(r => r.SecretVersionsJson).HasMaxLength(AppRun.SecretVersionsJsonMaxLength);
         builder.Property(r => r.VariableValuesJson).HasMaxLength(AppRun.VariableValuesJsonMaxLength);
@@ -206,19 +206,19 @@ public sealed class DockerAppRunLogConfiguration : IEntityTypeConfiguration<Dock
     }
 }
 
-public sealed class DockerAppSecretGroupConfiguration : IEntityTypeConfiguration<DockerAppSecretGroup>
+public sealed class DockerAppVariableGroupConfiguration : IEntityTypeConfiguration<DockerAppVariableGroup>
 {
-    public const string TableName = "docker_app_secret_groups";
+    public const string TableName = "docker_app_variable_groups";
 
-    public void Configure(EntityTypeBuilder<DockerAppSecretGroup> builder)
+    public void Configure(EntityTypeBuilder<DockerAppVariableGroup> builder)
     {
         builder.ToTable(TableName);
         builder.HasKey(l => l.Id);
         builder.Property(l => l.Id).ValueGeneratedNever();
 
-        // A group attached to a Docker application cannot be deleted: SecretGroupService answers 409 SECRET_GROUP_IN_USE.
+        // A group attached to a Docker application cannot be deleted: VariableGroupService answers 409 VARIABLE_GROUP_IN_USE.
         // The database cascades only for workspace deletion (Postgres checks NO ACTION before the link's own cascade).
-        builder.HasOne<SecretGroup>().WithMany()
+        builder.HasOne<VariableGroup>().WithMany()
             .HasForeignKey(l => new { l.WorkspaceId, l.GroupId })
             .HasPrincipalKey(g => new { g.WorkspaceId, g.Id })
             .OnDelete(DeleteBehavior.Cascade);

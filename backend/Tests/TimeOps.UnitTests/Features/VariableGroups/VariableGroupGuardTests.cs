@@ -1,25 +1,25 @@
 using TimeOps.Domains.Entities;
 using Xunit;
 
-namespace TimeOps.UnitTests.Features.SecretGroups;
+namespace TimeOps.UnitTests.Features.VariableGroups;
 
 /// <summary>
-/// The invariants <see cref="SecretGroup"/> and its scopes keep by themselves, behind the validators, and the namespace
+/// The invariants <see cref="VariableGroup"/> and its scopes keep by themselves, behind the validators, and the namespace
 /// pattern rule that decides where a group's secrets may be used.
 /// </summary>
-public sealed class SecretGroupGuardTests
+public sealed class VariableGroupGuardTests
 {
     private const string Actor = "tester";
 
     private static readonly DateTime Now = new(2026, 12, 19, 0, 0, 0, DateTimeKind.Utc);
     private static readonly Guid Workspace = Guid.NewGuid();
 
-    private static SecretGroup New(string name = "prod", params (Guid? ClusterId, string NamespacePattern, Guid? EnvironmentId)[] scopes) =>
+    private static VariableGroup New(string name = "prod", params (Guid? ClusterId, string NamespacePattern, Guid? EnvironmentId)[] scopes) =>
         new(Workspace, name, null, scopes, Actor, Now);
 
     [Fact]
     public void New_MissingWorkspace_Throws() =>
-        Assert.Throws<ArgumentException>(() => new SecretGroup(Guid.Empty, "prod", null, [], Actor, Now));
+        Assert.Throws<ArgumentException>(() => new VariableGroup(Guid.Empty, "prod", null, [], Actor, Now));
 
     [Theory]
     [InlineData("")]
@@ -31,9 +31,9 @@ public sealed class SecretGroupGuardTests
     [Fact]
     public void IsValidName_LongestName_IsTrue_OneMore_IsFalse()
     {
-        Assert.True(SecretGroup.IsValidName(new string('a', SecretGroup.NameMaxLength)));
-        Assert.False(SecretGroup.IsValidName(new string('a', SecretGroup.NameMaxLength + 1)));
-        Assert.False(SecretGroup.IsValidName(null));
+        Assert.True(VariableGroup.IsValidName(new string('a', VariableGroup.NameMaxLength)));
+        Assert.False(VariableGroup.IsValidName(new string('a', VariableGroup.NameMaxLength + 1)));
+        Assert.False(VariableGroup.IsValidName(null));
     }
 
     [Fact]
@@ -54,8 +54,8 @@ public sealed class SecretGroupGuardTests
     [Fact]
     public void NamespacePatterns_LongestPattern_IsValid_OneMore_IsNot()
     {
-        Assert.True(NamespacePatterns.IsValid(new string('a', SecretGroupScope.NamespacePatternMaxLength)));
-        Assert.False(NamespacePatterns.IsValid(new string('a', SecretGroupScope.NamespacePatternMaxLength + 1)));
+        Assert.True(NamespacePatterns.IsValid(new string('a', VariableGroupScope.NamespacePatternMaxLength)));
+        Assert.False(NamespacePatterns.IsValid(new string('a', VariableGroupScope.NamespacePatternMaxLength + 1)));
     }
 
     [Theory]
@@ -91,11 +91,11 @@ public sealed class SecretGroupGuardTests
         var environment = Guid.NewGuid();
         (Guid? ClusterId, string NamespacePattern, Guid? EnvironmentId)[] scopes = [(cluster, "shop-*", environment), (null, "blog", null)];
 
-        Assert.True(SecretGroup.ScopesAllow(scopes, cluster, "shop-api", environment));
-        Assert.True(SecretGroup.ScopesAllow(scopes, Guid.NewGuid(), "blog", null));
-        Assert.False(SecretGroup.ScopesAllow(scopes, Guid.NewGuid(), "shop-api", environment));
-        Assert.False(SecretGroup.ScopesAllow(scopes, cluster, "shop-api", null));
-        Assert.False(SecretGroup.ScopesAllow(scopes, cluster, "news", environment));
-        Assert.True(SecretGroup.ScopesAllow([], cluster, "news", null));
+        Assert.True(VariableGroup.ScopesAllow(scopes, cluster, "shop-api", environment));
+        Assert.True(VariableGroup.ScopesAllow(scopes, Guid.NewGuid(), "blog", null));
+        Assert.False(VariableGroup.ScopesAllow(scopes, Guid.NewGuid(), "shop-api", environment));
+        Assert.False(VariableGroup.ScopesAllow(scopes, cluster, "shop-api", null));
+        Assert.False(VariableGroup.ScopesAllow(scopes, cluster, "news", environment));
+        Assert.True(VariableGroup.ScopesAllow([], cluster, "news", null));
     }
 }

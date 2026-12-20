@@ -5,7 +5,7 @@ import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
-import type { SecretApplyItemStatus, SecretApplyResult, WorkspaceVariable } from "@/@types/models"
+import type { ApplyItemStatus, SecretApplyResult, WorkspaceVariable } from "@/@types/models"
 import { SECRET_DESCRIPTION_MAX } from "@/components/secrets/create-secret-dialog"
 import { ToneBadge, type Tone } from "@/components/shared/status"
 import { EnvironmentBadge } from "@/components/environments/environment-badge"
@@ -48,7 +48,7 @@ const schema = z.object({
 type EditVariableForm = z.infer<typeof schema>
 const FIELDS = ["value", "description"] as const
 
-const STATUS_TONE: Record<SecretApplyItemStatus, Tone> = {
+const STATUS_TONE: Record<ApplyItemStatus, Tone> = {
   started: "info",
   pending: "muted",
   skipped: "warning",

@@ -5,7 +5,6 @@ import { toast } from "sonner"
 import { z } from "zod"
 
 import type { WorkspaceVariable } from "@/@types/models"
-import { SecretGroupsSheet } from "@/components/secrets/secret-groups-sheet"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { IconButton } from "@/components/shared/icon-button"
 import { DataListCard, ListPage } from "@/components/shared/data-list"
@@ -29,7 +28,7 @@ import {
 import { CreateVariableDialog } from "@/components/variables/create-variable-dialog"
 import { EditVariableDialog } from "@/components/variables/edit-variable-dialog"
 import { VariableUsageName } from "@/components/variables/variable-usage-name"
-import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
+import { useGetVariableGroupList } from "@/hooks/api/use-variable-group"
 import { useDeleteVariable, useGetVariableList } from "@/hooks/api/use-variable"
 import { useCopy } from "@/hooks/use-copy"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
@@ -57,7 +56,7 @@ const ALL_GROUPS = "all"
 
 /**
  * Workspace variables (docs/api/variables.md): configuration that is not secret. The list is small and not paged: one row
- * per variable (a name may exist in several groups) with its value. Filter by group; "Groups" manages them.
+ * per variable (a name may exist in several groups) with its value. Filter by group; groups have their own page (/variable-groups).
  */
 function VariablesPage() {
   const workspaceId = useWorkspaceId()
@@ -66,7 +65,6 @@ function VariablesPage() {
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<WorkspaceVariable | null>(null)
   const [deleting, setDeleting] = useState<WorkspaceVariable | null>(null)
-  const [managingGroups, setManagingGroups] = useState(false)
   const navigate = useNavigate()
   const groupFilter = Route.useSearch().group ?? ALL_GROUPS
   const setGroupFilter = (group: string) =>
@@ -75,7 +73,7 @@ function VariablesPage() {
       search: { group: group === ALL_GROUPS ? undefined : group },
       replace: true,
     })
-  const { data: groups } = useGetSecretGroupList(workspaceId)
+  const { data: groups } = useGetVariableGroupList(workspaceId)
   const groupItems = [
     { value: ALL_GROUPS, label: "All groups" },
     ...(groups ?? []).map((g) => ({ value: g.id, label: g.name })),
@@ -115,9 +113,6 @@ function VariablesPage() {
                 ))}
               </SelectContent>
             </Select>
-            <Button variant="outline" onClick={() => setManagingGroups(true)}>
-              Groups
-            </Button>
             <Button onClick={() => setCreating(true)}>
               <Plus data-icon="inline-start" />
               New variable
@@ -245,11 +240,6 @@ function VariablesPage() {
         onOpenChange={setCreating}
         workspaceId={workspaceId}
         groupId={groupFilter === ALL_GROUPS ? undefined : groupFilter}
-      />
-      <SecretGroupsSheet
-        open={managingGroups}
-        onOpenChange={setManagingGroups}
-        workspaceId={workspaceId}
       />
       <EditVariableDialog
         variable={editing}

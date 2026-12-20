@@ -24,7 +24,7 @@ public sealed class AppRunService(
     IClusterRepository clusters,
     IRunRepository provisioningRuns,
     IWorkspaceRepository workspaces,
-    ISecretGroupRepository secretGroups,
+    IVariableGroupRepository variableGroups,
     IEnvironmentRepository environments,
     IAppRunQueue queue,
     IRunCancellation cancellation,
@@ -124,7 +124,7 @@ public sealed class AppRunService(
         var (objects, truncated) = AppRunRecords.ReadObjects(run.ObjectsJson);
         var applied = SecretVersions.Read(run.SecretVersionsJson, run.WorkspaceId);
         var variables = VariableValues.Read(run.VariableValuesJson);
-        var groupNames = (await secretGroups.ListByIdsAsync(workspaceId,
+        var groupNames = (await variableGroups.ListByIdsAsync(workspaceId,
                 [.. applied.Values.Select(a => a.GroupId).Concat(variables.Values.Select(v => v.GroupId)).Distinct()], ct))
             .ToDictionary(g => g.Id, g => g.Name);
         return new AppRunDetailResponse(run.ToResponse(), AppRunRecords.ReadSteps(run.StepsJson), objects, truncated,

@@ -19,7 +19,7 @@ public sealed class ClusterService(
     IClusterRepository clusters,
     IServerRepository servers,
     IWorkspaceRepository workspaces,
-    ISecretGroupRepository secretGroups,
+    IVariableGroupRepository variableGroups,
     IClusterConnector connector,
     ISecretProtector secrets,
     TimeProvider time,
@@ -167,8 +167,8 @@ public sealed class ClusterService(
         var cluster = await clusters.FindAsync(workspaceId, clusterId, ct);
         if (cluster is null) return ClusterErrors.NotFound(clusterId);
         if (await clusters.HasAppsAsync(workspaceId, clusterId, ct)) return ClusterErrors.HasApplications(cluster.Name);
-        if (await secretGroups.ListNamesScopedToClusterAsync(workspaceId, clusterId, ct) is { Count: > 0 } groups)
-            return ClusterErrors.UsedBySecretGroup(cluster.Name, groups);
+        if (await variableGroups.ListNamesScopedToClusterAsync(workspaceId, clusterId, ct) is { Count: > 0 } groups)
+            return ClusterErrors.UsedByVariableGroup(cluster.Name, groups);
         clusters.Delete(cluster);
         await clusters.SaveChangesAsync(ct);
         return Result.Ok();

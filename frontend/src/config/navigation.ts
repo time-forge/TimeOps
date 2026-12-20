@@ -10,6 +10,7 @@ import {
   FolderTree,
   GitBranch,
   Globe,
+  Group,
   Hammer,
   HardDrive,
   KeyRound,
@@ -51,6 +52,7 @@ export type GlobalRoute =
   | "/docker-templates"
   | "/domains"
   | "/applications"
+  | "/variable-groups"
   | "/variables"
   | "/secrets"
   | "/credentials"
@@ -142,12 +144,13 @@ export const globalNav: GlobalNavSection[] = [
     ],
   },
   {
-    // What apps of every runtime read: the environment they run in, values, secrets and logins.
+    // What apps of every runtime read: the environment they run in, groups of values and secrets, values, secrets, logins.
     label: "Configuration",
     collapsible: true,
     icon: SlidersHorizontal,
     items: [
       { title: "Environments", to: "/environments", icon: SquareStack },
+      { title: "Variable groups", to: "/variable-groups", icon: Group },
       { title: "Variables", to: "/variables", icon: Variable },
       { title: "Secrets", to: "/secrets", icon: KeyRound },
       { title: "Credentials", to: "/credentials", icon: LockKeyhole },

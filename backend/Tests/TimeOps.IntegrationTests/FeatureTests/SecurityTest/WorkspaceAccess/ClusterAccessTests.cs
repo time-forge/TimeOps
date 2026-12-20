@@ -18,7 +18,7 @@ using static TimeOps.IntegrationTests.FeatureTests.EnvironmentTest.EnvironmentRe
 using AppRunMode = TimeOps.Contracts.Apps.AppRunMode;
 using AppSourceType = TimeOps.Contracts.Apps.AppSourceType;
 using RunStatus = TimeOps.Contracts.Runs.RunStatus;
-using SecretApplyItemStatus = TimeOps.Contracts.Secrets.SecretApplyItemStatus;
+using ApplyItemStatus = TimeOps.Contracts.Secrets.ApplyItemStatus;
 
 namespace TimeOps.IntegrationTests.FeatureTests.SecurityTest.WorkspaceAccess;
 
@@ -196,12 +196,12 @@ public sealed class ClusterAccessTests(ClusterApiFactory api) : IClassFixture<Cl
         var reached = own.Renderer.HoldNext(release.Task);
         var started = await ApplyAsync(foreign, foreignSecret, running, waiting);
         await reached;
-        Assert.Equal([SecretApplyItemStatus.Started, SecretApplyItemStatus.Pending], started.Select(r => r.Status));
+        Assert.Equal([ApplyItemStatus.Started, ApplyItemStatus.Pending], started.Select(r => r.Status));
 
         var refused = Assert.Single(await ApplyAsync(user, userSecret, guarded));
-        Assert.Equal((SecretApplyItemStatus.Skipped, SecretApplyReasons.ProtectedEnvironment), (refused.Status, refused.Reason));
+        Assert.Equal((ApplyItemStatus.Skipped, SecretApplyReasons.ProtectedEnvironment), (refused.Status, refused.Reason));
         var allowed = Assert.Single(await ApplyAsync(user, userSecret, open));
-        Assert.Equal(SecretApplyItemStatus.Started, allowed.Status);
+        Assert.Equal(ApplyItemStatus.Started, allowed.Status);
 
         release.SetResult();
         await AppRunTests.WaitForEndAsync(foreign, started[0].RunId!.Value);

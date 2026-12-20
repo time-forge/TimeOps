@@ -302,7 +302,7 @@ public sealed class AppRunSecretTests(ClusterApiFactory api) : IClassFixture<Clu
         var app = await ChartAsync(s, FakeManifestRenderer.ChartSecretRefKey + ": DB_PASSWORD");
         using (var scope = api.Services.CreateScope())
         {
-            var groups = scope.ServiceProvider.GetRequiredService<ISecretGroupRepository>();
+            var groups = scope.ServiceProvider.GetRequiredService<IVariableGroupRepository>();
             var group = (await groups.FindAsync(s.Ws.Id, s.Ws.Id, Ct))!; // the default group (id = workspace id)
             group.Update(null, [(s.ClusterId, "*-prd", null)], "tester", DateTime.UtcNow);
             await groups.SaveChangesAsync(Ct);

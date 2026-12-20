@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { VariableValueInput } from "@/components/variables/variable-value-input"
-import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
+import { useGetVariableGroupList } from "@/hooks/api/use-variable-group"
 import { useCreateVariable } from "@/hooks/api/use-variable"
 import { applyApiErrors } from "@/lib/form-errors"
 import { SECRET_NAME_MAX, normalizeSecretName } from "@/lib/secret-name"
@@ -71,7 +71,7 @@ export function CreateVariableDialog({
   workspaceId?: string
   groupId?: string
 }) {
-  const { data: groups } = useGetSecretGroupList(workspaceId)
+  const { data: groups } = useGetVariableGroupList(workspaceId)
   const groupItems = (groups ?? []).map((g) => ({ value: g.id, label: g.name }))
   const create = useCreateVariable(workspaceId, { meta: { skipErrorToast: true } })
   const [apiError, setApiError] = useState<string | null>(null)

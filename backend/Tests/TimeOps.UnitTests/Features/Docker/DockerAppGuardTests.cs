@@ -102,8 +102,8 @@ public sealed class DockerAppGuardTests
     }
 
     [Fact]
-    public void SetSecretGroups_Repeated_Throws() =>
-        Assert.Throws<ArgumentException>(() => NewApp().SetSecretGroups([Workspace, Workspace]));
+    public void SetVariableGroups_Repeated_Throws() =>
+        Assert.Throws<ArgumentException>(() => NewApp().SetVariableGroups([Workspace, Workspace]));
 
     [Fact]
     public void SetSecretRefs_TooMany_Throws() =>

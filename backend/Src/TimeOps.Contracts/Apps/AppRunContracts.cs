@@ -71,11 +71,11 @@ public sealed record AppRunSnapshotResponse(AppSourceType SourceType, string? Re
 /// <summary>Steps use the provisioning step shape (status "running" | "ok" | "changed" | "failed" | "skipped").</summary>
 /// <param name="Warnings">E.g. a workspace secret landed outside a Secret (names only, never values).</param>
 /// <param name="SecretVersions">Workspace secret name → version the run resolved; empty when it used none.</param>
-/// <param name="SecretGroups">Workspace secret name → name of the group it came from (empty for a deleted group).</param>
+/// <param name="VariableGroups">Workspace secret name → name of the group it came from (empty for a deleted group).</param>
 /// <param name="Variables">The workspace variables the run resolved, by name, with their values (not secret).</param>
 public sealed record AppRunDetailResponse(AppRunResponse Run, IReadOnlyList<RunStepResponse> Steps, IReadOnlyList<AppRunObjectResponse> Objects,
     bool ObjectsTruncated, AppRunSnapshotResponse Snapshot, IReadOnlyList<string> Warnings, IReadOnlyDictionary<string, int> SecretVersions,
-    IReadOnlyDictionary<string, string> SecretGroups, IReadOnlyList<TimeOps.Contracts.Variables.AppliedVariableResponse> Variables);
+    IReadOnlyDictionary<string, string> VariableGroups, IReadOnlyList<TimeOps.Contracts.Variables.AppliedVariableResponse> Variables);
 
 /// <summary>
 /// Application runs list (newest first). <see cref="Status"/> / <see cref="Mode"/> are names as the API writes them

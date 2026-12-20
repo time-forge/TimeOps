@@ -21,8 +21,8 @@ public sealed class WorkspaceVariableConfiguration : IEntityTypeConfiguration<Wo
         builder.Property(v => v.Value).HasMaxLength(WorkspaceVariable.ValueMaxBytes);
 
         builder.HasOne<Workspace>().WithMany().HasForeignKey(v => v.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
-        // Cascade for workspace deletion only: SecretGroupService refuses to delete a group holding variables.
-        builder.HasOne<SecretGroup>().WithMany()
+        // Cascade for workspace deletion only: VariableGroupService refuses to delete a group holding variables.
+        builder.HasOne<VariableGroup>().WithMany()
             .HasForeignKey(v => new { v.WorkspaceId, v.GroupId })
             .HasPrincipalKey(g => new { g.WorkspaceId, g.Id })
             .OnDelete(DeleteBehavior.Cascade);

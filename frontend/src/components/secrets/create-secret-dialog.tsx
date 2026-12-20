@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { useCreateSecret } from "@/hooks/api/use-secret"
-import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
+import { useGetVariableGroupList } from "@/hooks/api/use-variable-group"
 import { applyApiErrors } from "@/lib/form-errors"
 import { SECRET_NAME_MAX, normalizeSecretName, secretReference } from "@/lib/secret-name"
 
@@ -67,7 +67,7 @@ export function CreateSecretDialog({
   workspaceId?: string
   groupId?: string
 }) {
-  const { data: groups } = useGetSecretGroupList(workspaceId)
+  const { data: groups } = useGetVariableGroupList(workspaceId)
   const groupItems = (groups ?? []).map((g) => ({ value: g.id, label: g.name }))
   const create = useCreateSecret(workspaceId, { meta: { skipErrorToast: true } })
   const [apiError, setApiError] = useState<string | null>(null)

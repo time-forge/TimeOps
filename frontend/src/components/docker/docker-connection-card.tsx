@@ -6,10 +6,10 @@ import { IconButton } from "@/components/shared/icon-button"
 import { Icon } from "@/components/shared/icons"
 import { Button } from "@/components/ui/button"
 import { useGetSecretList } from "@/hooks/api/use-secret"
-import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
+import { useGetVariableGroupList } from "@/hooks/api/use-variable-group"
 import { useCopy } from "@/hooks/use-copy"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
-import { resolvedSecrets } from "@/lib/secret-group"
+import { resolvedSecrets } from "@/lib/variable-group"
 import { secretReference } from "@/lib/secret-name"
 
 const MASK = "••••••••"
@@ -77,22 +77,22 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export function DockerConnectionCard({
   connection: c,
   deployed,
-  secretGroupIds,
+  variableGroupIds,
   onReveal,
 }: {
   connection: DockerConnection
   /** Whether the app is deployed: a deployed app off the shared network needs an apply to join it. */
   deployed: boolean
-  /** The app's secret groups, in order: the group holding `c.passwordSecret` is the last one with that name. */
-  secretGroupIds: string[]
+  /** The app's variable groups, in order: the group holding `c.passwordSecret` is the last one with that name. */
+  variableGroupIds: string[]
   /** Reveals `c.passwordInput` (audited). */
   onReveal: (input: string) => Promise<string>
 }) {
   const workspaceId = useWorkspaceId()
   const { data: allSecrets } = useGetSecretList(workspaceId)
-  const { data: groups } = useGetSecretGroupList(workspaceId)
+  const { data: groups } = useGetVariableGroupList(workspaceId)
   const holder = c.passwordSecret
-    ? resolvedSecrets(allSecrets ?? [], secretGroupIds).find((s) => s.name === c.passwordSecret)
+    ? resolvedSecrets(allSecrets ?? [], variableGroupIds).find((s) => s.name === c.passwordSecret)
     : undefined
   const group = holder ? groups?.find((g) => g.id === holder.groupId) : undefined
   const reference = c.passwordSecret ? secretReference(c.passwordSecret) : null

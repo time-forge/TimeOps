@@ -8,7 +8,7 @@ import type { DockerHost } from "@/@types/models"
 import { SecretPicker } from "@/components/apps/secret-picker"
 import { VariablePicker } from "@/components/apps/variable-picker"
 import { DockerEnvironmentField } from "@/components/docker/docker-environment-field"
-import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
+import { DockerVariableGroupField } from "@/components/docker/docker-variable-group-field"
 import { YamlEditor } from "@/components/runs/yaml-editor"
 import { Button } from "@/components/ui/button"
 import {
@@ -30,10 +30,10 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { useGetSecretList } from "@/hooks/api/use-secret"
 import { useGetVariableList } from "@/hooks/api/use-variable"
-import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
+import { useGetVariableGroupList } from "@/hooks/api/use-variable-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { applyApiErrors } from "@/lib/form-errors"
-import { defaultGroupId, resolvedSecrets, dockerGroupBinding } from "@/lib/secret-group"
+import { defaultGroupId, resolvedSecrets, dockerGroupBinding } from "@/lib/variable-group"
 
 const NAME_MAX = 63
 const TIMEOUT_MIN = 30
@@ -61,7 +61,7 @@ const schema = z.object({
     ),
   timeoutSeconds: z.coerce.number().int().min(TIMEOUT_MIN).max(TIMEOUT_MAX),
   compose: z.string().trim().min(1, "Paste a compose file."),
-  secretGroupIds: z.array(z.string()).min(1),
+  variableGroupIds: z.array(z.string()).min(1),
   /** "" = none. */
   environmentId: z.string(),
 })
@@ -71,7 +71,7 @@ const FIELDS = [
   "name",
   "timeoutSeconds",
   "compose",
-  "secretGroupIds",
+  "variableGroupIds",
   "environmentId",
 ] as const
 
@@ -92,7 +92,7 @@ export function DockerAppForm({
   const workspaceId = useWorkspaceId()
   const { data: allSecrets } = useGetSecretList(workspaceId)
   const { data: allVariables } = useGetVariableList(workspaceId)
-  const { data: groups } = useGetSecretGroupList(workspaceId)
+  const { data: groups } = useGetVariableGroupList(workspaceId)
   const editor = useRef<EditorView | null>(null)
   /** The user picked an environment: the host's rules stop pre-filling it. */
   const [environmentPicked, setEnvironmentPicked] = useState(false)
@@ -107,7 +107,7 @@ export function DockerAppForm({
     resolver: zodResolver(schema),
     defaultValues: {
       dockerHostId: initialHostId ?? "",
-      secretGroupIds: workspaceId ? [defaultGroupId(workspaceId)] : [],
+      variableGroupIds: workspaceId ? [defaultGroupId(workspaceId)] : [],
       name: "",
       timeoutSeconds: DEFAULT_TIMEOUT,
       compose: COMPOSE_EXAMPLE,
@@ -115,7 +115,7 @@ export function DockerAppForm({
     },
   })
   const { errors } = form.formState
-  const groupIds = useWatch({ control: form.control, name: "secretGroupIds" })
+  const groupIds = useWatch({ control: form.control, name: "variableGroupIds" })
   const hostId = useWatch({ control: form.control, name: "dockerHostId" })
   /** What the compose file can reference: one secret per name, from the last attached group holding it. */
   const secrets = resolvedSecrets(allSecrets ?? [], groupIds)
@@ -134,8 +134,8 @@ export function DockerAppForm({
               DOCKER_APP_NAME_TAKEN: "name",
               DOCKER_HOST_NOT_FOUND: "dockerHostId",
               DOCKER_APP_SECRET_UNKNOWN: "compose",
-              DOCKER_APP_SECRET_GROUP_UNKNOWN: "secretGroupIds",
-              DOCKER_APP_SECRET_GROUP_SCOPED: "secretGroupIds",
+              DOCKER_APP_VARIABLE_GROUP_UNKNOWN: "variableGroupIds",
+              DOCKER_APP_VARIABLE_GROUP_SCOPED: "variableGroupIds",
               ENVIRONMENT_NOT_ALLOWED: "environmentId",
               ENVIRONMENT_NOT_FOUND: "environmentId",
             },
@@ -215,21 +215,21 @@ export function DockerAppForm({
           </div>
           {workspaceId && (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field data-invalid={Boolean(errors.secretGroupIds)}>
+              <Field data-invalid={Boolean(errors.variableGroupIds)}>
                 <FieldLabel>Variable group</FieldLabel>
-                <DockerSecretGroupField
+                <DockerVariableGroupField
                   groups={groups ?? []}
                   workspaceId={workspaceId}
                   value={groupIds}
                   onChange={(ids) =>
-                    form.setValue("secretGroupIds", ids, {
+                    form.setValue("variableGroupIds", ids, {
                       shouldDirty: true,
                       shouldValidate: true,
                     })
                   }
                   disabled={isPending}
                 />
-                <FieldError errors={[errors.secretGroupIds]} />
+                <FieldError errors={[errors.variableGroupIds]} />
               </Field>
               <Controller
                 control={form.control}
@@ -264,7 +264,7 @@ export function DockerAppForm({
                   groups={
                     workspaceId
                       ? dockerGroupBinding(groups ?? [], workspaceId, groupIds, (ids) =>
-                          form.setValue("secretGroupIds", ids, {
+                          form.setValue("variableGroupIds", ids, {
                             shouldDirty: true,
                             shouldValidate: true,
                           })

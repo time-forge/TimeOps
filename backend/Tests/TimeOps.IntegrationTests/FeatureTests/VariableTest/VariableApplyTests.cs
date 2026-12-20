@@ -80,7 +80,7 @@ public sealed class VariableApplyTests(ClusterApiFactory api) : IClassFixture<Cl
 
         var result = Assert.Single(await ApplyAsync(ws, variableId, app.AppId));
 
-        Assert.Equal(SecretApplyItemStatus.Started, result.Status);
+        Assert.Equal(ApplyItemStatus.Started, result.Status);
         Assert.Equal(RunStatus.Succeeded, (await AppRunTests.WaitForEndAsync(ws, result.RunId!.Value)).Run.Status);
         Assert.Equal(New, Live(app));
     }
@@ -102,7 +102,7 @@ public sealed class VariableApplyTests(ClusterApiFactory api) : IClassFixture<Cl
         await reached;
         var second = Assert.Single(await ApplyAsync(ws, variableId, withVariable.AppId));
 
-        Assert.Equal((SecretApplyItemStatus.Started, SecretApplyItemStatus.Pending), (first[0].Status, second.Status));
+        Assert.Equal((ApplyItemStatus.Started, ApplyItemStatus.Pending), (first[0].Status, second.Status));
         Assert.Single(await RunsAsync(ws, withVariable.AppId));
         release.SetResult();
         var deadline = DateTime.UtcNow + WaitLimit;
@@ -126,7 +126,7 @@ public sealed class VariableApplyTests(ClusterApiFactory api) : IClassFixture<Cl
         // An id that is no Kubernetes application (a Docker application's, or none) is not found.
         var results = await ApplyAsync(ws, variableId, other.Id, fresh.Id, fresh.Id, Guid.CreateVersion7());
 
-        Assert.All(results, r => Assert.Equal((SecretApplyItemStatus.Skipped, null), (r.Status, r.RunId)));
+        Assert.All(results, r => Assert.Equal((ApplyItemStatus.Skipped, null), (r.Status, r.RunId)));
         Assert.Equal([SecretApplyReasons.VariableNotUsing, SecretApplyReasons.NeverApplied, SecretApplyReasons.Duplicate, SecretApplyReasons.AppNotFound],
             results.Select(r => r.Reason));
     }

@@ -57,7 +57,8 @@ function DockerAppRunPage() {
     )
   }
 
-  const { run, steps, changes, containers, compose, secretVersions, secretGroups, variables } = data
+  const { run, steps, changes, containers, compose, secretVersions, variableGroups, variables } =
+    data
   const usedSecrets = Object.entries(secretVersions)
   const recreated = changes.filter((c) => c.action === "recreate").length
   const applyThisPlan = () =>
@@ -108,8 +109,8 @@ function DockerAppRunPage() {
               <span className="font-mono">
                 {usedSecrets
                   .map(([name, version]) =>
-                    secretGroups[name]
-                      ? `${name} v${version} (${secretGroups[name]})`
+                    variableGroups[name]
+                      ? `${name} v${version} (${variableGroups[name]})`
                       : `${name} v${version}`
                   )
                   .join(", ")}

@@ -137,6 +137,8 @@ Attacker (`.claude/rules/secure-coding.md`):
 
 ## Follow-up: rename to `variable_groups` (separate change, not in this one)
 
+*Done 2026-12-20* (migration `RenameSecretGroupsToVariableGroups`, both providers; the API kept no old routes).
+
 Decided 2026-12-20: once groups hold both kinds, `secret_groups` is the wrong name. The rename is its own change after
 this one, so this diff stays about variables. Only names that became wrong change:
 

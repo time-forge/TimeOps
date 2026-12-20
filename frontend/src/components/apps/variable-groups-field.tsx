@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router"
 
-import type { SecretGroup } from "@/@types/models"
+import type { VariableGroup } from "@/@types/models"
 import { IconButton } from "@/components/shared/icon-button"
 import {
   Select,
@@ -9,22 +9,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { APP_MAX_SECRET_GROUPS } from "@/lib/secret-group"
+import { APP_MAX_VARIABLE_GROUPS } from "@/lib/variable-group"
 
 /** Select value of the "add a group" picker before a choice. */
 const NONE = ""
 
 /**
- * The application's secret groups in resolution order: for a name held by several, the **last** one wins. Add, remove,
+ * The application's variable groups in resolution order: for a name held by several, the **last** one wins. Add, remove,
  * move up / down. Groups whose scopes exclude the application are refused by the Api on save.
  */
-export function SecretGroupsField({
+export function VariableGroupsField({
   groups,
   value,
   onChange,
   disabled,
 }: {
-  groups: SecretGroup[]
+  groups: VariableGroup[]
   value: string[]
   onChange: (ids: string[]) => void
   disabled?: boolean
@@ -78,7 +78,7 @@ export function SecretGroupsField({
           </li>
         ))}
       </ol>
-      {available.length > 0 && value.length < APP_MAX_SECRET_GROUPS ? (
+      {available.length > 0 && value.length < APP_MAX_VARIABLE_GROUPS ? (
         <Select
           items={[{ value: NONE, label: "Attach a group…" }, ...available]}
           value={NONE}

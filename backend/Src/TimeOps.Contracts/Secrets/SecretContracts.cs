@@ -2,7 +2,7 @@ namespace TimeOps.Contracts.Secrets;
 
 /// <param name="Name">Normalized to UPPER_SNAKE_CASE (trim; '-', spaces and '.' become '_'); must start with a letter.</param>
 /// <param name="Value">Stored encrypted, byte for byte (never trimmed), ≤ 32000 UTF-8 bytes; never returned.</param>
-/// <param name="GroupId">The secret group; null = the workspace's default group. Names are unique per group.</param>
+/// <param name="GroupId">The variable group; null = the workspace's default group. Names are unique per group.</param>
 public sealed record CreateSecretRequest(string Name, string Value, string? Description, Guid? GroupId = null);
 
 /// <param name="Value">A new value (the version grows); null keeps the current one.</param>
@@ -34,7 +34,7 @@ public sealed record WorkspaceSecretResponse(
 /// <summary>"Save and apply": re-apply these applications (their last successful apply) with the secret's current value.</summary>
 public sealed record ApplySecretRequest(IReadOnlyList<Guid> AppIds);
 
-public enum SecretApplyItemStatus
+public enum ApplyItemStatus
 {
     /// <summary>Waits for its cluster: applications of one cluster apply one after another.</summary>
     Pending,
@@ -45,4 +45,4 @@ public enum SecretApplyItemStatus
 }
 
 /// <summary>One requested application, in request order.</summary>
-public sealed record SecretApplyResultResponse(Guid AppId, string? AppName, SecretApplyItemStatus Status, Guid? RunId, string? Reason);
+public sealed record SecretApplyResultResponse(Guid AppId, string? AppName, ApplyItemStatus Status, Guid? RunId, string? Reason);

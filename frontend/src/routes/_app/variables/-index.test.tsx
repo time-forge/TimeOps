@@ -1,9 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, expect, it, vi } from "vitest"
 
-import type { SecretGroup, VariableUsage, WorkspaceVariable } from "@/@types/models"
+import type { VariableGroup, VariableUsage, WorkspaceVariable } from "@/@types/models"
 import { Route } from "@/routes/_app/variables/index"
-import { secretGroupService } from "@/services/api/secret-group-service"
+import { variableGroupService } from "@/services/api/variable-group-service"
 import { variableService } from "@/services/api/variable-service"
 import { workspaceService } from "@/services/api/workspace-service"
 import { renderRoute } from "@/test/render"
@@ -41,12 +41,12 @@ const group = (id: string, name: string) =>
     usedBy: [],
     secretCount: 0,
     variableCount: 1,
-  }) as unknown as SecretGroup
+  }) as unknown as VariableGroup
 
 beforeEach(() => {
   vi.restoreAllMocks()
   vi.spyOn(workspaceService, "getList").mockResolvedValue([{ id: "ws-1", name: "main" }] as never)
-  vi.spyOn(secretGroupService, "getList").mockResolvedValue([
+  vi.spyOn(variableGroupService, "getList").mockResolvedValue([
     group("ws-1", "default"),
     group("g-prod", "production"),
   ])
@@ -66,6 +66,12 @@ it("shows each variable's value and group", async () => {
   expect(within(row("API_URL")).getByText("https://a.example.com")).toBeTruthy()
   expect(within(row("API_URL")).getByText("production")).toBeTruthy()
   expect(within(row("API_URL")).getByRole("button", { name: "Copy value of API_URL" })).toBeTruthy()
+})
+
+it("leaves groups to their own page (no Groups button)", async () => {
+  await open([variable()])
+
+  expect(screen.queryByRole("button", { name: "Groups" })).toBeNull()
 })
 
 it("filters by group", async () => {

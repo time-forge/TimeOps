@@ -17,7 +17,7 @@ import {
   dockerDomainService,
   dockerTemplateService,
 } from "@/services/api/docker-service"
-import { secretGroupService } from "@/services/api/secret-group-service"
+import { variableGroupService } from "@/services/api/variable-group-service"
 import { secretService } from "@/services/api/secret-service"
 import { workspaceService } from "@/services/api/workspace-service"
 import { mockReactFlow } from "@/test/react-flow"
@@ -72,7 +72,7 @@ const app = {
   createdAt: "2026-12-20T07:00:00Z",
   createdBy: "me",
   updatedAt: null,
-  secretGroupIds: [],
+  variableGroupIds: [],
   secretRefs: [],
   template: null,
   templateVersion: null,
@@ -101,7 +101,7 @@ beforeEach(() => {
   vi.spyOn(dockerTemplateService, "getList").mockResolvedValue([] as never)
   vi.spyOn(dockerDomainService, "getList").mockResolvedValue({ domains: [], services: [] } as never)
   vi.spyOn(secretService, "getList").mockResolvedValue([] as never)
-  vi.spyOn(secretGroupService, "getList").mockResolvedValue([] as never)
+  vi.spyOn(variableGroupService, "getList").mockResolvedValue([] as never)
   vi.spyOn(appHealthService, "getList").mockResolvedValue([])
 })
 

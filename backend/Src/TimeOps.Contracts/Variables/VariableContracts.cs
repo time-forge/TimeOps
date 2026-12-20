@@ -7,7 +7,7 @@ namespace TimeOps.Contracts.Variables;
 /// Not secret: stored in plain text, byte for byte (never trimmed), 1 to 4000 UTF-8 bytes; no control character but tab and
 /// line feed, no <c>${{</c>.
 /// </param>
-/// <param name="GroupId">The secret group; null = the workspace's default group. Names are unique per group.</param>
+/// <param name="GroupId">The variable group; null = the workspace's default group. Names are unique per group.</param>
 public sealed record CreateVariableRequest(string Name, string Value, string? Description, Guid? GroupId = null);
 
 /// <param name="Value">A new value; null keeps the current one.</param>

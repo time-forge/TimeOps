@@ -28,7 +28,7 @@ public static class AppSourceChanges
                || !app.ValueFiles().SequenceEqual(lastApply.ValueFiles(), StringComparer.Ordinal)
                || app.ManagedSecretName != lastApply.ManagedSecretName
                || !app.ManagedSecretKeys().SequenceEqual(lastApply.ManagedSecretKeys(), StringComparer.Ordinal)
-               || !app.SecretGroupIds().SequenceEqual(lastApply.SecretGroupIds());
+               || !app.VariableGroupIds().SequenceEqual(lastApply.VariableGroupIds());
     }
 
     /// <summary>

@@ -6,7 +6,7 @@ namespace TimeOps.Domains.Entities;
 /// A workspace secret that applications reference as <c>${{ secrets.NAME }}</c>. The value is write-only: stored only as
 /// <c>ISecretProtector</c> ciphertext, never returned. <see cref="Version"/> grows with every new value, so runs record
 /// which value they applied. Names are canonical UPPER_SNAKE_CASE (normalized before they reach the entity), unique in
-/// their <see cref="SecretGroup"/>, and never change.
+/// their <see cref="VariableGroup"/>, and never change.
 /// </summary>
 public sealed class WorkspaceSecret : AggregateRoot, IGroupedValue
 {
@@ -44,7 +44,7 @@ public sealed class WorkspaceSecret : AggregateRoot, IGroupedValue
 
     public Guid WorkspaceId { get; private set; }
 
-    /// <summary>The <see cref="SecretGroup"/> it belongs to (the default group's id is the workspace id).</summary>
+    /// <summary>The <see cref="VariableGroup"/> it belongs to (the default group's id is the workspace id).</summary>
     public Guid GroupId { get; private set; }
 
     public string Name { get; private set; } = null!;

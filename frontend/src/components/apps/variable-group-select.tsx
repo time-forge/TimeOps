@@ -1,4 +1,4 @@
-import type { SecretGroup } from "@/@types/models"
+import type { VariableGroup } from "@/@types/models"
 import {
   Select,
   SelectContent,
@@ -6,14 +6,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { defaultGroupId } from "@/lib/secret-group"
+import { defaultGroupId } from "@/lib/variable-group"
 
 /**
- * The application's secret group, on top of `default`: the list sent to the Api is `[default]` or `[default, picked]`,
+ * The application's variable group, on top of `default`: the list sent to the Api is `[default]` or `[default, picked]`,
  * and the Api resolves the last group holding a name first, so the picked group wins and `default` holds what every
  * application shares.
  */
-export function SecretGroupSelect({
+export function VariableGroupSelect({
   groups,
   workspaceId,
   value,
@@ -21,7 +21,7 @@ export function SecretGroupSelect({
   disabled,
   invalid,
 }: {
-  groups: SecretGroup[]
+  groups: VariableGroup[]
   workspaceId: string
   value: string[]
   onChange: (ids: string[]) => void

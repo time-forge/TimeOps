@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import type { App, AppSourceType } from "@/@types/models"
-import { APP_MAX_SECRET_GROUPS, defaultGroupId } from "@/lib/secret-group"
+import { APP_MAX_VARIABLE_GROUPS, defaultGroupId } from "@/lib/variable-group"
 
 export const DNS_LABEL = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/
 const DNS_MESSAGE = "Lowercase letters, digits and '-', starting and ending with a letter or digit."
@@ -85,10 +85,10 @@ export const appSchema = z
     /** "" = no environment. */
     environmentId: z.string(),
     /** Resolution order: the last group holding a name wins. */
-    secretGroupIds: z
+    variableGroupIds: z
       .array(z.string())
       .min(1, "Attach at least one variable group.")
-      .max(APP_MAX_SECRET_GROUPS),
+      .max(APP_MAX_VARIABLE_GROUPS),
   })
   .superRefine((v, ctx) => {
     if (v.sourceType === "git") {
@@ -139,7 +139,7 @@ export const APP_FORM_FIELDS = [
   "timeoutSeconds",
   "managedSecretName",
   "managedSecretKeys",
-  "secretGroupIds",
+  "variableGroupIds",
   "environmentId",
   "gitRepositoryId",
   "gitPath",
@@ -185,8 +185,8 @@ export const appFormDefaults = (
   managedSecretName: app?.managedSecretName ?? "",
   managedSecretKeys: [...(app?.managedSecretKeys ?? [])],
   environmentId: app?.environment?.id ?? "",
-  secretGroupIds: app
-    ? app.secretGroups.map((g) => g.id)
+  variableGroupIds: app
+    ? app.variableGroups.map((g) => g.id)
     : workspaceId
       ? [defaultGroupId(workspaceId)]
       : [],
@@ -216,6 +216,6 @@ export const toSourceRequest = (v: AppFormOutput) => ({
   // No keys = no managed Secret; an empty name takes the default (<app>-secrets).
   managedSecretName: v.managedSecretKeys.length > 0 ? v.managedSecretName || null : null,
   managedSecretKeys: v.managedSecretKeys,
-  secretGroupIds: v.secretGroupIds,
+  variableGroupIds: v.variableGroupIds,
   environmentId: v.environmentId || null,
 })

@@ -27,7 +27,7 @@ public sealed class DockerAppService(
     IWorkspaceRepository workspaces,
     DockerHostSessions sessions,
     ISecretProtector secrets,
-    ISecretGroupRepository secretGroups,
+    IVariableGroupRepository variableGroups,
     IWorkspaceSecretRepository workspaceSecrets,
     IWorkspaceVariableRepository workspaceVariables,
     ISecretResolutionService resolution,
@@ -94,7 +94,7 @@ public sealed class DockerAppService(
         if (placed.IsFailed) return placed;
 
         // No groups = the default group, whose id is the workspace id.
-        var groupIds = request.SecretGroupIds ?? [workspaceId];
+        var groupIds = request.VariableGroupIds ?? [workspaceId];
         if (request.Template is null && HasLimit(request.Limits)) return DockerAppErrors.LimitsTemplateOnly;
         Rendered? rendered = null;
         if (request.Template is { } templateName)
@@ -113,7 +113,7 @@ public sealed class DockerAppService(
 
         var app = new DockerApp(workspaceId, host.Id, request.Name, secrets.ProtectCompose(workspaceId, compose),
             request.TimeoutSeconds ?? DockerApp.DefaultTimeoutSeconds, actor, Now, composeProject: DockerApp.NewComposeProject(request.Name));
-        app.SetSecretGroups(groupIds);
+        app.SetVariableGroups(groupIds);
         app.SetSecretRefs(refs.Value.Secrets);
         app.SetVariableRefs(refs.Value.Variables);
         app.SetEnvironment(request.EnvironmentId);
@@ -147,7 +147,7 @@ public sealed class DockerAppService(
             if (placed.IsFailed) return placed;
         }
 
-        var groupIds = request.SecretGroupIds ?? app.SecretGroupIds();
+        var groupIds = request.VariableGroupIds ?? app.VariableGroupIds();
         Rendered? rendered = null;
         if (app.Template is { } templateName)
         {
@@ -163,7 +163,7 @@ public sealed class DockerAppService(
         var refs = await ReferencesAsync(workspaceId, groupIds, compose, ct);
         if (refs.IsFailed) return refs.ToResult<DockerAppResponse>();
         app.Update(secrets.ProtectCompose(workspaceId, compose), request.TimeoutSeconds ?? app.TimeoutSeconds, actor, Now);
-        app.SetSecretGroups(groupIds);
+        app.SetVariableGroups(groupIds);
         app.SetSecretRefs(refs.Value.Secrets);
         app.SetVariableRefs(refs.Value.Variables);
         app.SetEnvironment(request.EnvironmentId);
@@ -433,11 +433,11 @@ public sealed class DockerAppService(
     private async Task<Result<References>> ReferencesAsync(Guid workspaceId, IReadOnlyList<Guid> groupIds, string compose,
         CancellationToken ct)
     {
-        var groups = await secretGroups.ListByIdsAsync(workspaceId, groupIds, ct);
+        var groups = await variableGroups.ListByIdsAsync(workspaceId, groupIds, ct);
         var unknown = groupIds.Where(id => groups.All(g => g.Id != id)).ToList();
-        if (unknown.Count > 0) return DockerAppErrors.SecretGroupUnknown(unknown);
+        if (unknown.Count > 0) return DockerAppErrors.VariableGroupUnknown(unknown);
         var scoped = groups.Where(g => g.Scopes.Count > 0).Select(g => g.Name).ToList();
-        if (scoped.Count > 0) return DockerAppErrors.SecretGroupScoped(scoped);
+        if (scoped.Count > 0) return DockerAppErrors.VariableGroupScoped(scoped);
 
         var refs = new References(DockerSecrets.Collect(compose), DockerSecrets.CollectVariables(compose));
         var secretsMissing = (await resolution.ResolveAsync(workspaceId, groupIds, refs.Secrets, ct)).Missing;
@@ -477,6 +477,6 @@ public sealed class DockerAppService(
         if (!app.Deployed || refs.Count == 0) return false; // a removed reference is a changed configuration already
         var last = await apps.FindLastSuccessfulApplyAsync(app.WorkspaceId, app.Id, ct);
         return VariableReferences.Changed(refs, last is not null, last?.VariableValuesJson,
-            (await variableResolution.ResolveAsync(app.WorkspaceId, app.SecretGroupIds(), refs, ct)).AppliedAll());
+            (await variableResolution.ResolveAsync(app.WorkspaceId, app.VariableGroupIds(), refs, ct)).AppliedAll());
     }
 }

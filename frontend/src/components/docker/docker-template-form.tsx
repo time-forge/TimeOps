@@ -2,7 +2,7 @@ import { useState } from "react"
 
 import type { DockerHost, DockerResourceLimits, DockerTemplate } from "@/@types/models"
 import { DockerEnvironmentField } from "@/components/docker/docker-environment-field"
-import { DockerSecretGroupField } from "@/components/docker/docker-secret-group-field"
+import { DockerVariableGroupField } from "@/components/docker/docker-variable-group-field"
 import { ResourceLimitsFields } from "@/components/docker/resource-limits-fields"
 import { TemplateInputsForm } from "@/components/docker/template-inputs-form"
 import { TemplatePicker } from "@/components/docker/template-picker"
@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { useGetSecretList } from "@/hooks/api/use-secret"
-import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
+import { useGetVariableGroupList } from "@/hooks/api/use-variable-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { limitsForm, limitsProblems, parseLimits, type LimitsForm } from "@/lib/docker-limits"
 import {
@@ -28,7 +28,7 @@ import {
   type TemplateValues,
 } from "@/lib/docker-template"
 import { getErrorCode, getErrorDetails, getErrorMessage } from "@/lib/api-response"
-import { defaultGroupId, resolvedSecrets, dockerGroupBinding } from "@/lib/secret-group"
+import { defaultGroupId, resolvedSecrets, dockerGroupBinding } from "@/lib/variable-group"
 
 const NAME_MAX = 63
 const DNS_LABEL = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/
@@ -41,7 +41,7 @@ export type DockerTemplateFormValues = {
   template: string
   inputs: TemplateValues
   secretInputs: TemplateValues
-  secretGroupIds: string[]
+  variableGroupIds: string[]
   limits: DockerResourceLimits
   /** null = none. */
   environmentId: string | null
@@ -66,7 +66,7 @@ export function DockerTemplateForm({
   onSave: (values: DockerTemplateFormValues, plan: boolean) => Promise<void>
 }) {
   const workspaceId = useWorkspaceId()
-  const { data: groups } = useGetSecretGroupList(workspaceId)
+  const { data: groups } = useGetVariableGroupList(workspaceId)
   const { data: allSecrets } = useGetSecretList(workspaceId)
   const first = templates.find((t) => t.name === initialTemplate) ?? templates[0]
   const [template, setTemplate] = useState<DockerTemplate | undefined>(first)
@@ -117,7 +117,7 @@ export function DockerTemplateForm({
           template: template.name,
           inputs: values,
           secretInputs: secrets,
-          secretGroupIds: groupIds,
+          variableGroupIds: groupIds,
           limits: parsed.limits,
           environmentId: environmentId || null,
         },
@@ -212,7 +212,7 @@ export function DockerTemplateForm({
             editing={false}
             disabled={isPending}
             workspaceSecrets={resolvedSecrets(allSecrets ?? [], groupIds)}
-            secretGroups={
+            variableGroups={
               workspaceId
                 ? dockerGroupBinding(groups ?? [], workspaceId, groupIds, (ids) => {
                     setGroupIds(ids)
@@ -239,7 +239,7 @@ export function DockerTemplateForm({
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel>Variable group</FieldLabel>
-                <DockerSecretGroupField
+                <DockerVariableGroupField
                   groups={groups ?? []}
                   workspaceId={workspaceId}
                   value={groupIds}

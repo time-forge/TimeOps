@@ -14,7 +14,7 @@ public static class ClusterErrors
         public const string Unreachable = "CLUSTER_UNREACHABLE";
         public const string KubeconfigUnreadable = "CLUSTER_KUBECONFIG_UNREADABLE";
         public const string HasApplications = "CLUSTER_HAS_APPLICATIONS";
-        public const string UsedBySecretGroup = "CLUSTER_USED_BY_SECRET_GROUP";
+        public const string UsedByVariableGroup = "CLUSTER_USED_BY_VARIABLE_GROUP";
         public const string KubeconfigInvalid = "CLUSTER_KUBECONFIG_INVALID";
         public const string ApiServerRequired = "CLUSTER_API_SERVER_REQUIRED";
         public const string NotImported = "CLUSTER_NOT_IMPORTED";
@@ -50,8 +50,8 @@ public static class ClusterErrors
         AppError.Conflict(Codes.HasApplications, $"Cluster '{name}' still has applications. Uninstall or forget them first.");
 
     /// <summary>A scope names the cluster: deleting it would widen the group's scope (a group limited to it would become usable anywhere).</summary>
-    public static AppError UsedBySecretGroup(string name, IEnumerable<string> groups) =>
-        AppError.Conflict(Codes.UsedBySecretGroup,
+    public static AppError UsedByVariableGroup(string name, IEnumerable<string> groups) =>
+        AppError.Conflict(Codes.UsedByVariableGroup,
             $"Cluster '{name}' is named in the scopes of variable group(s) {string.Join(", ", groups)}. Change those scopes first.");
 
     /// <summary>The inspector's message (never quotes the kubeconfig).</summary>

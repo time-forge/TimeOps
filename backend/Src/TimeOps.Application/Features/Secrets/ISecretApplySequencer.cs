@@ -1,7 +1,7 @@
 namespace TimeOps.Application.Features.Secrets;
 
 /// <summary>
-/// Starts pending "save and apply" items of secrets and variables (<c>secret_apply_items</c>, one queue): for each cluster without an active run, the next
+/// Starts pending "save and apply" items of secrets and variables (<c>apply_items</c>, one queue): for each cluster without an active run, the next
 /// item in order. A busy cluster (or node) leaves it pending; an item that cannot run any more is skipped with a reason.
 /// Called after a save and apply, after every application run, and on the application run worker's sweep (so a restart
 /// resumes the sequence).

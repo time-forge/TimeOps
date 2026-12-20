@@ -3,7 +3,7 @@ using FluentValidation;
 using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Apps;
-using TimeOps.Application.Features.SecretGroups;
+using TimeOps.Application.Features.VariableGroups;
 using TimeOps.Application.Features.Secrets;
 using TimeOps.Application.Features.Workspaces;
 using TimeOps.Application.Services;
@@ -18,7 +18,7 @@ namespace TimeOps.Infra.Services.Secrets;
 
 public sealed class SecretService(
     IWorkspaceSecretRepository secrets,
-    ISecretGroupRepository groups,
+    IVariableGroupRepository groups,
     ISecretResolutionService resolution,
     IAppRepository apps,
     IDockerAppRepository dockerApps,
@@ -54,7 +54,7 @@ public sealed class SecretService(
         // No group = the default group, whose id is the workspace id.
         var groupId = request.GroupId ?? workspaceId;
         var group = await groups.FindAsync(workspaceId, groupId, ct);
-        if (group is null) return SecretGroupErrors.NotFound(groupId);
+        if (group is null) return VariableGroupErrors.NotFound(groupId);
         var name = SecretNames.Normalize(request.Name)!;
         if (await secrets.FindByNameAsync(workspaceId, groupId, name, ct) is not null) return SecretErrors.NameTaken(name, group.Name);
 
@@ -101,7 +101,7 @@ public sealed class SecretService(
 
         // Request order = apply order within a cluster; every item of one request shares its creation time.
         var now = Now;
-        var rows = new List<(Guid AppId, string? AppName, SecretApplyItem? Item, string? Reason)>();
+        var rows = new List<(Guid AppId, string? AppName, ApplyItem? Item, string? Reason)>();
         var seen = new HashSet<Guid>();
         foreach (var appId in request.AppIds)
         {
@@ -111,7 +111,7 @@ public sealed class SecretService(
                 rows.Add((appId, app?.Name, null, reason));
                 continue;
             }
-            var item = new SecretApplyItem(workspaceId, secret.Id, appId, app.ClusterId, last.Id, rows.Count, actor, now);
+            var item = new ApplyItem(workspaceId, secret.Id, appId, app.ClusterId, last.Id, rows.Count, actor, now);
             secrets.AddApplyItem(item);
             rows.Add((appId, app.Name, item, null));
         }
@@ -124,12 +124,12 @@ public sealed class SecretService(
         {
             if (row.Item is null)
             {
-                result.Add(new SecretApplyResultResponse(row.AppId, row.AppName, SecretApplyItemStatus.Skipped, null, row.Reason));
+                result.Add(new SecretApplyResultResponse(row.AppId, row.AppName, ApplyItemStatus.Skipped, null, row.Reason));
                 continue;
             }
             // The sequencer worked on its own tracked copies: read the item's state back.
             var item = await secrets.FindApplyItemAsync(workspaceId, row.Item.Id, ct);
-            result.Add(new SecretApplyResultResponse(row.AppId, row.AppName, item?.Status.ToContract() ?? SecretApplyItemStatus.Pending, item?.RunId,
+            result.Add(new SecretApplyResultResponse(row.AppId, row.AppName, item?.Status.ToContract() ?? ApplyItemStatus.Pending, item?.RunId,
                 item?.Reason));
         }
         return result;
@@ -148,7 +148,7 @@ public sealed class SecretService(
         // Using = it resolves this very secret (its name from this group), not merely a secret of the same name. The re-run
         // is the last successful apply's snapshot, so its groups decide (the application's current groups before any apply).
         var last = await apps.FindLastSuccessfulApplyAsync(workspaceId, appId, ct);
-        if (!await resolution.ResolvesFromAsync(app, last?.SecretGroupIds() ?? app.SecretGroupIds(), secret.Name, secret.GroupId, ct))
+        if (!await resolution.ResolvesFromAsync(app, last?.VariableGroupIds() ?? app.VariableGroupIds(), secret.Name, secret.GroupId, ct))
             return (app, null, SecretApplyReasons.NotUsing);
         if (last is null) return (app, null, SecretApplyReasons.NeverApplied);
         return app.InventoryCount == 0 ? (app, null, SecretApplyReasons.NotDeployed) : (app, last, null);
@@ -183,9 +183,9 @@ public sealed class SecretService(
         var result = new List<App>();
         foreach (var app in await apps.ListUsingSecretAsync(secret.WorkspaceId, secret.Name, ct))
         {
-            if (await resolution.ResolvesFromAsync(app, app.SecretGroupIds(), secret.Name, secret.GroupId, ct)
+            if (await resolution.ResolvesFromAsync(app, app.VariableGroupIds(), secret.Name, secret.GroupId, ct)
                 || await apps.FindLastSuccessfulApplyAsync(secret.WorkspaceId, app.Id, ct) is { } last
-                && await resolution.ResolvesFromAsync(app, last.SecretGroupIds(), secret.Name, secret.GroupId, ct))
+                && await resolution.ResolvesFromAsync(app, last.VariableGroupIds(), secret.Name, secret.GroupId, ct))
                 result.Add(app);
         }
         return result;
@@ -197,7 +197,7 @@ public sealed class SecretService(
         var result = new List<DockerApp>();
         foreach (var app in await dockerApps.ListUsingSecretAsync(secret.WorkspaceId, secret.Name, ct))
         {
-            var found = (await resolution.ResolveAsync(secret.WorkspaceId, app.SecretGroupIds(), [secret.Name], ct)).Found;
+            var found = (await resolution.ResolveAsync(secret.WorkspaceId, app.VariableGroupIds(), [secret.Name], ct)).Found;
             if (found.TryGetValue(secret.Name, out var resolved) && resolved.Id == secret.Id) result.Add(app);
         }
         return result;

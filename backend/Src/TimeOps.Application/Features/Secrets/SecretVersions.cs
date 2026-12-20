@@ -14,7 +14,7 @@ public sealed record AppliedSecret(
 
 /// <summary>
 /// The secrets a run applied (<c>application_runs.secret_versions</c>: JSON name → <c>{ group, version }</c>). Runs from
-/// before secret groups stored name → version; those read as the workspace's default group (whose id is the workspace id).
+/// before variable groups stored name → version; those read as the workspace's default group (whose id is the workspace id).
 /// </summary>
 public static class SecretVersions
 {

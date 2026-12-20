@@ -18,7 +18,7 @@ public sealed class EnvironmentService(
     IAppRepository apps,
     IDockerHostRepository dockerHosts,
     IDockerAppRepository dockerApps,
-    ISecretGroupRepository secretGroups,
+    IVariableGroupRepository variableGroups,
     IWorkspaceRepository workspaces,
     IAuditService audit,
     IWorkspaceAccessService access,
@@ -103,7 +103,7 @@ public sealed class EnvironmentService(
         var environment = await environments.FindAsync(workspaceId, environmentId, ct);
         if (environment is null) return EnvironmentErrors.NotFound(environmentId);
         if (await access.RequireEnvironmentAsync(workspaceId, environmentId, ct) is { IsFailed: true } denied) return denied;
-        if (await secretGroups.ListNamesScopedToEnvironmentAsync(workspaceId, environmentId, ct) is { Count: > 0 } groups)
+        if (await variableGroups.ListNamesScopedToEnvironmentAsync(workspaceId, environmentId, ct) is { Count: > 0 } groups)
             return EnvironmentErrors.InUse(environment.Name, groups);
         // Applications keep running, unlabelled (FK SET NULL); decided 2026-11-13.
         environments.Delete(environment);

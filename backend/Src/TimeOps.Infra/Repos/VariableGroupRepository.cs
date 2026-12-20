@@ -6,20 +6,20 @@ using TimeOps.Infra.Contexts;
 
 namespace TimeOps.Infra.Repos;
 
-public sealed class SecretGroupRepository(AppDbContext db) : Repository<SecretGroup>(db), ISecretGroupRepository
+public sealed class VariableGroupRepository(AppDbContext db) : Repository<VariableGroup>(db), IVariableGroupRepository
 {
-    private DbSet<SecretGroupScope> Scopes => DbContext.Set<SecretGroupScope>();
+    private DbSet<VariableGroupScope> Scopes => DbContext.Set<VariableGroupScope>();
 
-    public Task<SecretGroup?> FindAsync(Guid workspaceId, Guid groupId, CancellationToken ct) =>
+    public Task<VariableGroup?> FindAsync(Guid workspaceId, Guid groupId, CancellationToken ct) =>
         Set.FirstOrDefaultAsync(g => g.WorkspaceId == workspaceId && g.Id == groupId, ct);
 
     public Task<bool> NameExistsAsync(Guid workspaceId, string name, CancellationToken ct) =>
         Set.AnyAsync(g => g.WorkspaceId == workspaceId && g.Name == name, ct);
 
-    public async Task<IReadOnlyList<SecretGroup>> ListAsync(Guid workspaceId, CancellationToken ct) =>
+    public async Task<IReadOnlyList<VariableGroup>> ListAsync(Guid workspaceId, CancellationToken ct) =>
         await Set.AsNoTracking().Where(g => g.WorkspaceId == workspaceId).OrderBy(g => g.Name).ToListAsync(ct);
 
-    public async Task<IReadOnlyList<SecretGroup>> ListByIdsAsync(Guid workspaceId, IReadOnlyCollection<Guid> groupIds, CancellationToken ct) =>
+    public async Task<IReadOnlyList<VariableGroup>> ListByIdsAsync(Guid workspaceId, IReadOnlyCollection<Guid> groupIds, CancellationToken ct) =>
         groupIds.Count == 0
             ? []
             : await Set.AsNoTracking().Where(g => g.WorkspaceId == workspaceId && groupIds.Contains(g.Id)).ToListAsync(ct);

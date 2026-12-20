@@ -6,7 +6,7 @@ public enum SecretApplyStatus
 {
     /// <summary>Waiting for its cluster to be free (applications on one cluster apply one after another).</summary>
     Pending,
-    /// <summary>Its application run was started (<see cref="SecretApplyItem.RunId"/>).</summary>
+    /// <summary>Its application run was started (<see cref="ApplyItem.RunId"/>).</summary>
     Started,
     /// <summary>Not started, with a reason (e.g. the application was deleted meanwhile).</summary>
     Skipped,
@@ -16,11 +16,11 @@ public enum SecretApplyStatus
 /// One application to re-apply after a secret's or a variable's value changed (exactly one of the two): its last successful apply snapshot runs again with the
 /// new values. Items of one cluster start in <see cref="Order"/>, each when the cluster has no active run.
 /// </summary>
-public sealed class SecretApplyItem : AggregateRoot
+public sealed class ApplyItem : AggregateRoot
 {
     public const int ReasonMaxLength = 500;
 
-    public SecretApplyItem(Guid workspaceId, Guid secretId, Guid appId, Guid clusterId, Guid fromRunId, int order, string createdBy, DateTime now)
+    public ApplyItem(Guid workspaceId, Guid secretId, Guid appId, Guid clusterId, Guid fromRunId, int order, string createdBy, DateTime now)
         : base(createdBy, now)
     {
         WorkspaceId = workspaceId;
@@ -33,11 +33,11 @@ public sealed class SecretApplyItem : AggregateRoot
     }
 
     /// <summary>As the constructor, for a changed variable.</summary>
-    public static SecretApplyItem ForVariable(Guid workspaceId, Guid variableId, Guid appId, Guid clusterId, Guid fromRunId, int order,
+    public static ApplyItem ForVariable(Guid workspaceId, Guid variableId, Guid appId, Guid clusterId, Guid fromRunId, int order,
         string createdBy, DateTime now) =>
         new(workspaceId, Guid.Empty, appId, clusterId, fromRunId, order, createdBy, now) { SecretId = null, VariableId = variableId };
 
-    private SecretApplyItem()
+    private ApplyItem()
     {
     }
 

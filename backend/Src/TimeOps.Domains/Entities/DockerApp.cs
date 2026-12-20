@@ -60,7 +60,7 @@ public sealed partial class DockerApp : AggregateRoot
     public const int MaxCpuShares = 262_144;
     public const int CpusetMaxLength = 100;
 
-    private readonly List<DockerAppSecretGroup> _secretGroups = [];
+    private readonly List<DockerAppVariableGroup> _variableGroups = [];
     private readonly List<DockerAppDomain> _domains = [];
 
     /// <param name="composeProject">The compose project on the host; null = the name (system applications, whose project is fixed).
@@ -83,7 +83,7 @@ public sealed partial class DockerApp : AggregateRoot
         SecretRefsJson = EmptyList;
         VariableRefsJson = EmptyList;
         Apply(composeCiphertext, timeoutSeconds);
-        _secretGroups.Add(new DockerAppSecretGroup(workspaceId, Id, workspaceId, 0)); // the default group's id is the workspace id
+        _variableGroups.Add(new DockerAppVariableGroup(workspaceId, Id, workspaceId, 0)); // the default group's id is the workspace id
     }
 
     private DockerApp()
@@ -133,7 +133,7 @@ public sealed partial class DockerApp : AggregateRoot
 
     public Guid? LastRunId { get; private set; }
 
-    /// <summary>Increments on every save of the configuration (compose, inputs, timeout, secret groups; even an unchanged one); a run copies it.</summary>
+    /// <summary>Increments on every save of the configuration (compose, inputs, timeout, variable groups; even an unchanged one); a run copies it.</summary>
     public int ConfigVersion { get; private set; } = 1;
 
     /// <summary>The <see cref="ConfigVersion"/> the last successful apply ran with; null before one.</summary>
@@ -266,25 +266,25 @@ public sealed partial class DockerApp : AggregateRoot
     /// <summary>JSON list of the workspace variable names the compose file references.</summary>
     public string VariableRefsJson { get; private set; } = EmptyList;
 
-    /// <summary>The attached secret groups by position (link rows).</summary>
-    public IReadOnlyList<DockerAppSecretGroup> SecretGroups => _secretGroups;
+    /// <summary>The attached variable groups by position (link rows).</summary>
+    public IReadOnlyList<DockerAppVariableGroup> VariableGroups => _variableGroups;
 
-    /// <summary>The attached secret groups in resolution order (the last one wins for a name).</summary>
-    public IReadOnlyList<Guid> SecretGroupIds() => [.. _secretGroups.OrderBy(g => g.Position).Select(g => g.GroupId)];
+    /// <summary>The attached variable groups in resolution order (the last one wins for a name).</summary>
+    public IReadOnlyList<Guid> VariableGroupIds() => [.. _variableGroups.OrderBy(g => g.Position).Select(g => g.GroupId)];
 
     public IReadOnlyList<string> SecretRefs() => App.ReadNames(SecretRefsJson);
 
     public IReadOnlyList<string> VariableRefs() => App.ReadNames(VariableRefsJson);
 
-    /// <summary>Replaces the attached groups: 1 to <see cref="App.MaxSecretGroups"/>, no duplicates, in resolution order.</summary>
-    public void SetSecretGroups(IReadOnlyList<Guid> groupIds)
+    /// <summary>Replaces the attached groups: 1 to <see cref="App.MaxVariableGroups"/>, no duplicates, in resolution order.</summary>
+    public void SetVariableGroups(IReadOnlyList<Guid> groupIds)
     {
         ArgumentOutOfRangeException.ThrowIfZero(groupIds.Count, nameof(groupIds));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(groupIds.Count, App.MaxSecretGroups, nameof(groupIds));
-        if (groupIds.Distinct().Count() != groupIds.Count) throw new ArgumentException("Secret groups must not repeat.", nameof(groupIds));
-        if (SecretGroupIds().SequenceEqual(groupIds)) return;
-        _secretGroups.Clear();
-        for (var i = 0; i < groupIds.Count; i++) _secretGroups.Add(new DockerAppSecretGroup(WorkspaceId, Id, groupIds[i], i));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(groupIds.Count, App.MaxVariableGroups, nameof(groupIds));
+        if (groupIds.Distinct().Count() != groupIds.Count) throw new ArgumentException("Variable groups must not repeat.", nameof(groupIds));
+        if (VariableGroupIds().SequenceEqual(groupIds)) return;
+        _variableGroups.Clear();
+        for (var i = 0; i < groupIds.Count; i++) _variableGroups.Add(new DockerAppVariableGroup(WorkspaceId, Id, groupIds[i], i));
     }
 
     /// <summary>Records the names the compose file references (at most <see cref="App.MaxSecretNames"/>, checked by the validator).</summary>
@@ -302,7 +302,7 @@ public sealed partial class DockerApp : AggregateRoot
     }
 
     /// <summary>The attached groups as a run snapshot (ordered JSON list of ids).</summary>
-    public string SecretGroupIdsJson() => System.Text.Json.JsonSerializer.Serialize(SecretGroupIds());
+    public string VariableGroupIdsJson() => System.Text.Json.JsonSerializer.Serialize(VariableGroupIds());
 
     public static bool IsValidName(string? name) => name is { Length: > 0 and <= NameMaxLength } && NameRegex().IsMatch(name);
 
@@ -429,10 +429,10 @@ public enum DockerAppRole
     Instance,
 }
 
-/// <summary>A secret group attached to a Docker application, at a position (resolution order).</summary>
-public sealed class DockerAppSecretGroup
+/// <summary>A variable group attached to a Docker application, at a position (resolution order).</summary>
+public sealed class DockerAppVariableGroup
 {
-    internal DockerAppSecretGroup(Guid workspaceId, Guid dockerAppId, Guid groupId, int position)
+    internal DockerAppVariableGroup(Guid workspaceId, Guid dockerAppId, Guid groupId, int position)
     {
         Id = Guid.CreateVersion7();
         WorkspaceId = workspaceId;
@@ -441,7 +441,7 @@ public sealed class DockerAppSecretGroup
         Position = position;
     }
 
-    private DockerAppSecretGroup()
+    private DockerAppVariableGroup()
     {
     }
 

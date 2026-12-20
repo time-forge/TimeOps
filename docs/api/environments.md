@@ -13,7 +13,7 @@ All routes need a session (`docs/api/auth.md`).
 | POST | `/api/v1/workspaces/{ws}/environments` | `CreateEnvironmentRequest { name, description?, color?, protected, rules? }` → `EnvironmentResponse` (placed last) | 400 `VALIDATION_FAILED` / `ENVIRONMENT_LIMIT`, 404 `WORKSPACE_NOT_FOUND` / `CLUSTER_NOT_FOUND` / `DOCKER_HOST_NOT_FOUND`, 409 `ENVIRONMENT_NAME_TAKEN` |
 | PUT | `/api/v1/workspaces/{ws}/environments/{id}` | `UpdateEnvironmentRequest { name, description?, color?, protected, rules? }` → `EnvironmentResponse`. `rules` **null keeps** the rules, `[]` removes them | 400 `VALIDATION_FAILED`, 404 `ENVIRONMENT_NOT_FOUND` / `CLUSTER_NOT_FOUND` / `DOCKER_HOST_NOT_FOUND`, 409 `ENVIRONMENT_NAME_TAKEN` |
 | PUT | `/api/v1/workspaces/{ws}/environments/order` | `ReorderEnvironmentsRequest { ids }` (every environment exactly once) → `EnvironmentResponse[]` | 400 `ENVIRONMENT_ORDER_INVALID` |
-| DELETE | `/api/v1/workspaces/{ws}/environments/{id}` | 204. Its applications keep running, without an environment | 404 `ENVIRONMENT_NOT_FOUND`, 409 `ENVIRONMENT_IN_USE` (secret group scopes name it; the message lists the groups) |
+| DELETE | `/api/v1/workspaces/{ws}/environments/{id}` | 204. Its applications keep running, without an environment | 404 `ENVIRONMENT_NOT_FOUND`, 409 `ENVIRONMENT_IN_USE` (variable group scopes name it; the message lists the groups) |
 | GET | `/api/v1/workspaces/{ws}/environments/match?clusterId&namespace` | `EnvironmentMatchResponse { defaultEnvironmentId?, allowedEnvironmentIds }` | 404 `WORKSPACE_NOT_FOUND` |
 | GET | `/api/v1/workspaces/{ws}/environments/match/docker-host?dockerHostId` | `EnvironmentMatchResponse` for a Docker host (Docker app form) | 404 `WORKSPACE_NOT_FOUND` |
 
@@ -50,7 +50,7 @@ All routes need a session (`docs/api/auth.md`).
 |---|---|---|---|
 | `ENVIRONMENT_NOT_FOUND` | 404 | Missing or in another workspace (also from applications and scopes naming it) | Not found / under the select |
 | `ENVIRONMENT_NAME_TAKEN` | 409 | Name used (ignoring case) | Under **Name** |
-| `ENVIRONMENT_IN_USE` | 409 | Secret group scopes name it | Alert naming the groups |
+| `ENVIRONMENT_IN_USE` | 409 | Variable group scopes name it | Alert naming the groups |
 | `ENVIRONMENT_LIMIT` | 400 | 50 environments already | Alert |
 | `ENVIRONMENT_ORDER_INVALID` | 400 | Reorder list is not every environment exactly once | Reload |
 | `ENVIRONMENT_NOT_ALLOWED` | 400 | An `only` rule refuses this environment (or none) for the application's place (cluster + namespace, or Docker host) | Under **Environment** |

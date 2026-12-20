@@ -26,7 +26,7 @@ const useInvalidateVariables = () => {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["UseGetVariableList"] }),
       // Variable counts of the groups.
-      queryClient.invalidateQueries({ queryKey: ["UseGetSecretGroupList"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetVariableGroupList"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetAppById"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetAppRunList"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetDockerAppById"] }),

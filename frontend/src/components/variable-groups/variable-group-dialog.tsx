@@ -4,7 +4,7 @@ import { Controller, useFieldArray, useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
-import type { SecretGroup } from "@/@types/models"
+import type { VariableGroup } from "@/@types/models"
 import { IconButton } from "@/components/shared/icon-button"
 import { Icon } from "@/components/shared/icons"
 import { Button } from "@/components/ui/button"
@@ -36,26 +36,26 @@ import { Spinner } from "@/components/ui/spinner"
 import { useGetClusterList } from "@/hooks/api/use-cluster"
 import { useGetEnvironmentList } from "@/hooks/api/use-environment"
 import { NO_ENVIRONMENT } from "@/lib/environment"
-import { useCreateSecretGroup, useUpdateSecretGroup } from "@/hooks/api/use-secret-group"
+import { useCreateVariableGroup, useUpdateVariableGroup } from "@/hooks/api/use-variable-group"
 import { applyApiErrors } from "@/lib/form-errors"
 import {
   ANY_CLUSTER,
-  SECRET_GROUP_DESCRIPTION_MAX,
-  SECRET_GROUP_NAME,
-  SECRET_GROUP_NAME_MAX,
-  SECRET_GROUP_NAME_MESSAGE,
-  SECRET_GROUP_MAX_SCOPES,
+  VARIABLE_GROUP_DESCRIPTION_MAX,
+  VARIABLE_GROUP_NAME,
+  VARIABLE_GROUP_NAME_MAX,
+  VARIABLE_GROUP_NAME_MESSAGE,
+  VARIABLE_GROUP_MAX_SCOPES,
   NAMESPACE_PATTERN,
   NAMESPACE_PATTERN_MESSAGE,
-} from "@/lib/secret-group"
+} from "@/lib/variable-group"
 
 const schema = z.object({
   name: z
     .string()
     .trim()
-    .max(SECRET_GROUP_NAME_MAX)
-    .regex(SECRET_GROUP_NAME, SECRET_GROUP_NAME_MESSAGE),
-  description: z.string().max(SECRET_GROUP_DESCRIPTION_MAX),
+    .max(VARIABLE_GROUP_NAME_MAX)
+    .regex(VARIABLE_GROUP_NAME, VARIABLE_GROUP_NAME_MESSAGE),
+  description: z.string().max(VARIABLE_GROUP_DESCRIPTION_MAX),
   scopes: z
     .array(
       z.object({
@@ -64,16 +64,16 @@ const schema = z.object({
         environmentId: z.string(),
       })
     )
-    .max(SECRET_GROUP_MAX_SCOPES),
+    .max(VARIABLE_GROUP_MAX_SCOPES),
 })
 type GroupForm = z.infer<typeof schema>
 const FIELDS = ["name", "description", "scopes"] as const
 
 /**
- * Create a secret group, or change an existing one's description and scopes (the name never changes: manifests will
+ * Create a variable group, or change an existing one's description and scopes (the name never changes: manifests will
  * reference it). No scope = usable anywhere.
  */
-export function SecretGroupDialog({
+export function VariableGroupDialog({
   open,
   group,
   onOpenChange,
@@ -81,12 +81,12 @@ export function SecretGroupDialog({
 }: {
   open: boolean
   /** Null = create. */
-  group: SecretGroup | null
+  group: VariableGroup | null
   onOpenChange: (open: boolean) => void
   workspaceId?: string
 }) {
-  const create = useCreateSecretGroup(workspaceId, { meta: { skipErrorToast: true } })
-  const update = useUpdateSecretGroup(workspaceId, { meta: { skipErrorToast: true } })
+  const create = useCreateVariableGroup(workspaceId, { meta: { skipErrorToast: true } })
+  const update = useUpdateVariableGroup(workspaceId, { meta: { skipErrorToast: true } })
   const { data: clusters } = useGetClusterList(workspaceId)
   const { data: environments } = useGetEnvironmentList(workspaceId)
   const [apiError, setApiError] = useState<string | null>(null)
@@ -128,7 +128,7 @@ export function SecretGroupDialog({
     const onError = (error: unknown) =>
       setApiError(
         applyApiErrors(error, FIELDS, form.setError, {
-          codeFields: { SECRET_GROUP_NAME_TAKEN: "name", ENVIRONMENT_NOT_FOUND: "scopes" },
+          codeFields: { VARIABLE_GROUP_NAME_TAKEN: "name", ENVIRONMENT_NOT_FOUND: "scopes" },
         })
       )
     if (group) {
@@ -200,7 +200,7 @@ export function SecretGroupDialog({
                 <FieldLabel htmlFor="group-description">Description (optional)</FieldLabel>
                 <Input
                   id="group-description"
-                  maxLength={SECRET_GROUP_DESCRIPTION_MAX}
+                  maxLength={VARIABLE_GROUP_DESCRIPTION_MAX}
                   placeholder="Values for the production environment"
                   {...form.register("description")}
                 />
@@ -213,7 +213,7 @@ export function SecretGroupDialog({
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={scopes.fields.length >= SECRET_GROUP_MAX_SCOPES}
+                    disabled={scopes.fields.length >= VARIABLE_GROUP_MAX_SCOPES}
                     onClick={() =>
                       scopes.append({
                         clusterId: ANY_CLUSTER,

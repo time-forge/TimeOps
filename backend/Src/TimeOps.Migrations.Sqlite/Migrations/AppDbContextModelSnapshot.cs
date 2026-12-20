@@ -797,14 +797,6 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("revision");
 
-                    b.Property<string>("SecretGroupIdsJson")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(1000)
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("[]")
-                        .HasColumnName("secret_group_ids_json");
-
                     b.Property<string>("SecretVersionsJson")
                         .HasMaxLength(20000)
                         .HasColumnType("TEXT")
@@ -872,6 +864,14 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasMaxLength(90000)
                         .HasColumnType("TEXT")
                         .HasColumnName("values_ciphertext");
+
+                    b.Property<string>("VariableGroupIdsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("variable_group_ids_json");
 
                     b.Property<string>("VariableValuesJson")
                         .HasMaxLength(3000000)
@@ -966,7 +966,7 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                     b.ToTable("application_run_logs", (string)null);
                 });
 
-            modelBuilder.Entity("TimeOps.Domains.Entities.AppSecretGroup", b =>
+            modelBuilder.Entity("TimeOps.Domains.Entities.AppVariableGroup", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT")
@@ -989,16 +989,16 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnName("workspace_id");
 
                     b.HasKey("Id")
-                        .HasName("pk_app_secret_groups");
+                        .HasName("pk_app_variable_groups");
 
                     b.HasIndex("WorkspaceId", "GroupId")
-                        .HasDatabaseName("ix_app_secret_groups_workspace_id_group_id");
+                        .HasDatabaseName("ix_app_variable_groups_workspace_id_group_id");
 
                     b.HasIndex("WorkspaceId", "AppId", "GroupId")
                         .IsUnique()
-                        .HasDatabaseName("ix_app_secret_groups_workspace_id_app_id_group_id");
+                        .HasDatabaseName("ix_app_variable_groups_workspace_id_app_id_group_id");
 
-                    b.ToTable("app_secret_groups", (string)null);
+                    b.ToTable("app_variable_groups", (string)null);
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.AuditEvent", b =>
@@ -2136,14 +2136,6 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("revision");
 
-                    b.Property<string>("SecretGroupIdsJson")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(1000)
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("[]")
-                        .HasColumnName("secret_group_ids_json");
-
                     b.Property<string>("SecretVersionsJson")
                         .HasMaxLength(20000)
                         .HasColumnType("TEXT")
@@ -2187,6 +2179,14 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT")
                         .HasColumnName("updated_by");
+
+                    b.Property<string>("VariableGroupIdsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("variable_group_ids_json");
 
                     b.Property<string>("VariableValuesJson")
                         .HasMaxLength(3000000)
@@ -2269,7 +2269,7 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                     b.ToTable("docker_application_run_logs", (string)null);
                 });
 
-            modelBuilder.Entity("TimeOps.Domains.Entities.DockerAppSecretGroup", b =>
+            modelBuilder.Entity("TimeOps.Domains.Entities.DockerAppVariableGroup", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT")
@@ -2292,16 +2292,16 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnName("workspace_id");
 
                     b.HasKey("Id")
-                        .HasName("pk_docker_app_secret_groups");
+                        .HasName("pk_docker_app_variable_groups");
 
                     b.HasIndex("WorkspaceId", "GroupId")
-                        .HasDatabaseName("ix_docker_app_secret_groups_workspace_id_group_id");
+                        .HasDatabaseName("ix_docker_app_variable_groups_workspace_id_group_id");
 
                     b.HasIndex("WorkspaceId", "DockerAppId", "GroupId")
                         .IsUnique()
-                        .HasDatabaseName("ix_docker_app_secret_groups_workspace_id_docker_app_id_group_id");
+                        .HasDatabaseName("ix_docker_app_variable_groups_workspace_id_docker_app_id_group_id");
 
-                    b.ToTable("docker_app_secret_groups", (string)null);
+                    b.ToTable("docker_app_variable_groups", (string)null);
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.DockerHost", b =>
@@ -2974,7 +2974,7 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                     b.ToTable("role_permissions", (string)null);
                 });
 
-            modelBuilder.Entity("TimeOps.Domains.Entities.SecretApplyItem", b =>
+            modelBuilder.Entity("TimeOps.Domains.Entities.ApplyItem", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT")
@@ -3043,123 +3043,21 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnName("workspace_id");
 
                     b.HasKey("Id")
-                        .HasName("pk_secret_apply_items");
+                        .HasName("pk_apply_items");
 
                     b.HasIndex("WorkspaceId", "SecretId")
-                        .HasDatabaseName("ix_secret_apply_items_workspace_id_secret_id");
+                        .HasDatabaseName("ix_apply_items_workspace_id_secret_id");
 
                     b.HasIndex("WorkspaceId", "VariableId")
-                        .HasDatabaseName("ix_secret_apply_items_workspace_id_variable_id");
+                        .HasDatabaseName("ix_apply_items_workspace_id_variable_id");
 
                     b.HasIndex("Status", "ClusterId", "Order")
-                        .HasDatabaseName("ix_secret_apply_items_status_cluster_id_order");
+                        .HasDatabaseName("ix_apply_items_status_cluster_id_order");
 
-                    b.ToTable("secret_apply_items", null, t =>
+                    b.ToTable("apply_items", null, t =>
                         {
-                            t.HasCheckConstraint("ck_secret_apply_items_one_source", "(secret_id IS NULL) <> (variable_id IS NULL)");
+                            t.HasCheckConstraint("ck_apply_items_one_source", "(secret_id IS NULL) <> (variable_id IS NULL)");
                         });
-                });
-
-            modelBuilder.Entity("TimeOps.Domains.Entities.SecretGroup", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("id");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("created_by");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("description");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(63)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("name");
-
-                    b.Property<string>("Provider")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("provider");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("updated_at");
-
-                    b.Property<string>("UpdatedBy")
-                        .HasMaxLength(500)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("updated_by");
-
-                    b.Property<Guid>("WorkspaceId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("workspace_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_secret_groups");
-
-                    b.HasAlternateKey("WorkspaceId", "Id")
-                        .HasName("ak_secret_group_workspace_id_id");
-
-                    b.HasIndex("WorkspaceId", "Name")
-                        .IsUnique()
-                        .HasDatabaseName("ix_secret_groups_workspace_id_name");
-
-                    b.ToTable("secret_groups", (string)null);
-                });
-
-            modelBuilder.Entity("TimeOps.Domains.Entities.SecretGroupScope", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("id");
-
-                    b.Property<Guid?>("ClusterId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("cluster_id");
-
-                    b.Property<Guid?>("EnvironmentId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("environment_id");
-
-                    b.Property<Guid>("GroupId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("group_id");
-
-                    b.Property<string>("NamespacePattern")
-                        .IsRequired()
-                        .HasMaxLength(63)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("namespace_pattern");
-
-                    b.Property<Guid>("WorkspaceId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("workspace_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_secret_group_scopes");
-
-                    b.HasIndex("WorkspaceId", "ClusterId")
-                        .HasDatabaseName("ix_secret_group_scopes_workspace_id_cluster_id");
-
-                    b.HasIndex("WorkspaceId", "EnvironmentId")
-                        .HasDatabaseName("ix_secret_group_scopes_workspace_id_environment_id");
-
-                    b.HasIndex("WorkspaceId", "GroupId")
-                        .HasDatabaseName("ix_secret_group_scopes_workspace_id_group_id");
-
-                    b.ToTable("secret_group_scopes", (string)null);
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.SecurityRule", b =>
@@ -3767,6 +3665,108 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                     b.ToTable("user_two_factor", (string)null);
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.VariableGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("provider");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_variable_groups");
+
+                    b.HasAlternateKey("WorkspaceId", "Id")
+                        .HasName("ak_variable_group_workspace_id_id");
+
+                    b.HasIndex("WorkspaceId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_variable_groups_workspace_id_name");
+
+                    b.ToTable("variable_groups", (string)null);
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.VariableGroupScope", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ClusterId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cluster_id");
+
+                    b.Property<Guid?>("EnvironmentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("environment_id");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("NamespacePattern")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("namespace_pattern");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_variable_group_scopes");
+
+                    b.HasIndex("WorkspaceId", "ClusterId")
+                        .HasDatabaseName("ix_variable_group_scopes_workspace_id_cluster_id");
+
+                    b.HasIndex("WorkspaceId", "EnvironmentId")
+                        .HasDatabaseName("ix_variable_group_scopes_workspace_id_environment_id");
+
+                    b.HasIndex("WorkspaceId", "GroupId")
+                        .HasDatabaseName("ix_variable_group_scopes_workspace_id_group_id");
+
+                    b.ToTable("variable_group_scopes", (string)null);
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.Workspace", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4164,23 +4164,23 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasConstraintName("fk_application_run_logs_application_runs_workspace_id_run_id");
                 });
 
-            modelBuilder.Entity("TimeOps.Domains.Entities.AppSecretGroup", b =>
+            modelBuilder.Entity("TimeOps.Domains.Entities.AppVariableGroup", b =>
                 {
                     b.HasOne("TimeOps.Domains.Entities.App", null)
-                        .WithMany("SecretGroups")
+                        .WithMany("VariableGroups")
                         .HasForeignKey("WorkspaceId", "AppId")
                         .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_app_secret_groups_applications_workspace_id_app_id");
+                        .HasConstraintName("fk_app_variable_groups_applications_workspace_id_app_id");
 
-                    b.HasOne("TimeOps.Domains.Entities.SecretGroup", null)
+                    b.HasOne("TimeOps.Domains.Entities.VariableGroup", null)
                         .WithMany()
                         .HasForeignKey("WorkspaceId", "GroupId")
                         .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_app_secret_groups_secret_group_workspace_id_group_id");
+                        .HasConstraintName("fk_app_variable_groups_variable_group_workspace_id_group_id");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.BaseDomain", b =>
@@ -4316,23 +4316,23 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasConstraintName("fk_docker_application_run_logs_docker_application_runs_workspace_id_run_id");
                 });
 
-            modelBuilder.Entity("TimeOps.Domains.Entities.DockerAppSecretGroup", b =>
+            modelBuilder.Entity("TimeOps.Domains.Entities.DockerAppVariableGroup", b =>
                 {
                     b.HasOne("TimeOps.Domains.Entities.DockerApp", null)
-                        .WithMany("SecretGroups")
+                        .WithMany("VariableGroups")
                         .HasForeignKey("WorkspaceId", "DockerAppId")
                         .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_docker_app_secret_groups_docker_applications_workspace_id_docker_app_id");
+                        .HasConstraintName("fk_docker_app_variable_groups_docker_applications_workspace_id_docker_app_id");
 
-                    b.HasOne("TimeOps.Domains.Entities.SecretGroup", null)
+                    b.HasOne("TimeOps.Domains.Entities.VariableGroup", null)
                         .WithMany()
                         .HasForeignKey("WorkspaceId", "GroupId")
                         .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_docker_app_secret_groups_secret_group_workspace_id_group_id");
+                        .HasConstraintName("fk_docker_app_variable_groups_variable_group_workspace_id_group_id");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.DockerHost", b =>
@@ -4440,56 +4440,21 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasConstraintName("fk_role_permissions_roles_role_id");
                 });
 
-            modelBuilder.Entity("TimeOps.Domains.Entities.SecretApplyItem", b =>
+            modelBuilder.Entity("TimeOps.Domains.Entities.ApplyItem", b =>
                 {
                     b.HasOne("TimeOps.Domains.Entities.WorkspaceSecret", null)
                         .WithMany()
                         .HasForeignKey("WorkspaceId", "SecretId")
                         .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .HasConstraintName("fk_secret_apply_items_workspace_secret_workspace_id_secret_id");
+                        .HasConstraintName("fk_apply_items_workspace_secret_workspace_id_secret_id");
 
                     b.HasOne("TimeOps.Domains.Entities.WorkspaceVariable", null)
                         .WithMany()
                         .HasForeignKey("WorkspaceId", "VariableId")
                         .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .HasConstraintName("fk_secret_apply_items_workspace_variable_workspace_id_variable_id");
-                });
-
-            modelBuilder.Entity("TimeOps.Domains.Entities.SecretGroup", b =>
-                {
-                    b.HasOne("TimeOps.Domains.Entities.Workspace", null)
-                        .WithMany()
-                        .HasForeignKey("WorkspaceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_secret_groups_workspaces_workspace_id");
-                });
-
-            modelBuilder.Entity("TimeOps.Domains.Entities.SecretGroupScope", b =>
-                {
-                    b.HasOne("TimeOps.Domains.Entities.Cluster", null)
-                        .WithMany()
-                        .HasForeignKey("WorkspaceId", "ClusterId")
-                        .HasPrincipalKey("WorkspaceId", "Id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .HasConstraintName("fk_secret_group_scopes_clusters_workspace_id_cluster_id");
-
-                    b.HasOne("TimeOps.Domains.Entities.AppEnvironment", null)
-                        .WithMany()
-                        .HasForeignKey("WorkspaceId", "EnvironmentId")
-                        .HasPrincipalKey("WorkspaceId", "Id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .HasConstraintName("fk_secret_group_scopes_environments_workspace_id_environment_id");
-
-                    b.HasOne("TimeOps.Domains.Entities.SecretGroup", null)
-                        .WithMany("Scopes")
-                        .HasForeignKey("WorkspaceId", "GroupId")
-                        .HasPrincipalKey("WorkspaceId", "Id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_secret_group_scopes_secret_groups_workspace_id_group_id");
+                        .HasConstraintName("fk_apply_items_workspace_variable_workspace_id_variable_id");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.Server", b =>
@@ -4567,6 +4532,41 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasConstraintName("fk_user_two_factor_users_user_id");
                 });
 
+            modelBuilder.Entity("TimeOps.Domains.Entities.VariableGroup", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_variable_groups_workspaces_workspace_id");
+                });
+
+            modelBuilder.Entity("TimeOps.Domains.Entities.VariableGroupScope", b =>
+                {
+                    b.HasOne("TimeOps.Domains.Entities.Cluster", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "ClusterId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_variable_group_scopes_clusters_workspace_id_cluster_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.AppEnvironment", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "EnvironmentId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_variable_group_scopes_environments_workspace_id_environment_id");
+
+                    b.HasOne("TimeOps.Domains.Entities.VariableGroup", null)
+                        .WithMany("Scopes")
+                        .HasForeignKey("WorkspaceId", "GroupId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_variable_group_scopes_variable_groups_workspace_id_group_id");
+                });
+
             modelBuilder.Entity("TimeOps.Domains.Entities.WorkspaceMember", b =>
                 {
                     b.HasOne("TimeOps.Domains.Entities.Role", null)
@@ -4600,13 +4600,13 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_workspace_secrets_workspaces_workspace_id");
 
-                    b.HasOne("TimeOps.Domains.Entities.SecretGroup", null)
+                    b.HasOne("TimeOps.Domains.Entities.VariableGroup", null)
                         .WithMany()
                         .HasForeignKey("WorkspaceId", "GroupId")
                         .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_workspace_secrets_secret_groups_workspace_id_group_id");
+                        .HasConstraintName("fk_workspace_secrets_variable_groups_workspace_id_group_id");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.WorkspaceVariable", b =>
@@ -4618,13 +4618,13 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_workspace_variables_workspaces_workspace_id");
 
-                    b.HasOne("TimeOps.Domains.Entities.SecretGroup", null)
+                    b.HasOne("TimeOps.Domains.Entities.VariableGroup", null)
                         .WithMany()
                         .HasForeignKey("WorkspaceId", "GroupId")
                         .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_workspace_variables_secret_groups_workspace_id_group_id");
+                        .HasConstraintName("fk_workspace_variables_variable_groups_workspace_id_group_id");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.ApiToken", b =>
@@ -4634,7 +4634,7 @@ namespace TimeOps.Migrations.Sqlite.Migrations
 
             modelBuilder.Entity("TimeOps.Domains.Entities.App", b =>
                 {
-                    b.Navigation("SecretGroups");
+                    b.Navigation("VariableGroups");
                 });
 
             modelBuilder.Entity("TimeOps.Domains.Entities.AppEnvironment", b =>
@@ -4651,10 +4651,10 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                 {
                     b.Navigation("Domains");
 
-                    b.Navigation("SecretGroups");
+                    b.Navigation("VariableGroups");
                 });
 
-            modelBuilder.Entity("TimeOps.Domains.Entities.SecretGroup", b =>
+            modelBuilder.Entity("TimeOps.Domains.Entities.VariableGroup", b =>
                 {
                     b.Navigation("Scopes");
                 });

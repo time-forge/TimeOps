@@ -74,7 +74,7 @@ export function AppDetailsSheet({
               {app.clusterName ?? app.clusterId} ({app.namespace})
             </Field>
             <Field label="Variable groups" mono>
-              {app.secretGroups.map((g) => g.name).join(" → ") || "—"}
+              {app.variableGroups.map((g) => g.name).join(" → ") || "—"}
             </Field>
             <Field label="Managed Secret" mono>
               {app.managedSecretName

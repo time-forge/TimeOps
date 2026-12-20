@@ -46,7 +46,7 @@ public sealed class OverviewTests(ClusterApiFactory api) : IClassFixture<Cluster
         var app = new DockerApp(ws.Id, host.Id, "shop", "dp1:ciphertext", DockerApp.DefaultTimeoutSeconds, "tester", now);
         await apps.AddAsync(app, Ct);
         await apps.SaveChangesAsync(Ct);
-        var run = new DockerAppRun(app, DockerAppRunMode.Plan, app.ComposeCiphertext, app.SecretGroupIdsJson(), null, app.ConfigVersion, "tester",
+        var run = new DockerAppRun(app, DockerAppRunMode.Plan, app.ComposeCiphertext, app.VariableGroupIdsJson(), null, app.ConfigVersion, "tester",
             now.AddMinutes(1));
         Assert.True(await apps.TryAddRunAsync(run, Ct));
         return ws;

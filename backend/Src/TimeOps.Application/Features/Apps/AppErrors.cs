@@ -15,8 +15,8 @@ public static class AppErrors
         public const string NothingToUninstall = "APP_NOTHING_TO_UNINSTALL";
         public const string SecretUnknown = "APP_SECRET_UNKNOWN";
         public const string VariableUnknown = "APP_VARIABLE_UNKNOWN";
-        public const string SecretGroupUnknown = "APP_SECRET_GROUP_UNKNOWN";
-        public const string SecretGroupNotAllowed = "APP_SECRET_GROUP_NOT_ALLOWED";
+        public const string VariableGroupUnknown = "APP_VARIABLE_GROUP_UNKNOWN";
+        public const string VariableGroupNotAllowed = "APP_VARIABLE_GROUP_NOT_ALLOWED";
         public const string SourceRepositoryUnknown = "APP_SOURCE_REPOSITORY_UNKNOWN";
     }
 
@@ -58,11 +58,11 @@ public static class AppErrors
             ? $"Variable {m.Name} is not in the application's variable groups."
             : $"Variable {m.Name} is not in the application's variable groups. Did you mean {m.Suggestion}?")));
 
-    public static AppError SecretGroupUnknown(IEnumerable<Guid> ids) =>
-        AppError.BadRequest(Codes.SecretGroupUnknown, $"Variable group(s) {string.Join(", ", ids)} do not exist in this workspace.");
+    public static AppError VariableGroupUnknown(IEnumerable<Guid> ids) =>
+        AppError.BadRequest(Codes.VariableGroupUnknown, $"Variable group(s) {string.Join(", ", ids)} do not exist in this workspace.");
 
     /// <summary>Attached groups whose scopes do not allow the application's cluster and namespace.</summary>
-    public static AppError SecretGroupNotAllowed(IEnumerable<string> groups, string clusterName, string @namespace) =>
-        AppError.BadRequest(Codes.SecretGroupNotAllowed,
+    public static AppError VariableGroupNotAllowed(IEnumerable<string> groups, string clusterName, string @namespace) =>
+        AppError.BadRequest(Codes.VariableGroupNotAllowed,
             $"Variable group(s) {string.Join(", ", groups)} cannot be used in namespace '{@namespace}' of cluster '{clusterName}' (see the group's scopes).");
 }

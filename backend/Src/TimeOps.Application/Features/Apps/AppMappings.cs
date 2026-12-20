@@ -33,7 +33,7 @@ public static class AppMappings
             source.ValuesYaml, source.Yaml, app.AdoptExisting, app.OverwriteSecrets, app.TimeoutSeconds, app.Revision, app.InventoryCount,
             app.LastRunId, app.LastAppliedAt, app.CreatedAt, app.UpdatedAt, source.Unreadable,
             app.SecretRefs(), app.ManagedSecretName, app.ManagedSecretKeys(), secretsChanged,
-            [.. app.SecretGroupIds().Select(id => new AppSecretGroupResponse(id, groupNames.GetValueOrDefault(id, id.ToString())))],
+            [.. app.VariableGroupIds().Select(id => new AppVariableGroupResponse(id, groupNames.GetValueOrDefault(id, id.ToString())))],
             sourceChanged, app.VariableRefs(), variablesChanged,
             app.SourceRepositoryId is { } repositoryId
                 ? new AppGitSourceResponse(repositoryId, repository?.Name, repository?.Url, app.SourcePath,

@@ -7,7 +7,7 @@ using TimeOps.Application.Common;
 using TimeOps.Application.Features.Clusters;
 using TimeOps.Application.Features.Environments;
 using TimeOps.Contracts.Environments;
-using TimeOps.Contracts.SecretGroups;
+using TimeOps.Contracts.VariableGroups;
 using TimeOps.Domains.Entities;
 using TimeOps.Infra.Contexts;
 using TimeOps.IntegrationTests.FeatureTests.AppTest;
@@ -135,8 +135,8 @@ public sealed class EnvironmentTests(ClusterApiFactory api) : IClassFixture<Clus
     {
         var ws = await TestWorkspace.CreateAsync(api);
         var prod = await CreateAsync(ws, Create("prod"));
-        await ApiAssert.Success<SecretGroupResponse>(await ws.Client.PostAsJsonAsync(ws.Url(SecretGroupEndpoints.Group),
-            new CreateSecretGroupRequest("prod-secrets", null, [new SecretGroupScopeRequest(null, "*", prod.Id)]), TestJson.Options, Ct));
+        await ApiAssert.Success<VariableGroupResponse>(await ws.Client.PostAsJsonAsync(ws.Url(VariableGroupEndpoints.Group),
+            new CreateVariableGroupRequest("prod-secrets", null, [new VariableGroupScopeRequest(null, "*", prod.Id)]), TestJson.Options, Ct));
 
         var response = await ws.Client.DeleteAsync(Url(ws, $"/{prod.Id}"), Ct);
 

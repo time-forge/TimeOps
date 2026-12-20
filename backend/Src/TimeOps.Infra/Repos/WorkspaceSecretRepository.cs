@@ -8,7 +8,7 @@ namespace TimeOps.Infra.Repos;
 
 public sealed class WorkspaceSecretRepository(AppDbContext db) : Repository<WorkspaceSecret>(db), IWorkspaceSecretRepository
 {
-    private DbSet<SecretApplyItem> Items => DbContext.Set<SecretApplyItem>();
+    private DbSet<ApplyItem> Items => DbContext.Set<ApplyItem>();
 
     public Task<WorkspaceSecret?> FindAsync(Guid workspaceId, Guid secretId, CancellationToken ct) =>
         Set.FirstOrDefaultAsync(s => s.WorkspaceId == workspaceId && s.Id == secretId, ct);
@@ -36,15 +36,15 @@ public sealed class WorkspaceSecretRepository(AppDbContext db) : Repository<Work
         await Set.AsNoTracking().Where(s => s.WorkspaceId == workspaceId).GroupBy(s => s.GroupId)
             .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
 
-    public void AddApplyItem(SecretApplyItem item) => Items.Add(item);
+    public void AddApplyItem(ApplyItem item) => Items.Add(item);
 
-    public Task<SecretApplyItem?> FindApplyItemAsync(Guid workspaceId, Guid itemId, CancellationToken ct) =>
+    public Task<ApplyItem?> FindApplyItemAsync(Guid workspaceId, Guid itemId, CancellationToken ct) =>
         Items.FirstOrDefaultAsync(i => i.WorkspaceId == workspaceId && i.Id == itemId, ct);
 
     public async Task<IReadOnlyList<Guid>> ListPendingApplyClusterIdsAsync(CancellationToken ct) =>
         await Items.AsNoTracking().Where(i => i.Status == SecretApplyStatus.Pending).Select(i => i.ClusterId).Distinct().ToListAsync(ct);
 
-    public Task<SecretApplyItem?> FindNextPendingApplyItemAsync(Guid clusterId, CancellationToken ct) =>
+    public Task<ApplyItem?> FindNextPendingApplyItemAsync(Guid clusterId, CancellationToken ct) =>
         Items.Where(i => i.Status == SecretApplyStatus.Pending && i.ClusterId == clusterId)
             .OrderBy(i => i.CreatedAt).ThenBy(i => i.Order).ThenBy(i => i.Id).FirstOrDefaultAsync(ct);
 }

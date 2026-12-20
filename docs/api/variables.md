@@ -3,7 +3,7 @@
 Workspace variables that applications reference as `${{ vars.NAME }}`
 (`docs/superpowers/specs/2026-12-20-workspace-variables-design.md`): configuration that is **not secret** (an API URL, a
 log level, a public hostname). Values are stored in plain text, returned by the API, shown in logs and plans, and
-recorded on each run. They live in the same groups as secrets (`docs/api/secrets.md` "Secret groups"; the UI calls them
+recorded on each run. They live in the same groups as secrets (`docs/api/secrets.md` "Variable groups"; the UI calls them
 **variable groups**) and resolve by the same rule: the **last** attached group holding the name wins.
 
 `vars.NAME` finds only variables and `secrets.NAME` only secrets, so a variable and a secret may share a name.
@@ -11,7 +11,7 @@ recorded on each run. They live in the same groups as secrets (`docs/api/secrets
 | Method | Route | Body → success | Errors |
 |---|---|---|---|
 | GET | `/api/v1/workspaces/{ws}/variables` | `WorkspaceVariableResponse[]` ordered by name | 404 `WORKSPACE_NOT_FOUND` |
-| POST | `/api/v1/workspaces/{ws}/variables` | `CreateVariableRequest { name, value, description?, groupId? }` → `WorkspaceVariableResponse` (`groupId` null = the default group) | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` / `SECRET_GROUP_NOT_FOUND`, 409 `VARIABLE_NAME_TAKEN` (in that group, after normalization) |
+| POST | `/api/v1/workspaces/{ws}/variables` | `CreateVariableRequest { name, value, description?, groupId? }` → `WorkspaceVariableResponse` (`groupId` null = the default group) | 400 `VALIDATION_FAILED`, 404 `WORKSPACE_NOT_FOUND` / `VARIABLE_GROUP_NOT_FOUND`, 409 `VARIABLE_NAME_TAKEN` (in that group, after normalization) |
 | PUT | `/api/v1/workspaces/{ws}/variables/{id}` | `UpdateVariableRequest { value?, description? }` → `WorkspaceVariableResponse`. `value` null keeps the value; `description` replaces (null clears) | 400 `VALIDATION_FAILED`, 404 `VARIABLE_NOT_FOUND` |
 | DELETE | `/api/v1/workspaces/{ws}/variables/{id}` | 204 | 404 `VARIABLE_NOT_FOUND`, 409 `VARIABLE_IN_USE` (names the Kubernetes and Docker applications that resolve it) |
 | POST | `/api/v1/workspaces/{ws}/variables/{id}/apply` | `ApplyVariableRequest { appIds }` → `SecretApplyResultResponse[]`. "Save and apply" exactly as for a secret (`docs/api/secrets.md`), in the same queue: one application per cluster at a time across both. Kubernetes applications only | 400 `VALIDATION_FAILED`, 404 `VARIABLE_NOT_FOUND` |

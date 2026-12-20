@@ -65,8 +65,8 @@ Design: `docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`; referen
   such a Secret; `LeakScanner` reports names, `ValueMask` masks values in every line, message and error. Values are
   resolved by `AppRunExecutionService` before connecting and never stored (runs record `secret_versions`: group +
   version per name). Which secret a name resolves to is decided only by `SecretResolution` (Application): the run
-  snapshot's ordered secret groups, last group holding the name wins; the groups' scopes are checked again before
-  resolving (docs/api/secrets.md "Secret groups").
+  snapshot's ordered variable groups, last group holding the name wins; the groups' scopes are checked again before
+  resolving (docs/api/secrets.md "Variable groups").
 - **Workspace variables** (`${{ vars.NAME }}`, not secret; docs/api/variables.md) go through the same tokenizer and the same
   two passes, a token carrying its kind: `vars.` never finds a secret. Allowed in any string value except the object's
   identity (`apiVersion`, `kind`, `metadata.name` / `namespace`); a value is literal text, never resolved again.

@@ -45,8 +45,8 @@ public static class DockerAppErrors
         public const string NothingToUninstall = "DOCKER_APP_NOTHING_TO_UNINSTALL";
         public const string SecretUnknown = "DOCKER_APP_SECRET_UNKNOWN";
         public const string VariableUnknown = "DOCKER_APP_VARIABLE_UNKNOWN";
-        public const string SecretGroupUnknown = "DOCKER_APP_SECRET_GROUP_UNKNOWN";
-        public const string SecretGroupScoped = "DOCKER_APP_SECRET_GROUP_SCOPED";
+        public const string VariableGroupUnknown = "DOCKER_APP_VARIABLE_GROUP_UNKNOWN";
+        public const string VariableGroupScoped = "DOCKER_APP_VARIABLE_GROUP_SCOPED";
         public const string TemplateUnknown = "DOCKER_APP_TEMPLATE_UNKNOWN";
         public const string TemplateInputInvalid = "DOCKER_APP_TEMPLATE_INPUT_INVALID";
         public const string TemplateMismatch = "DOCKER_APP_TEMPLATE_MISMATCH";
@@ -112,12 +112,12 @@ public static class DockerAppErrors
             ? $"Variable {m.Name} is not in the application's variable groups."
             : $"Variable {m.Name} is not in the application's variable groups. Did you mean {m.Suggestion}?")));
 
-    public static AppError SecretGroupUnknown(IEnumerable<Guid> ids) =>
-        AppError.BadRequest(Codes.SecretGroupUnknown, $"Variable group(s) {string.Join(", ", ids)} do not exist in this workspace.");
+    public static AppError VariableGroupUnknown(IEnumerable<Guid> ids) =>
+        AppError.BadRequest(Codes.VariableGroupUnknown, $"Variable group(s) {string.Join(", ", ids)} do not exist in this workspace.");
 
     /// <summary>Groups with scopes name clusters and namespaces; Docker applications may attach unrestricted groups only (for now).</summary>
-    public static AppError SecretGroupScoped(IEnumerable<string> groups) =>
-        AppError.BadRequest(Codes.SecretGroupScoped,
+    public static AppError VariableGroupScoped(IEnumerable<string> groups) =>
+        AppError.BadRequest(Codes.VariableGroupScoped,
             $"Variable group(s) {string.Join(", ", groups)} have scopes (clusters, namespaces, environments): Docker applications can attach only groups without scopes for now.");
 
     public static AppError TemplateUnknown(string template) =>

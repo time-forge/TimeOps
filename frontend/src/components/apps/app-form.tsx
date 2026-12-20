@@ -8,8 +8,8 @@ import { GitSourceFields } from "@/components/apps/git-source-fields"
 import { ManagedSecretSection } from "@/components/apps/managed-secret-section"
 import { EnvironmentField } from "@/components/apps/environment-field"
 import { NamespaceField } from "@/components/apps/namespace-field"
-import { SecretGroupSelect } from "@/components/apps/secret-group-select"
-import { SecretGroupsField } from "@/components/apps/secret-groups-field"
+import { VariableGroupSelect } from "@/components/apps/variable-group-select"
+import { VariableGroupsField } from "@/components/apps/variable-groups-field"
 import { SecretPicker } from "@/components/apps/secret-picker"
 import { VariablePicker } from "@/components/apps/variable-picker"
 import { YamlEditor } from "@/components/runs/yaml-editor"
@@ -49,11 +49,15 @@ import {
 } from "@/lib/app-form"
 import { useGetSecretList } from "@/hooks/api/use-secret"
 import { useGetVariableList } from "@/hooks/api/use-variable"
-import { useGetSecretGroupList } from "@/hooks/api/use-secret-group"
+import { useGetVariableGroupList } from "@/hooks/api/use-variable-group"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { applyApiErrors } from "@/lib/form-errors"
 import { cn } from "@/lib/utils"
-import { isSimpleGroupLayout, resolvedSecrets, type SecretGroupBinding } from "@/lib/secret-group"
+import {
+  isSimpleGroupLayout,
+  resolvedSecrets,
+  type VariableGroupBinding,
+} from "@/lib/variable-group"
 
 /**
  * Create (cluster, name, namespace editable) or edit an application. `onSave` returns the mutation promise; Api field
@@ -90,8 +94,8 @@ export function AppForm({
   const workspaceId = useWorkspaceId()
   const { data: allSecrets } = useGetSecretList(workspaceId)
   const { data: allVariables } = useGetVariableList(workspaceId)
-  const { data: groups } = useGetSecretGroupList(workspaceId)
-  const groupIds = useWatch({ control: form.control, name: "secretGroupIds" })
+  const { data: groups } = useGetVariableGroupList(workspaceId)
+  const groupIds = useWatch({ control: form.control, name: "variableGroupIds" })
   const managedKeys = useWatch({ control: form.control, name: "managedSecretKeys" })
   const adopt = useWatch({ control: form.control, name: "adoptExisting" })
   const overwrite = useWatch({ control: form.control, name: "overwriteSecrets" })
@@ -116,21 +120,21 @@ export function AppForm({
    * (several groups, or without `default` first) keeps the ordered list so nothing changes behind its back.
    */
   const [simpleGroups] = useState(
-    () => !workspaceId || isSimpleGroupLayout(initial.secretGroupIds ?? [], workspaceId)
+    () => !workspaceId || isSimpleGroupLayout(initial.variableGroupIds ?? [], workspaceId)
   )
   const pickedGroup = (groups ?? []).find((g) => g.id === groupIds?.at(-1))
   /** What the source can reference: one secret per name, from the last attached group holding it. */
   const secrets = resolvedSecrets(allSecrets ?? [], groupIds)
   const variables = resolvedSecrets(allVariables ?? [], groupIds)
   /** The group is picked in "Insert secret"; an application with several groups keeps the ordered list below. */
-  const secretGroups: SecretGroupBinding | undefined = workspaceId
+  const variableGroups: VariableGroupBinding | undefined = workspaceId
     ? {
         groups: groups ?? [],
         workspaceId,
         value: groupIds ?? [],
         onChange: simpleGroups
           ? (ids) =>
-              form.setValue("secretGroupIds", ids, { shouldDirty: true, shouldValidate: true })
+              form.setValue("variableGroupIds", ids, { shouldDirty: true, shouldValidate: true })
           : undefined,
       }
     : undefined
@@ -173,8 +177,8 @@ export function AppForm({
             codeFields: {
               APP_NAME_TAKEN: "name",
               CLUSTER_NOT_FOUND: "clusterId",
-              APP_SECRET_GROUP_UNKNOWN: "secretGroupIds",
-              APP_SECRET_GROUP_NOT_ALLOWED: "secretGroupIds",
+              APP_VARIABLE_GROUP_UNKNOWN: "variableGroupIds",
+              APP_VARIABLE_GROUP_NOT_ALLOWED: "variableGroupIds",
               ENVIRONMENT_NOT_FOUND: "environmentId",
               ENVIRONMENT_NOT_ALLOWED: "environmentId",
             },
@@ -408,7 +412,7 @@ export function AppForm({
             <FieldError errors={[errors.environmentId]} />
           </Field>
 
-          <Field data-invalid={Boolean(errors.secretGroupIds)}>
+          <Field data-invalid={Boolean(errors.variableGroupIds)}>
             <FieldLabel>{simpleGroups ? "Variable group" : "Variable groups"}</FieldLabel>
             <FieldDescription className="-mt-1 text-xs">
               {simpleGroups ? (
@@ -439,19 +443,19 @@ export function AppForm({
             </FieldDescription>
             <Controller
               control={form.control}
-              name="secretGroupIds"
+              name="variableGroupIds"
               render={({ field }) =>
                 simpleGroups && workspaceId ? (
-                  <SecretGroupSelect
+                  <VariableGroupSelect
                     groups={groups ?? []}
                     workspaceId={workspaceId}
                     value={field.value}
                     onChange={field.onChange}
                     disabled={isPending}
-                    invalid={Boolean(errors.secretGroupIds)}
+                    invalid={Boolean(errors.variableGroupIds)}
                   />
                 ) : (
-                  <SecretGroupsField
+                  <VariableGroupsField
                     groups={groups ?? []}
                     value={field.value}
                     onChange={field.onChange}
@@ -460,7 +464,7 @@ export function AppForm({
                 )
               }
             />
-            <FieldError errors={[errors.secretGroupIds]} />
+            <FieldError errors={[errors.variableGroupIds]} />
           </Field>
 
           {sourceType === "yaml" ? (
@@ -473,7 +477,7 @@ export function AppForm({
                     secrets={secrets}
                     onInsert={insert}
                     disabled={isPending}
-                    groups={secretGroups}
+                    groups={variableGroups}
                   />
                 </div>
               </div>
@@ -510,7 +514,7 @@ export function AppForm({
                     secrets={secrets}
                     onInsert={insert}
                     disabled={isPending}
-                    groups={secretGroups}
+                    groups={variableGroups}
                   />
                 </div>
               </div>

@@ -1,27 +1,27 @@
 import type { ApiResponse } from "@/@types/common"
 import type {
-  CreateSecretGroupRequest,
-  SecretGroup,
-  UpdateSecretGroupRequest,
+  CreateVariableGroupRequest,
+  VariableGroup,
+  UpdateVariableGroupRequest,
 } from "@/@types/models"
 import { api } from "@/lib/api"
 import { unwrapApiResponse } from "@/lib/api-response"
 
-const groupsUrl = (workspaceId: string) => `/v1/workspaces/${workspaceId}/secret-groups`
+const groupsUrl = (workspaceId: string) => `/v1/workspaces/${workspaceId}/variable-groups`
 
-/** Secret groups (docs/api/secrets.md "Secret groups"). The default group's id is the workspace id. */
-export const secretGroupService = {
+/** Variable groups (docs/api/secrets.md "Variable groups"). The default group's id is the workspace id. */
+export const variableGroupService = {
   getList: (workspaceId: string) =>
     api
-      .get<ApiResponse<SecretGroup[]>>(groupsUrl(workspaceId))
+      .get<ApiResponse<VariableGroup[]>>(groupsUrl(workspaceId))
       .then((res) => unwrapApiResponse(res.data)),
-  create: (workspaceId: string, request: CreateSecretGroupRequest) =>
+  create: (workspaceId: string, request: CreateVariableGroupRequest) =>
     api
-      .post<ApiResponse<SecretGroup>>(groupsUrl(workspaceId), request)
+      .post<ApiResponse<VariableGroup>>(groupsUrl(workspaceId), request)
       .then((res) => unwrapApiResponse(res.data)),
-  update: (workspaceId: string, groupId: string, request: UpdateSecretGroupRequest) =>
+  update: (workspaceId: string, groupId: string, request: UpdateVariableGroupRequest) =>
     api
-      .put<ApiResponse<SecretGroup>>(`${groupsUrl(workspaceId)}/${groupId}`, request)
+      .put<ApiResponse<VariableGroup>>(`${groupsUrl(workspaceId)}/${groupId}`, request)
       .then((res) => unwrapApiResponse(res.data)),
   remove: async (workspaceId: string, groupId: string): Promise<void> => {
     await api.delete(`${groupsUrl(workspaceId)}/${groupId}`)

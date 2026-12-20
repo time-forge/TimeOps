@@ -2,10 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using TimeOps.Api.Endpoints;
 using TimeOps.Application.Features.Docker;
-using TimeOps.Application.Features.SecretGroups;
+using TimeOps.Application.Features.VariableGroups;
 using TimeOps.Contracts.Docker;
 using TimeOps.Contracts.Runs;
-using TimeOps.Contracts.SecretGroups;
+using TimeOps.Contracts.VariableGroups;
 using TimeOps.Contracts.Variables;
 using TimeOps.IntegrationTests.FeatureTests.SecretStoreTest;
 using TimeOps.IntegrationTests.FeatureTests.ServerTest;
@@ -195,8 +195,8 @@ public sealed class DockerVariableTests(DockerApiFactory api) : IClassFixture<Do
         var app = await CreateAppAsync(ws, host.Id, Compose, [ws.Id, shared.Id]);
         var first = await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply);
         await PutAppAsync(ws, app.Id, Plain, [ws.Id]);
-        await ApiAssert.Success<SecretGroupResponse>(await ws.Client.PutAsJsonAsync(ws.Url($"{SecretGroupEndpoints.Group}/{shared.Id}"),
-            new UpdateSecretGroupRequest(null, [new SecretGroupScopeRequest(null, "prod-*")]), TestJson.Options, Ct));
+        await ApiAssert.Success<VariableGroupResponse>(await ws.Client.PutAsJsonAsync(ws.Url($"{VariableGroupEndpoints.Group}/{shared.Id}"),
+            new UpdateVariableGroupRequest(null, [new VariableGroupScopeRequest(null, "prod-*")]), TestJson.Options, Ct));
         var before = api.Docker.Calls.Count(c => c.Host == hostName);
 
         var done = await RunToEndAsync(ws, app.Id, DockerAppRunMode.Apply, first.Run.Id);

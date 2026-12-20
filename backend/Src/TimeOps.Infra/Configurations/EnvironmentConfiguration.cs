@@ -13,7 +13,7 @@ public sealed class EnvironmentConfiguration : IEntityTypeConfiguration<AppEnvir
         builder.ToTable(TableName);
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).ValueGeneratedNever();
-        // Composite FK target: rules and secret group scopes reference (workspace_id, environment_id).
+        // Composite FK target: rules and variable group scopes reference (workspace_id, environment_id).
         builder.HasAlternateKey(e => new { e.WorkspaceId, e.Id });
 
         builder.Property(e => e.Name).HasMaxLength(AppEnvironment.NameMaxLength);
@@ -46,7 +46,7 @@ public sealed class EnvironmentRuleConfiguration : IEntityTypeConfiguration<Envi
         builder.ToTable(TableName);
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Id).ValueGeneratedNever();
-        builder.Property(r => r.NamespacePattern).HasMaxLength(SecretGroupScope.NamespacePatternMaxLength);
+        builder.Property(r => r.NamespacePattern).HasMaxLength(VariableGroupScope.NamespacePatternMaxLength);
         builder.Property(r => r.Mode).HasSnakeCaseConversion().HasMaxLength(EnvironmentRule.ModeMaxLength);
         // Rules older than Docker applications are cluster rules.
         builder.Property(r => r.Target).HasSnakeCaseConversion().HasMaxLength(EnvironmentRule.TargetMaxLength)

@@ -5,7 +5,7 @@ namespace TimeOps.Domains.Entities;
 
 /// <summary>
 /// Non-secret workspace configuration that applications reference as <c>${{ vars.NAME }}</c>: stored, returned and recorded
-/// per run in plain text. It lives in the same <see cref="SecretGroup"/>s as secrets and may share a secret's name. Names are
+/// per run in plain text. It lives in the same <see cref="VariableGroup"/>s as secrets and may share a secret's name. Names are
 /// canonical UPPER_SNAKE_CASE (normalized before they reach the entity), unique in their group, and never change.
 /// </summary>
 public sealed class WorkspaceVariable : AggregateRoot, IGroupedValue
@@ -35,7 +35,7 @@ public sealed class WorkspaceVariable : AggregateRoot, IGroupedValue
 
     public Guid WorkspaceId { get; private set; }
 
-    /// <summary>The <see cref="SecretGroup"/> it belongs to (the default group's id is the workspace id).</summary>
+    /// <summary>The <see cref="VariableGroup"/> it belongs to (the default group's id is the workspace id).</summary>
     public Guid GroupId { get; private set; }
 
     public string Name { get; private set; } = null!;

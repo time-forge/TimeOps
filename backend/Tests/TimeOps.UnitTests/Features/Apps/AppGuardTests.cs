@@ -65,8 +65,8 @@ public sealed class AppGuardTests
     }
 
     [Fact]
-    public void SetSecretGroups_Repeated_Throws() =>
-        Assert.Throws<ArgumentException>(() => Helm().SetSecretGroups([Workspace, Workspace]));
+    public void SetVariableGroups_Repeated_Throws() =>
+        Assert.Throws<ArgumentException>(() => Helm().SetVariableGroups([Workspace, Workspace]));
 
     [Fact]
     public void SetEnvironment_EmptyId_Throws() =>
@@ -77,8 +77,8 @@ public sealed class AppGuardTests
     [InlineData("")]
     [InlineData("[]")]
     [InlineData("null")]
-    public void ReadSecretGroupIds_NoneStored_IsTheDefaultGroup(string? json) =>
-        Assert.Equal([Workspace], App.ReadSecretGroupIds(json, Workspace));
+    public void ReadVariableGroupIds_NoneStored_IsTheDefaultGroup(string? json) =>
+        Assert.Equal([Workspace], App.ReadVariableGroupIds(json, Workspace));
 
     [Fact]
     public void FitsSecretNames_TooManyOrTooLong_IsFalse()

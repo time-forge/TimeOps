@@ -8,7 +8,7 @@ routes need a session (`docs/api/auth.md`). A workspace the user has no role in 
 |---|---|---|---|
 | GET | `/api/v1/workspaces` | `WorkspaceResponse[]` the user has a role in (system admins: all), by name | |
 | GET | `/api/v1/workspaces/{ws}` | `WorkspaceResponse` | 404 `WORKSPACE_NOT_FOUND` |
-| POST | `/api/v1/workspaces` | `CreateWorkspaceRequest { name, slug?, description? }` → `WorkspaceResponse`. System admins. An empty slug is made from the name (accents removed, `-2`, `-3` … when taken); the default secret group is created with it | 400 `VALIDATION_FAILED`, 403, 409 `WORKSPACE_SLUG_TAKEN` |
+| POST | `/api/v1/workspaces` | `CreateWorkspaceRequest { name, slug?, description? }` → `WorkspaceResponse`. System admins. An empty slug is made from the name (accents removed, `-2`, `-3` … when taken); the default variable group is created with it | 400 `VALIDATION_FAILED`, 403, 409 `WORKSPACE_SLUG_TAKEN` |
 | PUT | `/api/v1/workspaces/{ws}` | `UpdateWorkspaceRequest { name, slug, description? }` → `WorkspaceResponse`. Permission `workspace.edit`. A new slug breaks old UI links (`/w/{old}`) | 400 `VALIDATION_FAILED`, 403 `WORKSPACE_PERMISSION_REQUIRED`, 404 `WORKSPACE_NOT_FOUND`, 409 `WORKSPACE_SLUG_TAKEN` / `WORKSPACE_DEFAULT_SLUG` |
 | DELETE | `/api/v1/workspaces/{ws}` | 204. System admins. Removes everything TimeOps keeps for the workspace (cascade) and its fetched Git repositories; what runs on servers and clusters is not touched | 403, 404 `WORKSPACE_NOT_FOUND`, 409 `WORKSPACE_LAST` / `WORKSPACE_DEFAULT` |
 

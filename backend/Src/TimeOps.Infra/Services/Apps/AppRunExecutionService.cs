@@ -33,7 +33,7 @@ namespace TimeOps.Infra.Services.Apps;
 public sealed class AppRunExecutionService(
     IAppRepository apps,
     IClusterRepository clusters,
-    ISecretGroupRepository secretGroups,
+    IVariableGroupRepository variableGroups,
     ISecretResolutionService resolution,
     IVariableResolutionService variableResolution,
     IClusterConnector connector,
@@ -411,8 +411,8 @@ public sealed class AppRunExecutionService(
     private async Task<(Resolved?, string?)> ResolveNamesAsync(AppRun run, Guid? environmentId, IReadOnlyList<string> names, IReadOnlyList<string> variables,
         bool fromRender, CancellationToken ct)
     {
-        var groupIds = run.SecretGroupIds();
-        var groups = await secretGroups.ListByIdsAsync(run.WorkspaceId, groupIds, ct);
+        var groupIds = run.VariableGroupIds();
+        var groups = await variableGroups.ListByIdsAsync(run.WorkspaceId, groupIds, ct);
         if (groupIds.Count != groups.Count)
             return (null, "A variable group of this application no longer exists. Attach existing groups and save the application, then start a new run. Nothing was applied.");
         var denied = SecretResolution.Denied(groups, run.ClusterId, run.Namespace, environmentId);

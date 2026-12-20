@@ -1,5 +1,7 @@
 # .NET
 bin/
+# dotnet-ef (10.0.x) on macOS can create a folder literally named "bin\Debug"
+bin\\*/
 obj/
 *.user
 .vs/

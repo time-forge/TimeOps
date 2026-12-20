@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest"
 
 import type { WorkspaceVariable } from "@/@types/models"
 import { VariablePicker } from "@/components/apps/variable-picker"
-import { resolvedSecrets } from "@/lib/secret-group"
+import { resolvedSecrets } from "@/lib/variable-group"
 import { renderWithRouter } from "@/test/render"
 
 const variable = (over: Partial<WorkspaceVariable>): WorkspaceVariable => ({

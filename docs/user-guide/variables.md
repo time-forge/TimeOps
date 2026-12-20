@@ -57,7 +57,7 @@ different values, and pick the group on the application:
 | `production` | `https://api.example.com` |
 
 A name is looked up in the picked group first, then in `default`, which every application shares. A group's limits (cluster,
-namespace, environment) apply to its variables too. **Groups** on the Variables and Secrets pages opens the same list.
+namespace, environment) apply to its variables too. Groups have their own page: **Configuration → Variable groups**.
 
 ## Change a value
 

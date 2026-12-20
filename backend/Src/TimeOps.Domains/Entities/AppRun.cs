@@ -68,7 +68,7 @@ public sealed class AppRun : AggregateRoot
         YamlCiphertext = Bounded(snapshot.YamlCiphertext, SourceCiphertextMaxLength, nameof(snapshot.YamlCiphertext));
         ManagedSecretName = Bounded(snapshot.ManagedSecretName, App.ManagedSecretNameMaxLength, nameof(snapshot.ManagedSecretName));
         ManagedSecretKeysJson = Bounded(snapshot.ManagedSecretKeysJson, App.SecretNamesJsonMaxLength, nameof(snapshot.ManagedSecretKeysJson))!;
-        SecretGroupIdsJson = Bounded(snapshot.SecretGroupIdsJson, App.SecretGroupIdsJsonMaxLength, nameof(snapshot.SecretGroupIdsJson))!;
+        VariableGroupIdsJson = Bounded(snapshot.VariableGroupIdsJson, App.VariableGroupIdsJsonMaxLength, nameof(snapshot.VariableGroupIdsJson))!;
         SourceRepositoryId = snapshot.SourceRepositoryId;
         SourcePath = Bounded(snapshot.SourcePath, App.SourcePathMaxLength, nameof(snapshot.SourcePath));
         SourceRevision = Bounded(snapshot.SourceRevision, App.SourceRevisionMaxLength, nameof(snapshot.SourceRevision));
@@ -116,8 +116,8 @@ public sealed class AppRun : AggregateRoot
 
     public string ManagedSecretKeysJson { get; private set; } = App.EmptyList;
 
-    /// <summary>Ordered JSON list of the secret groups when the run was queued; <c>[]</c> = the default group (older runs).</summary>
-    public string SecretGroupIdsJson { get; private set; } = App.EmptyList;
+    /// <summary>Ordered JSON list of the variable groups when the run was queued; <c>[]</c> = the default group (older runs).</summary>
+    public string VariableGroupIdsJson { get; private set; } = App.EmptyList;
 
     /// <summary>JSON object: secret name → version this run applied; null until the run resolved its secrets.</summary>
     public string? SecretVersionsJson { get; private set; }
@@ -209,9 +209,9 @@ public sealed class AppRun : AggregateRoot
     /// so "Run again" redeploys exactly that commit even after the branch moved.
     /// </summary>
     public AppSnapshot Snapshot() => new(SourceType, RepoUrl, Chart, Version, ValuesCiphertext, YamlCiphertext, ManagedSecretName, ManagedSecretKeysJson,
-        SecretGroupIdsJson, SourceRepositoryId, SourcePath, CommitSha ?? SourceRevision, ValueFilesJson);
+        VariableGroupIdsJson, SourceRepositoryId, SourcePath, CommitSha ?? SourceRevision, ValueFilesJson);
 
-    public IReadOnlyList<Guid> SecretGroupIds() => App.ReadSecretGroupIds(SecretGroupIdsJson, WorkspaceId);
+    public IReadOnlyList<Guid> VariableGroupIds() => App.ReadVariableGroupIds(VariableGroupIdsJson, WorkspaceId);
 
     /// <summary>
     /// The configured revision of a run started from <paramref name="app"/>'s configuration or from the run

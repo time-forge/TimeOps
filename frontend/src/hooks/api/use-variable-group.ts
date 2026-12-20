@@ -1,17 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import type { CreateSecretGroupRequest, UpdateSecretGroupRequest } from "@/@types/models"
+import type { CreateVariableGroupRequest, UpdateVariableGroupRequest } from "@/@types/models"
 import type { ActionOptions } from "@/lib/action"
-import { secretGroupService } from "@/services/api/secret-group-service"
+import { variableGroupService } from "@/services/api/variable-group-service"
 
-export const SECRET_GROUP_QUERY_KEYS = {
-  UseGetSecretGroupList: (workspaceId?: string) => ["UseGetSecretGroupList", workspaceId],
+export const VARIABLE_GROUP_QUERY_KEYS = {
+  UseGetVariableGroupList: (workspaceId?: string) => ["UseGetVariableGroupList", workspaceId],
 }
 
-export const useGetSecretGroupList = (workspaceId?: string) =>
+export const useGetVariableGroupList = (workspaceId?: string) =>
   useQuery({
-    queryKey: SECRET_GROUP_QUERY_KEYS.UseGetSecretGroupList(workspaceId),
-    queryFn: () => secretGroupService.getList(workspaceId!),
+    queryKey: VARIABLE_GROUP_QUERY_KEYS.UseGetVariableGroupList(workspaceId),
+    queryFn: () => variableGroupService.getList(workspaceId!),
     enabled: Boolean(workspaceId),
   })
 
@@ -20,36 +20,36 @@ const useInvalidateGroups = () => {
   const queryClient = useQueryClient()
   return () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["UseGetSecretGroupList"] }),
+      queryClient.invalidateQueries({ queryKey: ["UseGetVariableGroupList"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetSecretList"] }),
       queryClient.invalidateQueries({ queryKey: ["UseGetVariableList"] }),
     ])
 }
 
-export const useCreateSecretGroup = (workspaceId?: string, options?: ActionOptions) => {
+export const useCreateVariableGroup = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateGroups()
   return useMutation({
-    mutationFn: (request: CreateSecretGroupRequest) =>
-      secretGroupService.create(workspaceId!, request),
+    mutationFn: (request: CreateVariableGroupRequest) =>
+      variableGroupService.create(workspaceId!, request),
     onSuccess: invalidate,
     meta: options?.meta,
   })
 }
 
-export const useUpdateSecretGroup = (workspaceId?: string, options?: ActionOptions) => {
+export const useUpdateVariableGroup = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateGroups()
   return useMutation({
-    mutationFn: ({ groupId, request }: { groupId: string; request: UpdateSecretGroupRequest }) =>
-      secretGroupService.update(workspaceId!, groupId, request),
+    mutationFn: ({ groupId, request }: { groupId: string; request: UpdateVariableGroupRequest }) =>
+      variableGroupService.update(workspaceId!, groupId, request),
     onSuccess: invalidate,
     meta: options?.meta,
   })
 }
 
-export const useDeleteSecretGroup = (workspaceId?: string, options?: ActionOptions) => {
+export const useDeleteVariableGroup = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidateGroups()
   return useMutation({
-    mutationFn: (groupId: string) => secretGroupService.remove(workspaceId!, groupId),
+    mutationFn: (groupId: string) => variableGroupService.remove(workspaceId!, groupId),
     onSuccess: invalidate,
     meta: options?.meta,
   })

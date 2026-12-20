@@ -11,7 +11,7 @@ using TimeOps.Contracts.Clusters;
 using TimeOps.Contracts.Credentials;
 using TimeOps.Contracts.Docker;
 using TimeOps.Contracts.Environments;
-using TimeOps.Contracts.SecretGroups;
+using TimeOps.Contracts.VariableGroups;
 using TimeOps.Contracts.Secrets;
 using TimeOps.Contracts.SourceRepositories;
 using TimeOps.Contracts.Servers;
@@ -129,7 +129,7 @@ public sealed class XssTests(ServerApiFactory api) : IClassFixture<ServerApiFact
         foreach (var bad in new[] { "invoice\u202Efdp.exe", "a\u2067b\u2069", "a\0b", "red\u001B[31mtext" })
         foreach (var (request, field) in new[]
                  {
-                     ("cluster-from-server", "name"), ("cluster-import", "name"), ("secret", "description"), ("secret-group", "description"),
+                     ("cluster-from-server", "name"), ("cluster-import", "name"), ("secret", "description"), ("variable-group", "description"),
                      ("source-repository", "description"), ("docker-host", "name"), ("access-token", "name"), ("environment-name", "name"),
                      ("environment-description", "description"),
                  })
@@ -147,7 +147,7 @@ public sealed class XssTests(ServerApiFactory api) : IClassFixture<ServerApiFact
             "cluster-from-server" => (ws.Url(ClusterEndpoints.Group + ClusterEndpoints.FromServer), new CreateClusterFromServerRequest(Guid.NewGuid(), bad)),
             "cluster-import" => (ws.Url(ClusterEndpoints.Group + ClusterEndpoints.Import), new ImportClusterRequest(bad, "apiVersion: v1", null, null)),
             "secret" => (ws.Url(SecretEndpoints.Group), new CreateSecretRequest("DB_PASS", "value", bad)),
-            "secret-group" => (ws.Url(SecretGroupEndpoints.Group), new CreateSecretGroupRequest("prod", bad, null)),
+            "variable-group" => (ws.Url(VariableGroupEndpoints.Group), new CreateVariableGroupRequest("prod", bad, null)),
             "source-repository" => (ws.Url(SourceRepositoryEndpoints.Group), new CreateSourceRepositoryRequest("repo", "https://example.com/r.git", bad, null)),
             "docker-host" => (ws.Url(DockerHostEndpoints.Group), new CreateDockerHostRequest(Guid.NewGuid(), bad)),
             "access-token" => (ApiRoutes.Prefix + ApiTokenEndpoints.MineGroup, new CreateApiTokenRequest(bad, [ApiTokenScopes.McpRead], true, [], 30)),
