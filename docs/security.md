@@ -12,7 +12,7 @@ the date). **Size:** S small · M medium · L large.
 
 Rules for this file:
 
-- A change that works on an item updates its status here in the same change (`AGENTS.md`, "Security rules").
+- A change that works on an item updates its status here in the same change.
 - An item that turns out not to be needed is struck through with the reason, never deleted.
 - A new risk found while working gets a new id at the end of its section.
 - Reference frame: OWASP ASVS level 2 (requirements) and the OWASP Top 10 (risk classes).
@@ -120,7 +120,7 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   check (SEC-74) that inspects the TimeOps container's port bindings.
 - [ ] **SEC-12 Absolute URLs from the instance domain only** · S
   Never build a link from `Request.Host` (webhooks, OAuth callbacks, mails later). Today no code does; write it down
-  as a rule in `.claude/rules/backend.md` with the first feature that needs absolute URLs.
+  as a rule in [secure coding](developer-guide/secure-coding.md) with the first feature that needs absolute URLs.
 - [ ] **SEC-13 Managed proxy behind a CDN** · S · before SEC-42 is used behind a CDN
   The Traefik that TimeOps installs trusts no forwarded header (`timeops-proxy.yaml`), which is the safe default, but
   behind a CDN every client then shows the CDN's address: limits per IP are shared and an IP allowlist cannot work. A
@@ -187,7 +187,7 @@ TimeOps sign-in is root on that server. The security of TimeOps is the security 
   Allowed hosts = instance domain (database) + loopback + the static `AllowedHosts` of config. No instance domain yet:
   every host is allowed. A domain change accepts the old and the new name until the new route works. `/healthz` and
   `/readyz` are skipped (probes use the pod IP). Cached, invalidated on save, re-read after a short TTL by other
-  replicas. Update `.claude/rules/backend.md` ("`AllowedHosts` is host config") in the same change.
+  replicas. Update the coding rule that `AllowedHosts` is host config in the same change.
 - [x] **SEC-42 Inbound IP allowlist** · M · depends on SEC-10, SEC-40 · spec `docs/superpowers/specs/2026-12-17-custom-rules-design.md` · done 2026-12-17
   Done: custom rules in the library and the Api (`docs/api/security-rules.md`, tests `SecurityTest/Rules/CustomRuleTests.cs`),
   the UI, Settings → Security → Custom rules (`docs/user-guide/security-rules.md`). Behind a CDN: SEC-13.
@@ -239,7 +239,7 @@ One review per class: find every place, fix, add tests that send the payloads.
   already stored included), the Api validator and the form. The `helm` provisioning module refuses a `chart_ref` starting with
   `-`. No other hole found in the five engines. The patterns behind command values end with `\z`; some others (host names,
   secret names, template ids, colours) still end with `$`, which accepts one trailing newline: no way into a command found.
-  Rules for new code: `.claude/rules/secure-coding.md`.
+  Rules for new code: [secure coding](developer-guide/secure-coding.md).
 - [x] **SEC-52 Template injection** · M · done 2026-12-18
   `${{ secrets.NAME }}` resolves in one pass (a secret value containing `${{ ... }}` is never expanded again);
   template inputs (`{{ inputs.x }}`) are escaped for the YAML or compose context they land in; `helm template` of
@@ -417,7 +417,7 @@ One review per class: find every place, fix, add tests that send the payloads.
   First scan (before helm 4.3.3): no CRITICAL; 10 HIGH, all in the Go code of the bundled helm (stdlib, x/net), 8 still in
   helm 4.3.3, the newest release; nothing HIGH in the Debian packages or the .NET libraries. Still to do: SBOM and
   provenance, signing.
-- ~~**SEC-83 Desktop release integrity**~~ dropped 2026-12-19: the desktop app was dropped (`AGENTS.md` "Decisions").
+- ~~**SEC-83 Desktop release integrity**~~ dropped 2026-12-19: the desktop app was dropped ([roadmap](roadmap.md)).
   It was: signed `SHA256SUMS`, updater key in a protected environment with approval, Developer ID signing on macOS.
 - [~] **SEC-84 Repository protection** · S · started 2026-12-19
   Release secrets in protected GitHub environments, branch protection on `main`, signed tags.
@@ -436,7 +436,7 @@ One review per class: find every place, fix, add tests that send the payloads.
   Before the repository goes public, every commit is searched for secrets, and every release and CI run searches again.
   Audit 2026-12-19 (Gitleaks 8.30): **one real key**, a development `Encryption:MasterKey` that had been in
   `backend/Src/TimeOps.Api/appsettings.json` for a day. It is no longer in the history, and it opens nothing: every
-  installation sets its own master key (`AGENTS.md` "Master key"; rotating one: SEC-92).
+  installation sets its own master key ([releases](releases.md#run-the-image); rotating one: SEC-92).
   The 12 other findings are test values (fixture SSH keys, the test master key, made-up
   passwords, the RFC 6238 TOTP key). Done: `.github/scripts/gitleaks.sh` (pinned version, checksum checked, output
   redacted) as the job `secret-scan` of `ci.yml` and `release.yml` (a finding tags no image); accepted findings by
@@ -466,7 +466,7 @@ One review per class: find every place, fix, add tests that send the payloads.
   Trait `Category=Security` (`TestTraits.cs`) on every security test, engine tests included (`dotnet test --solution TimeOps.slnx
   --filter-trait "Category=Security"`). What protects the whole installation is in
   `backend/Tests/TimeOps.IntegrationTests/FeatureTests/SecurityTest/{Area}/`; the security of one feature stays next to its
-  other tests. The rule: `.claude/rules/testing.md`. A folder for a new area comes with its first test. A project of its own
+  other tests. The rule: [testing](developer-guide/testing.md). A folder for a new area comes with its first test. A project of its own
   (`TimeOps.SecurityTests` over a shared `TimeOps.Testing`) only for browser, DAST or fuzz tests.
 - [x] **SEC-105 Property-based tests for hostile input** · S · done 2026-12-19
   `frontend/src/lib/hostile-input.fuzz.test.ts` (fast-check, 5 000 random inputs per rule, part of `pnpm test`) for what

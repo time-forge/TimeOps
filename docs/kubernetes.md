@@ -2,7 +2,7 @@
 
 How TimeOps deploys Helm charts and plain YAML to clusters. Design and decisions:
 `docs/superpowers/specs/2026-11-10-kubernetes-deploy-design.md`. API: `docs/api/clusters.md`,
-`docs/api/applications.md`. Rules for code: `.claude/rules/kubernetes.md`.
+`docs/api/applications.md`. Where the engine sits: [architecture](developer-guide/architecture.md).
 
 ## Terminology
 
@@ -153,7 +153,7 @@ ends), read it (`Infra/Services/Apps/GitSourceLayout`: `Chart.yaml` → local ch
 the application's values; otherwise the directory's `*.yaml` / `*.yml`; Kustomize and non-vendored chart dependencies
 refused), and record `commit_sha` / `commit_ref` / `commit_subject` on the run. "Run again" pins the recorded commit.
 
-- Same rules as provisioning runs (`.claude/rules/jobs.md`): the table is the source of truth, owner + lease,
+- Same rules as provisioning runs ([conventions](developer-guide/conventions.md#runs-and-background-work)): the table is the source of truth, owner + lease,
   interrupted on lease expiry, never re-run automatically. Worker: `AppRunWorker` (Api). `Provisioning:MaxConcurrentRuns`
   applies to each worker separately: up to that many provisioning runs **and** that many application runs at once.
 - **Locks**: one active application run per **cluster** (unique filtered index); a second start → 409
@@ -246,7 +246,7 @@ the Docker proxy: plan in `docs/proxy.md` "Kubernetes clusters (later)".
 - The Api host needs the **helm CLI** (`Kubernetes:HelmPath`, default `helm` on PATH; `Kubernetes:TimeoutSeconds`,
   default 120, 5–900; `Kubernetes:MaxOutputBytes`, default 64 MiB, 1 MiB–1 GiB: a larger render stops helm and fails
   the step). Missing helm → the render step fails with a clear message; TimeOps never downloads it. Plain
-  YAML applications need no helm. Git sources also need the **git CLI** (`Sources:GitPath`, `.claude/rules/sources.md`). The
+  YAML applications need no helm. Git sources also need the **git CLI** (`Sources:GitPath`). The
   container image ships both: helm pinned and checksum-checked at build time (`HELM_VERSION` in
   `deploy/docker/Dockerfile`, `docs/releases.md`), git from the base image's packages.
 - Chart sources need a pinned version (`latest` is rejected). OCI charts: `repoUrl` is the `oci://` reference

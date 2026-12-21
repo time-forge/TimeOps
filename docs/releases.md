@@ -287,7 +287,7 @@ the release's (`release.yml`), on the tagged commit. CI publishes nothing:
   same): a table of line and branch coverage per assembly on the run's summary page, and the HTML report as the
   artifact `coverage-report` (kept 14 days). It is a report: low coverage never fails the run. The numbers merge the
   seven test projects (a line counts as covered when any of them runs it); EF migrations, test projects and generated
-  code are left out (`backend/coverage.settings.xml`). Locally: `AGENTS.md` "Commands".
+  code are left out (`backend/coverage.settings.xml`). Locally: [testing](developer-guide/testing.md#code-coverage).
 
 **README badges:** the release's status, and the line and branch coverage of the newest release
 (`badge_linecoverage.svg`, `badge_branchcoverage.svg`, drawn by `.github/scripts/coverage-badge.sh`: whole percents

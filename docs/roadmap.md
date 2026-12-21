@@ -58,7 +58,7 @@ table below keeps its module groups.
 | | **Registries** | soon | §3; a `registry` credential kind in the library |
 | Networking | Domains, Certificates | D1 done (Docker), certificate status + CA switch done (Docker, C1/C1b), D2 base domains done (Docker, 2026-12-07), instance domain done (Docker, part of D5, 2026-12-07), D3–D5 next | Docker first (Traefik per Docker host, file provider, ACME HTTP-01), clusters later: see "Domains and certificates (decided 2026-12-05)" below |
 | ~~Data protection~~ | ~~Backups, Schedules~~ | **dropped** (2026-11-15) | Not built into TimeOps: see "Backups (decided 2026-11-15)" below |
-| Observe | Runs | built | `.claude/rules/jobs.md` |
+| Observe | Runs | built | [conventions](developer-guide/conventions.md#runs-and-background-work) |
 | | Audit log | built (range, category, cluster, search; cursor paging) | `docs/api/audit.md`; actor and object-history filters later |
 | | Monitoring | built (step 1: live overview, `docs/api/monitoring.md`) | See "Monitoring plan" below |
 | | Alerts | soon | Thresholds on the monitoring numbers; notifications |
@@ -192,7 +192,7 @@ The Api selects the implementation via the `Platform:Mode = docker | kubernetes`
 
 ### 0.1 Repository layout
 
-The full backend conventions are in [AGENTS.md](../AGENTS.md).
+Projects, layers and conventions for contributors: [developer guide](developer-guide/README.md).
 
 ```
 TimeOps/
@@ -260,14 +260,14 @@ Each adapter group in `TimeOps.Infra` exposes an `AddTimeOpsXxx()` extension met
 
 ### 0.2 Database and jobs
 
-- **Database:** the host chooses the provider. The CLI always uses SQLite; the Api reads `Database:Provider = sqlite | postgres` (SQLite by default). Timestamps are UTC `DateTime`. Rules: [.claude/rules/database.md](../.claude/rules/database.md).
-- **Jobs and runs:** the table is the source of truth. Runs carry an owner and a lease so a restart (or a second CLI process) never marks a live run as interrupted. The Api uses `BackgroundService` + in-memory `Channel<T>`; the CLI runs in-process. Rules: [.claude/rules/jobs.md](../.claude/rules/jobs.md).
+- **Database:** the host chooses the provider. The CLI always uses SQLite; the Api reads `Database:Provider = sqlite | postgres` (SQLite by default). Timestamps are UTC `DateTime`. Rules: [conventions](developer-guide/conventions.md#database).
+- **Jobs and runs:** the table is the source of truth. Runs carry an owner and a lease so a restart (or a second CLI process) never marks a live run as interrupted. The Api uses `BackgroundService` + in-memory `Channel<T>`; the CLI runs in-process. Rules: [conventions](developer-guide/conventions.md#runs-and-background-work).
 
 ### 0.3 Frontend
 
 - Scaffolded in `frontend/`: Vite 8, TypeScript 6, React 19, pnpm 10, TanStack Router + Query, axios, SignalR,
   shadcn/ui on **Base UI** (no Radix), Tailwind v4, react-hook-form + zod, zustand, xterm.js. English only.
-  Conventions: [.claude/rules/frontend.md](../.claude/rules/frontend.md).
+  Conventions: [developer guide](developer-guide/conventions.md#frontend).
 - In development, Vite proxies `/api` and `/hubs` (SignalR) to the Api; in production the build (`frontend/dist`) is embedded into the Api assembly (`TimeOps.Api.csproj`, `Extensions/WebUi.cs`), so the platform ships as one container; see `docs/releases.md`.
 - API **types are generated from the Api's OpenAPI document** with openapi-typescript; services and hooks are written by hand. CI fails when the generated types are out of date.
 - Auth: same-origin cookie auth (ASP.NET Core Identity) on every host, login required; the first run shows a setup page that creates the first `system admin`. CSRF protection: `SameSite=Strict` session cookie plus a `Sec-Fetch-Site: same-origin` check on unsafe methods. Before deploying behind a TLS-terminating proxy: forwarded headers (known proxies) or a forced `Secure` cookie, (a recovery path for a locked-out only admin exists: host command `TimeOps.Api reset-password`, `docs/api/auth.md`); login rate limiting per IP. Three system roles: `system admin` (installation-wide), `admin` and `user` per workspace; checks in every service and user management come later. No external auth server. Auth is never mocked in the frontend; if a single-user "no login" mode is ever needed, it is an Api setting (`Auth:Mode = none`), not a frontend flag. Design: `docs/superpowers/specs/2026-11-09-auth-login-design.md`.
@@ -508,7 +508,7 @@ which reaches sources and hosts only through its ports (`IBuildSources`, `IBuild
   `docker.sock`, no labels), ACME HTTP-01 certificates: see "Domains and certificates (decided 2026-12-05)" above and
   `docs/superpowers/specs/2026-12-05-docker-domains-design.md`.
 - Rollback: keep the previous tag and redeploy using it.
-- **Agentless** (decided 2026-12-04, AGENTS.md "Decisions"): container state is pulled over SSH (`docker compose ps
+- **Agentless** (decided 2026-12-04): container state is pulled over SSH (`docker compose ps
   --format json`, `docker events` while a detail page is open), never pushed by an agent on the server (no
   monitoring container on every server; TimeOps does not install one).
 

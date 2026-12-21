@@ -50,7 +50,8 @@ tells you which files or change to review; if not, review the most recently chan
    parser limit, id of another workspace, missing permission. Check that the engine refuses it, not only the form or the validator;
    validation regexes end with `\z`; hostile values have tests with the Security trait. No secret in logs, command lines or
    build args; the CLI never stores key material.
-8. **Docs**: `AGENTS.md`, rules or `docs/roadmap.md` updated when a convention changed.
+8. **Docs**: `AGENTS.md`, rules, `docs/developer-guide/` or `docs/roadmap.md` updated when a convention changed. No link from
+   `README.md`, `CONTRIBUTING.md` or `docs/` to an agent file (`AGENTS.md` "Documentation: who reads it", with its exceptions).
 
 ## Report
 

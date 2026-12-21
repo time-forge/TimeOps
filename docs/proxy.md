@@ -7,7 +7,7 @@ later.
 - Design and decisions: `docs/superpowers/specs/2026-12-05-docker-domains-design.md` (phases D1–D5).
 - API: `docs/api/docker.md` "Proxy of a Docker host" and "Domains of a Docker application".
 - Tables: `docs/database.md` `docker_application_domains`, `docker_hosts`, `docker_applications.role`.
-- Code rules: `.claude/rules/docker.md` "Proxy and domains". How to use it: `docs/user-guide/docker-apps.md` "Domains".
+- How to use it: `docs/user-guide/docker-apps.md` "Domains".
 
 ## Overview
 

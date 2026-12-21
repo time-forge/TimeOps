@@ -25,7 +25,7 @@ change** (transactional outbox). The change and its message are saved together o
 
 - Not a message bus or pub/sub: there is one handler per type and no subscribers.
 - Not a run: user-visible work with logs and steps (provisioning, application runs) stays in the run tables
-  (`.claude/rules/jobs.md`).
+  ([conventions](developer-guide/conventions.md#runs-and-background-work)).
 - Not periodic checks: health and certificate checks are timers over all rows, not messages.
 
 ## Table `outbox_messages`
@@ -137,7 +137,7 @@ whole file, not "append a line").
 ## Rules
 
 - **Who runs what is decided only by the claim in the database**, never by a static field, a singleton `lock` or
-  `SemaphoreSlim`, or an in-memory set (`.claude/rules/jobs.md` "Coordination"). `IOutboxSignal` only wakes the
+  `SemaphoreSlim`, or an in-memory set. `IOutboxSignal` only wakes the
   worker; losing it delays work by at most `Outbox:PollIntervalSeconds`.
 - Enqueue in the same unit of work as the change whenever there is one.
 - Handlers are idempotent, read current state, and never log or store secrets in `error`.

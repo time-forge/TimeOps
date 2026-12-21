@@ -1,8 +1,8 @@
 # Provisioning engine
 
 How TimeOps brings a server to a known state over SSH: concepts (with the usual configuration-management terms), the profile YAML format,
-and how a step runs. Plan and phases: `docs/roadmap.md` section 5. Rules for code in the engine:
-`.claude/rules/provisioning.md`. Runs API: `docs/api/runs.md`.
+and how a step runs. Plan and phases: `docs/roadmap.md` section 5. Where the engine sits:
+[architecture](developer-guide/architecture.md). Runs API: `docs/api/runs.md`.
 
 Code: `backend/Src/TimeOps.Provisioning/` — `Profiles/` (model, strict parser, catalog), `Engine/ProvisionEngine.cs`
 (step loop), `Facts/`, `Ssh/`; built-in profiles in `Data/Profiles/*.yaml`.

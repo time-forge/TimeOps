@@ -3,7 +3,7 @@
 Information architecture, routes and phasing for the React app in `frontend/`. **This document is the UI spec**
 (layout, pages, components, tokens). The first pages were ported from an early mockup (a desktop-IDE-style Kubernetes
 dashboard, "the reference" below); it no longer binds the UI, and the deviations listed below only explain why a
-page differs from that first port. Conventions: `.claude/rules/frontend.md`.
+page differs from that first port. Conventions: [developer guide](developer-guide/conventions.md#frontend).
 
 Cluster pages: the Cluster Overview has metric cards; cluster resource pages (2026-11-11) show a title
 with count, status quick filters (pods), search bar with "Showing N of M", icon tile per row, status pills, ready
@@ -256,7 +256,7 @@ terminal; permissions come later.
 `components/cluster-resources/ResourceListPage` renders every kind; API: `docs/api/cluster-resources.md`.
 
 - **Data:** the Api returns the whole list of a kind (capped at 2000, a banner when truncated); search, sort and
-  paging happen in the browser (exception to the server-side list rule, `.claude/rules/frontend.md`). Search, sort and
+  paging happen in the browser (exception to the [server-side list rule](developer-guide/conventions.md#frontend)). Search, sort and
   page are page state (not in the URL); the namespace filter is `?ns=` (shared by every cluster page).
 - **Refresh:** polling every 5 s while the tab is visible; the page's **Live** button pauses it (store `livePolling`,
   shared by the pages), the refresh button reloads now. Watch over SignalR comes later.

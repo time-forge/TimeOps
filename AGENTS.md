@@ -47,6 +47,7 @@ deploy/docker/                    Dockerfile (the platform image: Api + embedded
 deploy/k8s/timeops.yaml           install on Kubernetes with kubectl (one pod, SQLite volume); Helm chart later
 docs/                             roadmap.md, releases.md (image, tags, release workflow), application-delivery.md, ui.md, database.md (ERD; update with every schema change), provisioning.md, proxy.md (domains: TimeOps ↔ Traefik), security.md (security plan: `SEC-xx` items with status), outbox.md (background work after a change), docker-route-sync.md
   user-guide/                     end-user docs (how to use the UI); update when a user-facing flow changes
+  developer-guide/                docs for people who contribute code (setup, architecture, conventions, secure coding, testing)
 ```
 
 `TimeOps.slnx` uses the `.slnx` format: keep `<Folder>`/`<Project>` entries in sync with the directories.
@@ -90,6 +91,19 @@ Application, Contracts (+ Core/Security through Application) ◀── Mcp ◀�
   checks count clients like the security rules do. Tools call `IXxxService` like endpoints do; a host calls
   `AddTimeOpsMcp` + `MapTimeOpsMcp`, so it can move to a host of its own later. Guide: `docs/mcp.md`.
 - NuGet packages are added only when code needs them; versions live in `backend/Directory.Packages.props`.
+
+## Documentation: who reads it
+
+- **Three audiences, three places:** end users `docs/user-guide/`; people who contribute code `CONTRIBUTING.md` and
+  `docs/developer-guide/`; coding agents `AGENTS.md`, `CLAUDE.md` and `.claude/`.
+- **Only agent files link to agent files.** `README.md`, `CONTRIBUTING.md`, `SECURITY.md` and everything in `docs/` never
+  point to `AGENTS.md`, `CLAUDE.md` or `.claude/`; they link to the developer guide or another file in `docs/`. If the rule is
+  only in an agent file, add its short version to the developer guide and link there. Exceptions: `docs/superpowers/` (specs
+  and plans, history: leave as is), and places about the agent files themselves (`setup.md` "Coding agents", the
+  repository tree in `docs/roadmap.md`). Agent files may link to `docs/`.
+- New code comments follow the same rule; older ones that name `.claude/rules/` stay until the code is touched.
+- The developer guide holds the main rules and why; `.claude/rules/` holds the details. **A change of a rule that is in both
+  updates both in the same change.**
 
 ## Layering and patterns
 

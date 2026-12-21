@@ -1,7 +1,7 @@
 # TimeOps user guide
 
 How to use TimeOps from the web UI. These pages are for people who deploy and run things with TimeOps, not for
-developers of TimeOps (see `docs/` and `AGENTS.md` for that).
+developers of TimeOps (see the [developer guide](../developer-guide/README.md) for that).
 
 ## Server
 

@@ -1,7 +1,7 @@
 # Database design
 
 Schema of the TimeOps database, shared by every host (CLI, Api) and both providers (SQLite, Postgres).
-Update this file with every new table, column or index. Conventions: `.claude/rules/database.md`.
+Update this file with every new table, column or index. Conventions: [developer guide](developer-guide/conventions.md#database).
 
 Scope of this version: **workspaces, credentials, servers**, **provisioning** (clusters, runs, logs, workspace profiles) and **users /
 roles** (ASP.NET Core Identity).
@@ -901,7 +901,7 @@ An application (the usual GitOps term; C# `App`): a Helm chart or plain YAML ins
 
 ### `application_runs`
 
-One plan / apply / uninstall. Same lease/owner/interrupted rules as `provision_runs` (`.claude/rules/jobs.md`). No FK
+One plan / apply / uninstall. Same lease/owner/interrupted rules as `provision_runs` ([conventions](developer-guide/conventions.md#runs-and-background-work)). No FK
 to `applications`: history survives an application's deletion (`app_name`, `namespace` are snapshots). The run
 executes its **snapshot** of the source (`source_type`, `repo_url`, `chart`, `version`, `values_ciphertext`,
 `yaml_ciphertext`: the application's ciphertext copied as is, same bounds as `applications`), so editing the application while a run is queued is safe; "run again from run X" reuses it.

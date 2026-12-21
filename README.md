@@ -155,77 +155,20 @@ Kubernetes install, the master key, upgrades: [docs/releases.md](docs/releases.m
 
 - [User guide](docs/user-guide/README.md): how to use TimeOps, with walkthroughs (PostgreSQL, MongoDB,
   Cloudflare Tunnel, backups to S3).
+- [Developer guide](docs/developer-guide/README.md): how TimeOps is built and how to change it.
 - [Roadmap](docs/roadmap.md): what is built and what comes next.
 - [Security](docs/security.md) and [SECURITY.md](SECURITY.md): the security plan and how to report a vulnerability.
 
 ## Develop
 
-Requirements: .NET SDK 10.0.405 (`backend/global.json`), Node 22.13+ with pnpm 10, `openssl`, `helm` and `git` on the
-`PATH` (application renders and Git sources).
+.NET 10 backend, React frontend. The [developer guide](docs/developer-guide/README.md) covers
+[setup](docs/developer-guide/setup.md), [architecture](docs/developer-guide/architecture.md),
+[conventions](docs/developer-guide/conventions.md) and [testing](docs/developer-guide/testing.md).
 
-### Backend (once per machine: your settings)
+## Contributing
 
-The Api needs its settings and a **master key**; it stops at start without them. Git ignores `appsettings.json` and
-`appsettings.Development.json`; the one committed template is `appsettings.Sample.json`:
-
-```bash
-cd backend/Src/TimeOps.Api
-cp appsettings.Sample.json appsettings.json
-openssl rand -base64 32        # paste the output as Encryption:MasterKey in appsettings.json
-```
-
-- `appsettings.json` stays on your machine (ignored by Git and by the Docker build). Optional overrides for
-  development only go in `appsettings.Development.json` (ignored too).
-- Keep the key: the development database (`timeops.db`) only opens with the key it was created with. Lost it?
-  Delete `timeops.db*` and start over with a new key.
-- The sample also holds the database settings (SQLite by default, PostgreSQL as an option) and `Mcp:Enabled`.
-- When the sample gains a setting, copy it into your `appsettings.json`.
-
-Then:
-
-```bash
-cd backend
-dotnet run --project Src/TimeOps.Api            # http://localhost:5000, migrates the database on start
-```
-
-### Frontend
-
-```bash
-cd frontend
-pnpm install && pnpm dev       # Vite proxies /api and /hubs to the Api above
-```
-
-Sign in through the UI (the first visit creates the first admin). Checks: `pnpm lint && pnpm typecheck && pnpm test`.
-
-### Tests
-
-```bash
-cd backend
-dotnet test --solution TimeOps.slnx                                       # SQLite
-TIMEOPS_TEST_DB_PROVIDER=postgres dotnet test --solution TimeOps.slnx     # the same tests on PostgreSQL
-```
-
-Tests run with their own fixed master key and their own database; they do not need your local settings.
-
-Code coverage: an HTML report in `backend/coverage-report/index.html` (EF migrations and test projects are not counted):
-
-```bash
-cd backend
-dotnet tool restore && rm -rf TestResults
-dotnet test --solution TimeOps.slnx -- --coverage --coverage-output-format cobertura --coverage-settings "$PWD/coverage.settings.xml"
-dotnet reportgenerator -reports:"TestResults/*.cobertura.xml" -targetdir:coverage-report -reporttypes:"Html;TextSummary"
-```
-
-### Claude Code (optional)
-
-The repository's `.claude/` holds rules, skills and settings for Claude Code; `.claude/settings.json` turns on the
-`superpowers` plugin, which still has to be installed once per clone:
-
-```bash
-claude plugin install superpowers@claude-plugins-official --scope project
-```
-
-Without it Claude Code still works, following `AGENTS.md` and `.claude/` alone.
+Bug reports, ideas and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) explains how to report a problem, what
+a change needs and how to send it.
 
 ## License
 
