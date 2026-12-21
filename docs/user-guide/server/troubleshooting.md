@@ -49,7 +49,7 @@ When step 2 fails:
 The install script stops, before changing anything, when something else uses the port. Either install on another one:
 
 ```bash
-sudo sh install.sh --port 9000
+sudo sh install.sh --version v0.1.0-dev.1 --port 9000    # your version
 ```
 
 or, when you no longer need that container, remove its compose project and run the script again. If TimeOps deployed it

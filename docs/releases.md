@@ -12,7 +12,7 @@ On a Linux server (amd64 or arm64), `deploy/docker/install.sh` does the steps of
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/time-forge/TimeOps/main/deploy/docker/install.sh -o install.sh
-sudo sh install.sh --version v0.1.0-dev.13      # without --version: the newest stable release
+sudo sh install.sh --version v0.1.0-dev.N       # needed until there is a stable release (the default without it)
 ```
 
 It installs Docker when missing (`get.docker.com`), creates the master key once in `/etc/timeops/master.env` (mode
@@ -299,8 +299,8 @@ whoever can read the repository.
 
 **Security practices:** `.github/workflows/scorecard.yml` runs [OpenSSF Scorecard](https://scorecard.dev) every Monday
 and by hand (**Actions → Scorecard → Run workflow**): a score per check on the run's summary page, the JSON as an
-artifact. The repository is private, so nothing is published and there is no badge yet; the file says what to change
-when the repository turns public.
+artifact. Nothing is published and there is no badge yet; the file says what to change to publish the score of a public
+repository.
 
 ## Make a release
 

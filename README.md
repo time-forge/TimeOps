@@ -12,6 +12,13 @@ Start with one Docker host and a template. When you outgrow it, TimeOps installs
 same workspaces, environments, secrets and credentials. No agent on your servers, no Docker socket in your proxy,
 Apache-2.0 with no proprietary parts.
 
+> [!WARNING]
+> **TimeOps is in development and has no stable release yet.** The [releases](https://github.com/time-forge/TimeOps/releases) are
+> development versions (`v0.1.0-dev.N`): features can still change or break between them. TimeOps holds the keys to your
+> servers, so try it on servers you can afford to lose, not in production, and
+> [back up its database](docs/user-guide/backup.md) before every update. Bug reports and feedback are welcome in
+> [Issues](https://github.com/time-forge/TimeOps/issues).
+
 <!-- Screenshots: Overview, Docker app, Kubernetes application tree, Provisioning run (light / dark). -->
 
 ## Why TimeOps
@@ -31,7 +38,7 @@ Apache-2.0 with no proprietary parts.
 | Area | What you get |
 |---|---|
 | **Provisioning** | Servers over SSH with pinned host keys; YAML profiles (base packages and firewall, Docker, k3s, Helm CLI, and their uninstall); repeatable runs with live logs; a browser terminal on every server |
-| **Docker** | Docker hosts, apps from a compose file or from 44 templates (PostgreSQL, MySQL, Redis, n8n, WordPress, Gitea, Keycloak, Grafana…); plan / apply; resource limits; containers, images and volumes per host |
+| **Docker** | Docker hosts, apps from a compose file or from 43 templates (PostgreSQL, MySQL, Redis, n8n, WordPress, Gitea, Keycloak, Grafana…); plan / apply; resource limits; containers, images and volumes per host |
 | **Domains & HTTPS** | One Traefik proxy per Docker host (file provider, no socket); domains apart from apps, applied at once without a restart; Let's Encrypt |
 | **Kubernetes** | Applications from Helm repositories, OCI charts, plain YAML or Git; plan / apply / uninstall with server-side apply; live resource tree, health, events, pod logs and a pod terminal |
 | **Cluster management** | Create a k3s cluster on your server, or import any cluster by kubeconfig (stored encrypted); several clusters per workspace; nodes, namespaces and resources at a glance |
@@ -60,7 +67,7 @@ does **out of the box**, as its own documentation describes it: ✅ built in, �
 | **Docker** | | | | | | | | |
 | Web UI | ✅ | ✅ | ✅ | ✅ | ◐ paid | ❌ | ✅ | ✅ |
 | Docker Compose apps | ✅ | ✅ | ✅ | ◐ subset | ❌ | ❌ | ❌ | ❌ |
-| One-click templates | ✅ 44 | ✅ 360+ | ✅ 700+ | ✅ 300+ | ❌ | ❌ | ✅ 160+ | ❌ |
+| One-click templates | ✅ 43 | ✅ 360+ | ✅ 700+ | ✅ 300+ | ❌ | ❌ | ✅ 160+ | ❌ |
 | Automatic HTTPS (Let's Encrypt) | ✅ | ✅ | ✅ | ✅ | ◐ plugin | ◐ one server | ✅ | ❌ |
 | Build images from Git | ◐ ¹⁰ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Auto-deploy on push | 🛣️ | ✅ | ✅ | ✅ | ◐ | ❌ | ✅ | ✅ |
@@ -117,15 +124,18 @@ the projects' own figures. Spotted a mistake? Open an issue and we will fix it.
 
 ## Install
 
-On a Linux server (installs Docker when missing, keeps the master key in `/etc/timeops/master.env`):
+Pick the newest version on the [Releases](https://github.com/time-forge/TimeOps/releases) page (a tag like `v0.1.0-dev.N`) and put
+it in place of `<version>`. On a Linux server (installs Docker when missing, keeps the master key in
+`/etc/timeops/master.env`):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/time-forge/TimeOps/main/deploy/docker/install.sh -o install.sh
-sudo sh install.sh
+sudo sh install.sh --version <version>
 ```
 
-Open `http://<server>:8080`: the first visit creates the first admin. Run the script again to upgrade (the database
-is backed up first).
+Open `http://<server>:8080`: the first visit creates the first admin. Run the script again with a newer
+version to upgrade (the database is backed up first). Step by step:
+[install](docs/user-guide/server/install.md), [update](docs/user-guide/server/update.md).
 
 Or with Docker directly:
 
@@ -135,8 +145,9 @@ docker run -d --name timeops -p 8080:8080 -v timeops-data:/data \
   -e Encryption__MasterKey="$(cat timeops-master.key)" ghcr.io/time-forge/timeops:<version>
 ```
 
-`<version>`: the newest release, from [Releases](https://github.com/time-forge/TimeOps/releases) or
-the [image page](https://github.com/time-forge/TimeOps/pkgs/container/timeops). Always a fixed version, never `latest`.
+Image tags have no `v` (`0.1.0-dev.N`); all of them are on the
+[image page](https://github.com/time-forge/TimeOps/pkgs/container/timeops). Always use a fixed version: development
+versions get no `latest` tag.
 Kubernetes install, the master key, upgrades: [docs/releases.md](docs/releases.md). Backups of TimeOps itself:
 [docs/user-guide/backup.md](docs/user-guide/backup.md).
 

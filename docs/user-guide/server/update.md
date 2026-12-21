@@ -6,10 +6,12 @@ look at the [Releases](https://github.com/time-forge/TimeOps/releases) page.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/time-forge/TimeOps/main/deploy/docker/install.sh -o install.sh
-sudo sh install.sh                     # the newest stable release
-sudo sh install.sh --version v0.2.0    # or a given one
+sudo sh install.sh --version v0.1.0-dev.2    # the version you update to
 ```
 
+- **`--version` is needed for now:** there is no stable release yet, and without it the script stops with *no stable
+  release found*.
+- **Read the release notes first.** Development versions can change or break features.
 - **Installed on another port?** Give it again (`--port 9000`). Without it TimeOps moves to port 8080.
 - **Connected TimeOps to an IPv6 network?** The new container is not on it. Connect it again:
   `sudo docker network connect timeops-ipv6 timeops`
@@ -36,7 +38,7 @@ changed in TimeOps since the update is lost.**
 
    ```bash
    BACKUP=timeops-20260102T030405Z.db
-   OLD=0.1.0
+   OLD=0.1.0-dev.1
 
    sudo docker stop timeops
    sudo docker run --rm -v timeops-data:/data -e BACKUP="$BACKUP" --entrypoint sh ghcr.io/time-forge/timeops:"$OLD" -c '

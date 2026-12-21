@@ -3,19 +3,23 @@
 One script installs TimeOps on a Linux server (amd64 or arm64) with Docker. Docker is installed when it is missing;
 Docker from snap is not supported.
 
-> **Example values.** `203.0.113.10` stands for your server's address and `v0.2.0` for the version you install.
+> **No stable release yet.** TimeOps is in development: every version on the [Releases](https://github.com/time-forge/TimeOps/releases)
+> page is a development version (`v0.1.0-dev.N`), and features can still change or break between them. Use servers you
+> can afford to lose, not production.
+
+> **Example values.** `203.0.113.10` stands for your server's address and `v0.1.0-dev.1` for the version you install:
+> take the newest one from the [Releases](https://github.com/time-forge/TimeOps/releases) page.
 
 ## Install
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/time-forge/TimeOps/main/deploy/docker/install.sh -o install.sh
-sudo sh install.sh                     # the newest stable release
-sudo sh install.sh --version v0.2.0    # or a given one, pre-releases too
-sudo sh install.sh --port 9000         # or another port than 8080
+sudo sh install.sh --version v0.1.0-dev.1
 ```
 
-Versions are on the [Releases](https://github.com/time-forge/TimeOps/releases) page. With another port than 8080,
-write it down: you give it again on every [update](update.md).
+- **`--version` is needed for now.** Without it the script looks for the newest stable release and stops with *no stable
+  release found*.
+- **Another port than 8080:** add `--port 9000`. Write it down: you give it again on every [update](update.md).
 
 ## Right after
 
