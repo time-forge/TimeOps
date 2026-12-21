@@ -97,4 +97,4 @@ reuse under the same app name, manual backup, delete), `.claude/rules/docker.md`
 1. **This spec**: the Volumes tab (list, mounts, sizes on demand, delete with the guard, copy backup command).
 2. An uninstall option "Delete volumes too"; the reuse warning in the new app form; a host-level Volumes page (every
    volume of a host, orphans included).
-3. Scheduled backups of volumes (and dumps for database templates) to S3 / ObjectStore, restore.
+3. Scheduled backups of volumes (and dumps for database templates) to S3-compatible storage, restore.

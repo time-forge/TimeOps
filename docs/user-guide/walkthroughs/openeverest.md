@@ -6,14 +6,15 @@ same way in the UI.
 
 > **Status.** Chart `openeverest` `1.17.1` (OpenEverest 1.17.1, Percona Operator for MongoDB 1.23.1). **Step 1 tested**
 > on k3s v1.37 (2026-12-02): one apply, about 2.5 minutes, the MongoDB operator `Succeeded`, the webhook certificate
-> kept. Steps 2–6 tested with MongoDB 8.0 (2026-12-03): backup storage on ObjectStore through the in-cluster endpoint,
-> a database, a backup (`Succeeded` in seconds), a restore from it (about 30 seconds, later writes gone), PITR on (the
-> oplog lands in `pbmPitr/` every 10 minutes). PostgreSQL 18 tested the same day: a database, its first backup
+> kept. Steps 2–6 tested with MongoDB 8.0 (2026-12-03): backups to a self-hosted S3-compatible storage in the same
+> cluster, a database, a backup (`Succeeded` in seconds), a restore from it (about 30 seconds, later writes gone), PITR
+> on (the oplog lands in `pbmPitr/` every 10 minutes). PostgreSQL 18 tested the same day: a database, its first backup
 > (taken at creation), a manual backup and a restore. Not tested yet: a point-in-time restore. When you do, update this
 > note and fix what differs.
 
-> **Example values.** OpenEverest in namespace `everest-system`, databases in namespace `everest`, backups to a
-> ObjectStore bucket in the same cluster ([ObjectStore](objectstore.md)).
+> **Example values.** OpenEverest in namespace `everest-system`, databases in namespace `everest`, backups to
+> the bucket `everest-backups` on your S3-compatible storage (endpoint `https://s3.example.com`, region `us-east-1`:
+> replace both with yours).
 
 ## What gets installed
 
@@ -149,24 +150,24 @@ For daily use, publish the UI behind TLS: Cloudflare Tunnel to `http://everest.e
 ([Cloudflare Tunnel](cloudflare-tunnel.md)), or the chart's ingress values. Anyone who signs in can create and delete
 databases: never expose it without TLS, and only to the people who run databases.
 
-## 3. Backup storage on ObjectStore
+## 3. Backup storage
 
-1. In ObjectStore: a bucket `everest-backups` and a key limited to it
-   ([ObjectStore: a bucket and a key for an application](objectstore.md#a-bucket-and-a-key-for-an-application)). The
-   key goes into OpenEverest's form below; OpenEverest keeps it in the cluster, not in TimeOps.
+1. On your S3 storage: a bucket `everest-backups` and a key that can list, read, write and delete in it and nowhere
+   else ([A bucket and a key for backups](s3-bucket.md)). The key goes into OpenEverest's form below; OpenEverest keeps
+   it in the cluster, not in TimeOps.
 2. OpenEverest → **Settings → Backup storages → Add backup storage**:
 
    | Field | Value |
    |---|---|
-   | Name | `objectstore` |
+   | Name | `s3-backup` |
    | Namespace | `everest` |
    | Type | S3 compatible |
    | Bucket name | `everest-backups` |
-   | Region | `us-east-1` |
-   | Endpoint | `http://objectstore-s3.objectstore.svc.cluster.local:9000` (ObjectStore inside the cluster). Not the public domain: behind Cloudflare, uploads are limited to 100 MB per request and leave the cluster |
+   | Region | your storage's region (`us-east-1`) |
+   | Endpoint | your storage's endpoint (`https://s3.example.com`). Storage in the same cluster: its Service, `http://<service>.<namespace>.svc.cluster.local:<port>`, not its public domain. A hostname behind Cloudflare is refused ([why](s3-bucket.md#behind-cloudflare)) |
    | Access key / Secret key | the key of point 1 |
-   | Verify TLS certificate | off (plain HTTP inside the cluster; the warning the form then shows is about HTTPS endpoints) |
-   | Force path-style URL access | **on** (a bucket subdomain of a Service does not resolve) |
+   | Verify TLS certificate | **on** for an `https://` endpoint; off for plain HTTP inside the cluster (the warning the form then shows is about HTTPS endpoints) |
+   | Force path-style URL access | **on** for self-hosted storage, which rarely has bucket subdomains |
 
    **Edit** on a backup storage shows the access and secret key empty: type both again before saving.
 
@@ -178,7 +179,7 @@ databases: never expose it without TLS, and only to the people who run databases
 |---|---|
 | Basic information | Namespace `everest`, a name (`mongo-ui`), the newest version, the default storage class |
 | Resources | 1 node to start (3, on 3 nodes, for production), a size preset |
-| Scheduled backups | Backup type **Logical**, storage `objectstore`, a daily schedule (the time is your local time), **retention 7** (`0` keeps every copy forever); **PITR on** |
+| Scheduled backups | Backup type **Logical**, storage `s3-backup`, a daily schedule (the time is your local time), **retention 7** (`0` keeps every copy forever); **PITR on** |
 | Monitoring | Leave off: it needs a PMM server ("monitoring endpoint"); backups and PITR work without it |
 
 PostgreSQL adds **PG Bouncer** (a connection pooler between the applications and PostgreSQL; the connection details
@@ -306,6 +307,6 @@ the UI's features (databases, backups, users and roles, single sign-on) its docu
 | The apply waits on a post-install job, then fails | OLM could not install the operator: `kubectl -n everest get subscription,installplan,csv` and the `catalog-operator` log in `everest-olm` |
 | `packages.operators.coreos.com` errors, `packageserver` not ready | Its certificate: check the `Certificate` in `everest-olm` is ready (cert-manager) |
 | A database stays initializing, two operators log about it | Another Percona operator watches all namespaces: narrow it ("Before you start") |
-| Backup fails with `AccessDenied` | The bucket policy does not allow the key (step 3) |
+| Backup fails with `AccessDenied` | The key may not use the bucket (step 3): [check the key](s3-bucket.md#check-the-key) |
 | Backup fails with host errors | Endpoint or path-style setting (step 3) |
-| Adding the storage fails: "unable to connect to s3. Check your credentials" with the public ObjectStore hostname (behind Cloudflare); the `everest-server` log shows `HeadBucket … StatusCode: 403` | Cloudflare rewrites a header the S3 client signs ([ObjectStore behind Cloudflare Tunnel](objectstore.md#behind-cloudflare-tunnel)). Use the in-cluster endpoint (step 3) |
+| Adding the storage fails: "unable to connect to s3. Check your credentials" with a storage hostname behind Cloudflare; the `everest-server` log shows `HeadBucket … StatusCode: 403` | Cloudflare rewrites a header the S3 client signs ([S3 storage behind Cloudflare](s3-bucket.md#behind-cloudflare)). Use an endpoint that does not pass Cloudflare, e.g. the in-cluster one (step 3) |

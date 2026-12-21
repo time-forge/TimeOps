@@ -4,7 +4,7 @@ Install **cert-manager** once per cluster: it creates and renews TLS certificate
 (`Certificate`, `Issuer`, `ClusterIssuer`), and other software asks it for theirs. Tested on k3s with chart
 `v1.21.3` (2026-12-02, a new cluster).
 
-> **Used by** [PostgreSQL backups to ObjectStore](postgres-cnpg-backup.md) (the Barman Cloud Plugin's certificates),
+> **Used by** [PostgreSQL backups to S3 storage](postgres-cnpg-backup.md) (the Barman Cloud Plugin's certificates),
 > [Databases with a web UI (OpenEverest)](openeverest.md) (OLM's package server) and, later, Let's Encrypt
 > certificates for Ingresses.
 

@@ -20,7 +20,7 @@ import {
 /** What scheduled backups will do (`docs/roadmap.md` "Docker volume backups"): shown until they exist. */
 const SCHEDULED_FEATURES = [
   "A schedule per volume: hourly, daily, weekly or a cron expression, in your timezone",
-  "Backups kept on the server and/or in S3 storage (ObjectStore)",
+  "Backups kept on the server and/or in S3-compatible storage",
   "How many to keep: the last N, N days, or at most N GB",
   "Optionally stop the app during the backup for consistent files, then start it again",
   "Database templates backed up with their dump tool (pg_dump, mysqldump, …) without stopping",

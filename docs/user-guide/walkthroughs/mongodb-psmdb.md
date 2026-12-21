@@ -6,7 +6,7 @@ create one `PerconaServerMongoDB` object per database. Same pattern as
 
 > **Status.** Written against operator chart `psmdb-operator` `1.23.2` (operator 1.23.1, Percona Server for MongoDB
 > 8.0.32-14); the manifests were checked with `helm template` and the chart's CRDs. Tested on k3s on 2026-11-30: one
-> member, backups to ObjectStore turned on from the start, `app` user connecting from the pod shell.
+> member, backups to S3 storage turned on from the start, `app` user connecting from the pod shell.
 
 > **Example values.** One shared MongoDB named `mongo` in namespace `mongo` (file `databases/mongo.yaml` of your
 > GitOps repository), first database and user `app`. Applications stay in their own namespaces and connect to
@@ -85,7 +85,7 @@ type: Opaque
 stringData:
   password: ${{ secrets.MONGO_APP_PASSWORD }}
 ---
-# Backups to ObjectStore: the bucket's key (page "MongoDB backups to ObjectStore", step 1 creates the bucket,
+# Backups to S3 storage: the bucket's key (page "MongoDB backups to S3 storage", step 1 creates the bucket,
 # the key and the two workspace secrets). Uncomment the lines below (not these two) together with the backup lines
 # further down.
 
@@ -138,20 +138,20 @@ spec:
               storage: 10Gi                     # per member; k3s uses the local-path storage class
   sharding:
     enabled: false
-  # Backups to ObjectStore: uncomment the mongo-backup-s3 Secret at the top, set enabled to true and
+  # Backups to S3 storage: uncomment the mongo-backup-s3 Secret at the top, set enabled to true and
   # uncomment storages, pitr and tasks.
   backup:
     enabled: false                              # backups off; true alone is not enough
     image: percona/percona-backup-mongodb:2.15.0  # required by the CRD even when backups are off
     # storages:
-    #   objectstore:
+    #   s3-backup:
     #     type: s3
     #     main: true                            # the oplog goes to the main storage
     #     s3:
     #       bucket: mongo-backups
     #       prefix: mongo                       # a folder per database
     #       region: us-east-1
-    #       endpointUrl: http://objectstore-s3.objectstore.svc.cluster.local:9000
+    #       endpointUrl: https://s3.example.com # your storage's S3 endpoint
     #       forcePathStyle: true
     #       credentialsSecret: mongo-backup-s3
     # pitr:
@@ -161,7 +161,7 @@ spec:
     #     enabled: true
     #     schedule: "0 2 * * *"                 # 02:00 UTC every day
     #     type: logical
-    #     storageName: objectstore
+    #     storageName: s3-backup
     #     retention:
     #       type: count
     #       count: 7                            # keep the last 7 nightly backups
@@ -170,12 +170,13 @@ spec:
 
 **Plan** → **Apply**.
 
-**Backups.** To back up to ObjectStore from the start:
+**Backups.** To back up to S3 storage from the start:
 
-1. Do step 1 of [MongoDB backups to ObjectStore](mongodb-psmdb-backup.md): the bucket `mongo-backups`, a key limited to
+1. Do step 1 of [MongoDB backups to S3 storage](mongodb-psmdb-backup.md): the bucket `mongo-backups`, a key limited to
    it, and the workspace secrets `MONGO_BACKUP_S3_KEY_ID` and `MONGO_BACKUP_S3_SECRET`.
 2. In the manifest above, uncomment the `mongo-backup-s3` Secret, set `backup.enabled: true` and uncomment
-   `storages`, `pitr` and `tasks`. Uncomment by removing `# ` only, so the indentation stays.
+   `storages`, `pitr` and `tasks`; set `endpointUrl` and `region` to those of your storage. Uncomment by removing `# `
+   only, so the indentation stays.
 3. Attach the group holding the two backup secrets too.
 
 Then continue with step 4 of that page (a first backup, checks). `enabled: true` alone takes no backup: the agent also
@@ -357,7 +358,7 @@ setup above is a single member for a start; for production:
 | Item | Why |
 |---|---|
 | **`size: 3` on 3 nodes**, remove `unsafeFlags.replsetSize` | MongoDB needs a majority to elect a primary. One member, or 3 members on one node, loses the database with the node |
-| **Backups on** (`spec.backup`, Percona Backup for MongoDB to S3: [MongoDB backups to ObjectStore](mongodb-psmdb-backup.md)) and **one test restore** | A replica set copies a mistaken delete to every member; it is not a backup |
+| **Backups on** (`spec.backup`, Percona Backup for MongoDB to S3: [MongoDB backups to S3 storage](mongodb-psmdb-backup.md)) and **one test restore** | A replica set copies a mistaken delete to every member; it is not a backup |
 | **Storage that survives a node** (Longhorn, cloud disks) | k3s `local-path` ties the data to one node |
 | **Pinned versions** (operator chart, `crVersion`, `image`), release notes read before upgrading | An operator upgrade can restart the members one by one |
 | **Resources and disk watched** | A full disk is the most common MongoDB outage |
@@ -370,7 +371,7 @@ setup above is a single member for a start; for production:
 - **Uninstalling `mongo`** removes the `PerconaServerMongoDB` and its pods, but the operator keeps the PVCs by default
   (only the `percona.com/delete-psmdb-pvc` finalizer deletes them). Creating `mongo` again in the same namespace picks
   up the old data; delete the PVCs (cluster → **Storage**) for a clean start. Back up before uninstalling anyway
-  ([MongoDB backups to ObjectStore](mongodb-psmdb-backup.md)).
+  ([MongoDB backups to S3 storage](mongodb-psmdb-backup.md)).
 - **TLS.** The operator creates certificates itself (or uses cert-manager when installed); in-cluster clients can
   connect without TLS by default. Do not expose MongoDB outside the cluster without TLS.
 - **A web UI** (mongo-express) is not part of the operator; deploy one as its own application when needed and keep it

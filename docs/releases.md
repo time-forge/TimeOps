@@ -236,7 +236,7 @@ What moves: the **database** (a backup) and the **master key** (the string from 
 work together: the new server must run with the same key, or TimeOps stops at start and names both key ids.
 
 1. **Back up** the database on the old server ([backup guide](user-guide/backup.md): `VACUUM INTO`, or the encrypted
-   nightly backup of [Back up TimeOps to ObjectStore](user-guide/walkthroughs/timeops-backup-objectstore.md), decrypted
+   nightly backup of [Back up TimeOps to S3 storage](user-guide/walkthroughs/timeops-backup-s3.md), decrypted
    with age). Note the master key id the old server logs (`kubectl -n timeops logs deploy/timeops | grep 'master key'`).
 2. **New server: the master key as a Secret**, from the saved string (`read -rs` keeps it off the screen and out of
    the shell history):

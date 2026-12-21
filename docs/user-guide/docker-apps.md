@@ -106,7 +106,6 @@ The other templates work the same way (empty password = generated; the port is o
 | **SQL Server** | Microsoft SQL Server; **x86_64 servers only**; deploying it accepts Microsoft's license terms; edition **Express** (free for production, 10 GB per database) or **Developer** (development only); SA password of 8+ characters from three of upper case, lower case, digits, symbols | `sqlserver://sa:…@host:1433` |
 | **RabbitMQ** | message broker with its web UI; version `4.3-management` or `4.2-management`; user (default `app`) and password (read on the first start only: change it later in the UI); optional ports: AMQP (5672) and the management UI (15672), or a domain for the UI | `amqp://app:…@host:5672` |
 | **Meilisearch** | search engine for applications, production mode; version `v1.60` or `v1.59`; master key (at least 16 characters): create search and admin keys with it (`GET /keys`) and give those to applications; optional port 7700 | `http://host:7700` |
-| **ObjectStore** | S3-compatible object storage with an admin UI ([walkthrough](walkthroughs/objectstore-docker.md)); root access key (default `admin`) and secret key (generated: reveal it to sign in); master key (generated, or paste `openssl rand -base64 32`): **keep it**, another key cannot read the access keys you create; optional public S3 URL; secure cookies once the admin UI is behind HTTPS; optional ports: S3 (9000) and the admin UI (9001), or domains | `http://host:9000` (S3) |
 
 The data lives in the Docker volume `<name>_data` and survives an uninstall.
 

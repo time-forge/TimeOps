@@ -70,7 +70,6 @@ public sealed class DockerConnectionTests
     [InlineData("sqlserver", "mssql", 1433, "database", "sqlserver")]
     [InlineData("rabbitmq", "rabbitmq", 5672, "database", "rabbitmq")]
     [InlineData("meilisearch", "meilisearch", 7700, "database", "meilisearch")]
-    [InlineData("objectstore", "objectstore", 9000, "database", "objectstore")]
     public void BuiltInTemplates_RenderWithDefaults_AndDescribeAConnection(string name, string service, int port, string category, string icon)
     {
         var template = DockerTemplateCatalog.BuiltIn.Find(name)!;

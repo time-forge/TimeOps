@@ -1,20 +1,20 @@
-# Nightly backup of the TimeOps SQLite database to an S3 bucket (ObjectStore or any S3-compatible storage), encrypted
-# with age. Goes with deploy/k8s/timeops.yaml. Step by step, what to replace, restore:
-# docs/user-guide/walkthroughs/timeops-backup-objectstore.md.
+# Nightly backup of the TimeOps SQLite database to a bucket on any S3-compatible storage, encrypted with
+# age. Goes with deploy/k8s/timeops.yaml. Step by step, what to replace, restore:
+# docs/user-guide/walkthroughs/timeops-backup-s3.md.
 #
 # Before applying:
-#   1. A bucket (e.g. `timeops-backups`) and an access key that can only write to it: ObjectStore admin UI -> Access
-#      keys -> Generate, S3 access "Bucket policies only", role "S3 only"; then the bucket's Policy:
+#   1. A bucket (e.g. `timeops-backups`) and an access key that can only write to it. On storage with IAM-style
+#      policies, the policy of the key's user:
 #        {"Version": "2012-10-17", "Statement": [{"Sid": "TimeOpsBackupWrite", "Effect": "Allow",
-#          "Principal": {"AWS": "<access key id>"}, "Action": ["s3:PutObject", "s3:AbortMultipartUpload"],
+#          "Action": ["s3:PutObject", "s3:AbortMultipartUpload"],
 #          "Resource": "arn:aws:s3:::timeops-backups/timeops/*"}]}
 #   2. The Secret with that key (never in Git):
 #        kubectl -n timeops create secret generic timeops-backup-s3 \
 #          --from-literal=AWS_ACCESS_KEY_ID=<access key> --from-literal=AWS_SECRET_ACCESS_KEY=<secret key>
 #   3. An age key pair, once, on your machine: `age-keygen -o timeops-backup.key`. Put the PUBLIC key (age1…) in
 #      AGE_RECIPIENT below; keep timeops-backup.key in a password manager, never in the cluster: it is what decrypts.
-#   4. Retention: a lifecycle rule on the bucket (ObjectStore: bucket -> Lifecycle rules, prefix `timeops/`, delete after
-#      30 days). This job never deletes anything.
+#   4. Retention: a lifecycle rule on the bucket (prefix `timeops/`, delete after 30 days). This job never
+#      deletes anything.
 #
 # Run it once by hand:  kubectl -n timeops create job --from=cronjob/timeops-db-backup timeops-db-backup-manual
 apiVersion: batch/v1
@@ -92,21 +92,18 @@ spec:
                   aws --endpoint-url "$S3_ENDPOINT" s3 cp "/work/$name.age" "s3://$S3_BUCKET/$S3_PREFIX$name.age" --only-show-errors
                   echo "uploaded s3://$S3_BUCKET/$S3_PREFIX$name.age"
               env:
-                # In-cluster ObjectStore (the S3 Service of the ObjectStore walkthrough). The upload stays inside the
-                # cluster and never passes Cloudflare, so Cloudflare's 100 MB request limit does not apply: a
-                # database of several GB uploads fine, even as one PUT. (`aws s3 cp` switches to multipart, 8 MB
-                # parts, above 8 MB by itself anyway; the result is still one object.)
-                # Another storage: its https:// endpoint. Through Cloudflare (e.g. https://s3.example.com behind
-                # a tunnel) every request must stay under 100 MB: keep `aws configure set default.s3.multipart_chunksize`
-                # below that (the default 8 MB is fine) and never upload with a single PUT.
+                # Replace with your storage's S3 endpoint: its https:// URL, or for storage in this cluster
+                # http://<service>.<namespace>.svc.cluster.local:<port> (the upload then stays inside the cluster).
+                # Behind Cloudflare every request must stay under 100 MB: `aws s3 cp` sends files above 8 MB as 8 MB
+                # parts by itself, so keep its default multipart_chunksize.
                 - name: S3_ENDPOINT
-                  value: http://objectstore-s3.objectstore.svc.cluster.local:9000
+                  value: https://s3.example.com
                 - name: S3_BUCKET
                   value: timeops-backups
                 - name: S3_PREFIX
                   value: timeops/
                 - name: AWS_DEFAULT_REGION
-                  value: us-east-1              # ObjectStore's config.region
+                  value: us-east-1              # your storage's region
                 - name: AGE_RECIPIENT
                   value: age1REPLACE_WITH_YOUR_PUBLIC_KEY
               envFrom:

@@ -11,8 +11,9 @@ What is **not** in the database, and needs no backup:
 
 - the Git cache (`Sources:CacheDirectory`): fetched again on the next run;
 - what runs on your clusters: TimeOps does not back up application data (volumes, databases inside the cluster). Use
-  the tools made for it, for example CloudNativePG backups ([PostgreSQL walkthrough](walkthroughs/postgres-cnpg.md)),
-  ObjectStore's own backups ([ObjectStore backup](walkthroughs/objectstore-backup.md)) or Velero.
+  the tools made for it, for example the database operator's own backups
+  ([PostgreSQL](walkthroughs/postgres-cnpg-backup.md), [MongoDB](walkthroughs/mongodb-psmdb-backup.md)), or Velero for
+  volumes.
 
 > **A backup is readable only with the master key.** TimeOps encrypts credentials, workspace secrets and kubeconfigs;
 > the keys that do it (table `data_protection_keys`) are themselves encrypted with the **master key**
@@ -133,8 +134,8 @@ This keeps the newest 3 copies **on the same volume**: they protect against a ba
 volume. Take them off the cluster (`kubectl cp`, or upload them to an S3 bucket on another storage).
 
 **Upload to S3, encrypted:** `deploy/k8s/timeops-backup.yaml` is a ready CronJob that takes the copy, encrypts it
-with age and uploads it to a bucket, with a write-only key and retention on the bucket. Step by step with ObjectStore
-as the storage: [Back up TimeOps to ObjectStore](walkthroughs/timeops-backup-objectstore.md).
+with age and uploads it to a bucket, with a write-only key and retention on the bucket. Step by step:
+[Back up TimeOps to S3 storage](walkthroughs/timeops-backup-s3.md).
 
 The TimeOps image has `sqlite3` too, so `kubectl -n timeops exec deploy/timeops -- sqlite3 /data/timeops.db "VACUUM INTO
 '/tmp/backup.db'"` followed by `kubectl cp timeops/<pod>:/tmp/backup.db ./backup.db` works for a copy by hand.
@@ -160,7 +161,7 @@ pg_dump -Fc --no-owner -h <host> -U <user> -d timeops -f timeops-$(date -u +%Y%m
 reads. List what is in a dump without restoring it: `pg_restore -l timeops-….dump`.
 
 If the database runs on Kubernetes with **CloudNativePG**, prefer its own backups (`ScheduledBackup` to S3, with
-point-in-time recovery): [PostgreSQL backups to ObjectStore](walkthroughs/postgres-cnpg-backup.md).
+point-in-time recovery): [PostgreSQL backups to S3 storage](walkthroughs/postgres-cnpg-backup.md).
 
 ## Encrypt the backup
 

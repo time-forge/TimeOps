@@ -214,7 +214,7 @@ deleted with it (the data is gone); the namespace stays. Then create it again.
   Give each application its own database and user when they multiply (CloudNativePG `Database` objects and
   `spec.managed.roles`), and a `Cluster` of its own to the ones that need separate backups or upgrades.
 - **Uninstalling `postgres` deletes the database.** The volumes belong to the `Cluster`, which goes away with the
-  application. Back up first ([PostgreSQL backups to ObjectStore](postgres-cnpg-backup.md), or `pg_dump` from the pod
+  application. Back up first ([PostgreSQL backups to S3 storage](postgres-cnpg-backup.md), or `pg_dump` from the pod
   shell).
 - **A web UI** (Adminer, pgAdmin) is not part of CNPG; deploy one as its own application when needed and keep it off
   the internet.

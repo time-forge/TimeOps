@@ -143,7 +143,7 @@ Kubernetes install, the master key, upgrades: [docs/releases.md](docs/releases.m
 ## Documentation
 
 - [User guide](docs/user-guide/README.md): how to use TimeOps, with walkthroughs (PostgreSQL, MongoDB,
-  Cloudflare Tunnel, ObjectStore, backups).
+  Cloudflare Tunnel, backups to S3).
 - [Roadmap](docs/roadmap.md): what is built and what comes next.
 - [Security](docs/security.md) and [SECURITY.md](SECURITY.md): the security plan and how to report a vulnerability.
 

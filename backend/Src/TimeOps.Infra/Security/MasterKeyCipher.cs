@@ -4,8 +4,7 @@ namespace TimeOps.Infra.Security;
 
 /// <summary>
 /// AES-256-GCM under the master key. Payload: version (1 byte) | key id (4) | nonce (12) | tag (16) | ciphertext, with
-/// fixed associated data so a payload made for another use does not decrypt here. Same layout as ObjectStore's
-/// <c>AesGcmSecretProtector</c>.
+/// fixed associated data so a payload made for another use does not decrypt here.
 /// </summary>
 public static class MasterKeyCipher
 {

@@ -1,27 +1,27 @@
-# Walkthrough: PostgreSQL backups to ObjectStore (CloudNativePG)
+# Walkthrough: PostgreSQL backups to S3 storage (CloudNativePG)
 
 Back up the PostgreSQL of [PostgreSQL with CloudNativePG](postgres-cnpg.md) to a bucket on
-[ObjectStore](objectstore.md): WAL archiving all the time, a base backup every night, 30 days kept, and a restore to any
+any S3-compatible storage: WAL archiving all the time, a base backup every night, 30 days kept, and a restore to any
 second within them (point-in-time recovery). CloudNativePG does the backups with its **Barman Cloud Plugin**; TimeOps
 only installs and applies.
 
 > **Status.** Written against cert-manager `v1.21.3`, chart `plugin-barman-cloud` `0.9.0` (plugin `v0.16.0`) and
 > CloudNativePG `1.30.1` (chart `0.29.1`). Both charts were rendered with `helm template`, and every manifest on this
-> page was validated against the CRDs of those versions. **Tested end to end** on k3s on 2026-11-30 with ObjectStore in
-> the same cluster: WAL archiving and an on-demand base backup `completed`; the test restore (step 6) brought back the
-> row written just before (recovery job about 30 seconds on a small database); the point-in-time restore in place
-> (step 7, application deleted and created again) left out a `DELETE` made after the target time, came up on
-> timeline 2 and archived into `postgres-2/`.
+> page was validated against the CRDs of those versions. **Tested end to end** on k3s on 2026-11-30 with a
+> self-hosted S3-compatible storage in the same cluster: WAL archiving and an on-demand base backup `completed`; the
+> test restore (step 6) brought back the row written just before (recovery job about 30 seconds on a small database);
+> the point-in-time restore in place (step 7, application deleted and created again) left out a `DELETE` made after the
+> target time, came up on timeline 2 and archived into `postgres-2/`.
 
-> **Example values.** Database `postgres` in namespace `postgres` (from the PostgreSQL walkthrough). ObjectStore
-> installed as in [its walkthrough](objectstore.md), in the same cluster: application `objectstore`, namespace
-> `objectstore`, region `us-east-1`. Bucket `postgres-backups`.
+> **Example values.** Database `postgres` in namespace `postgres` (from the PostgreSQL walkthrough). S3
+> endpoint `https://s3.example.com`, region `us-east-1`, bucket `postgres-backups`: replace the endpoint and the region
+> with those of your storage everywhere on this page.
 
 | Step | What |
 |---|---|
 | 1. cert-manager | once per cluster; the plugin needs it |
 | 2. Barman Cloud Plugin | once per cluster, next to the CloudNativePG operator |
-| 3. Bucket and key | in ObjectStore: a bucket, a key limited to it, two workspace secrets |
+| 3. Bucket and key | on your S3 storage: a bucket and a key limited to it; in TimeOps: two workspace secrets |
 | 4. Turn backups on | an application `postgres-backup` (`ObjectStore`, `ScheduledBackup`); one `plugins` block added to the `Cluster` |
 | 5. Check | WAL archiving, the first backup, the files in the bucket |
 | 6. Test a restore | a second database from the backup, then delete it |
@@ -41,7 +41,7 @@ The pieces:
 ```
 CloudNativePG operator ──gRPC + mTLS──▶ Barman Cloud Plugin        (namespace cnpg-system)
                                           │ adds a sidecar to each PostgreSQL pod
-pod postgres-1 ── sidecar plugin-barman-cloud ──▶ ObjectStore bucket postgres-backups/postgres/
+pod postgres-1 ── sidecar plugin-barman-cloud ──▶ S3 bucket postgres-backups/postgres/
                                                        ├── wals/   (WAL archive)
                                                        └── base/   (base backups)
 ```
@@ -114,48 +114,20 @@ cert-manager turns into Secrets. The plugin pod waits for those Secrets, then be
 
 ## 3. Bucket and key
 
-In the ObjectStore admin UI:
+On your S3 storage, following [A bucket and a key for backups](s3-bucket.md):
 
-1. **Create bucket** `postgres-backups`.
-2. **Access keys → Generate Access Key**: description `postgres backups`, S3 access **Bucket policies only**, role
-   **S3 only**. Copy the access key id (`TS…`) and the secret key now: the secret is never shown again.
-3. The bucket → **Policy → Add policy**, replace the example with (your key id in both `Principal`s):
-
-   ```json
-   {
-     "Version": "2012-10-17",
-     "Statement": [
-       {
-         "Sid": "PostgresBackupBucket",
-         "Effect": "Allow",
-         "Principal": { "AWS": "<access key id>" },
-         "Action": ["s3:ListBucket"],
-         "Resource": "arn:aws:s3:::postgres-backups"
-       },
-       {
-         "Sid": "PostgresBackupObjects",
-         "Effect": "Allow",
-         "Principal": { "AWS": "<access key id>" },
-         "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"],
-         "Resource": "arn:aws:s3:::postgres-backups/*"
-       }
-     ]
-   }
-   ```
-
-   **Replace both `<access key id>` with the real key id** (`TS…`) before **Save**. ObjectStore saves the placeholder
-   as it is: the policy then allows nobody, and every upload fails with `AccessDenied`.
-
-   Unlike the [TimeOps backup](timeops-backup-objectstore.md) key, this key must read (restore, checks) and delete
-   (retention). It reaches this one bucket and nothing else.
-4. Optional, recommended: turn on **versioning** for the bucket, and add a **lifecycle rule** that deletes noncurrent
-   versions after 7 days. Then a stolen key that deletes backups leaves you a week to recover them.
+1. Create the bucket `postgres-backups`.
+2. Create a key that can **list, read, write and delete** in this bucket and nowhere else. Unlike the write-only key of
+   the [TimeOps backup](timeops-backup-s3.md), it must read (restores, checks) and delete (retention).
+3. Recommended: versioning, with noncurrent versions deleted after 7 days.
+4. [Check the key](s3-bucket.md#check-the-key) before going on: a wrong policy otherwise shows up only in step 5, as
+   `AccessDenied` on every upload.
 
 **Secrets → New secret**, in a group the `postgres-backup` application of step 4 will use (`default` is fine):
 
 | Secret | Value |
 |---|---|
-| `POSTGRES_BACKUP_S3_KEY_ID` | the access key id (`TS…`) |
+| `POSTGRES_BACKUP_S3_KEY_ID` | the access key id |
 | `POSTGRES_BACKUP_S3_SECRET` | the secret key |
 
 ## 4. Turn backups on
@@ -189,20 +161,20 @@ type: Opaque
 stringData:
   ACCESS_KEY_ID: ${{ secrets.POSTGRES_BACKUP_S3_KEY_ID }}
   ACCESS_SECRET_KEY: ${{ secrets.POSTGRES_BACKUP_S3_SECRET }}
-  REGION: us-east-1                             # ObjectStore's region (default us-east-1)
+  REGION: us-east-1                             # your storage's region
 ---
 # Where backups go. One ObjectStore serves every Cluster of the namespace:
 # each one writes under its own folder (the Cluster's name).
 apiVersion: barmancloud.cnpg.io/v1
 kind: ObjectStore
 metadata:
-  name: objectstore
+  name: s3-backup
 spec:
   retentionPolicy: "30d"                        # restore to any point of the last 30 days
   configuration:
     destinationPath: s3://postgres-backups/
-    endpointURL: http://objectstore-s3.objectstore.svc.cluster.local:9000   # ObjectStore's S3 Service, inside the cluster
-    s3AddressingStyle: path                     # bucket in the path; a bucket subdomain of a Service does not resolve
+    endpointURL: https://s3.example.com         # your storage's S3 endpoint
+    s3AddressingStyle: path                     # bucket in the path: self-hosted storage rarely has bucket subdomains
     s3Credentials:
       accessKeyId:
         name: postgres-backup-s3
@@ -221,8 +193,9 @@ spec:
 
 **Create application** → **Plan** (two `create`) → **Apply**. Nothing is backed up yet.
 
-ObjectStore in **another** cluster or elsewhere: set `endpointURL` to its public URL (`https://s3.example.com`). Behind
-Cloudflare Tunnel, keep in mind the 100 MB per request limit; barman uploads large files in parts.
+Storage in the **same cluster**: set `endpointURL` to its Service,
+`http://<service>.<namespace>.svc.cluster.local:<port>`. Storage behind Cloudflare: see [its
+limits](s3-bucket.md#behind-cloudflare); barman uploads large files in parts.
 
 ### 4.2 WAL archiving in the database
 
@@ -234,7 +207,7 @@ level) and change nothing else:
     - name: barman-cloud.cloudnative-pg.io
       isWALArchiver: true
       parameters:
-        barmanObjectName: objectstore             # the ObjectStore of step 4.1
+        barmanObjectName: s3-backup             # the ObjectStore of step 4.1
 ```
 
 **Plan**: exactly one `update`, the `Cluster`. Anything else in the plan means something else changed: stop and look
@@ -300,7 +273,8 @@ kubectl -n postgres get backups
 `started` lasts from seconds (a new, small database) to minutes, depending on the size. `failed` shows its reason in the `ERROR` column and in
 `kubectl -n postgres describe backup <name>`.
 
-**The bucket.** ObjectStore admin UI → bucket `postgres-backups`: a folder `postgres/` with `wals/` and `base/`.
+**The bucket.** In your storage's web UI (or with `aws s3 ls`), `postgres-backups` holds a folder `postgres/` with
+`wals/` and `base/`.
 
 **The sidecar's log**, when something fails: cluster → **Workloads → Pods** → `postgres-1` → **Logs**, container
 `plugin-barman-cloud`.
@@ -364,11 +338,11 @@ delete it. Your `postgres` keeps running.
    apiVersion: barmancloud.cnpg.io/v1
    kind: ObjectStore
    metadata:
-     name: objectstore
+     name: s3-backup
    spec:
      configuration:
        destinationPath: s3://postgres-backups/
-       endpointURL: http://objectstore-s3.objectstore.svc.cluster.local:9000
+       endpointURL: https://s3.example.com
        s3AddressingStyle: path
        s3Credentials:
          accessKeyId:
@@ -397,7 +371,7 @@ delete it. Your `postgres` keeps running.
          plugin:
            name: barman-cloud.cloudnative-pg.io
            parameters:
-             barmanObjectName: objectstore
+             barmanObjectName: s3-backup
              serverName: postgres                # the folder of the original Cluster in the bucket
    ```
 
@@ -463,7 +437,7 @@ PostgreSQL log, or pick one a few minutes before it. Before you uninstall the da
            plugin:
              name: barman-cloud.cloudnative-pg.io
              parameters:
-               barmanObjectName: objectstore
+               barmanObjectName: s3-backup
                serverName: postgres                # read from the old folder
      ```
 
@@ -471,7 +445,7 @@ PostgreSQL log, or pick one a few minutes before it. Before you uninstall the da
 
      ```yaml
            parameters:
-             barmanObjectName: objectstore
+             barmanObjectName: s3-backup
              serverName: postgres-2                # new folder: the old one holds the history you restored from
      ```
 
@@ -519,13 +493,13 @@ spec:
       plugin:
         name: barman-cloud.cloudnative-pg.io
         parameters:
-          barmanObjectName: objectstore
+          barmanObjectName: s3-backup
           serverName: postgres                 # read from the old folder
   plugins:
     - name: barman-cloud.cloudnative-pg.io
       isWALArchiver: true
       parameters:
-        barmanObjectName: objectstore
+        barmanObjectName: s3-backup
         serverName: postgres-2                 # write to a new folder
 ```
 
@@ -550,10 +524,10 @@ writes to. Delete it once the new folder holds base backups and you no longer ne
 
 - **Backups do not include the master key of TimeOps or the workspace secrets.** The database password is in the
   backup (in PostgreSQL); `POSTGRES_PASSWORD` in TimeOps must still match it for applications to connect.
-- **Encryption.** Data reaches ObjectStore over plain HTTP inside the cluster and is stored as written. ObjectStore in
-  another place: use its `https://` URL.
+- **Encryption.** These backups are not encrypted before the upload: whoever can read the bucket can read the database.
+  Use an `https://` endpoint for storage outside the cluster, and turn on the storage's encryption at rest if it has it.
 - **Cost.** WAL archiving uploads every change: a busy database fills the bucket faster than its own disk. Watch the
-  bucket's size in ObjectStore the first weeks and adjust `retentionPolicy`.
+  bucket's size the first weeks and adjust `retentionPolicy`.
 - **One bucket for several databases.** Every `Cluster` writes to its own folder (its name), so a second database in
   the namespace only needs the `plugins` block in its `Cluster` and its own `ScheduledBackup` in `postgres-backup`.
 - **Upgrading the plugin.** Change the chart version of `plugin-barman-cloud` and read its release notes first. The
@@ -569,8 +543,8 @@ writes to. Delete it once the new folder holds base backups and you no longer ne
 | Step 4.2: the plan shows more than the `Cluster` | Someone changed the `postgres` manifests or the cluster since the last apply: look at the diff before applying |
 | `Backup` `failed`: `cannot proceed with the backup as the cluster has no backup section` | `method: plugin` is missing from the `ScheduledBackup` / `Backup` |
 | `Backup` `failed` or no sidecar in `postgres-1`: plugin `not found` | The plugin runs in another namespace than the operator: install it in `cnpg-system` |
-| Sidecar log `AccessDenied` on `PutObject` / `ListObjectsV2` (even with `ContinuousArchiving` `True`), `Backup` `failed`: `exit status 1` | The key is valid but the bucket policy does not allow it: `Principal` still reads `<access key id>`, the key id in `Principal` differs from `ACCESS_KEY_ID` in `postgres-backup-s3`, the policy is not saved, or it is on another bucket (step 3). To confirm, switch the key to **All buckets** for a minute: if the errors stop, fix the policy and switch back |
-| Sidecar log: `Could not connect to the endpoint URL` | Wrong `endpointURL`: ObjectStore's Service is `<application>-s3` in its namespace, port 9000 |
+| Sidecar log `AccessDenied` on `PutObject` / `ListObjectsV2` (even with `ContinuousArchiving` `True`), `Backup` `failed`: `exit status 1` | The key is valid but may not use this bucket: its policy is missing, names another bucket or lacks the `/*` line, or `postgres-backup-s3` holds another key than the one you limited (step 3). [Check the key](s3-bucket.md#check-the-key) outside the cluster: the same error there means the policy is wrong |
+| Sidecar log: `Could not connect to the endpoint URL` | `endpointURL` still holds the example, or has a wrong host, namespace or port |
 | Sidecar log: `x-amz-content-sha256` errors | Checksum headers of newer boto3: add `AWS_REQUEST_CHECKSUM_CALCULATION` and `AWS_RESPONSE_CHECKSUM_VALIDATION` = `when_required` under `spec.instanceSidecarConfiguration.env` of the `ObjectStore` |
 | Restore: `Expected empty archive` | The restored `Cluster` archives into a folder that already has data: set a new `serverName` under `plugins` (step 7) |
 | Restore: the `…-full-recovery` job fails again and again, its log reads `dial unix /controller/run/.s.PGSQL.5432: … no such file or directory` | PostgreSQL stopped during the recovery; the reason is in its own log, logged as `info`: `kubectl -n postgres logs <failed job pod> -c full-recovery \| grep '"logger":"postgres"' \| grep -E 'FATAL\|recovery'` |
