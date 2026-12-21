@@ -2708,6 +2708,11 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<string>("ApprovedEnvironmentsJson")
+                        .HasMaxLength(32000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("approved_environments_json");
+
                     b.Property<string>("CommitsJson")
                         .IsRequired()
                         .HasMaxLength(64000)
@@ -2723,6 +2728,10 @@ namespace TimeOps.Migrations.Sqlite.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT")
                         .HasColumnName("created_by");
+
+                    b.Property<Guid?>("DeployOfRunId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("deploy_of_run_id");
 
                     b.Property<Guid>("DockerHostId")
                         .HasColumnType("TEXT")

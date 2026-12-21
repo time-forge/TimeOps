@@ -62,20 +62,96 @@ public sealed class PipelineParserTests
             pipeline.Steps);
     }
 
+    private const string Deploy = """
+        apiVersion: timeops/v1
+        kind: Pipeline
+        metadata:
+          name: shop
+        spec:
+          dockerHost: server-1
+          tag: 2.5.0
+          steps:
+            - name: Deploy
+              type: deploy
+              with:
+                variable: { group: staging, name: SHOP_TAG }
+                apps: [api, fe]
+        """;
+
+    /// <summary>Nothing is built: no sources, and a fixed tag overwrites no image.</summary>
+    [Fact]
+    public void Parse_DeployOnly_NeedsNoSources_AndMayHaveAFixedTag()
+    {
+        var pipeline = PipelineParser.Parse(Deploy);
+
+        Assert.Empty(pipeline.Sources);
+        Assert.Equal("2.5.0", pipeline.TagFor(3));
+        var step = Assert.IsType<PipelineDeployStep>(Assert.Single(pipeline.Steps));
+        Assert.Equal(new PipelineVariable("staging", "SHOP_TAG"), step.Variable);
+        Assert.Equal(["api", "fe"], step.Apps);
+    }
+
+    [Fact]
+    public void Parse_DeployWithoutAVariable_OnlyAppliesAgain()
+    {
+        var pipeline = PipelineParser.Parse(Deploy.Replace("        variable: { group: staging, name: SHOP_TAG }\n", "", StringComparison.Ordinal)
+            .Replace("  tag: 2.5.0\n", "", StringComparison.Ordinal));
+
+        Assert.Null(Assert.IsType<PipelineDeployStep>(Assert.Single(pipeline.Steps)).Variable);
+    }
+
+    [Theory]
+    [InlineData("apps: [api, fe]", "apps: []", "spec.steps[0].with.apps needs at least one application", 13)]
+    [InlineData("apps: [api, fe]", "apps: [api, api]", "spec.steps[0].with.apps[1] 'api' is named twice", 13)]
+    [InlineData("apps: [api, fe]", "apps: [api, '']", "spec.steps[0].with.apps[1] is required", 13)]
+    [InlineData("apps: [api, fe]", "apps: [api]\n        image: shop/api", "spec.steps[0].with.image is not a setting of a deploy step", 14)]
+    [InlineData("type: deploy", "type: deploy\n      source: app", "spec.steps[0].source is not a setting of a deploy step", 11)]
+    [InlineData("name: SHOP_TAG", "name: shop-tag", "spec.steps[0].with.variable.name", 12)]
+    [InlineData("group: staging, ", "", "spec.steps[0].with.variable.group is required", 12)]
+    [InlineData("tag: 2.5.0", "tag: 'a b'", "spec.tag", 7)]
+    [InlineData("  tag: 2.5.0\n", "", "spec.tag is required", 6)]
+    public void Parse_WrongDeployStep_NamesTheProblemAndTheLine(string valid, string wrong, string message, int line)
+    {
+        Assert.Contains(valid, Deploy, StringComparison.Ordinal);
+
+        var error = Refused(Deploy.Replace(valid, wrong, StringComparison.Ordinal));
+
+        Assert.Contains(message, error.Message, StringComparison.Ordinal);
+        Assert.Equal(line, error.Line);
+    }
+
+    [Fact]
+    public void Parse_TooManyApplications_IsRefused() =>
+        Assert.Contains($"at most {PipelineParser.MaxApps}", Refused(Deploy.Replace("[api, fe]",
+            $"[{string.Join(", ", Enumerable.Range(0, PipelineParser.MaxApps + 1).Select(i => $"a{i}"))}]", StringComparison.Ordinal)).Message,
+            StringComparison.Ordinal);
+
+    /// <summary>One build step is enough: then sources and a new tag per run are required again.</summary>
+    [Fact]
+    public void Parse_BuildAndDeploy_KeepsTheRulesOfABuild()
+    {
+        var both = Deploy + "\n    - { name: Build, type: build, with: { image: shop/api } }";
+
+        Assert.Contains("must contain ${{ run.number }}", Refused(both).Message, StringComparison.Ordinal);
+        Assert.Contains("spec.sources needs at least one source",
+            Refused(both.Replace("2.5.0", "${{ run.number }}", StringComparison.Ordinal)).Message, StringComparison.Ordinal);
+        var error = Refused(Minimal.Replace("image: shop/api", "image: shop/api, apps: [api]", StringComparison.Ordinal));
+        Assert.Contains("with.apps is not a setting of a build step", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Parse_OneSourceAndNoTag_UsesTheSourceAndTheRunNumber()
     {
         var pipeline = PipelineParser.Parse(Minimal);
 
-        Assert.Equal("app", Assert.Single(pipeline.Steps).Source);
+        Assert.Equal("app", Assert.IsType<PipelineBuildStep>(Assert.Single(pipeline.Steps)).Source);
         Assert.Equal("7", pipeline.TagFor(7));
     }
 
     [Theory]
     [InlineData("kind: Pipeline", "kind: Profile", "kind must be 'Pipeline'", 2)]
     [InlineData("apiVersion: timeops/v1", "apiVersion: v2", "apiVersion must be 'timeops/v1'", 1)]
-    [InlineData("type: build", "type: shell", "'shell' is not a step type", 11)]
-    [InlineData("type: build", "type: deploy", "deploy steps are not available yet", 11)]
+    [InlineData("type: build", "type: shell", "'shell' is not a step type (build, deploy)", 11)]
     [InlineData("dockerHost: server-1", "dockerHost: ''", "spec.dockerHost is required", 6)]
     [InlineData("image: shop/api", "image: Shop/API", "lower-case image name", 12)]
     [InlineData("image: shop/api", "image: shop/api, context: ../other", "relative to the source", 12)]

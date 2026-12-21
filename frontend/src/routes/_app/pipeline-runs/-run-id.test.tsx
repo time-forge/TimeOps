@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest"
 import type { PipelineRunDetail, PipelineRunStep } from "@/@types/models"
 import { PIPELINE_QUERY_KEYS } from "@/hooks/api/use-pipeline"
 import { Route } from "@/routes/_app/pipeline-runs/$runId"
+import { dockerAppRunService } from "@/services/api/docker-service"
 import { pipelineRunService } from "@/services/api/pipeline-service"
 import { workspaceService } from "@/services/api/workspace-service"
 import { renderRoute } from "@/test/render"
@@ -25,6 +26,9 @@ vi.mock("@/lib/signalr", () => ({
     invoke: () => Promise.resolve(hub.current),
   }),
 }))
+
+// The terminal needs a canvas, which jsdom does not have.
+vi.mock("@/components/runs/run-log", () => ({ RunLog: () => null }))
 
 const step = (over: Partial<PipelineRunStep>): PipelineRunStep => ({
   id: "s-1",
@@ -58,6 +62,7 @@ const detail = (
     startedAt: null,
     finishedAt: null,
     errorMessage: null,
+    deployOfRunId: null,
   },
   steps,
   yaml: "",
@@ -117,4 +122,63 @@ it("shows a step the user picks, and cancels only after a confirmation", async (
   const buttons = await screen.findAllByRole("button", { name: "Cancel run", hidden: true })
   fireEvent.click(buttons[buttons.length - 1])
   await waitFor(() => expect(cancel).toHaveBeenCalledWith("ws-1", "run-1"))
+})
+
+const deployStep = (over: Partial<PipelineRunStep> = {}) =>
+  step({ id: "s-2", sequence: 2, name: "Deploy", type: "deploy", status: "succeeded", ...over })
+
+it("deploys the version of a run again only after a confirmation", async () => {
+  const built = detail("succeeded", [step({ status: "succeeded" }), deployStep()])
+  const deploy = vi
+    .spyOn(pipelineRunService, "deploy")
+    .mockResolvedValue({ ...built.run, id: "run-2", number: 2, deployOfRunId: "run-1" })
+  const start = vi.spyOn(pipelineRunService, "start")
+  const { router } = open(built)
+
+  fireEvent.click(await screen.findByRole("button", { name: "Deploy this version" }))
+  expect(await screen.findByText(/Nothing is built/)).toBeTruthy()
+  expect(deploy).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole("button", { name: "Deploy" }))
+
+  await waitFor(() => expect(router.state.location.pathname).toBe("/pipeline-runs/run-2"))
+  expect(deploy).toHaveBeenCalledWith("ws-1", "run-1", [])
+  expect(start).not.toHaveBeenCalled()
+})
+
+it.each([
+  ["it only built", detail("succeeded", [step({ status: "succeeded" })])],
+  [
+    "it failed",
+    detail("failed", [step({ status: "succeeded" }), deployStep({ status: "failed" })]),
+  ],
+])("does not offer the version of a run when %s", async (_, value) => {
+  open(value)
+  expect(await screen.findByRole("button", { name: "Run again" })).toBeTruthy()
+  expect(screen.queryByRole("button", { name: "Deploy this version" })).toBeNull()
+})
+
+it("links a run that deployed an earlier version to the run that built it", async () => {
+  const value = detail("succeeded", [deployStep()])
+  open({ ...value, run: { ...value.run, deployOfRunId: "run-0" } })
+
+  const link = await screen.findByRole("link", { name: "Open the run that built it" })
+  expect(link.getAttribute("href")).toBe("/pipeline-runs/run-0")
+  expect(screen.getByRole("button", { name: "Run pipeline" })).toBeTruthy()
+})
+
+it("shows the newest application of a deploy step, and the one the user picks", async () => {
+  vi.spyOn(dockerAppRunService, "getById").mockRejectedValue(new Error("not needed"))
+  vi.spyOn(dockerAppRunService, "getLogs").mockResolvedValue([])
+  const child = (runId: string, label: string) => ({ kind: "docker_app" as const, runId, label })
+  open(
+    detail("running", [
+      deployStep({ status: "running", children: [child("a-1", "api"), child("a-2", "web")] }),
+    ])
+  )
+
+  const href = () => screen.getByRole("link", { name: "Open run" }).getAttribute("href")
+  expect(await screen.findByRole("button", { name: "web", pressed: true })).toBeTruthy()
+  expect(href()).toBe("/docker-app-runs/a-2")
+  fireEvent.click(screen.getByRole("button", { name: "api" }))
+  expect(href()).toBe("/docker-app-runs/a-1")
 })

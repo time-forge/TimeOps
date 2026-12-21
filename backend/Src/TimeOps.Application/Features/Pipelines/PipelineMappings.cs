@@ -15,7 +15,8 @@ public static class PipelineMappings
 
     public static PipelineRunResponse ToResponse(this PipelineRun r) =>
         new(r.Id, r.PipelineId, r.PipelineName, r.Number, r.Tag, r.DockerHostId, r.DockerHostName, PipelineRunRecords.ReadSources(r.CommitsJson),
-            r.Status.ToContract(), r.TriggeredBy, r.QueuedAt, r.StartedAt, r.FinishedAt, r.ErrorMessage);
+            r.Status.ToContract(), r.TriggeredBy, r.QueuedAt, r.StartedAt, r.FinishedAt, r.ErrorMessage,
+            r.DeployOfRunId);
 
     /// <summary>
     /// A run that ended without its worker (interrupted by the sweep, cancelled while queued) leaves its steps as they were:

@@ -51,9 +51,18 @@ export const pipelineRunService = {
     api
       .get<ApiResponse<PipelineRunDetail>>(runUrl(workspaceId, runId))
       .then((res) => unwrapApiResponse(res.data)),
-  start: (workspaceId: string, pipelineId: string) =>
+  start: (workspaceId: string, pipelineId: string, confirmEnvironments: string[]) =>
     api
-      .post<ApiResponse<PipelineRun>>(`${pipelinesUrl(workspaceId)}/${pipelineId}/runs`, {})
+      .post<ApiResponse<PipelineRun>>(`${pipelinesUrl(workspaceId)}/${pipelineId}/runs`, {
+        confirmEnvironments,
+      })
+      .then((res) => unwrapApiResponse(res.data)),
+  /** A new run of only the deploy steps, with the tag `runId` built. */
+  deploy: (workspaceId: string, runId: string, confirmEnvironments: string[]) =>
+    api
+      .post<ApiResponse<PipelineRun>>(`${runUrl(workspaceId, runId)}/deploy`, {
+        confirmEnvironments,
+      })
       .then((res) => unwrapApiResponse(res.data)),
   cancel: (workspaceId: string, runId: string) =>
     api

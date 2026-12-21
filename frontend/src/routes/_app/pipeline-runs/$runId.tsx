@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
+import { Link, createFileRoute } from "@tanstack/react-router"
 
 import { PipelineStepLog } from "@/components/pipelines/pipeline-step-log"
 import { StepStatusIcon } from "@/components/runs/run-status"
@@ -9,13 +9,10 @@ import { Icon } from "@/components/shared/icons"
 import { RunStatusBadge } from "@/components/shared/status"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
-import {
-  useCancelPipelineRun,
-  useGetPipelineRunById,
-  useStartPipelineRun,
-} from "@/hooks/api/use-pipeline"
+import { useCancelPipelineRun, useGetPipelineRunById } from "@/hooks/api/use-pipeline"
 import { isActive } from "@/hooks/api/use-run"
 import { usePipelineRunLive } from "@/hooks/use-pipeline-run-live"
+import { usePipelineStart } from "@/hooks/use-pipeline-start"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { formatAgo, formatDuration } from "@/lib/format"
 import { followedStep } from "@/lib/pipeline"
@@ -31,11 +28,11 @@ const SHORT_SHA = 7
 function PipelineRunPage() {
   const { runId } = Route.useParams()
   const workspaceId = useWorkspaceId()
-  const navigate = useNavigate()
   const { data, isLoading } = useGetPipelineRunById(workspaceId, runId)
   const cancel = useCancelPipelineRun(workspaceId)
-  const start = useStartPipelineRun(workspaceId)
+  const start = usePipelineStart(workspaceId)
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [confirmDeploy, setConfirmDeploy] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
   const live = data ? isActive(data.run) : false
   usePipelineRunLive(workspaceId, runId, live)
@@ -56,13 +53,7 @@ function PipelineRunPage() {
 
   const { run, steps } = data
   const selected = steps.find((s) => s.id === picked) ?? followedStep(steps)
-  const runAgain = () =>
-    start.mutate(run.pipelineId, {
-      onSuccess: (next) => {
-        setPicked(null)
-        void navigate({ to: "/pipeline-runs/$runId", params: { runId: next.id } })
-      },
-    })
+  const deployable = run.status === "succeeded" && steps.some((s) => s.type === "deploy")
 
   return (
     <div className="flex h-full flex-col gap-4 p-6">
@@ -87,6 +78,18 @@ function PipelineRunPage() {
             {run.dockerHostName} · by {run.triggeredBy} · queued {formatAgo(run.queuedAt)}
             {run.startedAt && ` · ${formatDuration(run.startedAt, run.finishedAt)}`}
           </p>
+          {run.deployOfRunId && (
+            <p className="text-xs text-muted-foreground">
+              Deploys a version that was already built; nothing is built.{" "}
+              <Link
+                to="/pipeline-runs/$runId"
+                params={{ runId: run.deployOfRunId }}
+                className="underline hover:text-foreground"
+              >
+                Open the run that built it
+              </Link>
+            </p>
+          )}
           <p className="font-mono text-xs text-subtle-foreground">
             {run.sources
               .map(
@@ -101,14 +104,31 @@ function PipelineRunPage() {
             Cancel run
           </Button>
         ) : (
-          <Button variant="outline" disabled={start.isPending} onClick={runAgain}>
-            {start.isPending ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <Icon name="play" data-icon="inline-start" />
+          <div className="flex gap-2">
+            {deployable && (
+              <Button
+                variant="outline"
+                disabled={start.isPending}
+                onClick={() => setConfirmDeploy(true)}
+              >
+                <Icon name="undo" data-icon="inline-start" />
+                Deploy this version
+              </Button>
             )}
-            Run again
-          </Button>
+            <Button
+              variant="outline"
+              disabled={start.isPending}
+              onClick={() => start.start(run.pipelineId)}
+            >
+              {start.isPending ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <Icon name="play" data-icon="inline-start" />
+              )}
+              {/* A new run builds a new version: not "again" for a run that only deployed an old one. */}
+              {run.deployOfRunId ? "Run pipeline" : "Run again"}
+            </Button>
+          </div>
         )}
       </div>
 
@@ -152,12 +172,30 @@ function PipelineRunPage() {
         onOpenChange={setConfirmCancel}
         destructive
         title="Cancel run"
-        description="The build in progress stops and the remaining steps do not run. Images already built stay on the host."
+        description="The build or deploy in progress stops and the remaining steps do not run. Images already built stay on the host, and applications already deployed stay as they are now."
         confirmLabel="Cancel run"
         pendingLabel="Cancelling…"
         isPending={cancel.isPending}
         onConfirm={() => cancel.mutate(runId, { onSuccess: () => setConfirmCancel(false) })}
       />
+      <ConfirmDialog
+        open={confirmDeploy}
+        onOpenChange={setConfirmDeploy}
+        title="Deploy this version"
+        description={
+          <>
+            A new run deploys tag <span className="font-mono">{run.tag}</span> to the applications
+            of this run, with the file this run used. Nothing is built. Only the version goes back:
+            the rest of each application is applied as it is saved now, and its data is not changed.
+          </>
+        }
+        confirmLabel="Deploy"
+        onConfirm={() => {
+          setConfirmDeploy(false)
+          start.deploy(run.id)
+        }}
+      />
+      {start.dialog}
     </div>
   )
 }

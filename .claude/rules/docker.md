@@ -89,7 +89,8 @@ Spec: `docs/superpowers/specs/2026-12-09-docker-app-environments-design.md`.
   `DockerApp.EnvironmentId` (single-column FK `SET NULL`), placement through `EnvironmentPlacement.MatchDockerHost`
   (rules with `target = docker_host`; cluster rules never match a host), checked on every save like Kubernetes apps.
 - Apply and uninstall runs of a protected environment need `StartDockerAppRunRequest.ConfirmEnvironment` (delete with
-  uninstall passes it to its run). System applications have no environment (`DOCKER_APP_SYSTEM_ENVIRONMENT`), so
+  uninstall passes it to its run). `StartApprovedAsync` (pipelines: permissions checked earlier, nobody signed in) skips
+  the permission check, never the environment's name. System applications have no environment (`DOCKER_APP_SYSTEM_ENVIRONMENT`), so
   TimeOps' own runs (proxy) never wait for a confirmation.
 
 ## Volumes

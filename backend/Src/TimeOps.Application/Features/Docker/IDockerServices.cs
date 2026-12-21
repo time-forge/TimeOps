@@ -60,6 +60,13 @@ public interface IDockerAppRunService
     Task<Result<DockerAppRunResponse>> StartAsync(Guid workspaceId, Guid appId, StartDockerAppRunRequest request, string triggeredBy,
         CancellationToken ct);
 
+    /// <summary>
+    /// As <see cref="StartAsync"/>, for work a user was allowed to do earlier and a worker does now (nobody is signed in): no
+    /// permission check. A protected environment still needs its name.
+    /// </summary>
+    Task<Result<DockerAppRunResponse>> StartApprovedAsync(Guid workspaceId, Guid appId, StartDockerAppRunRequest request, string triggeredBy,
+        CancellationToken ct);
+
     Task<Result<PagedResponse<DockerAppRunResponse>>> ListAsync(Guid workspaceId, DockerAppRunListRequest request, CancellationToken ct);
 
     Task<Result<DockerAppRunDetailResponse>> GetAsync(Guid workspaceId, Guid runId, CancellationToken ct);

@@ -42,6 +42,7 @@ public sealed class PipelineRunConfiguration : IEntityTypeConfiguration<Pipeline
         builder.Property(r => r.Yaml).HasMaxLength(Pipeline.YamlMaxLength);
         builder.Property(r => r.DockerHostName).HasMaxLength(PipelineRun.HostNameMaxLength);
         builder.Property(r => r.CommitsJson).HasMaxLength(PipelineRun.CommitsJsonMaxLength);
+        builder.Property(r => r.ApprovedEnvironmentsJson).HasMaxLength(PipelineRun.ApprovedEnvironmentsJsonMaxLength);
         builder.Property(r => r.Status).HasSnakeCaseConversion();
         builder.Property(r => r.TriggeredBy).HasMaxLength(PipelineRun.TriggeredByMaxLength);
         builder.Property(r => r.OwnerId).HasMaxLength(PipelineRun.OwnerIdMaxLength);

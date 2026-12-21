@@ -1,3 +1,4 @@
+using System.Text.Json;
 using TimeOps.Domains.Share;
 using TimeOps.EfCore.Extensions.Entities;
 
@@ -6,7 +7,7 @@ namespace TimeOps.Domains.Entities;
 /// <summary>
 /// One execution of a <see cref="Pipeline"/>. Same rules as the other runs (.claude/rules/jobs.md): the table is the source
 /// of truth, a running run has an owner and a lease. It executes its own YAML snapshot; its steps start runs of other
-/// kinds (builds), which keep their own logs.
+/// kinds (builds, Docker application runs), which keep their own logs.
 /// </summary>
 public sealed class PipelineRun : AggregateRoot
 {
@@ -15,11 +16,15 @@ public sealed class PipelineRun : AggregateRoot
     public const int CommitsJsonMaxLength = 64_000;
     public const int TriggeredByMaxLength = 500;
     public const int OwnerIdMaxLength = 200;
+    public const int ApprovedEnvironmentsJsonMaxLength = 32_000;
     public const int ErrorMessageMaxLength = 4000;
 
     /// <param name="pipeline">Its last run number must already be this run's (<see cref="Pipeline.TakeRunNumber"/>).</param>
     /// <param name="commitsJson">The sources with the commits asked for; resolved when the run executes.</param>
-    public PipelineRun(Pipeline pipeline, string tag, Guid dockerHostId, string dockerHostName, string commitsJson, string triggeredBy, DateTime now)
+    /// <param name="approvedEnvironments">The protected environments the user confirmed.</param>
+    /// <param name="deployOf">The earlier run whose version is deployed again: its file is used, not the pipeline's current one.</param>
+    public PipelineRun(Pipeline pipeline, string tag, Guid dockerHostId, string dockerHostName, string commitsJson, string triggeredBy, DateTime now,
+        IReadOnlyCollection<Guid>? approvedEnvironments = null, PipelineRun? deployOf = null)
         : base(createdBy: triggeredBy, createdAt: now)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(pipeline.LastRunNumber, 1, nameof(pipeline));
@@ -33,7 +38,11 @@ public sealed class PipelineRun : AggregateRoot
         PipelineId = pipeline.Id;
         PipelineName = pipeline.Name;
         Number = pipeline.LastRunNumber;
-        Yaml = pipeline.Yaml;
+        Yaml = deployOf?.Yaml ?? pipeline.Yaml;
+        DeployOfRunId = deployOf is null ? null : deployOf.DeployOfRunId ?? deployOf.Id;
+        if (approvedEnvironments?.Count > 0) ApprovedEnvironmentsJson = JsonSerializer.Serialize(approvedEnvironments);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(ApprovedEnvironmentsJson?.Length ?? 0, ApprovedEnvironmentsJsonMaxLength,
+            nameof(approvedEnvironments));
         Tag = tag;
         DockerHostId = dockerHostId;
         DockerHostName = dockerHostName;
@@ -70,6 +79,15 @@ public sealed class PipelineRun : AggregateRoot
 
     /// <summary>JSON: source name, repository (id and name), branch, commit.</summary>
     public string CommitsJson { get; private set; } = null!;
+
+    /// <summary>Set: nothing is built, only the deploy steps run, with the tag of that earlier run (the one that built it).</summary>
+    public Guid? DeployOfRunId { get; private set; }
+
+    /// <summary>JSON: ids of the protected environments confirmed at the start (the worker has no user to ask); null = none.</summary>
+    public string? ApprovedEnvironmentsJson { get; private set; }
+
+    public IReadOnlyList<Guid> ApprovedEnvironments() =>
+        ApprovedEnvironmentsJson is null ? [] : JsonSerializer.Deserialize<List<Guid>>(ApprovedEnvironmentsJson) ?? [];
 
     public RunStatus Status { get; private set; }
 

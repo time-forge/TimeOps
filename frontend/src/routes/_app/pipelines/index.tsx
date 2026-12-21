@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
+import { Link, createFileRoute } from "@tanstack/react-router"
 import { Workflow } from "lucide-react"
 
 import type { Pipeline } from "@/@types/models"
@@ -20,12 +20,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import {
-  useDeletePipeline,
-  useGetPipelineList,
-  useStartPipelineRun,
-} from "@/hooks/api/use-pipeline"
+import { useDeletePipeline, useGetPipelineList } from "@/hooks/api/use-pipeline"
 import { isActive } from "@/hooks/api/use-run"
+import { usePipelineStart } from "@/hooks/use-pipeline-start"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
 import { STICKY_HEADER } from "@/lib/data-list"
@@ -41,18 +38,11 @@ const SKELETON_ROWS = 4
 /** The pipelines of the workspace with their newest run (docs/user-guide/pipelines.md). */
 function PipelinesPage() {
   const workspaceId = useWorkspaceId()
-  const navigate = useNavigate()
   const { data, isLoading, error } = useGetPipelineList(workspaceId)
-  const start = useStartPipelineRun(workspaceId)
+  const start = usePipelineStart(workspaceId)
   const remove = useDeletePipeline(workspaceId)
   const [deleting, setDeleting] = useState<Pipeline | null>(null)
   const pipelines = data ?? []
-
-  const run = (pipeline: Pipeline) =>
-    start.mutate(pipeline.id, {
-      onSuccess: (started) =>
-        void navigate({ to: "/pipeline-runs/$runId", params: { runId: started.id } }),
-    })
 
   return (
     <ListPage>
@@ -60,7 +50,7 @@ function PipelinesPage() {
         divider={false}
         title="Pipelines"
         meta={<PageCount>{data ? `${data.length} pipelines` : "…"}</PageCount>}
-        description="Build one or more images from your repositories, all under one tag."
+        description="Build images from your repositories under one tag, and deploy them."
         actions={
           <Button render={<Link to="/pipelines/new" />}>
             <Icon name="add" data-icon="inline-start" />
@@ -102,7 +92,7 @@ function PipelinesPage() {
                     <p className="text-sm font-semibold text-foreground">No pipelines yet</p>
                     <p className="text-xs">
                       A pipeline is a YAML file that says which repositories to build into which
-                      images.
+                      images, and which applications to deploy them to.
                     </p>
                   </div>
                 </TableCell>
@@ -150,7 +140,7 @@ function PipelinesPage() {
                           icon="play"
                           label={`Run ${pipeline.name}`}
                           disabled={active || start.isPending}
-                          onClick={() => run(pipeline)}
+                          onClick={() => start.start(pipeline.id)}
                         />
                         <IconButton
                           icon="delete"
@@ -169,13 +159,14 @@ function PipelinesPage() {
         </Table>
       </DataListCard>
 
+      {start.dialog}
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
         destructive
         title="Delete pipeline"
         subtitle="This action cannot be undone."
-        description="The pipeline and the history of its runs are deleted. The builds they started, their logs and the images stay."
+        description="The pipeline and the history of its runs are deleted. The builds and deploys they started, their logs and the images stay."
         confirmText={deleting?.name}
         confirmLabel="Delete pipeline"
         pendingLabel="Deleting…"

@@ -11,7 +11,7 @@ public sealed partial record PipelineDefinition(
     string DockerHost,
     string Tag,
     IReadOnlyList<PipelineSource> Sources,
-    IReadOnlyList<PipelineBuildStep> Steps)
+    IReadOnlyList<PipelineStep> Steps)
 {
     public const string RunNumber = "${{ run.number }}";
 
@@ -26,15 +26,26 @@ public sealed partial record PipelineDefinition(
 /// <param name="Branch">Null = the repository's default branch.</param>
 public sealed record PipelineSource(string Name, string Repository, string? Branch);
 
-/// <summary>A <see cref="PipelineStepTypes.Build"/> step: one image from one source.</summary>
-public sealed record PipelineBuildStep(string Name, string Source, string Context, string Dockerfile, string Image);
+/// <param name="Type">One of <see cref="PipelineStepTypes"/>.</param>
+public abstract record PipelineStep(string Name, string Type);
+
+/// <summary>One image from one source.</summary>
+public sealed record PipelineBuildStep(string Name, string Source, string Context, string Dockerfile, string Image)
+    : PipelineStep(Name, PipelineStepTypes.Build);
+
+/// <summary>Sets a variable to the run's tag, then applies Docker applications of the pipeline's host in order.</summary>
+/// <param name="Variable">Null = only apply the applications again.</param>
+/// <param name="Apps">Their names.</param>
+public sealed record PipelineDeployStep(string Name, PipelineVariable? Variable, IReadOnlyList<string> Apps)
+    : PipelineStep(Name, PipelineStepTypes.Deploy);
+
+/// <param name="Group">Name of the variable group.</param>
+public sealed record PipelineVariable(string Group, string Name);
 
 /// <summary>The values of a step's <c>type</c>.</summary>
 public static class PipelineStepTypes
 {
     public const string Build = "build";
-
-    /// <summary>Phase 2 of the spec: known, and refused with a message of its own.</summary>
     public const string Deploy = "deploy";
 }
 

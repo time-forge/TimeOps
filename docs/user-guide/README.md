@@ -31,7 +31,7 @@ YAML, with your values.
 - [Credentials](credentials.md): SSH keys, usernames and passwords, tokens; saved once, picked by servers and repositories
 - [Git repositories](repositories.md): connect GitHub, GitLab, Bitbucket, Azure DevOps or any Git server; tokens per host
 - [Builds](builds.md): build a Docker image from a repository's Dockerfile on a Docker host, follow the log, rebuild
-- [Pipelines](pipelines.md): build several images under one version tag with one click
+- [Pipelines](pipelines.md): build several images under one version tag and deploy them with one click
 
 ## Settings
 

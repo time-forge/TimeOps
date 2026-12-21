@@ -148,6 +148,7 @@ public static class InfraSetup
         services.AddScoped<TimeOps.Application.Features.Builds.IBuildSources, TimeOps.Infra.Builds.BuildSources>();
         services.AddScoped<TimeOps.Application.Features.Builds.IBuildHosts, TimeOps.Infra.Builds.DockerBuildHosts>();
         services.AddSingleton<TimeOps.Application.Features.Pipelines.IPipelineRunQueue, TimeOps.Infra.Pipelines.InMemoryPipelineRunQueue>();
+        services.AddScoped<TimeOps.Infra.Services.Pipelines.PipelineFileReader>();
         // Source engine (SourcesOptions bound by the host): one instance for fetching and for cache cleanup.
         services.AddSingleton(sp => new TimeOps.Sources.GitSources(sp.GetRequiredService<IOptions<TimeOps.Sources.SourcesOptions>>().Value,
             sp.GetRequiredService<TimeProvider>()));

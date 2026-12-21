@@ -483,6 +483,8 @@ erDiagram
         uuid docker_host_id "no FK"
         string docker_host_name "snapshot"
         string commits_json
+        uuid deploy_of_run_id "nullable, no FK"
+        string approved_environments_json "nullable"
         string status
         string owner_id "nullable"
         datetime lease_expires_at "nullable"
@@ -494,9 +496,9 @@ erDiagram
         uuid run_id FK
         int sequence
         string name
-        string type "build"
+        string type "build | deploy"
         string status
-        string children_json "build run ids, no FK"
+        string children_json "build and Docker app run ids, no FK"
     }
 
     build_run_logs {
@@ -1144,19 +1146,22 @@ A saved pipeline file (added 2026-12-20, spec `2026-12-20-pipelines-design.md`).
 ### `pipeline_runs`
 
 One execution of a pipeline. Same lease/owner/interrupted rules as `build_runs`. Composite FK `(workspace_id, pipeline_id)` →
-`pipelines`, cascade: the history goes with its pipeline; the builds it started stay. No FK to the host or the repositories.
+`pipelines`, cascade: the history goes with its pipeline; the builds and
+application runs it started stay. No FK to the host or the repositories.
 
 Columns: `pipeline_name` (100, snapshot), `number`, `tag` (128), `yaml` (64000: the file this run executes), `docker_host_id` +
 `docker_host_name` (255, snapshot), `commits_json` (64000: name, repository, branch and commit of each source; the commit is
-null until the run resolved it), `status`, `triggered_by` (500), `owner_id` (200), `lease_expires_at`, `queued_at`,
+null until the run resolved it), `deploy_of_run_id` (the run that built the version a "Deploy this version" run deploys;
+no FK), `approved_environments_json` (32000: ids of the protected environments confirmed at the start; the worker applies
+nothing in another one), both nullable (migration `AddPipelineDeploys`), `status`, `triggered_by` (500), `owner_id` (200), `lease_expires_at`, `queued_at`,
 `started_at`, `finished_at`, `error_message` (4000), audit columns.
 
 ### `pipeline_run_steps`
 
 The steps of a run, inserted with it. Composite FK `(workspace_id, run_id)` → `pipeline_runs`, cascade. Columns: `sequence`
-(from 1), `name` (100), `type` (20: `build`), `status` (`pending | running | succeeded | failed | cancelled | interrupted |
+(from 1), `name` (100), `type` (20: `build | deploy`), `status` (`pending | running | succeeded | failed | cancelled | interrupted |
 skipped`), `message` (4000), `started_at`, `finished_at`, `children_json` (32000: kind, run id and label of the runs it started).
-No log table: the log is the build's (`build_run_logs`).
+No log table: the log is that of the build (`build_run_logs`) or of the application run.
 
 ### `variable_groups`
 

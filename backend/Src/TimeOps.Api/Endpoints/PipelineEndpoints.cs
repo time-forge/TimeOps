@@ -7,7 +7,7 @@ using TimeOps.Domains.Entities;
 
 namespace TimeOps.Api.Endpoints;
 
-/// <summary>Pipelines (YAML files that build images) and their runs.</summary>
+/// <summary>Pipelines (YAML files that build images and deploy them) and their runs.</summary>
 public sealed class PipelineEndpoints : IEndpoint
 {
     public const string Group = "/pipelines";
@@ -19,6 +19,7 @@ public sealed class PipelineEndpoints : IEndpoint
     public const string Runs = ById + "/runs";
     public const string RunById = "/{runId:guid}";
     public const string CancelRun = RunById + "/cancel";
+    public const string DeployRun = RunById + "/deploy";
     private const string WorkspaceGroup = WorkspaceEndpoints.Group + WorkspaceEndpoints.ById;
     private const string UnknownUser = "unknown";
 
@@ -34,6 +35,7 @@ public sealed class PipelineEndpoints : IEndpoint
         public const string ListRuns = "GetPipelineRuns";
         public const string GetRun = "GetPipelineRunById";
         public const string CancelRun = "CancelPipelineRun";
+        public const string DeployRun = "DeployPipelineRun";
     }
 
     public void Map(RouteGroupBuilder group)
@@ -96,7 +98,7 @@ public sealed class PipelineEndpoints : IEndpoint
             .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound);
 
-        // A run only starts builds: what it may do is what builds.run allows.
+        // What its deploy steps need on top (applications, variables, protected environments) is checked by the service.
         pipelines.MapPost(Runs, async (Guid workspaceId, Guid pipelineId, StartPipelineRunRequest request, ClaimsPrincipal user, HttpContext http,
                     IPipelineRunService service, CancellationToken ct) =>
                 ApiResults.FromResult(http, await service.StartAsync(workspaceId, pipelineId, request, user.Identity?.Name ?? UnknownUser, ct)))
@@ -120,6 +122,16 @@ public sealed class PipelineEndpoints : IEndpoint
             .RequirePermission(Permissions.Builds.Run)
             .WithName(Operations.CancelRun)
             .Produces<ApiResponse<PipelineRunResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
+
+        runs.MapPost(DeployRun, async (Guid workspaceId, Guid runId, DeployPipelineRunRequest request, ClaimsPrincipal user, HttpContext http,
+                    IPipelineRunService service, CancellationToken ct) =>
+                ApiResults.FromResult(http, await service.DeployAsync(workspaceId, runId, request, user.Identity?.Name ?? UnknownUser, ct)))
+            .RequirePermission(Permissions.Apps.Deploy)
+            .WithName(Operations.DeployRun)
+            .Produces<ApiResponse<PipelineRunResponse>>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
             .Produces<ApiErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
     }

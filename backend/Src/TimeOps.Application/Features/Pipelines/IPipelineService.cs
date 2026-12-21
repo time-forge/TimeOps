@@ -27,17 +27,24 @@ public interface IPipelineService
 public interface IPipelineRunService
 {
     /// <summary>
-    /// Queues a run of the saved file. One active run per pipeline. Permissions are the caller's job (the endpoint declares
-    /// them), because the worker that executes the run has no user.
+    /// Queues a run of the saved file. One active run per pipeline. What the deploy steps need of the current user
+    /// (permissions, the names of protected environments) is checked here: the worker that executes the run has no user.
     /// </summary>
     Task<Result<PipelineRunResponse>> StartAsync(Guid workspaceId, Guid pipelineId, StartPipelineRunRequest request, string triggeredBy,
+        CancellationToken ct);
+
+    /// <summary>
+    /// Queues a run of only the deploy steps of an earlier successful run, with its file and its tag: going back to (or forward
+    /// to) a version without building it.
+    /// </summary>
+    Task<Result<PipelineRunResponse>> DeployAsync(Guid workspaceId, Guid runId, DeployPipelineRunRequest request, string triggeredBy,
         CancellationToken ct);
 
     Task<Result<PagedResponse<PipelineRunResponse>>> ListAsync(Guid workspaceId, Guid pipelineId, PipelineRunListRequest request, CancellationToken ct);
 
     Task<Result<PipelineRunDetailResponse>> GetAsync(Guid workspaceId, Guid runId, CancellationToken ct);
 
-    /// <summary>Cancels the run and the build it waits for.</summary>
+    /// <summary>Cancels the run and what it waits for (a build, an apply).</summary>
     Task<Result<PipelineRunResponse>> CancelAsync(Guid workspaceId, Guid runId, CancellationToken ct);
 }
 

@@ -5,6 +5,7 @@ using TimeOps.Application.Common;
 using TimeOps.Application.Features.Builds.Validators;
 using TimeOps.Contracts.Builds;
 using TimeOps.Kubernetes.Manifests;
+using TimeOps.Kubernetes.Secrets;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 using YamlDotNet.Serialization;
@@ -24,6 +25,7 @@ public static partial class PipelineParser
     public const int MaxBytes = 64_000;
     public const int MaxSources = 10;
     public const int MaxSteps = 30;
+    public const int MaxApps = 20;
     public const int MaxNameLength = 100;
 
     private const string ExpressionStart = "${{";
@@ -80,25 +82,31 @@ public static partial class PipelineParser
             var name = Name(doc.Metadata?.Name, "metadata", "name");
             var spec = doc.Spec ?? throw Error("is required", SpecPath);
             var host = Required(spec.DockerHost, SpecPath, "dockerHost");
-            var tag = Tag(spec.Tag);
-            var sources = Sources(spec.Sources);
+            // Only a file of nothing but deploy steps builds nothing; any other is held to the rules of a build.
+            var builds = spec.Steps is null || spec.Steps.Any(s => s?.Type != PipelineStepTypes.Deploy);
+            var tag = Tag(spec, builds);
+            var sources = Sources(spec.Sources, builds);
             return new PipelineDefinition(name, host, tag, sources, Steps(spec.Steps, sources, tag));
         }
 
-        private string Tag(string? value)
+        private string Tag(SpecDoc spec, bool builds)
         {
+            var value = spec.Tag;
+            if (value is null && !builds && spec.Steps!.Any(s => s?.With?.Variable is not null))
+                throw Error("is required: no step builds an image, so the variable needs the version to set", SpecPath, "tag");
             if (value is null) return PipelineDefinition.RunNumber;
             var rest = PipelineDefinition.RunNumberExpression().Replace(value, string.Empty);
             if (rest.Contains(ExpressionStart, StringComparison.Ordinal))
                 throw Error($"may use only {PipelineDefinition.RunNumber}", SpecPath, "tag");
-            if (rest.Length == value.Length)
+            if (builds && rest.Length == value.Length)
                 throw Error($"must contain {PipelineDefinition.RunNumber}: a tag is never used twice", SpecPath, "tag");
+            CheckBuild(Build(tag: LongestTag(value)), _ => [SpecPath, "tag"]);
             return value;
         }
 
-        private List<PipelineSource> Sources(Dictionary<string, SourceDoc?>? docs)
+        private List<PipelineSource> Sources(Dictionary<string, SourceDoc?>? docs, bool builds)
         {
-            if (docs is null || docs.Count == 0) throw Error("needs at least one source", SpecPath, "sources");
+            if (docs is null || docs.Count == 0) return builds ? throw Error("needs at least one source", SpecPath, "sources") : [];
             if (docs.Count > MaxSources) throw Error($"may hold at most {MaxSources} sources", SpecPath, "sources");
             var sources = new List<PipelineSource>();
             foreach (var (name, doc) in docs)
@@ -112,31 +120,66 @@ public static partial class PipelineParser
             return sources;
         }
 
-        private List<PipelineBuildStep> Steps(List<StepDoc?>? docs, List<PipelineSource> sources, string tag)
+        private List<PipelineStep> Steps(List<StepDoc?>? docs, List<PipelineSource> sources, string tag)
         {
             if (docs is null || docs.Count == 0) throw Error("needs at least one step", SpecPath, "steps");
             if (docs.Count > MaxSteps) throw Error($"may hold at most {MaxSteps} steps", SpecPath, "steps");
-            var steps = new List<PipelineBuildStep>();
+            var steps = new List<PipelineStep>();
             for (var i = 0; i < docs.Count; i++)
             {
                 var doc = docs[i] ?? throw Error("is empty", SpecPath, "steps", i);
                 var step = Step(doc, i, sources, tag);
                 if (steps.Any(s => s.Name == step.Name)) throw Error($"'{step.Name}' is used twice", SpecPath, "steps", i, "name");
-                if (steps.Any(s => s.Image == step.Image)) throw Error($"'{step.Image}' is built twice", SpecPath, "steps", i, "with", "image");
+                if (step is PipelineBuildStep build && steps.OfType<PipelineBuildStep>().Any(s => s.Image == build.Image))
+                    throw Error($"'{build.Image}' is built twice", SpecPath, "steps", i, "with", "image");
                 steps.Add(step);
             }
             return steps;
         }
 
-        private PipelineBuildStep Step(StepDoc doc, int i, List<PipelineSource> sources, string tag)
+        private PipelineStep Step(StepDoc doc, int i, List<PipelineSource> sources, string tag)
         {
             var name = Name(doc.Name, SpecPath, "steps", i, "name");
-            switch (Required(doc.Type, SpecPath, "steps", i, "type"))
+            return Required(doc.Type, SpecPath, "steps", i, "type") switch
             {
-                case PipelineStepTypes.Build: break;
-                case PipelineStepTypes.Deploy: throw Error("deploy steps are not available yet", SpecPath, "steps", i, "type");
-                case var other: throw Error($"'{other}' is not a step type (build)", SpecPath, "steps", i, "type");
+                PipelineStepTypes.Build => BuildStep(name, doc, i, sources, tag),
+                PipelineStepTypes.Deploy => DeployStep(name, doc, i),
+                var other => throw Error($"'{other}' is not a step type ({PipelineStepTypes.Build}, {PipelineStepTypes.Deploy})", SpecPath, "steps", i, "type"),
+            };
+        }
+
+        private PipelineDeployStep DeployStep(string name, StepDoc doc, int i)
+        {
+            const string foreign = "is not a setting of a deploy step";
+            if (doc.Source is not null) throw Error(foreign, SpecPath, "steps", i, "source");
+            if (doc.With?.Image is not null) throw Error(foreign, SpecPath, "steps", i, "with", "image");
+            if (doc.With?.Context is not null) throw Error(foreign, SpecPath, "steps", i, "with", "context");
+            if (doc.With?.Dockerfile is not null) throw Error(foreign, SpecPath, "steps", i, "with", "dockerfile");
+            PipelineVariable? variable = null;
+            if (doc.With?.Variable is { } target)
+            {
+                var group = Required(target.Group, SpecPath, "steps", i, "with", "variable", "group");
+                var key = Required(target.Name, SpecPath, "steps", i, "with", "variable", "name");
+                if (SecretNames.Normalize(key) != key)
+                    throw Error("must be a variable name: upper-case letters, digits and '_', starting with a letter", SpecPath, "steps", i, "with",
+                        "variable", "name");
+                variable = new PipelineVariable(group, key);
             }
+            var docs = doc.With?.Apps;
+            if (docs is null || docs.Count == 0) throw Error("needs at least one application", SpecPath, "steps", i, "with", "apps");
+            if (docs.Count > MaxApps) throw Error($"may hold at most {MaxApps} applications", SpecPath, "steps", i, "with", "apps");
+            var apps = new List<string>();
+            for (var n = 0; n < docs.Count; n++)
+            {
+                var app = Required(docs[n], SpecPath, "steps", i, "with", "apps", n);
+                if (apps.Contains(app)) throw Error($"'{app}' is named twice", SpecPath, "steps", i, "with", "apps", n);
+                apps.Add(app);
+            }
+            return new PipelineDeployStep(name, variable, apps);
+        }
+
+        private PipelineBuildStep BuildStep(string name, StepDoc doc, int i, List<PipelineSource> sources, string tag)
+        {
             if (doc.Source is null && sources.Count > 1) throw Error("is required: the pipeline has several sources", SpecPath, "steps", i, "source");
             var source = doc.Source ?? sources[0].Name;
             if (sources.All(s => s.Name != source)) throw Error($"'{source}' is not one of spec.sources", SpecPath, "steps", i, "source");
@@ -145,8 +188,7 @@ public static partial class PipelineParser
             var image = Required(doc.With?.Image, SpecPath, "steps", i, "with", "image");
             var context = doc.With!.Context ?? BuildRun.RootContext;
             var dockerfile = doc.With.Dockerfile ?? BuildRun.DefaultDockerfile;
-            var longestTag = PipelineDefinition.RunNumberExpression().Replace(tag, int.MaxValue.ToString(CultureInfo.InvariantCulture));
-            CheckBuild(Build(context: context, dockerfile: dockerfile, image: image, tag: longestTag), property => property switch
+            CheckBuild(Build(context: context, dockerfile: dockerfile, image: image, tag: LongestTag(tag)), property => property switch
             {
                 nameof(StartBuildRequest.ImageTag) => [SpecPath, "tag"],
                 nameof(StartBuildRequest.ContextPath) => [SpecPath, "steps", i, "with", "context"],
@@ -155,6 +197,9 @@ public static partial class PipelineParser
             });
             return new PipelineBuildStep(name, source, context, dockerfile, image);
         }
+
+        private static string LongestTag(string tag) =>
+            PipelineDefinition.RunNumberExpression().Replace(tag, int.MaxValue.ToString(CultureInfo.InvariantCulture));
 
         private static StartBuildRequest Build(string? revision = null, string? context = null, string? dockerfile = null, string? image = null,
             string? tag = null) =>
@@ -253,7 +298,13 @@ public static partial class PipelineParser
         public string? Context { get; set; }
         public string? Dockerfile { get; set; }
         public string? Image { get; set; }
-        public object? Variable { get; set; }
-        public object? Apps { get; set; }
+        public VariableDoc? Variable { get; set; }
+        public List<string?>? Apps { get; set; }
+    }
+
+    private sealed class VariableDoc
+    {
+        public string? Group { get; set; }
+        public string? Name { get; set; }
     }
 }

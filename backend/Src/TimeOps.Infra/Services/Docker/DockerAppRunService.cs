@@ -37,8 +37,14 @@ public sealed class DockerAppRunService(
 {
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
-    public async Task<Result<DockerAppRunResponse>> StartAsync(Guid workspaceId, Guid appId, StartDockerAppRunRequest request, string triggeredBy,
-        CancellationToken ct)
+    public Task<Result<DockerAppRunResponse>> StartAsync(Guid workspaceId, Guid appId, StartDockerAppRunRequest request, string triggeredBy,
+        CancellationToken ct) => StartAsync(workspaceId, appId, request, triggeredBy, approved: false, ct);
+
+    public Task<Result<DockerAppRunResponse>> StartApprovedAsync(Guid workspaceId, Guid appId, StartDockerAppRunRequest request, string triggeredBy,
+        CancellationToken ct) => StartAsync(workspaceId, appId, request, triggeredBy, approved: true, ct);
+
+    private async Task<Result<DockerAppRunResponse>> StartAsync(Guid workspaceId, Guid appId, StartDockerAppRunRequest request, string triggeredBy,
+        bool approved, CancellationToken ct)
     {
         var validation = await startValidator.ValidateAsync(request, ct);
         if (!validation.IsValid) return AppError.Validation(validation);
@@ -49,7 +55,7 @@ public sealed class DockerAppRunService(
         var host = await hosts.FindAsync(workspaceId, app.DockerHostId, ct);
         if (host is null) return DockerHostErrors.NotFound(app.DockerHostId);
         var mode = request.Mode.ToDomain();
-        if (await CheckAccessAsync(workspaceId, app.EnvironmentId, mode, ct) is { IsFailed: true } denied) return denied;
+        if (!approved && await CheckAccessAsync(workspaceId, app.EnvironmentId, mode, ct) is { IsFailed: true } denied) return denied;
         // A failed first apply leaves its containers without marking the application deployed: they can be uninstalled too.
         if (mode == DomainMode.Uninstall && !app.OnHost) return DockerAppErrors.NothingToUninstall(app.Name);
         // A protected environment: apply and uninstall change the host, so the user types the environment's name.

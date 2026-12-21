@@ -129,7 +129,7 @@ snapshots are owned by `build-<id>`, and `SourceCacheWorker` asks `IBuildRunRepo
 Live events on `/hubs/builds` (`Subscribe`, `RunLog` / `RunStep` / `BuildStatus`). A rebuild is a new build. Spec:
 `docs/superpowers/specs/2026-12-12-builds-design.md`.
 
-## Pipeline runs (implemented, phase 1: build steps)
+## Pipeline runs (implemented)
 
 `PipelineRunWorker` (Api) + `IPipelineRunExecutionService` (Infra), same `LeasedRunWorker` base and options. Tables
 `pipeline_runs` / `pipeline_run_steps`. One active run per pipeline (filtered unique index).
@@ -138,13 +138,19 @@ Live events on `/hubs/builds` (`Subscribe`, `RunLog` / `RunStep` / `BuildStatus`
   build's status from the database every second. It never builds, locks a host or copies a log itself.
 - **A new DI scope for every call into the child's service**: it shares its scope's `AppDbContext`, whose tracked entities
   would answer with an old status.
+- A deploy step sets its variable through `IVariableService`, then calls `IDockerAppRunService.StartApprovedAsync` per
+  application, one after the other. **The worker has no user**: permissions and typed environment names are checked at the
+  start, the confirmed environment ids are kept on the run (`approved_environments_json`), and an application in a
+  protected environment that is not among them is not applied. A child is cancelled through the repository and
+  `IRunCancellation`, not `CancelAsync` (it needs a user). Nothing already applied is undone.
 - All commits are resolved (`IBuildSources.ResolveAsync`) and saved before the first build.
 - A busy host (`BUILD_HOST_BUSY`) means wait, at most 30 minutes. The first step that does not succeed ends the run
   `failed`; later steps are `skipped`.
 - Cancel (or an unexpected error) cancels the child and waits for it to end; when TimeOps stops, the child's own worker
   interrupts it. An interrupted pipeline run is never resumed.
 
-Live events on `/hubs/pipelines` (`Subscribe`, `PipelineRunStatus` / `PipelineRunStep`); the log comes from `/hubs/builds`.
+Live events on `/hubs/pipelines` (`Subscribe`, `PipelineRunStatus` / `PipelineRunStep`); the log comes from `/hubs/builds`
+or `/hubs/runs` (the child's kind).
 Spec: `docs/superpowers/specs/2026-12-20-pipelines-design.md`.
 
 ## Application health checks (implemented)

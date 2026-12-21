@@ -27,7 +27,12 @@ public sealed record PipelineDetailResponse(PipelineResponse Pipeline, string Ya
 
 /// <summary>Starts a run.</summary>
 /// <param name="Commits">Source name → commit SHA. A source left out builds the newest commit of its branch.</param>
-public sealed record StartPipelineRunRequest(IReadOnlyDictionary<string, string>? Commits = null);
+/// <param name="ConfirmEnvironments">The names of the protected environments its deploy steps reach (ignoring case).</param>
+public sealed record StartPipelineRunRequest(IReadOnlyDictionary<string, string>? Commits = null, IReadOnlyList<string>? ConfirmEnvironments = null);
+
+/// <summary>Deploys the version of an earlier run again.</summary>
+/// <param name="ConfirmEnvironments">As for a start.</param>
+public sealed record DeployPipelineRunRequest(IReadOnlyList<string>? ConfirmEnvironments = null);
 
 public sealed record PipelineRunListRequest(int? Page, int? PageSize);
 
@@ -36,6 +41,7 @@ public sealed record PipelineRunListRequest(int? Page, int? PageSize);
 /// <param name="Commit">Null until the run resolved the branch.</param>
 public sealed record PipelineRunSourceResponse(string Name, Guid RepositoryId, string RepositoryName, string? Branch, string? Commit);
 
+/// <param name="DeployOfRunId">Set: only the deploy steps run, with the version this earlier run built (it may be deleted).</param>
 public sealed record PipelineRunResponse(
     Guid Id,
     Guid PipelineId,
@@ -50,7 +56,8 @@ public sealed record PipelineRunResponse(
     DateTime QueuedAt,
     DateTime? StartedAt,
     DateTime? FinishedAt,
-    string? ErrorMessage);
+    string? ErrorMessage,
+    Guid? DeployOfRunId);
 
 public enum PipelineStepStatus
 {
@@ -69,12 +76,15 @@ public enum PipelineStepChildKind
 {
     /// <summary>A build run (<c>/builds/{id}</c>, <c>/hubs/builds</c>).</summary>
     Build,
+
+    /// <summary>An apply of a Docker application (<c>/docker-app-runs/{id}</c>, <c>/hubs/runs</c>).</summary>
+    DockerApp,
 }
 
 /// <summary>A run a step started; its log is read from its own kind.</summary>
 public sealed record PipelineStepChildResponse(PipelineStepChildKind Kind, Guid RunId, string Label);
 
-/// <param name="Type">As in the file: <c>build</c>.</param>
+/// <param name="Type">As in the file: <c>build</c>, <c>deploy</c>.</param>
 /// <param name="Message">What the step waits for, or why it failed.</param>
 public sealed record PipelineRunStepResponse(
     Guid Id,

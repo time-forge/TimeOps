@@ -14,8 +14,7 @@ public sealed class PipelineService(
     IPipelineRepository pipelines,
     IPipelineRunRepository runs,
     IWorkspaceRepository workspaces,
-    IDockerHostRepository hosts,
-    ISourceRepositoryRepository repositories,
+    PipelineFileReader files,
     IAuditService audit,
     IValidator<CreatePipelineRequest> createValidator,
     IValidator<UpdatePipelineRequest> updateValidator,
@@ -43,7 +42,7 @@ public sealed class PipelineService(
         if (!validation.IsValid) return AppError.Validation(validation);
         if (await workspaces.FindAsync(workspaceId, ct) is null) return WorkspaceErrors.NotFound(workspaceId);
 
-        var read = await PipelineTargets.ReadAsync(request.Yaml, workspaceId, hosts, repositories, ct);
+        var read = await files.ReadAsync(request.Yaml, workspaceId, deployOnly: false, ct);
         if (read.IsFailed) return read.ToResult();
         var name = read.Value.Definition.Name;
         if (await pipelines.NameExistsAsync(workspaceId, name, null, ct)) return PipelineErrors.NameTaken(name);
@@ -62,7 +61,7 @@ public sealed class PipelineService(
         if (!validation.IsValid) return AppError.Validation(validation);
         if (await pipelines.FindAsync(workspaceId, pipelineId, ct) is not { } pipeline) return PipelineErrors.NotFound(pipelineId);
 
-        var read = await PipelineTargets.ReadAsync(request.Yaml, workspaceId, hosts, repositories, ct);
+        var read = await files.ReadAsync(request.Yaml, workspaceId, deployOnly: false, ct);
         if (read.IsFailed) return read.ToResult();
         var name = read.Value.Definition.Name;
         if (await pipelines.NameExistsAsync(workspaceId, name, pipelineId, ct)) return PipelineErrors.NameTaken(name);
@@ -84,7 +83,7 @@ public sealed class PipelineService(
     public async Task<Result<PipelineValidationResponse>> ValidateAsync(Guid workspaceId, ValidatePipelineRequest request, CancellationToken ct)
     {
         if (await workspaces.FindAsync(workspaceId, ct) is null) return WorkspaceErrors.NotFound(workspaceId);
-        var read = await PipelineTargets.ReadAsync(request.Yaml ?? string.Empty, workspaceId, hosts, repositories, ct);
+        var read = await files.ReadAsync(request.Yaml ?? string.Empty, workspaceId, deployOnly: false, ct);
         if (read.IsSuccess) return new PipelineValidationResponse(true, null, null, read.Value.Definition.Name);
         var line = read.Errors[0].Reasons.OfType<ExceptionalError>().Select(e => e.Exception).OfType<PipelineFormatException>().FirstOrDefault()?.Line;
         return new PipelineValidationResponse(false, read.Errors[0].Message, line, null);

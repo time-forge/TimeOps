@@ -1,10 +1,15 @@
 # Pipelines (design, 2026-12-20)
 
-Status: **approved 2026-12-20**. Phase 1 built 2026-12-20; phase 2 not started.
+Status: **approved 2026-12-20**. Phases 1 and 2 built 2026-12-20.
 
 Phase 1 differs from the text below in three points: `pipeline_runs` also stores `docker_host_id` and `docker_host_name` (the
 run page shows the host after a rename or a delete); `deploy_of_run_id` comes with phase 2; creating, changing and
 deleting a pipeline is audited (category `pipeline`).
+
+Phase 2 differs in four points: `pipeline_runs` also stores `approved_environments_json` (the worker applies nothing in a
+protected environment that nobody confirmed at the start); starting and cancelling always need `builds.run`, also for a
+file without a build step (the route declares one permission); such a file needs no sources and may have a fixed tag;
+"Deploy this version" uses the earlier run's own file and host, not the pipeline's current file.
 
 A **pipeline** is a saved way to turn code into running applications: fetch one or more repositories, build one or more
 images under one tag, optionally put that tag in a variable and apply Docker applications. Today each of these is a

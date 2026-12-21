@@ -20,6 +20,13 @@ spec:
         context: .
         dockerfile: Dockerfile
         image: my-app
+    # Optional: write the tag to a variable (create it first), then apply the applications that use it
+    # (their compose says image: my-app:\${{ vars.MY_APP_TAG }}).
+    # - name: Deploy
+    #   type: deploy
+    #   with:
+    #     variable: { group: default, name: MY_APP_TAG }
+    #     apps: [my-app]
 `
 
 /** The step whose log the run page shows until the user picks one: the one running, else the last that did something. */

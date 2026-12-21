@@ -24,10 +24,10 @@ import {
 import {
   useGetPipelineById,
   useGetPipelineRunList,
-  useStartPipelineRun,
   useUpdatePipeline,
 } from "@/hooks/api/use-pipeline"
 import { isActive } from "@/hooks/api/use-run"
+import { usePipelineStart } from "@/hooks/use-pipeline-start"
 import { useWorkspaceId } from "@/hooks/use-workspace-id"
 import { getErrorMessage } from "@/lib/api-response"
 import { DEFAULT_PAGE_SIZE, MAX_PAGE, isPageSize } from "@/lib/data-list"
@@ -56,7 +56,7 @@ function PipelinePage() {
   const workspaceId = useWorkspaceId()
   const navigate = useNavigate()
   const { data, isLoading } = useGetPipelineById(workspaceId, pipelineId)
-  const start = useStartPipelineRun(workspaceId)
+  const start = usePipelineStart(workspaceId)
 
   if (isLoading || !workspaceId)
     return <div className="p-6 text-xs text-muted-foreground">Loading pipeline…</div>
@@ -72,12 +72,6 @@ function PipelinePage() {
     )
   }
 
-  const run = () =>
-    start.mutate(pipelineId, {
-      onSuccess: (started) =>
-        void navigate({ to: "/pipeline-runs/$runId", params: { runId: started.id } }),
-    })
-
   return (
     <div className="flex h-full flex-col gap-4 p-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
@@ -91,7 +85,7 @@ function PipelinePage() {
           </Link>
           <h1 className="text-page-title">{data.pipeline.name}</h1>
         </div>
-        <Button disabled={start.isPending} onClick={run}>
+        <Button disabled={start.isPending} onClick={() => start.start(pipelineId)}>
           {start.isPending ? (
             <Spinner data-icon="inline-start" />
           ) : (
@@ -113,6 +107,7 @@ function PipelinePage() {
       ) : (
         <FileTab key={pipelineId} workspaceId={workspaceId} detail={data} />
       )}
+      {start.dialog}
     </div>
   )
 }
@@ -169,7 +164,12 @@ function RunsTab({ workspaceId, pipelineId }: { workspaceId: string; pipelineId:
                     #{item.number}
                   </Link>
                 </TableCell>
-                <TableCell className="px-4 font-mono text-subtle-foreground">{item.tag}</TableCell>
+                <TableCell className="px-4 font-mono text-subtle-foreground">
+                  {item.tag}
+                  {item.deployOfRunId && (
+                    <span className="ml-2 font-sans text-muted-foreground">deployed again</span>
+                  )}
+                </TableCell>
                 <TableCell className="px-4">
                   <RunStatusBadge status={item.status} />
                 </TableCell>

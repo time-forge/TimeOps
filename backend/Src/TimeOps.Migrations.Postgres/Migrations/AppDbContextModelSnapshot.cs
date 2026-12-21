@@ -2719,6 +2719,11 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("ApprovedEnvironmentsJson")
+                        .HasMaxLength(32000)
+                        .HasColumnType("character varying(32000)")
+                        .HasColumnName("approved_environments_json");
+
                     b.Property<string>("CommitsJson")
                         .IsRequired()
                         .HasMaxLength(64000)
@@ -2734,6 +2739,10 @@ namespace TimeOps.Migrations.Postgres.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("created_by");
+
+                    b.Property<Guid?>("DeployOfRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deploy_of_run_id");
 
                     b.Property<Guid>("DockerHostId")
                         .HasColumnType("uuid")

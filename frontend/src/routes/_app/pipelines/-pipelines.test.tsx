@@ -24,6 +24,7 @@ const run = (over: Partial<PipelineRun> = {}): PipelineRun => ({
   startedAt: "2026-12-20T00:00:01Z",
   finishedAt: "2026-12-20T00:01:01Z",
   errorMessage: null,
+  deployOfRunId: null,
   ...over,
 })
 
@@ -58,7 +59,75 @@ it("starts a pipeline from the list and opens its run", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Run shop" }))
 
   await waitFor(() => expect(router.state.location.pathname).toBe("/pipeline-runs/run-13"))
-  expect(start).toHaveBeenCalledWith("ws-1", "p-1")
+  expect(start).toHaveBeenCalledWith("ws-1", "p-1", [])
+})
+
+/** What the Api answers until every protected environment is typed. */
+const confirmationRequired = (...confirmEnvironments: string[]) => {
+  const error = apiError(400, "ENVIRONMENT_CONFIRMATION_REQUIRED", "Type the name to confirm.")
+  error.response!.data.error.details = { confirmEnvironments }
+  return error
+}
+
+it("asks for each protected environment, then starts the run with the names", async () => {
+  vi.spyOn(pipelineService, "getList").mockResolvedValue([pipeline()])
+  const start = vi
+    .spyOn(pipelineRunService, "start")
+    .mockRejectedValueOnce(confirmationRequired("prod-eu", "prod-us"))
+    .mockResolvedValue(run({ id: "run-13" }))
+  const { router } = renderRoute(ListRoute, "/pipelines")
+  fireEvent.click(await screen.findByRole("button", { name: "Run shop" }))
+
+  for (const name of ["prod-eu", "prod-us"]) {
+    const input = await screen.findByLabelText(`Type ${name} to confirm`)
+    expect(input).toHaveProperty("value", "")
+    expect(screen.getByRole("button", { name: "Deploy" })).toHaveProperty("disabled", true)
+    fireEvent.change(input, { target: { value: name } })
+    expect(start).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole("button", { name: "Deploy" }))
+  }
+
+  await waitFor(() => expect(router.state.location.pathname).toBe("/pipeline-runs/run-13"))
+  expect(start.mock.calls).toEqual([
+    ["ws-1", "p-1", []],
+    ["ws-1", "p-1", ["prod-eu", "prod-us"]],
+  ])
+})
+
+it("keeps the names already typed when another environment became protected meanwhile", async () => {
+  vi.spyOn(pipelineService, "getList").mockResolvedValue([pipeline()])
+  const start = vi
+    .spyOn(pipelineRunService, "start")
+    .mockRejectedValueOnce(confirmationRequired("prod-eu"))
+    .mockRejectedValueOnce(confirmationRequired("prod-us")) // the Api names only what is still missing
+    .mockResolvedValue(run({ id: "run-13" }))
+  const { router } = renderRoute(ListRoute, "/pipelines")
+  fireEvent.click(await screen.findByRole("button", { name: "Run shop" }))
+
+  for (const name of ["prod-eu", "prod-us"]) {
+    fireEvent.change(await screen.findByLabelText(`Type ${name} to confirm`), {
+      target: { value: name },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Deploy" }))
+  }
+
+  await waitFor(() => expect(router.state.location.pathname).toBe("/pipeline-runs/run-13"))
+  expect(start).toHaveBeenLastCalledWith("ws-1", "p-1", ["prod-eu", "prod-us"])
+})
+
+it("starts nothing when the confirmation is closed", async () => {
+  vi.spyOn(pipelineService, "getList").mockResolvedValue([pipeline()])
+  const start = vi
+    .spyOn(pipelineRunService, "start")
+    .mockRejectedValue(confirmationRequired("prod"))
+  renderRoute(ListRoute, "/pipelines")
+  fireEvent.click(await screen.findByRole("button", { name: "Run shop" }))
+  await screen.findByLabelText("Type prod to confirm")
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+
+  await waitFor(() => expect(screen.queryByLabelText("Type prod to confirm")).toBeNull())
+  expect(start).toHaveBeenCalledTimes(1)
 })
 
 it("offers neither Run nor Delete while a run is in progress", async () => {

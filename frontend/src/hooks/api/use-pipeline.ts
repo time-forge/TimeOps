@@ -123,11 +123,26 @@ export const useDeletePipeline = (workspaceId?: string, options?: ActionOptions)
   })
 }
 
+/** `confirmEnvironments`: the protected environments the user typed (`usePipelineStart` asks for them). */
+type StartVariables = { id: string; confirmEnvironments: string[] }
+
 export const useStartPipelineRun = (workspaceId?: string, options?: ActionOptions) => {
   const invalidate = useInvalidatePipelines()
   return useMutation({
     meta: options?.meta,
-    mutationFn: (pipelineId: string) => pipelineRunService.start(workspaceId!, pipelineId),
+    mutationFn: ({ id, confirmEnvironments }: StartVariables) =>
+      pipelineRunService.start(workspaceId!, id, confirmEnvironments),
+    onSuccess: invalidate,
+  })
+}
+
+/** `id`: the run whose version is deployed. */
+export const useDeployPipelineRun = (workspaceId?: string, options?: ActionOptions) => {
+  const invalidate = useInvalidatePipelines()
+  return useMutation({
+    meta: options?.meta,
+    mutationFn: ({ id, confirmEnvironments }: StartVariables) =>
+      pipelineRunService.deploy(workspaceId!, id, confirmEnvironments),
     onSuccess: invalidate,
   })
 }

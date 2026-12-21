@@ -41,7 +41,7 @@ export function PipelineEditor({
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">
-          Repositories and the Docker host are written by name. The tag must contain{" "}
+          Repositories, applications and the Docker host are written by name. The tag must contain{" "}
           <span className="font-mono">{"${{ run.number }}"}</span>, so no run overwrites the images
           of another.
         </p>
