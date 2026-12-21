@@ -12,9 +12,9 @@
 
 ## Global Constraints
 
-- Work in the main checkout on `main` (user's decision, 2026-12-20: the Docker work is committed, the tree was clean at `1719211`).
+- Work in the main checkout on `main` (user's decision, 2026-12-20: the Docker work is committed, the tree was clean at `034cb4e`).
 - **Never commit, merge, rebase or push.** Every task ends with a checkpoint: suite green, changes left uncommitted.
-- Line numbers here are from `e224dff`: search by symbol.
+- Line numbers here are from `58d71df`: search by symbol.
 - English only in the repository; no third-party product names. No magic strings: literals live in constants.
 - Names: `^[A-Z][A-Z0-9_]{0,99}$`, normalized with `SecretNames.Normalize`. Value: 1 to 4000 UTF-8 bytes, stored as given. At most 100 variable names per application (`App.FitsSecretNames`).
 - `${{ secrets.NAME }}`, `timeops.io/secrets-checksum` and `SecretPurposes.WorkspaceSecret` keep their exact behaviour. Existing secret tests stay green **unedited**, except where a task says a constructor gained a parameter.

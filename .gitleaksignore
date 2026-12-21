@@ -2,23 +2,17 @@
 # Add a line only for a value that is not a secret, or a secret that no longer opens anything, with the reason above it.
 
 # Test fixtures: SSH keys made for the tests, used against throwaway test containers only.
-d7ebaec0c4169324ac930ca71585cea100d3918e:backend/Tests/TimeOps.IntegrationTests/Fixtures/id_ed25519:private-key:1
-d7ebaec0c4169324ac930ca71585cea100d3918e:backend/Tests/TimeOps.Provisioning.Tests/Fixtures/Keys/id_ed25519:private-key:1
-d7ebaec0c4169324ac930ca71585cea100d3918e:backend/Tests/TimeOps.Provisioning.Tests/Fixtures/Keys/id_ecdsa:private-key:1
-d7ebaec0c4169324ac930ca71585cea100d3918e:backend/Tests/TimeOps.Provisioning.Tests/Fixtures/Keys/id_ed25519_encrypted:private-key:1
-d7ebaec0c4169324ac930ca71585cea100d3918e:backend/Tests/TimeOps.Provisioning.Tests/Fixtures/Keys/id_rsa:private-key:1
+aa402dcbcb3ee3b974beb95cd3a5f54dd7887564:backend/Tests/TimeOps.IntegrationTests/Fixtures/id_ed25519:private-key:1
+aa402dcbcb3ee3b974beb95cd3a5f54dd7887564:backend/Tests/TimeOps.Provisioning.Tests/Fixtures/Keys/id_ed25519:private-key:1
+aa402dcbcb3ee3b974beb95cd3a5f54dd7887564:backend/Tests/TimeOps.Provisioning.Tests/Fixtures/Keys/id_ecdsa:private-key:1
+aa402dcbcb3ee3b974beb95cd3a5f54dd7887564:backend/Tests/TimeOps.Provisioning.Tests/Fixtures/Keys/id_ed25519_encrypted:private-key:1
+aa402dcbcb3ee3b974beb95cd3a5f54dd7887564:backend/Tests/TimeOps.Provisioning.Tests/Fixtures/Keys/id_rsa:private-key:1
 
 # Test values: the test master key, made-up passwords, tokens and secret values, the RFC 6238 TOTP test key.
-4c34c44f701551f008c0a35db6bea47b391811be:backend/Tests/TimeOps.IntegrationTests/Infrastructure/TimeOpsApiFactory.cs:generic-api-key:45
-6e3256b3cc93b2037c2f3412bdd1b385e923578f:backend/Tests/TimeOps.Security.Tests/TwoFactor/TotpTests.cs:generic-api-key:11
-d903a4827124af4b892c5be0671c0ebe2b520127:backend/Tests/TimeOps.IntegrationTests/FeatureTests/DockerTest/DockerTemplateTests.cs:generic-api-key:251
-eb9cfe850d39d58078fd09535f8b31cf556b2c9b:backend/Tests/TimeOps.IntegrationTests/FeatureTests/DockerTest/DockerTemplateRendererTests.cs:generic-api-key:361
-26076454263b2b3ceba18274328e41e56d6d3a92:backend/Tests/TimeOps.IntegrationTests/FeatureTests/McpTest/McpClusterToolTests.cs:generic-api-key:24
-f793bb7cca648f2a645e4e10e1af4e0319845ec6:backend/Tests/TimeOps.IntegrationTests/FeatureTests/AppTest/SourceFormats.cs:generic-api-key:47
-f793bb7cca648f2a645e4e10e1af4e0319845ec6:backend/Tests/TimeOps.Kubernetes.Tests/KubeconfigInspectorTests.cs:generic-api-key:8
-
-# A development master key, committed 2026-11-26 in appsettings.json and removed the next day (855a619); the same
-# value served as the static MCP key of that time, since replaced by access tokens. Every installation sets its own
-# Encryption:MasterKey (AGENTS.md "Master key"), so this one opens nothing. Checked 2026-12-19 (docs/security.md SEC-86).
-d75928291e9ff6ee1db0286212bd082962623d71:backend/Src/TimeOps.Api/appsettings.json:generic-api-key:17
-2d61fc2bb02cc9eef1cd116dd6ec52ddaee35bba:backend/Src/TimeOps.Api/appsettings.json:generic-api-key:21
+a34a5363a83aafb6e6124b901f5845f367025e9d:backend/Tests/TimeOps.IntegrationTests/Infrastructure/TimeOpsApiFactory.cs:generic-api-key:45
+7b251893e2e798ebd99bdfb1541d13734cc45af6:backend/Tests/TimeOps.Security.Tests/TwoFactor/TotpTests.cs:generic-api-key:11
+8c546c236942c165d8e094bcad142cfca956cf73:backend/Tests/TimeOps.IntegrationTests/FeatureTests/DockerTest/DockerTemplateTests.cs:generic-api-key:251
+a20187448827c6a03932f15b44e104a3597ff22c:backend/Tests/TimeOps.IntegrationTests/FeatureTests/DockerTest/DockerTemplateRendererTests.cs:generic-api-key:361
+9ba052af2c8d345b6e1003c190cd7e79335bbfd5:backend/Tests/TimeOps.IntegrationTests/FeatureTests/McpTest/McpClusterToolTests.cs:generic-api-key:24
+681ddad9283035e571999a1189db24911e81b061:backend/Tests/TimeOps.IntegrationTests/FeatureTests/AppTest/SourceFormats.cs:generic-api-key:47
+681ddad9283035e571999a1189db24911e81b061:backend/Tests/TimeOps.Kubernetes.Tests/KubeconfigInspectorTests.cs:generic-api-key:8

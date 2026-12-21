@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Scans the whole git history for secrets with Gitleaks; a finding fails the job. Needs a checkout with the full
 # history (actions/checkout `fetch-depth: 0`). Findings are printed redacted, never with the secret.
-# Known findings (test fixtures, an old development key) are listed by fingerprint in .gitleaksignore, each with why.
+# Known findings (test fixtures and test values) are listed by fingerprint in .gitleaksignore, each with why.
 # Linux x64 runners only. To update: change the version, take the new checksum from the release's
 # gitleaks_<version>_checksums.txt (line linux_x64).
 set -euo pipefail

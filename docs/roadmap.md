@@ -20,7 +20,7 @@ It ships as two hosts over the same backend layers:
 | Phase | Scope | Sections |
 |---|---|---|
 | **1. Engine + Api + React** (first) | `TimeOps.Provisioning` engine, Api (provisioning endpoints, runs as jobs, SignalR, OpenAPI), React UI for servers/clusters/run logs; k3s single-node cluster | 0.3, 5 |
-| ~~2. Desktop app~~ | Dropped 2026-12-19: TimeOps is a PaaS that runs on a server (container image, Kubernetes); code in git history (last in commit `94fe0c3`) | — |
+| ~~2. Desktop app~~ | Dropped 2026-12-19: TimeOps is a PaaS that runs on a server (container image, Kubernetes); code in git history (last in commit `932f8b6`) | — |
 | 3. Platform features | GitHub, build, push, deploy; server mode with login; SQLite or Postgres | 1–4 |
 | Later | `timeops` CLI; k3s agents (multi-node), k3s HA, k8s (kubeadm) | 5.4, 5.7 |
 
@@ -895,7 +895,7 @@ Packages are added only when the code that needs them is written. Versions are p
 **Phase 2 – desktop app**: ~~Tauri v2 shell with the Api as sidecar~~, **dropped 2026-12-19**. A PaaS has to run all
 the time (deploys, health checks, scheduled work, webhooks); a desktop app stops with the laptop, and self-hosted
 platforms ship as a server install. The design stays in `docs/superpowers/specs/2026-11-27-desktop-app-design.md`, the
-code in git history (last in commit `94fe0c3`). **Windows** is not planned either: TimeOps runs on Linux servers
+code in git history (last in commit `932f8b6`). **Windows** is not planned either: TimeOps runs on Linux servers
 (`TimeOps.Sources` refuses Windows; `HelmTemplateRenderer` uses `UnixCreateMode`).
 
 **Phase 3 – platform features**

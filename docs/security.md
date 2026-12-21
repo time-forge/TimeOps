@@ -434,11 +434,10 @@ One review per class: find every place, fix, add tests that send the payloads.
   app (dropped 2026-12-19).
 - [x] **SEC-86 Secrets in the git history** · S · done 2026-12-19
   Before the repository goes public, every commit is searched for secrets, and every release and CI run searches again.
-  Audit 2026-12-19 (Gitleaks 8.30, 249 commits): **one real key**, a development `Encryption:MasterKey` in
-  `backend/Src/TimeOps.Api/appsettings.json` from 2026-11-26 until the file left git the next day (`855a619`); the
-  same value was the static MCP key of that time (since replaced by access tokens). It opens nothing: every
-  installation sets its own master key (`AGENTS.md` "Master key"), so the history is kept as it is (rotating a
-  master key: SEC-92). The 12 other findings are test values (fixture SSH keys, the test master key, made-up
+  Audit 2026-12-19 (Gitleaks 8.30): **one real key**, a development `Encryption:MasterKey` that had been in
+  `backend/Src/TimeOps.Api/appsettings.json` for a day. It is no longer in the history, and it opens nothing: every
+  installation sets its own master key (`AGENTS.md` "Master key"; rotating one: SEC-92).
+  The 12 other findings are test values (fixture SSH keys, the test master key, made-up
   passwords, the RFC 6238 TOTP key). Done: `.github/scripts/gitleaks.sh` (pinned version, checksum checked, output
   redacted) as the job `secret-scan` of `ci.yml` and `release.yml` (a finding tags no image); accepted findings by
   fingerprint in `.gitleaksignore`, each group with its reason. Checked in a Linux container: the repository scans
