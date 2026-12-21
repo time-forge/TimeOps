@@ -1,7 +1,7 @@
 # Releases and the container image
 
 TimeOps ships as **one container image**: the Api with the React UI embedded (`deploy/docker/Dockerfile`), published to
-Docker Hub as `ghcr.io/time-forge/timeops` for `linux/amd64` and `linux/arm64`.
+GitHub's container registry as `ghcr.io/time-forge/timeops` for `linux/amd64` and `linux/arm64`.
 
 ## Install on a server
 
@@ -54,8 +54,9 @@ docker run -d --name timeops -p 8080:8080 -v timeops-data:/data \
 ```
 
 `<version>`: the newest release, from [Releases](https://github.com/time-forge/TimeOps/releases) or
-[Docker Hub](https://hub.docker.com/r/ghcr.io/time-forge/timeops/tags) (a tag like `X.Y.Z` or `X.Y.Z-dev.N`). Always a fixed version, never
-`latest`: pre-releases get no `latest` tag, and a fixed tag decides when you upgrade.
+the [image page](https://github.com/time-forge/TimeOps/pkgs/container/timeops)
+(a tag like `X.Y.Z` or `X.Y.Z-dev.N`). Always a fixed version, never `latest`: pre-releases get no `latest` tag, and a
+fixed tag decides when you upgrade.
 
 Open `http://localhost:8080`: the first visit creates the first `system admin`.
 
@@ -331,8 +332,13 @@ If a step fails, no image tag is published (the per-architecture digests pushed 
 untagged), but the release you published stays visible. Either fix the cause and **Re-run failed jobs** (same commit),
 or delete the release and its tag and publish a new one.
 
-**Repository secrets** (Settings → Secrets and variables → Actions): `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a
-Docker Hub personal access token with Read & Write on `ghcr.io/time-forge/timeops`).
+**No repository secrets.** The workflow pushes to `ghcr.io` with the `GITHUB_TOKEN` GitHub gives every run; only the two
+jobs that push hold `packages: write`.
+
+**After the first release, make the image public.** GitHub creates a new package as private, so `docker pull` and
+`install.sh` fail for everyone else. Once: the account's **Packages** → `timeops` → **Package settings** → **Change
+visibility** → **Public**. Check it from a machine that is not logged in to `ghcr.io`:
+`docker pull ghcr.io/time-forge/timeops:<version>`. A public package cannot be made private again.
 
 ## Updating the pinned helm
 

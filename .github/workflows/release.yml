@@ -5,8 +5,9 @@
 #             summary page, report only; and runs the SSH and SFTP tests against a real OpenSSH container), frontend lint,
 #             typecheck, unit tests and build, hadolint on the Dockerfile, Gitleaks over the whole git history; the
 #             same checks as ci.yml
-#   image     the container image per architecture on native runners, pushed by digest to Docker Hub, smoke-tested
-#             and scanned (Trivy: a CRITICAL finding with a fix stops the release; HIGH is shown on the summary page)
+#   image     the container image per architecture on native runners, pushed by digest to GitHub's registry (ghcr.io),
+#             smoke-tested and scanned (Trivy: a CRITICAL finding with a fix stops the release; HIGH is shown on the
+#             summary page)
 #   manifest  after the tests passed: one multi-arch image tagged X.Y.Z, X.Y and latest (not for pre-releases)
 #   release   updates the published release: notes kept (generated when empty), the pull command added once,
 #             pre-release / latest set from the tag, the coverage summary attached (coverage-X.Y.Z.txt), the README
@@ -14,7 +15,8 @@
 # A tag in the wrong format or off main fails in `prepare` and publishes no image; failing tests tag no image. In both
 # cases the release stays as published: delete it (and its tag) or fix and re-run.
 # Pushing a tag alone publishes nothing.
-# Secrets: DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (a Docker Hub access token with Read & Write on the repository).
+# No secrets to set up: the jobs that push the image log in to ghcr.io with the run's own GITHUB_TOKEN
+# (`packages: write`, on those two jobs only).
 name: Release
 
 on:
@@ -186,6 +188,9 @@ jobs:
     needs: prepare
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: true
       matrix:
@@ -208,8 +213,9 @@ jobs:
             org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -277,6 +283,8 @@ jobs:
     needs: [prepare, backend-tests, dockerfile-lint, secret-scan, frontend-checks, image]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      packages: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -294,8 +302,9 @@ jobs:
           flavor: latest=auto
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Create the multi-arch image
         working-directory: ${{ runner.temp }}/digests

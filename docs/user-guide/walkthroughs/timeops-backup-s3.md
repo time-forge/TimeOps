@@ -29,7 +29,7 @@ checked on its own ([Back up the TimeOps database](../backup.md) for `VACUUM INT
 
 - The job runs **on the TimeOps node** (pod affinity): a `ReadWriteOnce` volume and SQLite's shared memory are only
   there. The TimeOps image is already on that node, so the init container starts without a pull; it only uses the
-  image's `sqlite3`, so its tag need not match the running TimeOps (it must exist on Docker Hub).
+  image's `sqlite3`, so its tag need not match the running TimeOps (it must exist in the registry).
 - The plaintext copy lives only in the pod's `emptyDir` and goes with the pod. The data volume is not mounted in the
   container that talks to the network.
 - The job never deletes: retention is a lifecycle rule on the bucket.
@@ -175,7 +175,7 @@ key and the master key.
 | Symptom | Likely cause |
 |---|---|
 | Job pod `Pending` | No node with a TimeOps pod (TimeOps stopped or scaled to 0): the pod affinity has nowhere to go |
-| `snapshot`: `ImagePullBackOff` | The image tag no longer exists on Docker Hub: use the tag of `timeops.yaml` |
+| `snapshot`: `ImagePullBackOff` | The image tag does not exist in the registry: use the tag of `timeops.yaml` |
 | `snapshot`: `unable to open database file` | Wrong `claimName`, or TimeOps uses PostgreSQL (then use `pg_dump`, [backup guide](../backup.md#postgresql)) |
 | `snapshot`: `database is locked` | A long write held the lock past 30 s: the job retries (`backoffLimit: 2`) |
 | `upload`: `age: error: … recipient` | `AGE_RECIPIENT` still holds the placeholder or is not a valid `age1…` key |

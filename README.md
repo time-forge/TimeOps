@@ -136,7 +136,7 @@ docker run -d --name timeops -p 8080:8080 -v timeops-data:/data \
 ```
 
 `<version>`: the newest release, from [Releases](https://github.com/time-forge/TimeOps/releases) or
-[Docker Hub](https://hub.docker.com/r/ghcr.io/time-forge/timeops/tags). Always a fixed version, never `latest`.
+the [image page](https://github.com/time-forge/TimeOps/pkgs/container/timeops). Always a fixed version, never `latest`.
 Kubernetes install, the master key, upgrades: [docs/releases.md](docs/releases.md). Backups of TimeOps itself:
 [docs/user-guide/backup.md](docs/user-guide/backup.md).
 
