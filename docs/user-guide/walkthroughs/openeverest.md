@@ -181,13 +181,13 @@ databases: never expose it without TLS, and only to the people who run databases
 | Resources | 1 node to start (3, on 3 nodes, for production), a size preset |
 | Scheduled backups | Backup type **Logical**, storage `s3-backup`, a daily schedule (the time is your local time), **retention 7** (`0` keeps every copy forever); **PITR on** |
 | Monitoring | Leave off: it needs a PMM server ("monitoring endpoint"); backups and PITR work without it |
+| Advanced | Exposure: internal (ClusterIP) |
 
 PostgreSQL adds **PG Bouncer** (a connection pooler between the applications and PostgreSQL; the connection details
 point to it). Give it **Custom, 0.2 CPU** and the small memory preset: with "Sync requests with limits" on, every pod
 reserves its limit, and the preset's 1 CPU for a pooler can leave the database `Pending` on a small node. A
 PostgreSQL database also runs a `repo-host` pod (pgBackRest), and takes its first full backup as soon as it is
 created.
-| Advanced | Exposure: internal (ClusterIP) |
 
 Create, and wait for **Up**.
 
