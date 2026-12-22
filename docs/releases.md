@@ -280,6 +280,8 @@ cosign verify ghcr.io/time-forge/timeops:<version> \
 Both fail for an image built anywhere else. The same attestation is attached to the GitHub release as
 `timeops-<version>.sigstore.json` (a Sigstore bundle), for checks without the registry's copy:
 `gh attestation verify oci://ghcr.io/time-forge/timeops:<version> --repo time-forge/TimeOps --bundle timeops-<version>.sigstore.json`.
+Its signed SLSA provenance is attached once more as `timeops-<version>.intoto.jsonl` (the in-toto envelope alone, one
+JSON line), the format SLSA tools read; it is not a second, separate attestation.
 
 The image also carries, per architecture, an **SBOM** (SPDX: every package in it) and the **full build provenance**
 (BuildKit, `mode=max`: base images, build arguments, the source commit). Read them with:
@@ -315,6 +317,9 @@ commit. CI publishes nothing:
 - hadolint on `deploy/docker/Dockerfile` (a rule that does not fit is ignored next to the line, with the reason);
 - Gitleaks over the whole git history (`.github/scripts/gitleaks.sh`; a finding fails the run, printed redacted; a
   checked finding that is no secret goes into `.gitleaksignore` by fingerprint, with the reason);
+- **locked restore**: every `dotnet` job (GitHub Actions sets `CI=true`, `backend/Directory.Build.props`) and the
+  image build restore against the committed `packages.lock.json` files: a package whose version or hash differs, or a
+  lock file left out of date, fails the run;
 - **dependency audit**: `dotnet list package --vulnerable --include-transitive` fails the run on any NuGet package with
   a known vulnerability, `pnpm audit --audit-level high` on a high or critical one in `pnpm-lock.yaml`. Fix it by
   raising the version in `backend/Directory.Packages.props` or `frontend/package.json` (a transitive package:
@@ -361,8 +366,8 @@ suffix: `v0.1.0`, `v0.1.1`, `v0.2.0-rc.1`. `0.1.0`, `v0.1` or `release-1` are re
      then signs it with cosign and attests it ([verify an image](#verify-an-image));
    - updates the release: your title and notes stay (generated notes when empty), the `docker pull` section is added
      once, **the tag** decides pre-release / latest (`-rc.1`, `-dev.2` → pre-release, whatever was ticked), and the
-     coverage summary is attached as `coverage-X.Y.Z.txt`, the attestation as `timeops-X.Y.Z.sigstore.json`, and the
-     README coverage badges are published.
+     coverage summary is attached as `coverage-X.Y.Z.txt`, the attestation as `timeops-X.Y.Z.sigstore.json` and
+     its provenance as `timeops-X.Y.Z.intoto.jsonl`, and the README coverage badges are published.
 
 Pushing a tag with git publishes nothing; only a published release does. Saving a draft does not start the workflow.
 

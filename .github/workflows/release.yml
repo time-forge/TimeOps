@@ -12,8 +12,8 @@
 #   manifest  after the tests passed: one multi-arch image tagged X.Y.Z, X.Y and latest (not for pre-releases), signed
 #             with cosign (keyless: the run's GitHub identity, Sigstore) and given a GitHub build attestation
 #   release   updates the published release: notes kept (generated when empty), the pull command added once,
-#             pre-release / latest set from the tag, the coverage summary (coverage-X.Y.Z.txt) and the attestation
-#             bundle (timeops-X.Y.Z.sigstore.json) attached, the README
+#             pre-release / latest set from the tag, the coverage summary (coverage-X.Y.Z.txt), the attestation
+#             bundle (timeops-X.Y.Z.sigstore.json) and its provenance (timeops-X.Y.Z.intoto.jsonl) attached, the README
 #             coverage badges published (branch `badges`, .github/scripts/push-badges.sh)
 # A tag in the wrong format or off main fails in `prepare` and publishes no image; failing tests tag no image. In both
 # cases the release stays as published: delete it (and its tag) or fix and re-run.
@@ -203,7 +203,7 @@ jobs:
         working-directory: backend
         # `dotnet list package --vulnerable` exits 0 even when it finds one: its report is what decides.
         run: |
-          dotnet restore TimeOps.slnx
+          dotnet restore TimeOps.slnx --locked-mode
           dotnet list TimeOps.slnx package --vulnerable --include-transitive | tee audit.txt
           if grep -q "has the following vulnerable packages" audit.txt; then
             echo "::error::A NuGet package has a known vulnerability (see the list above)."
@@ -380,6 +380,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/attestation"
           cp "$BUNDLE" "$RUNNER_TEMP/attestation/timeops-$VERSION.sigstore.json"
+          # The same signed provenance as an in-toto envelope (one JSON line), the format SLSA tools read.
+          jq -ce '.dsseEnvelope' "$BUNDLE" > "$RUNNER_TEMP/attestation/timeops-$VERSION.intoto.jsonl"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: attestation
@@ -427,7 +429,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.prepare.outputs.version }}
-        run: gh release upload "$TAG" "$RUNNER_TEMP/attestation/timeops-$VERSION.sigstore.json" --clobber
+        run: |
+          gh release upload "$TAG" --clobber \
+            "$RUNNER_TEMP/attestation/timeops-$VERSION.sigstore.json" \
+            "$RUNNER_TEMP/attestation/timeops-$VERSION.intoto.jsonl"
       - name: Update the release
         env:
           GH_TOKEN: ${{ github.token }}
