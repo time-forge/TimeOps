@@ -66,4 +66,5 @@ Out of scope:
 - missing hardening headers or best practices without a concrete attack;
 - vulnerabilities in dependencies that TimeOps does not use in an exploitable way (report those upstream).
 
-The security plan and what is already in place: `docs/security.md`.
+The security plan and what is already in place: `docs/security.md`. What TimeOps protects, the threat model and the
+trust boundaries: `docs/assurance-case.md`.

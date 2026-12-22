@@ -488,8 +488,10 @@ One review per class: find every place, fix, add tests that send the payloads.
 
 ## 11. Process and tests
 
-- [ ] **SEC-100 `SECURITY.md`** · S
+- [x] **SEC-100 `SECURITY.md`** · S · done 2026-12-22
   Threat model: roles and what each can already do, in scope / out of scope, intended behaviour, how to report.
+  Done: `SECURITY.md` (how to report, response times, in and out of scope) and [assurance case](assurance-case.md)
+  (assets, threat model per role, trust boundaries, design principles, weaknesses countered, evidence, known gaps).
 - [x] **SEC-101 Security test layout** · S · with SEC-01 · done 2026-12-17
   Trait `Category=Security` (`TestTraits.cs`) on every security test, engine tests included (`dotnet test --solution TimeOps.slnx
   --filter-trait "Category=Security"`). What protects the whole installation is in

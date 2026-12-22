@@ -1,7 +1,8 @@
 # Contributing to TimeOps
 
 Thank you for helping. TimeOps is in development, so bug reports and feedback are as useful as code. Please use
-English in issues, pull requests, code and documentation.
+English in issues, pull requests, code and documentation. Everyone who takes part follows the
+[code of conduct](CODE_OF_CONDUCT.md); who decides what is in [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Security problems
 

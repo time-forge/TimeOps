@@ -160,6 +160,7 @@ Kubernetes install, the master key, upgrades: [docs/releases.md](docs/releases.m
 - [Developer guide](docs/developer-guide/README.md): how TimeOps is built and how to change it.
 - [Roadmap](docs/roadmap.md): what is built and what comes next.
 - [Security](docs/security.md) and [SECURITY.md](SECURITY.md): the security plan and how to report a vulnerability.
+- [Assurance case](docs/assurance-case.md): what TimeOps protects, from whom, and why we believe it holds.
 
 ## Develop
 
@@ -170,7 +171,8 @@ Kubernetes install, the master key, upgrades: [docs/releases.md](docs/releases.m
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) explains how to report a problem, what
-a change needs and how to send it.
+a change needs and how to send it. Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md); how
+decisions are made is in [GOVERNANCE.md](GOVERNANCE.md).
 
 ## License
 

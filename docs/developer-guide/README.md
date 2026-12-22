@@ -25,5 +25,6 @@ problem or send a change, start with [CONTRIBUTING.md](../../CONTRIBUTING.md).
 | MCP server for AI agents | [mcp.md](../mcp.md) |
 | UI layout, components and design tokens | [ui.md](../ui.md) |
 | Security plan | [security.md](../security.md) |
+| Threat model, trust boundaries, why the design holds | [assurance-case.md](../assurance-case.md) |
 | Container image, CI and releases | [releases.md](../releases.md) |
 | What is built and what comes next | [roadmap.md](../roadmap.md) |
