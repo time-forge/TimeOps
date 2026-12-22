@@ -22,7 +22,24 @@ Apache-2.0 with no proprietary parts.
 > [back up its database](docs/user-guide/backup.md) before every update. Bug reports and feedback are welcome in
 > [Issues](https://github.com/time-forge/TimeOps/issues).
 
-<!-- Screenshots: Overview, Docker app, Kubernetes application tree, Provisioning run (light / dark). -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/docker-app-dark.png">
+  <img alt="A Docker app in TimeOps: its services, containers, volumes and networks as a graph, with live CPU and memory" src="docs/images/screenshots/docker-app-light.png">
+</picture>
+
+<details>
+<summary>More screenshots</summary>
+
+**Templates:** ready-made Docker apps to deploy on a Docker host.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/templates-dark.png">
+  <img alt="The Templates page: a grid of ready-made Docker apps such as Appsmith, ClickHouse and Directus" src="docs/images/screenshots/templates-light.png">
+</picture>
+
+</details>
+
+<!-- More screenshots later: Overview, Kubernetes application tree, Provisioning run (light / dark). -->
 
 ## Why TimeOps
 
