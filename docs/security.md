@@ -356,6 +356,15 @@ One review per class: find every place, fix, add tests that send the payloads.
 
 ## 7. Servers (SSH)
 
+- [x] **SEC-106 Modern SSH algorithms only** · S · done 2026-12-22
+  SSH.NET offered SHA-1 key exchanges (`diffie-hellman-group1-sha1`: 1024 bits) and signatures (`ssh-rsa`), CBC and 3DES
+  ciphers and SHA-1 MACs by default, so a server offering only those was accepted (proved against OpenSSH by
+  `RealSshTests`). Now every connection goes through `SshAlgorithms.Restrict` (`SshNetConnection`), and RSA keys under
+  2048 bits are refused, the server's host key during the handshake and the user's key on save and on every connection
+  (`SshKeyInspector.Load`). Tests: `SshAlgorithmsTests`, `SshKeyInspectorTests`, `RealSshTests`
+  (`Connect_ServerOfferingOnlyWeakAlgorithms_IsRefused`, `Connect_RsaHostKeyShorterThan2048Bits_IsRefused`). Users:
+  `docs/user-guide/servers.md` (OpenSSH 7.4 or newer). TOTP keeps HMAC-SHA1: RFC 6238 and every authenticator app use it,
+  and HMAC is not affected by SHA-1 collisions.
 - [ ] **SEC-60 Profile `ssh-hardening`** · M
   Keys only (`PasswordAuthentication no`, `KbdInteractiveAuthentication no`), `PermitRootLogin no`, `AllowUsers`,
   modern algorithms, `MaxAuthTries`, forwarding off (on for the TimeOps user through `Match User` if the SSH tunnel is

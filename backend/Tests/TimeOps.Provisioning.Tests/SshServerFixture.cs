@@ -17,7 +17,8 @@ public sealed class SshServerFixture : IAsyncLifetime
 
     private const string Image = "alpine:3.21";
     private const string Password = "Sftp-Passw0rd!";
-    private const string Config = "/etc/ssh/sshd_config";
+    public const string ConfigPath = "/etc/ssh/sshd_config";
+    private const string Config = ConfigPath;
     private const string Restarted = "restarted";
     private const int MaxAttempts = 60;
 

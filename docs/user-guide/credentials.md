@@ -11,7 +11,7 @@ Secrets are stored encrypted and **never shown again**: not on the page, not in 
 
 | Kind | What you enter | Used by |
 |---|---|---|
-| **SSH key** | Private key (paste or *Load from file*), passphrase if it has one | Servers |
+| **SSH key** | Private key (paste or *Load from file*), passphrase if it has one; Ed25519, ECDSA or RSA of at least 2048 bits ([requirements](servers.md)) | Servers |
 | **Username & password** | Username and password | Servers (they log in as the server's own SSH username), Git repositories over HTTPS |
 | **Token** | Token, username optional | Git repositories (GitHub, GitLab, Bitbucket, Azure DevOps…) |
 

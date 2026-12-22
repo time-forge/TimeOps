@@ -9,6 +9,10 @@ developers of TimeOps (see the [developer guide](../developer-guide/README.md) f
 - [Update](server/update.md): run the script again; go back to the previous version
 - [Troubleshooting](server/troubleshooting.md): a server with only IPv6, port 8080 taken, ports 80 / 443 taken by an old proxy
 
+## Servers
+
+- [Requirements](servers.md): what a server TimeOps manages needs (Linux, OpenSSH 7.4+, keys); old servers that fail to connect
+
 ## Files
 
 - [Files on a server](files.md): browse, upload, download, rename, delete over SFTP; "Permission denied"

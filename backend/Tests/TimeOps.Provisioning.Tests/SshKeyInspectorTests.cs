@@ -1,4 +1,5 @@
 using TimeOps.Provisioning.Ssh;
+using TimeOps.Security.Tests;
 using Xunit;
 
 namespace TimeOps.Provisioning.Tests;
@@ -40,6 +41,21 @@ public sealed class SshKeyInspectorTests
         var error = Assert.Throws<SshConnectException>(() => SshKeyInspector.Inspect(Key("id_ed25519_encrypted"), passphrase));
 
         Assert.Equal(SshFailure.InvalidKey, error.Failure);
+    }
+
+    [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public void Inspect_RsaKeyShorterThan2048Bits_IsInvalid()
+    {
+        // Made here, not a fixture file: a committed private key is a Gitleaks finding.
+        using var rsa = System.Security.Cryptography.RSA.Create(1024);
+        var key = rsa.ExportRSAPrivateKeyPem();
+
+        var error = Assert.Throws<SshConnectException>(() => SshKeyInspector.Inspect(key, passphrase: null));
+
+        Assert.Equal(SshFailure.InvalidKey, error.Failure);
+        Assert.Contains("2048", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(key.Trim().Split('\n')[1], error.Message, StringComparison.Ordinal);
     }
 
     [Theory]

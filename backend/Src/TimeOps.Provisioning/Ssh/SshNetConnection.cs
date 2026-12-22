@@ -14,6 +14,8 @@ internal static class SshNetConnection
     private const string TimeoutMessage = "The server did not answer in time.";
     private const string AuthFailedMessage = "Authentication failed: the user name, password or key was rejected.";
     private const string HostKeyMismatchMessage = "The server's host key does not match the trusted key.";
+    private const string ShortHostKeyMessage =
+        "The server's RSA host key is shorter than 2048 bits. Give the server an Ed25519 key, or an RSA key of at least 2048 bits.";
     private const string UnknownAuthMessage = "Unknown SSH authentication.";
 
     /// <summary>
@@ -25,12 +27,16 @@ internal static class SshNetConnection
         where TClient : BaseClient
     {
         var info = new ConnectionInfo(target.Host, target.Port, target.Username, AuthenticationMethods(target)) { Timeout = timeout };
+        SshAlgorithms.Restrict(info);
         var client = create(info);
         HostKeyInfo? presented = null;
+        var shortHostKey = false;
         client.HostKeyReceived += (_, e) =>
         {
             presented = new HostKeyInfo(e.HostKeyName, SshKeyInspector.FingerprintPrefix + e.FingerPrintSHA256);
-            e.CanTrust = expectedFingerprint is null || string.Equals(presented.Fingerprint, expectedFingerprint, StringComparison.Ordinal);
+            shortHostKey = SshAlgorithms.IsTooShort(e.HostKeyName, e.KeyLength);
+            e.CanTrust = !shortHostKey
+                && (expectedFingerprint is null || string.Equals(presented.Fingerprint, expectedFingerprint, StringComparison.Ordinal));
         };
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -45,6 +51,7 @@ internal static class SshNetConnection
             var known = translate?.Invoke(info, error);
             client.Dispose();
             if (ct.IsCancellationRequested) throw;
+            if (shortHostKey) throw new SshConnectException(SshFailure.Unreachable, ShortHostKeyMessage, presented);
             throw known ?? Map(error, presented, expectedFingerprint);
         }
     }

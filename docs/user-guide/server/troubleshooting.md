@@ -1,5 +1,7 @@
 # Troubleshooting TimeOps on a server
 
+A server that TimeOps manages fails to connect because it is old: see [Servers: requirements](../servers.md).
+
 > **Example values.** `203.0.113.10` and `2001:db8::10` stand for your server's IPv4 and IPv6 addresses.
 
 ## "Network is unreachable" when adding a server by IPv6

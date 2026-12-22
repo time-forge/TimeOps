@@ -33,6 +33,8 @@ expression with `\z`, because `$` also accepts a newline at the end.
 - **Secrets** never reach logs, errors, command lines, URLs or answers. Compare them with
   `CryptographicOperations.FixedTimeEquals`; create them with `RandomNumberGenerator`.
 - **SSH host keys** are pinned: a changed fingerprint refuses the connection.
+- **SSH algorithms:** every connection goes through `SshNetConnection`, which removes SHA-1, CBC and 3DES (`SshAlgorithms`).
+  Never add them back, and never open an SSH.NET client another way. RSA keys need at least 2048 bits.
 
 ## Test like an attacker
 

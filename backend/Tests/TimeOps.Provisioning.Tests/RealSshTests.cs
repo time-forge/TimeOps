@@ -54,6 +54,39 @@ public sealed class RealSshTests(SshServerFixture server) : IAsyncLifetime
         Assert.Equal(SshFailure.AuthFailed, await FailureAsync(() => new SshNetConnector().ConnectAsync(target, server.Fingerprint, Timeout, Ct)));
     }
 
+    /// <summary>A server that offers only one weak algorithm of a kind: TimeOps finds nothing in common and stops.</summary>
+    [Theory]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    [InlineData("KexAlgorithms diffie-hellman-group14-sha1")]
+    [InlineData("Ciphers aes128-cbc")]
+    [InlineData("Ciphers 3des-cbc")]
+    [InlineData("Ciphers aes128-ctr\\nMACs hmac-sha1")]
+    [InlineData("HostKeyAlgorithms ssh-rsa\\nHostKey /etc/ssh/ssh_host_rsa_key")]
+    public async Task Connect_ServerOfferingOnlyWeakAlgorithms_IsRefused(string settings)
+    {
+        await server.RootAsync($"printf '{settings}\\n' | cat - {SshServerFixture.ConfigPath} > /tmp/c && mv /tmp/c {SshServerFixture.ConfigPath}"
+            + " && kill -HUP 1 && sleep 1");
+
+        var error = await Assert.ThrowsAsync<SshConnectException>(() => new SshNetConnector().ConnectAsync(server.Target, null, Timeout, Ct));
+
+        Assert.Equal(SshFailure.Unreachable, error.Failure);
+    }
+
+    [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task Connect_RsaHostKeyShorterThan2048Bits_IsRefused()
+    {
+        await server.RootAsync("rm -f /tmp/weak_rsa* && ssh-keygen -q -t rsa -b 1024 -N '' -f /tmp/weak_rsa"
+            + $" && printf 'HostKey /tmp/weak_rsa\\n' | cat - {SshServerFixture.ConfigPath} > /tmp/c && mv /tmp/c {SshServerFixture.ConfigPath}"
+            + " && kill -HUP 1 && sleep 1");
+
+        var error = await Assert.ThrowsAsync<SshConnectException>(() => new SshNetConnector().ConnectAsync(server.Target, null, Timeout, Ct));
+
+        Assert.Equal(SshFailure.Unreachable, error.Failure);
+        Assert.Contains("2048", error.Message, StringComparison.Ordinal);
+        Assert.StartsWith("rsa-sha2", error.PresentedHostKey!.Algorithm, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Connect_WithAuthorizedKey_LogsIn()
     {
