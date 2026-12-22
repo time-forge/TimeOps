@@ -4,6 +4,7 @@
 ![Line coverage](https://github.com/time-forge/TimeOps/raw/badges/badge_linecoverage.svg)
 ![Branch coverage](https://github.com/time-forge/TimeOps/raw/badges/badge_branchcoverage.svg)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18462/badge)](https://www.bestpractices.dev/projects/18462)
 
 **TimeOps is an open-source, self-hosted platform that takes a bare server all the way to running applications:
 provision it over SSH, deploy to Docker, or grow into Kubernetes, all from one UI.**
