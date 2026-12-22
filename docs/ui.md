@@ -27,8 +27,8 @@ bottom dock" below.
     `--surface` / `--surface-hover` (cards, toolbars, lists), `--raised` (a row or panel on a surface), `--field`
     (inputs, segmented controls). `tint` / `tint-strong` mix a `--tint-color`
     into the shell colour.
-  - Light: white shell on lavender `#f3f2fa`; dark (default): deep navy `#13161f` on `#0b0d14`. No ambient glow, no
-    glass: surfaces are opaque.
+  - Light: white shell on lavender `#f3f2fa`; dark (default): cool slate, shell `#0d1017` on `#090b10`, cards
+    `#10141d`, borders `#1a2130`. No ambient glow, no glass: surfaces are opaque.
   - Fonts: Plus Jakarta Sans (text), JetBrains Mono (mono), bundled with `@fontsource` (no CDN: the UI works without
     internet access).
   - Switching: header Sun/Moon menu (Light · Dark · System) and "Toggle theme" in ⌘K. The choice is stored in
