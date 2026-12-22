@@ -1,6 +1,8 @@
 # TimeOps
 
+[![Version](https://img.shields.io/github/v/release/time-forge/TimeOps?include_prereleases&sort=semver)](https://github.com/time-forge/TimeOps/releases)
 [![Release](https://github.com/time-forge/TimeOps/actions/workflows/release.yml/badge.svg?event=release)](https://github.com/time-forge/TimeOps/actions/workflows/release.yml)
+[![CodeQL](https://github.com/time-forge/TimeOps/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/time-forge/TimeOps/security/code-scanning)
 ![Line coverage](https://github.com/time-forge/TimeOps/raw/badges/badge_linecoverage.svg)
 ![Branch coverage](https://github.com/time-forge/TimeOps/raw/badges/badge_branchcoverage.svg)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
