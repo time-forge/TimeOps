@@ -425,7 +425,7 @@ One review per class: find every place, fix, add tests that send the payloads.
   Node 22 get no major version), alerts and security updates on in the repository settings; CI on its pull requests by
   hand (automatic runs turned off 2026-12-19, too many; on again for every pull request since 2026-12-22, SEC-80). First catch: YamlDotNet 18.1 brought a depth limit of its own, one below
   `YamlLimits.MaxDepth` (SEC-57) and with an exception callers do not expect; `YamlLimits.Load` now sets it one above.
-- [~] **SEC-82 Image integrity** · M · started 2026-12-19
+- [x] **SEC-82 Image integrity** · M · started 2026-12-19 · done 2026-12-22
   Base images pinned by digest, image scan in the release, SBOM and provenance, keyless signing (cosign).
   2026-12-19: the three base images of `deploy/docker/Dockerfile` are pinned by tag and digest (Dependabot proposes the
   new digest when a tag moves). Image scan in the release (Trivy 0.77, after the smoke test,
@@ -437,8 +437,9 @@ One review per class: find every place, fix, add tests that send the payloads.
   architecture's image; the job `manifest` signs the multi-arch digest with cosign (keyless, the run's OIDC identity;
   `id-token: write` on that job only, no key to keep) and adds a GitHub build attestation, also attached to the release
   as `timeops-X.Y.Z.sigstore.json`. How to check: [releases](releases.md#verify-an-image). The release also runs the
-  dependency audit of SEC-80 now. To check off once the first signed release (`v0.1.0-dev.2`) verifies with both
-  commands.
+  dependency audit of SEC-80 now. Checked on `v0.1.0-dev.2`: `gh attestation verify` and `cosign verify` pass (SLSA
+  provenance v1 naming `release.yml` at the tag and its commit; the signature in the transparency log), and both refuse
+  another repository or identity; the SBOM (SPDX 2.3) and the BuildKit provenance are readable for each architecture.
 - ~~**SEC-83 Desktop release integrity**~~ dropped 2026-12-19: the desktop app was dropped ([roadmap](roadmap.md)).
   It was: signed `SHA256SUMS`, updater key in a protected environment with approval, Developer ID signing on macOS.
 - [~] **SEC-84 Repository protection** · S · started 2026-12-19
