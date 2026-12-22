@@ -289,8 +289,8 @@ the release's (`release.yml`), on the tagged commit. CI publishes nothing:
   seven test projects (a line counts as covered when any of them runs it); EF migrations, test projects and generated
   code are left out (`backend/coverage.settings.xml`). Locally: [testing](developer-guide/testing.md#code-coverage).
 
-**README badges:** the release's status, and the line and branch coverage of the newest release
-(`badge_linecoverage.svg`, `badge_branchcoverage.svg`, drawn by `.github/scripts/coverage-badge.sh`: whole percents
+**README badges:** the release's status, and the line coverage of the newest release (`badge_linecoverage.svg`;
+`badge_branchcoverage.svg` is drawn too but not shown in the README; both drawn by `.github/scripts/coverage-badge.sh`: whole percents
 rounded half up, 95.5 → 96). After the tests and images passed, the job `release` force-pushes them as the one commit
 of the branch `badges` (`.github/scripts/push-badges.sh`); a failed release leaves the last ones. Never merge `badges`.
 To redraw them without running tests, after a change to how they look: **Actions → Coverage badges → Run workflow**
