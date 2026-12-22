@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
 using TimeOps.Api.Endpoints;
+using TimeOps.Application.Abstractions;
 using TimeOps.Application.Common;
 using TimeOps.Application.Features.Environments;
 using TimeOps.Application.Features.Pipelines;
@@ -141,6 +143,18 @@ public sealed class PipelineDeployTests(PipelineApiFactory api) : IClassFixture<
     private static async Task NeedsAsync(HttpResponseMessage response, string permission) =>
         Assert.Contains(permission, (await ApiAssert.Error(response, HttpStatusCode.Forbidden, WorkspaceErrors.Codes.PermissionRequired)).Message,
             StringComparison.Ordinal);
+
+    /// <summary>Waits until a cancel reached the run executing in the Api (the in-process token, not the table).</summary>
+    private async Task CancelRequestedAsync(Guid runId)
+    {
+        var cancellation = api.Services.GetRequiredService<IRunCancellation>();
+        var deadline = DateTime.UtcNow + WaitLimit;
+        while (!cancellation.WasCancelledByUser(runId))
+        {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException($"Run {runId} was not cancelled.");
+            await Task.Delay(20, Ct); // polling for a state, not a timing assertion
+        }
+    }
 
     /// <summary>The next command on the host waits for <c>Release</c>.</summary>
     private (TaskCompletionSource Release, TaskCompletionSource Executing) HoldNextCommand(Shop shop)
@@ -316,8 +330,11 @@ public sealed class PipelineDeployTests(PipelineApiFactory api) : IClassFixture<
         var (release, executing) = HoldNextCommand(shop);
         var started = await ApiAssert.Success<PipelineRunResponse>(await PostRunAsync(shop.Ws, id));
         await executing.Task.WaitAsync(WaitLimit, Ct);
+        var apply = (await WaitAsync(shop.Ws, started.Id, d => d.Steps[1].Children.Count == 1)).Steps[1].Children[0].RunId;
 
         await ApiAssert.Success<PipelineRunResponse>(await shop.Ws.Client.PostAsync($"{RunUrl(shop.Ws, started.Id)}/cancel", null, Ct));
+        // The pipeline worker passes the cancel on to the apply after the request returns: release the command only then.
+        await CancelRequestedAsync(apply);
         release.SetResult();
         var done = await WaitAsync(shop.Ws, started.Id);
 

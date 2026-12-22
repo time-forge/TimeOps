@@ -11,7 +11,10 @@ namespace TimeOps.Sources.Tests.Support;
 /// </summary>
 public sealed class HttpGitServer : IAsyncDisposable
 {
-    private readonly HttpListener _listener = new();
+    /// <summary>Tries before giving up: another process can take the probed port before the listener binds it.</summary>
+    private const int BindAttempts = 5;
+
+    private readonly HttpListener _listener;
     private readonly string _projectRoot;
     private readonly string _backend;
     private readonly Task _loop;
@@ -22,13 +25,31 @@ public sealed class HttpGitServer : IAsyncDisposable
         _projectRoot = projectRoot;
         ExpectedAuthorization = expectedAuthorization;
         _backend = Path.Combine(RunGit("--exec-path").Trim(), "git-http-backend");
-        var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        Port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        probe.Stop();
-        _listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
-        _listener.Start();
+        (_listener, Port) = Listen();
         _loop = Task.Run(LoopAsync);
+    }
+
+    /// <summary><see cref="HttpListener"/> cannot bind port 0: probe a free port, bind it, and probe again when it was taken.</summary>
+    private static (HttpListener Listener, int Port) Listen()
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var probe = new TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+            var listener = new HttpListener();
+            listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+            try
+            {
+                listener.Start();
+                return (listener, port);
+            }
+            catch (HttpListenerException) when (attempt < BindAttempts)
+            {
+                listener.Close();
+            }
+        }
     }
 
     public int Port { get; }
