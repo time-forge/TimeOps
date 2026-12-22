@@ -260,6 +260,37 @@ work together: the new server must run with the same key, or TimeOps stops at st
 Docker instead of Kubernetes: put the backup as `timeops.db` in the new volume, then start the container with
 `-e Encryption__MasterKey=<the saved string>` (or the key file) and the same or a newer image.
 
+## Verify an image
+
+Every released image (`X.Y.Z`, and the tags that point to it) is **signed** and carries a **build attestation**, made
+by the release workflow with the run's own GitHub identity (Sigstore, keyless: there is no key to leak). A valid
+signature proves the image was built by `release.yml` of this repository from a `v…` tag, and not changed since. Check
+it before you install or upgrade, with either tool:
+
+```bash
+# GitHub CLI: the attestation (who built it, from which commit and workflow)
+gh attestation verify oci://ghcr.io/time-forge/timeops:<version> --repo time-forge/TimeOps
+
+# cosign: the signature
+cosign verify ghcr.io/time-forge/timeops:<version> \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/time-forge/TimeOps/\.github/workflows/release\.yml@refs/tags/v'
+```
+
+Both fail for an image built anywhere else. The same attestation is attached to the GitHub release as
+`timeops-<version>.sigstore.json` (a Sigstore bundle), for checks without the registry's copy:
+`gh attestation verify oci://ghcr.io/time-forge/timeops:<version> --repo time-forge/TimeOps --bundle timeops-<version>.sigstore.json`.
+
+The image also carries, per architecture, an **SBOM** (SPDX: every package in it) and the **full build provenance**
+(BuildKit, `mode=max`: base images, build arguments, the source commit). Read them with:
+
+```bash
+docker buildx imagetools inspect ghcr.io/time-forge/timeops:<version> --format '{{ json (index .SBOM "linux/amd64").SPDX }}'
+docker buildx imagetools inspect ghcr.io/time-forge/timeops:<version> --format '{{ json (index .Provenance "linux/amd64").SLSA }}'
+```
+
+Images published before 0.1.0-dev.2 are not signed.
+
 ## Build it locally
 
 ```bash
@@ -273,16 +304,21 @@ The Dockerfile builds the UI (`pnpm build`), embeds `frontend/dist` into `TimeOp
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs **by hand only** (**Actions → CI → Run workflow**, on any branch, a Dependabot one
-included): pushes and pull requests run nothing for now (too many runs); its `on:` block keeps both triggers commented
-out. Test a Dependabot pull request before merging it by running CI on its branch. The checks that gate a version are
-the release's (`release.yml`), on the tagged commit. CI publishes nothing:
+`.github/workflows/ci.yml` runs on **every pull request** (Dependabot's included), on **pushes to `main`**, and by hand
+(**Actions → CI → Run workflow**, on any branch). A change to docs only (`**.md`, `docs/`, `.claude/`) starts no run. It
+uses `pull_request`, never `pull_request_target`: a fork's code gets a read-only token and no secrets. A new push to a
+pull request cancels its older run. The checks that gate a version are the release's (`release.yml`), on the tagged
+commit. CI publishes nothing:
 
 - backend tests on SQLite and PostgreSQL (both run to the end, so one failing database does not hide the other);
 - frontend lint, typecheck, unit tests (`pnpm test`) and the production build;
 - hadolint on `deploy/docker/Dockerfile` (a rule that does not fit is ignored next to the line, with the reason);
 - Gitleaks over the whole git history (`.github/scripts/gitleaks.sh`; a finding fails the run, printed redacted; a
   checked finding that is no secret goes into `.gitleaksignore` by fingerprint, with the reason);
+- **dependency audit**: `dotnet list package --vulnerable --include-transitive` fails the run on any NuGet package with
+  a known vulnerability, `pnpm audit --audit-level high` on a high or critical one in `pnpm-lock.yaml`. Fix it by
+  raising the version in `backend/Directory.Packages.props` or `frontend/package.json` (a transitive package:
+  raise the one that brings it in, or reference the fixed version directly); an advisory published after the last run turns a pull request red that did not cause it;
 - **code coverage** on the SQLite run only (both databases run the same code through EF Core, so their reports are the
   same): a table of line and branch coverage per assembly on the run's summary page, and the HTML report as the
   artifact `coverage-report` (kept 14 days). It is a report: low coverage never fails the run. The numbers merge the
@@ -316,15 +352,17 @@ suffix: `v0.1.0`, `v0.1.1`, `v0.2.0-rc.1`. `0.1.0`, `v0.1` or `release-1` are re
 3. Publishing starts `.github/workflows/release.yml` (`on: release: published`). It never creates a release, it fills
    the one you published:
    - checks the tag format and that the commit is on `main`;
-   - runs the backend tests on SQLite and PostgreSQL, and the frontend lint, typecheck, unit tests and build (the same
-     checks as [CI](#continuous-integration)); the SQLite run measures code coverage and draws the README badges;
+   - runs the backend tests on SQLite and PostgreSQL, the frontend lint, typecheck, unit tests and build, and the
+     dependency audit (the same checks as [CI](#continuous-integration)); the SQLite run measures code coverage and draws the README badges;
    - builds the image for amd64 and arm64 on native runners, smoke-tests each one (UI, setup endpoint, tools), scans it
      with Trivy (a CRITICAL finding with a fix stops the release; HIGH ones are listed on the summary page) and pushes
-     it by digest;
-   - once everything passed, tags the multi-arch image `X.Y.Z`, `X.Y` and `latest` (a pre-release gets `X.Y.Z` only);
+     it by digest, with its SBOM and build provenance;
+   - once everything passed, tags the multi-arch image `X.Y.Z`, `X.Y` and `latest` (a pre-release gets `X.Y.Z` only),
+     then signs it with cosign and attests it ([verify an image](#verify-an-image));
    - updates the release: your title and notes stay (generated notes when empty), the `docker pull` section is added
      once, **the tag** decides pre-release / latest (`-rc.1`, `-dev.2` → pre-release, whatever was ticked), and the
-     coverage summary is attached as `coverage-X.Y.Z.txt` and the README coverage badges are published.
+     coverage summary is attached as `coverage-X.Y.Z.txt`, the attestation as `timeops-X.Y.Z.sigstore.json`, and the
+     README coverage badges are published.
 
 Pushing a tag with git publishes nothing; only a published release does. Saving a draft does not start the workflow.
 
@@ -333,7 +371,8 @@ untagged), but the release you published stays visible. Either fix the cause and
 or delete the release and its tag and publish a new one.
 
 **No repository secrets.** The workflow pushes to `ghcr.io` with the `GITHUB_TOKEN` GitHub gives every run; only the two
-jobs that push hold `packages: write`.
+jobs that push hold `packages: write`. Signing needs no key either: the job `manifest` alone holds `id-token: write`,
+and Sigstore's certificate names the workflow and the tag.
 
 **After the first release, make the image public.** GitHub creates a new package as private, so `docker pull` and
 `install.sh` fail for everyone else. Once: the account's **Packages** → `timeops` → **Package settings** → **Change

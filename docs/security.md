@@ -408,15 +408,22 @@ One review per class: find every place, fix, add tests that send the payloads.
 
 ## 9. Supply chain and CI
 
-- [ ] **SEC-80 Pull request workflow** · S
+- [x] **SEC-80 Pull request workflow** · S · done 2026-12-22
   Backend tests on SQLite and Postgres, frontend lint and typecheck, `dotnet list package --vulnerable`, `pnpm audit`,
   CodeQL, secret scanning. The release workflow is today the only one that runs tests.
   2026-12-19: secret scanning done as SEC-86 (Gitleaks in `ci.yml` and `release.yml`).
+  Done 2026-12-22: `ci.yml` runs on every pull request and on pushes to `main` (not for docs-only changes), with
+  `pull_request`, never `pull_request_target`, so a fork's code gets a read-only token and no secrets. New job
+  `dependency-audit`: `dotnet list package --vulnerable --include-transitive` fails on any finding (the command itself
+  exits 0, so its report decides), `pnpm audit --audit-level high` on high and critical. Its first run found
+  YamlDotNet 18.1.1 (GHSA-r5w3-c3gf-w53h, high: recursive node hashing exhausts the stack, so a crafted YAML could stop
+  the process); raised to 18.1.2. CodeQL runs as GitHub's default setup (repository settings, Code security), on
+  pushes and pull requests.
 - [x] **SEC-81 Dependency update bot** · S · done 2026-12-19
   NuGet, pnpm, GitHub Actions, Docker base images (Cargo went with the desktop app, dropped 2026-12-19).
   Done: `.github/dependabot.yml` (weekly, grouped, 3 to 7 days of cooldown; packages bound to .NET 10, TypeScript 6 and
   Node 22 get no major version), alerts and security updates on in the repository settings; CI on its pull requests by
-  hand (automatic runs turned off 2026-12-19, too many). First catch: YamlDotNet 18.1 brought a depth limit of its own, one below
+  hand (automatic runs turned off 2026-12-19, too many; on again for every pull request since 2026-12-22, SEC-80). First catch: YamlDotNet 18.1 brought a depth limit of its own, one below
   `YamlLimits.MaxDepth` (SEC-57) and with an exception callers do not expect; `YamlLimits.Load` now sets it one above.
 - [~] **SEC-82 Image integrity** · M · started 2026-12-19
   Base images pinned by digest, image scan in the release, SBOM and provenance, keyless signing (cosign).
@@ -426,15 +433,21 @@ One review per class: find every place, fix, add tests that send the payloads.
   First scan (before helm 4.3.3): no CRITICAL; 10 HIGH, all in the Go code of the bundled helm (stdlib, x/net), 8 still in
   helm 4.3.3, the newest release; nothing HIGH in the Debian packages or the .NET libraries. Still to do: SBOM and
   provenance, signing.
+  2026-12-22: in `release.yml`, BuildKit attaches an SBOM and the full build provenance (`mode=max`) to each
+  architecture's image; the job `manifest` signs the multi-arch digest with cosign (keyless, the run's OIDC identity;
+  `id-token: write` on that job only, no key to keep) and adds a GitHub build attestation, also attached to the release
+  as `timeops-X.Y.Z.sigstore.json`. How to check: [releases](releases.md#verify-an-image). The release also runs the
+  dependency audit of SEC-80 now. To check off once the first signed release (`v0.1.0-dev.2`) verifies with both
+  commands.
 - ~~**SEC-83 Desktop release integrity**~~ dropped 2026-12-19: the desktop app was dropped ([roadmap](roadmap.md)).
   It was: signed `SHA256SUMS`, updater key in a protected environment with approval, Developer ID signing on macOS.
 - [~] **SEC-84 Repository protection** · S · started 2026-12-19
   Release secrets in protected GitHub environments, branch protection on `main`, signed tags.
-  2026-12-19: ruleset `main protection` on the default branch (restrict deletions, block force pushes; no pull request
-  or status check required, CI runs by hand) is saved but **not enforced**: GitHub enforces rulesets on a private
-  repository of a personal account only with GitHub Pro / Team. It applies by itself once the repository is public
-  or the plan allows it. The branch `badges` stays out of it (CI force-pushes it). Still to do: protected
-  environments for the release secrets, signed tags.
+  2026-12-19: ruleset on the default branch (restrict deletions, block force pushes; no pull request or status check
+  required) was saved but not enforced while the repository was private. 2026-12-22: the repository is public, and
+  the ruleset `Protect main` is enforced. The branch `badges` stays out of it (CI force-pushes it). Still to do:
+  protected environments for the release secrets, signed tags; a required status check (CI) once pull requests are
+  the way changes reach `main`.
 - [x] **SEC-85 Known advisory: `ws` through `@microsoft/signalr`** · S · done 2026-12-19
   Used only on Node (the browser has its own WebSocket), so not reachable; override to `>=7.5.14` for a clean audit.
   Done 2026-12-19: `overrides` in `frontend/pnpm-workspace.yaml` (`ws@<7.5.14: ^7.5.14`, resolves 7.5.15), with the
@@ -463,9 +476,14 @@ One review per class: find every place, fix, add tests that send the payloads.
   A rotation procedure; docs on encrypting Kubernetes Secrets at rest or using an external store; keep the key apart
   from backups. Limit to state plainly: the master key protects backups and a stolen database, not a host where root
   is already lost.
-- [ ] **SEC-93 Operator hardening guide** · S
+- [x] **SEC-93 Operator hardening guide** · S · done 2026-12-22
   User guide: TLS, 8080 private, UI on its own domain, MCP only when needed,
   recovery paths (provider console, SSH tunnel, `reset-password`, `reset-access-rules`).
+  Done: [Run TimeOps securely](user-guide/server/hardening.md), linked from the install page and the user guide: a
+  checklist (HTTPS on a domain, port 8080 closed, a hostname of its own, two-factor required, security rules, MCP off
+  or limited, master key apart from the backups, image verification, updates) and a table of the ways back in (SSH
+  tunnel, `disable-security-rules`, which replaced the planned `reset-access-rules`, `reset-password`, the provider's
+  console, a new server from the backup).
 
 ## 11. Process and tests
 

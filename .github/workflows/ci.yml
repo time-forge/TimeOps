@@ -1,22 +1,24 @@
-# Runs by hand only (Actions -> CI -> Run workflow, on any branch; docs/releases.md "Continuous integration"): the
-# release runs the same checks on the tagged commit (release.yml), and the README badges follow the releases.
+# Runs on every pull request, on pushes to main, and by hand (Actions -> CI -> Run workflow, on any branch;
+# docs/releases.md "Continuous integration"). Changes to docs only start no run. The release runs the same checks on
+# the tagged commit (release.yml), and the README badges follow the releases.
 #   backend-tests     backend tests on SQLite and Postgres; the SQLite run also measures code coverage and shows one
 #                     table per assembly on the run's summary page (report only, never fails the run), and runs the
 #                     SSH and SFTP tests against a real OpenSSH container (TIMEOPS_SFTP_E2E)
 #   dockerfile-lint   hadolint on deploy/docker/Dockerfile
 #   secret-scan       Gitleaks over the whole git history (.github/scripts/gitleaks.sh, known findings in .gitleaksignore)
 #   frontend-checks   lint, typecheck, unit tests and the production build
+#   dependency-audit  fails on a NuGet package (direct or transitive) or a pnpm package (high or critical) with a
+#                     known vulnerability
 # Publishes nothing.
 name: CI
 
 on:
-  # OFF on pushes and pull requests, Dependabot's included (2026-12-19: too many runs). To turn one back on, uncomment it;
-  # the jobs' `if` then runs pull requests of Dependabot only (drop it for every pull request).
-  # push:
-  #   branches: [main]
-  #   paths-ignore: ["**.md", "docs/**", ".claude/**"]
-  # pull_request:
-  #   paths-ignore: ["**.md", "docs/**", ".claude/**"]
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", ".claude/**"]
+  # pull_request (not pull_request_target): a fork's code runs with a read-only token and no secrets.
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", ".claude/**"]
   workflow_dispatch:
 
 permissions:
@@ -34,8 +36,6 @@ env:
 jobs:
   backend-tests:
     name: Backend tests (${{ matrix.provider }})
-    # Pull requests: Dependabot's only (it writes no code locally); other pull requests run CI by hand.
-    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -100,7 +100,6 @@ jobs:
 
   dockerfile-lint:
     name: Dockerfile lint
-    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -113,7 +112,6 @@ jobs:
 
   secret-scan:
     name: Secret scan
-    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -125,8 +123,6 @@ jobs:
 
   frontend-checks:
     name: Frontend checks
-    # Pull requests: Dependabot's only (it writes no code locally); other pull requests run CI by hand.
-    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -148,3 +144,32 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: backend/global.json
+      - name: NuGet packages
+        working-directory: backend
+        # `dotnet list package --vulnerable` exits 0 even when it finds one: its report is what decides.
+        run: |
+          dotnet restore TimeOps.slnx
+          dotnet list TimeOps.slnx package --vulnerable --include-transitive | tee audit.txt
+          if grep -q "has the following vulnerable packages" audit.txt; then
+            echo "::error::A NuGet package has a known vulnerability (see the list above)."
+            exit 1
+          fi
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - name: pnpm packages
+        working-directory: frontend
+        # Reads pnpm-lock.yaml; installs nothing.
+        run: pnpm audit --audit-level high

@@ -7,6 +7,7 @@ developers of TimeOps (see the [developer guide](../developer-guide/README.md) f
 
 - [Install](server/install.md): the install script, first admin, master key, uninstall
 - [Update](server/update.md): run the script again; go back to the previous version
+- [Run TimeOps securely](server/hardening.md): the checklist after the install (HTTPS, port 8080, two-factor, MCP, backups) and the ways back in when locked out
 - [Troubleshooting](server/troubleshooting.md): a server with only IPv6, port 8080 taken, ports 80 / 443 taken by an old proxy
 
 ## Servers

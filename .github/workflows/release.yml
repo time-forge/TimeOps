@@ -3,20 +3,24 @@
 #   prepare   the tag format and that the tagged commit is on main
 #   test      backend tests on SQLite and Postgres (the SQLite run also measures code coverage: a table on the run's
 #             summary page, report only; and runs the SSH and SFTP tests against a real OpenSSH container), frontend lint,
-#             typecheck, unit tests and build, hadolint on the Dockerfile, Gitleaks over the whole git history; the
-#             same checks as ci.yml
+#             typecheck, unit tests and build, hadolint on the Dockerfile, Gitleaks over the whole git history, the
+#             NuGet and pnpm vulnerability audit; the same checks as ci.yml
 #   image     the container image per architecture on native runners, pushed by digest to GitHub's registry (ghcr.io),
 #             smoke-tested and scanned (Trivy: a CRITICAL finding with a fix stops the release; HIGH is shown on the
 #             summary page)
-#   manifest  after the tests passed: one multi-arch image tagged X.Y.Z, X.Y and latest (not for pre-releases)
+#             with an SBOM and build provenance (mode=max) attached by BuildKit
+#   manifest  after the tests passed: one multi-arch image tagged X.Y.Z, X.Y and latest (not for pre-releases), signed
+#             with cosign (keyless: the run's GitHub identity, Sigstore) and given a GitHub build attestation
 #   release   updates the published release: notes kept (generated when empty), the pull command added once,
-#             pre-release / latest set from the tag, the coverage summary attached (coverage-X.Y.Z.txt), the README
+#             pre-release / latest set from the tag, the coverage summary (coverage-X.Y.Z.txt) and the attestation
+#             bundle (timeops-X.Y.Z.sigstore.json) attached, the README
 #             coverage badges published (branch `badges`, .github/scripts/push-badges.sh)
 # A tag in the wrong format or off main fails in `prepare` and publishes no image; failing tests tag no image. In both
 # cases the release stays as published: delete it (and its tag) or fix and re-run.
 # Pushing a tag alone publishes nothing.
 # No secrets to set up: the jobs that push the image log in to ghcr.io with the run's own GITHUB_TOKEN
-# (`packages: write`, on those two jobs only).
+# (`packages: write`, on those two jobs only); signing uses the run's OIDC token (`id-token: write`, on `manifest` only),
+# so there is no signing key to keep.
 name: Release
 
 on:
@@ -183,6 +187,36 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  dependency-audit:
+    name: Dependency audit
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: backend/global.json
+      - name: NuGet packages
+        working-directory: backend
+        # `dotnet list package --vulnerable` exits 0 even when it finds one: its report is what decides.
+        run: |
+          dotnet restore TimeOps.slnx
+          dotnet list TimeOps.slnx package --vulnerable --include-transitive | tee audit.txt
+          if grep -q "has the following vulnerable packages" audit.txt; then
+            echo "::error::A NuGet package has a known vulnerability (see the list above)."
+            exit 1
+          fi
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - name: pnpm packages
+        working-directory: frontend
+        # Reads pnpm-lock.yaml; installs nothing.
+        run: pnpm audit --audit-level high
+
   image:
     name: Image (${{ matrix.arch }})
     needs: prepare
@@ -226,6 +260,9 @@ jobs:
           build-args: VERSION=${{ needs.prepare.outputs.version }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          # SEC-82: an SBOM and the full build provenance as attestations next to the image (kept by imagetools).
+          sbom: true
+          provenance: mode=max
       - name: Smoke test
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -280,11 +317,13 @@ jobs:
 
   manifest:
     name: Image tags
-    needs: [prepare, backend-tests, dockerfile-lint, secret-scan, frontend-checks, image]
+    needs: [prepare, backend-tests, dockerfile-lint, secret-scan, frontend-checks, dependency-audit, image]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       packages: write
+      id-token: write # keyless signing: the certificate names this workflow and the tag
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -307,6 +346,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Create the multi-arch image
+        id: image
         working-directory: ${{ runner.temp }}/digests
         env:
           META: ${{ steps.meta.outputs.json }}
@@ -315,7 +355,37 @@ jobs:
           docker buildx imagetools create \
             $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$META") \
             $(printf "$IMAGE@sha256:%s " *)
-          docker buildx imagetools inspect "$IMAGE:$(jq -r '.labels["org.opencontainers.image.version"]' <<< "$META")"
+          ref="$IMAGE:$(jq -r '.labels["org.opencontainers.image.version"]' <<< "$META")"
+          docker buildx imagetools inspect "$ref"
+          echo "digest=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r .digest)" >> "$GITHUB_OUTPUT"
+      # SEC-82: the signature and the attestation name the digest, so they hold for every tag of this image.
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+      - name: Sign the image
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+      - id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Keep the attestation bundle
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/attestation"
+          cp "$BUNDLE" "$RUNNER_TEMP/attestation/timeops-$VERSION.sigstore.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: attestation
+          path: ${{ runner.temp }}/attestation/*
+          retention-days: 1
+          if-no-files-found: error
 
   release:
     name: GitHub Release
@@ -347,6 +417,17 @@ jobs:
           cp "$RUNNER_TEMP/coverage/Summary.txt" "$RUNNER_TEMP/coverage-$VERSION.txt"
           # --clobber: a re-run replaces the file instead of failing.
           gh release upload "$TAG" "$RUNNER_TEMP/coverage-$VERSION.txt" --clobber
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: attestation
+          path: ${{ runner.temp }}/attestation
+      - name: Attach the attestation bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP/attestation/timeops-$VERSION.sigstore.json" --clobber
       - name: Update the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -364,6 +445,8 @@ jobs:
             echo "openssl rand -base64 32 > timeops-master.key   # once; keep a copy apart from the data"
             echo "docker run -d --name timeops -p 8080:8080 -v timeops-data:/data -e Encryption__MasterKey=\"\$(cat timeops-master.key)\" $IMAGE:$VERSION"
             echo '```'
+            echo
+            echo "Signed and attested: [verify the image](https://github.com/$GH_REPO/blob/main/docs/releases.md#verify-an-image)."
           } > image.md
           # The tag decides pre-release / latest, whatever was ticked in the UI (the image tags follow the same rule).
           if [[ "$PRERELEASE" == "true" ]]; then state=(--prerelease); else state=(--prerelease=false --latest); fi

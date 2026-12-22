@@ -33,8 +33,8 @@ Remove passwords, keys, tokens and server addresses from logs and screenshots be
 5. Run the checks below.
 6. Open a pull request against `main`. Say what changes and why, link the issue, and add screenshots for UI changes.
 
-A maintainer reviews every pull request. CI does not start by itself on pull requests: a maintainer runs it, so your
-own test run matters.
+A maintainer reviews every pull request. CI runs on every pull request (tests, lint, secret scan, dependency audit); a
+pull request that changes only docs starts no run.
 
 ## Requirements for a change
 

@@ -36,6 +36,7 @@ sudo sh install.sh --version v0.1.0-dev.1
 4. **Close port 8080** once the domain works: [Close the port](#close-the-port).
 5. **Let in only your office or VPN** (optional): [a custom rule](../security-rules.md#let-in-only-your-addresses) refuses everyone
    else. If it ever locks you out: [Locked out by a security rule](../security-rules-lockout.md).
+6. **The rest of the security checklist** (two-factor, MCP, backups, ways back in): [Run TimeOps securely](hardening.md).
 
 ## Close the port
 
