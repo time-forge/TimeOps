@@ -1,9 +1,8 @@
 # OpenSSF Scorecard (docs/security.md "Supply chain and CI"): scores the repository's security practices, 0 to 10 per
-# check (pinned actions, workflow permissions, dependency updates, branch protection, ...). Weekly and by hand
-# (Actions -> Scorecard -> Run workflow). The repository is private, so the results stay here: a table on the run's
-# summary page and the JSON as an artifact, nothing is published. When the repository turns public: set
-# publish_results to true, add `id-token: write`, and add the README badge
-# (https://api.scorecard.dev/projects/github.com/time-forge/TimeOps/badge).
+# check (pinned actions, workflow permissions, dependency updates, branch protection, signed releases, ...). Weekly and
+# by hand (Actions -> Scorecard -> Run workflow). Results are published to the Scorecard API (the README badge and
+# https://scorecard.dev/viewer/?uri=github.com/time-forge/TimeOps), shown as a table on the run's summary page, and
+# kept as a JSON artifact.
 name: Scorecard
 
 on:
@@ -18,15 +17,12 @@ jobs:
     name: Scorecard
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Read-only. On a private repository Scorecard also queries commits with their pull requests and the checks that
-    # ran; without issues, pull-requests and checks it fails with "Resource not accessible by integration"
-    # (ListCommits; scorecard-action README "Additional permissions for private repositories").
+    # Publishing checks this job: only allowed actions, no `run` steps, no env or services (the summary is a job of
+    # its own). id-token proves to the Scorecard API that the results come from this repository's workflow.
     permissions:
       contents: read
       actions: read
-      issues: read
-      pull-requests: read
-      checks: read
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,8 +31,24 @@ jobs:
         with:
           results_file: scorecard.json
           results_format: json
-          publish_results: false
-      - name: Summary
+          publish_results: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scorecard
+          path: scorecard.json
+          retention-days: 90
+
+  summary:
+    name: Summary
+    needs: analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: scorecard
+      - name: Table on the summary page
         run: |
           {
             echo "## OpenSSF Scorecard: $(jq -r '.score' scorecard.json) / 10"
@@ -46,8 +58,3 @@ jobs:
             # -1 means the check could not run (for example branch protection without an admin token).
             jq -r '.checks | sort_by(.score) | .[] | "| \(.name) | \(if .score < 0 then "?" else .score end) | \(.reason) |"' scorecard.json
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: scorecard
-          path: scorecard.json
-          retention-days: 90

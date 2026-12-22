@@ -340,8 +340,10 @@ whoever can read the repository.
 
 **Security practices:** `.github/workflows/scorecard.yml` runs [OpenSSF Scorecard](https://scorecard.dev) every Monday
 and by hand (**Actions → Scorecard → Run workflow**): a score per check on the run's summary page, the JSON as an
-artifact. Nothing is published and there is no badge yet; the file says what to change to publish the score of a public
-repository.
+artifact, and the results published to the Scorecard API, which serves the README badge and the
+[viewer](https://scorecard.dev/viewer/?uri=github.com/time-forge/TimeOps). Publishing accepts only a job that uses
+allowed actions and no `run` steps, so the summary table is a job of its own. Checks that a single maintainer cannot
+reach (Code-Review, Contributors) stay at 0; Maintained counts once the repository is 90 days old.
 
 ## Make a release
 
