@@ -75,9 +75,10 @@ internal sealed class FakeDockerHost : IDisposable
         done
         cat > "$FAKE_ROOT/context.tar.gz"
         if [ -n "${FAKE_BUILD_SLEEP:-}" ]; then
-          echo "#3 sleeping" >&2
           sleep "$FAKE_BUILD_SLEEP" & s=$!
           trap 'kill "$s" 2>/dev/null; echo cancelled > "$FAKE_ROOT/cancelled"; exit 1' INT TERM HUP
+          # Only now: a test cancels when it reads this line, and the trap must already be set.
+          echo "#3 sleeping" >&2
           wait "$s"
         fi
         echo "#1 [internal] load build definition from Dockerfile" >&2
