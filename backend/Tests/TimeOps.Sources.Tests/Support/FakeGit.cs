@@ -1,3 +1,4 @@
+using TimeOps.Security.Tests;
 namespace TimeOps.Sources.Tests.Support;
 
 /// <summary>
@@ -43,8 +44,7 @@ public sealed class FakeGit
             {{Prelude}}
             exec {{RealGit}} "$@"
             """;
-        File.WriteAllText(Path, script.Replace("\r\n", "\n"));
-        File.SetUnixFileMode(Path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        ExecutableScript.Write(Path, script.Replace("\r\n", "\n"));
         return Path;
     }
 

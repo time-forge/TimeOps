@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using TimeOps.Security.Tests;
 
 namespace TimeOps.Docker.Tests;
 
@@ -77,12 +78,10 @@ internal sealed class LocalDockerHost : IDockerShell, IDisposable
         Directory.CreateDirectory(Home);
         Directory.CreateDirectory(Temp);
         var docker = Path.Combine(Bin, "docker");
-        File.WriteAllText(docker, FakeDocker.ReplaceLineEndings("\n") + "\n");
-        File.SetUnixFileMode(docker, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        ExecutableScript.Write(docker, FakeDocker.ReplaceLineEndings("\n") + "\n");
         // Never the machine's sudo: it could reach a real daemon.
         var sudo = Path.Combine(Bin, "sudo");
-        File.WriteAllText(sudo, "#!/bin/sh\nexit 1\n");
-        File.SetUnixFileMode(sudo, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        ExecutableScript.Write(sudo, "#!/bin/sh\nexit 1\n");
     }
 
     public string Home => Path.Combine(_root, "home");

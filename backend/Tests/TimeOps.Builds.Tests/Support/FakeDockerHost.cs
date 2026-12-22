@@ -1,3 +1,4 @@
+using TimeOps.Security.Tests;
 namespace TimeOps.Builds.Tests.Support;
 
 /// <summary>
@@ -165,8 +166,7 @@ internal sealed class FakeDockerHost : IDisposable
     private void WriteExecutable(string name, string content)
     {
         var path = Path.Combine(Bin, name);
-        File.WriteAllText(path, content.ReplaceLineEndings("\n") + "\n");
-        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        ExecutableScript.Write(path, content.ReplaceLineEndings("\n") + "\n");
     }
 
     public void Dispose()

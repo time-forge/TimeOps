@@ -20,9 +20,8 @@ public sealed class HelmTemplateRendererTests : IDisposable
         if (stderr is not null) File.WriteAllText(stderrFile, stderr);
         var fake = Path.Combine(AppContext.BaseDirectory, "Fixtures", "fake-helm.sh");
         var wrapper = Path.Combine(_dir, "helm");
-        File.WriteAllText(wrapper,
+        ExecutableScript.Write(wrapper,
             $"#!/bin/sh\nFAKE_HELM_LOG='{LogPath}' FAKE_HELM_EXIT={exit} FAKE_HELM_SLEEP={(sleepSeconds > 0 ? sleepSeconds : "")} FAKE_HELM_STDERR_FILE='{(stderr is null ? "" : stderrFile)}' FAKE_HELM_FLOOD={(flood ? "1" : "")} exec sh '{fake}' \"$@\"\n");
-        File.SetUnixFileMode(wrapper, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return new HelmTemplateRenderer(new HelmOptions { HelmPath = wrapper, TimeoutSeconds = timeoutSeconds, MaxOutputBytes = maxOutputBytes });
     }
 
