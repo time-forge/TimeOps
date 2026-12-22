@@ -118,7 +118,8 @@ function GlobalSidebarContent() {
   )
 
   return (
-    <SidebarContent>
+    // pt-1: Overview has no section label above it, so it would sit 8px under the header's border; 12px gives it room.
+    <SidebarContent className="pt-1">
       {sections
         .filter((s) => !folding.includes(s))
         .map((section, i) => (

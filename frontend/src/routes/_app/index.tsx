@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { Link, createFileRoute } from "@tanstack/react-router"
+import { Boxes, Container, LayoutGrid, ListChecks, Server, type LucideIcon } from "lucide-react"
 
 import type {
   Overview,
@@ -39,6 +40,13 @@ const RUN_KIND_LABEL: Record<OverviewRunKind, string> = {
   application: "Kubernetes",
 }
 
+// Icons as in the sidebar (config/navigation.ts): Servers, Docker hosts, Clusters.
+const RUN_KIND_ICON: Record<OverviewRunKind, LucideIcon> = {
+  provision: Server,
+  docker_app: Container,
+  application: Boxes,
+}
+
 // Stat labels while the overview loads, so the tiles do not change places once it answers.
 const STAT_LABELS: Record<RuntimeMode, string[]> = {
   docker: ["Servers", "Docker hosts", "Docker apps", "Runs in progress"],
@@ -60,7 +68,7 @@ function OverviewPage() {
   const both = Boolean(data?.docker && data?.kubernetes)
 
   return (
-    <div className="space-y-5 p-5">
+    <div className="mx-auto w-full max-w-[1320px] space-y-5 p-5">
       <PageHeader title="Overview" description={mode ? DESCRIPTION[mode] : "\u00a0"} />
 
       <QueryState isLoading={false} error={error} />
@@ -79,7 +87,7 @@ function OverviewPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {data?.docker && (
-          <SectionCard title="Docker hosts" to="/docker-hosts">
+          <SectionCard title="Docker hosts" to="/docker-hosts" icon={Container}>
             {data.docker.hosts.length === 0 ? (
               <Empty>No Docker hosts yet</Empty>
             ) : (
@@ -89,7 +97,7 @@ function OverviewPage() {
         )}
 
         {data?.kubernetes && (
-          <SectionCard title="Clusters" to="/clusters">
+          <SectionCard title="Clusters" to="/clusters" icon={Boxes}>
             {data.kubernetes.clusters.length === 0 ? (
               <Empty>No clusters yet</Empty>
             ) : (
@@ -100,7 +108,12 @@ function OverviewPage() {
           </SectionCard>
         )}
 
-        <SectionCard title="Recent runs" to="/runs" className={cn(both && "lg:col-span-2")}>
+        <SectionCard
+          title="Recent runs"
+          to="/runs"
+          icon={ListChecks}
+          className={cn(both && "lg:col-span-2")}
+        >
           <QueryState isLoading={isLoading || !workspaceId} error={null} rows={3} />
           {data &&
             (data.runs.recent.length === 0 ? (
@@ -114,16 +127,18 @@ function OverviewPage() {
   )
 }
 
-type StatProps = { label: string; value?: number; hint: string }
+type StatProps = { label: string; value?: number; hint: string; icon?: LucideIcon }
 
 function stats(data: Overview): StatProps[] {
   const servers = {
     label: "Servers",
+    icon: Server,
     value: data.servers.total,
     hint: `${data.servers.ready} ready`,
   }
   const runs = {
     label: "Runs in progress",
+    icon: ListChecks,
     value: data.runs.running,
     hint: `${plural(data.runs.total, "run")} in all`,
   }
@@ -132,11 +147,13 @@ function stats(data: Overview): StatProps[] {
   const failing = docker?.hosts.filter((h) => h.checkError).length ?? 0
   const dockerHosts = docker && {
     label: "Docker hosts",
+    icon: Container,
     value: docker.hostCount,
     hint: failing > 0 ? `${failing} with ${failing === 1 ? "error" : "errors"}` : "all reachable",
   }
   const clusters = kubernetes && {
     label: "Clusters",
+    icon: Boxes,
     value: kubernetes.clusterCount,
     hint: `${kubernetes.readyClusterCount} ready`,
   }
@@ -148,6 +165,7 @@ function stats(data: Overview): StatProps[] {
       dockerHosts,
       {
         label: "Docker apps",
+        icon: LayoutGrid,
         value: docker.deployedAppCount,
         hint: `of ${docker.appCount} deployed`,
       },
@@ -157,17 +175,25 @@ function stats(data: Overview): StatProps[] {
     return [
       servers,
       clusters,
-      { label: "Nodes", value: kubernetes.nodeCount, hint: "across all clusters" },
+      {
+        label: "Nodes",
+        icon: Server,
+        value: kubernetes.nodeCount,
+        hint: "across all clusters",
+      },
       runs,
     ]
   return [servers, runs]
 }
 
-function Stat({ label, value, hint }: StatProps) {
+function Stat({ label, value, hint, icon: Icon }: StatProps) {
   return (
     <Card size="sm">
       <CardContent>
-        <p className="text-sm text-muted-foreground">{label}</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm text-muted-foreground">{label}</p>
+          {Icon && <Icon className="size-4 text-muted-foreground" aria-hidden="true" />}
+        </div>
         <p className="mt-1 font-mono text-3xl font-semibold">{value ?? "–"}</p>
         <p className="mt-1 min-h-4 text-xs text-muted-foreground">{hint}</p>
       </CardContent>
@@ -178,18 +204,23 @@ function Stat({ label, value, hint }: StatProps) {
 function SectionCard({
   title,
   to,
+  icon: Icon,
   className,
   children,
 }: {
   title: string
   to: "/docker-hosts" | "/clusters" | "/runs"
+  icon?: LucideIcon
   className?: string
   children: ReactNode
 }) {
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          {Icon && <Icon className="size-4 text-muted-foreground" aria-hidden="true" />}
+          {title}
+        </CardTitle>
         <CardAction className="self-center">
           <Link to={to} className="text-xs text-primary hover:underline">
             View all
@@ -248,9 +279,11 @@ function ClusterRow({ cluster }: { cluster: OverviewCluster }) {
 }
 
 function RunRow({ run }: { run: OverviewRun }) {
+  const KindIcon = RUN_KIND_ICON[run.kind]
   const body = (
     <>
-      <span className="w-20 shrink-0 text-xs text-muted-foreground">
+      <span className="flex w-24 shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <KindIcon className="size-4 shrink-0" aria-hidden="true" />
         {RUN_KIND_LABEL[run.kind]}
       </span>
       <span className="shrink-0 font-mono text-xs text-subtle-foreground">{run.action}</span>
