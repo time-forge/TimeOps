@@ -437,7 +437,10 @@ One review per class: find every place, fix, add tests that send the payloads.
   architecture's image; the job `manifest` signs the multi-arch digest with cosign (keyless, the run's OIDC identity;
   `id-token: write` on that job only, no key to keep) and adds a GitHub build attestation, also attached to the release
   as `timeops-X.Y.Z.sigstore.json`. How to check: [releases](releases.md#verify-an-image). The release also runs the
-  dependency audit of SEC-80 now. Checked on `v0.1.0-dev.2`: `gh attestation verify` and `cosign verify` pass (SLSA
+  dependency audit of SEC-80 now. 2026-12-22: the release also attaches the provenance alone as
+  `timeops-X.Y.Z.intoto.jsonl` (the signed in-toto envelope of the bundle), and NuGet restores are locked:
+  `packages.lock.json` per project (with the image's `linux-x64` / `linux-arm64`), locked mode on CI and in the
+  Dockerfile; a changed hash fails with NU1403 (tried by editing one). Checked on `v0.1.0-dev.2`: `gh attestation verify` and `cosign verify` pass (SLSA
   provenance v1 naming `release.yml` at the tag and its commit; the signature in the transparency log), and both refuse
   another repository or identity; the SBOM (SPDX 2.3) and the BuildKit provenance are readable for each architecture.
 - ~~**SEC-83 Desktop release integrity**~~ dropped 2026-12-19: the desktop app was dropped ([roadmap](roadmap.md)).

@@ -6,6 +6,12 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <!-- The git tag is the only source of the version: releases pass -p:Version=X.Y.Z (docs/releases.md). -->
         <Version>0.0.0-dev</Version>
+        <!-- packages.lock.json per project: every package, transitive ones included, with its version and hash.
+             Restore updates them locally; on CI (GitHub Actions sets CI=true) it only checks and fails when they differ. -->
+        <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+        <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+        <!-- The image's platforms (deploy/docker/Dockerfile), so the lock files cover its locked publish too. -->
+        <RuntimeIdentifiers>linux-x64;linux-arm64</RuntimeIdentifiers>
     </PropertyGroup>
 
 </Project>

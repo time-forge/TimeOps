@@ -160,7 +160,7 @@ jobs:
         working-directory: backend
         # `dotnet list package --vulnerable` exits 0 even when it finds one: its report is what decides.
         run: |
-          dotnet restore TimeOps.slnx
+          dotnet restore TimeOps.slnx --locked-mode
           dotnet list TimeOps.slnx package --vulnerable --include-transitive | tee audit.txt
           if grep -q "has the following vulnerable packages" audit.txt; then
             echo "::error::A NuGet package has a known vulnerability (see the list above)."

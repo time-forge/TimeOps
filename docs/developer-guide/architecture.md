@@ -63,7 +63,10 @@ Application, Contracts ──▶ Mcp ──▶ Api
 - **`Domains`** never uses ASP.NET, `Application`, `Contracts` or `Infra`.
 - **`Application` and `Infra`** never use ASP.NET. Everything about HTTP lives in `TimeOps.Api`.
 - **`Mcp`** calls the services like the endpoints do and never uses `Infra`.
-- Add a NuGet package only when code needs it; versions live in `backend/Directory.Packages.props`.
+- Add a NuGet package only when code needs it; versions live in `backend/Directory.Packages.props`. Each project's
+  `packages.lock.json` records every package with its hash: a restore or build updates it when packages change, so
+  commit it with the change. CI and the image build restore in locked mode and fail when it is out of date (run
+  `dotnet restore` and commit) or when a package's hash differs.
 
 `TimeOps.slnx` lists the projects: keep it in step with the folders.
 

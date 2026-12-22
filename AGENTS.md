@@ -90,7 +90,8 @@ Application, Contracts (+ Core/Security through Application) ◀── Mcp ◀�
   Infra or the Api.** From `Core/TimeOps.Security` (through Application) it uses `ClientAddress`, so failed token
   checks count clients like the security rules do. Tools call `IXxxService` like endpoints do; a host calls
   `AddTimeOpsMcp` + `MapTimeOpsMcp`, so it can move to a host of its own later. Guide: `docs/mcp.md`.
-- NuGet packages are added only when code needs them; versions live in `backend/Directory.Packages.props`.
+- NuGet packages are added only when code needs them; versions live in `backend/Directory.Packages.props`. Commit
+  the `packages.lock.json` files a restore changes (CI and the image restore in locked mode).
 
 ## Documentation: who reads it
 

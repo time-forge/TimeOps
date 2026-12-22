@@ -24,7 +24,9 @@ ARG TARGETARCH
 # Releases pass the tag's version (release workflow); local builds stay 0.0.0-dev.
 ARG VERSION=0.0.0-dev
 RUN case "$TARGETARCH" in arm64) rid=linux-arm64 ;; *) rid=linux-x64 ;; esac \
-    && dotnet publish backend/Src/TimeOps.Api -c Release -r "$rid" --self-contained false -p:Version="$VERSION" -o /out \
+    # Locked restore: every package must match backend's packages.lock.json files (version and hash).
+    && dotnet publish backend/Src/TimeOps.Api -c Release -r "$rid" --self-contained false -p:Version="$VERSION" \
+       -p:RestoreLockedMode=true -o /out \
     # No symbols. Settings come from the committed sample only (appsettings.json is ignored by Git and by
     # .dockerignore); the master key and other secrets come from the environment.
     && rm -f /out/*.pdb /out/appsettings.json /out/appsettings.Development.json \
