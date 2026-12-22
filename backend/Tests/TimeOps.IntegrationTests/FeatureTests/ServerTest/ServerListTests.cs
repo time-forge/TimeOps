@@ -73,13 +73,14 @@ public sealed class ServerListTests(ServerApiFactory api) : IClassFixture<Server
     {
         var ws = await TestWorkspace.CreateAsync(api);
         var web = await CreateAsync(ws, Create(NewHost("web"), name: "Web-01"));
-        await CreateAsync(ws, Create(NewHost("db"), name: "db-01"));
+        await CreateAsync(ws, Create(NewHost("dbhost"), name: "db-01"));
         await MarkUnreachableAsync(ws, web.Id);
 
         Assert.Equal(["Web-01"], (await PageAsync(ws, "?status=unreachable")).Items.Select(s => s.Name));
         Assert.Equal(["db-01"], (await PageAsync(ws, "?status=READY")).Items.Select(s => s.Name));
         Assert.Equal(["Web-01"], (await PageAsync(ws, "?search=WEB-0")).Items.Select(s => s.Name));
-        Assert.Equal(["db-01"], (await PageAsync(ws, "?search=db.")).Items.Select(s => s.Name)); // host "db.<guid>.test"
+        // Host "dbhost.<guid>.test": "h", "o", "s", "t" are not hex digits, so no random guid in the other host matches.
+        Assert.Equal(["db-01"], (await PageAsync(ws, "?search=dbhost.")).Items.Select(s => s.Name));
         Assert.Equal(0, (await PageAsync(ws, "?search=web&status=ready")).Total);
     }
 
