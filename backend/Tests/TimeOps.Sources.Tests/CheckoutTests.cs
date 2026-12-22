@@ -76,6 +76,42 @@ public sealed class CheckoutTests : IDisposable
     }
 
     [Fact]
+    public async Task Checkout_PaddingWrittenAfterTheEndMarker_StillSucceeds()
+    {
+        // git pads its tar with zeros after the end-of-archive marker; a reader that stops at the marker and closes the
+        // pipe kills git with SIGPIPE (exit 141) when that padding comes late. The fake writes it a second later.
+        _fake.Prelude = """
+            case "$args" in *' archive '*)
+              /usr/bin/env git "$@" || exit $?
+              sleep 1
+              head -c 10240 /dev/zero
+              exit $?;;
+            esac
+            """;
+
+        await using var snapshot = await Checkout();
+
+        Assert.Equal(5, snapshot.FileCount);
+    }
+
+    [Fact]
+    [Trait(TestTraits.Category, TestTraits.Security)]
+    public async Task Checkout_EndlessDataAfterTheEndMarker_ThrowsUnsafeContent()
+    {
+        // Reading the padding must not become an endless read: past 64 KiB after the marker the checkout stops.
+        _fake.Prelude = """
+            case "$args" in *' archive '*)
+              /usr/bin/env git "$@" || exit $?
+              head -c 1048576 /dev/zero
+              exit 0;;
+            esac
+            """;
+
+        Assert.Equal(SourceErrorKind.UnsafeContent, await Fails(() => Checkout()));
+        Assert.Empty(WorkDirs());
+    }
+
+    [Fact]
     public async Task Checkout_SpacesAndUnicodeNames_Unchanged()
     {
         await using var snapshot = await Checkout("charts/app");

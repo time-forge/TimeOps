@@ -33,6 +33,12 @@ internal sealed class SnapshotExtractor(SourcesOptions options)
     private const string CurrentSegment = ".";
     private const string ParentSegment = "..";
     private const string DuplicateFormat = "'{0}' appears twice (or differs only in case or Unicode form).";
+    private const string TrailingDataFormat = "The archive has more than {0} bytes after its end marker.";
+    /// <summary>
+    /// <c>git archive</c> pads its tar to a multiple of 10 KiB after the end marker; the reader stops at the marker, so
+    /// the rest is read and dropped. Without it the pipe closes while git still writes, and git dies of SIGPIPE (141).
+    /// </summary>
+    private const int MaxTrailingBytes = 64 * 1024;
 
     /// <param name="srcRoot">The directory entries are written under (<c>work/…/src</c>).</param>
     /// <param name="rootPath">The snapshot root symlinks must stay inside (<c>src/&lt;SubPath&gt;</c>).</param>
@@ -91,7 +97,22 @@ internal sealed class SnapshotExtractor(SourcesOptions options)
             }
         }
         EnsureLinksStayInside(links, root);
+        await DrainTrailingAsync(tar, ct);
         return (files, bytes);
+    }
+
+    private static async Task DrainTrailingAsync(Stream tar, CancellationToken ct)
+    {
+        var buffer = new byte[8192];
+        long total = 0;
+        int read;
+        while ((read = await tar.ReadAsync(buffer, ct)) > 0)
+        {
+            total += read;
+            if (total > MaxTrailingBytes)
+                throw new SourceException(SourceErrorKind.UnsafeContent,
+                    string.Format(CultureInfo.InvariantCulture, TrailingDataFormat, MaxTrailingBytes));
+        }
     }
 
     /// <summary><c>a/../b</c>, <c>x/./../y</c>: a <c>..</c> after a name climbs from wherever that name leads.</summary>
