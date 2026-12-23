@@ -10,6 +10,31 @@ public sealed class BuiltInProfileTests
 
     private static string? ModuleOf(ProfileStep step) => step.Module?.Module.Name;
 
+    private const string AptMarkHold = "apt-mark -o DPkg::Lock::Timeout=300 hold ";
+
+    [Fact]
+    public void BuiltIns_AptCallsThatTakeTheDpkgLock_WaitForIt()
+    {
+        // A fresh cloud VM's unattended-upgrades holds the dpkg lock right after boot: apt-get and apt-mark (un)hold
+        // must wait for it (as PackageModule does) instead of failing at once with exit 100.
+        var scripts = Catalog.All
+            .SelectMany(p => p.Steps.Select(s => (Profile: p.Name, Step: s.Name, Text: string.Join('\n',
+                s.Check ?? string.Empty,
+                s.Run ?? string.Empty,
+                (s.Module?.Args as ShellModule.Args)?.Cmd ?? string.Empty))));
+
+        var calls = scripts
+            .SelectMany(x => System.Text.RegularExpressions.Regex.Matches(x.Text, @"\bapt-(?:get|mark)\b[^\n|;&]*")
+                .Select(m => (x.Profile, x.Step, Call: m.Value)))
+            .Where(c => !c.Call.Contains("showhold", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.NotEmpty(calls);
+        Assert.All(calls, c => Assert.True(
+            c.Call.Contains("-o DPkg::Lock::Timeout=300", StringComparison.Ordinal),
+            $"{c.Profile} / {c.Step}: `{c.Call.Trim()}` does not wait for the dpkg lock"));
+    }
+
     [Fact]
     public void Hello_UsesCopyAndShellModules()
     {
@@ -84,7 +109,7 @@ public sealed class BuiltInProfileTests
         Assert.Contains("setdefault(\"default-address-pools\"", steps[2].Run, StringComparison.Ordinal);
         Assert.Contains("docker ps -q", steps[2].Run, StringComparison.Ordinal);
         Assert.Contains("9DC858229FC7DD38854AE2D88D81803C0EBFCD88", steps[3].Run, StringComparison.Ordinal);
-        Assert.Contains("apt-mark hold", steps[4].Run, StringComparison.Ordinal);
+        Assert.Contains(AptMarkHold, steps[4].Run, StringComparison.Ordinal);
         Assert.All(steps.Skip(1).Take(5), s => Assert.NotNull(s.Check));
         Assert.True(steps[^1].ChangedWhenFalse);
         Assert.All(steps, s => Assert.True(s.Become));
@@ -114,8 +139,8 @@ public sealed class BuiltInProfileTests
         var held = Catalog.Find("docker")!.Steps
             .SelectMany(s => (s.Run ?? string.Empty).Split('\n'))
             .Select(l => l.Trim())
-            .Where(l => l.StartsWith("apt-mark hold ", StringComparison.Ordinal))
-            .SelectMany(l => l["apt-mark hold ".Length..].Split(' ').TakeWhile(w => !w.StartsWith('>')))
+            .Where(l => l.StartsWith(AptMarkHold, StringComparison.Ordinal))
+            .SelectMany(l => l[AptMarkHold.Length..].Split(' ').TakeWhile(w => !w.StartsWith('>')))
             .ToArray();
         var steps = Catalog.Find("docker-uninstall")!.Steps;
         var unhold = ((ShellModule.Args)steps.Single(s => s.Name == "Release the version pin").Module!.Args).Cmd;
@@ -123,7 +148,7 @@ public sealed class BuiltInProfileTests
         var removed = ((PackageModule.Args)steps.Single(s => ModuleOf(s) == PackageModule.ModuleName).Module!.Args).Names;
 
         Assert.StartsWith("apt-mark showhold", unhold, StringComparison.Ordinal);
-        Assert.Contains("xargs -r apt-mark unhold", unhold, StringComparison.Ordinal);
+        Assert.Contains("xargs -r apt-mark -o DPkg::Lock::Timeout=300 unhold", unhold, StringComparison.Ordinal);
         Assert.NotEmpty(held);
         Assert.All(held, p => Assert.Contains(p, removed));
         Assert.All(removed, p => Assert.Matches($"^(?:{pattern})$", p));
