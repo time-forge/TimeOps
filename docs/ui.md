@@ -101,6 +101,9 @@ bottom dock" below.
 - **Sidebar, the full height** (2026-12-20): the workspace switcher at the very top, in a row as high as the page header
   so their bottom borders line up; then the menu. The switcher
   carries the TimeOps logo (the shell has no other). On mobile the sidebar is a sheet opened by the header's menu button.
+- **Version at the bottom of the sidebar** (2026-12-23, every menu): `v0.1.0-dev.5`, a link to its GitHub release (new
+  tab); a build outside a release shows `dev · abc1234` without a link. The full commit is the tooltip. From
+  `GET /api/v1/system` (`docs/api/system.md`), read once per page load. Hidden when the sidebar is collapsed to icons.
 - **Header, right of the sidebar, above the page**: the search box (⌘K) on the left, the theme toggle and the account on
   the right. It holds tools only; where you are is in the sidebar.
 - **Workspace switcher** (top of the sidebar, the same in the global, cluster and Docker host menus): the workspace's
