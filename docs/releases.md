@@ -348,7 +348,9 @@ reach (Code-Review, Contributors) stay at 0; Maintained counts once the reposito
 ## Make a release
 
 A **git tag is the only source of the version**: nothing in the repository is edited to change it. Local builds report
-`0.0.0-dev` (`backend/Directory.Build.props`); the release build passes the tag's version (`-p:Version=X.Y.Z`).
+`0.0.0-dev` (`backend/Directory.Build.props`); the release build passes the tag's version (`-p:Version=X.Y.Z`) and its
+commit (Docker build argument `REVISION` → `-p:SourceRevisionId`, because `.git` is not in the build context). Both
+show at the bottom of the sidebar and in `GET /api/v1/system` ([API](api/system.md)).
 
 **Tag format:** `v` + [Semantic Versioning](https://semver.org) `MAJOR.MINOR.PATCH`, optionally with a pre-release
 suffix: `v0.1.0`, `v0.1.1`, `v0.2.0-rc.1`. `0.1.0`, `v0.1` or `release-1` are rejected.

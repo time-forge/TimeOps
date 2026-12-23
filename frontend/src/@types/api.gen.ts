@@ -2564,6 +2564,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSystemInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/settings/two-factor": {
         parameters: {
             query?: never;
@@ -3369,6 +3385,11 @@ export interface components {
             success: boolean;
             traceId: string;
             data: null | components["schemas"]["SourceTestResponse"];
+        };
+        ApiResponseOfSystemInfoResponse: {
+            success: boolean;
+            traceId: string;
+            data: null | components["schemas"]["SystemInfoResponse"];
         };
         ApiResponseOfTestConnectionResponse: {
             success: boolean;
@@ -5977,6 +5998,9 @@ export interface components {
         };
         /** Format: binary */
         Stream: string;
+        SystemInfoResponse: {
+            version: components["schemas"]["VersionInfo"];
+        };
         TestConnectionRequest: {
             /** Format: uuid */
             serverId: null | string;
@@ -6251,6 +6275,10 @@ export interface components {
         };
         /** @enum {unknown} */
         VariableUsageRuntime: "cluster" | "docker";
+        VersionInfo: {
+            number: string;
+            commit: null | string;
+        };
         WorkspaceProfileDetailResponse: {
             profile: components["schemas"]["WorkspaceProfileResponse"];
             inputs: components["schemas"]["ProfileInputResponse"][];
@@ -15760,6 +15788,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    GetSystemInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOfSystemInfoResponse"];
                 };
             };
         };

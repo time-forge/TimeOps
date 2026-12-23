@@ -9,11 +9,12 @@ import {
 import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { RuntimeMode, Workspace } from "@/@types/models"
+import type { RuntimeMode, SystemInfo, Workspace } from "@/@types/models"
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { AUTH_QUERY_KEYS } from "@/hooks/api/use-auth"
 import { NAVIGATION_SETTINGS_QUERY_KEYS } from "@/hooks/api/use-navigation-settings"
+import { SYSTEM_QUERY_KEYS } from "@/hooks/api/use-system"
 import { WORKSPACE_LIST_QUERY_KEY } from "@/hooks/use-workspace-id"
 
 // The sidebar asks for the screen width (use-mobile.ts); jsdom has no matchMedia.
@@ -31,7 +32,11 @@ afterEach(() => {
 
 const WORKSPACE = { id: "ws-1", name: "Default", slug: "default" } as unknown as Workspace
 
-function renderSidebar(path: string, mode: RuntimeMode = "docker") {
+const RELEASE: SystemInfo = {
+  version: { number: "0.1.0-dev.5", commit: "dbd632b464b3089ee9c58277667e55f3a3386978" },
+}
+
+function renderSidebar(path: string, mode: RuntimeMode = "docker", system: SystemInfo = RELEASE) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   queryClient.setQueryData(AUTH_QUERY_KEYS.UseGetMe(), {
     id: "me",
@@ -42,6 +47,7 @@ function renderSidebar(path: string, mode: RuntimeMode = "docker") {
   queryClient.setQueryData(NAVIGATION_SETTINGS_QUERY_KEYS.UseGetNavigationSettings(WORKSPACE.id), {
     runtimeMode: mode,
   })
+  queryClient.setQueryData(SYSTEM_QUERY_KEYS.UseGetSystemInfo(), system)
   const root = createRootRoute()
   const any = createRoute({ getParentRoute: () => root, path: "$", component: Shell })
   const home = createRoute({ getParentRoute: () => root, path: "/", component: Shell })
@@ -127,5 +133,28 @@ describe("AppSidebar", () => {
     renderSidebar("/", "all")
     await screen.findByRole("link", { name: "Servers" })
     expect(screen.queryByText("Soon")).toBeNull()
+  })
+
+  it("shows the running version at the bottom, linked to its release", async () => {
+    renderSidebar("/")
+    const version = await screen.findByRole("link", { name: "v0.1.0-dev.5" })
+    expect(version.getAttribute("href")).toBe(
+      "https://github.com/time-forge/TimeOps/releases/tag/v0.1.0-dev.5"
+    )
+    expect(version.getAttribute("target")).toBe("_blank")
+    expect(version.getAttribute("rel")).toBe("noreferrer")
+    expect(version.getAttribute("title")).toBe("Commit dbd632b464b3089ee9c58277667e55f3a3386978")
+    expect(version.closest("[data-slot=sidebar-footer]")).toBeTruthy()
+  })
+
+  it("shows a build outside a release as dev with its commit, without a link", async () => {
+    renderSidebar("/", "docker", { version: { number: "0.0.0-dev", commit: "abc1234def" } })
+    expect(await screen.findByText("dev · abc1234")).toBeTruthy()
+    expect(screen.queryByRole("link", { name: /dev/ })).toBeNull()
+  })
+
+  it("shows the version inside a cluster's menu too", async () => {
+    renderSidebar("/clusters/c-1")
+    expect(await screen.findByRole("link", { name: "v0.1.0-dev.5" })).toBeTruthy()
   })
 })

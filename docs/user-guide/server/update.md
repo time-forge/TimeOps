@@ -4,6 +4,9 @@ Run the install script again. It backs up the database, replaces the container a
 TimeOps is away for a moment; your deployed apps keep running. TimeOps does not announce new versions on a server:
 look at the [Releases](https://github.com/time-forge/TimeOps/releases) page.
 
+The version TimeOps runs is at the bottom of the sidebar; click it to open its release notes. After an update, reload
+the page to see the new one.
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/time-forge/TimeOps/main/deploy/docker/install.sh -o install.sh
 sudo sh install.sh --version v0.1.0-dev.2    # the version you update to

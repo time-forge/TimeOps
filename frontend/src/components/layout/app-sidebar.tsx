@@ -5,6 +5,7 @@ import { useState } from "react"
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -16,6 +17,7 @@ import {
   SidebarMenuSub,
 } from "@/components/ui/sidebar"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { AppVersion } from "@/components/layout/app-version"
 import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher"
 import {
   clusterNav,
@@ -53,6 +55,9 @@ export function AppSidebar() {
       ) : (
         <GlobalSidebarContent />
       )}
+      <SidebarFooter>
+        <AppVersion />
+      </SidebarFooter>
     </Sidebar>
   )
 }
@@ -130,7 +135,7 @@ function GlobalSidebarContent() {
             </SidebarGroupContent>
           </SidebarGroup>
         ))}
-      {/* Folding sections, then Settings: the last group of the menu, nothing pinned to the bottom. */}
+      {/* Folding sections, then Settings: the last group of the menu, no menu item pinned to the bottom (only the version). */}
       <SidebarGroup>
         <SidebarGroupContent>
           <SidebarMenu>

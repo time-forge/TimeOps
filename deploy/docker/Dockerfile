@@ -23,9 +23,12 @@ COPY --from=ui /src/frontend/dist/ ./frontend/dist/
 ARG TARGETARCH
 # Releases pass the tag's version (release workflow); local builds stay 0.0.0-dev.
 ARG VERSION=0.0.0-dev
+# The commit it was built from, shown with the version (GET /api/v1/system): .git is not in the build context, so the
+# release workflow passes it. Empty: no commit.
+ARG REVISION=
 RUN case "$TARGETARCH" in arm64) rid=linux-arm64 ;; *) rid=linux-x64 ;; esac \
     # Locked restore: every package must match backend's packages.lock.json files (version and hash).
-    && dotnet publish backend/Src/TimeOps.Api -c Release -r "$rid" --self-contained false -p:Version="$VERSION" \
+    && dotnet publish backend/Src/TimeOps.Api -c Release -r "$rid" --self-contained false -p:Version="$VERSION" -p:SourceRevisionId="$REVISION" \
        -p:RestoreLockedMode=true -o /out \
     # No symbols. Settings come from the committed sample only (appsettings.json is ignored by Git and by
     # .dockerignore); the master key and other secrets come from the environment.
