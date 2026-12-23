@@ -113,9 +113,9 @@ spec:
         install -m 0644 "$tmp" /etc/apt/keyrings/docker.asc
         echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/$ID ${VERSION_CODENAME} stable" \
           > /etc/apt/sources.list.d/docker.list
-        apt-get update -qq
+        apt-get -o DPkg::Lock::Timeout=300 update -qq
       become: true
-      timeoutSeconds: 300
+      timeoutSeconds: 600
     - name: Install Docker Engine
       # Engine and Compose plugin are pinned and held together: re-running with other inputs upgrades or downgrades them.
       check: |
@@ -124,7 +124,7 @@ spec:
       run: |
         set -e
         export DEBIAN_FRONTEND=noninteractive
-        apt-get update -qq
+        apt-get -o DPkg::Lock::Timeout=300 update -qq
         v=$(apt-cache madison docker-ce | awk -v want="5:$TIMEOPS_INPUT_VERSION-" 'index($3, want) == 1 {print $3; exit}')
         if [ -z "$v" ]; then
           echo "docker-ce $TIMEOPS_INPUT_VERSION is not in Docker's repository for this OS" >&2
@@ -135,9 +135,9 @@ spec:
           echo "docker-compose-plugin $TIMEOPS_INPUT_COMPOSE_VERSION is not in Docker's repository for this OS" >&2
           exit 1
         fi
-        apt-mark unhold docker-ce docker-ce-cli docker-compose-plugin >/dev/null 2>&1 || true
-        apt-get install -y -qq --allow-downgrades "docker-ce=$v" "docker-ce-cli=$v" containerd.io docker-buildx-plugin "docker-compose-plugin=$c"
-        apt-mark hold docker-ce docker-ce-cli docker-compose-plugin >/dev/null
+        apt-mark -o DPkg::Lock::Timeout=300 unhold docker-ce docker-ce-cli docker-compose-plugin >/dev/null 2>&1 || true
+        apt-get -o DPkg::Lock::Timeout=300 install -y -qq --allow-downgrades "docker-ce=$v" "docker-ce-cli=$v" containerd.io docker-buildx-plugin "docker-compose-plugin=$c"
+        apt-mark -o DPkg::Lock::Timeout=300 hold docker-ce docker-ce-cli docker-compose-plugin >/dev/null
       become: true
       timeoutSeconds: 900
     - name: Start Docker

@@ -30,7 +30,7 @@ spec:
           cmd: >-
             apt-mark showhold
             | grep -xE 'docker-ce|docker-ce-cli|docker-ce-rootless-extras|docker-buildx-plugin|docker-compose-plugin|containerd\.io|docker\.io|docker-cli|docker-buildx|docker-compose-v2|docker-doc'
-            | xargs -r apt-mark unhold >/dev/null
+            | xargs -r apt-mark -o DPkg::Lock::Timeout=300 unhold >/dev/null
           removes: /usr/bin/dockerd
       become: true
     - name: Remove Docker packages
